@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-76 of the 81 routes are generated. Each screen names its template, or
+77 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -246,7 +246,22 @@ beside it) or a `file` (its text the value). Its `Tile`s
 
 A `Section` with `Tree` shows that tree (`trees`, given the context) in
 a card (`tree-card`), clicking a node setting its `Sets` parameter to
-the node's id. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
+the node's id. A `Lines` section with `Line Edits` has its rows
+changed by the runtime's `lineEdits` as they are edited (a field
+changed, Insert adding a row, Delete in an empty field or an empty
+choice removing one, as do its Add and remove buttons), the state
+following each change; a field with `Choices` is a choice of that
+source, `Control=amount` a figure, and its `Class` is added to its
+input's. `Line Totals` adds a footer of `lineTotals`, `Hint` a line
+under the table, `Enabled State` enables its button only in those
+states, `Reset` loads its rows again once saved, `No Add` drops its Add
+button, and `Cancel Label` is a button that clears the parameters and
+the rows. A parameter can have a `Placeholder`, with `When Param` and
+`In` is shown only for those values, and with `Default=first` takes
+its first choice; one with `Scan` (and `Scan Into`, a `Lines` section)
+adds to those rows on Enter what the runtime's `lineScans` makes of
+its text, then clears it. An `Each` table's `Other Action` is a second
+button per row, its `Other Label`. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
 stays when they change; outcomes also receive the `Each` tables' rows.
 An `Each` table's field can be a `checkbox` (`yes` when ticked). A
 `Section` with `Confirm` asks that question before its
@@ -581,7 +596,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 <!-- hand-written-web -->
 - `/items`
 - `/locations`
-- `/pos`
 - `/setup/business-setup`
 - `/setup/business-structure`
 <!-- /hand-written-web -->

@@ -1701,49 +1701,23 @@ Root
    "/logistics/assembly-bom" :Screen Description="Consuming a Bill of Materials' component items to produce a finished assembly \u2014 relevant if this ever needs to model a manufactured/kitted product, not just resold wine." Template=not-implemented Title="Assembly BOM Transfer"
    "/order-entry/generate-invoices" :Screen Description="Consolidating open Sales Orders into real invoices automatically, mirroring Generate Purchase Orders on the sales side." Template=not-implemented Title="Generate Sales Invoices"
    "/order-entry/generate-po" :Screen Description="Automatically proposing purchase orders from real reorder levels and stock on hand, staged for a human to actually approve, not auto-posted. Discussed at length but not yet built." Template=not-implemented Title="Generate Purchase Orders"
-   "/pos" :Screen "Calls completePosSale">/Root/Application/Calls/completePosSale "Calls createPosTerminal">/Root/Application/Calls/createPosTerminal "Calls getPosTerminals">/Root/Application/Calls/getPosTerminals "Calls listItems">/Root/Application/Calls/listItems "Calls listLocations">/Root/Application/Calls/listLocations "Calls listPendingCustomers">/Root/Application/Calls/listPendingCustomers "Calls lookupByUpc">/Root/Application/Calls/lookupByUpc "Calls verifyCustomer">/Root/Application/Calls/verifyCustomer Source="frontend/src/routes/pos/+page.svelte" Title="POS Terminal"
-    - :Heading Text="POS Terminal"
-    - :Action Handler="() => (showPending = !showPending)" Label="Customer Registration"
-    - :Column Label=Name
-    - :Column Label=Email
-    - :Column Label=Phone
-    - :Column Label="Card on file"
-    - :Action Handler="() => decideCustomer(c.name, true)" Label=Approve
-    - :Action Handler="() => decideCustomer(c.name, false)" Label=Reject
-    - :Heading Text="Sale complete"
-    - :Action Handler="() => window.print()" Label="Print receipt"
-    - :Action Handler=newSale Label="New sale"
-    - :Heading Text=Store
-    - :Field Bind=locationName Control=select Label=Store
-    - :Heading Text=Terminal
-    - :Field Bind=terminalName Control=select Label=Terminal
-    - :Action Handler="() => (showAddTerminal = true)" Label=+
-    - :Field Bind=newTerminalName Control=input Label=Terminal Placeholder="{translations.current['Terminal name'] ?? 'Terminal name'}"
-    - :Field Bind=newTerminalCurrency Control=input Label=Terminal Placeholder="e.g. USD"
-    - :Action Handler=addTerminal Label=Add
-    - :Action Handler="() => (showAddTerminal = false)" Label=Cancel
-    - :Action Handler="() => (showAddTerminal = true)" Label=+
-    - :Field Bind=onAccount Control=input Label="Sell on account (existing customer, no immediate payment)" Type=checkbox
-    - :Heading Text=Customer
-    - :Field Bind=customerName Control=input Label=Customer Placeholder="{translations.current['Customer name'] ?? 'Customer name'}"
-    - :Heading Text="Scan or search a product"
-    - :Field Bind=productInput Control=input Label="Scan or search a product" Placeholder="Scan barcode or type a name\u2026"
-    - :Action Handler="() => addToCart(p)"
-    - :Heading Text=Cart
-    - :Column Label=Item
-    - :Column Label=Qty
-    - :Column Label="Unit price"
-    - :Column Label=Tax
-    - :Column Label="Line total"
-    - :Field Bind=line.quantity Control=input Label="POS Terminal" Type=number
-    - :Field Control=input Label="POS Terminal" Type=number
-    - :Field Control=input Label="POS Terminal" Type=number
-    - :Action Handler="() => removeLine(line.id)" Label="\u00d7"
-    - :Heading Text="Payment method"
-    - :Field Bind=paymentMethod Control=select Label="Payment method"
-    - :Heading Text="Cash tendered"
-    - :Field Bind=cashTendered Control=input Label="Cash tendered" Placeholder=0.00
-    - :Action Handler=completeSale
+   "/pos" :Screen State=posSale Template=forms Title="POS Terminal"
+    - :Field Choices=retailStores Default=first Label=Store Name=location
+    - :Field Choices=posTerminals "Choices From"=location Empty="(home currency)" Label=Terminal Name=terminal "When Choices"=yes
+    - :Field Control=toggle Default=cash Label=Sale Name=sale Options="cash=Cash_Sale account=On_account"
+    - :Field Control=text In=account Label=Customer Name=customer Placeholder="Customer name" "When Param"=sale
+    - :Field Default=cash In="cash -" Label="Payment method" Name=paymentMethod Options="cash=Cash card=Card" "When Param"=sale
+    - :Field Control=text In="cash -" Label="Cash tendered" Name=cashTendered Placeholder=0.00 "When Param"=paymentMethod
+    - :Field Control=text Label="Scan or search a product" Name=product Placeholder="Scan barcode or type a name\u2026" Scan=posItem "Scan Into"=cart
+    - :Section Action=completePosSale "Enabled State"=ready "Line Edits"=cart Lines=emptyCart Name=cart "No Add"=yes Reset=yes "Submit Label"="Complete sale"
+     a0 :Field Label=Item Name=item
+     a1 :Field Control=number Label=Qty Name=quantity
+     a2 :Field Class=price-input Control=amount Label="Unit price" Name=unitPrice
+     a3 :Field Class=price-input Control=amount Label=Tax Name=tax
+    - :Section Action=addPosTerminal Name=newTerminal "Submit Label"=Add Title="Add a foreign-currency terminal"
+     a0 :Field Label="Terminal name" Name=terminalName Reset=yes
+     a1 :Field Label=Currency Name=terminalCurrency Placeholder="e.g. USD" Reset=yes
+    - :Section Action=approveCustomer Columns="name=Name email=Email phone=Phone card=Card_on_file" Each=pendingCustomers "Empty Text"="No customer registrations await verification." Intro="Check the customer's actual card/ID against what's shown here before approving." Name=pending "Other Action"=rejectCustomer "Other Label"=Reject "Submit Label"=Approve Title="Customer registrations awaiting verification"
    "/post" :Screen Intro="A direct, multi-line entry into the ledger \u2014 debits and credits across any accounts, balanced to zero. Fill in the header fields, add lines until the entry balances, then Save." State=journalEntry Template=forms Title="General Journal"
     - :Field Control=date Default=today Label=Date Name=date
     - :Field Control=text Label=Reference Name=reference Placeholder="e.g. GJ-1001"

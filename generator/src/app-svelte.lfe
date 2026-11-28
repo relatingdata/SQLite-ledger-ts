@@ -301,7 +301,7 @@
     ((tuple #"date" #"") #"''")
     ((tuple #"date" _) #"new Date().toISOString().slice(0, 10)")
     ((tuple _ 'undefined) #"''")
-    ((tuple #"choose" #"first") #"''")
+    ((tuple _ #"first") #"''")
     ((tuple _ d) (js d))))
 
 (defun load-choices (s f)
@@ -883,7 +883,7 @@
         #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineEdits, lineLoads, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -986,7 +986,9 @@
         (l (list #"    try {\n      Object.assign(params, await paramLoads." l #"(context()));\n    } catch {\n      /* the parameters keep their defaults */\n    }\n")))
       #"    await refresh();\n"
 
-      (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to choose */\n    }\n"))
+      (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
+                                   (if (== (val s f #"Default") #"first") (list #"      if (!params." (val s f #"Name") #") params." (val s f #"Name") #" = paramChoices." (val s f #"Name") #"[0]?.value ?? '';\n") #"")
+                                   #"    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
       (lists:map (lambda (f) (list #"    try {\n      const cs = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
                                    #"      options." (val s f #"Name") #" = cs.map((c) => c.value);\n      optionLabels." (val s f #"Name") #" = Object.fromEntries(cs.map((c) => [c.value, c.label]));\n"
@@ -1072,6 +1074,9 @@
                                                                    (binary:split opts #" " '(global trim_all)))))
                                                 #"</select>"))
                                (c (list #"<input type=" (js c) #" bind:value={params." (val s f #"Name") #"}"
+                                        (case (val s f #"Scan")
+                                          ('undefined #"")
+                                          (sc (list #" onkeydown={async (e) => { if (e.key !== 'Enter') return; e.preventDefault(); error = ''; try { lines_" (val s f #"Scan Into") #" = await lineScans." sc #"(context(), String(params." (val s f #"Name") #" ?? ''), lines_" (val s f #"Scan Into") #"); params." (val s f #"Name") #" = ''; } catch (err) { error = err instanceof Error ? err.message : t('Could not complete.'); } }}")))
                                         (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))
                                         #" />")))
                              #"</fieldset>\n"))))
@@ -1283,7 +1288,11 @@
                            (if (=/= (val s f #"Choices") 'undefined)
                              (list #"<select bind:value={line." name #"}" (funcall changed f #"onchange") #"><option value=''>{'\\u2014'}</option>{#each options." name #" ?? [] as o}<option value={o}>{optionLabels." name #"?.[o] ?? o}</option>{/each}</select>")
                              (list #"<input"
-                                   (case (val s f #"Control") (#"number" #" type='number' min='1' class='qty-input'") (#"amount" #" class='num' inputmode='decimal'") (_ #""))
+                                   (let ((extra (case (val s f #"Class") ('undefined #"") (c (list #" " c)))))
+                                     (case (val s f #"Control")
+                                       (#"number" (list #" type='number' min='1' class='qty-input" extra #"'"))
+                                       (#"amount" (list #" class='num" extra #"' inputmode='decimal'"))
+                                       (_ (case (val s f #"Class") ('undefined #"") (c (list #" class='" c #"'"))))))
                                    #" bind:value={line." name #"}" (funcall changed f #"oninput")
                                    (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))
                                    #" />"))
@@ -1298,7 +1307,8 @@
       #"  </table>\n"
       (case (val s sec #"Hint") ('undefined #"") (h (list #"  <p class='hint'>" (t h) #"</p>\n")))
       #"  <div class='button-row'>\n"
-      #"  <button type='button' class='btn secondary' onclick={() => (lines_" n #" = " add #")}>" (t (val s sec #"Add Label" #"Add")) #"</button>\n"
+      (if (=/= (val s sec #"No Add") 'undefined) #""
+        (list #"  <button type='button' class='btn secondary' onclick={() => (lines_" n #" = " add #")}>" (t (val s sec #"Add Label" #"Add")) #"</button>\n"))
       #"  <button class='btn' onclick={submitLines_" n #"} disabled={lines_" n #".length === 0" enabled #"}>" (t (val s sec #"Submit Label" #"Save")) #"</button>\n"
       (case (val s sec #"Cancel Label") ('undefined #"") (c (list #"  <button type='button' class='btn secondary' onclick={cancelLines_" n #"}>" (t c) #"</button>\n")))
       #"  </div>\n")))
@@ -1366,7 +1376,12 @@
                  fields)
       (if saves
         (list #"          {#if !record.readonly}<td><button class=" (js (val s sec #"Button Class" #"btn secondary small")) #" onclick={async () => { error = ''; try { const next = await formActions." (val s sec #"Action")
-              #"(context(), { ...params, ...record.values, key: record.key }); settle(next, () => {}); await refresh(); } catch (e) { error = e instanceof Error ? e.message : t('Could not complete.'); } }}>{t(" (js (val s sec #"Submit Label" #"Save")) #")}</button></td>{/if}\n")
+              #"(context(), { ...params, ...record.values, key: record.key }); settle(next, () => {}); await refresh(); } catch (e) { error = e instanceof Error ? e.message : t('Could not complete.'); } }}>{t(" (js (val s sec #"Submit Label" #"Save")) #")}</button>"
+              (case (val s sec #"Other Action")
+                ('undefined #"")
+                (oa (list #" <button class='btn secondary small' onclick={async () => { error = ''; try { const next = await formActions." oa
+                          #"(context(), { ...params, ...record.values, key: record.key }); settle(next, () => {}); await refresh(); } catch (e) { error = e instanceof Error ? e.message : t('Could not complete.'); } }}>{t(" (js (val s sec #"Other Label" #"Reject")) #")}</button>")))
+              #"</td>{/if}\n")
         #"")
       #"        </tr>\n      {/each}\n    </tbody>\n  </table>\n  {/if}\n")))
 

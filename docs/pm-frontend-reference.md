@@ -449,7 +449,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/locations`, `/pos`, `/setup/business-setup`,
+Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/locations`, `/setup/business-setup`,
 `/setup/business-structure` (the Business Structure popup,
 `BusinessStructurePopup.svelte`), each
 described in its own section.
@@ -645,19 +645,32 @@ Enter in any field submits the form. (In runes mode a component's
 exports cannot be reached with `bind:this`, so a caller could not
 trigger submit itself.)
 
-## `frontend/src/routes/pos/+page.svelte` — the POS terminal screen
+## `/pos` — the POS terminal screen
 
-A POS terminal is one cash drawer in one currency
+Generated from the forms template. The store (`sources.retailStores`:
+the retail locations, not a refrigerated one; the first chosen) and its
+terminal: a POS terminal is one cash drawer in one currency
 (`docs/multicurrency-design.md`): an ordinary outlet has none and sells
 in the home currency; a border-town outlet may have one per currency.
-The location's terminals, each with its currency, are reloaded when the
-location changes; if they fail to load, the register still sells in
-the home currency.
+The store's terminals (`sources.posTerminals`, each with its currency)
+follow the store chosen and are offered only when there are any; one
+more is added with `formActions.addPosTerminal`.
 
+A sale is for cash (paid by cash, with the cash tendered, or card) or
+on account to a named customer. A scan (Enter in the product field,
+`lineScans.posItem`) tries an exact UPC match first, then the item of
+that name, then the first whose name contains it, and adds one of it
+to the cart (a `Lines` section: quantity, unit price, tax, each
+editable); `states.posSale` totals the cart and the change due.
 A combination item's price comes from the server
 (`getItemPriceForCurrency`, its exact combination first); the screen
-never falls back to the item's base retail price or to 0. A scan tries
-an exact UPC match first, then the first item found by name.
+never falls back to the item's base retail price or to 0.
+`formActions.completePosSale` completes the sale (`completePosSale`,
+tax to Sales Tax Payable) and says its reference, total and change.
+
+Customer self-registrations awaiting verification
+(`formRecords.pendingCustomers`) are listed with Approve and Reject
+(`verifyCustomer`).
 
 ## `/setup/yearend` — Close Books and Rollover
 

@@ -18,6 +18,11 @@ import {
   postOnAccountInvoice,
   completeCashPurchase,
   completePosSale,
+  listPendingCustomers,
+  verifyCustomer,
+  getPosTerminals,
+  createPosTerminal,
+  lookupItemByUpc,
   transferItems,
   getItemLocation,
   listItemSources,
@@ -278,6 +283,15 @@ const againstAxis = (choices: Choice[], other: string): Choice[] => {
 };
 
 export const sources: Record<string, (business: string, ledger: string) => Promise<Choice[]>> = {
+  /** The business's retail stores (not a refrigerated one), with their city. */
+  retailStores: async (business) =>
+    (await listLocations(asBusinessName(business)))
+      .filter((l) => l.location_type === 'Retail' && !l.name.includes('Refrigerated'))
+      .map((l) => ({ value: l.name, label: `${t(l.name)} (${l.city})` })),
+  /** A store's POS terminals (the store given as the business argument),
+   * each with its currency. */
+  posTerminals: async (location) =>
+    location ? (await getPosTerminals(location)).map((x) => ({ value: x.name, label: `${x.name}${x.currency ? ` (${x.currency})` : ''}` })) : [],
   /** Every entity a parent or relation can be: all but the Vocabulary's
    * childless children (and Vocabulary itself). */
   parentableEntities: async () => {
@@ -1608,6 +1622,45 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Completes a POS sale at a store (location), on a terminal
+   * (terminal), of the cart (cart, as JSON): for cash (sale) paid by
+   * paymentMethod with cashTendered, or on account to a customer. */
+  completePosSale: async (c, v) => {
+    if (!v.location) throw new Error(t('Pick a store first.'));
+    const rows = JSON.parse(v.cart || '[]') as Values[];
+    const onAccount = v.sale === 'account';
+    const method = v.paymentMethod || 'cash';
+    const result = await completePosSale({
+      business: asBusinessName(c.business),
+      ledger: asLedgerName(c.ledger),
+      locationName: asLocationName(v.location),
+      customerName: asCustomerName(onAccount ? v.customer || 'Cash' : 'Cash'),
+      lines: rows.map((r) => ({ itemName: asItemName(r.item), quantity: Number(r.quantity || 0), unitPriceMinor: r.unitPrice ? parseMinorUnits(r.unitPrice) : undefined, taxMinor: r.tax ? parseMinorUnits(r.tax) : 0 })),
+      taxAccount: asAccountName('Sales Tax Payable'),
+      paymentMethod: onAccount ? undefined : method,
+      cashTenderedMinor: onAccount || method !== 'cash' ? undefined : v.cashTendered ? parseMinorUnits(v.cashTendered) : 0,
+      terminalName: v.terminal || undefined,
+    });
+    return {
+      message: `${t('Sale complete')} \u2014 ${result.reference}: ${t('Total')} ${amount(result.totalMinor)}${result.changeDueMinor > 0 ? `, ${t('Change due:')} ${amount(result.changeDueMinor)}` : ''}`,
+      cashTendered: '',
+    };
+  },
+  /** Adds a POS terminal (terminalName, its currency terminalCurrency)
+   * to the store chosen (location), and chooses it. */
+  addPosTerminal: async (_c, v) => {
+    if (!v.location || !v.terminalName?.trim()) throw new Error(t('Terminal name') + ': ' + t('Enter a name.'));
+    await createPosTerminal(v.location, v.terminalName.trim(), v.terminalCurrency?.trim() || undefined);
+    return { terminal: v.terminalName.trim() };
+  },
+  /** Approves a customer's self-registration (key: the customer). */
+  approveCustomer: async (_c, v) => {
+    await verifyCustomer(v.key, true);
+  },
+  /** Rejects a customer's self-registration (key: the customer). */
+  rejectCustomer: async (_c, v) => {
+    await verifyCustomer(v.key, false);
+  },
   /** Saves an entity's name, parent, relation and account number (key:
    * its id), asking first when its parent changes. */
   saveEntity: async (_c, v) => {
@@ -2323,6 +2376,10 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The customer registrations awaiting verification: name, email,
+   * phone and the card on file. */
+  pendingCustomers: async () =>
+    (await listPendingCustomers()).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: false, cells: { name: t(p.name), email: p.email ?? '', phone: p.phone ?? '', card: p.card_label ?? t('(none given)') } })),
   /** The questions the business type chosen (businessType) asks, each
    * with an answer to give. */
   businessTypeQuestions: async (_c, _p, v) =>
@@ -2767,6 +2824,8 @@ const storedLanguage = () => (typeof localStorage !== 'undefined' ? localStorage
 
 /** A Lines section's first rows, from the screen's parameters. */
 export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values[]>> = {
+  /** An empty cart. */
+  emptyCart: async () => [],
   /** The General Journal's first, empty line. */
   journalStart: async () => [emptyRow() as unknown as Values],
   /** One empty invoice line to start from. */
@@ -2855,6 +2914,23 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** A POS sale (its cart as JSON in cart): the subtotal, tax and
+   * total, and the change due on cash tendered (cashTendered) for a cash
+   * sale; ready once the cart has a line. */
+  posSale: async (_c, v) => {
+    const rows = JSON.parse(v.cart || '[]') as Values[];
+    const minor = (x: string | undefined) => (x ? parseMinorUnits(x) : 0);
+    const subtotal = rows.reduce((sum, r) => sum + Number(r.quantity || 0) * minor(r.unitPrice), 0);
+    const tax = rows.reduce((sum, r) => sum + minor(r.tax), 0);
+    const total = subtotal + tax;
+    const lines = [
+      { label: t('Subtotal'), value: amount(subtotal) },
+      { label: t('Tax'), value: amount(tax) },
+      { label: t('Total'), value: amount(total) },
+    ];
+    if (v.sale !== 'account' && (v.paymentMethod || 'cash') === 'cash') lines.push({ label: t('Change due:').replace(/:$/, ''), value: amount(Math.max(0, minor(v.cashTendered) - total)) });
+    return { state: rows.length > 0 ? 'ready' : '', lines };
+  },
   /** A new business: created once it has been (created), new before. */
   newBusiness: async (_c, v) => ({ state: v.created ? 'created' : 'new' }),
   /** A General Journal entry (its lines as JSON in lines): balanced
@@ -3011,6 +3087,12 @@ export type LineEdit = {
 const asJournal = (rows: Values[]) => rows as unknown as JournalRow[];
 const fromJournal = (rows: JournalRow[]) => rows as unknown as Values[];
 export const lineEdits: Record<string, LineEdit> = {
+  /** A POS cart: edited in place; rows are added by scanning. */
+  cart: {
+    change: (rows) => rows,
+    add: (rows) => rows,
+    remove: (rows, index) => rows.filter((_, i) => i !== index),
+  },
   /** The General Journal grid (journalGrid): one side per line, the
    * last line balancing the others, a line added when the last is
    * complete and the entry does not balance. */
@@ -3030,4 +3112,27 @@ export const lineEdits: Record<string, LineEdit> = {
 export const lineTotals: Record<string, (rows: Values[]) => Values> = {
   /** The General Journal's debit and credit totals. */
   journal: (rows) => ({ debit: amount(debitTotalMinor(asJournal(rows))), credit: amount(creditTotalMinor(asJournal(rows))) }),
+};
+
+/** What a scanned or typed code adds to a Lines section's rows. */
+export const lineScans: Record<string, (c: Context, code: string, rows: Values[]) => Promise<Values[]>> = {
+  /** An item by its UPC, or else the item whose name matches (exactly,
+   * or else the first that contains it): one more of it in the cart, at
+   * its retail price (none for an item of combinations, priced by the
+   * server). */
+  posItem: async (c, code, rows) => {
+    const wanted = code.trim();
+    if (!wanted) return rows;
+    let item = await lookupItemByUpc(wanted).catch(() => null);
+    if (!item) {
+      const all = (await listItems(c.business)).rows;
+      item = all.find((x) => x.name.toLowerCase() === wanted.toLowerCase()) ?? all.find((x) => x.name.toLowerCase().includes(wanted.toLowerCase())) ?? null;
+    }
+    if (!item) throw new Error(`${t('No item matches')} \u201c${wanted}\u201d.`);
+    const name = item.name;
+    const existing = rows.find((r) => r.item === name);
+    if (existing) return rows.map((r) => (r === existing ? { ...r, quantity: String(Number(r.quantity || 0) + 1) } : r));
+    const price = item.combinationValues ? '' : ((item.retail_price_minor ?? 0) / 100).toFixed(2);
+    return [...rows, { item: name, quantity: '1', unitPrice: price, tax: '0.00' }];
+  },
 };
