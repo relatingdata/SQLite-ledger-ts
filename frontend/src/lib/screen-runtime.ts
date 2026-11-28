@@ -9,7 +9,7 @@
 // calls, and returns the message to show. A validation failure throws
 // Invalid, whose message is shown as is.
 
-import { auth, translations } from '$lib/state.svelte';
+import { auth, session, translations } from '$lib/state.svelte';
 import { formatAmount, formatDate, todayIsoDate } from '$lib/format';
 import {
   getEntityTree,
@@ -137,6 +137,14 @@ import {
   getStockTake,
   recordStockTakeCount,
   completeStockTake,
+  apiLogin,
+  getLocalizedText,
+  getDefaultLanguage,
+  setDefaultLanguage,
+  getActiveLedger,
+  getProfitCenters,
+  setSessionBusiness,
+  registerCustomer,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -174,6 +182,8 @@ export interface Patch {
   values?: Values;
   choices?: Record<string, Choice[] | undefined>;
   info?: string;
+  /** The screen's text direction, for its language. */
+  dir?: 'ltr' | 'rtl';
 }
 export interface Totals {
   subtotalMinor: number;
@@ -311,6 +321,10 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     const root = entities.find((e) => e.name === 'Asset');
     return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name }));
   },
+  /** The ledgers of a business (given as the first argument). */
+  ledgersOf: async (business) => (business ? (await getLedgers(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name })) : []),
+  /** The profit centers of a business (given as the first argument). */
+  profitCentersOf: async (business) => (business ? (await getProfitCenters(business)).map((p) => ({ value: p.name, label: p.name })) : []),
   /** The roles, by name. */
   roles: async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name })),
   /** Every business, by name. */
@@ -385,6 +399,33 @@ async function keepAxesApart(c: Context, v: Values, changed: 'outerAxis' | 'inne
 }
 
 export const reactions: Record<string, (c: Context, v: Values) => Promise<Patch>> = {
+  /** The display language chosen (language): the screen's words in it,
+   * remembered in this browser, and its text direction. */
+  displayLanguage: async (_c, v) => {
+    if (!v.language) return {};
+    if (typeof localStorage !== 'undefined') localStorage.setItem(DISPLAY_LANGUAGE_KEY, v.language);
+    try {
+      translations.set(v.language === 'English' ? {} : await getLocalizedText(v.language));
+    } catch {
+      translations.set({});
+    }
+    return { dir: await directionOf(v.language) };
+  },
+  /** The business chosen (business): its active ledger (else the session's,
+   * else Actual, else its first) and the session's profit center there. */
+  businessChosen: async (_c, v) => {
+    if (!v.business) return {};
+    const ledgers = await getLedgers(asBusinessName(v.business));
+    const active = await getActiveLedger(v.business).then((r) => r.activeLedger, () => null);
+    const current = session.current;
+    const ledger =
+      ledgers.find((l) => l.name === active) ??
+      (current?.businessName === v.business ? ledgers.find((l) => l.name === current.ledgerName) : undefined) ??
+      ledgers.find((l) => l.name === 'Actual') ??
+      ledgers[0];
+    const profitCenter = current?.businessName === v.business ? current.profitCenterName ?? '' : '';
+    return { values: { ledger: ledger?.name ?? '', profitCenter } };
+  },
   /** A reporting period chosen: the as-of date becomes its end, and a new
    * ledger not yet named is named "Actual <period>". */
   periodChosen: async (c, v) => {
@@ -1452,6 +1493,53 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await clockOutOfProject(asEmployeeName(v.employee), asBusinessName(c.business), asLedgerName(c.ledger));
     return { message: `${v.employee} clocked out \u2014 the real hours worked have been posted as due for payment.` };
   },
+  /** Logs in (username, password) and goes on to choosing a business. */
+  logIn: async (_c, v) => {
+    if (!v.username || !v.password) throw new Error(translations.current['Username And Password Required'] ?? 'Username and password are both required.');
+    try {
+      const { token, user } = await apiLogin(v.username, v.password);
+      auth.set({ token, user });
+    } catch (e) {
+      throw e instanceof ApiError ? new Error(e.message) : new Error(translations.current['Could Not Log In'] ?? 'Could not log in.');
+    }
+    return { go: '/session' };
+  },
+  /** Works in the business, ledger, profit center (if any) and language
+   * chosen, kept with the login, then goes to the home page. */
+  chooseSession: async (_c, v) => {
+    if (!v.business || !v.ledger || !v.language) return;
+    const [businesses, ledgers, languages, profitCenters] = await Promise.all([
+      getBusinesses(),
+      getLedgers(asBusinessName(v.business)),
+      getLanguages(),
+      v.profitCenter ? getProfitCenters(v.business) : Promise.resolve([]),
+    ]);
+    const business = businesses.find((b) => b.name === v.business);
+    const ledger = ledgers.find((l) => l.name === v.ledger);
+    const language = languages.find((l) => l.name === v.language);
+    if (!business || !ledger || !language) return;
+    await setSessionBusiness(business.name).catch(() => undefined);
+    const profitCenter = profitCenters.find((p) => p.name === v.profitCenter);
+    session.set({
+      businessId: business.id,
+      businessName: asBusinessName(business.name),
+      ledgerId: ledger.id,
+      ledgerName: asLedgerName(ledger.name),
+      languageId: language.id,
+      languageName: language.name,
+      ...(profitCenter ? { profitCenterId: profitCenter.id, profitCenterName: profitCenter.name } : {}),
+    });
+    return { go: '/' };
+  },
+  /** Goes to creating a new business. */
+  openNewBusiness: async () => ({ go: '/setup/new-business' }),
+  /** The language the login screen starts in for a new visitor
+   * (defaultLanguage). */
+  saveDefaultLanguage: async (_c, v) => {
+    if (!v.defaultLanguage) return;
+    await setDefaultLanguage(v.defaultLanguage);
+    return { message: `Saved \u2014 new visitors to the login screen will default to ${v.defaultLanguage}.` };
+  },
   /** Starts a stock take of a location (location) on a date (date); its
    * id becomes the screen's takeId. */
   startStockTake: async (c, v) => {
@@ -1993,6 +2081,33 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
 
 /** A form whose saving says what was done (an Outcome shown under it). */
 export const formOutcomes: Record<string, (c: Context, v: Values) => Promise<Outcome>> = {
+  /** A customer registering themselves: name, email and password (twice)
+   * needed; a card only by its type and last 4 digits. */
+  registerCustomer: async (_c, v) => {
+    const name = (v.name ?? '').trim();
+    const email = (v.email ?? '').trim();
+    if (!name || !email || !v.password) throw new Error('Name, email, and password are required.');
+    if (v.password !== v.confirmPassword) throw new Error('Passwords do not match.');
+    if (v.cardLast4 && !/^\d{4}$/.test(v.cardLast4)) throw new Error('Card: enter just the last 4 digits.');
+    try {
+      await registerCustomer({
+        name,
+        email,
+        phone: v.phone || null,
+        address_line1: v.addressLine1 || null,
+        city: v.city || null,
+        region: v.region || null,
+        postal_code: v.postalCode || null,
+        country: v.country || null,
+        preferred_language: v.preferredLanguage || null,
+        password: v.password,
+        card_label: v.cardType && v.cardLast4 ? `${v.cardType} ending ${v.cardLast4}` : null,
+      });
+    } catch (e) {
+      throw e instanceof ApiError ? new Error(e.message) : new Error('Could not register \u2014 please ask staff for help.');
+    }
+    return { title: `Thanks, ${name}!`, lines: [], note: "Your registration is complete. Please hand this screen to a staff member \u2014 they'll verify your card and activate your account." };
+  },
   /** Pays the employee chosen (employee) on a date (transdate): an hourly
    * employee for the hours worked (hours), a salaried one a month of the
    * yearly salary; on account, or paid at once (paymentMethod cash or
@@ -2043,9 +2158,40 @@ export const outlines: Record<string, (c: Context) => Promise<OutlinePart[]>> = 
   },
 };
 
+const DISPLAY_LANGUAGE_KEY = 'display-language';
+const storedLanguage = () => (typeof localStorage !== 'undefined' ? localStorage.getItem(DISPLAY_LANGUAGE_KEY) : null);
+
+/** A forms screen's parameters' first values. */
+export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
+  /** The language this browser chose last, else the system default, else
+   * English. */
+  loginLanguage: async () => {
+    const names = (await getLanguages()).map((l) => l.name);
+    const stored = storedLanguage();
+    const preferred = stored ?? (await getDefaultLanguage()).language;
+    return { language: preferred && names.includes(preferred) ? preferred : names.includes('English') ? 'English' : names[0] ?? '' };
+  },
+  /** The session's business (else the first) and language (else this
+   * browser's, else English). */
+  sessionChoice: async () => {
+    const [businesses, languages] = await Promise.all([getBusinesses(), getLanguages()]);
+    const current = session.current;
+    const names = languages.map((l) => l.name);
+    const stored = storedLanguage();
+    return {
+      business: (current && businesses.some((b) => b.name === current.businessName) ? current.businessName : businesses[0]?.name) ?? '',
+      language: (current && names.includes(current.languageName) ? current.languageName : stored && names.includes(stored) ? stored : names.includes('English') ? 'English' : names[0]) ?? '',
+    };
+  },
+  /** The language the login screen starts in for a new visitor. */
+  defaultLanguage: async () => ({ defaultLanguage: (await getDefaultLanguage()).language ?? '' }),
+};
+
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** Whether there is a business to choose (choose) or none yet (none). */
+  businessesExist: async () => ({ state: (await getBusinesses()).length > 0 ? 'choose' : 'none' }),
   /** The stock take open (takeId): none, or draft or completed, with its
    * location, date and status. */
   stockTake: async (_c, v) => {

@@ -1383,8 +1383,7 @@ Root
    Tile
    Use
   Screens
-   "/" :Screen Source="frontend/src/routes/+page.svelte"
-    - :Heading Text=Welcome
+   "/" :Screen "Fieldset Class"="page-title welcome" Greet=yes Intro="Choose where to go from the menu on the left." "Needs Session"="/session" Template=forms Title=Welcome
    "/account/password" :Screen "No Session"=yes Template=forms Title="Account Settings"
     - :Section Action=savePageSize Initial=pageSize Name=pageSize "Submit Label"="Save page size" Title="Page size"
      a0 :Field Control=number Hint="How many rows any paginated list (journal, stock listing, and more) shows per page." Label="Rows per page" Max=200 Min=5 Name=pageSize
@@ -1504,10 +1503,21 @@ Root
     - :Column Label=Item
     - :Column Label=Qty
     - :Column Label=Amount
-   "/customer-terminal" :Screen "Calls getLanguages">/Root/Application/Calls/getLanguages "Calls registerCustomer">/Root/Application/Calls/registerCustomer Source="frontend/src/routes/customer-terminal/+page.svelte" Title="Customer Registration"
-    - :Heading Text="Thanks,"
-    - :Heading Text="Register as a customer"
-    - :Use Component>/Root/Application/Components/Form "Prop fields"="{[\n          { name: 'name', label: 'Full name', type: 'text' },\n          { name: 'email', label: 'Email', type: 'text' },\n          { name: 'phone', label: 'Phone', type: 'text' },\n          { name: 'addressLine1', label: 'Address', type: 'text' },\n          { name: 'city', label: 'City', type: 'text' },\n          { name: 'region', label: 'Region', type: 'text' },\n          { name: 'postalCode', label: 'Postal code', type: 'text' },\n          { name: 'country', label: 'Country', type: 'text' },\n          ...(languages.length > 0 ? [{ name: 'preferredLanguage', label: 'Preferred language', type: 'select' as const, options: languages.map((l) => l.name) }] : []),\n          { name: 'cardType', label: 'Card type', type: 'select', options: ['Visa', 'Mastercard', 'Amex'] },\n          { name: 'cardLast4', label: 'Last 4 digits', type: 'text' },\n          { name: 'password', label: 'Password', type: 'password' },\n          { name: 'confirmPassword', label: 'Confirm password', type: 'password' },\n        ]}" "Prop onSubmit"="{submit}" "Prop savingLabel"="Registering\u2026" "Prop submitLabel"=Register
+   "/customer-terminal" :Screen "Fieldset Class"=card-legend Frame=terminal-wrap Intro="Fill in your details below. A staff member will check your card before your account is fully active." Template=forms Title="Register as a customer"
+    - :Section Name=register Once=yes Outcome=registerCustomer "Result Class"="card done-card" "Saving Label"="Registering\u2026" "Submit Label"=Register
+     a0 :Field Label="Full name" Name=name
+     a1 :Field Label=Email Name=email
+     a2 :Field Label=Phone Name=phone
+     a3 :Field Label=Address Name=addressLine1
+     a4 :Field Label=City Name=city
+     a5 :Field Label=Region Name=region
+     a6 :Field Label="Postal code" Name=postalCode
+     a7 :Field Label=Country Name=country
+     a8 :Field Choices=languages Control=select Label="Preferred language" Name=preferredLanguage "When Choices"=yes
+     a9 :Field Control=select Label="Card type" Name=cardType Options="Visa=Visa Mastercard=Mastercard Amex=Amex"
+     aA :Field Label="Last 4 digits" Name=cardLast4
+     aB :Field Control=password Label=Password Name=password
+     aC :Field Control=password Label="Confirm password" Name=confirmPassword
    "/editor" :Screen "Calls createCustomer">/Root/Application/Calls/createCustomer "Calls createEntity">/Root/Application/Calls/createEntity "Calls createProvider">/Root/Application/Calls/createProvider "Calls getContact">/Root/Application/Calls/getContact "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchyLinksPointingAt">/Root/Application/Calls/getHierarchyLinksPointingAt "Calls revokeEntity">/Root/Application/Calls/revokeEntity "Calls setContact">/Root/Application/Calls/setContact "Calls supersedeEntity">/Root/Application/Calls/supersedeEntity Source="frontend/src/routes/editor/+page.svelte" Title="Structured Editor"
     - :Heading Text="Structured Editor"
     - :Column Label=Name
@@ -1737,11 +1747,11 @@ Root
     - :Action Handler=doConvertStorage Label=Convert
     - :Action Handler=cancelEdit Label=Cancel
     - :Action Handler=save Label=Save
-   "/login" :Screen "Calls getDefaultLanguage">/Root/Application/Calls/getDefaultLanguage "Calls getLanguageDirection">/Root/Application/Calls/getLanguageDirection "Calls getLanguages">/Root/Application/Calls/getLanguages "Calls getLocalizedText">/Root/Application/Calls/getLocalizedText "Calls login">/Root/Application/Calls/login Source="frontend/src/routes/login/+page.svelte" Title="Log in"
-    - :Heading Text="Log in"
-    - :Heading Text=Language
-    - :Field Bind=displayLanguage Control=select Label=Language
-    - :Use Component>/Root/Application/Components/Form "Prop fields"="{[\n        { name: 'username', label: translations.current['Username'] ?? 'Username', type: 'text', autocomplete: 'username' },\n        { name: 'password', label: translations.current['Password'] ?? 'Password', type: 'password', autocomplete: 'current-password' },\n      ]}" "Prop onSubmit"="{submit}" "Prop savingLabel"="{translations.current['Logging in\u2026'] ?? 'Logging in\u2026'}" "Prop submitLabel"="{translations.current['Log in'] ?? 'Log in'}"
+   "/login" :Screen "Fieldset Class"="card-legend form" Frame=app-frame "Frame Title"="Better Brighter Multi-Ledger" Intro="Welcome to Better Brighter Multi-Ledger \u2014 please log in." "Keep Together"="Better Brighter Multi-Ledger" Load=loginLanguage Template=forms Title="Log in"
+    - :Field Choices=languages Label=Language Name=language Reacts=displayLanguage "When Choices"=yes
+    - :Section Action=logIn Name=login "Saving Label"="Logging in\u2026" "Submit Label"="Log in"
+     a0 :Field Autocomplete=username Label=Username Name=username
+     a1 :Field Autocomplete=current-password Control=password Label=Password Name=password
    "/logistics/assembly-bom" :Screen Description="Consuming a Bill of Materials' component items to produce a finished assembly \u2014 relevant if this ever needs to model a manufactured/kitted product, not just resold wine." Template=not-implemented Title="Assembly BOM Transfer"
    "/order-entry/generate-invoices" :Screen Description="Consolidating open Sales Orders into real invoices automatically, mirroring Generate Purchase Orders on the sales side." Template=not-implemented Title="Generate Sales Invoices"
    "/order-entry/generate-po" :Screen Description="Automatically proposing purchase orders from real reorder levels and stock on hand, staged for a human to actually approve, not auto-posted. Discussed at length but not yet built." Template=not-implemented Title="Generate Purchase Orders"
@@ -1952,22 +1962,22 @@ Root
     - :Entry Control=tree Label=Account Name=name
     - :Entry Control=amount Label=Debit Name=debit
     - :Entry Control=amount Label=Credit Name=credit
-   "/session" :Screen "Calls getActiveLedger">/Root/Application/Calls/getActiveLedger "Calls getBusinesses">/Root/Application/Calls/getBusinesses "Calls getLanguageDirection">/Root/Application/Calls/getLanguageDirection "Calls getLanguages">/Root/Application/Calls/getLanguages "Calls getLedgers">/Root/Application/Calls/getLedgers "Calls getLocalizedText">/Root/Application/Calls/getLocalizedText "Calls getProfitCenters">/Root/Application/Calls/getProfitCenters Source="frontend/src/routes/session/+page.svelte" Title="Choose business, ledger, and language"
-    - :Heading Text="Choose a business, ledger, and language"
-    - :Heading Text=Business
-    - :Field Bind=selectedBusinessId Control=select Label=Business
-    - :Heading Text=Ledger
-    - :Field Bind=selectedLedgerId Control=select Label=Ledger
-    - :Heading Text="Profit Center"
-    - :Field Bind=selectedProfitCenterId Control=select Label="Profit Center"
-    - :Heading Text=Language
-    - :Field Bind=selectedLanguageId Control=select Label=Language
-    - :Action Handler=continueToApp Label=Continue
-   "/setup" :Screen "Calls getDefaultLanguage">/Root/Application/Calls/getDefaultLanguage "Calls getLanguages">/Root/Application/Calls/getLanguages Source="frontend/src/routes/setup/+page.svelte" Title=Setup
-    - :Heading Text=Configuration
-    - :Heading Text="System default language"
-    - :Field Bind=defaultLanguage Control=select Label=Configuration
-    - :Action Handler=saveDefaultLanguage Label=Saving
+   "/session" :Screen "Enter Submits"=continue "Fieldset Class"="card-legend form" Frame=app-frame "Frame Title"="Better Brighter Multi-Ledger" Intro="Pick which business you're working in, which ledger \u2014 \u201cActual\u201d is the real books; anything else is a separate, isolated scenario \u2014 and which language the interface displays in." Load=sessionChoice State=businessesExist Template=forms Title="Choose a business, ledger, and language"
+    - :Field Choices=businesses Label=Business Name=business Reacts=businessChosen "When State"=choose
+    - :Field Choices=ledgersOf "Choices From"=business Label=Ledger Name=ledger "When State"=choose
+    - :Field Choices=profitCentersOf "Choices From"=business Empty="(none)" Label="Profit Center" Name=profitCenter "When Choices"=yes "When State"=choose
+    - :Field Choices=languages Label=Language Name=language Reacts=displayLanguage "When State"=choose
+    - :Section Action=chooseSession Name=continue "Submit Label"=Continue "When State"=choose
+    - :Section Name=firstBusinessText "Needs Role"=Administrator Text="Create the first business to start working." "When State"=none
+    - :Section Action=openNewBusiness Name=newBusiness "Needs Role"=Administrator "Submit Label"="New Business" "When State"=none
+    - :Section Name=askAdministrator Text="Ask an Administrator to create a business." "Unless Role"=Administrator "When State"=none
+   "/setup" :Screen Load=defaultLanguage Template=forms Title=Configuration
+    - :Field Choices=languages Label="System default language" Name=defaultLanguage "Needs Role"=Administrator
+    - :Section Action=saveDefaultLanguage Name=saveDefault "Needs Role"=Administrator "Submit Label"=Save
+    - :Tile Description="The whole entity table, walked from its one root, in hierarchy order." Href="/setup/tree" Roles="Administrator Developer" Title="Entity Tree"
+    - :Tile Description="Create, rename, reparent, change the relation of, or delete any entity; assign account numbers." Href="/editor" Roles="Administrator Developer" Title="Structured Editor"
+    - :Tile Description="Create accounts, assign roles, deactivate, reset passwords." Href="/setup/users" Roles=Administrator Title=Users
+    - :Tile Description="Close a period to block normal posting into it, or reopen one for a correction." Href="/setup/periods" Roles=Administrator Title="Accounting Periods"
    "/setup/bank-accounts" :Screen Delete=unregisterBankAccount "Empty Text"="No bank accounts registered yet." Hint="Insert registers a bank account. Delete unregisters the selected one." Insert=registerBankAccount Intro="Registering which real accounts represent actual cash/bank accounts \u2014 distinct from the broader Chart of Accounts, since Inventory or Accounts Receivable also sit under Asset but are genuinely not cash. Each real bank account has its own real business or division scope (a division may bank with a different bank from another) and its own real, optional overdraft limit." Key=account "List Title"="Registered bank accounts" Records=bankAccounts Template=list Title="Bank Accounts"
     - :Section Table=cashPosition Title="Current cash position"
     - :Entry Label=Account Name=name

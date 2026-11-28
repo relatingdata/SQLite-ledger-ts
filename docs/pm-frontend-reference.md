@@ -327,9 +327,12 @@ Contact Type (`docs/contact-types-and-translations.md`). `setContact`
 replaces every contact field: a field left out is cleared, so the
 page always sends the whole form.
 
-## `frontend/src/routes/login/+page.svelte` — the login screen
+## `/login` — the login screen
 
-The brand name itself is never line-broken mid-phrase: a non-breaking
+Generated from the forms template: the `language` parameter
+(`paramLoads.loginLanguage`, `reactions.displayLanguage`) and the
+`logIn` action, which goes on to `/session`. The brand name itself (the
+screen's `Keep Together`) is never line-broken mid-phrase: a non-breaking
 space joins each word, regardless of which translated language wraps
 around it, without forcing the whole sentence onto one line (which
 would risk overflow on a narrow screen).
@@ -592,7 +595,13 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "stock-listing-by-division" (`shared-fixtures/tests/stock-listing-by-division.csv`)
 - "stock-listing-over-capacity" (`shared-fixtures/tests/stock-listing-over-capacity.csv`)
 
-## `frontend/src/routes/session/+page.svelte` — the Business/Ledger/Profit Center picker
+## `/session` — the Business/Ledger/Profit Center picker
+
+Generated from the forms template: `paramLoads.sessionChoice`,
+`states.businessesExist`, `reactions.businessChosen` and
+`reactions.displayLanguage`, the `ledgersOf` and `profitCentersOf`
+sources (`Choices From` the business), and the `chooseSession` and
+`openNewBusiness` actions; Enter anywhere continues.
 
 **No business yet**: a new database has none. The page then says so and,
 for an Administrator, offers **New Business** (`/setup/new-business`),

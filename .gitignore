@@ -114,3 +114,8 @@ frontend/src/routes/arap/ap-payment/+page.svelte
 frontend/src/routes/arap/ar-receipt/+page.svelte
 docs/screens-inventory.md
 backend/data/missing-translations.csv
+frontend/src/routes/+page.svelte
+frontend/src/routes/login/+page.svelte
+frontend/src/routes/session/+page.svelte
+frontend/src/routes/setup/+page.svelte
+frontend/src/routes/customer-terminal/+page.svelte
