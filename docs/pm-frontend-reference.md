@@ -445,7 +445,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 ## The remaining screens, by route
 
 Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/editor`,
-`/items`, `/locations`, `/pos`, `/post`, `/setup/business-setup`,
+`/items`, `/locations`, `/pos`, `/setup/business-setup`,
 `/setup/business-structure` (the Business Structure popup,
 `BusinessStructurePopup.svelte`) and `/setup/new-business`, each
 described in its own section.
@@ -743,9 +743,21 @@ of a word; the target language starts on the first other language
 Tests (*Testing: Unit*, "Running the tests"):
 - "help-text-in-german" (`shared-fixtures/tests/help-text-in-german.csv`)
 
-## `frontend/src/routes/post/+page.svelte` — the General Journal posting screen
+## `/post` — the General Journal posting screen
 
-**Accounts offered** (`postableAccounts`): postable accounts with no
+Generated from the forms template: the date, reference, description and
+recurrence are parameters (the number of occurrences only for a
+recurring entry); the lines are a `Lines` section of account, memo,
+debit and credit, starting from `lineLoads.journalStart`, edited by
+`lineEdits.journal` (`journalGrid`, below), totalled by
+`lineTotals.journal` and saved by `formActions.postJournal`: each line
+staged and the entry posted, or with a recurrence a recurring journal
+(`createRecurringJournal`). `states.journalEntry` is `balanced` once
+the entry can be saved (Save is enabled only then), and names the
+period's status, the balance, and a warning when the date falls in a
+closed period. Cancel clears the entry.
+
+**Accounts offered** (`sources.journalAccounts`): postable accounts with no
 children, of the business's own Chart of Accounts prototype (the
 relation each prototype account and each business carries,
 `backend/schema/00-core.sql`), plus accounts with no prototype at all

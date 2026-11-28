@@ -83,6 +83,7 @@ import {
   resolveRolloverLines,
   stageLine,
   postJournalEntry,
+  createRecurringJournal,
   createLedger,
   getReportingPeriods,
   type CloseBooksPreview,
@@ -169,6 +170,7 @@ import {
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
+import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
 
 export interface Context {
@@ -266,6 +268,30 @@ const againstAxis = (choices: Choice[], other: string): Choice[] => {
 };
 
 export const sources: Record<string, (business: string, ledger: string) => Promise<Choice[]>> = {
+  /** The accounts a General Journal line can post to: postable accounts
+   * with no children, of the business's own Chart of Accounts prototype,
+   * and accounts with no prototype at all; a rollover's ledger node is
+   * not a child, and is not offered. Each names its number and, when it
+   * has one, its currency. */
+  journalAccounts: async (business) => {
+    const accounts = await getEntityTree();
+    const nameOf = (id: number | null) => (id == null ? null : accounts.find((a) => a.id === id)?.name ?? null);
+    const own = nameOf(accounts.find((a) => a.name === business)?.relation_id ?? null);
+    const prototypes = new Set(['English CoA', 'German CoA', 'French CoA', 'Italian CoA', 'Swiss CoA']);
+    const ledgerIds = new Set(accounts.filter((a) => accounts.find((p) => p.id === a.parent_id)?.name === 'Ledgers').map((a) => a.id));
+    const isLedgerNode = (a: (typeof accounts)[number]) => a.relation_id != null && ledgerIds.has(a.relation_id);
+    return accounts
+      .filter((a) => {
+        if (isLedgerNode(a)) return false;
+        if (!a.is_postable_account || accounts.some((ch) => ch.parent_id === a.id && !isLedgerNode(ch))) return false;
+        const prototype = nameOf(a.relation_id);
+        return prototype == null || !prototypes.has(prototype) || prototype === own;
+      })
+      .map((a) => ({
+        value: t(a.name),
+        label: `${a.accountnumber ? `${a.accountnumber} \u2014 ${t(a.name)}` : a.name}${a.currency ? ` (${a.currency})` : ''}`,
+      }));
+  },
   /** Report axes (axisChoices). */
   axes: axisChoices,
   /** How a user's amounts can be written. */
@@ -1560,6 +1586,30 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Posts a General Journal entry (its lines as JSON in lines): each
+   * line staged and the entry posted, or with a recurrence (recurrence,
+   * occurrences) a recurring journal starting on its date. */
+  postJournal: async (c, v) => {
+    if (!v.reference?.trim()) throw new Error(`${t('Reference')} is required.`);
+    const rows = asJournal(JSON.parse(v.lines || '[]'));
+    if (!canSave(rows)) throw new Error(t('This entry does not balance yet.'));
+    const business = asBusinessName(c.business);
+    const ledger = asLedgerName(c.ledger);
+    const lines = activeRows(rows).map((r) => ({
+      account: asAccountName(r.account),
+      amount_minor: parseMinorUnits(r.debit || '0') - parseMinorUnits(r.credit || '0'),
+      memo: r.memo || undefined,
+    }));
+    if (!v.recurrence || v.recurrence === 'once') {
+      for (const line of lines) {
+        await stageLine({ reference: v.reference, business, ledger, description: v.description || undefined, transdate: v.date, ...line });
+      }
+      await postJournalEntry(v.reference, business, ledger);
+    } else {
+      await createRecurringJournal(business, ledger, v.reference, v.date, v.recurrence as 'weekly' | 'monthly' | 'yearly', lines, v.description || undefined, v.occurrences ? Number(v.occurrences) : undefined);
+    }
+    return { message: `${v.reference} \u2014 ${t('Saved.')}`, reference: '', description: '', recurrence: 'once', occurrences: '' };
+  },
   /** Closes the session's ledger through a date: normal posting on or
    * before it is rejected. */
   closePeriod: async (c, v) => {
@@ -2532,6 +2582,8 @@ const storedLanguage = () => (typeof localStorage !== 'undefined' ? localStorage
 
 /** A Lines section's first rows, from the screen's parameters. */
 export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values[]>> = {
+  /** The General Journal's first, empty line. */
+  journalStart: async () => [emptyRow() as unknown as Values],
   /** One empty invoice line to start from. */
   blankInvoiceLine: async () => [{ description: '', quantity: '', unitPrice: '', amount: '', tax: '' }],
   /** What the outlet chosen (outlet) has below its reorder level, each
@@ -2618,6 +2670,34 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** A General Journal entry (its lines as JSON in lines): balanced
+   * when it can be saved; the ledger's period status and the balance,
+   * and a warning when its date (date) is in a closed period. */
+  journalEntry: async (c, v) => {
+    const rows = asJournal(JSON.parse(v.lines || '[]'));
+    const period = await getPeriodStatus(asBusinessName(c.business), asLedgerName(c.ledger)).catch(() => null);
+    const closedThrough = period?.locked_through_date ?? '';
+    const difference = differenceMinor(rows);
+    const balance =
+      activeRows(rows).length === 0
+        ? t('Add at least two lines to begin.')
+        : canSave(rows)
+          ? `\u2713 ${t('Balanced')}`
+          : difference === 0
+            ? t('Pick an account for every line to finish.')
+            : `${t('Out of balance by')} ${amount(Math.abs(difference))}`;
+    return {
+      state: canSave(rows) ? 'balanced' : '',
+      lines: [
+        { label: t('Period'), value: closedThrough ? `${t('Closed through')} ${closedThrough}` : t('Period open') },
+        { label: t('Balance'), value: balance },
+      ],
+      note:
+        closedThrough && v.date && v.date <= closedThrough
+          ? `${v.date} ${t('falls within a closed period (through')} ${closedThrough}) \u2014 ${t('this will be rejected unless the period is reopened first.')}`
+          : '',
+    };
+  },
   /** A restocking run: lines to choose once an outlet is (lines, with what
    * it has below its reorder level), then its picking list (picking) until
    * every line is ticked off (picked). */
@@ -2732,4 +2812,35 @@ export const statuses: Record<string, (c: Context) => Promise<string>> = {
       ? `${where}${t('Closed')} through ${status.locked_through_date}${status.changed_at ? ` \u2014 set ${status.changed_at}` : ''}`
       : `${where}${t('Open')} \u2014 normal posting is allowed on any date${status.changed_at ? ` \u2014 last changed ${status.changed_at}` : ''}`;
   },
+};
+
+/** How a Lines section's rows change as they are edited: a change to a
+ * row's field, a row added (Insert), a row removed (Delete). */
+export type LineEdit = {
+  change: (rows: Values[], index: number, field: string) => Values[];
+  add: (rows: Values[]) => Values[];
+  remove: (rows: Values[], index: number) => Values[];
+};
+const asJournal = (rows: Values[]) => rows as unknown as JournalRow[];
+const fromJournal = (rows: JournalRow[]) => rows as unknown as Values[];
+export const lineEdits: Record<string, LineEdit> = {
+  /** The General Journal grid (journalGrid): one side per line, the
+   * last line balancing the others, a line added when the last is
+   * complete and the entry does not balance. */
+  journal: {
+    change: (rows, index, field) => {
+      const next = asJournal(rows).map((r) => ({ ...r }));
+      if (field === 'debit' && next[index].debit) next[index].credit = '';
+      if (field === 'credit' && next[index].credit) next[index].debit = '';
+      return fromJournal(autoBalanceTrailingRow(autoExpandIfTrailingRowFilled(next), index));
+    },
+    add: (rows) => fromJournal(addRow(asJournal(rows))),
+    remove: (rows, index) => fromJournal(removeRowAt(asJournal(rows), index)),
+  },
+};
+
+/** A Lines section's footer: a total per field. */
+export const lineTotals: Record<string, (rows: Values[]) => Values> = {
+  /** The General Journal's debit and credit totals. */
+  journal: (rows) => ({ debit: amount(debitTotalMinor(asJournal(rows))), credit: amount(creditTotalMinor(asJournal(rows))) }),
 };

@@ -1761,28 +1761,17 @@ Root
     - :Heading Text="Cash tendered"
     - :Field Bind=cashTendered Control=input Label="Cash tendered" Placeholder=0.00
     - :Action Handler=completeSale
-   "/post" :Screen "Calls createRecurringJournal">/Root/Application/Calls/createRecurringJournal "Calls getBusinesses">/Root/Application/Calls/getBusinesses "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getLedgers">/Root/Application/Calls/getLedgers "Calls getPeriodStatus">/Root/Application/Calls/getPeriodStatus "Calls postJournalEntry">/Root/Application/Calls/postJournalEntry "Calls stageLine">/Root/Application/Calls/stageLine Source="frontend/src/routes/post/+page.svelte" Title="General Journal"
-    - :Heading Text="General Journal"
-    - :Heading Text=Date
-    - :Field Bind=transdate Control=input Label=Date Type=date
-    - :Heading Text=Reference
-    - :Field Bind=reference Control=input Label=Reference Placeholder="e.g. GJ-1001"
-    - :Heading Text=Description
-    - :Field Bind=description Control=input Label=Description Placeholder="{translations.current['optional'] ?? 'optional'}"
-    - :Heading Text=Recurrence
-    - :Field Bind=recurrence Control=select Label=Recurrence
-    - :Heading Text="Number of occurrences"
-    - :Field Bind=recurrenceCount Control=input Label="Number of occurrences" Placeholder="leave blank for ongoing"
-    - :Column Label=Account
-    - :Column Label=Memo
-    - :Column Label=Debit
-    - :Column Label=Credit
-    - :Field Bind=row.account Control=select Label="General Journal"
-    - :Field Bind=row.memo Control=input Label="General Journal" Placeholder="{translations.current['optional'] ?? 'optional'}"
-    - :Field Bind=row.debit Control=input Label="General Journal" Placeholder=0.00
-    - :Field Bind=row.credit Control=input Label="General Journal" Placeholder=0.00
-    - :Action Handler=save Label=Save
-    - :Action Handler=cancel Label=Cancel
+   "/post" :Screen Intro="A direct, multi-line entry into the ledger \u2014 debits and credits across any accounts, balanced to zero. Fill in the header fields, add lines until the entry balances, then Save." State=journalEntry Template=forms Title="General Journal"
+    - :Field Control=date Default=today Label=Date Name=date
+    - :Field Control=text Label=Reference Name=reference Placeholder="e.g. GJ-1001"
+    - :Field Class=grow Control=text Label=Description Name=description Placeholder=optional
+    - :Field Default=once Label=Recurrence Name=recurrence Options="once=Once weekly=Weekly monthly=Monthly yearly=Yearly"
+    - :Field Control=text In="weekly monthly yearly" Label="Number of occurrences" Name=occurrences Placeholder="leave blank for ongoing" "When Param"=recurrence
+    - :Section Action=postJournal "Add Label"="+ Add line" "Cancel Label"=Cancel "Enabled State"=balanced Hint="Press Insert to add a line; Delete on an empty field or the account picker to remove one." "Line Edits"=journal "Line Totals"=journal Lines=journalStart Name=lines Reset=yes "Submit Label"=Save "Table Class"="lines-table journal-grid"
+     a0 :Field Choices=journalAccounts Label=Account Name=account
+     a1 :Field Label=Memo Name=memo Placeholder=optional
+     a2 :Field Control=amount Label=Debit Name=debit Placeholder=0.00
+     a3 :Field Control=amount Label=Credit Name=credit Placeholder=0.00
    "/projects" :Screen Intro="Clocking in is placing a real, standing order for an employee's own product \u2014 their time, at their own real price per hour. Clocking out completes its real delivery, rendering the hours worked genuinely due for payment." State=projectClock Template=forms Title=Projects
     - :Field Choices=employees Empty="Select employee..." Label=Employee Name=employee
     - :Section Action=clockIn Name=clockIn "Submit Label"="Clock in" "When State"=out

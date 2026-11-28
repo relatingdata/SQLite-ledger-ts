@@ -883,7 +883,7 @@
         #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineLoads, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineEdits, lineLoads, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -959,7 +959,7 @@
         (list #"  $effect(() => {\n    JSON.stringify(params);\n"
               (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) outcomes)
               #"    untrack(() => refresh());\n  });\n"))
-      (lists:map (lambda (sec) (lines-functions s sec)) lined)
+      (lists:map (lambda (sec) (lines-functions s sec params)) lined)
       (lists:map (lambda (f) (list #"  $effect(() => {\n    params." (val s f #"Name") #" = $page.url.searchParams.get(" (js (val s f #"Query")) #") ?? '';\n  });\n"))
                  (lists:filter (lambda (f) (=/= (val s f #"Query") 'undefined)) params))
       (lists:map (lambda (sec) (list #"  let picks_" (val s sec #"Name") #": (Choice & { note?: string })[] = $state([]);\n  let pickTotal_" (val s sec #"Name") #" = $state(0);\n"))
@@ -1071,7 +1071,9 @@
                                                   (opts (lists:map (lambda (o) (let (((list v l) (binary:split o #"="))) (list #"<option value=" (js v) #">" (t (binary:replace l #"_" #" " '(global))) #"</option>")))
                                                                    (binary:split opts #" " '(global trim_all)))))
                                                 #"</select>"))
-                               (c (list #"<input type=" (js c) #" bind:value={params." (val s f #"Name") #"} />")))
+                               (c (list #"<input type=" (js c) #" bind:value={params." (val s f #"Name") #"}"
+                                        (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))
+                                        #" />")))
                              #"</fieldset>\n"))))
                      (lists:filter (lambda (f) (=/= (val s f #"Control") #"hidden")) params))
           #"  </div>\n"
@@ -1103,7 +1105,7 @@
 ;; state (When State).
 (defun param-when (s f body)
   (let* ((a (case (val s f #"When Choices") ('undefined body) (_ (list #"    {#if (paramChoices." (val s f #"Name") #" ?? []).length > 0}\n" body #"    {/if}\n")))))
-    (roles-when s f (case (val s f #"When State") ('undefined a) (w (list #"    {#if " (states-test w) #"}\n" a #"    {/if}\n"))))))
+    (param-test s f (roles-when s f (case (val s f #"When State") ('undefined a) (w (list #"    {#if " (states-test w) #"}\n" a #"    {/if}\n")))))))
 
 (defun state-block (s id)
   (if (== (val s id #"State") 'undefined) #""
@@ -1223,31 +1225,83 @@
 ;; A Lines section: rows of its fields (Lines: lineLoads, reloaded when
 ;; any parameter named in its Lines From changes), each row removable,
 ;; Add Label adding one; its Action (with the parameters and the rows as
-;; JSON under its Name) by its Submit Label.
-(defun lines-functions (s sec)
-  (let ((n (val s sec #"Name"))
-        (froms (binary:split (val s sec #"Lines From" #"") #" " '(global trim_all))))
-    (list #"  $effect(() => {\n    JSON.stringify([" (lists:join #", " (lists:map (lambda (f) (list #"params." f)) froms)) #"]);\n"
-          #"    lineLoads." (val s sec #"Lines") #"(context(), untrack(() => ({ ...params }))).then((x) => (lines_" n #" = x)).catch(() => (lines_" n #" = []));\n  });\n"
+;; JSON under its Name) by its Submit Label. With Line Edits, the
+;; runtime's lineEdits change the rows as they are edited, add one
+;; (Insert, or Add) and remove one (Delete in an empty field, or its
+;; button), and the state follows; with Line Totals, a footer of totals;
+;; with Reset, the rows load again once saved; Cancel Label clears it all.
+(defun lines-functions (s sec params)
+  (let* ((n (val s sec #"Name"))
+         (edits (val s sec #"Line Edits"))
+         (froms (binary:split (val s sec #"Lines From" #"") #" " '(global trim_all)))
+         (load (list #"lineLoads." (val s sec #"Lines") #"(context(), untrack(() => ({ ...params }))).then((x) => (lines_" n #" = x)).catch(() => (lines_" n #" = []))")))
+    (list #"  function loadLines_" n #"() {\n    " load #";\n  }\n"
+          #"  $effect(() => {\n    JSON.stringify([" (lists:join #", " (lists:map (lambda (f) (list #"params." f)) froms)) #"]);\n"
+          #"    loadLines_" n #"();\n  });\n"
+          (case (val s sec #"Line Totals")
+            ('undefined #"")
+            (tt (list #"  const totals_" n #" = $derived(lineTotals." tt #"(lines_" n #"));\n")))
+          (case edits
+            ('undefined #"")
+            (e (list #"  $effect(() => {\n    JSON.stringify(lines_" n #");\n    untrack(() => refresh());\n  });\n"
+                     #"  function lineChanged_" n #"(i: number, field: string) {\n    lines_" n #" = lineEdits." e #".change(lines_" n #", i, field);\n  }\n"
+                     #"  function lineKeys_" n #"(e: KeyboardEvent, i: number) {\n"
+                     #"    if (e.key === 'Insert') {\n      e.preventDefault();\n      lines_" n #" = lineEdits." e #".add(lines_" n #");\n      return;\n    }\n"
+                     #"    const target = e.target as HTMLInputElement | HTMLSelectElement;\n"
+                     #"    if (e.key === 'Delete' && (target.tagName === 'SELECT' || target.tagName === 'INPUT') && target.value === '') {\n"
+                     #"      e.preventDefault();\n      lines_" n #" = lineEdits." e #".remove(lines_" n #", i);\n    }\n  }\n")))
+          (case (val s sec #"Cancel Label")
+            ('undefined #"")
+            (_ (list #"  function cancelLines_" n #"() {\n    Object.assign(params, { "
+                     (lists:join #", " (lists:map (lambda (f) (list (val s f #"Name") #": " (report-default s f)))
+                                                  params))
+                     #" });\n    done = '';\n    error = '';\n    loadLines_" n #"();\n  }\n")))
           #"  async function submitLines_" n #"() {\n    done = '';\n    error = '';\n"
-          #"    try {\n      const next = await formActions." (val s sec #"Action") #"(context(), { ...formValues(), ...params, ...eachRows() });\n      settle(next, () => {});\n      await refresh();\n"
+          #"    try {\n      const next = await formActions." (val s sec #"Action") #"(context(), { ...formValues(), ...params, ...eachRows() });\n      settle(next, () => {});\n"
+          (if (== (val s sec #"Reset") 'undefined) #"" (list #"      loadLines_" n #"();\n"))
+          #"      await refresh();\n"
           #"    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n  }\n")))
 
 (defun lines-table (s sec)
-  (let ((n (val s sec #"Name"))
-        (fields (app-view:things s sec)))
+  (let* ((n (val s sec #"Name"))
+         (edits (val s sec #"Line Edits"))
+         (fields (app-view:things s sec))
+         (changed (lambda (f ev) (if (== edits 'undefined) #"" (list #" " ev #"={() => lineChanged_" n #"(i, " (js (val s f #"Name")) #")}"))))
+         (numeric (lambda (f) (lists:member (val s f #"Control") (list #"number" #"amount"))))
+         (add (if (== edits 'undefined) (list #"[...lines_" n #", " (blank-defaults s fields) #"]") (list #"lineEdits." edits #".add(lines_" n #")")))
+         (remove (if (== edits 'undefined) (list #"lines_" n #".filter((_, j) => j !== i)") (list #"lineEdits." edits #".remove(lines_" n #", i)")))
+         (enabled (case (val s sec #"Enabled State") ('undefined #"") (w (list #" || !" (states-test w))))))
     (list
       #"  <table class=" (js (val s sec #"Table Class" #"lines-table")) #">\n    <thead><tr>"
-      (lists:map (lambda (f) (list #"<th" (if (== (val s f #"Control") #"number") #" class='num'" #"") #">" (t (val s f #"Label" (val s f #"Name"))) #"</th>")) fields)
-      #"<th></th></tr></thead>\n    <tbody>\n      {#each lines_" n #" as line, i}\n        <tr>"
-      (lists:map (lambda (f) (list #"<td" (if (== (val s f #"Control") #"number") #" class='num'" #"") #"><input"
-                                   (case (val s f #"Control") (#"number" #" type='number' min='1' class='qty-input'") (_ #""))
-                                   #" bind:value={line." (val s f #"Name") #"}"
+      (lists:map (lambda (f) (list #"<th" (if (funcall numeric f) #" class='num'" #"") #">" (t (val s f #"Label" (val s f #"Name"))) #"</th>")) fields)
+      #"<th></th></tr></thead>\n    <tbody>\n      {#each lines_" n #" as line, i}\n        <tr"
+      (if (== edits 'undefined) #"" (list #" onkeydown={(e) => lineKeys_" n #"(e, i)}"))
+      #">"
+      (lists:map (lambda (f)
+                   (let ((name (val s f #"Name")))
+                     (list #"<td" (if (funcall numeric f) #" class='num'" #"") #">"
+                           (if (=/= (val s f #"Choices") 'undefined)
+                             (list #"<select bind:value={line." name #"}" (funcall changed f #"onchange") #"><option value=''>{'\\u2014'}</option>{#each options." name #" ?? [] as o}<option value={o}>{optionLabels." name #"?.[o] ?? o}</option>{/each}</select>")
+                             (list #"<input"
+                                   (case (val s f #"Control") (#"number" #" type='number' min='1' class='qty-input'") (#"amount" #" class='num' inputmode='decimal'") (_ #""))
+                                   #" bind:value={line." name #"}" (funcall changed f #"oninput")
                                    (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))
-                                   #" /></td>")) fields)
-      #"<td><button type='button' class='btn secondary small' onclick={() => (lines_" n #" = lines_" n #".filter((_, j) => j !== i))}>{'\\u2715'}</button></td></tr>\n      {/each}\n    </tbody>\n  </table>\n"
-      #"  <button type='button' class='btn secondary' onclick={() => (lines_" n #" = [...lines_" n #", " (blank-defaults s fields) #"])}>" (t (val s sec #"Add Label" #"Add")) #"</button>\n"
-      #"  <button class='btn' onclick={submitLines_" n #"} disabled={lines_" n #".length === 0}>" (t (val s sec #"Submit Label" #"Save")) #"</button>\n")))
+                                   #" />"))
+                           #"</td>")))
+                 fields)
+      #"<td><button type='button' class='btn secondary small' onclick={() => (lines_" n #" = " remove #")}>{'\\u2715'}</button></td></tr>\n      {/each}\n    </tbody>\n"
+      (case (val s sec #"Line Totals")
+        ('undefined #"")
+        (_ (list #"    <tfoot><tr>"
+                 (lists:map (lambda (f) (list #"<td" (if (funcall numeric f) #" class='num'" #"") #"><strong>{totals_" n #"." (val s f #"Name") #" ?? ''}</strong></td>")) fields)
+                 #"<td></td></tr></tfoot>\n")))
+      #"  </table>\n"
+      (case (val s sec #"Hint") ('undefined #"") (h (list #"  <p class='hint'>" (t h) #"</p>\n")))
+      #"  <div class='button-row'>\n"
+      #"  <button type='button' class='btn secondary' onclick={() => (lines_" n #" = " add #")}>" (t (val s sec #"Add Label" #"Add")) #"</button>\n"
+      #"  <button class='btn' onclick={submitLines_" n #"} disabled={lines_" n #".length === 0" enabled #"}>" (t (val s sec #"Submit Label" #"Save")) #"</button>\n"
+      (case (val s sec #"Cancel Label") ('undefined #"") (c (list #"  <button type='button' class='btn secondary' onclick={cancelLines_" n #"}>" (t c) #"</button>\n")))
+      #"  </div>\n")))
 
 (defun outline-block (s sec)
   (let ((n (list #"outline_" (val s sec #"Name"))))
