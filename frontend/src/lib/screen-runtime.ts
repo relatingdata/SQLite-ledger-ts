@@ -130,6 +130,9 @@ import {
   getContact,
   payEmployeeWages,
   getOrganizationChart,
+  writeOffItems,
+  receiveLot,
+  getExpiringStock,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -291,6 +294,18 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     const byId = new Map(entities.map((e) => [e.id, e]));
     const underExpense = (e: EntityNode | undefined): boolean => !!e && (e.name === 'Expense' || underExpense(e.parent_id !== null ? byId.get(e.parent_id) : undefined));
     return entities.filter((e) => e.is_postable_account && underExpense(e.parent_id !== null ? byId.get(e.parent_id) : undefined)).map((e) => ({ value: e.name, label: e.name }));
+  },
+  /** The accounts directly under Expense. */
+  expenseHeads: async () => {
+    const entities = await getEntityTree();
+    const root = entities.find((e) => e.name === 'Expense');
+    return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name }));
+  },
+  /** The accounts directly under Asset. */
+  assetHeads: async () => {
+    const entities = await getEntityTree();
+    const root = entities.find((e) => e.name === 'Asset');
+    return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name }));
   },
   /** The roles, by name. */
   roles: async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name })),
@@ -1433,6 +1448,39 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await clockOutOfProject(asEmployeeName(v.employee), asBusinessName(c.business), asLedgerName(c.ledger));
     return { message: `${v.employee} clocked out \u2014 the real hours worked have been posted as due for payment.` };
   },
+  /** Writes off broken, spoiled or expired stock: quantity of an item at
+   * a unit cost, charged to an expense account out of an inventory
+   * account, with a reason, on a date (today when blank). */
+  writeOff: async (c, v) => {
+    await writeOffItems({
+      business: asBusinessName(c.business),
+      ledger: asLedgerName(c.ledger),
+      reference: v.reference,
+      itemName: asItemName(v.item),
+      quantity: Math.round(Math.abs(Number(v.quantity))),
+      unitCostMinor: Math.round(Math.abs(Number(v.unitCost)) * 100),
+      writeOffExpenseAccount: asAccountName(v.expenseAccount),
+      inventoryAccount: v.inventoryAccount,
+      reason: v.reason,
+      transdate: v.transdate || undefined,
+    });
+    return { message: `Wrote off ${v.quantity} of ${v.item}.` };
+  },
+  /** Receives a lot of an item: its number, received and (optionally)
+   * expiration dates, and quantity. */
+  receiveLot: async (c, v) => {
+    await receiveLot({
+      business: asBusinessName(c.business),
+      ledger: asLedgerName(c.ledger),
+      reference: v.reference,
+      itemName: asItemName(v.item),
+      lotNumber: v.lotNumber,
+      receivedDate: v.receivedDate,
+      expirationDate: v.expirationDate || null,
+      quantity: Math.round(Math.abs(Number(v.quantity))),
+    });
+    return { message: `Received lot ${v.lotNumber} of ${v.item}.` };
+  },
   /** A new vocabulary word (word). */
   addVocabularyWord: async (_c, v) => {
     if (!(v.word ?? '').trim()) return;
@@ -1522,6 +1570,8 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
 export interface Table {
   columns: { name: string; label: string; numeric?: boolean }[];
   rows: { cells: Row; classes?: Record<string, string> }[];
+  /** Said when there are no rows. */
+  empty?: string;
 }
 
 /** A grid's row: its key, text cells, which check columns are ticked,
@@ -1638,7 +1688,29 @@ export const lineActions: Record<string, (c: Context, lines: Values[]) => Promis
 };
 
 /** The tables a list screen shows above its list. */
-export const tables: Record<string, (c: Context) => Promise<Table>> = {
+export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> = {
+  /** The lots expiring within a number of days (withinDays, 30 when
+   * blank) or already expired (overdue). */
+  expiringStock: async (_c, v) => {
+    const days = Number(v?.withinDays) > 0 ? Number(v?.withinDays) : 30;
+    return {
+      columns: [
+        { name: 'item', label: t('Item') },
+        { name: 'lot', label: t('Lot') },
+        { name: 'expires', label: t('Expires') },
+        { name: 'quantity', label: t('Quantity'), numeric: true },
+        { name: 'days', label: t('Days'), numeric: true },
+      ],
+      rows: (await getExpiringStock(undefined, days)).map((lot) => {
+        const overdue = lot.days_until_expiration < 0 ? 'overdue' : '';
+        return {
+          cells: { item: lot.item, lot: lot.lot_number, expires: lot.expiration_date, quantity: String(lot.quantity_on_hand), days: String(lot.days_until_expiration) },
+          classes: { item: overdue, lot: overdue, expires: overdue, quantity: overdue, days: overdue },
+        };
+      }),
+      empty: `Nothing expiring within ${days} days.`,
+    };
+  },
   /** Cash by currency: balance, overdraft limit, and headroom (warn when
    * below zero). */
   cashPosition: async (c) => ({

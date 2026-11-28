@@ -2256,48 +2256,25 @@ Root
     - :Field Choices=locations Control=choose Empty="Select location\u2026" Filter=sameCityAsFrom Label="To location" Name=toLocation
     - :Field Control=number Label=Quantity Name=quantity Reset=yes
     - :Field Control=text Label=Reference Name=reference Reset=yes
-   "/stock/write-offs" :Screen "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getExpiringStock">/Root/Application/Calls/getExpiringStock "Calls listItems">/Root/Application/Calls/listItems "Calls receiveLot">/Root/Application/Calls/receiveLot "Calls writeOffItems">/Root/Application/Calls/writeOffItems Source="frontend/src/routes/stock/write-offs/+page.svelte" Title="Stock Write-offs & Expiration"
-    - :Heading Text="Write-offs & Expiration"
-    - :Heading Text="Write off stock"
-    - :Heading Text=Reference
-    - :Field Bind=woReference Control=input Label=Reference Placeholder="e.g. WO-1001"
-    - :Heading Text=Date
-    - :Field Bind=woDate Control=input Label=Date Type=date
-    - :Heading Text=Item
-    - :Field Bind=woItem Control=select Label=Item
-    - :Heading Text=Quantity
-    - :Field Bind=woQuantity Control=input Label=Quantity Placeholder="e.g. 15"
-    - :Heading Text="Unit cost"
-    - :Field Bind=woUnitCost Control=input Label="Unit cost" Placeholder=0.00
-    - :Heading Text="Write-off expense account"
-    - :Field Bind=woExpenseAccount Control=select Label="Write-off expense account"
-    - :Heading Text="Inventory account"
-    - :Field Bind=woInventoryAccount Control=select Label="Inventory account"
-    - :Heading Text=Reason
-    - :Field Bind=woReason Control=input Label=Reason Placeholder="e.g. Spoiled, damaged in transit"
-    - :Action Handler=submitWriteOff
-    - :Heading Text="Receive a lot"
-    - :Heading Text=Reference
-    - :Field Bind=lotReference Control=input Label=Reference Placeholder="e.g. LOT-REC-1001"
-    - :Heading Text="Lot number"
-    - :Field Bind=lotNumber Control=input Label="Lot number" Placeholder="e.g. L-2027-03"
-    - :Heading Text=Item
-    - :Field Bind=lotItem Control=select Label=Item
-    - :Heading Text="Received date"
-    - :Field Bind=lotReceivedDate Control=input Label="Received date" Type=date
-    - :Heading Text="Expiration date"
-    - :Field Bind=lotExpirationDate Control=input Label="Expiration date" Placeholder=optional Type=date
-    - :Heading Text=Quantity
-    - :Field Bind=lotQuantity Control=input Label=Quantity Placeholder="e.g. 100"
-    - :Action Handler=submitReceiveLot
-    - :Heading Text="Expiring Stock"
-    - :Heading Text="Within (days)"
-    - :Field Bind=withinDays Control=input Label="Within (days)" Type=number
-    - :Column Label=Item
-    - :Column Label=Lot
-    - :Column Label=Expires
-    - :Column Label=Quantity
-    - :Column Label=Days
+   "/stock/write-offs" :Screen Intro="Write off broken, spoiled, or expired stock \u2014 a real transaction, reducing quantity on hand and recognizing the loss in the ledger, not just an adjustment with no accounting consequence. Track batches/lots with their own expiration dates below, separate from a item's overall quantity." Template=forms Title="Write-offs & Expiration"
+    - :Section Action=writeOff Card=form-card Name=writeOff "Submit Label"="Write off" Title="Write off stock"
+     a0 :Field Label=Reference Name=reference Placeholder="e.g. WO-1001" Reset=yes
+     a1 :Field Control=date Label=Date Name=transdate
+     a2 :Field Choices=items Control=select Empty="Select\u2026" Label=Item Name=item
+     a3 :Field Label=Quantity Name=quantity Placeholder="e.g. 15" Reset=yes
+     a4 :Field Label="Unit cost" Name=unitCost Placeholder=0.00 Reset=yes
+     a5 :Field Choices=expenseHeads Control=select Empty="Select\u2026" Label="Write-off expense account" Name=expenseAccount
+     a6 :Field Choices=assetHeads Control=select Default=Inventory Label="Inventory account" Name=inventoryAccount
+     a7 :Field Label=Reason Name=reason Placeholder="e.g. Spoiled, damaged in transit" Reset=yes
+    - :Section Action=receiveLot Card=form-card Name=lot "Submit Label"="Receive lot" Title="Receive a lot"
+     a0 :Field Label=Reference Name=reference Placeholder="e.g. LOT-REC-1001" Reset=yes
+     a1 :Field Label="Lot number" Name=lotNumber Placeholder="e.g. L-2027-03" Reset=yes
+     a2 :Field Choices=items Control=select Empty="Select\u2026" Label=Item Name=item
+     a3 :Field Control=date Label="Received date" Name=receivedDate
+     a4 :Field Control=date Label="Expiration date" Name=expirationDate Reset=yes
+     a5 :Field Label=Quantity Name=quantity Placeholder="e.g. 100" Reset=yes
+    - :Section Card=expiring-card Name=expiring Table=expiringStock Title="Expiring Stock"
+     a0 :Field Control=number Default=30 Label="Within (days)" Name=withinDays
    "/vouchers/general-ledger" :Screen Description="Batch approval for general journal entries \u2014 the same staged-then-approved workflow already used for journal_entry_staging, exposed as its own reviewable batch rather than one entry at a time." Template=not-implemented Title="General Ledger Batch"
    "/vouchers/payable" :Screen Description="Batch approval of accounts payable \u2014 stage several provider bills for a second person to review and approve together, rather than one at a time. A documented, confirmed gap (docs/TODO.md)." Template=not-implemented Title="Payable Batch"
    "/vouchers/payment" :Screen Description="Batch approval of a group of provider payments together, mirroring Payable Batch on the payment side." Template=not-implemented Title="Payment Batch"
@@ -2352,6 +2329,9 @@ Root
    - :Rule Selector=".outline-section ul, .outline-part ul" margin="0.2rem 0 0.8rem" padding-left=1.2rem
    - :Rule Selector=.outline-part-name font-weight=600 margin="0.4rem 0 0"
    - :Rule Selector=.pay-result background="#eaf5ea" border-radius=5px color="#2a5c2a" margin="0.8rem 0" padding="0.6rem 0.8rem"
+   - :Rule Selector=.overdue color="var(--debit, #a33a2e)" font-weight=600
+   - :Rule Selector=.table-parameter display=inline-block margin-bottom=0.6rem max-width=12rem
+   - :Rule Selector=".form-card, .expiring-card" box-sizing=border-box margin="0 auto 1.2rem" max-width=720px padding="1.2rem 1.3rem" width="100%"
    - :Rule Selector=.grid-card margin-bottom=1.2rem padding="1rem 1.2rem"
    - :Rule Selector=".grid tr[tabindex]" cursor=pointer
    - :Rule Selector=".grid tr.selected" background="var(--accent-soft, #f0e6cf)"

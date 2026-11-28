@@ -832,7 +832,8 @@
          (params (lists:filter (lambda (p) (== (kind s p) #"Field")) (app-view:things s id)))
          (tabs (case (val s id #"Tabs") ('undefined '()) (ts (lists:map (lambda (x) (binary:split x #"=")) (binary:split ts #" " '(global trim_all))))))
          (outcomes (lists:filter (lambda (sec) (=/= (val s sec #"Outcome") 'undefined)) sections))
-         (outlines (lists:filter (lambda (sec) (=/= (val s sec #"Outline") 'undefined)) sections)))
+         (outlines (lists:filter (lambda (sec) (=/= (val s sec #"Outline") 'undefined)) sections))
+         (tabled (lists:filter (lambda (sec) (=/= (val s sec #"Table") 'undefined)) sections)))
     (list
       #"<script lang='ts'>\n" (header s id)
       #"  import { onMount } from 'svelte';\n"
@@ -840,7 +841,7 @@
       #"  import { session, translations } from '$lib/state.svelte';\n"
       #"  import { todayIsoDate } from '$lib/format';\n"
       #"  import Form from '$lib/components/Form.svelte';\n"
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, previews, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Values } from '$lib/screen-runtime';\n\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, previews, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Table, type Values, tables } from '$lib/screen-runtime';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
       #"  let options: Record<string, string[]> = $state({});\n"
@@ -856,6 +857,7 @@
       #"  let tab = $state(" (case tabs ('() #"''") ((cons (list v _) _) (js v))) #");\n"
       (lists:map (lambda (sec) (list #"  let outcome_" (val s sec #"Name") #": Outcome | null = $state(null);\n")) outcomes)
       (lists:map (lambda (sec) (list #"  let outline_" (val s sec #"Name") #": OutlinePart[] = $state([]);\n")) outlines)
+      (lists:map (lambda (sec) (list #"  let table_" (val s sec #"Name") #": Table | null = $state(null);\n")) tabled)
       #"  async function refresh() {\n"
       (case (val s id #"State")
         ('undefined #"")
@@ -868,6 +870,7 @@
                      ('undefined #"")
                      (each (list #"    try {\n      " (form-records s sec) #" = await formRecords." each #"(context());\n    } catch {\n      " (form-records s sec) #" = [];\n    }\n"))))
                  sections)
+      (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), " (stringify (form-values s sec)) #");\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
@@ -875,6 +878,8 @@
         (list #"  $effect(() => {\n    JSON.stringify(params);\n"
               (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) outcomes)
               #"    refresh();\n  });\n"))
+      (lists:map (lambda (sec) (list #"  $effect(() => {\n    const v = " (stringify (form-values s sec)) #";\n    tables." (val s sec #"Table") #"(context(), v).then((x) => (table_" (val s sec #"Name") #" = x)).catch(() => {});\n  });\n"))
+                 (lists:filter (lambda (sec) (=/= (app-view:things s sec) '())) tabled))
       #"  onMount(async () => {\n    await refresh();\n"
       (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) params))
@@ -924,7 +929,12 @@
 
 (defun forms-body (s id sections)
   (lists:map (lambda (sec)
-               (let ((body (if (=/= (val s sec #"Outline") 'undefined) (outline-block s sec) (form-section s sec))))
+               (let* ((inner (cond ((=/= (val s sec #"Outline") 'undefined) (outline-block s sec))
+                                   ((=/= (val s sec #"Table") 'undefined) (forms-table-block s sec))
+                                   ('true (form-section s sec))))
+                      (body (case (val s sec #"Card")
+                              ('undefined inner)
+                              (c (list #"  <div class='card " c #"'>\n" inner #"  </div>\n")))))
                  (case (val s sec #"When State")
                    ('undefined body)
                    (w (list #"  {#if " (states-test w) #"}\n" body #"  {/if}\n")))))
@@ -933,6 +943,22 @@
 ;; When State: one state, or several separated by spaces.
 (defun states-test (w)
   (list #"[" (lists:join #", " (lists:map (lambda (x) (js x)) (binary:split w #" " '(global trim_all)))) #"].includes(screenState)"))
+
+;; A table of figures (tables: Table) under its Title, its own fields
+;; (number or date inputs) as parameters that reload it as they change;
+;; the table's empty text, or the Empty Text, when it has no rows.
+(defun forms-table-block (s sec)
+  (let ((tb (list #"table_" (val s sec #"Name"))))
+    (list (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h3>{t(" (js ti) #")}</h3>\n")))
+          (lists:map (lambda (f) (list #"  <fieldset class='table-parameter'><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend><input type="
+                                       (js (val s f #"Control" #"number")) #" bind:value={" (form-values s sec) #"." (val s f #"Name") #"} /></fieldset>\n"))
+                     (app-view:things s sec))
+          #"  {#if " tb #"}\n"
+          #"    {#if " tb #".rows.length === 0}<p class='empty'>{" tb #".empty ?? t(" (js (val s sec #"Empty Text" #"None")) #")}</p>\n"
+          #"    {:else}\n      <table class='summary-table'>\n"
+          #"        <thead><tr>{#each " tb #".columns as c}<th class:num={c.numeric}>{c.label}</th>{/each}</tr></thead>\n"
+          #"        <tbody>{#each " tb #".rows as r}<tr>{#each " tb #".columns as c}<td class={`${c.numeric ? 'num' : ''} ${r.classes?.[c.name] ?? ''}`}>{r.cells[c.name] ?? ''}</td>{/each}</tr>{/each}</tbody>\n"
+          #"      </table>\n    {/if}\n  {/if}\n")))
 
 (defun outline-block (s sec)
   (let ((n (list #"outline_" (val s sec #"Name"))))
