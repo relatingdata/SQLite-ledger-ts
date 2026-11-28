@@ -123,3 +123,4 @@ frontend/src/routes/stock/restock/+page.svelte
 frontend/src/routes/stock/stock-dispatch/+page.svelte
 frontend/src/routes/journal/\[id\]/\[date\]/+page.svelte
 frontend/src/routes/setup/tree/+page.svelte
+frontend/src/routes/contacts/+page.svelte

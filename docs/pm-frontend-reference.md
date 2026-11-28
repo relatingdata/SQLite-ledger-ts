@@ -760,7 +760,13 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "general-journal-own-chart-of-accounts" (`shared-fixtures/tests/general-journal-own-chart-of-accounts.csv`)
 - "general-journal-account-currency" (`shared-fixtures/tests/general-journal-account-currency.csv`)
 
-## `frontend/src/routes/contacts/+page.svelte` — the Customers/Providers screen
+## `/contacts` — the Customers/Providers screen
+
+Generated from the forms template: `Pick` lists set the `contact`
+parameter; its details come from `sectionLoads.contactDetails` and are
+saved by `formActions.saveContact`; `states.contactKind` tells an
+employee (wage or salary) and gives the credit standing; its history
+is `tables.counterpartyHistory`.
 
 **Contact fields** on this screen are the ones on the contact itself;
 addresses and phones are separate typed records, saved by

@@ -154,6 +154,9 @@ import {
   exportInvoicePdf,
   getJournalEntry,
   reverseJournalEntry,
+  setContact,
+  getCreditStatus,
+  getCounterpartyHistory,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -371,6 +374,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   items: async (business) => named((await listItems(business)).rows),
   providers: async () => named(under(await getEntityTree(), 'Accounts Payable')),
   customers: async () => named(under(await getEntityTree(), 'Accounts Receivable')),
+  /** The manufacturers, by name. */
+  manufacturers: async () => named(under(await getEntityTree(), 'Manufacturers')),
   postableAccounts: async () => {
     const es = await getEntityTree();
     return es
@@ -1594,6 +1599,25 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
     return { runReference: '', message: `Restocking run ${v.runReference} dispatched \u2014 real stock has moved from ${v.warehouse} to ${v.outlet}.` };
   },
+  /** The contact's (contact) details; an employee has a wage or a salary,
+   * never both (the wage wins). Its addresses, phones and contact people
+   * are kept as they are. */
+  saveContact: async (_c, v) => {
+    if (!v.contact) return;
+    const minor = (x: string) => (x === '' || x == null ? null : Math.round(Number(x) * 100));
+    const wage = minor(v.wage);
+    await setContact(v.contact, {
+      email: v.email || null,
+      payment_terms_days: v.paymentTerms === '' || v.paymentTerms == null ? null : Number(v.paymentTerms),
+      credit_limit_minor: minor(v.creditLimit),
+      wage_minor_per_hour: wage,
+      salary_minor_per_year: wage !== null ? null : minor(v.salary),
+      preferred_language: v.language || null,
+    });
+    return { message: `Saved ${v.contact}.` };
+  },
+  /** Back to every kind of contact. */
+  showAllContacts: async () => ({ go: '/contacts' }),
   /** Reverses a journal entry (id, on date): a new offsetting entry, then
    * back to the journal. */
   reverseJournal: async (c, v) => {
@@ -1913,6 +1937,28 @@ export const lineActions: Record<string, (c: Context, lines: Values[]) => Promis
 
 /** The tables a list screen shows above its list. */
 export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> = {
+  /** The contact's (contact) invoices, credit notes and debit memos. */
+  counterpartyHistory: async (c, v) => ({
+    columns: [
+      { name: 'date', label: t('Date') },
+      { name: 'reference', label: t('Reference') },
+      { name: 'item', label: t('Item') },
+      { name: 'quantity', label: t('Qty'), numeric: true },
+      { name: 'amount', label: t('Amount'), numeric: true },
+    ],
+    rows: !v?.contact
+      ? []
+      : (await getCounterpartyHistory(asBusinessName(c.business), asLedgerName(c.ledger), v.contact)).map((h) => ({
+          cells: {
+            date: h.invoice_date,
+            reference: `${h.invoice_reference}${h.document_type !== 'invoice' ? ` (${h.document_type})` : ''}`,
+            item: h.description,
+            quantity: h.quantity == null ? '' : String(h.quantity),
+            amount: money(h.amount_minor),
+          },
+        })),
+    empty: t('No activity yet.'),
+  }),
   /** The lots expiring within a number of days (withinDays, 30 when
    * blank) or already expired (overdue). */
   expiringStock: async (_c, v) => {
@@ -2343,6 +2389,24 @@ export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values
 const restockLines = (v: Values): RestockLineInput[] =>
   (JSON.parse(v.restockLines || '[]') as Values[]).filter((l) => l.item && Number(l.quantity) > 0).map((l) => ({ item: l.item, quantity: Number(l.quantity) }));
 
+/** A forms section's values, loaded again whenever the parameters change. */
+export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The contact chosen's (contact) details: email, payment terms, credit
+   * limit, wage or salary (as amounts), and preferred language. */
+  contactDetails: async (_c, v) => {
+    const found = v.contact ? await getContact(v.contact) : null;
+    const amountOf = (minor: number | null | undefined) => (minor == null ? '' : (minor / 100).toFixed(2));
+    return {
+      email: found?.email ?? '',
+      paymentTerms: found?.payment_terms_days == null ? '' : String(found.payment_terms_days),
+      creditLimit: amountOf(found?.credit_limit_minor),
+      wage: amountOf(found?.wage_minor_per_hour),
+      salary: amountOf(found?.salary_minor_per_year),
+      language: found?.preferred_language ?? '',
+    };
+  },
+};
+
 /** A forms screen's parameters' first values. */
 export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
   /** The language this browser chose last, else the system default, else
@@ -2392,6 +2456,23 @@ export const states: Record<string, (c: Context, v: Values) => Promise<{ state: 
     return left === 0
       ? { state: 'picked' }
       : { state: 'picking', note: `${left} line${left > 1 ? 's' : ''} still need${left === 1 ? 's' : ''} to be ticked off before this run can dispatch.` };
+  },
+  /** The contact chosen (contact): an employee (wage or salary) or any
+   * other contact; its credit standing as a note. */
+  contactKind: async (_c, v) => {
+    if (!v.contact) return { state: '' };
+    const entities = await getEntityTree();
+    const employees = entities.find((e) => e.name === 'Employees');
+    const employee = entities.some((e) => e.name === v.contact && e.parent_id === employees?.id);
+    const credit = await getCreditStatus(v.contact).catch(() => null);
+    const note = !credit
+      ? ''
+      : credit.limitMinor === null
+        ? `Current balance: ${money(credit.balanceMinor)} \u2014 no credit limit set.`
+        : credit.overLimit
+          ? `${t('Over limit')} \u2014 current balance ${money(credit.balanceMinor)} exceeds the ${money(credit.limitMinor)} limit by ${money(-(credit.remainingMinor ?? 0))}.`
+          : `Current balance ${money(credit.balanceMinor)} of ${money(credit.limitMinor)} limit \u2014 ${money(credit.remainingMinor ?? 0)} remaining.`;
+    return { state: employee ? 'employee' : 'other', note };
   },
   /** Whether there is a business to choose (choose) or none yet (none). */
   businessesExist: async () => ({ state: (await getBusinesses()).length > 0 ? 'choose' : 'none' }),

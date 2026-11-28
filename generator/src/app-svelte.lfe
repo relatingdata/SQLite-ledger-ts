@@ -875,10 +875,13 @@
       #"  import { onMount, untrack } from 'svelte';\n"
       #"  import '$lib/generated.css';\n"
       #"  import { goto } from '$app/navigation';\n"
+      #"  import { page } from '$app/stores';\n"
       #"  import { auth, hasRole, session, translations } from '$lib/state.svelte';\n"
       #"  import { todayIsoDate } from '$lib/format';\n"
       #"  import Form from '$lib/components/Form.svelte';\n"
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type Values, lineLoads, tables } from '$lib/screen-runtime';\n\n"
+      (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
+                 (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type Values, lineLoads, sectionLoads, tables } from '$lib/screen-runtime';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
       #"  let options: Record<string, string[]> = $state({});\n"
@@ -910,12 +913,14 @@
                      ('undefined #"")
                      (each (list #"    try {\n      " (form-records s sec) #" = await formRecords." each #"(context(), undefined, { ...params, ...eachRows() });\n    } catch {\n      " (form-records s sec) #" = [];\n    }\n"))))
                  sections)
-      (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), " (stringify (form-values s sec)) #");\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
+      (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), { ...params, ..." (stringify (form-values s sec)) #" });\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
       (lists:map (lambda (sec) (submit-function s sec))
-                 (lists:filter (lambda (sec) (lists:all (lambda (r) (== (val s sec r) 'undefined)) (list #"Outline" #"Table" #"Text" #"Each" #"Columns" #"Lines"))) sections))
+                 (lists:filter (lambda (sec) (andalso (lists:all (lambda (r) (== (val s sec r) 'undefined)) (list #"Outline" #"Table" #"Text" #"Each" #"Columns" #"Lines" #"Pick"))
+                                                     (orelse (=/= (val s sec #"Action") 'undefined) (=/= (val s sec #"Outcome") 'undefined))))
+                               sections))
       #"  // Each table's rows, as JSON under its name, for any action.\n"
       #"  const eachRows = (): Values => ({ "
       (lists:join #", " (lists:append
@@ -937,6 +942,11 @@
               (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) outcomes)
               #"    untrack(() => refresh());\n  });\n"))
       (lists:map (lambda (sec) (lines-functions s sec)) lined)
+      (lists:map (lambda (f) (list #"  $effect(() => {\n    params." (val s f #"Name") #" = $page.url.searchParams.get(" (js (val s f #"Query")) #") ?? '';\n  });\n"))
+                 (lists:filter (lambda (f) (=/= (val s f #"Query") 'undefined)) params))
+      (lists:map (lambda (sec) (list #"  let picks_" (val s sec #"Name") #": Choice[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
+      (lists:map (lambda (sec) (list #"  $effect(() => {\n    const now = { ...params };\n    untrack(() => sectionLoads." (val s sec #"Load") #"(context(), now)).then((x) => (" (form-values s sec) #" = x)).catch(() => {});\n  });\n"))
+                 (lists:filter (lambda (sec) (=/= (val s sec #"Load") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"  $effect(() => {\n    const v = " (stringify (form-values s sec)) #";\n    tables." (val s sec #"Table") #"(context(), v).then((x) => (table_" (val s sec #"Name") #" = x)).catch(() => {});\n  });\n"))
                  (lists:filter (lambda (sec) (=/= (app-view:things s sec) '())) tabled))
       #"  // A reaction's patch: parameter values and the text direction.\n"
@@ -956,6 +966,8 @@
         ('undefined #"")
         (l (list #"    try {\n      Object.assign(params, await paramLoads." l #"(context()));\n    } catch {\n      /* the parameters keep their defaults */\n    }\n")))
       #"    await refresh();\n"
+      (lists:map (lambda (sec) (list #"    try {\n      picks_" (val s sec #"Name") #" = await sources." (val s sec #"Pick") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to pick */\n    }\n"))
+                 (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
       (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
       (lists:map (lambda (f) (list #"    try {\n      options." (val s f #"Name") #" = (await sources." (val s f #"Choices")
@@ -974,7 +986,13 @@
       #"<fieldset class='" (val s id #"Fieldset Class" #"page-title") (if (== (val s id #"Frame") 'undefined) #" generated" #"") #"'"
       (case (val s id #"Enter Submits") ('undefined #"") (e (list #" onkeydown={(e) => e.key === 'Enter' && submit_" e #"(values_" e #")}")))
       #">\n"
-      #"  <legend>{t(" (js (val s id #"Title")) #")}" (if (== (val s id #"Greet") 'undefined) #"" #"{auth.current ? `, ${auth.current.user.username}` : ''}") #"</legend>\n"
+      #"  <legend>"
+      (case (val s id #"Title Param")
+        ('undefined (list #"{t(" (js (val s id #"Title")) #")}"))
+        (tp (list #"{t(({ " (lists:join #", " (lists:map (lambda (x) (let (((list v l) (binary:split x #"="))) (list (js v) #": " (js (binary:replace l #"_" #" " '(global))))))
+                                                     (binary:split (val s id #"Titles") #" " '(global trim_all))))
+                  #" } as Record<string, string>)[params." tp #"] ?? " (js (val s id #"Title")) #")}")))
+      (if (== (val s id #"Greet") 'undefined) #"" #"{auth.current ? `, ${auth.current.user.username}` : ''}") #"</legend>\n"
       (intro-line s id)
       (if (== (val s id #"Status") 'undefined) #"" #"  {#if status}<p class='status form-status'>{status}</p>{/if}\n")
       (case tabs
@@ -1040,20 +1058,63 @@
           #"  {#if stateNote}<p class='hint over'>{stateNote}</p>{/if}\n")))
 
 (defun forms-body (s id sections)
-  (lists:map (lambda (sec)
+  (let ((picks (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections)))
+    (lists:map (lambda (sec)
+                 (cond ((== picks '()) (forms-one s id sec))
+                       ((== sec (car picks)) (list #"  <div class='lists pick-lists'>\n" (lists:map (lambda (p) (forms-one s id p)) picks) #"  </div>\n"))
+                       ((lists:member sec picks) #"")
+                       ('true (forms-one s id sec))))
+               sections)))
+
+(defun forms-one (s id sec)
+  (car (lists:map (lambda (sec)
                (let* ((inner (cond ((=/= (val s sec #"Outline") 'undefined) (outline-block s sec))
                                    ((=/= (val s sec #"Table") 'undefined) (forms-table-block s sec))
                                    ((=/= (val s sec #"Text") 'undefined) (list #"  <p class='intro'>" (t (val s sec #"Text")) #"</p>\n"))
                                    ((=/= (val s sec #"Lines") 'undefined) (lines-table s sec))
+                                   ((=/= (val s sec #"Pick") 'undefined) (pick-block s sec))
+                                   ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
                               ('undefined inner)
                               (c (list #"  <div class='card " c #"'>\n" inner #"  </div>\n")))))
                  (roles-when s sec
-                   (case (val s sec #"When State")
-                     ('undefined body)
-                     (w (list #"  {#if " (states-test w) #"}\n" body #"  {/if}\n"))))))
-             sections))
+                   (param-test s sec
+                     (case (val s sec #"When State")
+                       ('undefined body)
+                       (w (list #"  {#if " (states-test w) #"}\n" body #"  {/if}\n")))))))
+             (list sec))))
+
+;; When Param: shown only while that parameter has one of the values In
+;; (separated by spaces, - for none); with no In, while it has any value.
+(defun param-test (s sec body)
+  (case (val s sec #"When Param")
+    ('undefined body)
+    (p (case (val s sec #"In")
+         ('undefined (list #"  {#if params." p #"}\n" body #"  {/if}\n"))
+         (in (list #"  {#if [" (lists:join #", " (lists:map (lambda (x) (if (== x #"-") #"''" (js x))) (binary:split in #" " '(global trim_all))))
+                   #"].includes(params." p #" ?? '')}\n" body #"  {/if}\n"))))))
+
+;; A Pick section: its source's choices as buttons (class entry), the one
+;; its Sets parameter holds active; clicking one sets it.
+(defun pick-block (s sec)
+  (let ((n (list #"picks_" (val s sec #"Name")))
+        (set (val s sec #"Sets")))
+    (list #"    <fieldset class='list-card'>\n"
+          (case (val s sec #"Title") ('undefined #"") (ti (list #"      <legend>" (t ti) #"</legend>\n")))
+          #"      {#if " n #".length === 0}<p class='empty'>" (t (val s sec #"Empty Text" #"None")) #"</p>{/if}\n"
+          #"      {#each " n #" as c (c.value)}<button type='button' class='entry' class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{t(c.label)}</button>{/each}\n"
+          #"    </fieldset>\n")))
+
+;; A section's heading from a parameter (Heading Param) and the shared
+;; components it Uses, each given that parameter as its entityName.
+(defun section-extras (s sec)
+  (list (case (val s sec #"Heading Param") ('undefined #"") (h (list #"  <h3>{params." h #"}</h3>\n")))
+        (case (val s sec #"Uses")
+          ('undefined #"")
+          (u (list #"  {#key params." (val s sec #"Entity Param") #"}\n"
+                   (lists:map (lambda (c) (list #"    <" c #" entityName={params." (val s sec #"Entity Param") #"} />\n")) (binary:split u #" " '(global trim_all)))
+                   #"  {/key}\n")))))
 
 ;; Shown only to a user with one of its Needs Role roles, or without any
 ;; of its Unless Role roles.
@@ -1236,6 +1297,7 @@
   (let* ((fields (app-view:things s sec))
          (n (val s sec #"Name"))
          (form (list
+                 (section-extras s sec)
                  (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h3>{t(" (js ti) #")}</h3>\n")))
                  (case (val s sec #"Intro") ('undefined #"") (i (list #"  <p class='dim'>" (t i) #"</p>\n")))
                  #"  <Form\n    fields={[\n"

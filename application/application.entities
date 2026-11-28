@@ -1467,42 +1467,25 @@ Root
     - :Field Label="Delivery location" Name=location
     - :Entry Label=Provider Name=party
    "/cash" :Screen Description="Cash Sale and Cash Receipt \u2014 settling straight to Cash and Bank with no receivable ever created, unlike AR Sale/Receipt. Discussed alongside the tax and service work, not yet built." Template=not-implemented Title=Cash
-   "/contacts" :Screen "Calls getContact">/Root/Application/Calls/getContact "Calls getCounterpartyHistory">/Root/Application/Calls/getCounterpartyHistory "Calls getCreditStatus">/Root/Application/Calls/getCreditStatus "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getLanguages">/Root/Application/Calls/getLanguages "Calls setContact">/Root/Application/Calls/setContact Source="frontend/src/routes/contacts/+page.svelte" Title=Contacts
-    - :Action Handler="() => goto('/contacts')" Label="Show everything (employees, customers, providers, manufacturers)"
-    - :Action Handler="() => select(emp.name)"
-    - :Action Handler="() => select(c.name)"
-    - :Action Handler="() => select(v.name)"
-    - :Action Handler="() => select(m.name)"
-    - :Heading Text=Employees
-    - :Action Handler="() => select(emp.name)"
-    - :Heading Text=Customers
-    - :Action Handler="() => select(c.name)"
-    - :Heading Text=Providers
-    - :Action Handler="() => select(v.name)"
-    - :Heading Text=Manufacturers
-    - :Action Handler="() => select(m.name)"
-    - :Use Component>/Root/Application/Components/AddressList "Prop entityName"="{selectedName}"
-    - :Use Component>/Root/Application/Components/PhoneList "Prop entityName"="{selectedName}"
-    - :Use Component>/Root/Application/Components/ContactList "Prop entityName"="{selectedName}"
-    - :Heading Text=Email
-    - :Field Bind=contact.email Control=input Label=Email Placeholder=optional
-    - :Heading Text="Payment terms (days)"
-    - :Field Bind=contact.payment_terms_days Control=input Label="Payment terms (days)" Placeholder="e.g. 30 \u2014 leave blank if not yet set" Type=number
-    - :Heading Text="Credit limit"
-    - :Field Control=input Label="Credit limit" Placeholder="e.g. 5000.00 \u2014 leave blank for no limit" Type=number
-    - :Heading Text="Wage per hour"
-    - :Field Control=input Label="Wage per hour" Placeholder="e.g. 28.50 \u2014 an hourly employee" Type=number
-    - :Heading Text="Salary per year"
-    - :Field Control=input Label="Salary per year" Placeholder="e.g. 88000.00 \u2014 a salaried employee, instead of an hourly wage" Type=number
-    - :Heading Text=Language
-    - :Field Bind=contact.preferred_language Control=select Label=Language
-    - :Action Handler=save Label=Save
-    - :Heading Text=History
-    - :Column Label=Date
-    - :Column Label=Reference
-    - :Column Label=Item
-    - :Column Label=Qty
-    - :Column Label=Amount
+   "/contacts" :Screen State=contactKind Template=forms Title=Contacts "Title Param"=focus Titles="customers=Customers providers=Providers"
+    - :Field Control=hidden Name=focus Query=focus
+    - :Field Control=hidden Name=contact
+    - :Section In=customers Name=customersIntro Text="Real, account-based customers \u2014 created automatically the first time one is used on an AR Sale. A walk-in POS sale never creates one of these." "When Param"=focus
+    - :Section In=providers Name=providersIntro Text="Real providers \u2014 created automatically the first time one is used on an AP Purchase." "When Param"=focus
+    - :Section In="-" Name=everyoneIntro Text="Employees, customers, providers, and manufacturers \u2014 all stored the same way, as entities with contact details. Customers and providers are created automatically the first time they're used on an AR Sale or AP Purchase; employees and manufacturers don't have that yet, so for now they need to exist first via the Structured Editor before contact details can be added here. The same real person can appear in more than one list \u2014 an employee who's also a customer is two separate entities, one per role, not a special case this screen tries to unify." "When Param"=focus
+    - :Section Action=showAllContacts "Button Class"=link-btn In="customers providers employees manufacturers" Name=showAll "Submit Label"="Show everything (employees, customers, providers, manufacturers)" "When Param"=focus
+    - :Section "Empty Text"="None yet." In="- employees" Name=employees Pick=employees Sets=contact Title=Employees "When Param"=focus
+    - :Section "Empty Text"="None yet." In="- customers" Name=customers Pick=customers Sets=contact Title=Customers "When Param"=focus
+    - :Section "Empty Text"="None yet." In="- providers" Name=providers Pick=providers Sets=contact Title=Providers "When Param"=focus
+    - :Section "Empty Text"="None yet." In="- manufacturers" Name=manufacturers Pick=manufacturers Sets=contact Title=Manufacturers "When Param"=focus
+    - :Section Action=saveContact Card=form-card "Entity Param"=contact "Heading Param"=contact Load=contactDetails Name=details Uses="AddressList PhoneList ContactList" "When Param"=contact
+     a0 :Field Label=Email Name=email Placeholder=optional
+     a1 :Field Control=number Hint="0 means cash only (due on receipt). A real term (e.g. 30) means aging reports bucket this account at 30/60/90 days \u2014 the buckets are always 1x/2x/3x this number, since account management practice genuinely varies per customer or provider." Label="Payment terms (days)" Min=0 Name=paymentTerms Placeholder="e.g. 30 \u2014 leave blank if not yet set"
+     a2 :Field Control=number Hint="The real, maximum outstanding balance this customer/provider is allowed to carry \u2014 leave blank for no limit (an ordinary, unrestricted account). A real, separate setting from payment terms: generous terms and a tight limit, or tight terms and a generous limit, are both genuine, real combinations." Label="Credit limit" Min=0 Name=creditLimit Placeholder="e.g. 5000.00 \u2014 leave blank for no limit" Step=0.01
+     a3 :Field Control=number Hint="A real employee has exactly one of the two \u2014 hourly wage or fixed annual salary, never both. Setting one clears the other. Pay Wages (under HR) uses whichever is actually set." Label="Wage per hour" Min=0 Name=wage Placeholder="e.g. 28.50 \u2014 an hourly employee" Step=0.01 "When State"=employee
+     a4 :Field Control=number Label="Salary per year" Min=0 Name=salary Placeholder="e.g. 88000.00 \u2014 a salaried employee, instead of an hourly wage" Step=0.01 "When State"=employee
+     a5 :Field Choices=languages Control=select Empty="(use the business default)" Hint="This customer/provider's own preferred language for invoices \u2014 genuinely necessary in multilingual markets (Canada, Switzerland) where the business's own default language doesn't tell you what a specific customer wants their invoice printed in. Leave unset to use the business's own default language." Label="Language (for printed documents)" Name=language
+    - :Section Card=history-card "Empty Text"="No activity yet." Name=history Table=counterpartyHistory Title=History "When Param"=contact
    "/customer-terminal" :Screen "Fieldset Class"=card-legend Frame=terminal-wrap Intro="Fill in your details below. A staff member will check your card before your account is fully active." Template=forms Title="Register as a customer"
     - :Section Name=register Once=yes Outcome=registerCustomer "Result Class"="card done-card" "Saving Label"="Registering\u2026" "Submit Label"=Register
      a0 :Field Label="Full name" Name=name
@@ -2313,6 +2296,13 @@ Root
    - :Rule Selector=".each-table tr.picked td" color="var(--ink-soft)" text-decoration=line-through
    - :Rule Selector=.qty-input max-width=5rem text-align=right
    - :Rule Selector=.tree-card padding="1rem 1.2rem"
+   - :Rule Selector=.pick-lists align-items=flex-start display=flex flex-wrap=wrap gap=1rem margin-bottom=1rem
+   - :Rule Selector=.list-card background="var(--paper)" min-width=200px padding="0.9rem 1rem"
+   - :Rule Selector=.entry background=none border=none border-radius=4px color="var(--ink)" cursor=pointer display=block font-size="var(--font-size-base)" padding="0.4rem 0.5rem" text-align=left width="100%"
+   - :Rule Selector=".entry:hover" background="var(--paper-dim, #f2ede1)"
+   - :Rule Selector=.entry.active background="var(--paper-dim, #f2ede1)" border-left="3px solid var(--brass)" font-weight=600
+   - :Rule Selector=.link-btn background=none border=none color="var(--brass-dark, #7a5c2e)" cursor=pointer font=inherit padding=0 text-decoration=underline
+   - :Rule Selector=.history-card margin="0 auto 1.2rem" max-width=720px padding="1rem 1.2rem"
    - :Rule Selector=.node-label margin-right=0.6rem
    - :Rule Selector=.account-tag color="var(--ink-soft)" font-size="var(--font-size-small)" margin-right=0.6rem
    - :Rule Selector=.balance-tag font-size="var(--font-size-small)"
