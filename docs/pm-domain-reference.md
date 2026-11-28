@@ -708,7 +708,7 @@ Reading invoices:
   first; `options` filters by `invoiceType` (`AR` or `AP`) and by
   `source` (`manual`, the default, `pos`, or `all`), and pages with
   `limit` and `offset`. `countInvoices` counts with the same filters.
-  The Sales and Purchase Invoices screen (`invoices/+page.svelte`)
+  The Sales and Purchase Invoices screen (`/invoices`, generated)
   shows `manual` by default and pages by the user's own page size
   (`pageSize()`, `$lib/pagination`), like every list
   (`invoices-source-filter-and-pages`, *Testing*, "Standalone tests").

@@ -1543,70 +1543,49 @@ Root
      a0 :Field Control=number Label="Hours worked" Min=0 Name=hours Placeholder="e.g. 38.5" Reset=yes Step=0.25 "When State"=hourly
      a1 :Field Control=radio Default=onaccount Label="Payment method" Name=paymentMethod Options="onaccount=On_account_(pay_later) cash=Cash eft=EFT"
     - :Section Name=chart Outline=orgChart Tab=directory
-   "/invoices" :Screen "Calls allocatePaymentToInvoice">/Root/Application/Calls/allocatePaymentToInvoice "Calls createInvoice">/Root/Application/Calls/createInvoice "Calls exportInvoiceAsEInvoice">/Root/Application/Calls/exportInvoiceAsEInvoice "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getInvoiceById">/Root/Application/Calls/getInvoiceById "Calls getInvoiceOutstanding">/Root/Application/Calls/getInvoiceOutstanding "Calls importEInvoice">/Root/Application/Calls/importEInvoice "Calls listInvoices">/Root/Application/Calls/listInvoices "Calls postInvoiceById">/Root/Application/Calls/postInvoiceById Source="frontend/src/routes/invoices/+page.svelte" Title=Invoices
-    - :Action Handler="() => { invoiceTypeFilter = 'AR'; selected = null; changeFilter(); }" Label="AR (Sales)"
-    - :Action Handler="() => { invoiceTypeFilter = 'AP'; selected = null; changeFilter(); }" Label="AP (Purchases)"
-    - :Heading Text=Show
-    - :Field Bind=sourceFilter Control=select Label=Show
-    - :Heading Text=Invoices
-    - :Action Handler="() => selectInvoice(inv.id)" Label="\u00b7"
-    - :Action Handler="() => { pageIndex -= 1; loadAll(); }" Label=Prev
-    - :Action Handler="() => { pageIndex += 1; loadAll(); }" Label=Next
-    - :Action Handler="() => startNew('invoice')" Label="+ New Invoice"
-    - :Action Handler="() => startNew('credit_note')" Label=+
-    - :Action Handler="() => (showImportForm = !showImportForm)" Label="Import e-invoice"
-    - :Heading Text="Import e-invoice (UBL 2.1)"
-    - :Heading Text="XML file"
-    - :Field Control=input Label="XML file" Type=file
-    - :Heading Text=Provider
-    - :Field Bind=importProvider Control=select Label=Provider
-    - :Heading Text="Matching PO reference (optional)"
-    - :Field Bind=importPoReference Control=input Label="Matching PO reference (optional)" Placeholder="e.g. PO-4-Warehouse-2-PO"
-    - :Action Handler="() => importResult && selectInvoice(importResult.invoiceId)" Label="Review the draft"
-    - :Action Handler=submitImport Label=Import
-    - :Action Handler="() => (showImportForm = false)" Label=Cancel
-    - :Heading Text=New
-    - :Heading Text=Reference
-    - :Field Bind=newReference Control=input Label=Reference Placeholder="e.g. INV-1001"
-    - :Heading Text=Date
-    - :Field Bind=newDate Control=input Label=Date Type=date
-    - :Field Bind=newCounterparty Control=select
-    - :Heading Text="Referencing which invoice"
-    - :Field Bind=newReferencesInvoiceId Control=select Label="Referencing which invoice"
-    - :Heading Text=Description
-    - :Field Bind=newDescription Control=input Label=Description Placeholder=optional
-    - :Heading Text=Lines
-    - :Field Bind=line.description Control=input Placeholder="{translations.current['Description'] ?? 'Description'}"
-    - :Field Bind=line.quantity Control=input Placeholder="{translations.current['Qty'] ?? 'Qty'}"
-    - :Field Bind=line.unitPriceMinor Control=input Placeholder="{translations.current['Unit price'] ?? 'Unit price'}"
-    - :Field Bind=line.amountMinor Control=input Placeholder="{translations.current['Amount (minor units)'] ?? 'Amount (minor units)'}"
-    - :Field Bind=line.taxMinor Control=input Placeholder="{translations.current['Tax (minor units)'] ?? 'Tax (minor units)'}"
-    - :Action Handler="() => removeLine(i)" Label="\u2715"
-    - :Action Handler=addLine Label="+ Add line"
-    - :Action Handler=submitNew
-    - :Action Handler="() => (showNewForm = false)" Label=Cancel
-    - :Column Label=Description
-    - :Column Label=Qty
-    - :Column Label="Unit price"
-    - :Column Label=Amount
-    - :Column Label=Tax
-    - :Heading Text="Post to the ledger"
-    - :Field Bind=revenueOrExpenseAccount Control=input Placeholder="e.g. Sales Revenue"
-    - :Heading Text="Tax account"
-    - :Field Bind=taxAccount Control=input Label="Tax account" Placeholder="e.g. Sales Tax Payable"
-    - :Field Bind=restockInventory Control=input Label="Restock inventory (goods were physically returned)" Type=checkbox
-    - :Action Handler=submitPost
-    - :Action Handler=downloadEInvoice Label="Export as e-invoice (UBL 2.1)"
-    - :Heading Text="Allocate a payment"
-    - :Heading Text="Payment reference"
-    - :Field Bind=allocPaymentReference Control=input Label="Payment reference" Placeholder="e.g. RCPT-1001"
-    - :Heading Text=Date
-    - :Field Bind=allocDate Control=input Label=Date Type=date
-    - :Heading Text=Amount
-    - :Field Bind=allocAmount Control=input Label=Amount Placeholder=0.00
-    - :Heading Text="Paid into"
-    - :Field Bind=allocPaymentAccount Control=input Label="Paid into" Placeholder="{translations.current['Cash and Bank'] ?? 'Cash and Bank'}"
-    - :Action Handler=submitAllocation
+   "/invoices" :Screen State=invoiceState Template=forms Title="Sales Invoices" "Title Param"=type Titles="AR=Sales_Invoices AP=Purchase_Invoices"
+    - :Field Control=toggle Name=type Options="AR=AR_(Sales) AP=AP_(Purchases)" Query=type Reacts=invoiceTypeChosen
+    - :Field Class=source-filter Control=select Default=manual Label=Show Name=source Options="manual=Account_invoices_only pos=POS_sales_only all=Everything" Reacts=invoiceSourceChosen
+    - :Field Control=hidden Name=page
+    - :Field Control=hidden Name=invoice
+    - :Field Control=hidden Name=mode
+    - :Section In="- AR" Name=salesIntro Text="The real billing event \u2014 this is what creates AR and recognizes revenue, distinct from a Dispatch Note/Goods Receipt which only moves stock. Credit Notes and Debit Memos use the same mechanism in reverse." "When Param"=type
+    - :Section In=AP Name=purchasesIntro Text="The real billing event \u2014 this is what creates AP and recognizes expense, distinct from a Dispatch Note/Goods Receipt which only moves stock. Credit Notes and Debit Memos use the same mechanism in reverse." "When Param"=type
+    - :Section "Empty Text"="None yet." Name=invoices Paged=page Pick=invoices Sets=invoice Title=Invoices
+    - :Section Action=openNewInvoice Name=newInvoiceButton "Submit Label"="+ New Invoice"
+    - :Section Action=openCreditNote "Button Class"="btn secondary" In="- AR" Name=creditNoteButton "Submit Label"="+ Credit Note" "When Param"=type
+    - :Section Action=openCreditNote "Button Class"="btn secondary" In=AP Name=debitMemoButton "Submit Label"="+ Debit Memo" "When Param"=type
+    - :Section Action=openImport "Button Class"="btn secondary" In=AP Name=importButton "Submit Label"="Import e-invoice" "When Param"=type
+    - :Section Card=form-card In=import Intro="A real, incoming UBL 2.1 e-invoice \u2014 lands as a real, draft Purchase Invoice, never auto-posted. If a real Purchase Order reference is given, a real 3-way match checks the incoming invoice against it and flags any genuine discrepancy directly in the draft's own description, so it's impossible to miss before you post it." Name=import Outcome=importEInvoice "Result Class"=import-result "Saving Label"="Importing\u2026" "Submit Label"=Import Title="Import e-invoice (UBL 2.1)" "When Param"=mode
+     a0 :Field Control=file Label="XML file" Name=xml
+     a1 :Field Choices=providers Control=select Empty="Select provider\u2026" Label=Provider Name=provider
+     a2 :Field Label="Matching PO reference (optional)" Name=poReference Placeholder="e.g. PO-4-Warehouse-2-PO"
+    - :Section Card=form-card In="new credit" Name=invoiceHeader "No Submit"=yes Title="New invoice" "When Param"=mode
+     a0 :Field Label=Reference Name=reference Placeholder="e.g. INV-1001"
+     a1 :Field Control=date Label=Date Name=invoiceDate
+     a2 :Field Choices=customers Control=select Empty="Select\u2026" In="- AR" Label=Customer Name=customer "When Param"=type
+     a3 :Field Choices=providers Control=select Empty="Select\u2026" In=AP Label=Provider Name=provider "When Param"=type
+     a4 :Field Choices=postedInvoices Control=select Empty="(none)" In=credit Label="Referencing which invoice" Name=referencesInvoice "When Param"=mode
+     a5 :Field Label=Description Name=description Placeholder=optional
+    - :Section Action=createInvoice "Add Label"="+ Add line" In="new credit" Lines=blankInvoiceLine "Lines From"=mode Name=invoiceLines "Submit Label"="Save draft" "Table Class"=line-table "When Param"=mode
+     a0 :Field Label=Description Name=description Placeholder=Description
+     a1 :Field Label=Qty Name=quantity Placeholder=Qty
+     a2 :Field Label="Unit price" Name=unitPrice Placeholder="Unit price"
+     a3 :Field Label="Amount (minor units)" Name=amount Placeholder="Amount (minor units)"
+     a4 :Field Label="Tax (minor units)" Name=tax Placeholder="Tax (minor units)"
+    - :Section Action=closeInvoiceForm "Button Class"="btn secondary" In="new credit import" Name=cancel "Submit Label"=Cancel "When Param"=mode
+    - :Section Card=form-card In="-" Name=invoiceDetails Table=invoiceLines "When Param"=mode "When State"="draft draft-note posted posted-open"
+    - :Section Action=postInvoice In="-" Name=post "Submit Label"=Post Title="Post to the ledger" "When Param"=mode "When State"="draft draft-note"
+     a0 :Field In="- AR" Label="Revenue account" Name=account Placeholder="e.g. Sales Revenue" "When Param"=type
+     a1 :Field In=AP Label="Expense account" Name=account Placeholder="e.g. Sales Revenue" "When Param"=type
+     a2 :Field Label="Tax account" Name=taxAccount Placeholder="e.g. Sales Tax Payable"
+     a3 :Field Control=checkbox Hint="Restock inventory (goods were physically returned)" Label=Restock Name=restock "When State"=draft-note
+    - :Section Action=exportEInvoice "Button Class"="btn secondary e-invoice-btn" In="-" Name=exportEInvoice "Submit Label"="Export as e-invoice (UBL 2.1)" "When Param"=mode "When State"="posted posted-open"
+    - :Section Action=allocatePayment In="-" Name=allocate "Submit Label"=Allocate Title="Allocate a payment" "When Param"=mode "When State"=posted-open
+     a0 :Field Label="Payment reference" Name=paymentReference Placeholder="e.g. RCPT-1001"
+     a1 :Field Control=date Label=Date Name=paymentDate
+     a2 :Field Label=Amount Name=amount Placeholder=0.00
+     a3 :Field Default="Cash and Bank" Label="Paid into" Name=paymentAccount
    "/items" :Screen "Calls addOrUpdateItemSource">/Root/Application/Calls/addOrUpdateItemSource "Calls createEntity">/Root/Application/Calls/createEntity "Calls createHierarchyValue">/Root/Application/Calls/createHierarchyValue "Calls deleteBomComponent">/Root/Application/Calls/deleteBomComponent "Calls deleteHierarchyValue">/Root/Application/Calls/deleteHierarchyValue "Calls deleteItemSource">/Root/Application/Calls/deleteItemSource "Calls getBomComponents">/Root/Application/Calls/getBomComponents "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getHierarchyAssignments">/Root/Application/Calls/getHierarchyAssignments "Calls getItem">/Root/Application/Calls/getItem "Calls listItemSources">/Root/Application/Calls/listItemSources "Calls listItems">/Root/Application/Calls/listItems "Calls listLocations">/Root/Application/Calls/listLocations "Calls postJournalEntry">/Root/Application/Calls/postJournalEntry "Calls receiveIntoStorageStock">/Root/Application/Calls/receiveIntoStorageStock "Calls resolveReceiveAccounts">/Root/Application/Calls/resolveReceiveAccounts "Calls revokeEntity">/Root/Application/Calls/revokeEntity "Calls setBomComponent">/Root/Application/Calls/setBomComponent "Calls setHierarchyTag">/Root/Application/Calls/setHierarchyTag "Calls setItem">/Root/Application/Calls/setItem "Calls stageLine">/Root/Application/Calls/stageLine Source="frontend/src/routes/items/+page.svelte" Title="Inventory Catalog"
     - :Action Handler="() => selectCategory(node.name)"
     - :Action Handler="() => selectItem(it.name, node.name)"
@@ -2297,6 +2276,11 @@ Root
    - :Rule Selector=.qty-input max-width=5rem text-align=right
    - :Rule Selector=.tree-card padding="1rem 1.2rem"
    - :Rule Selector=.pick-lists align-items=flex-start display=flex flex-wrap=wrap gap=1rem margin-bottom=1rem
+   - :Rule Selector=.type-toggle display=flex gap=0.5rem justify-content=center margin-bottom=0.6rem
+   - :Rule Selector=".type-toggle .btn.active" background="var(--brass, #c9a24b)" color=white
+   - :Rule Selector=.pagination align-items=center display=flex gap=0.6rem margin-top=0.6rem
+   - :Rule Selector=.import-result background="#eaf5ea" border-radius=5px color="#2a5c2a" margin="0.6rem 0" padding="0.6rem 0.8rem"
+   - :Rule Selector=".entry .ref" font-weight=600
    - :Rule Selector=.list-card background="var(--paper)" min-width=200px padding="0.9rem 1rem"
    - :Rule Selector=.entry background=none border=none border-radius=4px color="var(--ink)" cursor=pointer display=block font-size="var(--font-size-base)" padding="0.4rem 0.5rem" text-align=left width="100%"
    - :Rule Selector=".entry:hover" background="var(--paper-dim, #f2ede1)"

@@ -157,6 +157,14 @@ import {
   setContact,
   getCreditStatus,
   getCounterpartyHistory,
+  listInvoices,
+  createInvoice,
+  getInvoiceById,
+  postInvoiceById,
+  getInvoiceOutstanding,
+  allocatePaymentToInvoice,
+  exportInvoiceAsEInvoice,
+  importEInvoice,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -374,6 +382,12 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   items: async (business) => named((await listItems(business)).rows),
   providers: async () => named(under(await getEntityTree(), 'Accounts Payable')),
   customers: async () => named(under(await getEntityTree(), 'Accounts Receivable')),
+  /** The posted invoices (sales and purchases) a credit note or debit memo
+   * can reference: reference and counterparty. */
+  postedInvoices: async (business, ledger) =>
+    (await listInvoices(asBusinessName(business), asLedgerName(ledger), undefined, 'all', 500, 0)).rows
+      .filter((i) => i.status === 'posted' && i.document_type === 'invoice')
+      .map((i) => ({ value: String(i.id), label: `${i.reference} \u2014 ${i.counterparty}` })),
   /** The manufacturers, by name. */
   manufacturers: async () => named(under(await getEntityTree(), 'Manufacturers')),
   postableAccounts: async () => {
@@ -425,6 +439,10 @@ async function keepAxesApart(c: Context, v: Values, changed: 'outerAxis' | 'inne
 }
 
 export const reactions: Record<string, (c: Context, v: Values) => Promise<Patch>> = {
+  /** Sales or purchases: back to the first page, nothing chosen or open. */
+  invoiceTypeChosen: async () => ({ values: { invoice: '', page: '0', mode: '' } }),
+  /** Another source of invoices: back to the first page. */
+  invoiceSourceChosen: async () => ({ values: { page: '0' } }),
   /** Another warehouse: the outlet and any run start again. */
   warehouseChosen: async () => ({ values: { outlet: '', runReference: '' } }),
   /** Another outlet: any run starts again. */
@@ -1599,6 +1617,59 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
     return { runReference: '', message: `Restocking run ${v.runReference} dispatched \u2014 real stock has moved from ${v.warehouse} to ${v.outlet}.` };
   },
+  /** A new sales or purchase invoice to write. */
+  openNewInvoice: async () => ({ mode: 'new', invoice: '' }),
+  /** A new credit note (sales) or debit memo (purchases) to write. */
+  openCreditNote: async () => ({ mode: 'credit', invoice: '' }),
+  /** Shows, or hides, importing an e-invoice. */
+  openImport: async (_c, v) => ({ mode: v.mode === 'import' ? '' : 'import' }),
+  /** Closes the form open. */
+  closeInvoiceForm: async () => ({ mode: '' }),
+  /** Saves a draft invoice (credit note, debit memo) of the type chosen:
+   * reference, date, customer or provider, what it references, a
+   * description, and its lines (invoiceLines) with a description. */
+  createInvoice: async (c, v) => {
+    const lines = (JSON.parse(v.invoiceLines || '[]') as Values[]).filter((l) => l.description);
+    const type = v.type === 'AP' ? 'AP' : 'AR';
+    const { id } = await createInvoice({
+      invoiceType: type,
+      documentType: v.mode === 'credit' ? (type === 'AR' ? 'credit_note' : 'debit_memo') : 'invoice',
+      referencesInvoiceId: v.referencesInvoice ? Number(v.referencesInvoice) : null,
+      business: asBusinessName(c.business),
+      ledger: asLedgerName(c.ledger),
+      reference: v.reference,
+      counterpartyName: type === 'AR' ? v.customer : v.provider,
+      invoiceDate: v.invoiceDate,
+      description: v.description,
+      lines: lines.map((l) => ({
+        description: l.description,
+        quantity: l.quantity ? Number(l.quantity) : null,
+        unitPriceMinor: l.unitPrice ? Math.round(Math.abs(Number(l.unitPrice)) * 100) : null,
+        amountMinor: Math.round(Math.abs(Number(l.amount))),
+        taxMinor: l.tax ? Math.round(Math.abs(Number(l.tax))) : 0,
+      })),
+    });
+    return { invoice: String(id), mode: '', message: 'Created.' };
+  },
+  /** Posts the draft chosen (invoice) to a revenue (sales) or expense
+   * (purchases) account and a tax account, restocking returned goods
+   * when asked (restock). */
+  postInvoice: async (_c, v) => {
+    await postInvoiceById(Number(v.invoice), v.account, v.taxAccount, v.restock === 'yes');
+    return { message: 'Posted.' };
+  },
+  /** Allocates a payment (its reference, amount, date and account) to the
+   * invoice chosen (invoice). */
+  allocatePayment: async (_c, v) => {
+    await allocatePaymentToInvoice(Number(v.invoice), v.paymentReference, Math.round(Math.abs(Number(v.amount)) * 100), v.paymentDate, v.paymentAccount);
+    return { message: 'Allocated.' };
+  },
+  /** The invoice chosen (invoice) as a UBL 2.1 e-invoice, downloaded. */
+  exportEInvoice: async (_c, v) => {
+    const invoice = await getInvoiceById(Number(v.invoice));
+    const xml = await exportInvoiceAsEInvoice(invoice.id);
+    return { downloadName: `invoice-${invoice.reference}.xml`, downloadType: 'application/xml', downloadBase64: btoa(String.fromCharCode(...new TextEncoder().encode(xml))) };
+  },
   /** The contact's (contact) details; an employee has a wage or a salary,
    * never both (the wage wins). Its addresses, phones and contact people
    * are kept as they are. */
@@ -1820,6 +1891,11 @@ export interface Table {
   rows: { cells: Row; classes?: Record<string, string> }[];
   /** Said when there are no rows. */
   empty?: string;
+  /** A heading above it, and lines under the heading. */
+  title?: string;
+  caption?: string[];
+  /** Its totals line, by column. */
+  footer?: Row;
 }
 
 /** A grid's row: its key, text cells, which check columns are ticked,
@@ -1937,6 +2013,26 @@ export const lineActions: Record<string, (c: Context, lines: Values[]) => Promis
 
 /** The tables a list screen shows above its list. */
 export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> = {
+  /** The invoice chosen (invoice): its reference; counterparty, dates,
+   * status and description; its lines and their totals. */
+  invoiceLines: async (_c, v) => {
+    const columns = [
+      { name: 'description', label: t('Description') },
+      { name: 'quantity', label: t('Qty'), numeric: true },
+      { name: 'unitPrice', label: t('Unit price'), numeric: true },
+      { name: 'amount', label: t('Amount'), numeric: true },
+      { name: 'tax', label: t('Tax'), numeric: true },
+    ];
+    if (!v?.invoice) return { columns, rows: [] };
+    const i = await getInvoiceById(Number(v.invoice));
+    return {
+      title: i.reference,
+      caption: [`${i.counterparty} \u00b7 ${i.invoice_date}${i.due_date ? ` \u00b7 due ${i.due_date}` : ''} \u00b7 ${i.status}`, ...(i.description ? [i.description] : [])],
+      columns,
+      rows: i.lines.map((l) => ({ cells: { description: l.description, quantity: l.quantity == null ? '' : String(l.quantity), unitPrice: l.unitPriceMinor == null ? '' : money(l.unitPriceMinor), amount: money(l.amountMinor), tax: money(l.taxMinor ?? 0) } })),
+      footer: { description: t('Total'), amount: money(i.total_amount_minor), tax: money(i.total_tax_minor) },
+    };
+  },
   /** The contact's (contact) invoices, credit notes and debit memos. */
   counterpartyHistory: async (c, v) => ({
     columns: [
@@ -2293,6 +2389,16 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
 
 /** A form whose saving says what was done (an Outcome shown under it). */
 export const formOutcomes: Record<string, (c: Context, v: Values) => Promise<Outcome>> = {
+  /** An incoming UBL 2.1 e-invoice (xml) from a provider, as a draft
+   * purchase invoice; with a PO reference, checked against that order
+   * (three-way match), any discrepancy listed. */
+  importEInvoice: async (c, v) => {
+    if (!v.xml || !v.provider) throw new Error(t('Provider'));
+    const result = await importEInvoice(v.xml, asBusinessName(c.business), asLedgerName(c.ledger), asProviderName(v.provider), v.poReference || undefined);
+    return result.discrepancies.length === 0
+      ? { title: t('Imported successfully'), lines: [], note: 'A real, new draft invoice was created, no discrepancies found.' }
+      : { title: t('Imported with discrepancies'), lines: result.discrepancies.map((d) => ({ label: d.field, value: `PO says ${d.poValue}, invoice says ${d.invoiceValue}` })), note: 'Review before posting.' };
+  },
   /** A customer registering themselves: name, email and password (twice)
    * needed; a card only by its type and last 4 digits. */
   registerCustomer: async (_c, v) => {
@@ -2375,6 +2481,8 @@ const storedLanguage = () => (typeof localStorage !== 'undefined' ? localStorage
 
 /** A Lines section's first rows, from the screen's parameters. */
 export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values[]>> = {
+  /** One empty invoice line to start from. */
+  blankInvoiceLine: async () => [{ description: '', quantity: '', unitPrice: '', amount: '', tax: '' }],
   /** What the outlet chosen (outlet) has below its reorder level, each
    * topped up to its max level (or twice its reorder level). */
   restockSuggestions: async (_c, v) =>
@@ -2388,6 +2496,21 @@ export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values
 // A restocking run's lines (the rows of its restockLines section).
 const restockLines = (v: Values): RestockLineInput[] =>
   (JSON.parse(v.restockLines || '[]') as Values[]).filter((l) => l.item && Number(l.quantity) > 0).map((l) => ({ item: l.item, quantity: Number(l.quantity) }));
+
+/** A page of a Pick section's entries (given the parameters, with limit
+ * and offset) and how many there are in all. */
+export const pickLists: Record<string, (c: Context, v: Values) => Promise<{ entries: (Choice & { note?: string })[]; total: number }>> = {
+  /** The sales (type AR, the default) or purchase (AP) invoices from a
+   * source (source: manual, the default; pos; or all): reference, and
+   * counterparty, status and document type beside it. */
+  invoices: async (c, v) => {
+    const page = await listInvoices(asBusinessName(c.business), asLedgerName(c.ledger), v.type === 'AP' ? 'AP' : 'AR', (v.source || 'manual') as 'manual' | 'pos' | 'all', Number(v.limit || 50), Number(v.offset || 0));
+    return {
+      total: page.totalCount,
+      entries: page.rows.map((i) => ({ value: String(i.id), label: i.reference, note: `${i.counterparty} \u00b7 ${i.status}${i.document_type !== 'invoice' ? ` \u00b7 ${i.document_type}` : ''}` })),
+    };
+  },
+};
 
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
@@ -2473,6 +2596,17 @@ export const states: Record<string, (c: Context, v: Values) => Promise<{ state: 
           ? `${t('Over limit')} \u2014 current balance ${money(credit.balanceMinor)} exceeds the ${money(credit.limitMinor)} limit by ${money(-(credit.remainingMinor ?? 0))}.`
           : `Current balance ${money(credit.balanceMinor)} of ${money(credit.limitMinor)} limit \u2014 ${money(credit.remainingMinor ?? 0)} remaining.`;
     return { state: employee ? 'employee' : 'other', note };
+  },
+  /** The invoice chosen (invoice): a draft (draft; draft-note for a credit
+   * note or debit memo) or posted (posted; posted-open while some is still
+   * outstanding, shown). */
+  invoiceState: async (_c, v) => {
+    if (!v.invoice) return { state: '' };
+    const invoice = await getInvoiceById(Number(v.invoice));
+    if (invoice.status === 'draft') return { state: invoice.document_type === 'invoice' ? 'draft' : 'draft-note' };
+    if (invoice.status !== 'posted') return { state: invoice.status };
+    const { outstanding_minor } = await getInvoiceOutstanding(invoice.id);
+    return { state: outstanding_minor > 0 ? 'posted-open' : 'posted', lines: [{ label: t('Outstanding:').replace(/:$/, ''), value: money(outstanding_minor) }] };
   },
   /** Whether there is a business to choose (choose) or none yet (none). */
   businessesExist: async () => ({ state: (await getBusinesses()).length > 0 ? 'choose' : 'none' }),

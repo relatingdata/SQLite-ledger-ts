@@ -6,7 +6,7 @@
   export interface FormField {
     name: string;
     label: string;
-    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio';
+    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio' | 'checkbox' | 'file';
     /** Required for type: 'select' or 'multiselect'. */
     options?: string[];
     /** A select's first, empty choice: nothing chosen yet. */
@@ -102,7 +102,7 @@
   {#each fields as field (field.name)}
     <fieldset>
       <legend>{translations.current[field.label] ?? field.label}</legend>
-      {#if field.hint}<p class="hint">{translations.current[field.hint] ?? field.hint}</p>{/if}
+      {#if field.hint && field.type !== 'checkbox'}<p class="hint">{translations.current[field.hint] ?? field.hint}</p>{/if}
       {#if field.type === 'select'}
         <select bind:value={values[field.name]}>
           {#if field.empty !== undefined}<option value="">{translations.current[field.empty] ?? field.empty}</option>{/if}
@@ -137,6 +137,23 @@
         <input type="password" autocomplete={field.autocomplete} bind:value={values[field.name]} />
       {:else if field.type === 'date'}
         <input type="date" bind:value={values[field.name]} />
+      {:else if field.type === 'checkbox'}
+        <label class="checkbox-label"><input type="checkbox" checked={values[field.name] === 'yes'} onchange={(e) => (values[field.name] = e.currentTarget.checked ? 'yes' : '')} /> {translations.current[field.hint ?? ''] ?? field.hint ?? ''}</label>
+      {:else if field.type === 'file'}
+        <!-- A file's text becomes the value. -->
+        <input
+          type="file"
+          onchange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            if (!file) {
+              values[field.name] = '';
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => (values[field.name] = typeof reader.result === 'string' ? reader.result : '');
+            reader.readAsText(file);
+          }}
+        />
       {:else}
         <input type="text" autocomplete={field.autocomplete} placeholder={field.placeholder} bind:value={values[field.name]} />
       {/if}

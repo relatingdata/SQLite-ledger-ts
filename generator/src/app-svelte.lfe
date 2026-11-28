@@ -881,10 +881,12 @@
       #"  import Form from '$lib/components/Form.svelte';\n"
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type Values, lineLoads, sectionLoads, tables } from '$lib/screen-runtime';\n\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type Values, lineLoads, pickLists, sectionLoads, tables } from '$lib/screen-runtime';\n"
+      #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
       #"  let options: Record<string, string[]> = $state({});\n"
+      #"  let optionLabels: Record<string, Record<string, string>> = $state({});\n"
       #"  let status = $state('');\n"
       #"  let params: Values = $state({ "
       (lists:join #", " (lists:map (lambda (f) (list (val s f #"Name") #": " (report-default s f))) params))
@@ -914,6 +916,7 @@
                      (each (list #"    try {\n      " (form-records s sec) #" = await formRecords." each #"(context(), undefined, { ...params, ...eachRows() });\n    } catch {\n      " (form-records s sec) #" = [];\n    }\n"))))
                  sections)
       (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), { ...params, ..." (stringify (form-values s sec)) #" });\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
+      (lists:map (lambda (sec) (pick-load s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
@@ -928,10 +931,20 @@
                                      (lists:filter (lambda (sec) (=/= (val s sec #"Each") 'undefined)) sections))
                           (lists:map (lambda (sec) (list (val s sec #"Name") #": JSON.stringify(lines_" (val s sec #"Name") #")")) lined)))
       #" });\n"
+      #"  // Every form's values, for an action that saves several at once.\n"
+      #"  const formValues = (): Values => ({ "
+      (lists:join #", " (lists:map (lambda (sec) (list #"..." (stringify (form-values s sec))))
+                                  (lists:filter (lambda (sec) (andalso (== (val s sec #"Outline") 'undefined) (== (val s sec #"Each") 'undefined))) sections)))
+      #" });\n"
       #"  // An action's returned values: a message, parameters to set, or the form's new values.\n"
       #"  function settle(next: Values | void, set: (v: Values) => void) {\n"
       #"    if (!next) return;\n"
       #"    if (next.go) {\n      goto(next.go);\n      return;\n    }\n"
+      #"    if (next.downloadName) {\n"
+      #"      const binary = atob(next.downloadBase64 ?? '');\n      const bytes = new Uint8Array(binary.length);\n"
+      #"      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);\n"
+      #"      const url = URL.createObjectURL(new Blob([bytes], { type: next.downloadType ?? 'application/octet-stream' }));\n"
+      #"      const a = document.createElement('a');\n      a.href = url;\n      a.download = next.downloadName;\n      a.click();\n      URL.revokeObjectURL(url);\n      return;\n    }\n"
       #"    if (next.message) done = next.message;\n"
       #"    const named = Object.keys(next).filter((k) => k in params);\n"
       #"    for (const k of named) params[k] = next[k];\n"
@@ -944,7 +957,8 @@
       (lists:map (lambda (sec) (lines-functions s sec)) lined)
       (lists:map (lambda (f) (list #"  $effect(() => {\n    params." (val s f #"Name") #" = $page.url.searchParams.get(" (js (val s f #"Query")) #") ?? '';\n  });\n"))
                  (lists:filter (lambda (f) (=/= (val s f #"Query") 'undefined)) params))
-      (lists:map (lambda (sec) (list #"  let picks_" (val s sec #"Name") #": Choice[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
+      (lists:map (lambda (sec) (list #"  let picks_" (val s sec #"Name") #": (Choice & { note?: string })[] = $state([]);\n  let pickTotal_" (val s sec #"Name") #" = $state(0);\n"))
+                 (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"  $effect(() => {\n    const now = { ...params };\n    untrack(() => sectionLoads." (val s sec #"Load") #"(context(), now)).then((x) => (" (form-values s sec) #" = x)).catch(() => {});\n  });\n"))
                  (lists:filter (lambda (sec) (=/= (val s sec #"Load") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"  $effect(() => {\n    const v = " (stringify (form-values s sec)) #";\n    tables." (val s sec #"Table") #"(context(), v).then((x) => (table_" (val s sec #"Name") #" = x)).catch(() => {});\n  });\n"))
@@ -966,12 +980,12 @@
         ('undefined #"")
         (l (list #"    try {\n      Object.assign(params, await paramLoads." l #"(context()));\n    } catch {\n      /* the parameters keep their defaults */\n    }\n")))
       #"    await refresh();\n"
-      (lists:map (lambda (sec) (list #"    try {\n      picks_" (val s sec #"Name") #" = await sources." (val s sec #"Pick") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to pick */\n    }\n"))
-                 (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
+
       (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
-      (lists:map (lambda (f) (list #"    try {\n      options." (val s f #"Name") #" = (await sources." (val s f #"Choices")
-                                   #"(context().business, context().ledger)).map((c) => c.value);\n    } catch {\n      /* the field offers nothing to choose */\n    }\n"))
+      (lists:map (lambda (f) (list #"    try {\n      const cs = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
+                                   #"      options." (val s f #"Name") #" = cs.map((c) => c.value);\n      optionLabels." (val s f #"Name") #" = Object.fromEntries(cs.map((c) => [c.value, c.label]));\n"
+                                   #"    } catch {\n      /* the field offers nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) (lists:append (lists:map (lambda (sec) (app-view:things s sec)) sections))))
       #"  });\n"
       #"</script>\n\n"
@@ -1035,16 +1049,43 @@
   (if (== (lists:filter (lambda (f) (=/= (val s f #"Control") #"hidden")) params) '()) (state-block s id)
     (list #"  <div class='controls'>\n"
           (lists:map (lambda (f)
-                       (param-when s f (list #"    <fieldset><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend>"
+                       (param-when s f (if (== (val s f #"Control") #"toggle") (param-toggle s f)
+                        (list #"    <fieldset" (case (val s f #"Class") ('undefined #"") (c (list #" class='" c #"'"))) #"><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend>"
                              (case (val s f #"Control" #"select")
                                (#"select" (list #"<select bind:value={params." (val s f #"Name") #"}>"
                                                 (case (val s f #"Empty") ('undefined #"") (e (list #"<option value=''>" (t e) #"</option>")))
-                                                #"{#each paramChoices." (val s f #"Name") #" ?? [] as c}<option value={c.value}>{t(c.label)}</option>{/each}</select>"))
+                                                (case (val s f #"Options")
+                                                  ('undefined (list #"{#each paramChoices." (val s f #"Name") #" ?? [] as c}<option value={c.value}>{t(c.label)}</option>{/each}"))
+                                                  (opts (lists:map (lambda (o) (let (((list v l) (binary:split o #"="))) (list #"<option value=" (js v) #">" (t (binary:replace l #"_" #" " '(global))) #"</option>")))
+                                                                   (binary:split opts #" " '(global trim_all)))))
+                                                #"</select>"))
                                (c (list #"<input type=" (js c) #" bind:value={params." (val s f #"Name") #"} />")))
-                             #"</fieldset>\n")))
+                             #"</fieldset>\n"))))
                      (lists:filter (lambda (f) (=/= (val s f #"Control") #"hidden")) params))
           #"  </div>\n"
           (state-block s id))))
+
+;; A toggle parameter: a button per Option, the one it holds (or, empty,
+;; the first) active.
+(defun param-toggle (s f)
+  (let* ((n (val s f #"Name"))
+         (opts (lists:map (lambda (o) (binary:split o #"=")) (binary:split (val s f #"Options") #" " '(global trim_all))))
+         (first (car (car opts))))
+    (list #"    <div class='" (val s f #"Class" #"type-toggle") #"'>"
+          (lists:map (lambda (o) (let (((list v l) o))
+                                   (list #"<button type='button' class='btn secondary' class:active={(params." n #" || " (js first) #") === " (js v) #"} onclick={() => (params." n #" = " (js v) #")}>"
+                                         (t (binary:replace l #"_" #" " '(global))) #"</button>")))
+                     opts)
+          #"</div>\n")))
+
+;; Loading a Pick section's entries: a source's choices, or with Paged a
+;; page of the runtime's pickLists (given the parameters) and how many in all.
+(defun pick-load (s sec)
+  (let ((n (val s sec #"Name")))
+    (case (val s sec #"Paged")
+      ('undefined (list #"    try {\n      picks_" n #" = await sources." (val s sec #"Pick") #"(context().business, context().ledger);\n    } catch {\n      /* nothing to pick */\n    }\n"))
+      (pp (list #"    try {\n      const got = await pickLists." (val s sec #"Pick") #"(context(), { ...params, limit: String(pageSize()), offset: String(Number(params." pp #" || 0) * pageSize()) });\n"
+                #"      picks_" n #" = got.entries;\n      pickTotal_" n #" = got.total;\n    } catch {\n      picks_" n #" = [];\n    }\n")))))
 
 ;; A parameter shown only while it has choices (When Choices) or in a
 ;; state (When State).
@@ -1103,7 +1144,16 @@
     (list #"    <fieldset class='list-card'>\n"
           (case (val s sec #"Title") ('undefined #"") (ti (list #"      <legend>" (t ti) #"</legend>\n")))
           #"      {#if " n #".length === 0}<p class='empty'>" (t (val s sec #"Empty Text" #"None")) #"</p>{/if}\n"
-          #"      {#each " n #" as c (c.value)}<button type='button' class='entry' class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{t(c.label)}</button>{/each}\n"
+          #"      {#each " n #" as c (c.value)}<button type='button' class='entry' class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{#if c.note}<span class='ref'>{t(c.label)}</span> <span class='dim'>{c.note}</span>{:else}{t(c.label)}{/if}</button>{/each}\n"
+          (case (val s sec #"Paged")
+            ('undefined #"")
+            (pp (let ((total (list #"pickTotal_" (val s sec #"Name")))
+                      (at (list #"Number(params." pp #" || 0)")))
+                  (list #"      {#if " total #" > pageSize()}\n        <div class='pagination'>\n"
+                        #"          <button class='btn secondary' disabled={" at #" === 0} onclick={() => (params." pp #" = String(" at #" - 1))}>{t('Prev')}</button>\n"
+                        #"          <span class='page-summary'>{" at #" * pageSize() + 1}{'\\u2013'}{Math.min((" at #" + 1) * pageSize(), " total #")} {t('of')} {" total #"}</span>\n"
+                        #"          <button class='btn secondary' disabled={(" at #" + 1) * pageSize() >= " total #"} onclick={() => (params." pp #" = String(" at #" + 1))}>{t('Next')}</button>\n"
+                        #"        </div>\n      {/if}\n"))))
           #"    </fieldset>\n")))
 
 ;; A section's heading from a parameter (Heading Param) and the shared
@@ -1137,10 +1187,13 @@
                                        (js (val s f #"Control" #"number")) #" bind:value={" (form-values s sec) #"." (val s f #"Name") #"} /></fieldset>\n"))
                      (app-view:things s sec))
           #"  {#if " tb #"}\n"
+          #"    {#if " tb #".title}<h3>{" tb #".title}</h3>{/if}\n"
+          #"    {#each " tb #".caption ?? [] as line}<p class='dim'>{line}</p>{/each}\n"
           #"    {#if " tb #".rows.length === 0}<p class='empty'>{" tb #".empty ?? t(" (js (val s sec #"Empty Text" #"None")) #")}</p>\n"
           #"    {:else}\n      <table class='summary-table'>\n"
           #"        <thead><tr>{#each " tb #".columns as c}<th class:num={c.numeric}>{c.label}</th>{/each}</tr></thead>\n"
           #"        <tbody>{#each " tb #".rows as r}<tr>{#each " tb #".columns as c}<td class={`${c.numeric ? 'num' : ''} ${r.classes?.[c.name] ?? ''}`}>{r.cells[c.name] ?? ''}</td>{/each}</tr>{/each}</tbody>\n"
+          #"        {#if " tb #".footer}<tfoot><tr>{#each " tb #".columns as c}<td class:num={c.numeric}><strong>{" tb #".footer[c.name] ?? ''}</strong></td>{/each}</tr></tfoot>{/if}\n"
           #"      </table>\n    {/if}\n  {/if}\n")))
 
 ;; A Lines section: rows of its fields (Lines: lineLoads, reloaded when
@@ -1153,7 +1206,7 @@
     (list #"  $effect(() => {\n    JSON.stringify([" (lists:join #", " (lists:map (lambda (f) (list #"params." f)) froms)) #"]);\n"
           #"    lineLoads." (val s sec #"Lines") #"(context(), untrack(() => ({ ...params }))).then((x) => (lines_" n #" = x)).catch(() => (lines_" n #" = []));\n  });\n"
           #"  async function submitLines_" n #"() {\n    done = '';\n    error = '';\n"
-          #"    try {\n      const next = await formActions." (val s sec #"Action") #"(context(), { ...params, ...eachRows() });\n      settle(next, () => {});\n      await refresh();\n"
+          #"    try {\n      const next = await formActions." (val s sec #"Action") #"(context(), { ...formValues(), ...params, ...eachRows() });\n      settle(next, () => {});\n      await refresh();\n"
           #"    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n  }\n")))
 
 (defun lines-table (s sec)
@@ -1267,8 +1320,11 @@
         #", type: " (js (val s f #"Control" #"text")) #" as const"
         (case (val s f #"Options")
           ('undefined
-           (if (orelse (=/= (val s f #"Choices") 'undefined) (== from #"record.options"))
-             (list #", options: " from #"." (val s f #"Name") #" ?? []") #""))
+           (cond ((andalso (=/= (val s f #"Choices") 'undefined) (== from #"options"))
+                  (list #", options: options." (val s f #"Name") #" ?? [], labels: optionLabels." (val s f #"Name")))
+                 ((orelse (=/= (val s f #"Choices") 'undefined) (== from #"record.options"))
+                  (list #", options: " from #"." (val s f #"Name") #" ?? []"))
+                 ('true #"")))
           (opts (let ((pairs (lists:map (lambda (o) (binary:split o #"=")) (binary:split opts #" " '(global trim_all)))))
                   (list #", options: [" (lists:join #", " (lists:map (lambda (p) (js (car p))) pairs)) #"]"
                         #", labels: { " (lists:join #", " (lists:map (lambda (p) (let (((list v l) p)) (list (js v) #": " (js (binary:replace l #"_" #" " '(global)))))) pairs)) #" }"))))
@@ -1285,7 +1341,11 @@
 (defun form-fields (s fields from pad)
   (lists:map (lambda (f)
                (let ((test (case (tuple (val s f #"When State") (val s f #"When Choices"))
-                             ((tuple 'undefined 'undefined) 'none)
+                             ((tuple 'undefined 'undefined)
+                              (case (val s f #"When Param")
+                                ('undefined 'none)
+                                (p (list #"[" (lists:join #", " (lists:map (lambda (x) (if (== x #"-") #"''" (js x))) (binary:split (val s f #"In" #"-") #" " '(global trim_all))))
+                                         #"].includes(params." p #" ?? '')"))))
                              ((tuple w 'undefined) (states-test w))
                              ((tuple _ _) (list #"(" from #"." (val s f #"Name") #" ?? []).length > 0")))))
                  (if (== test 'none)
@@ -1304,10 +1364,13 @@
                  (form-fields s fields #"options" #"      ")
                  #"    ]}\n"
                  #"    bind:values={" (form-values s sec) #"}\n"
-                 #"    onSubmit={submit_" n #"}\n"
+                 (if (orelse (=/= (val s sec #"Action") 'undefined) (=/= (val s sec #"Outcome") 'undefined))
+                   (list #"    onSubmit={submit_" n #"}\n")
+                   #"    onSubmit={async () => {}}\n")
                  #"    submitLabel=" (js (val s sec #"Submit Label" #"Save")) #"\n"
                  (case (val s sec #"Saving Label") ('undefined #"") (l (list #"    savingLabel=" (js l) #"\n")))
                  (case (val s sec #"Button Class") ('undefined #"") (c (list #"    submitClass=" (js c) #"\n")))
+                 (case (val s sec #"No Submit") ('undefined #"") (_ #"    showSubmitButton={false}\n"))
                  (case (val s sec #"Enabled State") ('undefined #"") (e (list #"    disabled={!" (states-test e) #"}\n")))
                  #"  />\n")))
     (list
@@ -1568,6 +1631,7 @@
       #"  let eachRecords: Record<string, FormRecord[]> = $state({});\n"
       #"  let choices: Record<string, Choice[]> = $state({});\n"
       #"  const options = $derived(Object.fromEntries(Object.entries(choices).map(([k, cs]) => [k, cs.map((c) => c.value)])));\n"
+      #"  const optionLabels = $derived(Object.fromEntries(Object.entries(choices).map(([k, cs]) => [k, Object.fromEntries(cs.map((c) => [c.value, c.label]))])));\n"
       #"  let loading = $state(true);\n"
       #"  let error = $state('');\n"
       #"  let search = $state('');\n"
@@ -1770,14 +1834,21 @@
   (andalso (=/= (val s p #"Card") 'undefined) (== (val s p #"Button") 'undefined) (== (val s p #"Lines") 'undefined)
            (== (val s p #"Each") 'undefined) (== (val s p #"Records") 'undefined) (== (val s p #"Form Of") 'undefined)))
 
-(defun blank-defaults (s fields)
+(defun blank-defaults (s fields0)
+  (let ((fields (unique-names s fields0)))
   (list #"{ " (lists:join #", " (lists:map (lambda (f) (list (val s f #"Name") #": "
                                                              (case (tuple (val s f #"Control") (val s f #"Default"))
                                                                ((tuple #"multiselect" _) #"[]")
                                                                ((tuple _ 'undefined) #"''")
                                                                ((tuple _ #"first") #"''")
                                                                ((tuple _ d) (js d)))))
-                                           fields)) #" }"))
+                                           fields)) #" }")))
+
+;; The fields, the first of any with the same Name only.
+(defun unique-names (s fields)
+  (lists:reverse
+    (lists:foldl (lambda (f acc) (if (lists:any (lambda (g) (== (val s g #"Name") (val s f #"Name"))) acc) acc (cons f acc)))
+                 '() fields)))
 
 ;; Shown only in its Mode, when it has one.
 (defun moded (s sec body)

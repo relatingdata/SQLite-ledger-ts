@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-71 of the 81 routes are generated. Each screen names its template, or
+72 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -72,7 +72,7 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Home, Log in, Session, Configuration, Customer Registration | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `tree` | Entity Tree | `Title`, `Intro` (`Intro Html`: markup), `Tree` (the runtime's `trees`: nodes by dot-separated path, each a name and tags) |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
@@ -225,7 +225,23 @@ setting its `Sets` parameter. A `Section` with `Heading Param` is headed
 by that parameter; one with `Uses` embeds those shared components, each
 given its `Entity Param` as `entityName`; one with `Load` takes its
 form's values from `sectionLoads` whenever the parameters change.
-Tables are given the parameters too. Its `Tile`s
+Tables are given the parameters too.
+
+A parameter with `Control=toggle` is a button per `Option`, the one it
+holds (or, empty, the first) active; `Class` is a parameter's fieldset
+class, and a select parameter can have `Options` instead of `Choices`.
+A `Pick` section with `Paged` (naming a parameter holding the page)
+takes its entries from `pickLists` (a page, given the parameters with
+`limit` and `offset`, and how many in all; an entry can have a `note`)
+with Prev, "a–b of n" and Next. A form field with `When Param` and `In`
+is in its form only for those values. `No Submit` drops a form's
+button (its values saved by another section: a `Lines` section's action
+receives every form's values). An action returning `downloadName`,
+`downloadType` and `downloadBase64` saves that file. A select's
+choices show their labels. A `Table` can give a `title`, `caption`
+lines and a `footer`. Fields of the same `Name` in one form share one
+value. A form field may be a `checkbox` (`yes` when ticked, its `Hint`
+beside it) or a `file` (its text the value). Its `Tile`s
 (`Href`, `Title`, `Description`, `Roles`) are links under the forms.
 
 In `list`, records are selectable lists
@@ -424,7 +440,7 @@ hand, in the runtime module:
   `reportingPeriods`, `equityAccounts`, `bankAccountCandidates`,
   `bankScopes`, `hierarchyPrototypes`, `languages`, `roles`, `businesses`,
   `employees`, `expenseAccounts`, `expenseHeads`, `assetHeads`, `ledgersOf`,
-  `profitCentersOf`, `warehouses`, `outletsNear`, `manufacturers`);
+  `profitCentersOf`, `warehouses`, `outletsNear`, `manufacturers`, `postedInvoices`);
   a choice can name its `group`;
 - `filters`: narrowing one field's choices by the others (`sameCityAsFrom`,
   `againstInner`, `againstOuter`, `otherThanLedgerA`, `otherThanReference`);
@@ -432,7 +448,8 @@ hand, in the runtime module:
   narrowed choices and an information line (`onHand`,
   `fromLocationChanged`, `itemSources`, `providerPrice`, `orderStatus`,
   `outerAxisChanged`, `innerAxisChanged`, `ledgerAChanged`, `periodChosen`,
-  `displayLanguage`, `businessChosen`, `warehouseChosen`, `outletChosen`);
+  `displayLanguage`, `businessChosen`, `warehouseChosen`, `outletChosen`,
+  `invoiceTypeChosen`, `invoiceSourceChosen`);
 - `totals`: `lineTax`, `taxRate`, `valueTaxRate`, `quantityTimesPrice`, `salePriceTaxRate`;
 - `actions`: the backend calls a submit makes (`purchase` and `sale`, on
   account or, when the party is `Cash`, paid at once; `transfer`,
@@ -448,24 +465,26 @@ hand, in the runtime module:
   `clockIn`, `clockOut`, `writeOff`, `receiveLot`, `startStockTake`,
   `recordCount`, `finishStockTake`, `leaveStockTake`, `logIn`, `chooseSession`,
   `openNewBusiness`, `saveDefaultLanguage`, `generatePickingList`, `tickPicked`,
-  `dispatchRestock`, `reverseJournal`, `saveContact`, `showAllContacts`;
+  `dispatchRestock`, `reverseJournal`, `saveContact`, `showAllContacts`, `openNewInvoice`, `openCreditNote`,
+  `openImport`, `closeInvoiceForm`, `createInvoice`, `postInvoice`,
+  `allocatePayment`, `exportEInvoice`;
   `formats`),
   `formRecords` (`vocabularyConcepts`, `wordTranslations`,
   `wordsToTranslate`, `stockTakeLines`, `stockTakeVariances`,
-  `restockPicking`), `lineLoads` (`restockSuggestions`), `trees`
+  `restockPicking`), `lineLoads` (`restockSuggestions`, `blankInvoiceLine`), `trees`
   (`entityTree`), and
   `statuses` (`periodStatus`), `states` (`projectClock`, `employeePay`, `stockTake`,
-  `businessesExist`, `restock`, `contactKind`), `sectionLoads`
+  `businessesExist`, `restock`, `contactKind`, `invoiceState`), `pickLists` (`invoices`), `sectionLoads`
   (`contactDetails`), `paramLoads` (`loginLanguage`, `sessionChoice`,
   `defaultLanguage`),
-  `formOutcomes` (`payWages`, `registerCustomer`) and `outlines` (`orgChart`);
+  `formOutcomes` (`payWages`, `registerCustomer`, `importEInvoice`) and `outlines` (`orgChart`);
 - `proposals`, `accepts`: a `review` screen's entries proposed and
   posted (`closeBooks`, `rollover`);
 - `grids`, `gridToggles`, `rowActions`: a list screen's grids (`users`,
   `businessRoles`), their ticks (`userRole`, `businessRole`) and their
   rows' buttons (`reactivateUser`, `deactivateUser`, `resetPassword`);
 - `tables`, `cards`, `lineActions`: a screen's tables of figures
-  (`cashPosition`, `expiringStock`, `counterpartyHistory`), groups of items (`productShapes`), and growable rows
+  (`cashPosition`, `expiringStock`, `counterpartyHistory`, `invoiceLines`), groups of items (`productShapes`), and growable rows
   saved together (`defineProductShape`);
 - `records`: what a screen lists (`quotations`, `bankAccounts`,
   `hierarchies`, `hierarchyValues`, `vocabularyWords`, `languages`), and `commands`: what its
@@ -540,7 +559,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 
 <!-- hand-written-web -->
 - `/editor`
-- `/invoices`
 - `/items`
 - `/locations`
 - `/pos`
