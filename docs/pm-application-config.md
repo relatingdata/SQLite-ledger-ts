@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-79 of the 81 routes are generated. Each screen names its template, or
+80 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -283,7 +283,23 @@ and "+ <`Loose Label`>" adds a loose member: each is typed in place
 (`Member Placeholder`, `Group Placeholder`) and saved on Enter by its
 `Member Action` (given `name` and `group`) or `Group Action` (`name`,
 `parent`); Escape drops it. Delete runs its `Delete Action` on the one
-picked. Its `Hint` is under it. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
+picked. Its `Hint` is under it. A member can have members of its own
+(sub-members, under it), Insert adding one under the member picked
+with a `Sub Action` (`name`, `member`; `Sub Member Placeholder`); a
+nested group's placeholder is its `Sub Placeholder`. A member's add has
+a second input with `Member Extra Placeholder` (its value is `extra`).
+A placeholder's `{name}` is that parameter's value. The runtime can give
+the tree its `legend`, its loose members' title, and `top` sub-members
+under a `topTitle`; `Loose First` puts the loose members before the
+groups, and its groups and members are of its `Group Class` and `Member
+Class`. A form field can be `Control=weekly` (the shared
+`WeeklyHoursGrid`, its lines as JSON, its `Options` naming its `from`
+and `to` columns) or `Control=hidden`, and an `Id` is its control's id.
+A `Pick` section's `Button Class` is its buttons' class and its `Add
+Label` a button setting its parameter to `+`; a section with `Not In`
+is shown while its `When Param` has a value but none of those. A
+`Heading Param` heading can have a `Heading Tag` and a `Heading
+Prefix`. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
 stays when they change; outcomes also receive the `Each` tables' rows.
 An `Each` table's field can be a `checkbox` (`yes` when ticked). A
 `Section` with `Confirm` asks that question before its
@@ -616,7 +632,6 @@ generated and hand-written.
 Hand-written web pages (`frontend/src/routes`, by route):
 
 <!-- hand-written-web -->
-- `/setup/business-setup`
 - `/setup/business-structure`
 <!-- /hand-written-web -->
 

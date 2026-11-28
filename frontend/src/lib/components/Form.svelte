@@ -2,11 +2,14 @@
   // The generic form component — see docs/pm-frontend-reference.md
   // for the full design.
   import { translations } from '$lib/state.svelte';
+  import WeeklyHoursGrid from '$lib/components/WeeklyHoursGrid.svelte';
 
   export interface FormField {
     name: string;
     label: string;
-    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio' | 'checkbox' | 'file';
+    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio' | 'checkbox' | 'file' | 'weekly' | 'hidden';
+    /** The control's id. */
+    id?: string;
     /** Required for type: 'select' or 'multiselect'. */
     options?: string[];
     /** A select's first, empty choice: nothing chosen yet. */
@@ -48,6 +51,16 @@
     /** The submit button can't be pressed. */
     disabled?: boolean;
   } = $props();
+
+  // A weekly field's value: its lines (day, from, to) as JSON.
+  type WeeklyLine = { day: string; from_time: string; to_time: string };
+  const weekly = (x: unknown): WeeklyLine[] => {
+    try {
+      return typeof x === 'string' && x ? (JSON.parse(x) as WeeklyLine[]) : [];
+    } catch {
+      return [];
+    }
+  };
 
   let saving = $state(false);
   let error = $state('');
@@ -99,12 +112,12 @@
 <div class="generic-form" onkeydown={onFormKeydown}>
   {#if error}<p class="error">{error}</p>{/if}
   {#if message}<p class="success">{message}</p>{/if}
-  {#each fields as field (field.name)}
+  {#each fields.filter((f) => f.type !== 'hidden') as field (field.name)}
     <fieldset>
       <legend>{translations.current[field.label] ?? field.label}</legend>
       {#if field.hint && field.type !== 'checkbox'}<p class="hint">{translations.current[field.hint] ?? field.hint}</p>{/if}
       {#if field.type === 'select'}
-        <select bind:value={values[field.name]}>
+        <select id={field.id} bind:value={values[field.name]}>
           {#if field.empty !== undefined}<option value="">{translations.current[field.empty] ?? field.empty}</option>{/if}
           {#each field.options ?? [] as opt}<option value={opt}>{translations.current[field.labels?.[opt] ?? opt] ?? field.labels?.[opt] ?? opt}</option>{/each}
         </select>
@@ -139,6 +152,16 @@
         <input type="date" bind:value={values[field.name]} />
       {:else if field.type === 'checkbox'}
         <label class="checkbox-label"><input type="checkbox" checked={values[field.name] === 'yes'} onchange={(e) => (values[field.name] = e.currentTarget.checked ? 'yes' : '')} /> {translations.current[field.hint ?? ''] ?? field.hint ?? ''}</label>
+      {:else if field.type === 'weekly'}
+        <!-- Mounted again whenever its value changes (loaded, or a day
+             ticked), since the grid reads its lines once. -->
+        {#key values[field.name]}
+          <WeeklyHoursGrid
+            bind:lines={() => weekly(values[field.name]), (v) => (values[field.name] = JSON.stringify(v))}
+            fromLabel={field.labels?.from ?? 'From'}
+            toLabel={field.labels?.to ?? 'To'}
+          />
+        {/key}
       {:else if field.type === 'file'}
         <!-- A file's text becomes the value. -->
         <input
@@ -155,7 +178,7 @@
           }}
         />
       {:else}
-        <input type="text" autocomplete={field.autocomplete} placeholder={field.placeholder} bind:value={values[field.name]} />
+        <input type="text" id={field.id} autocomplete={field.autocomplete} placeholder={field.placeholder} bind:value={values[field.name]} />
       {/if}
     </fieldset>
   {/each}

@@ -166,6 +166,16 @@ import {
   getContact,
   payEmployeeWages,
   getOrganizationChart,
+  getHierarchyTree,
+  setEntityRelationship,
+  createEmployeeContact,
+  getLocationByName,
+  getLocationOpenHours,
+  setLocationOpenHours,
+  getHierarchyTag,
+  deleteHierarchyTag,
+  getEmployeeSchedule,
+  setEmployeeSchedule,
   writeOffItems,
   receiveLot,
   getExpiringStock,
@@ -212,11 +222,28 @@ import { receiveIntoStorageLines } from '$lib/canned-journal';
 
 /** A group tree's member (an item in a group) or a group (a value of a
  * hierarchy), with the members and groups within it. */
-export interface GroupMember { name: string; label: string; note?: string }
+export interface GroupMember { name: string; label: string; note?: string; members?: GroupMember[] }
 export interface GroupNode { name: string; label: string; members: GroupMember[]; children: GroupNode[] }
-/** A group tree: its groups, and the members in none (loose). */
-export interface GroupTree { groups: GroupNode[]; loose: GroupMember[] }
-/** The business's own Items root's id. */
+/** A group tree: its groups, the members in none (loose, under its
+ * looseTitle), any sub-members in no member (top, under its topTitle),
+ * and its legend. */
+export interface GroupTree { groups: GroupNode[]; loose: GroupMember[]; looseTitle?: string; top?: GroupMember[]; topTitle?: string; legend?: string }
+/** The business's own Items root's id. *//** A weekly grid's lines, as JSON, from open hours or a schedule. */
+const weeklyJson = (lines: { day: string; from: string; to: string }[]) => JSON.stringify(lines.map((l) => ({ day: l.day, from_time: l.from, to_time: l.to })));
+const weeklyLines = (json: string | undefined) => {
+  try {
+    return (JSON.parse(json || '[]') as { day: string; from_time: string; to_time: string }[]);
+  } catch {
+    return [];
+  }
+};
+/** The business's own Locations root's id. */
+const locationsRootId = async (business: string) => {
+  const tree = await getEntityTree();
+  const biz = tree.find((e) => e.name === business);
+  return tree.find((e) => e.name === 'Locations' && e.parent_id === biz?.id)?.id;
+};
+
 const itemsRootId = async (business: string) => {
   const tree = await getEntityTree(business);
   const biz = tree.find((e) => e.name === business);
@@ -322,6 +349,21 @@ const againstAxis = (choices: Choice[], other: string): Choice[] => {
 };
 
 export const sources: Record<string, (business: string, ledger: string) => Promise<Choice[]>> = {
+  /** The business's location hierarchies, by name. */
+  locationHierarchies: async (business) => hierarchiesOf(await getHierarchy(business), 'Locations').map((h) => ({ value: h.hierarchy, label: h.hierarchy })),
+  /** The prototypes a location hierarchy can start from. */
+  locationPrototypes: async () => (await listHierarchyPrototypes()).filter((p) => p.of === 'Locations').map((p) => ({ value: p.prototype, label: `${t('From')} ${p.prototype}` })),
+  /** The session business's locations where an employee (the employee
+   * given as the business argument) has no schedule yet, nor files under. */
+  employeeNewLocations: async (employee) => {
+    if (!employee) return [];
+    const business = session.current?.businessName ?? '';
+    const chart = await getOrganizationChart(business);
+    const all = chart.groups.flatMap((g) => g.locations.map((l) => l.location));
+    const own = chart.groups.flatMap((g) => g.locations.filter((l) => l.employees.includes(employee)).map((l) => l.location));
+    const scheduled = (await getEmployeeSchedule(asEmployeeName(employee))).map((x) => x.location);
+    return [...new Set(all)].filter((l) => !own.includes(l) && !scheduled.includes(l)).map((l) => ({ value: l, label: l }));
+  },
   /** Every location type (getLocationTypes). */
   locationTypes: async () => (await getLocationTypes()).map((x) => ({ value: x, label: x })),
   /** The business's locations but their refrigerated sections, each
@@ -1677,6 +1719,92 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Adds a value (name) to a location hierarchy (hierarchy), within
+   * another (parent) or at the top; it belongs to the business. */
+  addOrgGroup: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createHierarchyValue(c.business, v.hierarchy, name, v.parent || undefined);
+    await setEntityRelationship(name, 'Belongs To Business', c.business);
+  },
+  /** Adds a location (name, its city extra) in a value (group) of a
+   * location hierarchy (hierarchy): Retail, in the browser's time zone. */
+  addOrgLocation: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    const city = v.extra?.trim() ?? '';
+    if (!name || !city) throw new Error(t('Location name and city are both required.'));
+    await createEntity({ name, parentId: await locationsRootId(c.business) });
+    await saveLocation(name, { city, location_type: 'Retail', is_billing_address: false, bottle_capacity: null, carton_capacity: null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
+    if (v.group) {
+      await setEntityRelationship(name, 'Belongs To Group', v.group);
+      if (v.hierarchy) await setHierarchyTag(name, v.hierarchy, v.group);
+    }
+  },
+  /** Adds an employee (name) filed under a location (member). */
+  addEmployeeAt: async (_c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createEmployeeContact(name, v.member);
+  },
+  /** Deletes what is picked (picked), after asking. */
+  deleteOrgPicked: async (_c, v) => {
+    if (!v.picked || !confirm(`${t('Delete this? It cannot be undone.')}\n\n${t(v.picked)}`)) return;
+    const target = (await getEntityTree()).find((e) => e.name === v.picked);
+    if (!target) throw new Error(`${t('No real entity named')} \u201c${v.picked}\u201d.`);
+    await revokeEntity(target.id);
+    return { picked: '', pickedKind: '', pickedGroup: '', pickedMember: '', moving: '' };
+  },
+  /** Shows the move form. */
+  startMoving: async () => ({ moving: 'yes' }),
+  /** Moves the value or location picked (picked) within another value
+   * (moveTarget) of the hierarchy shown (hierarchy), or out of any. */
+  moveOrgPicked: async (_c, v) => {
+    if (v.moveTarget === v.picked) throw new Error(t('A value cannot be within itself.'));
+    if (v.moveTarget) await setHierarchyTag(v.picked, v.hierarchy, v.moveTarget);
+    else await deleteHierarchyTag(v.picked, v.hierarchy);
+    if (v.pickedKind === 'member') await setEntityRelationship(v.picked, 'Belongs To Group', v.moveTarget || v.picked);
+    return { moving: '', pickedGroup: v.moveTarget ?? '' };
+  },
+  /** Adds a location hierarchy (hierarchyName), empty or from a
+   * prototype (startFrom), and shows it. */
+  addLocationHierarchy: async (c, v) => {
+    const name = v.hierarchyName?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    if (v.startFrom) await createHierarchyFromPrototype(c.business, v.startFrom, name);
+    else await createHierarchy(c.business, name, 'Locations');
+    return { hierarchy: name, picked: '', pickedKind: '' };
+  },
+  /** Saves the location picked (picked): its city, type and open hours. */
+  saveOrgLocation: async (c, v) => {
+    const loc = await getLocationByName(v.picked);
+    await saveLocation(v.picked, { city: v.city, location_type: v.locationType, is_billing_address: loc.is_billing_address, bottle_capacity: loc.bottle_capacity, carton_capacity: loc.carton_capacity, timezone: loc.timezone }, c.business);
+    await setLocationOpenHours(asLocationName(v.picked), weeklyLines(v.openHours).map((h) => ({ day: h.day, opens_at: h.from_time, closes_at: h.to_time })));
+    return { message: 'Saved.' };
+  },
+  /** Tags the location picked (picked) with a value (value) of another of
+   * the business's location hierarchies (key), or untags it. */
+  saveLocationTag: async (_c, v) => {
+    if (v.value) await setHierarchyTag(v.picked, v.key, v.value);
+    else await deleteHierarchyTag(v.picked, v.key);
+  },
+  /** Saves the employee picked (picked): a wage or a salary (giving one
+   * clears the other) and the weekly schedule at the location filed under
+   * (pickedMember). */
+  saveOrgEmployee: async (_c, v) => {
+    const minor = (x: string | undefined) => (x ? Math.round(Number(x) * 100) : null);
+    const wage = minor(v.wage);
+    await setContact(v.picked, { wage_minor_per_hour: wage, salary_minor_per_year: wage == null ? minor(v.salary) : null });
+    if (v.pickedMember) await setEmployeeSchedule(asEmployeeName(v.picked), asLocationName(v.pickedMember), weeklyLines(v.schedule).map((x) => ({ day: x.day, starts_at: x.from_time, ends_at: x.to_time })));
+    return { message: 'Saved.' };
+  },
+  /** Saves the employee's (picked) weekly schedule (schedule) at another
+   * location: the one chosen (otherLocation), or a new one (newLocation). */
+  saveOtherSchedule: async (_c, v) => {
+    const location = v.otherLocation === '+' ? v.newLocation : v.otherLocation;
+    if (!location) throw new Error(t('Pick a location.'));
+    await setEmployeeSchedule(asEmployeeName(v.picked), asLocationName(location), weeklyLines(v.schedule).map((x) => ({ day: x.day, starts_at: x.from_time, ends_at: x.to_time })));
+    return { otherLocation: location };
+  },
   /** Adds an item (name) in a value (group) of an item hierarchy
    * (hierarchy), or in none, and picks it. */
   addItem: async (c, v) => {
@@ -2615,6 +2743,16 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The business's other location hierarchies (but the one shown,
+   * hierarchy), each with the value of it the location picked (picked) is
+   * tagged with. */
+  locationOtherTags: async (c, _p, v) => {
+    if (v?.pickedKind !== 'member' || !v.picked) return [];
+    const others = hierarchiesOf(await getHierarchy(c.business), 'Locations').filter((h) => h.hierarchy !== v.hierarchy);
+    return Promise.all(
+      others.map(async (h) => ({ key: h.hierarchy, title: t(h.hierarchy), values: { value: (await getHierarchyTag(v.picked, h.hierarchy)).parentName ?? '' }, options: { value: ['', ...h.values] } }))
+    );
+  },
   /** The sources of the item picked (picked): provider, manufacturer,
    * price and pack, SKU, whether preferred and why. */
   itemSources: async (_c, _p, v) =>
@@ -3112,6 +3250,12 @@ const restockLines = (v: Values): RestockLineInput[] =>
 /** A page of a Pick section's entries (given the parameters, with limit
  * and offset) and how many there are in all. */
 export const pickLists: Record<string, (c: Context, v: Values) => Promise<{ entries: (Choice & { note?: string })[]; total: number }>> = {
+  /** The other locations the employee picked (picked) has a schedule at. */
+  employeeOtherLocations: async (_c, v) => {
+    if (v.pickedKind !== 'sub' || !v.picked) return { entries: [], total: 0 };
+    const at = [...new Set((await getEmployeeSchedule(asEmployeeName(v.picked))).map((x) => x.location).filter((l) => l && l !== v.pickedMember))];
+    return { entries: at.map((l) => ({ value: l, label: l })), total: at.length };
+  },
   /** The sales (type AR, the default) or purchase (AP) invoices from a
    * source (source: manual, the default; pos; or all): reference, and
    * counterparty, status and document type beside it. */
@@ -3132,6 +3276,37 @@ const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) 
 
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The location picked (picked): its city, type and open hours. */
+  orgLocation: async (_c, v) => {
+    if (v.pickedKind !== 'member' || !v.picked) return { city: '', locationType: 'Retail', openHours: '[]' };
+    const [loc, hours] = await Promise.all([getLocationByName(v.picked), getLocationOpenHours(asLocationName(v.picked))]);
+    return { city: loc.city, locationType: loc.location_type, openHours: weeklyJson(hours.map((h) => ({ day: h.day, from: h.opens_at, to: h.closes_at }))) };
+  },
+  /** The employee picked (picked): wage, salary, and the weekly schedule
+   * at the location filed under (pickedMember). */
+  orgEmployee: async (_c, v) => {
+    if (v.pickedKind !== 'sub' || !v.picked) return { wage: '', salary: '', schedule: '[]' };
+    const [contact, schedule] = await Promise.all([getContact(asEmployeeName(v.picked)), getEmployeeSchedule(asEmployeeName(v.picked))]);
+    const money = (x: number | null | undefined) => (x == null ? '' : (x / 100).toFixed(2));
+    return {
+      wage: money(contact?.wage_minor_per_hour),
+      salary: money(contact?.salary_minor_per_year),
+      schedule: weeklyJson(schedule.filter((x) => x.location === v.pickedMember).map((x) => ({ day: x.day, from: x.starts_at, to: x.ends_at }))),
+    };
+  },
+  /** The employee's (picked) weekly schedule at another location
+   * (otherLocation), empty for a new one; the employee, for its choices. */
+  otherSchedule: async (_c, v) => {
+    if (v.pickedKind !== 'sub' || !v.picked || !v.otherLocation) return { employee: v.picked ?? '', newLocation: '', schedule: '[]' };
+    const schedule = v.otherLocation === '+' ? [] : (await getEmployeeSchedule(asEmployeeName(v.picked))).filter((x) => x.location === v.otherLocation);
+    return { employee: v.picked, newLocation: '', schedule: weeklyJson(schedule.map((x) => ({ day: x.day, from: x.starts_at, to: x.ends_at }))) };
+  },
+  /** Where the value or location picked (picked) sits now, and the
+   * hierarchy shown, for the move form's choices. */
+  moveFrom: async (_c, v) => {
+    if (!v.picked || !v.hierarchy) return { moveHierarchy: v.hierarchy ?? '', moveTarget: '' };
+    return { moveHierarchy: v.hierarchy, moveTarget: (await getHierarchyTag(v.picked, v.hierarchy)).parentName ?? '' };
+  },
   /** The item picked (picked): its description, unit and UPC. */
   itemDetails: async (_c, v) => {
     if (v.pickedKind !== 'member' || !v.picked) return { description: '', unit: '', upc: '' };
@@ -3202,6 +3377,16 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** What is picked on Business Setup (pickedKind): a value of the
+   * hierarchy shown (group, with what it is), a location, an employee
+   * filed under one, or company-wide staff (staff). */
+  orgPicked: async (_c, v) => {
+    if (v.pickedKind === 'group')
+      return { state: 'group', note: t('\u201c{value}\u201d is a value of the {hierarchy} reporting hierarchy \u2014 press Insert to add a location within it, \u201c+ Value within\u201d to add a value within it, or Delete to remove it.').replace('{value}', t(v.picked)).replace('{hierarchy}', t(v.hierarchy)) };
+    if (v.pickedKind === 'member') return { state: 'location' };
+    if (v.pickedKind === 'sub') return { state: v.pickedMember ? 'employee' : 'staff' };
+    return { state: '' };
+  },
   /** What is picked on the Items page (pickedKind): an item, with the
    * value of the hierarchy shown (hierarchy) it is in, or a group. */
   itemPicked: async (_c, v) =>
@@ -3459,4 +3644,30 @@ export const groupTrees: Record<string, (c: Context, v: Values) => Promise<Group
       loose: items.filter((it) => !tags[it.name]).sort(byName).map(member),
     };
   },
+};
+
+groupTrees.orgChart = async (c, v) => {
+  /** The business's organisation by one of its location hierarchies
+   * (hierarchy): values within values, the locations in each with their
+   * employees, locations in none, and the company-wide staff. */
+  const chart = await getOrganizationChart(c.business);
+  const hierarchy = v.hierarchy ?? '';
+  const tree = hierarchy ? await getHierarchyTree(c.business, hierarchy) : [];
+  const employeesAt = new Map(chart.groups.flatMap((g) => g.locations.map((l): [string, string[]] => [l.location, l.employees])));
+  const location = (name: string): GroupMember => ({ name, label: t(name), members: (employeesAt.get(name) ?? []).map((e) => ({ name: e, label: e })) });
+  const build = (name: string): GroupNode => ({
+    name,
+    label: t(name),
+    members: tree.filter((x) => x.kind === 'location' && x.parent === name).map((x) => x.name).sort().map(location),
+    children: tree.filter((x) => x.kind === 'value' && x.parent === name).map((x) => x.name).sort().map(build),
+  });
+  const placed = new Set(tree.filter((x) => x.kind === 'location').map((x) => x.name));
+  return {
+    groups: tree.filter((x) => x.kind === 'value' && !x.parent).map((x) => x.name).sort().map(build),
+    loose: [...employeesAt.keys()].filter((l) => !placed.has(l)).sort().map(location),
+    looseTitle: hierarchy ? t('Unassigned') : t('Locations'),
+    top: chart.companyWideEmployees.map((e) => ({ name: e, label: e })),
+    topTitle: t('Company-wide staff'),
+    legend: hierarchy ? `${chart.business} \u2014 ${t(hierarchy)} ${t('for Locations')}` : `${chart.business} \u2014 ${t('Locations')}`,
+  };
 };

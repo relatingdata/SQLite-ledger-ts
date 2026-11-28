@@ -1177,7 +1177,11 @@
   (case (val s sec #"When Param")
     ('undefined body)
     (p (case (val s sec #"In")
-         ('undefined (list #"  {#if params." p #"}\n" body #"  {/if}\n"))
+         ('undefined
+          (case (val s sec #"Not In")
+            ('undefined (list #"  {#if params." p #"}\n" body #"  {/if}\n"))
+            (out (list #"  {#if params." p #" && ![" (lists:join #", " (lists:map (lambda (x) (js x)) (binary:split out #" " '(global trim_all))))
+                       #"].includes(params." p #")}\n" body #"  {/if}\n"))))
          (in (list #"  {#if [" (lists:join #", " (lists:map (lambda (x) (if (== x #"-") #"''" (js x))) (binary:split in #" " '(global trim_all))))
                    #"].includes(params." p #" ?? '')}\n" body #"  {/if}\n"))))))
 
@@ -1193,16 +1197,30 @@
         #"      {/snippet}\n    </Tree>\n  </div>\n"))
 
 ;; A Group Tree section: the runtime's groupTrees (given the parameters):
-;; groups (values of a hierarchy) nested as they are, the members in each,
-;; and the members in none under its Loose Title, in a toolbar. Clicking
-;; one picks it (its Sets parameter, with Kind and Group after its name:
-;; member or group, and a member's group). Insert adds a member in the
-;; group picked, a loose member beside a loose one picked, or else a top
-;; group while its Group Param has a value; "+ <Sub Label>" nests a group
-;; in the one picked, "+ <Loose Label>" adds a loose member: each typed in
-;; place (Member or Group Placeholder) and saved on Enter by its Member
-;; Action (name, group) or Group Action (name, parent); Escape drops it.
-;; Delete runs its Delete Action on the one picked.
+;; groups (values of a hierarchy) nested as they are, the members in each
+;; (each with any sub-members of its own), the members in none under its
+;; Loose Title (or the tree's own), and any top sub-members (the tree's
+;; topTitle), in a toolbar under the tree's legend (or its Group Param's
+;; value, or its Title). Clicking one picks it: its Sets parameter, with
+;; Kind (group, member or sub), Group (a member's group, a sub-member's
+;; member's group) and Member (a sub-member's member) after its name.
+;; Insert adds a member in the group picked, a sub-member under the member
+;; picked (with a Sub Action), a loose member beside a loose one picked,
+;; or else a top group while its Group Param has a value; "+ <Sub Label>"
+;; nests a group in the one picked, "+ <Loose Label>" adds a loose member:
+;; each typed in place (Member Placeholder, with Member Extra Placeholder a
+;; second input; Group Placeholder for a top group, Sub Placeholder for one
+;; within; Sub Member Placeholder) and saved on Enter by its Member Action
+;; (name, extra, group), Group Action (name, parent) or Sub Action (name,
+;; member); Escape drops it. A placeholder's {name} is that parameter.
+;; Delete runs its Delete Action on the one picked. Its groups are of its
+;; Group Class, its members of its Member Class.
+(defun placeholder (ph)
+  (case (binary:split ph #"{")
+    ((list whole) (js whole))
+    ((list before rest) (let (((list name after) (binary:split rest #"}")))
+                          (list #"`${t(" (js before) #")}${t(params." name #" ?? '')}${t(" (js after) #")}`")))))
+
 (defun group-tree-functions (s sec)
   (let ((n (val s sec #"Name"))
         (p (val s sec #"Sets"))
@@ -1211,12 +1229,15 @@
       #"  let groups_" n #": GroupTree = $state({ groups: [], loose: [] });\n"
       #"  let adding_" n #": { mode: string; under: string } | null = $state(null);\n"
       #"  let addingText_" n #" = $state('');\n"
-      #"  function pick_" n #"(kind: string, name: string, group: string) {\n    params." p #" = name;\n    params." p #"Kind = kind;\n    params." p #"Group = group;\n    adding_" n #" = null;\n  }\n"
-      #"  function startAdding_" n #"(mode: string, under: string) {\n    adding_" n #" = { mode, under };\n    addingText_" n #" = '';\n  }\n"
+      #"  let addingExtra_" n #" = $state('');\n"
+      #"  function pick_" n #"(kind: string, name: string, group: string, member = '') {\n    params." p #" = name;\n    params." p #"Kind = kind;\n    params." p #"Group = group;\n    params." p #"Member = member;\n    adding_" n #" = null;\n  }\n"
+      #"  function startAdding_" n #"(mode: string, under: string) {\n    adding_" n #" = { mode, under };\n    addingText_" n #" = '';\n    addingExtra_" n #" = '';\n  }\n"
       #"  function groupKeys_" n #"(e: KeyboardEvent) {\n"
       #"    const tag = (e.target as HTMLElement).tagName;\n    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;\n"
       #"    if (e.key === 'Insert') {\n      e.preventDefault();\n"
       #"      if (params." p #"Kind === 'group') startAdding_" n #"('member', params." p #");\n"
+      (if (== (val s sec #"Sub Action") 'undefined) #""
+        (list #"      else if (params." p #"Kind === 'member') startAdding_" n #"('sub', params." p #");\n"))
       #"      else if (params." p #"Kind === 'member' && !params." p #"Group) startAdding_" n #"('loose', '');\n"
       #"      else if (" (if (== gp #"''") #"false" (list #"params." gp)) #") startAdding_" n #"('group', '');\n"
       #"      else startAdding_" n #"('loose', '');\n"
@@ -1229,7 +1250,10 @@
       #"    try {\n"
       #"      const next = a.mode === 'group'\n"
       #"        ? await formActions." (val s sec #"Group Action") #"(context(), { ...params, name: addingText_" n #", parent: a.under })\n"
-      #"        : await formActions." (val s sec #"Member Action") #"(context(), { ...params, name: addingText_" n #", group: a.mode === 'member' ? a.under : '' });\n"
+      (case (val s sec #"Sub Action")
+        ('undefined #"")
+        (sa (list #"        : a.mode === 'sub'\n        ? await formActions." sa #"(context(), { ...params, name: addingText_" n #", member: a.under })\n")))
+      #"        : await formActions." (val s sec #"Member Action") #"(context(), { ...params, name: addingText_" n #", extra: addingExtra_" n #", group: a.mode === 'member' ? a.under : '' });\n"
       #"      adding_" n #" = null;\n      settle(next, () => {});\n      await refresh();\n"
       #"    } catch (err) {\n      error = err instanceof Error ? err.message : t('Could not complete.');\n    }\n  }\n")))
 
@@ -1238,34 +1262,50 @@
          (p (val s sec #"Sets"))
          (g (list #"groups_" n))
          (adding (list #"adding_" n))
-         (input (lambda (ph) (list #"<div class='inline-add'><input bind:value={addingText_" n #"} placeholder={t(" (js ph) #")} onkeydown={addKeys_" n #"} /></div>")))
-         (member (lambda (group) (list #"<button type='button' class='tree-item item' class:active={params." p #"Kind === 'member' && params." p #" === m.name} onclick={() => pick_" n #"('member', m.name, " group #")}><span>{m.label}</span>{#if m.note}<span class='count'>{m.note}</span>{/if}</button>")))
-         (mph (val s sec #"Member Placeholder" #"New name"))
-         (gph (val s sec #"Group Placeholder" #"New value")))
+         (input (lambda (ph) (list #"<div class='inline-add'><input bind:value={addingText_" n #"} placeholder={" (placeholder ph) #"} onkeydown={addKeys_" n #"} /></div>")))
+         (minput (case (val s sec #"Member Extra Placeholder")
+                   ('undefined (funcall input (val s sec #"Member Placeholder" #"New name")))
+                   (ex (list #"<div class='inline-add'><input bind:value={addingText_" n #"} placeholder={" (placeholder (val s sec #"Member Placeholder" #"New name")) #"} onkeydown={addKeys_" n #"} />"
+                             #"<input bind:value={addingExtra_" n #"} placeholder={" (placeholder ex) #"} onkeydown={addKeys_" n #"} /></div>"))))
+         (subs (list #"{#if m.members}<ul class='tree-list'>{#each m.members as e (e.name)}<li><button type='button' class='tree-item' class:active={params." p #"Kind === 'sub' && params." p #" === e.name} onclick={() => pick_" n #"('sub', e.name, GROUP, m.name)}>{e.label}</button></li>{/each}"
+                     #"{#if " adding #"?.mode === 'sub' && " adding #".under === m.name}<li>" (funcall input (val s sec #"Sub Member Placeholder" #"New name")) #"</li>{/if}</ul>{/if}"))
+         (member (lambda (group) (list #"<div class='tree-member'><button type='button' class='tree-item " (val s sec #"Member Class" #"item") #"' class:active={params." p #"Kind === 'member' && params." p #" === m.name} onclick={() => pick_" n #"('member', m.name, " group #")}>{#if m.note}<span>{m.label}</span><span class='count'>{m.note}</span>{:else}{m.label}{/if}</button>"
+                                       (binary:replace (iolist_to_binary subs) #"GROUP" (iolist_to_binary group) '(global)) #"</div>")))
+         (gph (val s sec #"Group Placeholder" #"New value"))
+         (sph (val s sec #"Sub Placeholder" gph)))
     (list
       #"  {#snippet groupRow_" n #"(node: GroupNode)}\n"
       #"    <div class='tree-category'>\n"
-      #"      <button type='button' class='tree-item category' class:active={params." p #"Kind === 'group' && params." p #" === node.name} onclick={() => pick_" n #"('group', node.name, '')}>{node.label}</button>\n"
+      #"      <button type='button' class='tree-item " (val s sec #"Group Class" #"group") #"' class:active={params." p #"Kind === 'group' && params." p #" === node.name} onclick={() => pick_" n #"('group', node.name, '')}>{node.label}</button>\n"
       #"      <div class='tree-children'>\n"
       #"        {#each node.children as child (child.name)}{@render groupRow_" n #"(child)}{/each}\n"
       #"        {#each node.members as m (m.name)}" (funcall member #"node.name") #"{/each}\n"
-      #"        {#if " adding #"?.mode === 'member' && " adding #".under === node.name}" (funcall input mph) #"{/if}\n"
-      #"        {#if " adding #"?.mode === 'group' && " adding #".under === node.name}" (funcall input gph)
-      #"{:else if params." p #"Kind === 'group' && params." p #" === node.name}<button type='button' class='link-button' onclick={() => startAdding_" n #"('group', node.name)}>+ {t(" (js (val s sec #"Sub Label" #"Subgroup")) #")}</button>{/if}\n"
+      #"        {#if " adding #"?.mode === 'member' && " adding #".under === node.name}" minput #"{/if}\n"
+      #"        {#if " adding #"?.mode === 'group' && " adding #".under === node.name}" (funcall input sph)
+      (case (val s sec #"Sub Label")
+        ('undefined #"{/if}\n")
+        (sl (list #"{:else if params." p #"Kind === 'group' && params." p #" === node.name}<button type='button' class='link-button' onclick={() => startAdding_" n #"('group', node.name)}>+ {t(" (js sl) #")}</button>{/if}\n")))
       #"      </div>\n    </div>\n  {/snippet}\n"
       #"  <fieldset class='card-legend tree-panel'>\n"
-      #"    <legend>{t(" (case (val s sec #"Group Param") ('undefined (js (val s sec #"Title" #""))) (gp (list #"params." gp #" || " (js (val s sec #"Title" #""))))) #")}</legend>\n"
+      #"    <legend>{" g #".legend ?? t(" (case (val s sec #"Group Param") ('undefined (js (val s sec #"Title" #""))) (gp (list #"params." gp #" || " (js (val s sec #"Title" #""))))) #")}</legend>\n"
       #"    <div role='toolbar' tabindex='0' aria-keyshortcuts='Insert Delete' onkeydown={groupKeys_" n #"}>\n"
-      #"      {#if " g #".loose.length > 0 || " adding #"?.mode === 'loose'}\n"
-      #"        <div class='tree-section'>\n          <p class='tree-heading'>{t(" (js (val s sec #"Loose Title" #"Unassigned")) #")}</p>\n"
-      #"          {#each " g #".loose as m (m.name)}" (funcall member #"''") #"{/each}\n"
-      #"          {#if " adding #"?.mode === 'loose'}" (funcall input mph) #"{/if}\n"
+      #"      {#if (" g #".top ?? []).length > 0}\n"
+      #"        <div class='tree-section'>\n          <p class='tree-heading'>{" g #".topTitle ?? ''}</p>\n"
+      #"          <ul class='tree-list'>{#each " g #".top ?? [] as e (e.name)}<li><button type='button' class='tree-item' class:active={params." p #"Kind === 'sub' && params." p #" === e.name} onclick={() => pick_" n #"('sub', e.name, '', '')}>{e.label}</button></li>{/each}</ul>\n"
       #"        </div>\n      {/if}\n"
-      #"      {#if " g #".groups.length === 0 && " g #".loose.length === 0}<p class='empty'>{t('None yet.')}</p>{/if}\n"
-      #"      {#each " g #".groups as node (node.name)}{@render groupRow_" n #"(node)}{/each}\n"
+      (if (== (val s sec #"Loose First") 'undefined) (list #"      {#each " g #".groups as node (node.name)}{@render groupRow_" n #"(node)}{/each}\n") #"")
+      #"      {#if " g #".loose.length > 0 || " adding #"?.mode === 'loose'}\n"
+      #"        <div class='tree-section'>\n          <p class='tree-heading'>{" g #".looseTitle ?? t(" (js (val s sec #"Loose Title" #"Unassigned")) #")}</p>\n"
+      #"          {#each " g #".loose as m (m.name)}" (funcall member #"''") #"{/each}\n"
+      #"          {#if " adding #"?.mode === 'loose'}" minput #"{/if}\n"
+      #"        </div>\n      {/if}\n"
+      (if (== (val s sec #"Loose First") 'undefined) #"" (list #"      {#each " g #".groups as node (node.name)}{@render groupRow_" n #"(node)}{/each}\n"))
+      #"      {#if " g #".groups.length === 0 && " g #".loose.length === 0 && (" g #".top ?? []).length === 0}<p class='empty'>{t('None yet.')}</p>{/if}\n"
       #"      <div class='tree-section'>\n"
       #"        {#if " adding #"?.mode === 'group' && !" adding #".under}" (funcall input gph) #"{/if}\n"
-      #"        {#if " adding #"?.mode !== 'loose'}<button type='button' class='link-button' onclick={() => startAdding_" n #"('loose', '')}>+ {t(" (js (val s sec #"Loose Label" #"Unassigned")) #")}</button>{/if}\n"
+      (case (val s sec #"Loose Label")
+        ('undefined #"")
+        (ll (list #"        {#if " adding #"?.mode !== 'loose'}<button type='button' class='link-button' onclick={() => startAdding_" n #"('loose', '')}>+ {t(" (js ll) #")}</button>{/if}\n")))
       #"      </div>\n    </div>\n"
       (case (val s sec #"Hint") ('undefined #"") (h (list #"    <p class='keyboard-hint'>" (t h) #"</p>\n")))
       #"  </fieldset>\n")))
@@ -1285,7 +1325,7 @@
           #">\n"
           (case (val s sec #"Title") ('undefined #"") (ti (list #"      <legend>" (t ti) #"</legend>\n")))
           #"      {#if " n #".length === 0}<p class='empty'>" (t (val s sec #"Empty Text" #"None")) #"</p>{/if}\n"
-          #"      {#each " n #" as c (c.value)}<button type='button' class='entry' class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{#if c.note}<span class='ref'>{t(c.label)}</span> <span class='dim'>{c.note}</span>{:else}{t(c.label)}{/if}</button>{/each}\n"
+          #"      {#each " n #" as c (c.value)}<button type='button' class=" (js (val s sec #"Button Class" #"entry")) #" class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{#if c.note}<span class='ref'>{t(c.label)}</span> <span class='dim'>{c.note}</span>{:else}{t(c.label)}{/if}</button>{/each}\n"
           (case (val s sec #"Paged")
             ('undefined #"")
             (pp (let ((total (list #"pickTotal_" (val s sec #"Name")))
@@ -1295,13 +1335,17 @@
                         #"          <span class='page-summary'>{" at #" * pageSize() + 1}{'\\u2013'}{Math.min((" at #" + 1) * pageSize(), " total #")} {t('of')} {" total #"}</span>\n"
                         #"          <button class='btn secondary' disabled={(" at #" + 1) * pageSize() >= " total #"} onclick={() => (params." pp #" = String(" at #" + 1))}>{t('Next')}</button>\n"
                         #"        </div>\n      {/if}\n"))))
+          (case (val s sec #"Add Label") ('undefined #"") (a (list #"      <button type='button' class='link-button' onclick={() => (params." set #" = '+')}>+ " (t a) #"</button>\n")))
           (case (val s sec #"Hint") ('undefined #"") (h (list #"      <p class='keyboard-hint'>" (t h) #"</p>\n")))
           #"    </fieldset>\n")))
 
 ;; A section's heading from a parameter (Heading Param) and the shared
 ;; components it Uses, each given that parameter as its entityName.
 (defun section-extras (s sec)
-  (list (case (val s sec #"Heading Param") ('undefined #"") (h (list #"  <h3>{params." h #"}</h3>\n")))
+  (list (case (val s sec #"Heading Param")
+          ('undefined #"")
+          (h (let ((tag (val s sec #"Heading Tag" #"h3")))
+               (list #"  <" tag #">" (case (val s sec #"Heading Prefix") ('undefined #"") (pre (list #"{t(" (js pre) #")}{' \\u2014 '}"))) #"{params." h #"}</" tag #">\n"))))
         (case (val s sec #"Uses")
           ('undefined #"")
           (u (list #"  {#key params." (val s sec #"Entity Param") #"}\n"
@@ -1541,6 +1585,7 @@
         (case (val s f #"Step") ('undefined #"") (n (list #", step: " n)))
         (case (val s f #"Autocomplete") ('undefined #"") (a (list #", autocomplete: " (js a))))
         (case (val s f #"Hint") ('undefined #"") (h (list #", hint: " (js h))))
+        (case (val s f #"Id") ('undefined #"") (i (list #", id: " (js i))))
         #" }"))
 
 ;; A form's fields; a field with When State is there only in that state.

@@ -449,7 +449,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/setup/business-setup`,
+Hand-written pages (`frontend/src/routes/…/+page.svelte`):
 `/setup/business-structure` (the Business Structure popup,
 `BusinessStructurePopup.svelte`), each
 described in its own section.
@@ -1098,56 +1098,65 @@ Purchase").
 Tests (*Testing: Unit*, "Running the tests"):
 - "cash-sale-storage-origin" (`shared-fixtures/tests/cash-sale-storage-origin.csv`)
 
-## `frontend/src/routes/setup/business-setup/+page.svelte` — org chart: groups, locations, employees
+## `/setup/business-setup` — org chart: groups, locations, employees
 
-**The hierarchy used for locations** (`locationHierarchyName`) is the
-location hierarchy chosen with the `hierarchy-choice` buttons, else the
-one whose values are the org-chart groups, else the first
-(`hierarchiesOf(getHierarchy(business), 'Locations')`), else none: a new
-business has no hierarchy until it names one ("+ New Hierarchy", or
-Insert with nothing selected), and no hierarchy name is in the code.
-**`otherHierarchies`** are the business's other location hierarchies,
-each a field on the Location form. "+ New Hierarchy" starts the new one
-empty or from a prototype of locations (`listHierarchyPrototypes`,
-`createHierarchyFromPrototype`).
+Generated from the forms template, its tree a `Group Tree` section
+(`groupTrees.orgChart`) and `states.orgPicked` telling what is picked.
 
-**The tree is the location hierarchy itself** (`getHierarchyTree`): the
-`valueNode` snippet draws a value, the values within it (recursively)
-and the locations within it (`locationNode`, with their employees from
-`getOrganizationChart`), to any depth; locations in no value are under
-"Unassigned" (or "Locations" before the business has a location
-hierarchy). A selected value offers "+ Value within", which adds a value
-within it (`createHierarchyValue(business, hierarchy, name, parent)`),
-and "Move…"; a selected location offers "Move…" too. The move panel
-(`movePanel`, `.move-panel`) lists every value except, for a value,
-itself and the values it holds (`heldBy`), with "(top level)" for a
-value and "Unassigned" for a location; Move re-tags it
-(`setHierarchyTag`) or clears its tag (`deleteHierarchyTag`), so a
-location is always in one place.
+**The hierarchy used for locations** (the `hierarchy` parameter) is the
+location hierarchy chosen with the `hierarchy-choice` buttons
+(`sources.locationHierarchies`), the first by default, else none: a new
+business has no hierarchy until it names one ("+ New Hierarchy"), and
+no hierarchy name is in the code. "+ New Hierarchy"
+(`formActions.addLocationHierarchy`) starts the new one empty or from a
+prototype of locations (`sources.locationPrototypes`,
+`listHierarchyPrototypes`, `createHierarchyFromPrototype`).
 
-**A new location** is created under the business's `Locations` root
-and tagged with its group (`setHierarchyTag`), which the reports that
-group by location read (Stock Listing, Stock Movement, Bank Accounts,
-Year-End). `getBusinessHierarchy` never lists `User` and `Role`, the
-role matrix's hierarchies (`ROLE_MATRIX_HIERARCHIES`, *Core Domain
-Reference*, "Access control"), so nothing groups locations by them.
+**The tree is the location hierarchy itself** (`getHierarchyTree`):
+each value, the values within it and the locations within it, with
+their employees (`getOrganizationChart`), to any depth; locations in no
+value are under "Unassigned" (or "Locations" before the business has a
+location hierarchy), and company-wide staff above. A selected value
+offers "+ Value within", which adds a value within it
+(`formActions.addOrgGroup`: `createHierarchyValue(business, hierarchy,
+name, parent)`), and "Move…"; a selected location offers "Move…" too.
+The move panel (`.move-panel`, `formActions.moveOrgPicked`) offers the
+hierarchy's values, its current one first (`sectionLoads.moveFrom`),
+and "(none)"; Move re-tags it (`setHierarchyTag`) or clears its tag
+(`deleteHierarchyTag`), so a location is always in one place, and a
+value is never moved within itself.
 
-**Insert/Delete on the tree** (`TreeEditor.svelte`): with a group
-selected, Insert adds a location in it; with a location, an employee at
-it; otherwise a top-level group. `handleInsert`/`handleDelete` decide
-this from the selection, and `hintText` says what the keys will do.
+**A new location** (`formActions.addOrgLocation`: a name and a city,
+Retail, in the browser's time zone) is created under the business's
+`Locations` root and tagged with its group (`setHierarchyTag`), which
+the reports that group by location read (Stock Listing, Stock
+Movement, Bank Accounts, Year-End). `getBusinessHierarchy` never lists
+`User` and `Role`, the role matrix's hierarchies
+(`ROLE_MATRIX_HIERARCHIES`, *Core Domain Reference*, "Access
+control"), so nothing groups locations by them.
 
-**Location detail**: this location's currently-tagged value for each
-`otherHierarchies` dimension is loaded fresh via `getHierarchyTag`
-whenever a location is selected, and saved back via
-`setHierarchyTag`/`deleteHierarchyTag` on Save.
+**Insert/Delete on the tree**: with a group selected, Insert adds a
+location in it; with a location, an employee at it
+(`formActions.addEmployeeAt`, `createEmployeeContact`); otherwise a
+top-level group. Delete removes what is selected
+(`formActions.deleteOrgPicked`, after asking).
 
-**Employee detail**: "Additional locations" lists the locations where
-the employee has a schedule (`setEmployeeSchedule`/
-`getEmployeeSchedule`) besides their Place of Employment. Its "+ Add" is
-a button, since it is inside the detail panel, not the tree. After a
-schedule is saved the employee is reloaded, so `fullEmployeeSchedule`
-and the list are current.
+**Location detail** (`sectionLoads.orgLocation`,
+`formActions.saveOrgLocation`): the city, type and weekly open hours,
+its addresses and phones; and the location's value in each of the
+business's other location hierarchies (`formRecords.locationOtherTags`,
+`getHierarchyTag`), saved one by one (`formActions.saveLocationTag`:
+`setHierarchyTag`/`deleteHierarchyTag`).
+
+**Employee detail** (`sectionLoads.orgEmployee`,
+`formActions.saveOrgEmployee`): a wage or a salary (giving a wage
+clears the salary), and the weekly schedule at the place of
+employment. "Additional locations" (`pickLists.employeeOtherLocations`)
+lists the locations where the employee has a schedule
+(`setEmployeeSchedule`/`getEmployeeSchedule`) besides their Place of
+Employment; "+ Add a location" offers the others
+(`sources.employeeNewLocations`), and each schedule is saved by
+`formActions.saveOtherSchedule` (`sectionLoads.otherSchedule`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)

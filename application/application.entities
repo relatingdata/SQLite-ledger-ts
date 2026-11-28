@@ -1576,7 +1576,7 @@ Root
     - :Field "Button Class"="btn secondary small hierarchy-choice" Choices=itemHierarchies Class=hierarchy-bar Control=toggle Default=first Label=Hierarchy Name=hierarchy
     - :Section Action=addItemHierarchy Name=newHierarchy "Submit Label"="+ New Hierarchy"
      a0 :Field Label="New Hierarchy" Name=hierarchyName Placeholder="Name of the hierarchy, e.g. Category" Reset=yes
-    - :Section "Delete Action"=deletePicked "Group Action"=addItemGroup "Group Param"=hierarchy "Group Placeholder"="New value" "Group Tree"=itemCatalog Hint="Select a group, then press Insert to add an item within it \u2014 or press Insert here to add a new top-level group. Delete removes what is selected." "Loose Label"="Item (unassigned)" "Loose Title"=Unassigned "Member Action"=addItem "Member Placeholder"="New item name" Name=catalog Sets=picked "Sub Label"=Subgroup Title=Items
+    - :Section "Delete Action"=deletePicked "Group Action"=addItemGroup "Group Class"=category "Group Param"=hierarchy "Group Placeholder"="New value" "Group Tree"=itemCatalog Hint="Select a group, then press Insert to add an item within it \u2014 or press Insert here to add a new top-level group. Delete removes what is selected." "Loose First"=yes "Loose Label"="Item (unassigned)" "Loose Title"=Unassigned "Member Action"=addItem "Member Placeholder"="New item name" Name=catalog Sets=picked "Sub Label"=Subgroup Title=Items
     - :Section Name=groupHint Text="A group is only for organising and reporting \u2014 press Insert to add an item within it, \"+ Subgroup\" to nest a further group, or Delete to remove it." "When State"=group
     - :Section Action=saveItemDetails "Heading Param"=picked Load=itemDetails Name=item "When State"=item
      a0 :Field Label=Description Name=description Placeholder=optional
@@ -1856,54 +1856,40 @@ Root
     - :Field Choices=bankAccountCandidates Control=select Label=Account Name=account
     - :Field Choices=bankScopes Control=select Label="Scope (business or group)" Name=scope
     - :Field Control=number Label="Overdraft limit (optional)" Name=overdraftLimit Step=0.01
-   "/setup/business-setup" :Screen "Calls createEmployeeContact">/Root/Application/Calls/createEmployeeContact "Calls createEntity">/Root/Application/Calls/createEntity "Calls createHierarchyValue">/Root/Application/Calls/createHierarchyValue "Calls deleteHierarchyTag">/Root/Application/Calls/deleteHierarchyTag "Calls getContact">/Root/Application/Calls/getContact "Calls getEmployeeSchedule">/Root/Application/Calls/getEmployeeSchedule "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getHierarchyTag">/Root/Application/Calls/getHierarchyTag "Calls getLocationByName">/Root/Application/Calls/getLocationByName "Calls getLocationOpenHours">/Root/Application/Calls/getLocationOpenHours "Calls getOrganizationChart">/Root/Application/Calls/getOrganizationChart "Calls revokeEntity">/Root/Application/Calls/revokeEntity "Calls saveLocation">/Root/Application/Calls/saveLocation "Calls setContact">/Root/Application/Calls/setContact "Calls setEmployeeSchedule">/Root/Application/Calls/setEmployeeSchedule "Calls setEntityRelationship">/Root/Application/Calls/setEntityRelationship "Calls setHierarchyTag">/Root/Application/Calls/setHierarchyTag "Calls setLocationOpenHours">/Root/Application/Calls/setLocationOpenHours Source="frontend/src/routes/setup/business-setup/+page.svelte" Title="Business Setup"
-    - :Heading Text="Business Setup"
-    - :Use Component>/Root/Application/Components/TreeEditor "Prop hintText"="{hintText}" "Prop legend"="{`${chart.business} \u2014 ${translations.current[locationHierarchyName] ?? locationHierarchyName} ${translations.current['for Locations'] ?? 'for Locations'}`}" "Prop onDelete"="{handleDelete}" "Prop onInsert"="{handleInsert}"
-    - :Action Handler="() => selectEmployee(emp, undefined, undefined)"
-    - :Action Handler="() => selectGroup(group.group)"
-    - :Action Handler="() => selectLocation(loc.location, group.group)"
-    - :Action Handler="() => selectEmployee(emp, group.group, loc.location)"
-    - :Field Bind=newEmployeeName Control=input Label="Business Setup" Placeholder="{translations.current['Employee name'] ?? 'Employee name'}"
-    - :Field Bind=newLocationName Control=input Label="Business Setup" Placeholder="{translations.current['Location name'] ?? 'Location name'}"
-    - :Field Bind=newLocationCity Control=input Label="Business Setup" Placeholder="{translations.current['City'] ?? 'City'}"
-    - :Field Bind=newLocationType Control=select Label="Business Setup"
-    - :Field Bind=newLocationTimezone Control=select Label="Business Setup"
-    - :Field Bind="newLocationDimensionValues[h.hierarchy]" Control=select Label="Business Setup"
-    - :Field Bind=newGroupName Control=input Label="Business Setup" Placeholder="{`${translations.current[locationHierarchyName] ?? locationHierarchyName} ${translations.current['Name'] ?? 'Name'}`}"
-    - :Heading Text=Details
-    - :Heading Text=City
-    - :Field Bind=locationRecord.city Control=input Label=City
-    - :Heading Text=Type
-    - :Field Bind=locationRecord.location_type Control=select Label=Type
-    - :Field Bind="locationDimensionValues[h.hierarchy]" Control=select Label=Details
-    - :Heading Text="Open hours"
-    - :Use Component>/Root/Application/Components/WeeklyHoursGrid "Prop fromLabel"=Opens "Prop toLabel"=Closes
-    - :Action Handler=saveLocationDetail Label=Save
-    - :Heading Text=Addresses
-    - :Use Component>/Root/Application/Components/AddressList "Prop entityName"="{translations.current[selection.name] ?? selection.name}"
-    - :Heading Text="Phone numbers"
-    - :Use Component>/Root/Application/Components/PhoneList "Prop entityName"="{translations.current[selection.name] ?? selection.name}"
-    - :Heading Text="Wage per hour"
-    - :Field Control=input Label="Wage per hour" Type=number
-    - :Heading Text="Salary per year"
-    - :Field Control=input Label="Salary per year" Type=number
-    - :Heading Text="Weekly schedule"
-    - :Use Component>/Root/Application/Components/WeeklyHoursGrid "Prop fromLabel"=Starts "Prop toLabel"=Ends
-    - :Action Handler=saveEmployeeDetail Label=Save
-    - :Heading Text="Additional locations"
-    - :Heading Text="Additional locations"
-    - :Action Handler="() => selectAdditionalLocation(loc)"
-    - :Action Handler=startAddingAdditionalLocation Label=+
-    - :Field Bind=newAdditionalLocation Control=select Label=Location
-    - :Use Component>/Root/Application/Components/WeeklyHoursGrid "Prop fromLabel"=Starts "Prop toLabel"=Ends
-    - :Action Handler=saveAdditionalLocationSchedule Label=Save
-    - :Use Component>/Root/Application/Components/WeeklyHoursGrid "Prop fromLabel"=Starts "Prop toLabel"=Ends
-    - :Action Handler=saveAdditionalLocationSchedule Label=Save
-    - :Heading Text=Addresses
-    - :Use Component>/Root/Application/Components/AddressList "Prop entityName"="{translations.current[selection.name] ?? selection.name}"
-    - :Heading Text="Phone numbers"
-    - :Use Component>/Root/Application/Components/PhoneList "Prop entityName"="{translations.current[selection.name] ?? selection.name}"
-    - :Use Component>/Root/Application/Components/ContactList "Prop entityName"="{translations.current[selection.name] ?? selection.name}"
+   "/setup/business-setup" :Screen Intro="One place to set up and amend the real, whole structure of a business \u2014 groups of real Locations (with address, phone, and real weekly open hours), and each location's own real staff (with address, phone, wage/salary, and a real weekly schedule validated against that location's own open hours)." State=orgPicked Template=forms Title="Business Setup"
+    - :Field Control=hidden Name=picked
+    - :Field Control=hidden Name=pickedKind
+    - :Field Control=hidden Name=pickedGroup
+    - :Field Control=hidden Name=pickedMember
+    - :Field Control=hidden Name=moving
+    - :Field Control=hidden Default=0 Name=otherPage
+    - :Field Control=hidden Name=otherLocation
+    - :Field "Button Class"="btn secondary small hierarchy-choice" Choices=locationHierarchies Class=hierarchy-bar Control=toggle Default=first Label=Hierarchy Name=hierarchy
+    - :Section Action=addLocationHierarchy Name=newHierarchy "Submit Label"="+ New Hierarchy"
+     a0 :Field Label="New Hierarchy" Name=hierarchyName Placeholder="Name of the hierarchy, e.g. Division" Reset=yes
+     a1 :Field Choices=locationPrototypes Control=select Empty=Empty Label="Start from" Name=startFrom
+    - :Section "Delete Action"=deleteOrgPicked "Group Action"=addOrgGroup "Group Param"=hierarchy "Group Placeholder"="{hierarchy} Name" "Group Tree"=orgChart Hint="Select a value or location, then press Insert to add within it \u2014 or press Insert here to add a new value. Delete removes what is selected." "Member Action"=addOrgLocation "Member Class"=location "Member Extra Placeholder"=City "Member Placeholder"="Location name" Name=chart Sets=picked "Sub Action"=addEmployeeAt "Sub Label"="Value within" "Sub Member Placeholder"="Employee name" "Sub Placeholder"="New value" Title=Locations
+    - :Section Action=startMoving "Button Class"="btn secondary small" In="-" Name=move "Submit Label"="Move\u2026" "When Param"=moving "When State"="group location"
+    - :Section Action=moveOrgPicked Card=move-panel In=yes Load=moveFrom Name=moveTo "Submit Label"=Move "When Param"=moving "When State"="group location"
+     a0 :Field Control=hidden Label=Hierarchy Name=moveHierarchy
+     a1 :Field Choices=hierarchyValues "Choices From"=moveHierarchy Control=select Empty="(none)" Label=Within Name=moveTarget
+    - :Section Action=saveOrgLocation "Entity Param"=picked "Heading Param"=picked Load=orgLocation Name=location Uses="AddressList PhoneList" "When State"=location
+     a0 :Field Label=City Name=city
+     a1 :Field Control=select Label=Type Name=locationType Options="Retail=Retail Warehouse=Warehouse"
+     a2 :Field Control=weekly Label="Open hours" Name=openHours Options="from=Opens to=Closes"
+    - :Section Action=saveLocationTag Each=locationOtherTags Name=otherTags "When State"=location
+     a0 :Field Control=select Label=Value Name=value
+    - :Section Action=saveOrgEmployee "Entity Param"=picked "Heading Param"=picked Load=orgEmployee Name=employee Uses="AddressList PhoneList ContactList" "When State"="employee staff"
+     a0 :Field Control=number Hint="Giving a wage clears the salary, and the other way round." Label="Wage per hour" Name=wage Step=0.01
+     a1 :Field Control=number Label="Salary per year" Name=salary Step=0.01
+     a2 :Field Control=weekly Label="Weekly schedule" Name=schedule Options="from=Starts to=Ends" "When State"=employee
+    - :Section "Add Label"="Add a location" "Button Class"=tree-item Class=sub-block "Empty Text"="No additional locations yet." Intro="A real employee can genuinely work a real, scheduled shift at more than one location \u2014 add another one here." Name=others Paged=otherPage Pick=employeeOtherLocations Sets=otherLocation Title="Additional locations" "When State"=employee
+    - :Section Action=saveOtherSchedule Card=additional-location-form In=+ Load=otherSchedule Name=newOther "When Param"=otherLocation "When State"=employee
+     a0 :Field Control=hidden Label=Employee Name=employee
+     a1 :Field Choices=employeeNewLocations "Choices From"=employee Control=select Id=new-additional-location Label=Location Name=newLocation
+     a2 :Field Control=weekly Label="Weekly schedule" Name=schedule Options="from=Starts to=Ends"
+    - :Section Action=saveOtherSchedule Card=additional-location-form "Heading Param"=otherLocation "Heading Prefix"="Weekly schedule" "Heading Tag"=h5 Load=otherSchedule Name=other "Not In"=+ "When Param"=otherLocation "When State"=employee
+     a0 :Field Control=weekly Label="Weekly schedule" Name=schedule Options="from=Starts to=Ends"
    "/setup/business-structure" :Screen Source="frontend/src/routes/setup/business-structure/+page.svelte" Title="Business Structure"
     - :Heading Text="Business Structure"
     - :Action Handler="() => (showPopup = true)" Label=Open
