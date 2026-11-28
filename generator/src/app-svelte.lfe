@@ -27,6 +27,7 @@
     (#"forms" (forms s id))
     (#"review" (review s id))
     (#"list" (list-screen s id))
+    (#"tree" (tree-screen s id))
     (#"pivot" (pivot s id))
     (other (error (tuple 'no-template other (app-entities:name s id))))))
 
@@ -339,7 +340,7 @@
 
 (defun field (s f)
   (case (val s f #"Unless")
-    ('undefined (control s f))
+    ('undefined (if (== (val s f #"Control") #"hidden") #"" (control s f)))
     (other (list #"      {#if !values." other #"}\n" (control s f) #"      {/if}\n"))))
 
 (defun control (s f)
@@ -453,7 +454,10 @@
       #"  import { getLedgers, asBusinessName, ApiError } from '$lib/api';\n"
       #"  import { todayIsoDate } from '$lib/format';\n"
       (if (orelse (paged? s id) (server-paged? s id)) #"  import PageButtons from '$lib/PageButtons.svelte';\n  import { pageRows, pageCount, movePage, pageSize } from '$lib/pagination';\n" #"")
-      #"  import { reports, " (if (== commands '()) #"" #"commands, ") (if (== chooses '()) #"" #"sources, filters, type Choice, ")
+      (if (== (lists:filter (lambda (f) (=/= (val s f #"Route") 'undefined)) params) '()) #""
+        #"  import { page } from '$app/stores';\n  import { get } from 'svelte/store';\n")
+      #"  import { goto } from '$app/navigation';\n"
+      #"  import { reports, formActions, " (if (== commands '()) #"" #"commands, ") (if (== chooses '()) #"" #"sources, filters, type Choice, ")
       (if (== reacting '()) #"" #"reactions, type Patch, ")
       #"type Report } from '$lib/screen-runtime';\n\n"
       (if (== chooses '()) #""
@@ -506,12 +510,23 @@
       (lists:map (lambda (f) (list #"    const " (val s f #"Name") #"Query = new URL(window.location.href).searchParams.get(" (js (val s f #"Query")) #");\n"
                                    #"    if (" (val s f #"Name") #"Query) values." (val s f #"Name") #" = " (val s f #"Name") #"Query;\n"))
                  queries)
+      (lists:map (lambda (f) (list #"    values." (val s f #"Name") #" = get(page).params[" (js (val s f #"Route")) #"] ?? '';\n"))
+                 (lists:filter (lambda (f) (=/= (val s f #"Route") 'undefined)) params))
       #"    ready = true;\n  });\n"
+      #"  // A report's own actions (formActions), after asking when they say so;\n  // one may go to another page.\n"
+      #"  async function act(action: { name: string; confirm?: string }) {\n"
+      #"    if (action.confirm && !confirm(action.confirm)) return;\n    error = '';\n    message = '';\n"
+      #"    try {\n      const next = await formActions[action.name]({ business, ledger, party: '' }, { ...values });\n"
+      #"      if (next?.go) goto(next.go);\n      else if (next?.message) message = next.message;\n      await load();\n"
+      #"    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n  }\n"
       #"</script>\n\n"
       #"<svelte:head><title>{report?.title ?? " (js-t (val s id #"Title")) #"}</title></svelte:head>\n\n"
       #"<fieldset class='page-title generated'>\n"
       #"  <legend>{report?.title ?? " (js-t (val s id #"Title")) #"}</legend>\n"
-      #"  {#if report?.intro}<p class='intro'>{report.intro}</p>{:else}\n" (intro-line s id) #"  {/if}\n"
+      (case (intro-line s id)
+        (#"" #"  {#if report?.intro}<p class='intro'>{report.intro}</p>{/if}\n")
+        (line (list #"  {#if report?.intro}<p class='intro'>{report.intro}</p>{:else}\n" line #"  {/if}\n")))
+      #"  {#if report?.actions?.length}<div class='header-row'>{#each report.actions as action}<button class='btn secondary' onclick={() => act(action)}>{action.label}</button>{/each}</div>{/if}\n"
       #"  <div class='row report-controls'>\n"
       (lists:map (lambda (f)
                    (if (== (val s f #"Control") #"ledger")
@@ -1975,3 +1990,37 @@
       #"        <button class='btn-secondary' onclick={() => (lines." n #" = [...lines." n #", " (blank s (list-fields s l)) #"])}>" (t (val s l #"Add Label" #"Add")) #"</button>\n"
       #"        <button class='btn' onclick={save_" n #"} disabled={busy." n #"}>{busy." n #" ? '\\u2026' : t(" (js (val s l #"Submit Label" #"Save")) #")}</button>\n"
       #"      </div>\n    </div>\n")))
+;; --- the tree template -------------------------------------------------------
+;;
+;; A tree (the runtime's trees: Tree) drawn with $lib's tree view, each
+;; node its name and tags. Intro Html: the intro is markup.
+
+(defun tree-screen (s id)
+  (list
+    #"<script lang='ts'>\n" (header s id)
+    #"  import { onMount } from 'svelte';\n"
+    #"  import '$lib/generated.css';\n"
+    #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n"
+    #"  import { session, translations } from '$lib/state.svelte';\n"
+    #"  import { trees, type TreeNode } from '$lib/screen-runtime';\n\n"
+    #"  const t = (word: string) => translations.current[word] ?? word;\n"
+    #"  let nodes: TreeNode[] = $state([]);\n  let loading = $state(true);\n  let error = $state('');\n"
+    #"  onMount(async () => {\n"
+    #"    try {\n      nodes = await trees." (val s id #"Tree") #"({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
+    #"    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    } finally {\n      loading = false;\n    }\n  });\n"
+    #"</script>\n\n"
+    #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"
+    #"<fieldset class='page-title generated'>\n"
+    #"  <legend>{t(" (js (val s id #"Title")) #")}</legend>\n"
+    (case (tuple (val s id #"Intro") (val s id #"Intro Html"))
+      ((tuple 'undefined _) #"")
+      ((tuple i 'undefined) (list #"  <p class='intro'>" (t i) #"</p>\n"))
+      ((tuple i _) (list #"  <p class='intro'>{@html t(" (js i) #")}</p>\n")))
+    #"  {#if loading}\n    <p>{t('Loading')}{'\\u2026'}</p>\n  {:else if error}\n    <p class='error'>{error}</p>\n  {:else}\n"
+    #"    <div class='card tree-card'>\n"
+    #"      <Tree data={nodes} idMember='path' pathMember='path' displayValueMember='name'>\n"
+    #"        {#snippet nodeTemplate(node: LTreeNode<TreeNode>)}\n"
+    #"          {#if node.data}<span class='node-label'>{node.data.name}</span>{#each node.data.tags as tag}<span class={tag.class}>{tag.text}</span>{/each}{/if}\n"
+    #"        {/snippet}\n"
+    #"      </Tree>\n    </div>\n  {/if}\n"
+    #"</fieldset>\n"))

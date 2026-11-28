@@ -9,7 +9,7 @@
 // calls, and returns the message to show. A validation failure throws
 // Invalid, whose message is shown as is.
 
-import { auth, session, translations } from '$lib/state.svelte';
+import { auth, hasRole, session, translations } from '$lib/state.svelte';
 import { formatAmount, formatDate, todayIsoDate } from '$lib/format';
 import {
   getEntityTree,
@@ -152,9 +152,12 @@ import {
   stageOrderDispatch,
   postOrderDispatch,
   exportInvoicePdf,
+  getJournalEntry,
+  reverseJournalEntry,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
+import { toTreePaths } from '$lib/treeAdapter';
 
 export interface Context {
   business: string;
@@ -929,6 +932,9 @@ export interface Report {
   /** A title and intro that differ from the screen's, for these parameters. */
   title?: string;
   intro?: string;
+  /** Buttons for the report as a whole: formActions, given the screen's
+   * values, after asking confirm when there is one. */
+  actions?: { name: string; label: string; confirm?: string }[];
   status?: { ok: boolean; text: string };
   note?: string;
 }
@@ -1284,6 +1290,31 @@ export const reports: Record<string, (c: Context, v: Values) => Promise<Report>>
   },
   /** The ledger's journal entries, a page at a time (Paged=server), each
    * linked to the entry by its id and date, a recurring one marked. */
+  /** One journal entry (id, on date): its lines (account, account number,
+   * memo, debit, credit) and totals, titled with its reference; its date,
+   * description, business, ledger and recurrence above. Reverse is offered
+   * to an Administrator or Bookkeeper unless it is itself a reversal. */
+  journalEntry: async (c, v) => {
+    if (!v.date) return { columns: [], message: 'Missing occurrence date.' };
+    const entry = await getJournalEntry(asBusinessName(c.business), asLedgerName(c.ledger), Number(v.id), v.date);
+    const reversal = entry.reference.includes('-REV-');
+    return {
+      title: entry.reference,
+      intro: `${entry.occurrence_date ?? ''} \u2014 ${entry.description || 'No description'} \u00b7 ${entry.business} / ${entry.ledger}${entry.recurrence !== 'once' ? ` (recurring: ${entry.recurrence})` : ''}`,
+      actions:
+        hasRole(auth.current, 'Administrator', 'Bookkeeper') && !reversal
+          ? [{ name: 'reverseJournal', label: t('Reverse'), confirm: 'Reverse this entry? This posts a new offsetting entry \u2014 it does not delete or edit this one.' }]
+          : [],
+      columns: [{
+        groups: [{
+          title: '',
+          rows: entry.lines.map((l, i) => line(String(i), { account: l.account, number: l.accountnumber ?? '', memo: l.memo, debit: l.amount_minor > 0 ? money(l.amount_minor) : '', credit: l.amount_minor < 0 ? money(-l.amount_minor) : '' },
+            { marks: { debit: 'amount-debit', credit: 'amount-credit' } })),
+          footer: { account: t('Total'), debit: money(entry.total_debit_minor), credit: money(entry.total_credit_minor) },
+        }],
+      }],
+    };
+  },
   journalEntries: async (c, v) => {
     const page = await listJournalEntries(asBusinessName(c.business), asLedgerName(c.ledger), Number(v.limit || 100), Number(v.offset || 0));
     return {
@@ -1562,6 +1593,12 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   dispatchRestock: async (c, v) => {
     await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
     return { runReference: '', message: `Restocking run ${v.runReference} dispatched \u2014 real stock has moved from ${v.warehouse} to ${v.outlet}.` };
+  },
+  /** Reverses a journal entry (id, on date): a new offsetting entry, then
+   * back to the journal. */
+  reverseJournal: async (c, v) => {
+    await reverseJournalEntry(asBusinessName(c.business), asLedgerName(c.ledger), Number(v.id), v.date);
+    return { go: '/journal' };
   },
   /** Logs in (username, password) and goes on to choosing a business. */
   logIn: async (_c, v) => {
@@ -2040,6 +2077,29 @@ export const downloads: Record<string, (c: Context, v: Values) => Promise<Downlo
     type: 'application/pdf',
     base64: await exportInvoicePdf({ invoiceReference: v.reference, customerName: v.customer, date: v.transdate, business: c.business, ledger: c.ledger, lineReferences: [v.reference] }),
   }),
+};
+
+/** A node of a tree screen: its dot-separated path, its name (as shown)
+ * and small tags beside it, each with its class. */
+export interface TreeNode {
+  path: string;
+  name: string;
+  tags: { text: string; class: string }[];
+}
+
+/** What a tree screen shows. */
+export const trees: Record<string, (c: Context) => Promise<TreeNode[]>> = {
+  /** Every entity, under its parent: its account number and any balance
+   * (a debit or a credit). */
+  entityTree: async () =>
+    toTreePaths(await getEntityTree()).map((n) => ({
+      path: n.path,
+      name: t(n.name),
+      tags: [
+        ...(n.accountnumber ? [{ text: n.accountnumber, class: 'mono account-tag' }] : []),
+        ...(n.balance_minor ? [{ text: money(n.balance_minor), class: `mono balance-tag ${n.balance_minor > 0 ? 'amount-debit' : 'amount-credit'}` }] : []),
+      ],
+    })),
 };
 
 /** A line shown under a form, from its values. */

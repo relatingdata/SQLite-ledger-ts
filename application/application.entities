@@ -1691,13 +1691,14 @@ Root
     - :Entry Label=Description Name=description
     - :Entry Control=amount Label=Debit Name=debit
     - :Entry Control=amount Label=Credit Name=credit
-   "/journal/[id]/[date]" :Screen "Calls getJournalEntry">/Root/Application/Calls/getJournalEntry Source="frontend/src/routes/journal/[id]/[date]/+page.svelte" Title="Journal Entry"
-    - :Action Handler=reverse
-    - :Column Label=Account
-    - :Column Label="Account Number"
-    - :Column Label=Memo
-    - :Column Label=Debit
-    - :Column Label=Credit
+   "/journal/[id]/[date]" :Screen Paged=no Report=journalEntry Template=report Title="Journal Entry"
+    - :Field Control=hidden Name=id Route=id
+    - :Field Control=hidden Name=date Route=date
+    - :Entry Label=Account Name=account
+    - :Entry Label="Account Number" Name=number
+    - :Entry Label=Memo Name=memo
+    - :Entry Control=amount Label=Debit Name=debit
+    - :Entry Control=amount Label=Credit Name=credit
    "/locations" :Screen "Calls convertStorageSpace">/Root/Application/Calls/convertStorageSpace "Calls createEntity">/Root/Application/Calls/createEntity "Calls createLocation">/Root/Application/Calls/createLocation "Calls createLocationType">/Root/Application/Calls/createLocationType "Calls deleteLocation">/Root/Application/Calls/deleteLocation "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getLocationCurrencies">/Root/Application/Calls/getLocationCurrencies "Calls getLocationTypes">/Root/Application/Calls/getLocationTypes "Calls listLocations">/Root/Application/Calls/listLocations "Calls nominateLocationCurrency">/Root/Application/Calls/nominateLocationCurrency "Calls postJournalEntry">/Root/Application/Calls/postJournalEntry "Calls resolveOpenContainerAccounts">/Root/Application/Calls/resolveOpenContainerAccounts "Calls saveLocation">/Root/Application/Calls/saveLocation "Calls stageLine">/Root/Application/Calls/stageLine Source="frontend/src/routes/locations/+page.svelte" Title=Locations
     - :Heading Text=Locations
     - :Field Bind=newLocationType Control=input Label=Locations Placeholder="{translations.current['New type\u2026'] ?? 'New type\u2026'}" Type=text
@@ -2137,9 +2138,7 @@ Root
     - :Section Action=addLanguage Card=new-language-card Mode=translate Name=newLanguage "Submit Label"="Add language" Title="Add a new language"
      a0 :Field Control=text Label=Name Name=language Placeholder="e.g. Spanish"
      a1 :Field Control=select Default=LTR Label="Text Direction" Name=direction Options="LTR=Left_to_right_(LTR) RTL=Right_to_left_(RTL)"
-   "/setup/tree" :Screen "Calls getEntityTree">/Root/Application/Calls/getEntityTree Source="frontend/src/routes/setup/tree/+page.svelte" Title="Entity Tree"
-    - :Heading Text="Entity Tree"
-    - :Use Component>/Root/Application/Components/Tree "Prop data"="{treeData}" "Prop displayValueMember"=name "Prop idMember"=path "Prop pathMember"=path
+   "/setup/tree" :Screen Intro="Every entity in the system, in hierarchy order \u2014 the whole application (chart of accounts, business reports, languages, vocabulary, businesses/ledgers) is one tree, walked here directly from <code>parent_id</code>." "Intro Html"=yes Template=tree Title="Entity Tree" Tree=entityTree
    "/setup/users" :Screen "Needs Role"=Administrator "Needs Role Text"="Only an Administrator can manage users." Template=list Title=Users
     - :Section Delete=deactivateUser Grid=users Hint="Insert adds a new user. Delete deactivates the selected, active user." Insert=yes Name=users Toggle=userRole
     - :Section Grid=businessRoles Intro="Which roles a user holds in one specific business \u2014 a separate fact from the global role above, additive and independent of it." Name=matrix Title="Roles per business" Toggle=businessRole
@@ -2313,6 +2312,12 @@ Root
    - :Rule Selector=.count-input max-width=6rem text-align=right
    - :Rule Selector=".each-table tr.picked td" color="var(--ink-soft)" text-decoration=line-through
    - :Rule Selector=.qty-input max-width=5rem text-align=right
+   - :Rule Selector=.tree-card padding="1rem 1.2rem"
+   - :Rule Selector=.node-label margin-right=0.6rem
+   - :Rule Selector=.account-tag color="var(--ink-soft)" font-size="var(--font-size-small)" margin-right=0.6rem
+   - :Rule Selector=.balance-tag font-size="var(--font-size-small)"
+   - :Rule Selector=".intro code" background="var(--rule)" border-radius=3px font-family="var(--font-mono)" padding="0.1em 0.35em"
+   - :Rule Selector=.header-row display=flex gap=0.5rem justify-content=flex-end margin-bottom=0.6rem
    - :Rule Selector=".lines-table td, .lines-table th" padding="0.3rem 0.5rem"
    - :Rule Selector=.dim color="var(--ink-soft)"
    - :Rule Selector=.table-parameter display=inline-block margin-bottom=0.6rem max-width=12rem
