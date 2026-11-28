@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-60 of the 81 routes are generated. Each screen names its template, or
+61 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -72,7 +72,7 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
 | `pivot` | Stock on Hand (`/reports/new-stock-on-hand`), Sales and Margin (`/reports/sales-margin`) | `Title`, `Intro`, `Row Axis`, `Column Axis`, `Axis Chooser` (`drag` or `select`), `Highlight`, `Highlight Across`, `Empty Text`, `Clear Label`; date `Field`s `fromDate`/`toDate`; one `Entry` per measure |
@@ -166,6 +166,16 @@ tab's in a card (`form-card`). A `Section` with `Card` is in a card of
 that class. A `Section` with `Table` shows a table of figures (`tables`,
 given its own fields' values: number or date inputs above it, reloading
 it as they change) under its `Title`, or the table's empty text.
+
+A parameter with `Control=hidden` is not shown; an action returning
+values that name a parameter sets it (a stock take's id), and the state
+and records follow. An `Each` with `Columns` (`name=Label ...`) shows
+its records (given the parameters) as a table under its `Title` and
+`Intro`: each record's cells under the columns, an input per field, and
+its `Action`'s button (`Submit Label`) on each row; a read-only record
+shows its values, and a record's `mark` is its row's class. Every
+action also receives each such table's rows (key and values) as JSON
+under the section's `Name`.
 
 In `list`, records are selectable lists
 (`$lib/components/SelectableListEditor`), a line per record with its
@@ -381,11 +391,12 @@ hand, in the runtime module:
   `registerBankAccount`, `createHierarchy`, `createHierarchyValue`,
   `saveHierarchyPrototype`, `createHierarchyFromPrototype`,
   `addVocabularyWord`, `addLanguage`, `setTranslation`, `createUser`,
-  `clockIn`, `clockOut`, `writeOff`, `receiveLot`;
+  `clockIn`, `clockOut`, `writeOff`, `receiveLot`, `startStockTake`,
+  `recordCount`, `finishStockTake`, `leaveStockTake`;
   `formats`),
   `formRecords` (`vocabularyConcepts`, `wordTranslations`,
-  `wordsToTranslate`), and
-  `statuses` (`periodStatus`), `states` (`projectClock`, `employeePay`),
+  `wordsToTranslate`, `stockTakeLines`, `stockTakeVariances`), and
+  `statuses` (`periodStatus`), `states` (`projectClock`, `employeePay`, `stockTake`),
   `formOutcomes` (`payWages`) and `outlines` (`orgChart`);
 - `proposals`, `accepts`: a `review` screen's entries proposed and
   posted (`closeBooks`, `rollover`);
@@ -487,7 +498,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 - `/setup/tree`
 - `/stock/restock`
 - `/stock/stock-dispatch`
-- `/stock/stock-take`
 <!-- /hand-written-web -->
 
 Hand-written TUI screens (`tui/src/screens`, by file):

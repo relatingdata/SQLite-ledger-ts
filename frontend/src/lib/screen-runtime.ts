@@ -133,6 +133,10 @@ import {
   writeOffItems,
   receiveLot,
   getExpiringStock,
+  createStockTake,
+  getStockTake,
+  recordStockTakeCount,
+  completeStockTake,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -1448,6 +1452,31 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await clockOutOfProject(asEmployeeName(v.employee), asBusinessName(c.business), asLedgerName(c.ledger));
     return { message: `${v.employee} clocked out \u2014 the real hours worked have been posted as due for payment.` };
   },
+  /** Starts a stock take of a location (location) on a date (date); its
+   * id becomes the screen's takeId. */
+  startStockTake: async (c, v) => {
+    if (!v.location || !v.date) throw new Error(t('Location'));
+    const { id } = await createStockTake(asLocationName(v.location), v.date, c.business);
+    return { takeId: String(id) };
+  },
+  /** Records an item's (key) count (count) on the stock take (takeId). */
+  recordCount: async (_c, v) => {
+    if (!v.takeId || v.count === undefined || v.count === '') return;
+    await recordStockTakeCount(Number(v.takeId), asItemName(v.key), Math.round(Math.abs(Number(v.count))));
+    return { message: `Recorded count for ${v.key}.` };
+  },
+  /** Completes the stock take (takeId): each variance (variances, the
+   * unit costs given) is posted between the variance account
+   * (varianceAccount) and the inventory account (inventoryAccount), and
+   * quantity on hand set to what was counted. */
+  finishStockTake: async (c, v) => {
+    const variances: { key: string; values: Values }[] = JSON.parse(v.variances || '[]');
+    const unitCostMinorByItem = Object.fromEntries(variances.map((r) => [r.key, Math.round(Math.abs(Number(r.values.unitCost ?? '0')) * 100)]));
+    await completeStockTake(Number(v.takeId), asBusinessName(c.business), asLedgerName(c.ledger), asAccountName(v.varianceAccount), v.inventoryAccount || 'Inventory', unitCostMinorByItem);
+    return { message: 'Stock take completed.' };
+  },
+  /** Leaves the stock take, to start a different one. */
+  leaveStockTake: async () => ({ takeId: '' }),
   /** Writes off broken, spoiled or expired stock: quantity of an item at
    * a unit cost, charged to an expense account out of an inventory
    * account, with a reason, on a date (today when blank). */
@@ -1742,10 +1771,47 @@ export interface FormRecord {
   options: Record<string, string[]>;
   /** Its inputs' text direction. */
   dir?: 'ltr' | 'rtl';
+  /** Shown beside its inputs, by column (an Each table). */
+  cells?: Row;
+  /** Shown in its empty inputs, by field. */
+  placeholders?: Record<string, string>;
+  /** Shown, not changed. */
+  readonly?: boolean;
+  /** Its row's class. */
+  mark?: string;
 }
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The stock take's (takeId) lines in walking order: shelf side, rack,
+   * level, item and the quantity expected, with the count (count) to
+   * enter while it is a draft; a line counted differently is a variance. */
+  stockTakeLines: async (_c, _p, v) => {
+    if (!v?.takeId) return [];
+    const take = await getStockTake(Number(v.takeId));
+    return take.lines.map((l) => ({
+      key: l.item,
+      title: l.item,
+      cells: { side: l.shelf_side ?? '', rack: l.rack ?? '', level: l.level === null ? '' : String(l.level), item: l.item, expected: String(l.expected_quantity) },
+      values: { count: l.counted_quantity === null ? '' : String(l.counted_quantity) },
+      placeholders: { count: String(l.expected_quantity) },
+      options: {},
+      readonly: take.status !== 'draft',
+      mark: l.counted_quantity !== null && l.counted_quantity !== l.expected_quantity ? 'variance' : '',
+    }));
+  },
+  /** The stock take's (takeId) lines counted differently from what was
+   * expected, by how much, each with a unit cost (unitCost) to value it. */
+  stockTakeVariances: async (_c, _p, v) => {
+    if (!v?.takeId) return [];
+    const take = await getStockTake(Number(v.takeId));
+    return take.lines
+      .filter((l) => l.counted_quantity !== null && l.counted_quantity !== l.expected_quantity)
+      .map((l) => {
+        const difference = l.counted_quantity! - l.expected_quantity;
+        return { key: l.item, title: l.item, cells: { item: l.item, difference: `${difference > 0 ? '+' : ''}${difference}` }, values: { unitCost: '' }, placeholders: { unitCost: t('Unit cost') }, options: {} };
+      });
+  },
   /** The selected word's (parent.word) text in each language. */
   wordTranslations: async (_c, parent) => {
     const word = (await allWords()).find((w) => w.name === parent?.word);
@@ -1980,6 +2046,13 @@ export const outlines: Record<string, (c: Context) => Promise<OutlinePart[]>> = 
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** The stock take open (takeId): none, or draft or completed, with its
+   * location, date and status. */
+  stockTake: async (_c, v) => {
+    if (!v.takeId) return { state: 'none' };
+    const take = await getStockTake(Number(v.takeId));
+    return { state: take.status, lines: [{ label: t('Stock Take'), value: `${take.location} \u2014 ${take.take_date} (${take.status})` }] };
+  },
   /** How the employee chosen (employee) is paid: hourly (the wage), salaried
    * (the salary, and the month a payment covers), or norate (neither set
    * yet); nothing until one is chosen. */

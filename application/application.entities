@@ -2229,27 +2229,19 @@ Root
     - :Field Control=amount Label=Value Name=value Reset=yes
     - :Field Control=percent Label="Tax %" Name=taxRate Reset=yes
     - :Field Control=text Grow=yes Label=Description Name=description Placeholder=optional Reset=yes
-   "/stock/stock-take" :Screen "Calls completeStockTake">/Root/Application/Calls/completeStockTake "Calls createStockTake">/Root/Application/Calls/createStockTake "Calls getStockTake">/Root/Application/Calls/getStockTake "Calls listLocations">/Root/Application/Calls/listLocations "Calls recordStockTakeCount">/Root/Application/Calls/recordStockTakeCount Source="frontend/src/routes/stock/stock-take/+page.svelte" Title="Stock Take"
-    - :Heading Text="Stock Take"
-    - :Heading Text="Start a new stock take"
-    - :Use Component>/Root/Application/Components/Form "Prop fields"="{[\n            { name: 'location', label: 'Location', type: 'select', options: locations.map((l) => l.name) },\n            { name: 'date', label: 'Date', type: 'date' },\n          ]}" "Prop onSubmit"="{startNew}" "Prop submitLabel"="Create sheet"
-    - :Heading Text="\u2014"
-    - :Column Label="Shelf Side"
-    - :Column Label=Rack
-    - :Column Label=Level
-    - :Column Label=Item
-    - :Column Label=Expected
-    - :Column Label=Counted
-    - :Field Bind="counts[line.item]" Control=input Label="\u2014" Placeholder="{String(line.expected_quantity)}"
-    - :Action Handler="() => saveCount(line.item)" Label=Save
-    - :Heading Text=Complete
-    - :Field Bind="unitCosts[line.item]" Control=input Label="\u2014" Placeholder="{translations.current['Unit cost'] ?? 'Unit cost'}"
-    - :Heading Text="Variance account"
-    - :Field Bind=varianceExpenseAccount Control=input Label="Variance account" Placeholder="e.g. Miscellaneous"
-    - :Heading Text="Inventory account"
-    - :Field Bind=inventoryAccount Control=input Label="Inventory account"
-    - :Action Handler=submitComplete Label="Complete stock take"
-    - :Action Handler="() => (take = null)" Label="Start a different sheet"
+   "/stock/stock-take" :Screen Intro="A physical inventory count for one location \u2014 the sheet is ordered the way you actually walk the floor (shelf side, then rack, then top to bottom), not alphabetically by item name. Completing it posts any real variance to the ledger and corrects quantity on hand to match what was actually counted." State=stockTake Template=forms Title="Stock Take"
+    - :Field Control=hidden Name=takeId
+    - :Section Action=startStockTake Card=form-card Name=start "Submit Label"="Create sheet" Title="Start a new stock take" "When State"=none
+     a0 :Field Choices=locations Control=select Empty="Select\u2026" Label=Location Name=location
+     a1 :Field Control=date Label=Date Name=date
+    - :Section Action=recordCount Columns="side=Shelf_Side rack=Rack level=Level item=Item expected=Expected" Each=stockTakeLines Name=sheet "When State"="draft completed"
+     a0 :Field Label=Counted Name=count
+    - :Section Columns="item=Item difference=Difference" Each=stockTakeVariances "Empty Text"="No variance recorded yet." Intro="Give a unit cost for each item with a variance, to value the loss/gain correctly:" Name=variances Title=Complete "When State"=draft
+     a0 :Field Label="Unit cost" Name=unitCost
+    - :Section Action=finishStockTake Name=finish "Submit Label"="Complete stock take" "When State"=draft
+     a0 :Field Label="Variance account" Name=varianceAccount Placeholder="e.g. Miscellaneous"
+     a1 :Field Default=Inventory Label="Inventory account" Name=inventoryAccount
+    - :Section Action=leaveStockTake Name=leave "Submit Label"="Start a different sheet" "When State"="draft completed"
    "/stock/transfer" :Screen Action=transfer "Fail Text"="Could not transfer." Intro="Move stock between two locations in the same city \u2014 a warehouse dispatching to its local retail outlets, for example. Not a sale: no revenue, no customer, just the item's own real Inventory value moving between the two real, location-scoped accounts it sits in, along with the physical stock itself." "Submit Label"=Transfer Template=transaction Title="Stock Transfer"
     - :Field Choices=items Control=choose Empty="Select item\u2026" Label=Item Name=item Reacts=onHand
     - :Field Choices=locations Control=choose Empty="Select location\u2026" Label="From location" Name=fromLocation Reacts=fromLocationChanged
@@ -2330,6 +2322,10 @@ Root
    - :Rule Selector=.outline-part-name font-weight=600 margin="0.4rem 0 0"
    - :Rule Selector=.pay-result background="#eaf5ea" border-radius=5px color="#2a5c2a" margin="0.8rem 0" padding="0.6rem 0.8rem"
    - :Rule Selector=.overdue color="var(--debit, #a33a2e)" font-weight=600
+   - :Rule Selector=".each-table tr.variance td" background="#fdf6e8"
+   - :Rule Selector=".each-table td, .each-table th" padding="0.3rem 0.5rem"
+   - :Rule Selector=.count-input max-width=6rem text-align=right
+   - :Rule Selector=.dim color="var(--ink-soft)"
    - :Rule Selector=.table-parameter display=inline-block margin-bottom=0.6rem max-width=12rem
    - :Rule Selector=".form-card, .expiring-card" box-sizing=border-box margin="0 auto 1.2rem" max-width=720px padding="1.2rem 1.3rem" width="100%"
    - :Rule Selector=.grid-card margin-bottom=1.2rem padding="1rem 1.2rem"

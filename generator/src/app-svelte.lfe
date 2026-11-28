@@ -854,6 +854,7 @@
       #"  let stateLines: { label: string; value: string }[] = $state([]);\n"
       #"  let stateNote = $state('');\n"
       #"  let done = $state('');\n"
+      #"  let error = $state('');\n"
       #"  let tab = $state(" (case tabs ('() #"''") ((cons (list v _) _) (js v))) #");\n"
       (lists:map (lambda (sec) (list #"  let outcome_" (val s sec #"Name") #": Outcome | null = $state(null);\n")) outcomes)
       (lists:map (lambda (sec) (list #"  let outline_" (val s sec #"Name") #": OutlinePart[] = $state([]);\n")) outlines)
@@ -868,12 +869,25 @@
       (lists:map (lambda (sec)
                    (case (val s sec #"Each")
                      ('undefined #"")
-                     (each (list #"    try {\n      " (form-records s sec) #" = await formRecords." each #"(context());\n    } catch {\n      " (form-records s sec) #" = [];\n    }\n"))))
+                     (each (list #"    try {\n      " (form-records s sec) #" = await formRecords." each #"(context(), undefined, { ...params });\n    } catch {\n      " (form-records s sec) #" = [];\n    }\n"))))
                  sections)
       (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), " (stringify (form-values s sec)) #");\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
+      #"  // Each table's rows, as JSON under its name, for any action.\n"
+      #"  const eachRows = (): Values => ({ "
+      (lists:join #", " (lists:map (lambda (sec) (list (val s sec #"Name") #": JSON.stringify(" (form-records s sec) #".map((r) => ({ key: r.key, values: r.values })))"))
+                                  (lists:filter (lambda (sec) (=/= (val s sec #"Each") 'undefined)) sections)))
+      #" });\n"
+      #"  // An action's returned values: a message, parameters to set, or the form's new values.\n"
+      #"  function settle(next: Values | void, set: (v: Values) => void) {\n"
+      #"    if (!next) return;\n"
+      #"    if (next.message) done = next.message;\n"
+      #"    const named = Object.keys(next).filter((k) => k in params);\n"
+      #"    for (const k of named) params[k] = next[k];\n"
+      #"    if (!next.message && named.length === 0) set(next);\n"
+      #"  }\n"
       (if (== params '()) #""
         (list #"  $effect(() => {\n    JSON.stringify(params);\n"
               (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) outcomes)
@@ -906,12 +920,13 @@
                                       (forms-body s id (lists:filter here sections))
                                       #"  </div>\n  {/if}\n")))
                             tabs))))
+      #"  {#if error}<p class='error'>{error}</p>{/if}\n"
       #"  {#if done}<p class='success'>{done}</p>{/if}\n"
       #"</fieldset>\n")))
 
 ;; The parameter controls, and the state's lines and note under them.
 (defun params-block (s id params)
-  (if (== params '()) #""
+  (if (== (lists:filter (lambda (f) (=/= (val s f #"Control") #"hidden")) params) '()) (state-block s id)
     (list #"  <div class='controls'>\n"
           (lists:map (lambda (f)
                        (list #"    <fieldset><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend>"
@@ -921,11 +936,14 @@
                                                 #"{#each paramChoices." (val s f #"Name") #" ?? [] as c}<option value={c.value}>{t(c.label)}</option>{/each}</select>"))
                                (c (list #"<input type=" (js c) #" bind:value={params." (val s f #"Name") #"} />")))
                              #"</fieldset>\n"))
-                     params)
+                     (lists:filter (lambda (f) (=/= (val s f #"Control") #"hidden")) params))
           #"  </div>\n"
-          (if (== (val s id #"State") 'undefined) #""
-            (list #"  {#each stateLines as line}<p class=" (js (val s id #"State Class" #"state-line")) #">{line.label}: <strong>{line.value}</strong></p>{/each}\n"
-                  #"  {#if stateNote}<p class='hint over'>{stateNote}</p>{/if}\n")))))
+          (state-block s id))))
+
+(defun state-block (s id)
+  (if (== (val s id #"State") 'undefined) #""
+    (list #"  {#each stateLines as line}<p class=" (js (val s id #"State Class" #"state-line")) #">{line.label}: <strong>{line.value}</strong></p>{/each}\n"
+          #"  {#if stateNote}<p class='hint over'>{stateNote}</p>{/if}\n")))
 
 (defun forms-body (s id sections)
   (lists:map (lambda (sec)
@@ -993,6 +1011,39 @@
 ;; its note and its form, its select options the record's own; saving
 ;; passes the record's key with the values.
 (defun form-section-each (s sec)
+  (if (=/= (val s sec #"Columns") 'undefined) (each-table s sec) (each-cards s sec)))
+
+;; An Each with Columns: a table, a row per record (its cells under the
+;; Columns, then an input per field, then Save when the section has an
+;; Action); a read-only record shows its values as text.
+(defun each-table (s sec)
+  (let* ((records (form-records s sec))
+         (n (val s sec #"Name"))
+         (cols (lists:map (lambda (x) (binary:split x #"=")) (binary:split (val s sec #"Columns") #" " '(global trim_all))))
+         (fields (app-view:things s sec))
+         (saves (=/= (val s sec #"Action") 'undefined)))
+    (list
+      (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h4>{t(" (js ti) #")}</h4>\n")))
+      #"  {#if " records #".length === 0}<p class='dim'>" (t (val s sec #"Empty Text" #"None")) #"</p>\n  {:else}\n"
+      (case (val s sec #"Intro") ('undefined #"") (i (list #"  <p class='dim'>" (t i) #"</p>\n")))
+      #"  <table class='each-table'>\n    <thead><tr>"
+      (lists:map (lambda (c) (let (((list _ l) c)) (list #"<th>" (t (binary:replace l #"_" #" " '(global))) #"</th>"))) cols)
+      (lists:map (lambda (f) (list #"<th class='num'>" (t (val s f #"Label" (val s f #"Name"))) #"</th>")) fields)
+      (if saves #"{#if " #"")
+      (if saves (list records #".some((r) => !r.readonly)}<th></th>{/if}") #"")
+      #"</tr></thead>\n    <tbody>\n"
+      #"      {#each " records #" as record (record.key)}\n        <tr class={record.mark ?? ''}>\n"
+      (lists:map (lambda (c) (let (((list v _) c)) (list #"          <td>{record.cells?.['" v #"'] ?? ''}</td>\n"))) cols)
+      (lists:map (lambda (f) (let ((fv (list #"record.values." (val s f #"Name"))))
+                               (list #"          <td class='num'>{#if record.readonly}{" fv #" ?? ''}{:else}<input class='count-input' bind:value={" fv #"} placeholder={record.placeholders?.['" (val s f #"Name") #"'] ?? ''} />{/if}</td>\n")))
+                 fields)
+      (if saves
+        (list #"          {#if !record.readonly}<td><button class='btn secondary small' onclick={async () => { error = ''; try { const next = await formActions." (val s sec #"Action")
+              #"(context(), { ...params, ...record.values, key: record.key }); settle(next, () => {}); await refresh(); } catch (e) { error = e instanceof Error ? e.message : t('Could not complete.'); } }}>{t(" (js (val s sec #"Submit Label" #"Save")) #")}</button></td>{/if}\n")
+        #"")
+      #"        </tr>\n      {/each}\n    </tbody>\n  </table>\n  {/if}\n")))
+
+(defun each-cards (s sec)
   (let ((records (form-records s sec)))
     (list
       #"  {#if " records #".length === 0}<p class='empty'>" (t (val s sec #"Empty Text" #"None")) #"</p>{/if}\n"
@@ -1059,8 +1110,8 @@
       #"      done = '';\n"
       (case (val s sec #"Outcome")
         ('undefined
-         (list #"      const next = await formActions." (val s sec #"Action") #"(context(), { ...params, ..." stringified #" });\n"
-               #"      if (next?.message) done = next.message;\n      else if (next) " (form-values s sec) #" = next;\n"))
+         (list #"      const next = await formActions." (val s sec #"Action") #"(context(), { ...params, ...eachRows(), ..." stringified #" });\n"
+               #"      settle(next, (x) => (" (form-values s sec) #" = x));\n"))
         (o (list #"      outcome_" n #" = null;\n"
                  #"      outcome_" n #" = await formOutcomes." o #"(context(), { ...params, ..." stringified #" });\n")))
       (lists:map (lambda (f) (list #"      " (form-values s sec) #"." (val s f #"Name") #" = '';\n")) resets)
