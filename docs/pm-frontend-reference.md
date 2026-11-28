@@ -449,7 +449,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/setup/business-setup`,
+Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/setup/business-setup`,
 `/setup/business-structure` (the Business Structure popup,
 `BusinessStructurePopup.svelte`), each
 described in its own section.
@@ -1154,72 +1154,59 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "employee-second-location-schedule" (`shared-fixtures/tests/employee-second-location-schedule.csv`)
 - "hr-pay-hourly-and-salaried" (`shared-fixtures/tests/hr-pay-hourly-and-salaried.csv`)
 
-## `frontend/src/routes/items/+page.svelte` — the Items catalog tree
+## `/items` — the Items catalog tree
 
-**The tree shows one item hierarchy** (`itemHierarchy`), chosen with
-the `hierarchy-choice` buttons among the business's item hierarchies (the
-first created by default); "+ New Hierarchy" names a new one
-(`addHierarchy`, `createHierarchy(business, name, 'Items')`).
-No hierarchy name is in the code. A value of the hierarchy is an
-optional tag (`setHierarchyParent`, `getHierarchyAssignments`), never
-a position in the Items tree. Every item is created directly under the
-business's `Items` root (`createEntity`, then `setItem`); a value is
-an entity in the business's Hierarchy registry
-(`createHierarchyValue`/`ensureHierarchyValue`). Every hierarchy control
-is optional: a business with one item and no hierarchy works the same
-way, Insert then adding an unassigned item (*Core Domain Reference*,
-"Hierarchies and multi-dimensional reporting").
+Generated from the forms template, its catalog a `Group Tree` section
+(`groupTrees.itemCatalog`).
 
-- **`categoryValues`**: the chosen hierarchy's values
-  (`getHierarchy(business)`), so an empty value still shows.
-- **`categoryAssignments`**: every `Hierarchy: <hierarchy>` link in one
-  call (`getHierarchyAssignments(itemHierarchy)`, entity name → value),
-  for items and for values tagged under another value.
-- **`categoryTree`**: built from those two. A value with no parent value
-  is top level; values nest to any depth. Items hang under their value
-  by name.
-- **`uncategorizedItems`**: items with no value of the hierarchy
-  ("Unassigned").
+**The tree shows one item hierarchy** (the `hierarchy` parameter),
+chosen with the `hierarchy-choice` buttons among the business's item
+hierarchies (`sources.itemHierarchies`, the first created by default);
+"+ New Hierarchy" names a new one (`formActions.addItemHierarchy`,
+`createHierarchy(business, name, 'Items')`). No hierarchy name is in
+the code. A value of the hierarchy is an optional tag
+(`setHierarchyTag`, `getHierarchyAssignments`), never a position in the
+Items tree. Every item is created directly under the business's
+`Items` root (`createEntity`, then `setItem`); a value is an entity in
+the business's Hierarchy registry (`createHierarchyValue`). Every
+hierarchy control is optional: a business with one item and no
+hierarchy works the same way, Insert then adding an unassigned item
+(*Core Domain Reference*, "Hierarchies and multi-dimensional
+reporting").
 
-**Selection** is a value or an item. With a value selected, Insert
-adds an item in it; Delete removes the selection (a value with
-`deleteHierarchyValue`, which removes no item). "+ Subgroup" adds a
-value under the selected one. The item detail shows the item's value
-as "<hierarchy>: <value>".
+The tree is built from the chosen hierarchy's values (`getHierarchy`,
+so an empty value still shows) and every `Hierarchy: <hierarchy>` link
+in one call (`getHierarchyAssignments`, entity name → value), for
+items and for values tagged under another value: a value with no
+parent value is top level, values nest to any depth, items hang under
+their value. Items with no value of the hierarchy are "Unassigned".
+Each item notes how many sources it has.
 
-**`entities` vs. `globalEntities`**: `entities` is the business's
-subtree (`getEntityTree(session.current?.businessName)`), used for the
-category and item tree, `itemsRoot`, and every create, rename and
-move. Manufacturers and providers are global, not under any business,
-so they come from `globalEntities`, the whole tree (`getEntityTree()`),
-loaded in the same `Promise.all`.
+**Selection** is a value or an item (`picked`, `pickedKind`,
+`pickedGroup`). With a value selected, Insert adds an item in it
+(`formActions.addItem`: `createEntity`, then `setItem`, because
+`listItems` lists only entities with contact details, which `setItem`
+gives, then `setHierarchyTag`); with an unassigned item selected, or
+from "+ Item (unassigned)", an unassigned item; with nothing selected,
+a top-level value (`formActions.addItemGroup`), and "+ Subgroup" adds a
+value under the selected one. Delete removes the selection
+(`formActions.deletePicked`, after asking: a value with
+`deleteHierarchyValue`, which removes no item). `states.itemPicked`
+shows the item's value as "<hierarchy>: <value>".
 
-**`doReceiveIntoStorage`** receives stock into a storage combination
-(such as Secure), using the hierarchies from Setup → Hierarchies. The
-quantity is moved first (`receiveIntoStorageStock`); for a
-combination-tracked receipt the value entry is then built by
-`receiveIntoStorageLines` after `resolveReceiveAccounts`, and posted.
+The selected item's details (`sectionLoads.itemDetails`,
+`formActions.saveItemDetails`), its sources (`formRecords.itemSources`,
+`formActions.addItemSource`, `formActions.removeItemSource`;
+manufacturers and providers are global, not under any business) and
+its Bill of Materials (`formRecords.bomComponents`,
+`formActions.addBomComponent`, `formActions.removeBomComponent`).
 
-**`itemsRoot`** is the business's `Items` root in `entities`; every item
-is created directly under it (`createEntity({ name, parentId: root.id
-})`).
-
-**`addUncategorizedItem`** ("+ Item (unassigned)", or Insert with an
-unassigned item selected) creates an item with no value:
-`createEntity` and `setItem`, as `addItemUnderCategory` does, without
-its `setHierarchyTag`.
-
-**`addSubcategory`** ("+ Subgroup") calls `createHierarchyValue(business,
-itemHierarchy, name, parentCategoryName)`; `addTopLevelCategory` makes
-the same call without a parent.
-
-**`addItemUnderCategory`** calls `setItem` straight after
-`createEntity`, because `listItems` lists only entities with contact
-details, which `setItem` gives; then `setHierarchyTag` puts it in the
-value.
-
-**`handleInsert`/`handleDelete`** decide what the keys do for a
-value or an item, and `hintText` says it (as on Business Setup).
+**Receive Into Storage** (`formActions.receiveIntoStorage`) receives
+stock into a storage combination (such as Secure), using the
+hierarchies from Setup → Hierarchies. The quantity is moved first
+(`receiveIntoStorageStock`); for a combination-tracked receipt the
+value entry is then built by `receiveIntoStorageLines` after
+`resolveReceiveAccounts`, and posted.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "items-categories-insert-delete" (`shared-fixtures/tests/items-categories-insert-delete.csv`)

@@ -1569,66 +1569,40 @@ Root
      a1 :Field Control=date Label=Date Name=paymentDate
      a2 :Field Label=Amount Name=amount Placeholder=0.00
      a3 :Field Default="Cash and Bank" Label="Paid into" Name=paymentAccount
-   "/items" :Screen "Calls addOrUpdateItemSource">/Root/Application/Calls/addOrUpdateItemSource "Calls createEntity">/Root/Application/Calls/createEntity "Calls createHierarchyValue">/Root/Application/Calls/createHierarchyValue "Calls deleteBomComponent">/Root/Application/Calls/deleteBomComponent "Calls deleteHierarchyValue">/Root/Application/Calls/deleteHierarchyValue "Calls deleteItemSource">/Root/Application/Calls/deleteItemSource "Calls getBomComponents">/Root/Application/Calls/getBomComponents "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getHierarchyAssignments">/Root/Application/Calls/getHierarchyAssignments "Calls getItem">/Root/Application/Calls/getItem "Calls listItemSources">/Root/Application/Calls/listItemSources "Calls listItems">/Root/Application/Calls/listItems "Calls listLocations">/Root/Application/Calls/listLocations "Calls postJournalEntry">/Root/Application/Calls/postJournalEntry "Calls receiveIntoStorageStock">/Root/Application/Calls/receiveIntoStorageStock "Calls resolveReceiveAccounts">/Root/Application/Calls/resolveReceiveAccounts "Calls revokeEntity">/Root/Application/Calls/revokeEntity "Calls setBomComponent">/Root/Application/Calls/setBomComponent "Calls setHierarchyTag">/Root/Application/Calls/setHierarchyTag "Calls setItem">/Root/Application/Calls/setItem "Calls stageLine">/Root/Application/Calls/stageLine Source="frontend/src/routes/items/+page.svelte" Title="Inventory Catalog"
-    - :Action Handler="() => selectCategory(node.name)"
-    - :Action Handler="() => selectItem(it.name, node.name)"
-    - :Field Bind=newItemNameField Control=input Placeholder="{translations.current['New item name'] ?? 'New item name'}"
-    - :Field Bind=newSubcategoryName Control=input Placeholder="{translations.current['Subcategory name'] ?? 'Subcategory name'}"
-    - :Action Handler="() => startAddingSubcategory(node.name)" Label=+
-    - :Heading Text="Inventory Catalog"
-    - :Use Component>/Root/Application/Components/TreeEditor "Prop hintText"="{hintText}" "Prop legend"="{translations.current['Categories and items'] ?? 'Categories and items'}" "Prop onDelete"="{handleDelete}" "Prop onInsert"="{handleInsert}"
-    - :Action Handler="() => selectItem(it.name, itemsRoot()?.name ?? 'Items')"
-    - :Field Bind=newItemNameField Control=input Label="Inventory Catalog" Placeholder="{translations.current['New item name'] ?? 'New item name'}"
-    - :Field Bind=newCategoryNameRoot Control=input Label="Inventory Catalog" Placeholder="{translations.current['Category name'] ?? 'Category name'}"
-    - :Action Handler="() => { addingItemUnder = NO_CATEGORY; newItemNameField = ''; itemAddError = ''; }" Label=+
-    - :Heading Text=Description
-    - :Field Bind=item.description Control=input Label=Description Placeholder=optional
-    - :Heading Text="Unit of measure"
-    - :Field Bind=item.unit_of_measure Control=input Label="Unit of measure" Placeholder="e.g. each"
-    - :Heading Text=UPC
-    - :Field Bind=item.upc Control=input Label=UPC Placeholder=optional
-    - :Action Handler=saveItem Label=Saving
-    - :Heading Text=Sources
-    - :Action Handler="() => removeSource(s.id)" Label="\u2715"
-    - :Heading Text="Add a source"
-    - :Heading Text=Manufacturer
-    - :Field Bind=sourceManufacturer Control=select Label=Manufacturer
-    - :Heading Text=Provider
-    - :Field Bind=sourceProvider Control=select Label=Provider
-    - :Heading Text="Provider SKU"
-    - :Field Bind=sourceSku Control=input Label="Provider SKU" Placeholder=optional
-    - :Heading Text="Provider UPC"
-    - :Field Bind=sourceUpc Control=input Label="Provider UPC" Placeholder=optional
-    - :Heading Text=Price
-    - :Field Bind=sourcePrice Control=input Label=Price Placeholder=0.00
-    - :Heading Text=Currency
-    - :Field Bind=sourceCurrency Control=input Label=Currency Placeholder="{translations.current['home'] ?? 'home'}"
-    - :Heading Text="Package quantity"
-    - :Field Bind=sourcePackageQty Control=input Label="Package quantity" Placeholder="e.g. 100"
-    - :Field Bind=sourcePreferred Control=input Label="Preferred source" Type=checkbox
-    - :Heading Text="Why (not required to be about price)"
-    - :Field Bind=sourceNotes Control=input Label="Why (not required to be about price)" Placeholder="e.g. keeps more in local stock"
-    - :Action Handler=addSource
-    - :Heading Text="Receive Into Storage"
-    - :Heading Text=Location
-    - :Field Bind=receiveLocation Control=select Label=Location
-    - :Heading Text=Quantity
-    - :Field Bind=receiveQuantity Control=input Label=Quantity Placeholder="e.g. 24"
-    - :Heading Text="Storage hierarchy (optional)"
-    - :Field Bind=receiveHierarchy Control=select Label="Storage hierarchy (optional)"
-    - :Heading Text=Value
-    - :Field Bind=receiveStorageValue Control=select Label=Value
-    - :Action Handler=doReceiveIntoStorage Label=Receive
-    - :Heading Text="Bill of Materials"
-    - :Action Handler="() => removeBomComponent(c.component)" Label="\u2715"
-    - :Heading Text="Add a component"
-    - :Heading Text=Component
-    - :Field Bind=bomComponentItem Control=select Label=Component
-    - :Heading Text=Quantity
-    - :Field Bind=bomQuantity Control=input Label=Quantity Placeholder="e.g. 30"
-    - :Heading Text=Unit
-    - :Field Bind=bomUnit Control=select Label=Unit
-    - :Action Handler=addBomComponent Label="Add component"
+   "/items" :Screen Intro="A item's canonical details are separate from who supplies it. The same item is routinely available from more than one manufacturer, through more than one provider, at different prices and package sizes \u2014 and which one you prefer isn't always about price. Mark one preferred and say why: local stock, package size, reliability, whatever the real reason is." State=itemPicked "State Class"=category-line Template=forms Title="Inventory Catalog"
+    - :Field Control=hidden Name=picked
+    - :Field Control=hidden Name=pickedKind
+    - :Field Control=hidden Name=pickedGroup
+    - :Field "Button Class"="btn secondary small hierarchy-choice" Choices=itemHierarchies Class=hierarchy-bar Control=toggle Default=first Label=Hierarchy Name=hierarchy
+    - :Section Action=addItemHierarchy Name=newHierarchy "Submit Label"="+ New Hierarchy"
+     a0 :Field Label="New Hierarchy" Name=hierarchyName Placeholder="Name of the hierarchy, e.g. Category" Reset=yes
+    - :Section "Delete Action"=deletePicked "Group Action"=addItemGroup "Group Param"=hierarchy "Group Placeholder"="New value" "Group Tree"=itemCatalog Hint="Select a group, then press Insert to add an item within it \u2014 or press Insert here to add a new top-level group. Delete removes what is selected." "Loose Label"="Item (unassigned)" "Loose Title"=Unassigned "Member Action"=addItem "Member Placeholder"="New item name" Name=catalog Sets=picked "Sub Label"=Subgroup Title=Items
+    - :Section Name=groupHint Text="A group is only for organising and reporting \u2014 press Insert to add an item within it, \"+ Subgroup\" to nest a further group, or Delete to remove it." "When State"=group
+    - :Section Action=saveItemDetails "Heading Param"=picked Load=itemDetails Name=item "When State"=item
+     a0 :Field Label=Description Name=description Placeholder=optional
+     a1 :Field Label="Unit of measure" Name=unit Placeholder="e.g. each"
+     a2 :Field Label=UPC Name=upc Placeholder=optional
+    - :Section Action=removeItemSource Columns="provider=Provider manufacturer=Manufacturer price=Price pack=Pack sku=SKU preferred= notes=Why" Each=itemSources "Empty Text"="No sources yet." Name=sources "Submit Label"="\u2715" Title=Sources "When State"=item
+    - :Section Action=addItemSource Name=addSource "Submit Label"="Add source" Title="Add a source" "When State"=item
+     a0 :Field Choices=manufacturers Control=select Empty="(not tracked)" Label=Manufacturer Name=manufacturer
+     a1 :Field Choices=providers Control=select Empty="Select provider\u2026" Label=Provider Name=provider
+     a2 :Field Label="Provider SKU" Name=sku Placeholder=optional
+     a3 :Field Label="Provider UPC" Name=sourceUpc Placeholder=optional
+     a4 :Field Label=Price Name=price Placeholder=0.00
+     a5 :Field Hint="Leave blank for the home currency \u2014 a different code (e.g. USD) is a separate, independently-priced source for the same provider." Label=Currency Name=currency Placeholder=home
+     a6 :Field Label="Package quantity" Name=packageQuantity Placeholder="e.g. 100"
+     a7 :Field Control=checkbox Hint="Preferred source" Label="Preferred source" Name=preferred
+     a8 :Field Label="Why (not required to be about price)" Name=notes Placeholder="e.g. keeps more in local stock"
+    - :Section Action=receiveIntoStorage Intro="Optionally into a real, named storage combination \u2014 set these up under Setup \u2192 Hierarchies first." Name=receive "Submit Label"=Receive Title="Receive Into Storage" "When State"=item
+     a0 :Field Choices=locations Control=select Empty="Select location\u2026" Label=Location Name=receiveLocation
+     a1 :Field Label=Quantity Name=receiveQuantity Placeholder="e.g. 24"
+     a2 :Field Choices=hierarchies Control=select Empty="None \u2014 plain receipt" Label="Storage hierarchy (optional)" Name=storageHierarchy
+     a3 :Field Choices=hierarchyValues "Choices From"=storageHierarchy Control=select Empty="Select\u2026" Label=Value Name=storageValue
+    - :Section Action=removeBomComponent Columns="component=Component quantity=Quantity" Each=bomComponents "Empty Text"="No components yet." Intro="For assemblies built from other items \u2014 a cocktail, a glass of wine, a nip with mixer." Name=bom "Submit Label"="\u2715" Title="Bill of Materials" "When State"=item
+    - :Section Action=addBomComponent Card=bom-card Name=addComponent "Submit Label"="Add component" Title="Add a component" "When State"=item
+     a0 :Field Choices=items Control=select Empty="Select item\u2026" Label=Component Name=component
+     a1 :Field Label=Quantity Name=componentQuantity Placeholder="e.g. 30"
+     a2 :Field Control=select Default=ml Label=Unit Name=componentUnit Options="ml=ml g=g unit=unit nip=nip glass=glass ea=ea"
    "/jobs" :Screen Description="A Job differs from a Project in the original SQL-Ledger by tracking materials consumed (Stores Cards) alongside labor (Time Cards) \u2014 relevant for light manufacturing or service work, not yet built." Template=not-implemented Title=Jobs
    "/journal" :Screen "Empty Href"="/post" "Empty Link"="Post The First One" "Empty Text"="No Entries Yet" Paged=server Report=journalEntries Template=report Title="Journal Entries"
     - :Entry Label=Date Name=date
@@ -2216,6 +2190,17 @@ Root
    - :Rule Selector=".form-card, .expiring-card" box-sizing=border-box margin="0 auto 1.2rem" max-width=720px padding="1.2rem 1.3rem" width="100%"
    - :Rule Selector=.grid-card margin-bottom=1.2rem padding="1rem 1.2rem"
    - :Rule Selector=.side-layout align-items=start display=grid gap=1rem grid-template-columns="minmax(0, 3fr) minmax(300px, 2fr)"
+   - :Rule Selector=.tree-item align-items=center background=none border=none border-radius=4px cursor=pointer display=flex font-size="var(--font-size-base)" justify-content=space-between padding="0.2rem 0.4rem" text-align=left width="100%"
+   - :Rule Selector=.tree-item.category display=block font-size="var(--font-size-medium)" font-weight=600 margin="0 0 0.2rem" padding="0.15rem 0.3rem"
+   - :Rule Selector=.tree-item.active background="#f2e6c9"
+   - :Rule Selector=.tree-children margin-left=0.8rem
+   - :Rule Selector=.tree-heading font-size="var(--font-size-medium)" font-weight=600 margin="0 0 0.3rem"
+   - :Rule Selector=.tree-section margin-bottom=0.9rem
+   - :Rule Selector=.inline-add align-items=center display=flex gap=0.3rem margin="0.3rem 0 0.3rem 0.8rem"
+   - :Rule Selector=".tree-item .count" color="var(--ink-soft)" font-size="var(--font-size-small)"
+   - :Rule Selector=.hierarchy-bar align-items=center display=flex flex-wrap=wrap gap=0.5rem margin-bottom=0.8rem
+   - :Rule Selector=.hierarchy-choice.active background="var(--brass-dark, #7a5c2e)" color=white
+   - :Rule Selector=.tree-panel margin="0 0 1rem"
    - :Rule Selector=".side-layout > .grid-card, .side-layout > .card" margin=0 max-height=80vh overflow=auto
    - :Rule Selector=".side-layout .side .form-card" margin-top=0
    - :Rule Selector=".side-layout .grid td" max-width=24rem overflow=hidden text-overflow=ellipsis white-space=nowrap

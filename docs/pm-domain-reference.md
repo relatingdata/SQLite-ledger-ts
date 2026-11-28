@@ -1113,7 +1113,7 @@ dispatch entry (`call-dispatch/entities.ts`) and `getEntityTree(business?)`
 in `frontend/src/lib/api.ts` pass it through. The Items catalog and the
 Business Structure popup use the scoped form; manufacturers and
 providers are global, so the Items page fetches them separately,
-unscoped (*Frontend Reference*, "`entities` vs. `globalEntities`").
+unscoped (*Frontend Reference*, "`/items` — the Items catalog tree").
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "getEntityTree(businessName): scoped to one business's own subtree - a real regression guard for the business-lookup condition (a business entity sits under "Businesses", never at parent_id NULL)" (`backend/test/db.test.ts`)

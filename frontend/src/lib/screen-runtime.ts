@@ -26,6 +26,17 @@ import {
   transferItems,
   getItemLocation,
   listItemSources,
+  setHierarchyTag,
+  getHierarchyAssignments,
+  setItem,
+  getItem,
+  addOrUpdateItemSource,
+  deleteItemSource,
+  getBomComponents,
+  setBomComponent,
+  deleteBomComponent,
+  receiveIntoStorageStock,
+  resolveReceiveAccounts,
   stagePurchaseOrder,
   postPurchaseOrder,
   stageSalesOrder,
@@ -197,6 +208,20 @@ import { parseMinorUnits, parseQuantity } from '$lib/money';
 import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
 import { openContainerLines, freshReference } from '$lib/canned-journal';
+import { receiveIntoStorageLines } from '$lib/canned-journal';
+
+/** A group tree's member (an item in a group) or a group (a value of a
+ * hierarchy), with the members and groups within it. */
+export interface GroupMember { name: string; label: string; note?: string }
+export interface GroupNode { name: string; label: string; members: GroupMember[]; children: GroupNode[] }
+/** A group tree: its groups, and the members in none (loose). */
+export interface GroupTree { groups: GroupNode[]; loose: GroupMember[] }
+/** The business's own Items root's id. */
+const itemsRootId = async (business: string) => {
+  const tree = await getEntityTree(business);
+  const biz = tree.find((e) => e.name === business);
+  return tree.find((e) => e.name === 'Items' && e.parent_id === biz?.id)?.id;
+};
 
 /** A location's refrigerated section: a location of its own. */
 const COLD_SUFFIX = ' \u2014 Refrigerated';
@@ -1652,6 +1677,105 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Adds an item (name) in a value (group) of an item hierarchy
+   * (hierarchy), or in none, and picks it. */
+  addItem: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    const parentId = await itemsRootId(c.business);
+    await createEntity({ name, parentId });
+    await setItem(name, { description: null, unit_of_measure: null, upc: null });
+    if (v.group) await setHierarchyTag(name, v.hierarchy, v.group);
+    return { picked: name, pickedKind: 'member', pickedGroup: v.group ?? '' };
+  },
+  /** Adds a value (name) to an item hierarchy (hierarchy), within another
+   * (parent) or at the top. */
+  addItemGroup: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createHierarchyValue(c.business, v.hierarchy, name, v.parent || undefined);
+  },
+  /** Deletes the item or value picked (picked, pickedKind), after asking;
+   * a value only once nothing is in it. */
+  deletePicked: async (c, v) => {
+    if (!v.picked || !confirm(`${t(v.pickedKind === 'group' ? 'Delete this group? This cannot be undone.' : 'Delete this item? This cannot be undone.')}\n\n${t(v.picked)}`)) return;
+    if (v.pickedKind === 'group') await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
+    else {
+      const target = (await getEntityTree(c.business)).find((e) => e.name === v.picked);
+      if (!target) throw new Error(`${t('No real entity named')} \u201c${v.picked}\u201d.`);
+      await revokeEntity(target.id);
+    }
+    return { picked: '', pickedKind: '', pickedGroup: '' };
+  },
+  /** Adds an item hierarchy (hierarchyName) and shows it. */
+  addItemHierarchy: async (c, v) => {
+    const name = v.hierarchyName?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createHierarchy(c.business, name, 'Items');
+    return { hierarchy: name, picked: '', pickedKind: '', pickedGroup: '' };
+  },
+  /** Saves the item picked (picked): its description, unit and UPC. */
+  saveItemDetails: async (_c, v) => {
+    await setItem(v.picked, { description: v.description || null, unit_of_measure: v.unit || null, upc: v.upc || null });
+    return { message: `${t(v.picked)} \u2014 ${t('Saved.')}` };
+  },
+  /** Adds a source of the item picked (picked): its provider, manufacturer,
+   * SKU, UPC, price and currency, package quantity, and whether (and why)
+   * it is preferred. */
+  addItemSource: async (_c, v) => {
+    if (!v.picked || !v.provider) throw new Error(t('A provider is required.'));
+    await addOrUpdateItemSource(asItemName(v.picked), {
+      manufacturerName: v.manufacturer || null,
+      vendorName: asProviderName(v.provider),
+      vendorSku: v.sku || null,
+      vendorUpc: v.sourceUpc || null,
+      priceMinor: v.price ? Math.round(Math.abs(Number(v.price)) * 100) : null,
+      currency: v.currency?.trim().toUpperCase() || null,
+      packageQuantity: v.packageQuantity ? Math.round(Math.abs(Number(v.packageQuantity))) : null,
+      isPreferred: v.preferred === 'yes',
+      preferenceNotes: v.notes || null,
+    });
+    return { manufacturer: '', provider: '', sku: '', sourceUpc: '', price: '', currency: '', packageQuantity: '', preferred: '', notes: '' };
+  },
+  /** Removes an item source (key: its id). */
+  removeItemSource: async (_c, v) => {
+    await deleteItemSource(Number(v.key));
+  },
+  /** Receives a quantity of the item picked (picked) at a location
+   * (receiveLocation), into a storage value (storageValue) of a hierarchy
+   * (storageHierarchy) when one is given: the stock first, then its value
+   * (receiveIntoStorageLines). */
+  receiveIntoStorage: async (c, v) => {
+    if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
+    const business = asBusinessName(c.business);
+    const ledger = asLedgerName(c.ledger);
+    const quantity = Number(v.receiveQuantity);
+    const stored = v.storageHierarchy && v.storageValue;
+    const combinationValues = stored ? [v.storageValue] : undefined;
+    const combinationShape: [string, string][] | undefined = stored ? [[v.storageHierarchy, v.storageHierarchy]] : undefined;
+    const reference = freshReference(`RECEIVE-${v.picked}`);
+    await receiveIntoStorageStock(asLocationName(v.receiveLocation), { business, ledger, reference, itemName: asItemName(v.picked), quantity, combinationValues, combinationShape });
+    const resolved = await resolveReceiveAccounts({ business, itemName: asItemName(v.picked), combinationValues, combinationShape });
+    const lines = receiveIntoStorageLines({ quantity, resolved });
+    if (lines.length > 0) {
+      const valueReference = `${reference}-VALUE`;
+      for (const line of lines) await stageLine({ reference: valueReference, business, ledger, account: asAccountName(line.account), amount_minor: line.amount_minor });
+      await postJournalEntry(valueReference, business, ledger);
+    }
+    return { message: t('Stock received.'), receiveQuantity: '' };
+  },
+  /** Adds a component (component, quantity, unit) to the Bill of
+   * Materials of the item picked (picked). */
+  addBomComponent: async (c, v) => {
+    if (!v.picked || !v.component || !v.componentQuantity) throw new Error(t('Pick a component and a quantity.'));
+    await setBomComponent(v.picked, c.business, v.component, parseFloat(v.componentQuantity), v.componentUnit || 'ml');
+    return { component: '', componentQuantity: '', componentUnit: v.componentUnit || 'ml' };
+  },
+  /** Removes a component (key) from the Bill of Materials of the item
+   * picked (picked). */
+  removeBomComponent: async (_c, v) => {
+    await deleteBomComponent(v.picked, v.key);
+  },
   /** Creates a location (name, city, locationType, timezone) and chooses it. */
   createLocationNamed: async (c, v) => {
     const name = v.name?.trim() ?? '';
@@ -2491,6 +2615,32 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The sources of the item picked (picked): provider, manufacturer,
+   * price and pack, SKU, whether preferred and why. */
+  itemSources: async (_c, _p, v) =>
+    !v?.picked || v.pickedKind !== 'member'
+      ? []
+      : (await listItemSources(asItemName(v.picked))).map((x) => ({
+          key: String(x.id),
+          title: x.vendor_name,
+          values: {},
+          options: {},
+          mark: x.is_preferred ? 'preferred' : '',
+          cells: {
+            provider: t(x.vendor_name),
+            manufacturer: x.manufacturer_name ? t(x.manufacturer_name) : '',
+            price: x.price_minor != null ? `${amount(x.price_minor)}${x.currency ? ` (${x.currency})` : ''}` : '',
+            pack: x.package_quantity != null ? String(x.package_quantity) : '',
+            sku: x.vendor_sku ?? '',
+            preferred: x.is_preferred ? t('Preferred source') : '',
+            notes: x.preference_notes ?? '',
+          },
+        })),
+  /** The Bill of Materials of the item picked (picked). */
+  bomComponents: async (_c, _p, v) =>
+    !v?.picked || v.pickedKind !== 'member'
+      ? []
+      : (await getBomComponents(v.picked)).components.map((x) => ({ key: x.component, title: x.component, values: {}, options: {}, cells: { component: t(x.component), quantity: `${x.quantity}${x.unit}` } })),
   /** The customer registrations awaiting verification: name, email,
    * phone and the card on file. */
   pendingCustomers: async () =>
@@ -2982,6 +3132,12 @@ const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) 
 
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The item picked (picked): its description, unit and UPC. */
+  itemDetails: async (_c, v) => {
+    if (v.pickedKind !== 'member' || !v.picked) return { description: '', unit: '', upc: '' };
+    const it = await getItem(asItemName(v.picked)).catch(() => null);
+    return { description: it?.description ?? '', unit: it?.unit_of_measure ?? '', upc: it?.upc ?? '' };
+  },
   /** The location chosen (location): its type, time zone, city and
    * capacities, and its refrigerated section's. */
   locationDetails: async (c, v) => {
@@ -3046,6 +3202,12 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** What is picked on the Items page (pickedKind): an item, with the
+   * value of the hierarchy shown (hierarchy) it is in, or a group. */
+  itemPicked: async (_c, v) =>
+    v.pickedKind === 'member'
+      ? { state: 'item', lines: v.hierarchy ? [{ label: t(v.hierarchy), value: v.pickedGroup ? t(v.pickedGroup) : t('Unassigned') }] : [] }
+      : { state: v.pickedKind === 'group' ? 'group' : '' },
   /** The location chosen (location): retail, or warehouse (any other type). */
   locationKind: async (c, v) => {
     if (!v.location) return { state: '' };
@@ -3272,5 +3434,29 @@ export const lineScans: Record<string, (c: Context, code: string, rows: Values[]
     if (existing) return rows.map((r) => (r === existing ? { ...r, quantity: String(Number(r.quantity || 0) + 1) } : r));
     const price = item.combinationValues ? '' : ((item.retail_price_minor ?? 0) / 100).toFixed(2);
     return [...rows, { item: name, quantity: '1', unitPrice: price, tax: '0.00' }];
+  },
+};
+
+/** The trees of a Group Tree section, given the parameters. */
+export const groupTrees: Record<string, (c: Context, v: Values) => Promise<GroupTree>> = {
+  /** The business's items in the values of one of its item hierarchies
+   * (hierarchy), nested as the values are; items in no value are loose.
+   * Each item notes how many sources it has. */
+  itemCatalog: async (c, v) => {
+    const items = (await listItems(c.business)).rows;
+    const values = v.hierarchy ? hierarchiesOf(await getHierarchy(c.business), 'Items').find((h) => h.hierarchy === v.hierarchy)?.values ?? [] : [];
+    const tags = v.hierarchy ? await getHierarchyAssignments(v.hierarchy) : {};
+    const member = (it: (typeof items)[number]): GroupMember => ({ name: it.name, label: t(it.name), note: it.source_count > 0 ? `${it.source_count} ${t(it.source_count === 1 ? 'source' : 'sources')}` : undefined });
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+    const build = (name: string): GroupNode => ({
+      name,
+      label: t(name),
+      members: items.filter((it) => tags[it.name] === name).sort(byName).map(member),
+      children: values.filter((x) => tags[x] === name).sort((a, b) => a.localeCompare(b)).map(build),
+    });
+    return {
+      groups: values.filter((x) => !(tags[x] && values.includes(tags[x]))).sort((a, b) => a.localeCompare(b)).map(build),
+      loose: items.filter((it) => !tags[it.name]).sort(byName).map(member),
+    };
   },
 };

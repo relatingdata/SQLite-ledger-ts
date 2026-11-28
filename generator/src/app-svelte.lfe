@@ -848,7 +848,7 @@
 (defun report-default (s f)
   (case (tuple (val s f #"Control") (val s f #"Default"))
     ((tuple #"date" #"today") #"todayIsoDate()")
-    ((tuple #"choose" #"first") #"''")
+    ((tuple _ #"first") #"''")
     ((tuple _ 'undefined) #"''")
     ((tuple _ d) (js d))))
 
@@ -883,7 +883,7 @@
         #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -906,6 +906,7 @@
       (lists:map (lambda (sec) (list #"  let table_" (val s sec #"Name") #": Table | null = $state(null);\n")) tabled)
       (lists:map (lambda (sec) (list #"  let lines_" (val s sec #"Name") #": Values[] = $state([]);\n")) lined)
       (lists:map (lambda (sec) (list #"  let tree_" (val s sec #"Name") #": TreeNode[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
+      (lists:map (lambda (sec) (group-tree-functions s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
       #"  async function refresh() {\n"
       (case (val s id #"State")
         ('undefined #"")
@@ -922,6 +923,9 @@
       (lists:map (lambda (sec) (pick-load s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"    try {\n      tree_" (val s sec #"Name") #" = await trees." (val s sec #"Tree") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
                  (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
+      (lists:map (lambda (sec) (list #"    try {\n      groups_" (val s sec #"Name") #" = await groupTrees." (val s sec #"Group Tree") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
+                 (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
+      #"    await loadFieldChoices();\n"
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
@@ -1002,7 +1006,6 @@
                                    (if (== (val s f #"Default") #"first") (list #"      if (!params." (val s f #"Name") #") params." (val s f #"Name") #" = paramChoices." (val s f #"Name") #"[0]?.value ?? '';\n") #"")
                                    #"    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
-      #"    await loadFieldChoices();\n"
       #"  });\n"
       #"</script>\n\n"
       #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"
@@ -1096,6 +1099,18 @@
 ;; A toggle parameter: a button per Option, the one it holds (or, empty,
 ;; the first) active.
 (defun param-toggle (s f)
+  (if (=/= (val s f #"Choices") 'undefined) (param-toggle-choices s f) (param-toggle-options s f)))
+
+;; A toggle parameter whose buttons are a source's choices (Choices), each
+;; of its Button Class.
+(defun param-toggle-choices (s f)
+  (let ((n (val s f #"Name")))
+    (list #"    <div class='" (val s f #"Class" #"type-toggle") #"'>"
+          (case (val s f #"Label") ('undefined #"") (l (list #"<span>" (t l) #":</span> ")))
+          #"{#each paramChoices." n #" ?? [] as c (c.value)}<button type='button' class=" (js (val s f #"Button Class" #"btn secondary")) #" class:active={params." n #" === c.value} onclick={() => (params." n #" = c.value)}>{t(c.label)}</button>{/each}"
+          #"</div>\n")))
+
+(defun param-toggle-options (s f)
   (let* ((n (val s f #"Name"))
          (opts (lists:map (lambda (o) (binary:split o #"=")) (binary:split (val s f #"Options") #" " '(global trim_all))))
          (first (car (car opts))))
@@ -1143,6 +1158,7 @@
                                    ((=/= (val s sec #"Lines") 'undefined) (lines-table s sec))
                                    ((=/= (val s sec #"Pick") 'undefined) (pick-block s sec))
                                    ((=/= (val s sec #"Tree") 'undefined) (tree-block s sec))
+                                   ((=/= (val s sec #"Group Tree") 'undefined) (group-tree-block s sec))
                                    ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
@@ -1175,6 +1191,84 @@
         #"      {#snippet nodeTemplate(node: LTreeNode<TreeNode>)}\n"
         #"        {#if node.data}<span class='node-label'>{node.data.name}</span>{#each node.data.tags as tag}<span class={tag.class}>{tag.text}</span>{/each}{/if}\n"
         #"      {/snippet}\n    </Tree>\n  </div>\n"))
+
+;; A Group Tree section: the runtime's groupTrees (given the parameters):
+;; groups (values of a hierarchy) nested as they are, the members in each,
+;; and the members in none under its Loose Title, in a toolbar. Clicking
+;; one picks it (its Sets parameter, with Kind and Group after its name:
+;; member or group, and a member's group). Insert adds a member in the
+;; group picked, a loose member beside a loose one picked, or else a top
+;; group while its Group Param has a value; "+ <Sub Label>" nests a group
+;; in the one picked, "+ <Loose Label>" adds a loose member: each typed in
+;; place (Member or Group Placeholder) and saved on Enter by its Member
+;; Action (name, group) or Group Action (name, parent); Escape drops it.
+;; Delete runs its Delete Action on the one picked.
+(defun group-tree-functions (s sec)
+  (let ((n (val s sec #"Name"))
+        (p (val s sec #"Sets"))
+        (gp (val s sec #"Group Param" #"''")))
+    (list
+      #"  let groups_" n #": GroupTree = $state({ groups: [], loose: [] });\n"
+      #"  let adding_" n #": { mode: string; under: string } | null = $state(null);\n"
+      #"  let addingText_" n #" = $state('');\n"
+      #"  function pick_" n #"(kind: string, name: string, group: string) {\n    params." p #" = name;\n    params." p #"Kind = kind;\n    params." p #"Group = group;\n    adding_" n #" = null;\n  }\n"
+      #"  function startAdding_" n #"(mode: string, under: string) {\n    adding_" n #" = { mode, under };\n    addingText_" n #" = '';\n  }\n"
+      #"  function groupKeys_" n #"(e: KeyboardEvent) {\n"
+      #"    const tag = (e.target as HTMLElement).tagName;\n    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;\n"
+      #"    if (e.key === 'Insert') {\n      e.preventDefault();\n"
+      #"      if (params." p #"Kind === 'group') startAdding_" n #"('member', params." p #");\n"
+      #"      else if (params." p #"Kind === 'member' && !params." p #"Group) startAdding_" n #"('loose', '');\n"
+      #"      else if (" (if (== gp #"''") #"false" (list #"params." gp)) #") startAdding_" n #"('group', '');\n"
+      #"      else startAdding_" n #"('loose', '');\n"
+      #"    } else if (e.key === 'Delete' && params." p #") {\n      e.preventDefault();\n"
+      #"      formActions." (val s sec #"Delete Action") #"(context(), { ...params }).then(async (next) => { settle(next, () => {}); await refresh(); }).catch((err) => (error = err instanceof Error ? err.message : t('Could not complete.')));\n"
+      #"    }\n  }\n"
+      #"  async function addKeys_" n #"(e: KeyboardEvent) {\n"
+      #"    if (e.key === 'Escape') {\n      e.preventDefault();\n      e.stopPropagation();\n      adding_" n #" = null;\n      return;\n    }\n"
+      #"    if (e.key !== 'Enter' || !adding_" n #") return;\n    e.preventDefault();\n    const a = adding_" n #";\n    error = '';\n    done = '';\n"
+      #"    try {\n"
+      #"      const next = a.mode === 'group'\n"
+      #"        ? await formActions." (val s sec #"Group Action") #"(context(), { ...params, name: addingText_" n #", parent: a.under })\n"
+      #"        : await formActions." (val s sec #"Member Action") #"(context(), { ...params, name: addingText_" n #", group: a.mode === 'member' ? a.under : '' });\n"
+      #"      adding_" n #" = null;\n      settle(next, () => {});\n      await refresh();\n"
+      #"    } catch (err) {\n      error = err instanceof Error ? err.message : t('Could not complete.');\n    }\n  }\n")))
+
+(defun group-tree-block (s sec)
+  (let* ((n (val s sec #"Name"))
+         (p (val s sec #"Sets"))
+         (g (list #"groups_" n))
+         (adding (list #"adding_" n))
+         (input (lambda (ph) (list #"<div class='inline-add'><input bind:value={addingText_" n #"} placeholder={t(" (js ph) #")} onkeydown={addKeys_" n #"} /></div>")))
+         (member (lambda (group) (list #"<button type='button' class='tree-item item' class:active={params." p #"Kind === 'member' && params." p #" === m.name} onclick={() => pick_" n #"('member', m.name, " group #")}><span>{m.label}</span>{#if m.note}<span class='count'>{m.note}</span>{/if}</button>")))
+         (mph (val s sec #"Member Placeholder" #"New name"))
+         (gph (val s sec #"Group Placeholder" #"New value")))
+    (list
+      #"  {#snippet groupRow_" n #"(node: GroupNode)}\n"
+      #"    <div class='tree-category'>\n"
+      #"      <button type='button' class='tree-item category' class:active={params." p #"Kind === 'group' && params." p #" === node.name} onclick={() => pick_" n #"('group', node.name, '')}>{node.label}</button>\n"
+      #"      <div class='tree-children'>\n"
+      #"        {#each node.children as child (child.name)}{@render groupRow_" n #"(child)}{/each}\n"
+      #"        {#each node.members as m (m.name)}" (funcall member #"node.name") #"{/each}\n"
+      #"        {#if " adding #"?.mode === 'member' && " adding #".under === node.name}" (funcall input mph) #"{/if}\n"
+      #"        {#if " adding #"?.mode === 'group' && " adding #".under === node.name}" (funcall input gph)
+      #"{:else if params." p #"Kind === 'group' && params." p #" === node.name}<button type='button' class='link-button' onclick={() => startAdding_" n #"('group', node.name)}>+ {t(" (js (val s sec #"Sub Label" #"Subgroup")) #")}</button>{/if}\n"
+      #"      </div>\n    </div>\n  {/snippet}\n"
+      #"  <fieldset class='card-legend tree-panel'>\n"
+      #"    <legend>{t(" (case (val s sec #"Group Param") ('undefined (js (val s sec #"Title" #""))) (gp (list #"params." gp #" || " (js (val s sec #"Title" #""))))) #")}</legend>\n"
+      #"    <div role='toolbar' tabindex='0' aria-keyshortcuts='Insert Delete' onkeydown={groupKeys_" n #"}>\n"
+      #"      {#if " g #".loose.length > 0 || " adding #"?.mode === 'loose'}\n"
+      #"        <div class='tree-section'>\n          <p class='tree-heading'>{t(" (js (val s sec #"Loose Title" #"Unassigned")) #")}</p>\n"
+      #"          {#each " g #".loose as m (m.name)}" (funcall member #"''") #"{/each}\n"
+      #"          {#if " adding #"?.mode === 'loose'}" (funcall input mph) #"{/if}\n"
+      #"        </div>\n      {/if}\n"
+      #"      {#if " g #".groups.length === 0 && " g #".loose.length === 0}<p class='empty'>{t('None yet.')}</p>{/if}\n"
+      #"      {#each " g #".groups as node (node.name)}{@render groupRow_" n #"(node)}{/each}\n"
+      #"      <div class='tree-section'>\n"
+      #"        {#if " adding #"?.mode === 'group' && !" adding #".under}" (funcall input gph) #"{/if}\n"
+      #"        {#if " adding #"?.mode !== 'loose'}<button type='button' class='link-button' onclick={() => startAdding_" n #"('loose', '')}>+ {t(" (js (val s sec #"Loose Label" #"Unassigned")) #")}</button>{/if}\n"
+      #"      </div>\n    </div>\n"
+      (case (val s sec #"Hint") ('undefined #"") (h (list #"    <p class='keyboard-hint'>" (t h) #"</p>\n")))
+      #"  </fieldset>\n")))
 
 ;; A Pick section: its source's choices as buttons (class entry), the one
 ;; its Sets parameter holds active; clicking one sets it.
@@ -1523,7 +1617,6 @@
                  #"    Object.assign(params, outcome_" n #".set ?? {});\n")))
       (lists:map (lambda (f) (list #"    " (form-values s sec) #"." (val s f #"Name") #" = '';\n")) resets)
       #"    await refresh();\n"
-      #"    await loadFieldChoices();\n"
       #"  }\n")))
 
 ;; --- the review template -----------------------------------------------------
@@ -1880,6 +1973,7 @@
         (v (stringify (list #"values." (val s g #"Name")))))
     (list
       #"  async function loadGrid_" n #"() {\n    gridData." n #" = await grids." (val s g #"Grid") #"(context(), " v #");\n  }\n"
+      #"  const actioned_" n #" = $derived((gridData." n #"?.rows ?? []).some((r) => r.actions.length > 0));\n"
       (case (val s g #"Toggle")
         ('undefined (list #"  async function toggle_" n #"(_row: GridRow, _check: string, _on: boolean) {}\n"))
         (tg (list #"  async function toggle_" n #"(row: GridRow, check: string, on: boolean) {\n    error = '';\n"
@@ -1912,13 +2006,13 @@
       #"      {#if " grid #"}\n"
       #"        <table class='grid'>\n"
       #"          <thead><tr>{#each " grid #".columns as c}<th>{c.label}</th>{/each}{#each " grid #".checks as c}<th>{c.label}</th>{/each}"
-      #"{#if " grid #".rows.some((r) => r.actions.length > 0)}<th></th>{/if}</tr></thead>\n"
+      #"{#if actioned_" n #"}<th></th>{/if}</tr></thead>\n"
       #"          <tbody>\n"
       #"            {#each " grid #".rows as row (row.key)}\n"
       #"              <tr tabindex='0' class:selected={selected." n #" === row.key} onclick={() => (selected." n #" = row.key)} onkeydown={(e) => e.key === 'Enter' && (selected." n #" = row.key)}>\n"
       #"                {#each " grid #".columns as c}<td>{row.cells[c.name] ?? ''}</td>{/each}\n"
       #"                {#each " grid #".checks as c}<td><input type='checkbox' checked={row.checked[c.name]} onchange={(e) => toggle_" n #"(row, c.name, e.currentTarget.checked)} onclick={(e) => e.stopPropagation()} /></td>{/each}\n"
-      #"                {#if " grid #".rows.some((r) => r.actions.length > 0)}\n                  <td>\n"
+      #"                {#if actioned_" n #"}\n                  <td>\n"
       #"                    {#each row.actions as a}\n"
       #"                      {#if a.input && asking[row.key] === a.name}\n"
       #"                        <input type={a.input} bind:value={answers[row.key]} placeholder={a.placeholder ?? ''} onclick={(e) => e.stopPropagation()} />\n"

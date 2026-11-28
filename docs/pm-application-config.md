@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-78 of the 81 routes are generated. Each screen names its template, or
+79 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -267,7 +267,23 @@ Insert key sets to `yes`, and its `Delete` an action the Delete key runs
 on the one picked. A section's `Into` names forms its action's returned
 values go into, instead of its own. A form field with `Choices From`
 another field of its form takes its choices from that field's value;
-the forms' choices load again after each save. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
+the forms' choices load again after each save. A toggle parameter with `Choices` has a
+button per choice, of its `Button Class`.
+
+A `Section` with `Group Tree` shows the runtime's `groupTrees` (given
+the parameters): groups (the values of a hierarchy) nested as they
+are, the members in each, and the members in no group under its
+`Loose Title`, in a toolbar under its `Group Param`'s value (or its
+`Title`). Clicking one sets its `Sets` parameter, and the parameters
+named after it with `Kind` (`member` or `group`) and `Group` (a
+member's group). Insert adds a member in the group picked, a loose
+member beside a loose one picked, or else a top group while the `Group
+Param` has a value; "+ <`Sub Label`>" nests a group in the one picked
+and "+ <`Loose Label`>" adds a loose member: each is typed in place
+(`Member Placeholder`, `Group Placeholder`) and saved on Enter by its
+`Member Action` (given `name` and `group`) or `Group Action` (`name`,
+`parent`); Escape drops it. Delete runs its `Delete Action` on the one
+picked. Its `Hint` is under it. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
 stays when they change; outcomes also receive the `Each` tables' rows.
 An `Each` table's field can be a `checkbox` (`yes` when ticked). A
 `Section` with `Confirm` asks that question before its
@@ -600,7 +616,6 @@ generated and hand-written.
 Hand-written web pages (`frontend/src/routes`, by route):
 
 <!-- hand-written-web -->
-- `/items`
 - `/setup/business-setup`
 - `/setup/business-structure`
 <!-- /hand-written-web -->
