@@ -606,7 +606,9 @@ differ, and that difference lives in one place per front end:
   `frontend/src/lib/screen-runtime.ts`, which the TUI build
   (`tui/sveltui-build`) compiles from `frontend/src/lib` together with
   the web's API client (`api.ts`), state (`state.svelte.ts`), `format.ts`,
-  `money.ts` and `matrix-api.ts`, and imports as `$lib/...` exactly as the
+  `money.ts`, `matrix-api.ts`, and the modules the runtime itself
+  imports (`journalGrid.ts`, `treeAdapter.ts`, `canned-journal.ts`;
+  one it imports that is not compiled stops the TUI at start), and imports as `$lib/...` exactly as the
   web does (`$app/environment` is shimmed with `browser = false`). The
   TUI's login sets the web's `auth`, so the shared API client has its
   token.
