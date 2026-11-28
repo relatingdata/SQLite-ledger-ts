@@ -2175,25 +2175,15 @@ Root
     - :Field Control=amount Label="Price per unit" Name=price Reset=yes
     - :Field Choices=locations Control=choose Empty="Not yet known" Grow=yes Label="Delivery location" Name=deliveryLocation
     - :Field Control=text Grow=yes Label=Description Name=description Placeholder=optional Reset=yes
-   "/stock/restock" :Screen "Calls confirmRestockPickedLine">/Root/Application/Calls/confirmRestockPickedLine "Calls dispatchRestockRun">/Root/Application/Calls/dispatchRestockRun "Calls getBelowReorderStock">/Root/Application/Calls/getBelowReorderStock "Calls getRestockPickingList">/Root/Application/Calls/getRestockPickingList "Calls listLocations">/Root/Application/Calls/listLocations Source="frontend/src/routes/stock/restock/+page.svelte" Title="Restock Retail Outlets"
-    - :Heading Text="Restock Retail Outlets"
-    - :Heading Text=Warehouse
-    - :Field Bind=warehouseName Control=select Label=Warehouse
-    - :Heading Text="Retail outlet"
-    - :Field Bind=outletName Control=select Label="Retail outlet"
-    - :Column Label=Item
-    - :Column Label=Quantity
-    - :Field Bind=line.item Control=input Placeholder="e.g. Golden Lager 330ml"
-    - :Field Bind=line.quantity Control=input Type=number
-    - :Action Handler="() => removeLine(i)" Label="\u2715"
-    - :Action Handler=addLine Label=+
-    - :Action Handler=generatePickingList Label="Generate picking list"
-    - :Heading Text="Picking List"
-    - :Column Label=Item
-    - :Column Label=Quantity
-    - :Column Label=Shelf
-    - :Action Handler="() => togglePicked(line)"
-    - :Action Handler=submitDispatch Label="Dispatch \u2014 move real stock now"
+   "/stock/restock" :Screen Intro="Move real stock from a warehouse to a retail outlet \u2014 the same real picking, shelf order, and tick-off confirmation as a customer order, but a real internal transfer, no invoice or revenue involved." State=restock Template=forms Title="Restock Retail Outlets"
+    - :Field Choices=warehouses Empty="Select warehouse\u2026" Label=Warehouse Name=warehouse Reacts=warehouseChosen
+    - :Field Choices=outletsNear "Choices From"=warehouse Empty="Select outlet\u2026" Label="Retail outlet" Name=outlet Reacts=outletChosen
+    - :Field Control=hidden Name=runReference
+    - :Section Action=generatePickingList "Add Label"="+ Add line" Lines=restockSuggestions "Lines From"="warehouse outlet" Name=restockLines "Submit Label"="Generate picking list" "When State"=lines
+     a0 :Field Label=Item Name=item Placeholder="e.g. Golden Lager 330ml"
+     a1 :Field Control=number Default=1 Label=Quantity Name=quantity
+    - :Section Action=tickPicked "Button Class"=tick Card=picking-card Columns="picked= item=Item quantity=Quantity shelf=Shelf" Each=restockPicking Intro="Real shelf order \u2014 walk the floor top to bottom. Tick each line once the real bottles are physically in hand." Name=picking "Submit Label"="\u2713" Title="Picking List" "When State"="picking picked"
+    - :Section Action=dispatchRestock "Button Class"="btn dispatch-btn" "Enabled State"=picked Name=dispatch "Submit Label"="Dispatch \u2014 move real stock now" "When State"="picking picked"
    "/stock/so" :Screen Action=salesOrder Intro="A customer's committed order \u2014 memo only, no real ledger effect until a Stock Dispatch fulfills it (all or item)." Title="Sales Order" "Variant Of">/Root/Application/Screens/"/stock/po"
     - :Field Name=reference Placeholder="e.g. SO-1001"
     - :Field Name=provider Remove=yes
@@ -2335,6 +2325,9 @@ Root
    - :Rule Selector=".each-table tr.variance td" background="#fdf6e8"
    - :Rule Selector=".each-table td, .each-table th" padding="0.3rem 0.5rem"
    - :Rule Selector=.count-input max-width=6rem text-align=right
+   - :Rule Selector=".each-table tr.picked td" color="var(--ink-soft)" text-decoration=line-through
+   - :Rule Selector=.qty-input max-width=5rem text-align=right
+   - :Rule Selector=".lines-table td, .lines-table th" padding="0.3rem 0.5rem"
    - :Rule Selector=.dim color="var(--ink-soft)"
    - :Rule Selector=.table-parameter display=inline-block margin-bottom=0.6rem max-width=12rem
    - :Rule Selector=".form-card, .expiring-card" box-sizing=border-box margin="0 auto 1.2rem" max-width=720px padding="1.2rem 1.3rem" width="100%"

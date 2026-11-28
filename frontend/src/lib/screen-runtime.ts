@@ -145,6 +145,10 @@ import {
   getProfitCenters,
   setSessionBusiness,
   registerCustomer,
+  getRestockPickingList,
+  confirmRestockPickedLine,
+  dispatchRestockRun,
+  type RestockLineInput,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -325,6 +329,17 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   ledgersOf: async (business) => (business ? (await getLedgers(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name })) : []),
   /** The profit centers of a business (given as the first argument). */
   profitCentersOf: async (business) => (business ? (await getProfitCenters(business)).map((p) => ({ value: p.name, label: p.name })) : []),
+  /** The business's warehouses. */
+  warehouses: async (business) =>
+    (await listLocations(asBusinessName(business))).filter((l) => l.location_type === 'Warehouse').map((l) => ({ value: l.name, label: l.name })),
+  /** The session business's retail outlets in the same city as a warehouse
+   * (given as the first argument); none until one is. */
+  outletsNear: async (warehouse) => {
+    if (!warehouse) return [];
+    const all = await listLocations(asBusinessName(session.current?.businessName ?? ''));
+    const city = all.find((l) => l.name === warehouse)?.city;
+    return all.filter((l) => l.location_type === 'Retail' && l.city === city).map((l) => ({ value: l.name, label: l.name }));
+  },
   /** The roles, by name. */
   roles: async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name })),
   /** Every business, by name. */
@@ -399,6 +414,10 @@ async function keepAxesApart(c: Context, v: Values, changed: 'outerAxis' | 'inne
 }
 
 export const reactions: Record<string, (c: Context, v: Values) => Promise<Patch>> = {
+  /** Another warehouse: the outlet and any run start again. */
+  warehouseChosen: async () => ({ values: { outlet: '', runReference: '' } }),
+  /** Another outlet: any run starts again. */
+  outletChosen: async () => ({ values: { runReference: '' } }),
   /** The display language chosen (language): the screen's words in it,
    * remembered in this browser, and its text direction. */
   displayLanguage: async (_c, v) => {
@@ -1493,6 +1512,22 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await clockOutOfProject(asEmployeeName(v.employee), asBusinessName(c.business), asLedgerName(c.ledger));
     return { message: `${v.employee} clocked out \u2014 the real hours worked have been posted as due for payment.` };
   },
+  /** The picking list for the lines (restockLines) from the warehouse
+   * chosen: a new run (runReference). */
+  generatePickingList: async (_c, v) => {
+    if (!v.warehouse || !v.outlet || restockLines(v).length === 0) return;
+    return { runReference: `RESTOCK-${Date.now()}` };
+  },
+  /** Ticks off a line (key) of the run (runReference) as picked. */
+  tickPicked: async (c, v) => {
+    await confirmRestockPickedLine(v.runReference, v.key, asBusinessName(c.business), asLedgerName(c.ledger));
+  },
+  /** Dispatches the run: its stock moves from the warehouse to the outlet;
+   * the run is done. */
+  dispatchRestock: async (c, v) => {
+    await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
+    return { runReference: '', message: `Restocking run ${v.runReference} dispatched \u2014 real stock has moved from ${v.warehouse} to ${v.outlet}.` };
+  },
   /** Logs in (username, password) and goes on to choosing a business. */
   logIn: async (_c, v) => {
     if (!v.username || !v.password) throw new Error(translations.current['Username And Password Required'] ?? 'Username and password are both required.');
@@ -1871,6 +1906,25 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The restocking run's (runReference) picking list in shelf order, a
+   * line read-only once ticked off as picked. */
+  restockPicking: async (_c, _p, v) => {
+    if (!v?.runReference) return [];
+    return (await getRestockPickingList(v.runReference, v.warehouse, restockLines(v))).map((l) => ({
+      key: l.item,
+      title: l.item,
+      cells: {
+        item: l.item,
+        quantity: String(l.quantity),
+        shelf: l.rack || l.level !== null || l.shelfSide ? `${l.rack ?? ''}${l.level !== null ? `-${l.level}` : ''} ${l.shelfSide ?? ''}` : '\u2014',
+        picked: l.picked ? '\u2713' : '',
+      },
+      values: {},
+      options: {},
+      readonly: l.picked,
+      mark: l.picked ? 'picked' : '',
+    }));
+  },
   /** The stock take's (takeId) lines in walking order: shelf side, rack,
    * level, item and the quantity expected, with the count (count) to
    * enter while it is a draft; a line counted differently is a variance. */
@@ -2161,6 +2215,22 @@ export const outlines: Record<string, (c: Context) => Promise<OutlinePart[]>> = 
 const DISPLAY_LANGUAGE_KEY = 'display-language';
 const storedLanguage = () => (typeof localStorage !== 'undefined' ? localStorage.getItem(DISPLAY_LANGUAGE_KEY) : null);
 
+/** A Lines section's first rows, from the screen's parameters. */
+export const lineLoads: Record<string, (c: Context, v: Values) => Promise<Values[]>> = {
+  /** What the outlet chosen (outlet) has below its reorder level, each
+   * topped up to its max level (or twice its reorder level). */
+  restockSuggestions: async (_c, v) =>
+    !v.outlet
+      ? []
+      : (await getBelowReorderStock())
+          .filter((r) => r.location === v.outlet)
+          .map((r) => ({ item: r.item, quantity: String(Math.max(1, (r.max_level ?? r.reorder_level * 2) - r.quantity_on_hand)) })),
+};
+
+// A restocking run's lines (the rows of its restockLines section).
+const restockLines = (v: Values): RestockLineInput[] =>
+  (JSON.parse(v.restockLines || '[]') as Values[]).filter((l) => l.item && Number(l.quantity) > 0).map((l) => ({ item: l.item, quantity: Number(l.quantity) }));
+
 /** A forms screen's parameters' first values. */
 export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
   /** The language this browser chose last, else the system default, else
@@ -2190,6 +2260,27 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** A restocking run: lines to choose once an outlet is (lines, with what
+   * it has below its reorder level), then its picking list (picking) until
+   * every line is ticked off (picked). */
+  restock: async (_c, v) => {
+    if (!v.outlet) return { state: '' };
+    if (!v.runReference) {
+      const below = (await getBelowReorderStock()).filter((r) => r.location === v.outlet).length;
+      return {
+        state: 'lines',
+        note:
+          below > 0
+            ? `${below} real product${below > 1 ? 's are' : ' is'} genuinely below its own reorder level at ${v.outlet} \u2014 pre-filled below, topped up to its own real max level. Adjust or remove any line, or add more.`
+            : `Nothing at ${v.outlet} is currently below its own reorder level \u2014 add lines manually if you still want to restock ahead of demand.`,
+      };
+    }
+    const picking = await getRestockPickingList(v.runReference, v.warehouse, restockLines(v));
+    const left = picking.filter((l) => !l.picked).length;
+    return left === 0
+      ? { state: 'picked' }
+      : { state: 'picking', note: `${left} line${left > 1 ? 's' : ''} still need${left === 1 ? 's' : ''} to be ticked off before this run can dispatch.` };
+  },
   /** Whether there is a business to choose (choose) or none yet (none). */
   businessesExist: async () => ({ state: (await getBusinesses()).length > 0 ? 'choose' : 'none' }),
   /** The stock take open (takeId): none, or draft or completed, with its

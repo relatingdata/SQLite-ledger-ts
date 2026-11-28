@@ -532,13 +532,17 @@ is a tree, Consolidated → group → location, and any level can be
 chosen. The caller passes the hierarchy name. A group whose parent is
 not itself a group is at the top level.
 
-## `frontend/src/routes/stock/restock/+page.svelte` — the restock suggestions screen
+## `/stock/restock` — the restock suggestions screen
 
-**Suggestions** list every product below its reorder level at the
-selected outlet, with the quantity that tops it up to its maximum. The
-per-outlet total is computed inside the function rather than read from
-`suggestions`, which has not yet been recomputed for the new outlet
-when the function runs.
+Generated from the forms template. **Suggestions**
+(`lineLoads.restockSuggestions`) list every product below its reorder
+level at the selected outlet, with the quantity that tops it up to its
+maximum; they are loaded again only when the warehouse or outlet
+changes, so edits to the lines survive generating the picking list.
+The picking list (`formRecords.restockPicking`) is read back from the
+backend, which remembers each line ticked off (`tickPicked`); the run
+dispatches (`dispatchRestock`) only once every line is (`states.restock`:
+picked).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "restock-retail-outlet" (`shared-fixtures/tests/restock-retail-outlet.csv`)

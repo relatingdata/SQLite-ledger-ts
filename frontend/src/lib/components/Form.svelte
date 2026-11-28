@@ -30,6 +30,8 @@
     savingLabel = 'Saving…',
     showSubmitButton = true,
     onCancel,
+    submitClass = 'btn',
+    disabled = false,
   }: {
     fields: FormField[];
     values?: Record<string, string | number | string[]>;
@@ -41,6 +43,10 @@
     // See docs/pm-frontend-reference.md, "Insert/Enter/Escape/Delete".
     showSubmitButton?: boolean;
     onCancel?: () => void;
+    /** The submit button's class. */
+    submitClass?: string;
+    /** The submit button can't be pressed. */
+    disabled?: boolean;
   } = $props();
 
   let saving = $state(false);
@@ -137,7 +143,7 @@
     </fieldset>
   {/each}
   {#if showSubmitButton}
-    <button class="btn" onclick={submit} disabled={saving}>
+    <button class={submitClass} onclick={submit} disabled={saving || disabled}>
       {saving ? (translations.current[savingLabel] ?? savingLabel) : (translations.current[submitLabel] ?? submitLabel)}
     </button>
   {/if}
