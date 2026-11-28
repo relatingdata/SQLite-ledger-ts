@@ -57,6 +57,12 @@ import {
   hierarchiesOf,
   getCashFlowForecast,
   getBusinessConfigurationReport,
+  createBusiness,
+  getBusinessTypes,
+  saveBusinessTypeAnswers,
+  nominateBankAccount,
+  buildBankCurrencyStructure,
+  getCoaPrototypeAccounts,
   sendReminder,
   resetReminder,
   getStorageSpaceReport,
@@ -112,6 +118,10 @@ import {
   setTranslation,
   createEntity,
   revokeEntity,
+  supersedeEntity,
+  createProvider,
+  createCustomer,
+  getHierarchyLinksPointingAt,
   deleteVocabularyWord,
   type VocabularyWord,
   getUsers,
@@ -268,6 +278,16 @@ const againstAxis = (choices: Choice[], other: string): Choice[] => {
 };
 
 export const sources: Record<string, (business: string, ledger: string) => Promise<Choice[]>> = {
+  /** Every entity a parent or relation can be: all but the Vocabulary's
+   * childless children (and Vocabulary itself). */
+  parentableEntities: async () => {
+    const es = await getEntityTree();
+    const vocab = es.find((e) => e.name === 'Vocabulary');
+    const parents = new Set(es.map((e) => e.parent_id));
+    return es.filter((e) => !vocab || (e.id !== vocab.id && !(e.parent_id === vocab.id && !parents.has(e.id)))).map((e) => ({ value: e.name, label: t(e.name) }));
+  },
+  /** The business types a new business can be (getBusinessTypes). */
+  businessTypes: async () => (await getBusinessTypes()).map((b) => ({ value: b.name, label: b.name })),
   /** The accounts a General Journal line can post to: postable accounts
    * with no children, of the business's own Chart of Accounts prototype,
    * and accounts with no prototype at all; a rollover's ledger node is
@@ -1576,6 +1596,8 @@ export const sameGroup = (axes: Axes, a: string, b: string): boolean =>
 
 /** A form's first values. */
 export const formInitials: Record<string, () => Values> = {
+  /** A new business: this year's financial year, from 1 July, annual. */
+  newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01` }),
   /** Closing through today. */
   closeThrough: () => ({ throughDate: new Date().toISOString().slice(0, 10) }),
   /** The user's page size. */
@@ -1586,6 +1608,62 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Saves an entity's name, parent, relation and account number (key:
+   * its id), asking first when its parent changes. */
+  saveEntity: async (_c, v) => {
+    const es = await getEntityTree();
+    const e = es.find((x) => String(x.id) === v.key);
+    if (!e) return;
+    const before = e.parent_id == null ? '' : es.find((x) => x.id === e.parent_id)?.name ?? '';
+    if ((v.parent ?? '') !== before && !confirm(`${t('Move this entity to a new parent? Everything reported under its old parent will no longer include it.')}\n\n${before || '\u2014'} \u2192 ${v.parent || '\u2014'}`)) return;
+    await supersedeEntity(e.id, { name: v.name, parent: v.parent || null, relation: v.relation || null, accountnumber: v.accountNumber || null });
+    return { message: 'Saved.' };
+  },
+  /** Saves an entity's email and payment terms (key: its id); its
+   * addresses and phones are saved as they are edited. */
+  saveEntityContact: async (_c, v) => {
+    const e = (await getEntityTree()).find((x) => String(x.id) === v.key);
+    if (!e) return;
+    const contact = await getContact(e.name).catch(() => null);
+    await setContact(e.name, { email: v.email || null, payment_terms_days: v.paymentTerms ? Number(v.paymentTerms) : null, reminder_level: contact?.reminder_level ?? 0, preferred_language: contact?.preferred_language ?? null });
+    return { message: 'Saved.' };
+  },
+  /** Creates an entity (name, parent, relation, account number), asking
+   * first when one of much the same name exists; with no relation, one
+   * under Accounts Payable is a provider and one under Customers a
+   * customer. */
+  createEntityNamed: async (_c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    const same = (x: string) => x.trim().toLowerCase().replace(/[\s\-\u2013\u2014.,'\u2019]+/g, ' ').trim();
+    const es = await getEntityTree();
+    const twin = es.find((e) => same(e.name) === same(name));
+    if (twin && !confirm(`${t('An entity of much the same name already exists \u2014 did you mean to link to it via Relation instead? Create a new, separate entity anyway?')}\n\n${t(twin.name)}`)) return;
+    if (v.parent === 'Accounts Payable' && !v.relation) await createProvider(name);
+    else if (v.parent === 'Customers' && !v.relation) await createCustomer(name);
+    else await createEntity({ name, parent: v.parent || null, relation: v.relation || null, accountnumber: v.accountNumber || null });
+  },
+  /** Nominates a bank account (bankName, routingDetail, accountNumber)
+   * of the business just created (created). */
+  nominateBank: async (_c, v) => {
+    if (!v.created || !v.bankName?.trim()) throw new Error(t('Enter the bank account\'s name.'));
+    await nominateBankAccount(v.created, v.bankName.trim(), (v.routingDetail ?? '').trim(), (v.accountNumber ?? '').trim());
+    return { message: t('Bank account added.') };
+  },
+  /** Builds the business's Cash at Bank accounts (created) for every
+   * bank account and currency ticked (pairs), in its home currency
+   * (homeCurrency). */
+  buildCashAtBank: async (_c, v) => {
+    const picked = (JSON.parse(v.pairs || '[]') as { key: string; values: Values }[])
+      .filter((r) => r.values.include === 'yes')
+      .map((r) => {
+        const [bankAccountName, currency] = r.key.split('\u0000');
+        return { bankAccountName, currency };
+      });
+    if (picked.length === 0) throw new Error(t('Tick at least one bank account and currency.'));
+    await buildBankCurrencyStructure(v.created, 'Cash at Bank', 'asset', picked, (v.homeCurrency || 'AUD').trim().toUpperCase());
+    return { message: t('Cash at Bank structure built.') };
+  },
   /** Posts a General Journal entry (its lines as JSON in lines): each
    * line staged and the entry posted, or with a recurrence (recurrence,
    * occurrences) a recurring journal starting on its date. */
@@ -1989,6 +2067,18 @@ export interface Grid {
 
 /** The grids a list screen shows, from its values (its own fields). */
 export const grids: Record<string, (c: Context, v: Values) => Promise<Grid>> = {
+  /** Every entity, in tree order (its name indented by depth), with its
+   * parent and relation; any can be deleted. */
+  entities: async () => {
+    const es = await getEntityTree();
+    const byId = new Map(es.map((e) => [e.id, e]));
+    const nameOf = (id: number | null) => (id == null ? '\u2014' : byId.get(id)?.name ?? '\u2014');
+    return {
+      columns: [{ name: 'name', label: t('Name') }, { name: 'parent', label: t('Parent') }, { name: 'relation', label: t('Relation') }],
+      checks: [],
+      rows: es.map((e) => ({ key: String(e.id), cells: { name: `${'\u2003'.repeat(e.depth)}${t(e.name)}`, parent: nameOf(e.parent_id), relation: nameOf(e.relation_id) }, checked: {}, actions: [], deletable: true })),
+    };
+  },
   /** Every user: username and whether active, a tick per role held, and
    * Reactivate (when inactive) and Reset password; Delete deactivates an
    * active user. */
@@ -2044,7 +2134,41 @@ export const gridToggles: Record<string, (c: Context, v: Values, key: string, ch
 
 /** A grid row's buttons (row key, and the value asked for); a returned
  * text is shown as done. */
+/** A grid row's values, for the form of the row selected (Edit Of). */
+export const rowLoads: Record<string, (c: Context, key: string) => Promise<Values>> = {
+  /** An entity's name, parent, relation and account number, and the
+   * hierarchy links that reach it (note). */
+  entityEdit: async (_c, key) => {
+    const es = await getEntityTree();
+    const e = es.find((x) => String(x.id) === key);
+    if (!e) return { name: '', parent: '', relation: '', accountNumber: '', note: '' };
+    const nameOf = (id: number | null) => (id == null ? '' : es.find((x) => x.id === id)?.name ?? '');
+    const links = await getHierarchyLinksPointingAt(e.id).catch(() => []);
+    return {
+      name: e.name,
+      parent: nameOf(e.parent_id),
+      relation: nameOf(e.relation_id),
+      accountNumber: e.accountnumber ?? '',
+      note: links.length > 0 ? `${t('Reached via a hierarchy link by:')} ${links.map((l) => `\u201c${l.entityName}\u201d (${l.hierarchyName})`).join(', ')}` : '',
+    };
+  },
+  /** An entity's name, email and payment terms. */
+  entityContact: async (_c, key) => {
+    const e = (await getEntityTree()).find((x) => String(x.id) === key);
+    if (!e) return { name: '', email: '', paymentTerms: '' };
+    const contact = await getContact(e.name).catch(() => null);
+    return { name: e.name, email: contact?.email ?? '', paymentTerms: contact?.payment_terms_days != null ? String(contact.payment_terms_days) : '' };
+  },
+};
+
 export const rowActions: Record<string, (c: Context, v: Values, key: string, input?: string) => Promise<string | void>> = {
+  /** Deletes an entity (key: its id), after asking. */
+  deleteEntity: async (_c, _v, key) => {
+    const e = (await getEntityTree()).find((x) => String(x.id) === key);
+    if (!e || !confirm(`${t('Delete this entity? This cannot be undone.')}\n\n${t(e.name)}`)) return;
+    await revokeEntity(e.id);
+    return 'Deleted.';
+  },
   /** Lets an inactive user sign in again. */
   reactivateUser: async (_c, _v, key) => {
     await setUserActiveApi(Number(key), true);
@@ -2085,6 +2209,13 @@ export const lineActions: Record<string, (c: Context, lines: Values[]) => Promis
 
 /** The tables a list screen shows above its list. */
 export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> = {
+  /** The accounts of the Chart of Accounts prototype of a language
+   * (prototype), which a new business reuses. */
+  prototypeAccounts: async (_c, v) => ({
+    columns: [{ name: 'account', label: t('Account') }],
+    rows: (await getCoaPrototypeAccounts(v?.prototype || 'English')).map((a) => ({ cells: { account: a } })),
+    empty: t('No accounts posted under this ledger yet \u2014 nothing to preview.'),
+  }),
   /** The invoice chosen (invoice): its reference; counterparty, dates,
    * status and description; its lines and their totals. */
   invoiceLines: async (_c, v) => {
@@ -2192,6 +2323,19 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The questions the business type chosen (businessType) asks, each
+   * with an answer to give. */
+  businessTypeQuestions: async (_c, _p, v) =>
+    ((await getBusinessTypes()).find((b) => b.name === v?.businessType)?.questions ?? []).map((q) => ({ key: q, title: q, values: { answer: '' }, options: {}, cells: { question: t(q) } })),
+  /** Every bank account of the business just created (created), in its
+   * home currency (homeCurrency) and each further one (currencies,
+   * separated by spaces or commas): a combination to tick. */
+  bankCurrencyPairs: async (_c, _p, v) => {
+    if (!v?.created) return [];
+    const banks = (await getBusinessConfigurationReport(v.created)).bankAccounts;
+    const currencies = [...new Set([v.homeCurrency ?? '', ...(v.currencies ?? '').split(/[\s,]+/)].map((x) => x.trim().toUpperCase()).filter(Boolean))];
+    return banks.flatMap((b) => currencies.map((cur) => ({ key: `${b.name}\u0000${cur}`, title: b.name, values: { include: '' }, options: {}, cells: { bank: b.name, currency: cur } })));
+  },
   /** The restocking run's (runReference) picking list in shelf order, a
    * line read-only once ticked off as picked. */
   restockPicking: async (_c, _p, v) => {
@@ -2383,6 +2527,8 @@ export interface Outcome {
   lines: { label: string; value: string }[];
   lists?: Listing[];
   note?: string;
+  /** Parameters it sets (a forms screen's). */
+  set?: Values;
 }
 
 const amount = (minor: number) => formatAmount(minor, auth.current?.user.number_format ?? '1 000.00');
@@ -2490,6 +2636,45 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
 
 /** A form whose saving says what was done (an Outcome shown under it). */
 export const formOutcomes: Record<string, (c: Context, v: Values) => Promise<Outcome>> = {
+  /** Creates a business (businessName) with its Actual and Budget
+   * ledgers (financialYear), from the Chart of Accounts prototype of a
+   * language (prototype), as a business type (businessType: its legal
+   * structure, its partners, its questions' answers in questions), its
+   * financial year's start and reporting frequency, and any further
+   * currencies taken as cash (currencies); and its own admin user. */
+  createBusiness: async (_c, v) => {
+    const name = v.businessName?.trim() ?? '';
+    if (!name || !v.financialYear?.trim()) throw new Error(t('Enter a business name and a financial year.'));
+    const structures: Record<string, 'sole_trader' | 'partnership' | 'llc' | 'publicly_traded'> = { 'Sole Trader': 'sole_trader', Partnership: 'partnership', 'Pty Ltd Company': 'llc', 'Incorporated Company': 'publicly_traded' };
+    const structure = structures[v.businessType ?? ''] ?? 'sole_trader';
+    const list = (x: string | undefined) => (x ?? '').split(',').map((y) => y.trim()).filter(Boolean);
+    const currencies = list(v.cashCurrencies?.replace(/\s+/g, ',')).map((x) => x.toUpperCase());
+    const partners = list(v.partners);
+    const made = await createBusiness(
+      name,
+      v.financialYear.trim(),
+      `${v.prototype || 'English'} CoA`,
+      currencies.length > 0 ? currencies : undefined,
+      structure,
+      (structure === 'partnership' || structure === 'llc') && partners.length > 0 ? partners : undefined,
+      v.financialYearStart || undefined,
+      (v.reportingFrequency || 'annual') as 'annual' | 'biannual' | 'quarterly' | 'monthly'
+    );
+    const answers = Object.fromEntries(
+      (JSON.parse(v.questions || '[]') as { key: string; values: Values }[]).filter((q) => q.values.answer?.trim()).map((q) => [q.key, q.values.answer.trim()])
+    );
+    if (Object.keys(answers).length > 0) await saveBusinessTypeAnswers(name, answers);
+    return {
+      title: `${t('Business created')}: ${made.business}`,
+      lines: [
+        { label: t('Ledgers'), value: `${made.actualLedger}, ${made.budgetLedger}` },
+        { label: t('Username'), value: made.businessAdmin.username },
+        { label: t('Password'), value: made.businessAdmin.password },
+      ],
+      note: t('A dedicated admin user was also created for this business, with full access within it (but not the ability to create another business). Copy this password now \u2014 it is shown only once.'),
+      set: { created: made.business },
+    };
+  },
   /** An incoming UBL 2.1 e-invoice (xml) from a provider, as a draft
    * purchase invoice; with a PO reference, checked against that order
    * (three-way match), any discrepancy listed. */
@@ -2670,6 +2855,8 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** A new business: created once it has been (created), new before. */
+  newBusiness: async (_c, v) => ({ state: v.created ? 'created' : 'new' }),
   /** A General Journal entry (its lines as JSON in lines): balanced
    * when it can be saved; the ledger's period status and the balance,
    * and a warning when its date (date) is in a closed period. */

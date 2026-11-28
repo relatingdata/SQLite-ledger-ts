@@ -127,3 +127,5 @@ frontend/src/routes/contacts/+page.svelte
 frontend/src/routes/invoices/+page.svelte
 frontend/src/routes/setup/chart-of-accounts/+page.svelte
 frontend/src/routes/post/+page.svelte
+frontend/src/routes/editor/+page.svelte
+frontend/src/routes/setup/new-business/+page.svelte

@@ -957,7 +957,7 @@
       #"  }\n"
       (if (== params '()) #""
         (list #"  $effect(() => {\n    JSON.stringify(params);\n"
-              (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) outcomes)
+              (lists:map (lambda (sec) (list #"    outcome_" (val s sec #"Name") #" = null;\n")) (lists:filter (lambda (sec) (== (val s sec #"Kept") 'undefined)) outcomes))
               #"    untrack(() => refresh());\n  });\n"))
       (lists:map (lambda (sec) (lines-functions s sec params)) lined)
       (lists:map (lambda (f) (list #"  $effect(() => {\n    params." (val s f #"Name") #" = $page.url.searchParams.get(" (js (val s f #"Query")) #") ?? '';\n  });\n"))
@@ -1360,7 +1360,9 @@
       #"      {#each " records #" as record (record.key)}\n        <tr class={record.mark ?? ''}>\n"
       (lists:map (lambda (c) (let (((list v _) c)) (list #"          <td>{record.cells?.['" v #"'] ?? ''}</td>\n"))) cols)
       (lists:map (lambda (f) (let ((fv (list #"record.values." (val s f #"Name"))))
-                               (list #"          <td class='num'>{#if record.readonly}{" fv #" ?? ''}{:else}<input class='count-input' bind:value={" fv #"} placeholder={record.placeholders?.['" (val s f #"Name") #"'] ?? ''} />{/if}</td>\n")))
+                               (if (== (val s f #"Control") #"checkbox")
+                                 (list #"          <td class='num'><input type='checkbox' disabled={record.readonly} checked={" fv #" === 'yes'} onchange={(e) => (" fv #" = e.currentTarget.checked ? 'yes' : '')} /></td>\n")
+                                 (list #"          <td class='num'>{#if record.readonly}{" fv #" ?? ''}{:else}<input class='count-input' bind:value={" fv #"} placeholder={record.placeholders?.['" (val s f #"Name") #"'] ?? ''} />{/if}</td>\n"))))
                  fields)
       (if saves
         (list #"          {#if !record.readonly}<td><button class=" (js (val s sec #"Button Class" #"btn secondary small")) #" onclick={async () => { error = ''; try { const next = await formActions." (val s sec #"Action")
@@ -1481,7 +1483,8 @@
          (list #"    const next = await formActions." (val s sec #"Action") #"(context(), { ...params, ...eachRows(), ..." stringified #" });\n"
                #"    settle(next, (x) => (" (form-values s sec) #" = x));\n"))
         (o (list #"    outcome_" n #" = null;\n"
-                 #"    outcome_" n #" = await formOutcomes." o #"(context(), { ...params, ..." stringified #" });\n")))
+                 #"    outcome_" n #" = await formOutcomes." o #"(context(), { ...params, ...eachRows(), ..." stringified #" });\n"
+                 #"    Object.assign(params, outcome_" n #".set ?? {});\n")))
       (lists:map (lambda (f) (list #"    " (form-values s sec) #"." (val s f #"Name") #" = '';\n")) resets)
       #"    await refresh();\n"
       #"  }\n")))
@@ -1682,12 +1685,13 @@
          (pickers (sections-with s id #"Pickers"))
          (gridss (sections-with s id #"Grid"))
          (formofs (sections-with s id #"Form Of"))
+         (editofs (sections-with s id #"Edit Of"))
          (panels (lists:filter (lambda (p) (panel? s p)) (sections-with s id #"Action")))
          (layout (lists:filter (lambda (p) (orelse (lists:any (lambda (r) (=/= (val s p r) 'undefined)) (list #"Records" #"Each" #"Search")) (lists:member p panels)))
                                (lists:filter (lambda (p) (== (kind s p) #"Section")) (app-view:things s id))))
-         (forms (lists:append (list lists buttons panels pickers gridss formofs)))
+         (forms (lists:append (list lists buttons panels pickers gridss formofs editofs)))
          (fields (lists:append (lists:map (lambda (l) (list-fields s l)) (lists:append forms liness))))
-         (chosen (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) fields))
+         (chosen (unique-names s (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) fields)))
          (modes (case (val s id #"Modes") ('undefined '()) (m (binary:split m #" " '(global trim_all))))))
     (list
       #"<script lang='ts'>\n" (header s id)
@@ -1695,7 +1699,10 @@
       #"  import { auth, hasRole, session, translations } from '$lib/state.svelte';\n"
       #"  import Form from '$lib/components/Form.svelte';\n"
       #"  import SelectableListEditor from '$lib/components/SelectableListEditor.svelte';\n"
-      #"  import { cards, commands, filters, formActions, formRecords, gridToggles, grids, lineActions, records, rowActions, sources, tables, type Card, type Choice, type FormRecord, type Grid, type GridRow, type Row, type Table, type Values } from '$lib/screen-runtime';\n\n"
+      (if (== editofs '()) #"" #"  import { untrack } from 'svelte';\n")
+      (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
+                 (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) editofs))))
+      #"  import { cards, commands, filters, formActions, formRecords, gridToggles, grids, lineActions, records, rowActions, rowLoads, sources, tables, type Card, type Choice, type FormRecord, type Grid, type GridRow, type Row, type Table, type Values } from '$lib/screen-runtime';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
       #"  const message = (e: unknown) => (e instanceof Error ? e.message : t('Could not complete.'));\n"
@@ -1742,6 +1749,7 @@
       (lists:map (lambda (e) (each-functions s id e)) eaches)
       (lists:map (lambda (g) (grid-functions s g)) gridss)
       (lists:map (lambda (f) (form-of-functions s f)) formofs)
+      (lists:map (lambda (f) (edit-of-functions s f)) editofs)
       #"  let latest = 0;\n"
       #"  async function load() {\n"
       #"    const request = ++latest;\n"
@@ -1806,8 +1814,17 @@
         (bs (list #"    <div class='action-bar'>\n" (lists:map (lambda (b) (button-block s b)) bs) #"    </div>\n")))
       (lists:map (lambda (c) (cards-block s c)) cardss)
       (lists:map (lambda (l) (lines-block s l)) liness)
-      (lists:map (lambda (g) (if (=/= (val s g #"Grid") 'undefined) (grid-block s g) (form-of-block s g)))
-                 (lists:filter (lambda (p) (orelse (lists:member p gridss) (lists:member p formofs))) (app-view:things s id)))
+      (let* ((block (lambda (g) (cond ((=/= (val s g #"Grid") 'undefined) (grid-block s g))
+                                      ((=/= (val s g #"Edit Of") 'undefined) (edit-of-block s g))
+                                      ('true (form-of-block s g)))))
+             (ordered (lists:filter (lambda (p) (orelse (lists:member p gridss) (lists:member p formofs) (lists:member p editofs))) (app-view:things s id))))
+        (case (val s id #"Layout")
+          (#"side" (list #"    <div class='side-layout'>\n"
+                         (lists:map block (lists:filter (lambda (p) (lists:member p gridss)) ordered))
+                         #"    <div class='side'>\n"
+                         (lists:map block (lists:filter (lambda (p) (not (lists:member p gridss))) ordered))
+                         #"    </div>\n    </div>\n"))
+          (_ (lists:map block ordered))))
       #"  {/if}\n"
       (if (== (val s id #"Needs Role") 'undefined) #"" #"  {/if}\n")
       #"</fieldset>\n")))
@@ -1826,9 +1843,11 @@
         (v (stringify (list #"values." (val s g #"Name")))))
     (list
       #"  async function loadGrid_" n #"() {\n    gridData." n #" = await grids." (val s g #"Grid") #"(context(), " v #");\n  }\n"
-      #"  async function toggle_" n #"(row: GridRow, check: string, on: boolean) {\n    error = '';\n"
-      #"    try {\n      await gridToggles." (val s g #"Toggle") #"(context(), " v #", row.key, check, on);\n"
-      #"    } catch (e) {\n      error = message(e);\n    }\n    await loadGrid_" n #"();\n  }\n"
+      (case (val s g #"Toggle")
+        ('undefined (list #"  async function toggle_" n #"(_row: GridRow, _check: string, _on: boolean) {}\n"))
+        (tg (list #"  async function toggle_" n #"(row: GridRow, check: string, on: boolean) {\n    error = '';\n"
+                  #"    try {\n      await gridToggles." tg #"(context(), " v #", row.key, check, on);\n"
+                  #"    } catch (e) {\n      error = message(e);\n    }\n    await loadGrid_" n #"();\n  }\n")))
       #"  async function rowAct_" n #"(row: GridRow, action: string, input?: string) {\n    error = '';\n    done = '';\n"
       #"    try {\n      const said = await rowActions[action](context(), " v #", row.key, input);\n"
       #"      if (said) done = t(said);\n      asking = {};\n      answers = {};\n      await loadGrid_" n #"();\n"
@@ -1849,7 +1868,7 @@
          (grid (list #"gridData." n))
          (keyed (orelse (=/= (val s g #"Insert") 'undefined) (=/= (val s g #"Delete") 'undefined))))
     (list
-      #"    <div class='card grid-card'" (if keyed (list #" role='toolbar' tabindex='-1' onkeydown={gridKeys_" n #"}") #"") #">\n"
+      #"    <div class='card " (val s g #"Card" #"grid-card") #"'" (if keyed (list #" role='toolbar' tabindex='-1' onkeydown={gridKeys_" n #"}") #"") #">\n"
       (case (val s g #"Title") ('undefined #"") (ti (list #"      <h3>" (t ti) #"</h3>\n")))
       (case (val s g #"Intro") ('undefined #"") (h (list #"      <p class='hint'>" (t h) #"</p>\n")))
       (lists:map (lambda (f) (inline-control s f n 'none 'none #"      ")) (list-fields s g))
@@ -1895,6 +1914,50 @@
       #"  async function submitForm_" n #"(v: Record<string, string | number | string[]>) {\n"
       #"    await formActions." (val s f #"Action") #"(context(), " (stringify #"v") #");\n"
       #"    closeForm_" n #"();\n    await load();\n  }\n")))
+
+;; A form of the row selected in the grid its Edit Of names, in a card
+;; under its Title while one is: its values from the runtime's rowLoads
+;; (Load, given the row's key) whenever the selection changes, any note
+;; they carry under it, the shared components it Uses (each given its
+;; Entity Field's value as entityName), saved by its Action (given the
+;; key too), its message said, and everything loaded again.
+(defun edit-of-functions (s f)
+  (let ((n (val s f #"Name"))
+        (g (val s f #"Edit Of")))
+    (list
+      #"  async function loadEdit_" n #"() {\n    const key = selected." g #";\n    if (!key) return;\n"
+      #"    try {\n      values." n #" = await rowLoads." (val s f #"Load") #"(context(), key);\n    } catch (e) {\n      error = message(e);\n    }\n  }\n"
+      #"  $effect(() => {\n    if (selected." g #") untrack(() => loadEdit_" n #"());\n  });\n"
+      #"  async function submitEdit_" n #"(v: Record<string, string | number | string[]>) {\n    error = '';\n    done = '';\n"
+      (case (val s f #"Action")
+        ('undefined #"")
+        (a (list #"    const next = await formActions." a #"(context(), { ..." (stringify #"v") #", key: selected." g #" ?? '' });\n"
+                 #"    if (next?.message) done = t(next.message);\n")))
+      #"    await load();\n    await loadEdit_" n #"();\n  }\n")))
+
+(defun edit-of-block (s f)
+  (let ((n (val s f #"Name"))
+        (g (val s f #"Edit Of")))
+    (list
+      #"    {#if selected." g #"}\n"
+      #"      <div class='card " (val s f #"Card" #"form-card") #"'>\n"
+      (case (val s f #"Title") ('undefined #"") (ti (list #"        <h3>" (t ti) #"</h3>\n")))
+      (case (val s f #"Uses")
+        ('undefined #"")
+        (u (let ((who (list #"String(values." n #"." (val s f #"Entity Field" #"name") #" ?? '')")))
+             (list #"        {#key " who #"}\n"
+                   (lists:map (lambda (c) (list #"          <" c #" entityName={" who #"} />\n")) (binary:split u #" " '(global trim_all)))
+                   #"        {/key}\n"))))
+      (case (list-fields s f)
+        ('() #"")
+        (fs (list #"        <Form\n          fields={[\n"
+                  (lists:map (lambda (x) (list #"            " (form-field s x #"options") #",\n")) fs)
+                  #"          ]}\n"
+                  #"          bind:values={values." n #"}\n          onSubmit={submitEdit_" n #"}\n"
+                  #"          submitLabel=" (js (val s f #"Submit Label" #"Save")) #"\n        />\n")))
+      #"        {#if values." n #".note}<p class='hint'>{values." n #".note}</p>{/if}\n"
+      (case (val s f #"Hint") ('undefined #"") (h (list #"        <p class='keyboard-hint'>" (t h) #"</p>\n")))
+      #"      </div>\n    {/if}\n")))
 
 (defun form-of-block (s f)
   (let ((n (val s f #"Name")))

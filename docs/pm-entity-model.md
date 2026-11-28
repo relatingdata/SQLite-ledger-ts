@@ -551,11 +551,11 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ### The commit path, concretely — a Structured Editor "Save" click
 
-1. **On screen**: an ordinary Svelte component holds a local,
-   in-memory copy of the fields being edited (`editName`,
-   `editParent`, `editRelation`) — plain reactive variables, no
-   client-side database or cache.
-2. **On Save**: the component calls a typed function from
+1. **On screen**: the generated page holds a local, in-memory copy of
+   the fields being edited (its `edit` form's values: name, parent,
+   relation) — plain reactive variables, no client-side database or
+   cache.
+2. **On Save**: `formActions.saveEntity` calls a typed function from
    `frontend/src/lib/api.ts` (`supersedeEntity(id, { name, parent,
    relation, accountnumber })`) — encodes one ASCII-CSV line (`callRow`)
    and posts it to the one, generic `POST /api/call` endpoint.

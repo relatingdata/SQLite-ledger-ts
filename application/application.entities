@@ -1501,38 +1501,21 @@ Root
      aA :Field Label="Last 4 digits" Name=cardLast4
      aB :Field Control=password Label=Password Name=password
      aC :Field Control=password Label="Confirm password" Name=confirmPassword
-   "/editor" :Screen "Calls createCustomer">/Root/Application/Calls/createCustomer "Calls createEntity">/Root/Application/Calls/createEntity "Calls createProvider">/Root/Application/Calls/createProvider "Calls getContact">/Root/Application/Calls/getContact "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchyLinksPointingAt">/Root/Application/Calls/getHierarchyLinksPointingAt "Calls revokeEntity">/Root/Application/Calls/revokeEntity "Calls setContact">/Root/Application/Calls/setContact "Calls supersedeEntity">/Root/Application/Calls/supersedeEntity Source="frontend/src/routes/editor/+page.svelte" Title="Structured Editor"
-    - :Heading Text="Structured Editor"
-    - :Column Label=Name
-    - :Column Label=Parent
-    - :Column Label=Relation
-    - :Heading Text=Edit
-    - :Heading Text=Name
-    - :Field Bind=editName Control=input Label=Name
-    - :Heading Text=Parent
-    - :Field Bind=editParent Control=select Label=Parent
-    - :Heading Text=Relation
-    - :Field Bind=editRelation Control=select Label=Relation
-    - :Heading Text="Account Number"
-    - :Field Bind=editAccountnumber Control=input Label="Account Number" Placeholder=optional
-    - :Heading Text="Contact details"
-    - :Use Component>/Root/Application/Components/AddressList "Prop entityName"="{editName}"
-    - :Use Component>/Root/Application/Components/PhoneList "Prop entityName"="{editName}"
-    - :Use Component>/Root/Application/Components/ContactList "Prop entityName"="{editName}"
-    - :Heading Text=Email
-    - :Field Bind=contact.email Control=input Label=Email Placeholder=optional
-    - :Heading Text="Payment terms (days)"
-    - :Field Bind=contact.payment_terms_days Control=input Label="Payment terms (days)" Placeholder="e.g. 30 \u2014 leave blank if not yet set" Type=number
-    - :Action Handler=saveContact Label=Save
-    - :Heading Text=New
-    - :Heading Text=Name
-    - :Field Bind=newName Control=input Label=Name Placeholder="e.g. Gamma LLC"
-    - :Heading Text=Parent
-    - :Field Bind=newParent Control=select Label=Parent
-    - :Heading Text=Relation
-    - :Field Bind=newRelation Control=select Label=Relation
-    - :Heading Text="Account Number"
-    - :Field Bind=newAccountnumber Control=input Label="Account Number" Placeholder=optional
+   "/editor" :Screen Intro="Create, rename, reparent, or change the relation of any entity directly. Parent is the real hierarchy position; relation is the separate lateral reference (e.g. a category pointing at which report it belongs to)." Layout=side Template=list Title="Structured Editor"
+    - :Section Card=list Delete=deleteEntity Grid=entities Hint="Insert adds a new entity. Delete removes the selected one." Insert=yes Name=entities
+    - :Section Action=saveEntity "Edit Of"=entities Hint="Enter saves changes. Delete (on the list) removes this entity." Load=entityEdit Name=edit Title=Edit
+     a0 :Field Label=Name Name=name
+     a1 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Parent Name=parent
+     a2 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Relation Name=relation
+     a3 :Field Label="Account Number" Name=accountNumber Placeholder=optional
+    - :Section Action=saveEntityContact "Edit Of"=entities "Entity Field"=name Load=entityContact Name=contact Title="Contact details" Uses="AddressList PhoneList ContactList"
+     a0 :Field Label=Email Name=email Placeholder=optional
+     a1 :Field Control=number Hint="0 means cash only (due on receipt). A real term (e.g. 30) means aging reports will bucket this account at 30/60/90 days." Label="Payment terms (days)" Name=paymentTerms Placeholder="e.g. 30 \u2014 leave blank if not yet set"
+    - :Section Action=createEntityNamed Card=form-card "Form Of"=entities Name=newEntity Title="New entity"
+     a0 :Field Label=Name Name=name Placeholder="e.g. Gamma LLC"
+     a1 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Parent Name=parent
+     a2 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Relation Name=relation
+     a3 :Field Label="Account Number" Name=accountNumber Placeholder=optional
    "/exchange-rates" :Screen Description="Recording and looking up historical exchange rates for the real, working multi-currency mechanism already built \u2014 the rates themselves currently have to be known and entered directly on each transaction." Template=not-implemented Title="Exchange Rates"
    "/gl/fx-adjustment" :Screen Description="A period-end revaluation of foreign-currency balances against a current exchange rate. Related to the real, working multi-currency validator already built, but this specific adjustment posting is not yet implemented." Template=not-implemented Title="FX Adjustment"
    "/goods-services" :Screen Description="A dedicated product/service catalog \u2014 pricing, categories, barcodes \u2014 distinct from creating a stock item through the general Structured Editor." Template=not-implemented Title="Goods &amp; Services"
@@ -2020,51 +2003,36 @@ Root
     - :Section Action=defineProductShape "Add Label"="+ Add dimension" Lines=yes Name=newShape "Submit Label"="Save shape"
      a0 :Field Name=dimension Placeholder="Dimension name (e.g. Location)"
      a1 :Field Name=hierarchy Placeholder="Hierarchy (e.g. Location)"
-   "/setup/new-business" :Screen "Calls Create Business">/Root/Application/Calls/"Create Business" "Calls buildBankCurrencyStructure">/Root/Application/Calls/buildBankCurrencyStructure "Calls getBusinessTypes">/Root/Application/Calls/getBusinessTypes "Calls getCoaPrototypeAccounts">/Root/Application/Calls/getCoaPrototypeAccounts "Calls nominateBankAccount">/Root/Application/Calls/nominateBankAccount "Calls saveBusinessTypeAnswers">/Root/Application/Calls/saveBusinessTypeAnswers Source="frontend/src/routes/setup/new-business/+page.svelte" Title="New Business"
-    - :Heading Text="New Business"
-    - :Heading Text="Does the business bank at one bank, or more than one?"
-    - :Field Bind=banksAtOneOrMore Control=input Label="One bank" Type=radio
-    - :Field Bind=banksAtOneOrMore Control=input Label="More than one bank" Type=radio
-    - :Heading Text="Nominate each real bank account"
-    - :Field Bind=newBankName Control=input Label="Nominate each real bank account" Placeholder="Bank name, e.g. Westpac Business Cheque"
-    - :Field Bind=newRoutingDetail Control=input Label="Nominate each real bank account" Placeholder="BSB / routing detail"
-    - :Field Bind=newAccountNumber Control=input Label="Nominate each real bank account" Placeholder="Account Number"
-    - :Action Handler=nominateBank Label="+ Add bank account"
-    - :Heading Text="Does the business trade in one currency, or more than one?"
-    - :Field Bind=wizardTradesInOneOrMore Control=input Label="One currency" Type=radio
-    - :Field Bind=wizardTradesInOneOrMore Control=input Label="More than one currency" Type=radio
-    - :Heading Text="Home currency"
-    - :Field Bind=wizardHomeCurrency Control=input Label="Home currency" Placeholder="e.g. AUD"
-    - :Field Bind=wizardNewCurrency Control=input Label="Home currency" Placeholder="e.g. EUR"
-    - :Action Handler=addWizardCurrency Label="+ Add currency"
-    - :Heading Text="Bank accounts \u00d7 currencies \u2014 tick every real combination that actually exists"
-    - :Field Bind="tickedCombinations[comboKey(b.name, c)]" Control=input Label="Bank accounts \u00d7 currencies \u2014 tick every real combination that actually exists" Type=checkbox
-    - :Action Handler=buildRealBankCurrencyStructure
-    - :Action Handler="() => (showStructurePopup = true)" Label="Set up your business structure"
-    - :Action Handler="() => goto('/post')" Label="Go to General Journal"
-    - :Use Component>/Root/Application/Components/BusinessStructurePopup "Prop business"="{result.business}" "Prop onClose"="{() => (showStructurePopup = false)}"
-    - :Heading Text="Business Name"
-    - :Field Bind=businessName Control=input Label="Business Name" Placeholder="e.g. Corner Store Pty Ltd"
-    - :Heading Text="Financial Year"
-    - :Field Bind=financialYearLabel Control=input Label="Financial Year" Placeholder="e.g. 2026-27"
-    - :Heading Text="Financial Year Start Date"
-    - :Field Bind=financialYearStart Control=input Label="Financial Year Start Date" Type=date
-    - :Heading Text="Reporting Period"
-    - :Field Bind=reportingFrequency Control=select Label="Reporting Period"
-    - :Heading Text="Chart of Accounts prototype to reuse"
-    - :Field Bind=selectedPrototype Control=select Label="Chart of Accounts prototype to reuse"
-    - :Heading Text="Business type"
-    - :Field Control=select Label="Business type"
-    - :Field Bind="questionAnswers[q]" Control=input Label="Business type"
-    - :Action Handler="() => removePartner(name)" Label="\u00d7"
-    - :Field Bind=newPartnerName Control=input Label="Business type" Placeholder="e.g. Alice Nguyen"
-    - :Action Handler=addPartner Label=Add
-    - :Action Handler="() => (showCurrencies = true)" Label=+
-    - :Heading Text="Additional currencies accepted as cash"
-    - :Action Handler="() => removeCurrency(code)" Label="\u00d7"
-    - :Field Bind=newCurrencyCode Control=input Label="Additional currencies accepted as cash" Placeholder="e.g. EUR"
-    - :Action Handler=addCurrency Label=Add
-    - :Action Handler=submit
+   "/setup/new-business" :Screen Intro="Creates a brand-new business and its first real ledger, ready to actually transact in immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense) are genuinely shared across every business here \u2014 the real, named accounts underneath are country-specific prototypes that already exist. Choose which existing prototype's real accounts most closely match this business's own country/jurisdiction below, so you know exactly which real accounts to post to \u2014 this doesn't create anything new, it just shows you what already exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set for a country not yet represented here." State=newBusiness Template=forms Title="New Business"
+    - :Field Control=hidden Name=created
+    - :Field Default=annual Label="Reporting Period" Name=reportingFrequency Options="annual=Annual biannual=Biannual_(every_6_months) quarterly=Quarterly monthly=Monthly" "When State"=new
+    - :Field Default=English Label="Chart of Accounts prototype to reuse" Name=prototype Options="English=English_/_generic German=German French=French" "When State"=new
+    - :Field Choices=businessTypes Default="Sole Trader" Label="Business type" Name=businessType "When State"=new
+    - :Field Control=text Default=AUD Label="Home currency" Name=homeCurrency "When State"=created
+    - :Field Control=text Label="Other currencies traded" Name=currencies Placeholder="e.g. EUR USD" "When State"=created
+    - :Section Name=typeNote Text="This only changes the Balance Sheet's own equity section \u2014 Sole Trader needs nothing extra (the real, shared Owner's Equity account already exists); the others get their own real, additional equity accounts." "When State"=new
+    - :Section Columns="question=Question" Each=businessTypeQuestions "Empty Text"="This business type asks nothing more." Name=questions "When State"=new
+     a0 :Field Label=Answer Name=answer
+    - :Section Name=accounts Table=prototypeAccounts Title="Real accounts this prototype actually uses:" "When State"=new
+    - :Section Initial=newBusiness Kept=yes Name=create Once=yes Outcome=createBusiness "Result Class"="outcome business-admin-credentials" "Saving Label"="Creating\u2026" "Submit Label"="Create Business"
+     a0 :Field Label="Business Name" Name=businessName Placeholder="e.g. Corner Store Pty Ltd"
+     a1 :Field Hint="Creates both a real Actual ledger for ongoing transactions and a real Budget ledger for this financial year. Free text, not computed from today's date \u2014 a real fiscal year start genuinely varies by country." Label="Financial Year" Name=financialYear Placeholder="e.g. 2026-27"
+     a2 :Field Control=date Hint="The real date, not just a label \u2014 this is what lets Close Books/Rollover suggest the right quarter or month-end dates." Label="Financial Year Start Date" Name=financialYearStart
+     a4 :Field Hint="For a Partnership or a Pty Ltd Company: its partners or members, separated by commas." Label=Partners Name=partners Placeholder="e.g. Alice Nguyen, Bob Lee"
+     a5 :Field Hint="Only for a business that expects to take real cash in another currency \u2014 each gets its own real Cash at Bank account." Label="Additional currencies accepted as cash" Name=cashCurrencies Placeholder="e.g. EUR"
+    - :Section Action=nominateBank Name=bank "Submit Label"="+ Add bank account" Title="Nominate each real bank account" "When State"=created
+     a0 :Field Label="Bank name" Name=bankName Placeholder="e.g. Westpac Business Cheque" Reset=yes
+     a1 :Field Label="BSB / routing detail" Name=routingDetail Reset=yes
+     a2 :Field Label="Account Number" Name=accountNumber Reset=yes
+    - :Section Columns="bank=Bank_Account currency=Currency" Each=bankCurrencyPairs "Empty Text"="Nominate a bank account first." Name=pairs Title="Bank accounts \u00d7 currencies \u2014 tick every real combination that actually exists" "When State"=created
+     a0 :Field Control=checkbox Label=Exists Name=include
+    - :Section Action=buildCashAtBank Name=build "Submit Label"="Confirm and build Cash at Bank" "When State"=created
+    - :Section Name=next Text="Next: post the owner's capital contribution into the Actual ledger through the General Journal (debit the cash/bank account, credit the equity account), and the financial year's plan into the Budget ledger the same way, comparable against Actual through Compare Ledgers. Set up the business's structure \u2014 locations, divisions, item categories and other hierarchies \u2014 in Business Structure." "When State"=created
+    - :Tile Description="Post the owner's capital contribution." Href="/post" Title="General Journal"
+    - :Tile Description="The budget against the actual ledger." Href="/reports/compare" Title="Compare Ledgers"
+    - :Tile Description="Locations, divisions, categories and hierarchies, graphically." Href="/setup/business-structure" Title="Business Structure"
+    - :Tile Description="Every entity, read-only." Href="/setup/tree" Title="Entity Tree"
+    - :Tile Description="The business's locations." Href="/locations" Title=Locations
    "/setup/periods" :Screen Intro="Closing a period rejects normal posting on or before the date you choose \u2014 protecting finalized history from being altered. It's never permanent: reopening lifts the block immediately, for a genuine correction (a reversal, a reposted entry, a contra), then you can close it again afterward." Status=periodStatus Template=forms Title="Accounting Periods"
     - :Section Action=closePeriod Initial=closeThrough Name=close "Submit Label"="Close period" Title="Close period"
      a0 :Field Control=date Label="Close through date" Name=throughDate
@@ -2288,6 +2256,10 @@ Root
    - :Rule Selector=.table-parameter display=inline-block margin-bottom=0.6rem max-width=12rem
    - :Rule Selector=".form-card, .expiring-card" box-sizing=border-box margin="0 auto 1.2rem" max-width=720px padding="1.2rem 1.3rem" width="100%"
    - :Rule Selector=.grid-card margin-bottom=1.2rem padding="1rem 1.2rem"
+   - :Rule Selector=.side-layout align-items=start display=grid gap=1rem grid-template-columns="minmax(0, 3fr) minmax(300px, 2fr)"
+   - :Rule Selector=".side-layout > .grid-card, .side-layout > .card" margin=0 max-height=80vh overflow=auto
+   - :Rule Selector=".side-layout .side .form-card" margin-top=0
+   - :Rule Selector=".side-layout .grid td" max-width=24rem overflow=hidden text-overflow=ellipsis white-space=nowrap
    - :Rule Selector=".grid tr[tabindex]" cursor=pointer
    - :Rule Selector=".grid tr.selected" background="var(--accent-soft, #f0e6cf)"
    - :Rule Selector=.link background=none border=none color="var(--brass-dark)" cursor=pointer font-size="var(--font-size-base)" text-decoration=underline

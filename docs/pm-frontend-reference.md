@@ -290,42 +290,47 @@ The two canned shapes (`canned-journal.ts`):
 **`freshReference`** makes a reference of the form
 `<PREFIX>-<timestamp>-<random>`.
 
-## `frontend/src/routes/editor/+page.svelte` — the generic entity editor
+## `/editor` — the generic entity editor
 
-**`entitiesById`** maps id to entity, built once per load, so each
-table row's parent and relation names are found without scanning the
-whole list (the table can have thousands of rows).
+Generated from the list template, the list beside its forms
+(`Layout=side`): `grids.entities` lists every entity in tree order,
+its name indented by depth, with its parent and relation (the table
+can have thousands of rows). Insert opens the New entity form, Delete
+deletes the selected entity (`rowActions.deleteEntity`, after asking).
 
-**`parentableEntities`** is the parent/relation picker's list: it
-leaves out Vocabulary's direct children that have no children of their
-own (UI words and help-text sentences), but keeps the ones that do,
-such as `Customers`, `Vendors` and `Relationship Types`, which are
-real parents. The table above the picker still shows everything.
+**`sources.parentableEntities`** is the parent/relation picker's list:
+it leaves out Vocabulary's direct children that have no children of
+their own (UI words and help-text sentences), but keeps the ones that
+do, such as `Customers`, `Vendors` and `Relationship Types`, which are
+real parents. The table still shows everything.
 
-**The re-parent guard rail** (`originalParent`/`originalName`/
-`originalRelation`/`originalAccountnumber`, §5 of
-`docs/translator-form-and-guard-rails-plan.md`) records the entity's
-state at selection time, compared against the edit fields at save
-time, so a structural re-parent — as opposed to an ordinary rename or
-relation change — always gets its own explicit confirmation showing
-both the current and proposed parent together.
+**Edit** (`rowLoads.entityEdit`, `formActions.saveEntity`): the
+selected entity's name, parent, relation and account number. **The
+re-parent guard rail** (§5 of
+`docs/translator-form-and-guard-rails-plan.md`): a save that changes
+the parent first asks, showing both the current and the proposed
+parent, as a structural move is not an ordinary rename or relation
+change. A second guard rail (§5) shows every entity that reaches the
+selected one via a hierarchy link (`getHierarchyLinksPointingAt`), a
+visible "why is this here" trail.
 
-The page sets `hasUnsavedEdit` (`state.svelte.ts`), so Esc warns before
-leaving an unsaved edit.
-**`contact`** holds only the fields that still live directly on the
-contact record; address/phone are handled entirely by the shared
-`AddressList`/`PhoneList` components. **`hierarchyLinksIn`** is a
-second guard rail (§5): every entity that reaches the currently
-selected one via a hierarchy link, so the editor shows a visible
-"why is this here" trail rather than requiring a structural link to
-be discovered by accident.
+**Contact details** (`rowLoads.entityContact`,
+`formActions.saveEntityContact`): the email and payment terms, the
+fields that still live directly on the contact record; addresses,
+phones and contact persons are handled entirely by the shared
+`AddressList`/`PhoneList`/`ContactList` components. `setContact`
+replaces every contact field, so the save sends the reminder level and
+preferred language it read.
 
-**`normalizeForDuplicateCheck`** warns before creating an entity whose
-name matches an existing one ignoring case, spaces and punctuation. A
-new provider is created with `createProvider`, which gives it its
-Contact Type (`docs/contact-types-and-translations.md`). `setContact`
-replaces every contact field: a field left out is cleared, so the
-page always sends the whole form.
+**New entity** (`formActions.createEntityNamed`) asks before creating
+an entity whose name matches an existing one ignoring case, spaces and
+punctuation. A new provider (under Accounts Payable, with no relation)
+is created with `createProvider`, which gives it its Contact Type
+(`docs/contact-types-and-translations.md`), and a new customer (under
+Customers) with `createCustomer`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "contact-addresses-by-keyboard" (`shared-fixtures/tests/contact-addresses-by-keyboard.csv`)
 
 ## `/login` — the login screen
 
@@ -444,10 +449,9 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/editor`,
-`/items`, `/locations`, `/pos`, `/setup/business-setup`,
+Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/locations`, `/pos`, `/setup/business-setup`,
 `/setup/business-structure` (the Business Structure popup,
-`BusinessStructurePopup.svelte`) and `/setup/new-business`, each
+`BusinessStructurePopup.svelte`), each
 described in its own section.
 
 Among the generated pages are `/account/password` (Account Settings:
@@ -893,31 +897,46 @@ items and none is being inserted. Like the other components, it has no
 unit test (the frontend tests cover plain TypeScript modules only);
 the step-runner tests drive the screens that use it.
 
-## `frontend/src/routes/setup/new-business/+page.svelte` — the new-business wizard
+## `/setup/new-business` — the new-business wizard
 
-**Chart of Accounts prototype**: the person picks the country prototype
-(English, German, …); the screen lists its leaf accounts
-(`loadPrototypeAccounts`, called in `onMount`, not during server-side
-rendering) and the new business gets its own copy (*The Entity Model*,
-"Chart of Accounts").
+Generated from the forms template; `states.newBusiness` is `new` until
+the business is created (its name in the `created` parameter), then
+`created`.
 
-**Second currency** is optional and collapsed by default.
+**Chart of Accounts prototype**: the person picks the prototype of a
+language (English, German, French; the `prototype` parameter); the
+screen lists its leaf accounts (`tables.prototypeAccounts`) and the
+new business gets its own copy (*The Entity Model*, "Chart of
+Accounts").
 
-**Legal structure** defaults to Sole Trader, which needs nothing more
-(Owner's Equity exists). The choices come from the `Business Type`
-entities (Sole Trader, Partnership, Pty Ltd Company, Incorporated
-Company), mapped to `EntityStructure`, so `setupEquityStructure`
-creates the equity accounts each needs.
+**Legal structure** (`businessType`, from `sources.businessTypes`)
+defaults to Sole Trader, which needs nothing more (Owner's Equity
+exists). The choices are the `Business Type` entities (Sole Trader,
+Partnership, Pty Ltd Company, Incorporated Company), mapped to
+`EntityStructure`, so `setupEquityStructure` creates the equity
+accounts each needs; a Partnership or Pty Ltd Company passes its
+partners. The type's questions (`formRecords.businessTypeQuestions`)
+are answered in a table and saved with `saveBusinessTypeAnswers`.
 
-**Financial year start and reporting frequency** (optional, beside the
-free-text `financialYearLabel`) are passed to `createBusiness`, which
-stores them with `setBusinessReportingPeriod` (*Core Domain
-Reference*, "Reporting periods").
+**Financial year start and reporting frequency** (the financial year
+and its start from `formInitials.newBusiness`; the frequency, annual by
+default, a parameter, as are the prototype and the business type, in
+that order: the step runner's `Create Business` picks the second and
+third choice on the page) are passed to
+`createBusiness` by `formOutcomes.createBusiness`, which stores them
+with `setBusinessReportingPeriod` (*Core Domain Reference*, "Reporting
+periods"); further currencies taken as cash are optional. The outcome
+names the ledgers and the business's own admin user and password,
+shown once.
 
 **Bank accounts by currency**, after creation
-(`docs/user-manual-ch2-configuration.md`): the person names bank
-accounts and currencies, then ticks which bank-account × currency
-pairs exist; only the ticked ones are created.
+(`docs/user-manual-ch2-configuration.md`): the person nominates bank
+accounts (`formActions.nominateBank`) and names the home and further
+currencies, then ticks which bank-account × currency pairs exist
+(`formRecords.bankCurrencyPairs`); only the ticked ones are created
+(`formActions.buildCashAtBank`, `buildBankCurrencyStructure`). Tiles
+lead on to the General Journal, Compare Ledgers, Business Structure,
+the Entity Tree and Locations.
 
 ## `frontend/src/lib/components/BusinessStructurePopup.svelte` and `StructureTreeNode.svelte` — the Business Structure popup
 
@@ -949,11 +968,8 @@ The quick-add Location form has optional bottle and carton capacity;
 `parseOptionalInt` turns a blank into `null` (no capacity tracked),
 not 0.
 
-**Entry points**: a "Set up your business structure" button on
-`setup/new-business/+page.svelte`, shown right after creating a
-business, alongside (not instead of) its existing links to the
-General Journal, Entity Tree, and Locations; and a standalone
-`setup/business-structure/+page.svelte` route, reachable at any later
+**Entry point**: the `setup/business-structure/+page.svelte` route (a
+tile on New Business leads there), reachable at any later
 time via a "Business Structure" entry under Configuration
 (`migrateForMenuEntities`, `backend/src/db-seed.ts`), which opens the
 same popup for `session.current.businessName`.
