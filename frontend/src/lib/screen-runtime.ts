@@ -165,6 +165,7 @@ import {
   allocatePaymentToInvoice,
   exportInvoiceAsEInvoice,
   importEInvoice,
+  renameEntity,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -1617,6 +1618,27 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
     return { runReference: '', message: `Restocking run ${v.runReference} dispatched \u2014 real stock has moved from ${v.warehouse} to ${v.outlet}.` };
   },
+  /** A new account (childName) under the account chosen (account). */
+  addChildAccount: async (_c, v) => {
+    const parent = await entityById(v.account);
+    if (!parent || !(v.childName ?? '').trim()) return;
+    await createEntity({ name: v.childName.trim(), parentId: parent.id });
+    return { message: `"${v.childName.trim()}" ${t('added under')} "${t(parent.name)}".` };
+  },
+  /** Renames the account chosen (account) to name. */
+  renameAccount: async (_c, v) => {
+    const account = await entityById(v.account);
+    if (!account || !(v.name ?? '').trim() || v.name === account.name) return;
+    await renameEntity(account.id, v.name.trim());
+    return { message: `${t('Renamed to')} "${v.name.trim()}".` };
+  },
+  /** Deletes the account chosen (account). */
+  deleteAccount: async (_c, v) => {
+    const account = await entityById(v.account);
+    if (!account || STRUCTURAL_ACCOUNTS.has(account.name)) return;
+    await revokeEntity(account.id);
+    return { account: '', message: `"${t(account.name)}" ${t('deleted.')}` };
+  },
   /** A new sales or purchase invoice to write. */
   openNewInvoice: async () => ({ mode: 'new', invoice: '' }),
   /** A new credit note (sales) or debit memo (purchases) to write. */
@@ -2225,12 +2247,41 @@ export const downloads: Record<string, (c: Context, v: Values) => Promise<Downlo
  * and small tags beside it, each with its class. */
 export interface TreeNode {
   path: string;
+  /** What choosing it sets (a Tree section's Sets parameter). */
+  id?: string;
   name: string;
   tags: { text: string; class: string }[];
 }
 
 /** What a tree screen shows. */
-export const trees: Record<string, (c: Context) => Promise<TreeNode[]>> = {
+export const trees: Record<string, (c: Context, v?: Values) => Promise<TreeNode[]>> = {
+  /** The session business's chart of accounts: every account under it,
+   * with its account number and any balance. */
+  chartOfAccounts: async (c) => {
+    const all = await getEntityTree();
+    const business = all.find((e) => e.name === c.business);
+    if (!business) throw new Error('No real business selected.');
+    const root = all.find((e) => e.name === 'Chart of Accounts' && e.parent_id === business.id);
+    if (!root) throw new Error('No real "Chart of Accounts" entity found for this business.');
+    const included = new Set<number>([root.id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const e of all) if (e.parent_id != null && included.has(e.parent_id) && !included.has(e.id)) {
+        included.add(e.id);
+        grew = true;
+      }
+    }
+    const subset = all.filter((e) => included.has(e.id)).map((e) => (e.id === root.id ? { ...e, parent_id: null } : e));
+    return toTreePaths(subset).map((n) => ({
+      path: n.path,
+      id: String(n.id),
+      name: t(n.name),
+      tags: [
+        ...(n.accountnumber ? [{ text: n.accountnumber, class: 'mono account-tag' }] : []),
+        ...(n.balance_minor ? [{ text: money(n.balance_minor), class: `mono balance-tag ${n.balance_minor > 0 ? 'amount-debit' : 'amount-credit'}` }] : []),
+      ],
+    }));
+  },
   /** Every entity, under its parent: its account number and any balance
    * (a debit or a credit). */
   entityTree: async () =>
@@ -2512,8 +2563,16 @@ export const pickLists: Record<string, (c: Context, v: Values) => Promise<{ entr
   },
 };
 
+// Accounts the Balance Sheet and P&L rest on: never renamed or deleted
+// from the Chart of Accounts screen. Departments is the container of the
+// department subtrees; the departments in it stay deletable.
+const STRUCTURAL_ACCOUNTS = new Set(['Chart of Accounts', 'Asset', 'Liability', 'Equity', 'Income', 'Expense', 'Sales Revenue', 'Cost of Goods Sold', 'Inventory', 'Departments']);
+const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) => String(e.id) === id) ?? null : null);
+
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The account chosen's (account) name, to rename it. */
+  accountName: async (_c, v) => ({ name: (await entityById(v.account))?.name ?? '' }),
   /** The contact chosen's (contact) details: email, payment terms, credit
    * limit, wage or salary (as amounts), and preferred language. */
   contactDetails: async (_c, v) => {
@@ -2607,6 +2666,22 @@ export const states: Record<string, (c: Context, v: Values) => Promise<{ state: 
     if (invoice.status !== 'posted') return { state: invoice.status };
     const { outstanding_minor } = await getInvoiceOutstanding(invoice.id);
     return { state: outstanding_minor > 0 ? 'posted-open' : 'posted', lines: [{ label: t('Outstanding:').replace(/:$/, ''), value: money(outstanding_minor) }] };
+  },
+  /** The account chosen (account): structural (never renamed or deleted
+   * here) or editable; its name, account number and balance. */
+  accountChosen: async (_c, v) => {
+    const account = await entityById(v.account);
+    if (!account) return { state: '' };
+    const structural = STRUCTURAL_ACCOUNTS.has(account.name);
+    return {
+      state: structural ? 'structural' : 'editable',
+      lines: [
+        { label: t('Account'), value: t(account.name) },
+        ...(account.accountnumber ? [{ label: t('Account Number'), value: account.accountnumber }] : []),
+        ...(account.balance_minor != null ? [{ label: t('Balance'), value: money(account.balance_minor) }] : []),
+      ],
+      note: structural ? t("This account is structural to the Balance Sheet/P&L's own shape and can't be renamed or deleted here.") : '',
+    };
   },
   /** Whether there is a business to choose (choose) or none yet (none). */
   businessesExist: async () => ({ state: (await getBusinesses()).length > 0 ? 'choose' : 'none' }),

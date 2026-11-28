@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-72 of the 81 routes are generated. Each screen names its template, or
+73 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -72,7 +72,7 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `tree` | Entity Tree | `Title`, `Intro` (`Intro Html`: markup), `Tree` (the runtime's `trees`: nodes by dot-separated path, each a name and tags) |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
@@ -243,6 +243,14 @@ lines and a `footer`. Fields of the same `Name` in one form share one
 value. A form field may be a `checkbox` (`yes` when ticked, its `Hint`
 beside it) or a `file` (its text the value). Its `Tile`s
 (`Href`, `Title`, `Description`, `Roles`) are links under the forms.
+
+A `Section` with `Tree` shows that tree (`trees`, given the context) in
+a card (`tree-card`), clicking a node setting its `Sets` parameter to
+the node's id. A `Section` with `Confirm` asks that question before its
+action runs. The screen's `Delete Submits` names the section that the Delete key, pressed
+anywhere in the form but in a field, runs, only in the states of its
+`Delete When State`; the form takes the focus when clicked so that the
+key reaches it.
 
 In `list`, records are selectable lists
 (`$lib/components/SelectableListEditor`), a line per record with its
@@ -565,7 +573,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 - `/post`
 - `/setup/business-setup`
 - `/setup/business-structure`
-- `/setup/chart-of-accounts`
 - `/setup/new-business`
 <!-- /hand-written-web -->
 

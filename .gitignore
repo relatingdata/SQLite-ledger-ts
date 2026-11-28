@@ -125,3 +125,4 @@ frontend/src/routes/journal/\[id\]/\[date\]/+page.svelte
 frontend/src/routes/setup/tree/+page.svelte
 frontend/src/routes/contacts/+page.svelte
 frontend/src/routes/invoices/+page.svelte
+frontend/src/routes/setup/chart-of-accounts/+page.svelte

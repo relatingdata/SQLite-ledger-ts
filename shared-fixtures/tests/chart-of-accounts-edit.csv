@@ -1,0 +1,18 @@
+# The Chart of Accounts adds an account under the one selected, renames
+# it in place (still under its parent, docs/pm-entity-model.md,
+# renameEntity) and deletes it with the Delete key, after asking.
+"Include","../common/business.csv"
+"Open Page","/setup/chart-of-accounts"
+"Click",".node-label:text-is('Expense')"
+"Page Shows",".state-line","Expense"
+"Fill","fieldset:has(> legend:text-is('Add a new account under this one')) input","Test Postage"
+"Click","button:text-is('Add')"
+"Page Shows","body","added under"
+"Click",".node-label:text-is('Test Postage')"
+"Fill","fieldset:has(> legend:text-is('Rename')) input","Test Courier"
+"Click","button:text-is('Rename')"
+"Page Count",".node-label:text-is('Test Courier')","1"
+"Page Count",".node-label:text-is('Test Postage')","0"
+"Click",".node-label:text-is('Test Courier')"
+"Press Key","Delete"
+"Page Count",".node-label:text-is('Test Courier')","0"

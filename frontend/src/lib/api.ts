@@ -303,6 +303,9 @@ export const supersedeEntity = (
   data: { name?: string; parent?: string | null; relation?: string | null; accountnumber?: string | null }
 ) => callRow('supersedeEntity', [String(id), data.name ?? undefined, data.parent ?? undefined, data.relation ?? undefined, data.accountnumber ?? undefined], parseEntityNodeRow);
 
+/** Renames an entity, keeping its parent, relation and account number. */
+export const renameEntity = (id: number, name: string) => callRow('renameEntity', [String(id), name], parseEntityNodeRow);
+
 export const revokeEntity = (id: number) => callRow('revokeEntity', [String(id)], () => undefined);
 
 export interface ReportRow {

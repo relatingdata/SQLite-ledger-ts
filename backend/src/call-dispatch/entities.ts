@@ -157,6 +157,21 @@ export const entitiesFunctions: Record<string, BackendCall> = {
       throw err;
     }
   },
+  // Positional args: [0] id, [1] name. Renames only: the parent, relation
+  // and account number stay as they are (supersedeEntity above reads an
+  // empty field as clearing it, so a name alone would detach the entity).
+  renameEntity: (v, user) => {
+    const admin = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [idRaw, name] = v;
+    if (!idRaw || !name) throw new CallError(400, 'id and name are both required.');
+    try {
+      return entityNodeRow(supersedeEntity(Number(idRaw), { name }, asUserId(admin.id)));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
   // Positional args: [0] entityName, [1] lineType ('' clears it).
   // No live frontend caller.
   setLineType: (v, user) => {

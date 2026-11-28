@@ -571,6 +571,13 @@ Tests (*Testing: Unit*, "Running the tests"):
    what's on screen always reflects what was actually, successfully
    committed, never just what was optimistically typed.
 
+**`renameEntity` (dispatch, `call-dispatch/entities.ts`)** takes an
+entity's id and its new name and changes only the name: the dispatch of
+`supersedeEntity` reads an empty field as clearing it, so a call giving
+only a name would detach the entity from its parent and clear its
+relation and account number. The Chart of Accounts screen renames with
+it.
+
 **`renameEntityByName(oldName, newName, userId, parent?)`** (`backend/src/db.ts`) is a thin,
 name-based wrapper over `supersedeEntity`, for callers (fixtures, scripts) that only have a name in
 hand, not an id: it resolves `Entity.get(oldName, parent)` first, then calls `supersedeEntity(entity.

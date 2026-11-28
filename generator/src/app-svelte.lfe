@@ -879,9 +879,11 @@
       #"  import { auth, hasRole, session, translations } from '$lib/state.svelte';\n"
       #"  import { todayIsoDate } from '$lib/format';\n"
       #"  import Form from '$lib/components/Form.svelte';\n"
+      (if (== (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections) '()) #""
+        #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type Values, lineLoads, pickLists, sectionLoads, tables } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, lineLoads, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -903,6 +905,7 @@
       (lists:map (lambda (sec) (list #"  let outline_" (val s sec #"Name") #": OutlinePart[] = $state([]);\n")) outlines)
       (lists:map (lambda (sec) (list #"  let table_" (val s sec #"Name") #": Table | null = $state(null);\n")) tabled)
       (lists:map (lambda (sec) (list #"  let lines_" (val s sec #"Name") #": Values[] = $state([]);\n")) lined)
+      (lists:map (lambda (sec) (list #"  let tree_" (val s sec #"Name") #": TreeNode[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
       #"  async function refresh() {\n"
       (case (val s id #"State")
         ('undefined #"")
@@ -917,6 +920,8 @@
                  sections)
       (lists:map (lambda (sec) (list #"    try {\n      table_" (val s sec #"Name") #" = await tables." (val s sec #"Table") #"(context(), { ...params, ..." (stringify (form-values s sec)) #" });\n    } catch {\n      table_" (val s sec #"Name") #" = null;\n    }\n")) tabled)
       (lists:map (lambda (sec) (pick-load s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Pick") 'undefined)) sections))
+      (lists:map (lambda (sec) (list #"    try {\n      tree_" (val s sec #"Name") #" = await trees." (val s sec #"Tree") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
+                 (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
@@ -996,9 +1001,16 @@
                   (case (val s id #"Frame Title") ('undefined #"") (ft (list #"  <div class='" fr #"-title'>" ft #"</div>\n")))
                   (case (val s id #"Frame Title") ('undefined #"") (_ #"  <div class='wrap'>\n")))))
       (if (== (val s id #"Needs Session") 'undefined) #"" #"{#if session.current}\n")
-      (case (val s id #"Enter Submits") ('undefined #"") (_ #"<!-- Enter anywhere in the form is a shortcut for its button. -->\n<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->\n"))
+      (case (tuple (val s id #"Enter Submits") (val s id #"Delete Submits"))
+        ((tuple 'undefined 'undefined) #"")
+        (_ #"<!-- A key anywhere in the form is a shortcut for a button. -->\n<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->\n"))
       #"<fieldset class='" (val s id #"Fieldset Class" #"page-title") (if (== (val s id #"Frame") 'undefined) #" generated" #"") #"'"
       (case (val s id #"Enter Submits") ('undefined #"") (e (list #" onkeydown={(e) => e.key === 'Enter' && submit_" e #"(values_" e #")}")))
+      (case (val s id #"Delete Submits")
+        ('undefined #"")
+        (d (list #" tabindex='-1' onkeydown={(e) => { const tag = (e.target as HTMLElement).tagName; if (e.key === 'Delete' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)"
+                 (case (val s id #"Delete When State") ('undefined #"") (w (list #" && " (states-test w))))
+                 #") { e.preventDefault(); submit_" d #"(values_" d #"); } }}")))
       #">\n"
       #"  <legend>"
       (case (val s id #"Title Param")
@@ -1114,6 +1126,7 @@
                                    ((=/= (val s sec #"Text") 'undefined) (list #"  <p class='intro'>" (t (val s sec #"Text")) #"</p>\n"))
                                    ((=/= (val s sec #"Lines") 'undefined) (lines-table s sec))
                                    ((=/= (val s sec #"Pick") 'undefined) (pick-block s sec))
+                                   ((=/= (val s sec #"Tree") 'undefined) (tree-block s sec))
                                    ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
@@ -1135,6 +1148,17 @@
          ('undefined (list #"  {#if params." p #"}\n" body #"  {/if}\n"))
          (in (list #"  {#if [" (lists:join #", " (lists:map (lambda (x) (if (== x #"-") #"''" (js x))) (binary:split in #" " '(global trim_all))))
                    #"].includes(params." p #" ?? '')}\n" body #"  {/if}\n"))))))
+
+;; A Tree section: the runtime's trees (given the parameters) in the tree
+;; view, Expand levels open; clicking a node sets its Sets parameter to the
+;; node's id.
+(defun tree-block (s sec)
+  (list #"  <div class='card tree-card'>\n"
+        #"    <Tree data={tree_" (val s sec #"Name") #"} idMember='path' pathMember='path' displayValueMember='name' expandLevel={" (val s sec #"Expand" #"2") #"}"
+        #" onNodeClicked={(node: LTreeNode<TreeNode>) => (params." (val s sec #"Sets") #" = node.data?.id ?? '')} selectedNodeClass='node-selected'>\n"
+        #"      {#snippet nodeTemplate(node: LTreeNode<TreeNode>)}\n"
+        #"        {#if node.data}<span class='node-label'>{node.data.name}</span>{#each node.data.tags as tag}<span class={tag.class}>{tag.text}</span>{/each}{/if}\n"
+        #"      {/snippet}\n    </Tree>\n  </div>\n"))
 
 ;; A Pick section: its source's choices as buttons (class entry), the one
 ;; its Sets parameter holds active; clicking one sets it.
@@ -1396,6 +1420,7 @@
          (resets (lists:filter (lambda (f) (=/= (val s f #"Reset") 'undefined)) (app-view:things s sec))))
     (list
       #"  async function submit_" n #"(v: Record<string, string | number | string[]>) {\n"
+      (case (val s sec #"Confirm") ('undefined #"") (c (list #"    if (!confirm(t(" (js c) #"))) return;\n")))
       #"    done = '';\n"
       (case (val s sec #"Outcome")
         ('undefined

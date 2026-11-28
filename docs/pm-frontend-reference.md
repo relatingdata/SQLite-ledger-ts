@@ -420,35 +420,41 @@ cannot confuse it with the location. This component and
 `HierarchyGroupTreePicker.svelte` show it without the suffix; the
 selected value keeps the full name.
 
-## `frontend/src/routes/setup/chart-of-accounts/+page.svelte` — the CoA tree
+## `/setup/chart-of-accounts` — the CoA tree
 
-**Structural anchors**: the five top-level report categories cannot be
-renamed or deleted here, even where `revokeEntity` would allow it,
-because the Balance Sheet and P&L are built on them.
+Generated from the forms template: the tree is `trees.chartOfAccounts`,
+clicking an account setting the `account` parameter;
+`states.accountChosen` names it, and is `editable` unless it is a
+structural anchor. Under it, `formActions.addChildAccount` adds a child
+(`createEntity` with the parent's id, so a name found twice in the tree
+is no problem), `formActions.renameAccount` renames it (`renameEntity`,
+keeping its parent and account number; its name first from
+`sectionLoads.accountName`) and `formActions.deleteAccount` deletes it
+(`revokeEntity`), after asking, by its button or the Delete key.
+
+**Structural anchors**: the five top-level report categories, and the
+few further anchors the reports rest on (Sales Revenue, Cost of Goods
+Sold, Inventory, Departments), cannot be renamed or deleted here, even
+where `revokeEntity` would allow it, because the Balance Sheet and P&L
+are built on them.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "chart-of-accounts-edit" (`shared-fixtures/tests/chart-of-accounts-edit.csv`)
 
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`):
+Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/editor`,
+`/items`, `/locations`, `/pos`, `/post`, `/setup/business-setup`,
+`/setup/business-structure` (the Business Structure popup,
+`BusinessStructurePopup.svelte`) and `/setup/new-business`, each
+described in its own section.
 
-- `/account/password` — Account Settings: the user's own password
-  (`changeOwnPassword`), page size, number format and date format.
-- `/customer-terminal` — Customer Registration at a self-service
-  terminal, no staff login: `registerCustomer` (*Core Domain
-  Reference*, "Customer self-registration").
-- `/journal/[id]/[date]` — one journal entry's occurrence
-  (`getJournalEntry`), with Reverse (`reverseJournalEntry`).
-- `/reports/stock-out-risk` — `getStockOutRiskReport` (*The Stock API*,
-  "Reorder, lead times, and stock-out risk").
-- `/setup/bank-accounts` — register and unregister bank accounts, with
-  their balances (`registerBankAccount`, `unregisterBankAccount`,
-  `getBankAccounts`).
-- `/setup/business-structure` — the Business Structure popup
-  (`BusinessStructurePopup.svelte`).
-- `/setup/tree` — the whole entity tree, read-only (`getEntityTree`).
-- `/setup/users` — users and their roles per business
-  (`getUsers`, `createUserAccount`, `setUserActiveApi`,
-  `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`).
+Among the generated pages are `/account/password` (Account Settings:
+the user's own password, page size, number format and date format),
+`/reports/stock-out-risk` (`getStockOutRiskReport`; *The Stock API*,
+"Reorder, lead times, and stock-out risk") and `/setup/tree` (the whole
+entity tree, read-only, template `tree`).
 
 Section pages of tiles, one per screen in the section (template
 `tiles`): `/arap`, `/stock` and `/reports`.
