@@ -64,7 +64,7 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-77 of the 81 routes are generated. Each screen names its template, or
+78 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
@@ -261,7 +261,13 @@ the rows. A parameter can have a `Placeholder`, with `When Param` and
 its first choice; one with `Scan` (and `Scan Into`, a `Lines` section)
 adds to those rows on Enter what the runtime's `lineScans` makes of
 its text, then clears it. An `Each` table's `Other Action` is a second
-button per row, its `Other Label`. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
+button per row, its `Other Label`. A `Pick` section's `Class` is added to its
+list's, its `Hint` is under it, its `Insert` names a parameter the
+Insert key sets to `yes`, and its `Delete` an action the Delete key runs
+on the one picked. A section's `Into` names forms its action's returned
+values go into, instead of its own. A form field with `Choices From`
+another field of its form takes its choices from that field's value;
+the forms' choices load again after each save. An `Outcome` section's outcome can `set` parameters, and with `Kept` it
 stays when they change; outcomes also receive the `Each` tables' rows.
 An `Each` table's field can be a `checkbox` (`yes` when ticked). A
 `Section` with `Confirm` asks that question before its
@@ -595,7 +601,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 
 <!-- hand-written-web -->
 - `/items`
-- `/locations`
 - `/setup/business-setup`
 - `/setup/business-structure`
 <!-- /hand-written-web -->

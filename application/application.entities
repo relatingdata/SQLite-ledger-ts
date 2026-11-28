@@ -1644,55 +1644,40 @@ Root
     - :Entry Label=Memo Name=memo
     - :Entry Control=amount Label=Debit Name=debit
     - :Entry Control=amount Label=Credit Name=credit
-   "/locations" :Screen "Calls convertStorageSpace">/Root/Application/Calls/convertStorageSpace "Calls createEntity">/Root/Application/Calls/createEntity "Calls createLocation">/Root/Application/Calls/createLocation "Calls createLocationType">/Root/Application/Calls/createLocationType "Calls deleteLocation">/Root/Application/Calls/deleteLocation "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getLocationCurrencies">/Root/Application/Calls/getLocationCurrencies "Calls getLocationTypes">/Root/Application/Calls/getLocationTypes "Calls listLocations">/Root/Application/Calls/listLocations "Calls nominateLocationCurrency">/Root/Application/Calls/nominateLocationCurrency "Calls postJournalEntry">/Root/Application/Calls/postJournalEntry "Calls resolveOpenContainerAccounts">/Root/Application/Calls/resolveOpenContainerAccounts "Calls saveLocation">/Root/Application/Calls/saveLocation "Calls stageLine">/Root/Application/Calls/stageLine Source="frontend/src/routes/locations/+page.svelte" Title=Locations
-    - :Heading Text=Locations
-    - :Field Bind=newLocationType Control=input Label=Locations Placeholder="{translations.current['New type\u2026'] ?? 'New type\u2026'}" Type=text
-    - :Action Handler=addLocationType Label="+ Add type"
-    - :Use Component>/Root/Application/Components/Form "Prop fields"="{[\n            { name: 'name', label: 'Location name, e.g. Downtown Cellar', type: 'text' },\n            { name: 'city', label: 'City', type: 'text' },\n            { name: 'locationType', label: 'Type', type: 'select', options: locationTypes },\n            { name: 'timezone', label: 'Timezone', type: 'select', options: ALL_TIMEZONES },\n          ]}" "Prop onCancel"="{closeInsert}" "Prop onSubmit"="{createNewLocation}" "Prop showSubmitButton"="{false}"
-    - :Heading Text=Type
-    - :Field Bind=locationType Control=select Label=Type
-    - :Field Bind=newLocationType Control=input Label=Type Placeholder="{translations.current['New type\u2026'] ?? 'New type\u2026'}" Type=text
-    - :Action Handler=addLocationType Label="+ Add type"
-    - :Use Component>/Root/Application/Components/AddressList "Prop entityName"="{selectedName}"
-    - :Use Component>/Root/Application/Components/PhoneList "Prop entityName"="{selectedName}"
-    - :Use Component>/Root/Application/Components/ContactList "Prop entityName"="{selectedName}"
-    - :Heading Text=City
-    - :Field Bind=city Control=input Label=City
-    - :Heading Text=Timezone
-    - :Field Bind=timezone Control=select Label=Timezone
-    - :Heading Text=Capacity
-    - :Column Label=Bottles
-    - :Column Label=Cartons
-    - :Field Bind=bottleCapacity Control=input Label=Capacity Placeholder="e.g. 2000"
-    - :Field Bind=cartonCapacity Control=input Label=Capacity Placeholder="e.g. 100"
-    - :Field Bind=coldBottleCapacity Control=input Label=Capacity Placeholder="e.g. 200"
-    - :Field Bind=coldCartonCapacity Control=input Label=Capacity Placeholder="e.g. 20"
-    - :Action Handler="() => (addingCold = true)" Label="+ Add refrigerated section"
-    - :Action Handler=createColdSection
-    - :Action Handler=saveCold
-    - :Heading Text="Currencies this location trades in"
-    - :Action Handler="() => (addingCurrency = true)" Label=+
-    - :Field Bind=newCurrencyCode Control=input Label="Currencies this location trades in" Placeholder="e.g. USD"
-    - :Action Handler=addCurrencyToLocation Label=Add
-    - :Heading Text="Carton capacity"
-    - :Field Bind=cartonCapacity Control=input Label="Carton capacity" Placeholder="e.g. 6000"
-    - :Heading Text="Storage Actions"
-    - :Heading Text="Open a Container"
-    - :Field Bind=openContainerItem Control=input Label="Storage Actions" Placeholder="{translations.current['Item name\u2026'] ?? 'Item name\u2026'}"
-    - :Field Bind=openContainerHierarchy Control=select Label="Storage Actions"
-    - :Field Bind=openContainerFrom Control=select Label="Storage Actions"
-    - :Field Bind=openContainerCartonsOpened Control=input Label="Storage Actions" Placeholder=1
-    - :Field Bind=openContainerTo Control=select Label="Storage Actions"
-    - :Field Bind=openContainerUnitsProduced Control=input Label="Storage Actions" Placeholder="e.g. 24"
-    - :Action Handler=doOpenContainer Label="Open Container"
-    - :Heading Text="Convert Storage"
-    - :Field Bind=convertHierarchy Control=select Label="Storage Actions"
-    - :Field Bind=convertFrom Control=select Label="Storage Actions"
-    - :Field Bind=convertTo Control=select Label="Storage Actions"
-    - :Field Bind=convertQuantity Control=input Label="Storage Actions" Placeholder="{translations.current['Quantity'] ?? 'Quantity'}"
-    - :Action Handler=doConvertStorage Label=Convert
-    - :Action Handler=cancelEdit Label=Cancel
-    - :Action Handler=save Label=Save
+   "/locations" :Screen Intro="Retail outlets and warehouses \u2014 each has a real street address and phone number (the exact same mechanism already used for customers and providers), a city (locations in the same city can transfer stock between each other), and the real physical capacity of the space. Retail outlets track both shelving (bottles) and floor area (cartons), and, separately, real cold storage (sparkling wine, some beer) \u2014 genuinely smaller, distinct real estate, not a subdivision of the same shelf space, with its own real total. A warehouse deals in full cartons only." State=locationKind Template=forms Title=Locations
+    - :Field Control=hidden Name=location
+    - :Field Control=hidden Name=inserting
+    - :Section Class=list-toolbar Delete=deleteLocation "Empty Text"="None yet \u2014 press Insert to add one." Hint="Insert adds a new location. Delete removes the selected one." Insert=inserting Name=stores Pick=locationEntries Sets=location
+    - :Section Action=createLocationNamed Initial=newLocation Name=newLocation "Submit Label"=Create Title="New Location" "When Param"=inserting
+     a0 :Field Label="Location name, e.g. Downtown Cellar" Name=name
+     a1 :Field Label=City Name=city
+     a2 :Field Choices=locationTypes Control=select Label=Type Name=locationType
+     a3 :Field Choices=timezones Control=select Label=Timezone Name=timezone
+    - :Section Action=addLocationType Into="newLocation details" Name=newType "Submit Label"="+ Add type" "When Param"=inserting
+     a0 :Field Label="New location type" Name=newType Placeholder="New type\u2026" Reset=yes
+    - :Section Action=saveLocationDetails "Entity Param"=location "Heading Param"=location Load=locationDetails Name=details Uses="AddressList PhoneList ContactList" "When Param"=location
+     a0 :Field Choices=locationTypes Control=select Label=Type Name=locationType
+     a1 :Field Choices=timezones Control=select Hint="Used to decide what calendar day a sale or stock movement here happened on, in this location's own local time." Label=Timezone Name=timezone
+     a2 :Field Hint="Decides whether stock can transfer directly between locations \u2014 separate from any address above." Label=City Name=city
+     a3 :Field Control=number Label="Shelf bottles" Name=bottleCapacity Placeholder="e.g. 2000" "When State"=retail
+     a4 :Field Control=number Label="Carton capacity" Name=cartonCapacity Placeholder="e.g. 100"
+     a5 :Field Control=number Hint="Cold storage is its own space (a refrigerated section of this location), created when first given a capacity." Label="Refrigerated bottles" Name=coldBottleCapacity Placeholder="e.g. 200" "When State"=retail
+     a6 :Field Control=number Label="Refrigerated cartons" Name=coldCartonCapacity Placeholder="e.g. 20" "When State"=retail
+    - :Section Name=currencies Table=locationCurrencies Title="Currencies this location trades in" "When Param"=location "When State"=retail
+    - :Section Action=nominateLocationCurrency Intro="Nearly every real location trades only in its business's own home currency \u2014 this is only for a location genuinely near a national border, or one that otherwise takes real cash in another currency." Name=currency "Submit Label"="+ Nominate a further currency" "When Param"=location "When State"=retail
+     a0 :Field Label=Currency Name=currencyCode Placeholder="e.g. USD" Reset=yes
+    - :Section Action=openContainer Intro="Two, independent space movements \u2014 never a conversion, and never linked by a rate. Uses the hierarchies and values set up under Setup \u2192 Hierarchies." Name=openContainer "Submit Label"="Open Container" Title="Open a Container" "When Param"=location
+     a0 :Field Label=Item Name=item Placeholder="Item name\u2026"
+     a1 :Field Choices=hierarchies Control=select Empty="Hierarchy\u2026" Label=Hierarchy Name=hierarchy
+     a2 :Field Choices=hierarchyValues "Choices From"=hierarchy Control=select Empty="From\u2026" Label="Container value" Name=containerValue
+     a3 :Field Label="Containers opened" Name=cartonsOpened Placeholder=1
+     a4 :Field Choices=hierarchyValues "Choices From"=hierarchy Control=select Empty="To\u2026" Label="Unit value" Name=unitValue
+     a5 :Field Label="Units produced" Name=unitsProduced Placeholder="e.g. 24" Reset=yes
+    - :Section Action=convertStorage Name=convert "Submit Label"="Convert Storage" Title="Convert Storage" "When Param"=location
+     a0 :Field Choices=hierarchies Control=select Empty="Hierarchy\u2026" Label=Hierarchy Name=convertHierarchy
+     a1 :Field Choices=hierarchyValues "Choices From"=convertHierarchy Control=select Empty="From\u2026" Label=From Name=convertFrom
+     a2 :Field Choices=hierarchyValues "Choices From"=convertHierarchy Control=select Empty="To\u2026" Label=To Name=convertTo
+     a3 :Field Label=Quantity Name=convertQuantity Reset=yes
    "/login" :Screen "Fieldset Class"="card-legend form" Frame=app-frame "Frame Title"="Better Brighter Multi-Ledger" Intro="Welcome to Better Brighter Multi-Ledger \u2014 please log in." "Keep Together"="Better Brighter Multi-Ledger" Load=loginLanguage Template=forms Title="Log in"
     - :Field Choices=languages Label=Language Name=language Reacts=displayLanguage "When Choices"=yes
     - :Section Action=logIn Name=login "Saving Label"="Logging in\u2026" "Submit Label"="Log in"

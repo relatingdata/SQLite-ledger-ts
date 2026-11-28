@@ -449,7 +449,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## The remaining screens, by route
 
-Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/locations`, `/setup/business-setup`,
+Hand-written pages (`frontend/src/routes/…/+page.svelte`): `/items`, `/setup/business-setup`,
 `/setup/business-structure` (the Business Structure popup,
 `BusinessStructurePopup.svelte`), each
 described in its own section.
@@ -1032,31 +1032,42 @@ business's active ledger (`getActiveLedger(business) ?? 'Actual'`,
 in `createAndConfigureLocation` and `postLocation`), so a location added
 after a rollover is not filed in the closed ledger.
 
-## `frontend/src/routes/locations/+page.svelte` — Locations setup and storage actions
+## `/locations` — Locations setup and storage actions
+
+Generated from the forms template. The business's locations
+(`sources.locationEntries`, each with its city and type) are a list:
+picking one sets the `location` parameter, Insert opens the New
+location form (`formActions.createLocationNamed`, from
+`formInitials.newLocation`) and Delete deletes the one picked
+(`formActions.deleteLocation`, after asking). `states.locationKind`
+tells a retail location from a warehouse.
 
 A refrigerated section is a location of its own (its own entity and
 capacity), named with a suffix, since cold storage is separate space
-from the shelves. The page finds the business's `Locations` root in the
-entity tree by id.
+from the shelves: `formActions.saveLocationDetails` creates it under
+the business's `Locations` root (found in the entity tree by id) when
+it is first given a capacity, and saves it with the location after.
 
-**Timezones** are every IANA identifier `Intl` knows (the same data
-Luxon uses on the backend). **Location types** can be added
-(`getLocationTypes`/`createLocationType`), as address and phone types
-can.
+**Timezones** (`sources.timezones`) are every IANA identifier `Intl`
+knows (the same data Luxon uses on the backend). **Location types**
+(`sources.locationTypes`, `getLocationTypes`) can be added (`formActions.addLocationType`,
+`createLocationType`), as address and phone types can; the new type is
+chosen in the New location and the location's own form.
 
-**Storage actions** (Open Container, Convert Storage Space) use the
-hierarchies set up under Setup → Hierarchies. Open Container builds its
+**Storage actions** (Open Container, Convert Storage Space;
+`formActions.openContainer`, `formActions.convertStorage`) use the
+hierarchies set up under Setup → Hierarchies (`sources.hierarchies`,
+their values `sources.hierarchyValues`). Open Container builds its
 lines with `openContainerLines` ("`frontend/src/lib/canned-journal.ts`",
 above) after `resolveOpenContainerAccounts`, and posts them; it moves
 no stock quantity, only which tier the stock is in.
 
-**Nominated currencies** (`getLocationCurrencies`,
-`docs/multicurrency-design.md`) are the further currencies a location
-trades in, usually none.
+**Nominated currencies** (`tables.locationCurrencies`,
+`formActions.nominateLocationCurrency`, `docs/multicurrency-design.md`)
+are the further currencies a retail location trades in, usually none.
 
 Creating a location waits for the whole backend call, which also posts
-its Storage Capacity accounts, so the submit button stays disabled
-until it finishes.
+its Storage Capacity accounts.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "location-addresses-by-keyboard" (`shared-fixtures/tests/location-addresses-by-keyboard.csv`)

@@ -59,6 +59,15 @@ import {
   getCustomerStatement,
   getSalesReport,
   getHierarchy,
+  saveLocation,
+  createLocation,
+  deleteLocation,
+  getLocationTypes,
+  createLocationType,
+  getLocationCurrencies,
+  nominateLocationCurrency,
+  convertStorageSpace,
+  resolveOpenContainerAccounts,
   hierarchiesOf,
   getCashFlowForecast,
   getBusinessConfigurationReport,
@@ -187,6 +196,11 @@ import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode 
 import { parseMinorUnits, parseQuantity } from '$lib/money';
 import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
+import { openContainerLines, freshReference } from '$lib/canned-journal';
+
+/** A location's refrigerated section: a location of its own. */
+const COLD_SUFFIX = ' \u2014 Refrigerated';
+const ownLocations = async (business: string) => (await listLocations(asBusinessName(business)));
 
 export interface Context {
   business: string;
@@ -283,6 +297,20 @@ const againstAxis = (choices: Choice[], other: string): Choice[] => {
 };
 
 export const sources: Record<string, (business: string, ledger: string) => Promise<Choice[]>> = {
+  /** Every location type (getLocationTypes). */
+  locationTypes: async () => (await getLocationTypes()).map((x) => ({ value: x, label: x })),
+  /** The business's locations but their refrigerated sections, each
+   * with its city and type. */
+  locationEntries: async (business) =>
+    (await ownLocations(business)).filter((l) => !l.name.endsWith(COLD_SUFFIX)).map((l) => ({ value: l.name, label: l.name, note: `${l.city} \u00b7 ${l.location_type}` })),
+  /** Every IANA time zone the browser knows. */
+  timezones: async () => Intl.supportedValuesOf('timeZone').map((z) => ({ value: z, label: z })),
+  /** The business's hierarchies (getHierarchy), by name. */
+  hierarchies: async (business) => (await getHierarchy(business)).map((h) => ({ value: h.hierarchy, label: h.hierarchy })),
+  /** The values of one of the session business's hierarchies (the
+   * hierarchy given as the business argument). */
+  hierarchyValues: async (hierarchy) =>
+    !hierarchy ? [] : ((await getHierarchy(session.current?.businessName ?? '')).find((h) => h.hierarchy === hierarchy)?.values ?? []).map((x) => ({ value: x, label: x })),
   /** The business's retail stores (not a refrigerated one), with their city. */
   retailStores: async (business) =>
     (await listLocations(asBusinessName(business)))
@@ -1610,6 +1638,8 @@ export const sameGroup = (axes: Axes, a: string, b: string): boolean =>
 
 /** A form's first values. */
 export const formInitials: Record<string, () => Values> = {
+  /** A new location: Retail, in the browser's own time zone. */
+  newLocation: () => ({ name: '', city: '', locationType: 'Retail', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   /** A new business: this year's financial year, from 1 July, annual. */
   newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01` }),
   /** Closing through today. */
@@ -1622,6 +1652,85 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Creates a location (name, city, locationType, timezone) and chooses it. */
+  createLocationNamed: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    const city = v.city?.trim() ?? '';
+    if (!name || !city) throw new Error(t('Location name and city are both required.'));
+    await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, bottle_capacity: null, carton_capacity: null, timezone: v.timezone || 'UTC' });
+    return { location: name, inserting: '' };
+  },
+  /** Adds a location type (newType), chosen in the forms it goes into. */
+  addLocationType: async (_c, v) => {
+    const name = v.newType?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createLocationType(name);
+    return { locationType: name };
+  },
+  /** Saves the location chosen (location): its type, time zone, city and
+   * capacities; a refrigerated capacity creates its refrigerated section
+   * when it has none yet, or saves it. */
+  saveLocationDetails: async (c, v) => {
+    const num = (x: string | undefined) => (x ? Number(x) : null);
+    await saveLocation(v.location, { city: v.city, location_type: v.locationType, is_billing_address: false, bottle_capacity: num(v.bottleCapacity), carton_capacity: num(v.cartonCapacity), timezone: v.timezone }, c.business);
+    if (v.locationType === 'Retail') {
+      const coldName = `${v.location}${COLD_SUFFIX}`;
+      const all = await ownLocations(c.business);
+      const cold = all.find((l) => l.name === coldName);
+      if (cold || v.coldBottleCapacity || v.coldCartonCapacity) {
+        if (!cold) {
+          const tree = await getEntityTree();
+          const biz = tree.find((e) => e.name === c.business);
+          const parentId = tree.find((e) => e.name === 'Locations' && e.parent_id === biz?.id)?.id;
+          await createEntity({ name: coldName, parentId });
+        }
+        await saveLocation(coldName, { city: v.city, location_type: 'Retail', is_billing_address: false, bottle_capacity: num(v.coldBottleCapacity), carton_capacity: num(v.coldCartonCapacity), timezone: v.timezone }, c.business);
+      }
+    }
+    return { message: 'Saved.' };
+  },
+  /** Deletes the location chosen (location), after asking. */
+  deleteLocation: async (c, v) => {
+    if (!v.location || !confirm(`${t('Delete this location? This cannot be undone.')}\n\n${t(v.location)}`)) return;
+    await deleteLocation(v.location, c.business);
+    return { location: '', message: `${t(v.location)} ${t('deleted.')}` };
+  },
+  /** Nominates a further currency (currencyCode) the location chosen
+   * (location) trades in. */
+  nominateLocationCurrency: async (_c, v) => {
+    const code = v.currencyCode?.trim().toUpperCase() ?? '';
+    if (!code) throw new Error(t('Enter a currency code.'));
+    await nominateLocationCurrency(v.location, code);
+    return { message: 'Saved.' };
+  },
+  /** Opens containers of an item (item) at the location chosen
+   * (location): cartonsOpened of a hierarchy's (hierarchy) container
+   * value (containerValue) become unitsProduced of its unit value
+   * (unitValue): two space movements, and the item's value moved with
+   * them (openContainerLines). */
+  openContainer: async (c, v) => {
+    if (!v.location || !v.item || !v.hierarchy || !v.containerValue || !v.unitValue) throw new Error(t('Fill in the item, the hierarchy and both values.'));
+    const business = asBusinessName(c.business);
+    const ledger = asLedgerName(c.ledger);
+    const resolved = await resolveOpenContainerAccounts({ business: c.business, location: v.location, item: v.item, definitionDimensions: [[v.hierarchy, v.hierarchy]], containerValues: [v.containerValue], unitValues: [v.unitValue] });
+    const built = openContainerLines({ cartonsOpened: Number(v.cartonsOpened) || 1, unitsProduced: Number(v.unitsProduced) || 0, ...resolved });
+    const reference = freshReference('STORAGE-OPEN');
+    for (const line of built.spaceLines) await stageLine({ reference, business, ledger, account: asAccountName(line.account), accountId: line.accountId, amount_minor: line.amount_minor });
+    await postJournalEntry(reference, business, ledger);
+    if (built.valueLines.length > 0) {
+      const valueReference = `${reference}-ITEM-VALUE`;
+      for (const line of built.valueLines) await stageLine({ reference: valueReference, business, ledger, account: asAccountName(line.account), accountId: line.accountId, amount_minor: line.amount_minor });
+      await postJournalEntry(valueReference, business, ledger);
+    }
+    return { message: t('Container opened.') };
+  },
+  /** Converts storage at the location chosen (location): convertQuantity
+   * of a hierarchy's (convertHierarchy) value convertFrom into convertTo. */
+  convertStorage: async (c, v) => {
+    if (!v.location || !v.convertHierarchy || !v.convertFrom || !v.convertTo) throw new Error(t('Fill in the hierarchy and both values.'));
+    await convertStorageSpace({ business: c.business, ledger: c.ledger, itemName: v.location, definitionDimensions: [[v.convertHierarchy, v.convertHierarchy]], fromValues: [v.convertFrom], toValues: [v.convertTo], quantity: Number(v.convertQuantity) || 0 });
+    return { message: t('Storage converted.') };
+  },
   /** Completes a POS sale at a store (location), on a terminal
    * (terminal), of the cart (cart, as JSON): for cash (sale) paid by
    * paymentMethod with cashTendered, or on account to a customer. */
@@ -2220,7 +2329,7 @@ export const rowActions: Record<string, (c: Context, v: Values, key: string, inp
     const e = (await getEntityTree()).find((x) => String(x.id) === key);
     if (!e || !confirm(`${t('Delete this entity? This cannot be undone.')}\n\n${t(e.name)}`)) return;
     await revokeEntity(e.id);
-    return 'Deleted.';
+    return `${t(e.name)} ${t('deleted.')}`;
   },
   /** Lets an inactive user sign in again. */
   reactivateUser: async (_c, _v, key) => {
@@ -2262,6 +2371,12 @@ export const lineActions: Record<string, (c: Context, lines: Values[]) => Promis
 
 /** The tables a list screen shows above its list. */
 export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> = {
+  /** The further currencies the location chosen (location) trades in. */
+  locationCurrencies: async (_c, v) => ({
+    columns: [{ name: 'code', label: t('Currency') }],
+    rows: (v?.location ? await getLocationCurrencies(v.location).catch(() => [] as string[]) : []).map((code) => ({ cells: { code } })),
+    empty: t('Only the home currency.'),
+  }),
   /** The accounts of the Chart of Accounts prototype of a language
    * (prototype), which a new business reuses. */
   prototypeAccounts: async (_c, v) => ({
@@ -2867,6 +2982,23 @@ const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) 
 
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The location chosen (location): its type, time zone, city and
+   * capacities, and its refrigerated section's. */
+  locationDetails: async (c, v) => {
+    const all = await ownLocations(c.business);
+    const loc = all.find((l) => l.name === v.location);
+    const cold = all.find((l) => l.name === `${v.location}${COLD_SUFFIX}`);
+    const n = (x: number | null | undefined) => (x == null ? '' : String(x));
+    return {
+      locationType: loc?.location_type ?? '',
+      timezone: loc?.timezone ?? 'UTC',
+      city: loc?.city ?? '',
+      bottleCapacity: n(loc?.bottle_capacity),
+      cartonCapacity: n(loc?.carton_capacity),
+      coldBottleCapacity: n(cold?.bottle_capacity),
+      coldCartonCapacity: n(cold?.carton_capacity),
+    };
+  },
   /** The account chosen's (account) name, to rename it. */
   accountName: async (_c, v) => ({ name: (await entityById(v.account))?.name ?? '' }),
   /** The contact chosen's (contact) details: email, payment terms, credit
@@ -2914,6 +3046,12 @@ export const paramLoads: Record<string, (c: Context) => Promise<Values>> = {
 /** A forms screen's state, from its parameters: a name its sections'
  * When State matches, and lines to show. */
 export const states: Record<string, (c: Context, v: Values) => Promise<{ state: string; lines?: { label: string; value: string }[]; note?: string }>> = {
+  /** The location chosen (location): retail, or warehouse (any other type). */
+  locationKind: async (c, v) => {
+    if (!v.location) return { state: '' };
+    const loc = (await ownLocations(c.business)).find((l) => l.name === v.location);
+    return { state: loc?.location_type === 'Retail' ? 'retail' : 'warehouse' };
+  },
   /** A POS sale (its cart as JSON in cart): the subtotal, tax and
    * total, and the change due on cash tendered (cashTendered) for a cash
    * sale; ready once the cart has a line. */

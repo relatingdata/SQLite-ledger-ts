@@ -977,6 +977,18 @@
       (lists:map (lambda (f) (list #"  $effect(() => {\n    const from = params." (val s f #"Choices From") #" ?? '';\n"
                                    #"    sources." (val s f #"Choices") #"(from, '').then((cs) => (paramChoices." (val s f #"Name") #" = cs)).catch(() => (paramChoices." (val s f #"Name") #" = []));\n  });\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) params))
+      #"  // The forms' fields' choices, loaded again after each save.\n"
+      #"  async function loadFieldChoices() {\n"
+      (lists:map (lambda (f) (list #"    try {\n      const cs = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
+                                   #"      options." (val s f #"Name") #" = cs.map((c) => c.value);\n      optionLabels." (val s f #"Name") #" = Object.fromEntries(cs.map((c) => [c.value, c.label]));\n"
+                                   #"    } catch {\n      /* the field offers nothing to choose */\n    }\n"))
+                 (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) (lists:append (lists:map (lambda (sec) (app-view:things s sec)) sections))))
+      #"  }\n"
+      (lists:append (lists:map (lambda (sec)
+                                 (lists:map (lambda (f) (list #"  $effect(() => {\n    const from = String(" (form-values s sec) #"." (val s f #"Choices From") #" ?? '');\n"
+                                                              #"    sources." (val s f #"Choices") #"(from, context().ledger).then((cs) => {\n      options." (val s f #"Name") #" = cs.map((c) => c.value);\n      optionLabels." (val s f #"Name") #" = Object.fromEntries(cs.map((c) => [c.value, c.label]));\n    }).catch(() => (options." (val s f #"Name") #" = []));\n  });\n"))
+                                            (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) (app-view:things s sec))))
+                               sections))
       #"  onMount(async () => {\n"
       (case (val s id #"Needs Session")
         ('undefined #"")
@@ -990,10 +1002,7 @@
                                    (if (== (val s f #"Default") #"first") (list #"      if (!params." (val s f #"Name") #") params." (val s f #"Name") #" = paramChoices." (val s f #"Name") #"[0]?.value ?? '';\n") #"")
                                    #"    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
-      (lists:map (lambda (f) (list #"    try {\n      const cs = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
-                                   #"      options." (val s f #"Name") #" = cs.map((c) => c.value);\n      optionLabels." (val s f #"Name") #" = Object.fromEntries(cs.map((c) => [c.value, c.label]));\n"
-                                   #"    } catch {\n      /* the field offers nothing to choose */\n    }\n"))
-                 (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) (lists:append (lists:map (lambda (sec) (app-view:things s sec)) sections))))
+      #"    await loadFieldChoices();\n"
       #"  });\n"
       #"</script>\n\n"
       #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"
@@ -1172,7 +1181,14 @@
 (defun pick-block (s sec)
   (let ((n (list #"picks_" (val s sec #"Name")))
         (set (val s sec #"Sets")))
-    (list #"    <fieldset class='list-card'>\n"
+    (list #"    <fieldset class='list-card" (case (val s sec #"Class") ('undefined #"") (c (list #" " c))) #"'"
+          (if (andalso (== (val s sec #"Insert") 'undefined) (== (val s sec #"Delete") 'undefined)) #""
+            (list #" role='toolbar' tabindex='0' aria-keyshortcuts='Insert Delete' onkeydown={(e) => { const tag = (e.target as HTMLElement).tagName; if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;"
+                  (case (val s sec #"Insert") ('undefined #"") (i (list #" if (e.key === 'Insert') { e.preventDefault(); params." i #" = 'yes'; }")))
+                  (case (val s sec #"Delete") ('undefined #"")
+                    (d (list #" if (e.key === 'Delete' && params." set #") { e.preventDefault(); formActions." d #"(context(), { ...params }).then((next) => { settle(next, () => {}); refresh(); }).catch((err) => (error = err instanceof Error ? err.message : t('Could not complete.'))); }")))
+                  #" }}"))
+          #">\n"
           (case (val s sec #"Title") ('undefined #"") (ti (list #"      <legend>" (t ti) #"</legend>\n")))
           #"      {#if " n #".length === 0}<p class='empty'>" (t (val s sec #"Empty Text" #"None")) #"</p>{/if}\n"
           #"      {#each " n #" as c (c.value)}<button type='button' class='entry' class:active={params." set #" === c.value} onclick={() => (params." set #" = c.value)}>{#if c.note}<span class='ref'>{t(c.label)}</span> <span class='dim'>{c.note}</span>{:else}{t(c.label)}{/if}</button>{/each}\n"
@@ -1185,6 +1201,7 @@
                         #"          <span class='page-summary'>{" at #" * pageSize() + 1}{'\\u2013'}{Math.min((" at #" + 1) * pageSize(), " total #")} {t('of')} {" total #"}</span>\n"
                         #"          <button class='btn secondary' disabled={(" at #" + 1) * pageSize() >= " total #"} onclick={() => (params." pp #" = String(" at #" + 1))}>{t('Next')}</button>\n"
                         #"        </div>\n      {/if}\n"))))
+          (case (val s sec #"Hint") ('undefined #"") (h (list #"      <p class='keyboard-hint'>" (t h) #"</p>\n")))
           #"    </fieldset>\n")))
 
 ;; A section's heading from a parameter (Heading Param) and the shared
@@ -1496,12 +1513,17 @@
       (case (val s sec #"Outcome")
         ('undefined
          (list #"    const next = await formActions." (val s sec #"Action") #"(context(), { ...params, ...eachRows(), ..." stringified #" });\n"
-               #"    settle(next, (x) => (" (form-values s sec) #" = x));\n"))
+               (case (val s sec #"Into")
+                 ('undefined (list #"    settle(next, (x) => (" (form-values s sec) #" = x));\n"))
+                 (into (list #"    settle(next, (x) => {\n"
+                             (lists:map (lambda (o) (list #"      Object.assign(values_" o #", x);\n")) (binary:split into #" " '(global trim_all)))
+                             #"    });\n")))))
         (o (list #"    outcome_" n #" = null;\n"
                  #"    outcome_" n #" = await formOutcomes." o #"(context(), { ...params, ...eachRows(), ..." stringified #" });\n"
                  #"    Object.assign(params, outcome_" n #".set ?? {});\n")))
       (lists:map (lambda (f) (list #"    " (form-values s sec) #"." (val s f #"Name") #" = '';\n")) resets)
       #"    await refresh();\n"
+      #"    await loadFieldChoices();\n"
       #"  }\n")))
 
 ;; --- the review template -----------------------------------------------------
