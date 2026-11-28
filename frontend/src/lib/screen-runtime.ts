@@ -149,6 +149,9 @@ import {
   confirmRestockPickedLine,
   dispatchRestockRun,
   type RestockLineInput,
+  stageOrderDispatch,
+  postOrderDispatch,
+  exportInvoicePdf,
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
@@ -528,6 +531,13 @@ export const totals: Record<string, (lines: Line[], values: Values) => Totals> =
     const taxMinor = values.taxRate ? Math.round(subtotalMinor * (Number(values.taxRate) / 100)) : 0;
     return { subtotalMinor, taxMinor, totalMinor: subtotalMinor + taxMinor };
   },
+  /** A quantity times a sale price, with a tax percentage (taxRate) on
+   * top, for a screen with no lines. */
+  salePriceTaxRate: (_lines, values) => {
+    const subtotalMinor = values.quantity && values.salePrice ? parseQuantity(values.quantity) * parseMinorUnits(values.salePrice) : 0;
+    const taxMinor = values.taxRate ? Math.round(subtotalMinor * (Number(values.taxRate) / 100)) : 0;
+    return { subtotalMinor, taxMinor, totalMinor: subtotalMinor + taxMinor };
+  },
   /** A tax percentage (the taxRate field) of the subtotal. */
   taxRate: (lines, values) => {
     const subtotalMinor = subtotal(lines);
@@ -650,6 +660,31 @@ export const actions: Record<string, (c: Context, v: Values, lines: Line[]) => P
     });
     await postOrderReceipt(v.reference, business, ledger);
     return `Receipt ${v.reference} recorded against ${v.order}.`;
+  },
+  /** Fulfills (all or part of) a Sales Order: ships the item (with its
+   * cost of goods sold at the unit cost, unless it is a service) and
+   * invoices the customer at the sale price plus tax. */
+  orderDispatch: async (c, v) => {
+    if (!v.reference?.trim() || !v.order?.trim() || !v.customer || !v.quantity || !v.salePrice) {
+      throw new Invalid('Reference, SO reference, customer, quantity, and sale price are all required.');
+    }
+    if (!v.isService && (!v.item || !v.itemQty || !v.unitCost)) {
+      throw new Invalid('For a physical item, the item account, quantity account, and unit cost are all required.');
+    }
+    const business = asBusinessName(c.business);
+    const ledger = asLedgerName(c.ledger);
+    const sale = parseQuantity(v.quantity) * parseMinorUnits(v.salePrice);
+    await stageOrderDispatch({
+      reference: v.reference, business, ledger, so_reference: v.order,
+      item: v.isService ? undefined : v.item,
+      item_qty: v.isService ? undefined : v.itemQty,
+      unit_cost_minor: v.isService ? undefined : parseMinorUnits(v.unitCost),
+      customer: v.customer, quantity: parseQuantity(v.quantity), sale_price_minor: parseMinorUnits(v.salePrice),
+      tax_minor: v.taxRate ? Math.round(sale * (Number(v.taxRate) / 100)) : 0,
+      transdate: v.transdate, description: v.description || undefined,
+    });
+    await postOrderDispatch(v.reference, business, ledger);
+    return `Dispatch ${v.reference} recorded against ${v.order}.`;
   },
   salesOrder: async (c, v) => {
     if (!v.reference?.trim() || !v.customer || !v.item || !v.quantity || !v.price) {
@@ -1988,6 +2023,23 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
         options: { preferred: concept.alternates },
       };
     }),
+};
+
+/** A file to save: its name, type and content (base64). */
+export interface Download {
+  name: string;
+  type: string;
+  base64: string;
+}
+
+/** What a screen offers to download once saved (its last values). */
+export const downloads: Record<string, (c: Context, v: Values) => Promise<Download>> = {
+  /** The invoice for the dispatch just recorded, as a PDF. */
+  dispatchInvoice: async (c, v) => ({
+    name: `invoice-${v.reference}.pdf`,
+    type: 'application/pdf',
+    base64: await exportInvoicePdf({ invoiceReference: v.reference, customerName: v.customer, date: v.transdate, business: c.business, ledger: c.ledger, lineReferences: [v.reference] }),
+  }),
 };
 
 /** A line shown under a form, from its values. */

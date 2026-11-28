@@ -120,3 +120,4 @@ frontend/src/routes/session/+page.svelte
 frontend/src/routes/setup/+page.svelte
 frontend/src/routes/customer-terminal/+page.svelte
 frontend/src/routes/stock/restock/+page.svelte
+frontend/src/routes/stock/stock-dispatch/+page.svelte

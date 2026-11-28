@@ -2190,33 +2190,19 @@ Root
     - :Field Name=item Reacts=""
     - :Field After=reference Choices=customers Control=choose Empty="Select customer\u2026" Grow=yes Label=Customer Name=customer
     - :Field Label="Dispatch location" Name=deliveryLocation
-   "/stock/stock-dispatch" :Screen "Calls exportInvoicePdf">/Root/Application/Calls/exportInvoicePdf "Calls getBusinesses">/Root/Application/Calls/getBusinesses "Calls getEntityTree">/Root/Application/Calls/getEntityTree "Calls getLedgers">/Root/Application/Calls/getLedgers "Calls getOrderStatus">/Root/Application/Calls/getOrderStatus "Calls postOrderDispatch">/Root/Application/Calls/postOrderDispatch "Calls stageOrderDispatch">/Root/Application/Calls/stageOrderDispatch Source="frontend/src/routes/stock/stock-dispatch/+page.svelte" Title="Stock Dispatch"
-    - :Heading Text="Stock Dispatch"
-    - :Action Handler=downloadDispatchInvoicePdf Label="Generating\u2026"
-    - :Heading Text=Date
-    - :Field Bind=transdate Control=input Label=Date Type=date
-    - :Heading Text=Reference
-    - :Field Bind=reference Control=input Label=Reference Placeholder="e.g. INV-1001"
-    - :Heading Text="Sales Order"
-    - :Field Bind=soReference Control=input Label="Sales Order" Placeholder="e.g. SO-1001"
-    - :Heading Text=Customer
-    - :Field Bind=customer Control=select Label=Customer
-    - :Field Bind=isService Control=input Label="This is a service \u2014 no physical stock or cost of goods sold to recognize" Type=checkbox
-    - :Heading Text="Item / cost account"
-    - :Field Bind=item Control=select Label="Item / cost account"
-    - :Heading Text="Stock quantity account"
-    - :Field Bind=itemQty Control=select Label="Stock quantity account"
-    - :Heading Text="Unit cost"
-    - :Field Bind=unitCost Control=input Label="Unit cost" Placeholder=0.00
-    - :Heading Text=Quantity
-    - :Field Bind=quantity Control=input Label=Quantity Placeholder=0
-    - :Heading Text="Sale price per unit"
-    - :Field Bind=salePrice Control=input Label="Sale price per unit" Placeholder=0.00
-    - :Heading Text="Tax %"
-    - :Field Bind=taxRate Control=input Label="Tax %" Placeholder=0
-    - :Heading Text=Description
-    - :Field Bind=description Control=input Label=Description Placeholder=optional
-    - :Action Handler=save Label=Saving
+   "/stock/stock-dispatch" :Screen Action=orderDispatch Download=dispatchInvoice "Download Label"="Download invoice PDF" "Fail Text"="Could not record this dispatch." Intro="Fulfills (all or item of) a Sales Order \u2014 ships and invoices in one action. Toggle \"service\" off for a physical item to also recognize its cost of goods sold and reduce stock on hand." "Submit Label"=Save Template=transaction Title="Stock Dispatch" "Total Label"="Total invoiced" Totals=salePriceTaxRate
+    - :Field Control=date Label=Date Name=transdate
+    - :Field Control=text Label=Reference Name=reference Placeholder="e.g. INV-1001" Reset=yes
+    - :Field Control=text Label="Sales Order" Name=order Placeholder="e.g. SO-1001" Reacts=orderStatus
+    - :Field Choices=customers Control=choose Empty="Select customer\u2026" Grow=yes Label=Customer Name=customer
+    - :Field Control=checkbox Label="This is a service \u2014 no physical stock or cost of goods sold to recognize" Name=isService
+    - :Field Choices=postableAccounts Control=choose Empty="Select account\u2026" Grow=yes Label="Item / cost account" Name=item Unless=isService
+    - :Field Choices=postableAccounts Control=choose Empty="Select quantity account\u2026" Label="Stock quantity account" Name=itemQty Unless=isService
+    - :Field Control=amount Label="Unit cost" Name=unitCost Reset=yes Unless=isService
+    - :Field Control=quantity Label=Quantity Name=quantity Reset=yes
+    - :Field Control=amount Label="Sale price per unit" Name=salePrice Reset=yes
+    - :Field Control=percent Label="Tax %" Name=taxRate Reset=yes
+    - :Field Control=text Grow=yes Label=Description Name=description Placeholder=optional Reset=yes
    "/stock/stock-receipt" :Screen Action=orderReceipt "Fail Text"="Could not record this receipt." Intro="Fulfills (all or item of) a Purchase Order. Toggle \"service\" off for a physical item to also track its stock quantity \u2014 leave it on for anything with no quantity to track (labour, a service performed)." "Submit Label"=Save Template=transaction Title="Stock Receipt" "Total Label"="Total owed to provider" Totals=valueTaxRate
     - :Field Control=date Label=Date Name=transdate
     - :Field Control=text Label=Reference Name=reference Placeholder="e.g. RCPT-1001" Reset=yes

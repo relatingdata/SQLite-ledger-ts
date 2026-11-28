@@ -127,6 +127,9 @@
       #"    <button class='btn' onclick={submit} disabled={submitting" (if (== columns '()) #"" #" || filled.length === 0") #"}>\n"
       #"      {submitting ? t('Saving') + '\\u2026' : t(" (js (val s id #"Submit Label" #"Save")) #")}\n"
       #"    </button>\n"
+      (case (val s id #"Download")
+        ('undefined #"")
+        (_ (list #"    {#if lastValues}<button class='btn-link' onclick={download} disabled={downloading}>{downloading ? t('Generating') + '\\u2026' : t(" (js (val s id #"Download Label" #"Download")) #")}</button>{/if}\n")))
       (if (records? s id) (record-list s id) #"")
       #"  {/if}\n"
       #"</fieldset>\n")))
@@ -143,6 +146,7 @@
       #"  import { getLedgers, asBusinessName, ApiError" (if badge? #", listItems, type ItemSummary" #"") #" } from '$lib/api';\n"
       #"  import { sources, totals, actions, filters, reactions, "
       (if (records? s id) #"records, commands, type Row, " #"")
+      (if (== (val s id #"Download") 'undefined) #"" #"downloads, ")
       #"Invalid, type Choice, type Patch } from '$lib/screen-runtime';\n"
       (if (andalso (records? s id) (paged? s id)) #"  import PageButtons from '$lib/PageButtons.svelte';\n  import { pageRows, pageCount, movePage, pageSize } from '$lib/pagination';\n" #"")
       #"\n"
@@ -151,6 +155,17 @@
       #"  let business = $state('');\n  let ledger = $state('');\n"
       #"  let loading = $state(true);\n  let submitting = $state(false);\n"
       #"  let error = $state('');\n  let message = $state('');\n\n"
+      (case (val s id #"Download")
+        ('undefined #"")
+        (d (list #"  // What was last saved, for its download (Download).\n"
+                 #"  let lastValues: Record<string, string> | null = $state(null);\n  let downloading = $state(false);\n"
+                 #"  async function download() {\n    if (!lastValues) return;\n    downloading = true;\n    error = '';\n"
+                 #"    try {\n      const file = await downloads." d #"(context(), lastValues);\n"
+                 #"      const binary = atob(file.base64);\n      const bytes = new Uint8Array(binary.length);\n"
+                 #"      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);\n"
+                 #"      const url = URL.createObjectURL(new Blob([bytes], { type: file.type }));\n"
+                 #"      const a = document.createElement('a');\n      a.href = url;\n      a.download = file.name;\n      a.click();\n      URL.revokeObjectURL(url);\n"
+                 #"    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    } finally {\n      downloading = false;\n    }\n  }\n\n")))
       #"  const initial = (): Record<string, string> => ({ "
       (lists:join #", " (lists:map (lambda (f) (list (val s f #"Name") #": " (initial s f))) fields))
       #" });\n"
@@ -190,6 +205,7 @@
       #"    try {\n"
       #"      message = await actions." (val s id #"Action") #"(context(), values, "
       (if lines? #"filled.map(({ key, ...l }) => l)" #"[]") #");\n"
+      (if (== (val s id #"Download") 'undefined) #"" #"      lastValues = { ...values } as Record<string, string>;\n")
       (lists:filtermap (lambda (f) (case (val s f #"Reset")
                                      ('undefined 'false)
                                      (_ (tuple 'true (list #"      values." (val s f #"Name") #" = initial()." (val s f #"Name") #";\n")))))

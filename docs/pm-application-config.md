@@ -64,12 +64,12 @@ build output, ignored by git, written by `make generate`.
 
 ### Templates
 
-67 of the 81 routes are generated. Each screen names its template, or
+68 of the 81 routes are generated. Each screen names its template, or
 takes its base screen's (Variants, below):
 
 | Template | Screens | Reads |
 |---|---|---|
-| `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
+| `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
 | `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Home, Log in, Session, Configuration, Customer Registration | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
@@ -130,6 +130,10 @@ account as a tree, its debit and its credit); an `input` column is a
 number field whose change saves the row through the section's `save`.
 The report can end with a total line (`grandTotal`, class `grand-total`)
 or give a message in place of its sections.
+
+A `transaction` screen with `Download` offers, once saved, a button
+(`Download Label`) that fetches a file from the runtime's `downloads`
+(given the values saved) and saves it in the browser.
 
 In `forms`, each `Section` is a form drawn by
 `frontend/src/lib/components/Form.svelte` under its `Title`: its fields
@@ -409,10 +413,11 @@ hand, in the runtime module:
   `fromLocationChanged`, `itemSources`, `providerPrice`, `orderStatus`,
   `outerAxisChanged`, `innerAxisChanged`, `ledgerAChanged`, `periodChosen`,
   `displayLanguage`, `businessChosen`, `warehouseChosen`, `outletChosen`);
-- `totals`: `lineTax`, `taxRate`, `valueTaxRate`, `quantityTimesPrice`;
+- `totals`: `lineTax`, `taxRate`, `valueTaxRate`, `quantityTimesPrice`, `salePriceTaxRate`;
 - `actions`: the backend calls a submit makes (`purchase` and `sale`, on
   account or, when the party is `Cash`, paid at once; `transfer`,
-  `purchaseOrder`, `salesOrder`, `orderReceipt`, `quotation`);
+  `purchaseOrder`, `salesOrder`, `orderReceipt`, `orderDispatch`, `quotation`),
+  and `downloads` what a saved one offers (`dispatchInvoice`);
 - `reports`: `trialBalance`, `balanceSheet`, `belowReorder`, `storageSpace`, `aged`, `reminders`, `statement`, `sales`, `cashFlow`, `businessConfiguration`, `stockOutRisk`, `journalEntries`, `compareLedgers`, and for `drill` `profitAndLossByAxis`, `stockMovement`, `inventoryListing` (a row can carry a class, `mark`, and cells classes, `marks`);
 - `formInitials`, `formActions`, `previews`: a `forms` screen's forms
   (`pageSize`, `formats`, `closeThrough`; `savePageSize`, `saveFormats`,
@@ -525,7 +530,6 @@ Hand-written web pages (`frontend/src/routes`, by route):
 - `/setup/chart-of-accounts`
 - `/setup/new-business`
 - `/setup/tree`
-- `/stock/stock-dispatch`
 <!-- /hand-written-web -->
 
 Hand-written TUI screens (`tui/src/screens`, by file):

@@ -8,8 +8,8 @@ what it does not have.
 There is no Service entity. A service is a Stock Receipt or Stock
 Dispatch line without a quantity.
 
-- **Where**: the Stock Receipt (`frontend/src/routes/stock/stock-receipt/`)
-  and Stock Dispatch (`frontend/src/routes/stock/stock-dispatch/`) pages
+- **Where**: the Stock Receipt (`/stock/stock-receipt`, generated)
+  and Stock Dispatch (`/stock/stock-dispatch`, generated) pages
   have an `isService` checkbox ("This is a service — no physical stock
   quantity to track"). Ticked, the page sends `item_qty: undefined` to
   `stageOrderReceipt` or `stageOrderDispatch`.
