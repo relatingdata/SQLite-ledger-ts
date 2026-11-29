@@ -3253,6 +3253,25 @@ test('getBalanceSheet: a real close must not leave Current Year Earnings still s
   assert.equal(afterClose.total_assets_minor, afterClose.total_liabilities_minor + afterClose.total_equity_minor);
 });
 
+test('getBalanceSheet: Current Year Earnings is as of the as-of date, so an entry dated after it leaves the sheet balanced', () => {
+  const biz = fx.freshBusiness('BSAsOfTest Co');
+  const revenueName = fx.uniqueName('BSAsOfTest Revenue');
+  db.create(fx.coaCategoryRoot(biz.business, 'Income'), db.typeRootName, revenueName, fx.userId);
+  const cashAccount = db.requireEntityById(db.resolveBusinessCoaAccountId(biz.business, 'Cash and Bank'), db.typeRootName).name;
+
+  db.stageLine({ reference: 'BSAO-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-08-01', account: db.asAccountName(revenueName), amount_minor: -70000 });
+  db.stageLine({ reference: 'BSAO-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-08-01', account: db.asAccountName(cashAccount), amount_minor: 70000 });
+  db.postJournalEntry('BSAO-1', biz.business, biz.actualLedger, fx.userId);
+  db.stageLine({ reference: 'BSAO-2', business: biz.business, ledger: biz.actualLedger, transdate: '2027-09-15', account: db.asAccountName(revenueName), amount_minor: -30000 });
+  db.stageLine({ reference: 'BSAO-2', business: biz.business, ledger: biz.actualLedger, transdate: '2027-09-15', account: db.asAccountName(cashAccount), amount_minor: 30000 });
+  db.postJournalEntry('BSAO-2', biz.business, biz.actualLedger, fx.userId);
+
+  const august = db.getBalanceSheet(biz.business, biz.actualLedger, '2027-08-31');
+  const earnings = august.equity.find((l) => l.name === 'Current Year Earnings');
+  assert.equal(earnings?.credit_minor, 70000, 'only the income up to the as-of date is this sheet\'s earnings');
+  assert.equal(august.balanced, true, 'an entry dated after the as-of date must not unbalance the sheet');
+});
+
 test("closeBooks: division is only a real, pure sub-totaling/reporting dimension - every division's net income rolls into the exact same, single, chosen Retained Earnings account, never a separate, division-specific one", () => {
   const biz = fx.freshBusiness('MultiDivCloseTest Co');
   const retailDivision = fx.uniqueName('MultiDivCloseTest Retail Division');

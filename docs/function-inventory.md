@@ -4559,7 +4559,7 @@ Called from: production: db-journal.ts (countJournalEntries ×1, createRecurring
 stageLine(line: StagedLine): void
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 160 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 164 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
 
 **`getStagedLines`** *(exported)*
 
@@ -4807,7 +4807,7 @@ Called from: production: db-journal.ts (commitStagedQuantityMovement ×1, postJo
 postJournalEntry(reference: string, business: BusinessName, ledger: LedgerName, userId: UserId): void
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.postJournalEntry ×1); db-journal.ts (postAPPayment ×1, postARReceipt ×1, postOrderDispatch ×2, postOrderReceipt ×1, reverseJournalEntry ×1); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×1, completeStockTake ×1, dispatchItems ×2, ensureLocationCapacityAccount ×1, receiveItems ×2, receiveStockPhysical ×1, and 2 more); db.ts (allocatePayment ×1, completePosSale ×1, convertStorageSpace ×1, openStorageContainer ×2, payEmployeeWages ×2, postInvoice ×1) · tests: 78 call(s) in 1 file(s) · tooling: 7 call(s) in 5 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.postJournalEntry ×1); db-journal.ts (postAPPayment ×1, postARReceipt ×1, postOrderDispatch ×2, postOrderReceipt ×1, reverseJournalEntry ×1); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×1, completeStockTake ×1, dispatchItems ×2, ensureLocationCapacityAccount ×1, receiveItems ×2, receiveStockPhysical ×1, and 2 more); db.ts (allocatePayment ×1, completePosSale ×1, convertStorageSpace ×1, openStorageContainer ×2, payEmployeeWages ×2, postInvoice ×1) · tests: 80 call(s) in 1 file(s) · tooling: 7 call(s) in 5 file(s)
 
 **`commitStagedQuantityMovement`** *(exported)*
 
@@ -5473,7 +5473,7 @@ Called from: production: call-dispatch/reports.ts (reportsFunctions.getTrialBala
 getBalanceSheet(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string): BalanceSheet
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (resolveRolloverLines ×1) · tests: 13 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (resolveRolloverLines ×1) · tests: 14 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
 
 **`buildCategoryTree`** *(exported)*
 
@@ -6175,7 +6175,7 @@ Called from: production: call-dispatch/arap.ts (arapFunctions.postAPPayment ×1,
 asAccountName(name: string): AccountName
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.removeStagedLine ×1, journalFunctions.stageLine ×1); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×2); call-dispatch/projects.ts (projectsFunctions.clockInToProject ×1); call-dispatch/stock-lots.ts (stockLotsFunctions.writeOffItems ×1); db-journal.ts (postOrderDispatch ×6, postOrderReceipt ×4, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); and 4 more file(s) · tests: 239 call(s) in 2 file(s) · tooling: 16 call(s) in 4 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.removeStagedLine ×1, journalFunctions.stageLine ×1); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×2); call-dispatch/projects.ts (projectsFunctions.clockInToProject ×1); call-dispatch/stock-lots.ts (stockLotsFunctions.writeOffItems ×1); db-journal.ts (postOrderDispatch ×6, postOrderReceipt ×4, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); and 4 more file(s) · tests: 243 call(s) in 2 file(s) · tooling: 16 call(s) in 4 file(s)
 
 **`asLocationName`** *(exported)*
 
@@ -6287,7 +6287,7 @@ Called from: tests: 9 call(s) in 1 file(s)
 requireEntityById<TBrand extends string>(id: number, type: TypeDescriptor<TBrand>): TypedNode<TBrand>
 ```
 
-Called from: production: db-seed.ts (migrateForBusinessTypes ×1, migrateForMenuEntities ×3); db.ts (addFinancialStatementNote ×1, copyChildren ×2, createItem ×1, ensureSkill ×1, nominateBankAccount ×1, setEntityLink ×1, and 1 more) · tests: 18 call(s) in 1 file(s) · tooling: 3 call(s) in 2 file(s)
+Called from: production: db-seed.ts (migrateForBusinessTypes ×1, migrateForMenuEntities ×3); db.ts (addFinancialStatementNote ×1, copyChildren ×2, createItem ×1, ensureSkill ×1, nominateBankAccount ×1, setEntityLink ×1, and 1 more) · tests: 19 call(s) in 1 file(s) · tooling: 3 call(s) in 2 file(s)
 
 **`create`** *(exported)*
 
@@ -6295,7 +6295,7 @@ Called from: production: db-seed.ts (migrateForBusinessTypes ×1, migrateForMenu
 create<TParentBrand extends string, TChildBrand extends string>(parent: TypedNode<TParentBrand>, type: TypeDescriptor<TChildBrand>, name: string, userId: UserId): TypedNode<TChildBrand>
 ```
 
-Called from: production: db-projects.ts (createLiveProject ×1, createMilestone ×1); db-prototypes.ts (createPrototype ×1); db-seed.ts (ensureSection ×1, migrateForBusinessTypes ×7, migrateForCashCustomerAndProvider ×2, migrateForCogsTag ×1, migrateForContactTypesAndPerBusinessContacts ×4, migrateForEnglishStringAuditGap ×3, and 6 more); db-stock.ts (ensureUnitsTrackingBaseAccounts ×2, setLocation ×2); db.ts (addFinancialStatementNote ×2, addTyped ×1, copyChildren ×3, createBusiness ×5, createContact ×1, createItem ×2, and 20 more) · tests: 185 call(s) in 1 file(s) · tooling: 22 call(s) in 7 file(s)
+Called from: production: db-projects.ts (createLiveProject ×1, createMilestone ×1); db-prototypes.ts (createPrototype ×1); db-seed.ts (ensureSection ×1, migrateForBusinessTypes ×7, migrateForCashCustomerAndProvider ×2, migrateForCogsTag ×1, migrateForContactTypesAndPerBusinessContacts ×4, migrateForEnglishStringAuditGap ×3, and 6 more); db-stock.ts (ensureUnitsTrackingBaseAccounts ×2, setLocation ×2); db.ts (addFinancialStatementNote ×2, addTyped ×1, copyChildren ×3, createBusiness ×5, createContact ×1, createItem ×2, and 20 more) · tests: 186 call(s) in 1 file(s) · tooling: 22 call(s) in 7 file(s)
 
 **`isGenuineCategoryOrItemsRoot`** *(exported)*
 
@@ -6935,7 +6935,7 @@ Called from: production: call-dispatch/pos.ts (posFunctions.lookupByUpc ×1) · 
 resolveBusinessCoaAccountId(businessName: BusinessName, accountName: string): number
 ```
 
-Called from: production: db-journal.ts (createRecurringJournal ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, resolveCashAtBankAccount ×1, resolveRolloverLines ×1); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 23 call(s) in 1 file(s)
+Called from: production: db-journal.ts (createRecurringJournal ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, resolveCashAtBankAccount ×1, resolveRolloverLines ×1); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 24 call(s) in 1 file(s)
 
 **`ensureCombinationAccountLeaf`** *(exported)*
 

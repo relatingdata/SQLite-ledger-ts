@@ -1272,6 +1272,22 @@ tutorial-section-user-manual-manufacturing-tui: generate
 	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_Manufacturing_Tutorial_Section_TUI.pdf"
 
+# The same for Chapter 5's Tutorial Dwelling Construction: seeded by
+# test-e2e-project-builder-tutorial alone (one tutorial's business per
+# capture run), its screens captured into
+# docs/manual-images-project-builder-tutorial-tui/, embedded by
+# docs/user-manual-ch5b-project-builder-tutorial-tui.md.
+tutorial-section-user-manual-project-builder-tui: generate
+	@$(MAKE) --no-print-directory test-e2e-project-builder-tutorial MIDDLEWARE=legacy
+	@$(MAKE) --no-print-directory ensure-servers
+	@rm -f $(HOME)/.sql-ledger-ts-tui/session.json
+	cd tui && $(RUN_NPM_SCRIPT) build
+	cd backend && $(RUN_SCRIPT) scripts/capture-project-builder-tui-transcripts.ts
+	cd docs && pandoc user-manual-ch5b-project-builder-tutorial-tui.md -o ../sql-ledger-ts_Project_Builder_Tutorial_Section_TUI.pdf \
+	  --pdf-engine=xelatex -V documentclass=book -V geometry:margin=1in \
+	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
+	@echo "Built sql-ledger-ts_Project_Builder_Tutorial_Section_TUI.pdf"
+
 # The one, real command that proves the Tutorial still passes, on
 # both its real paths, AND leaves every real manual it feeds already
 # brought back up to date from that exact, same, fresh run - per

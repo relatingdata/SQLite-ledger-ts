@@ -23,7 +23,7 @@
 | `make verify-fresh` | `reset-db`, then `scripts/sanity-check-db-loads.ts`, then `make test` |
 | `make manual` / `make programmer-manual` / `make historical-manual` | Builds the User Manual / this Programmer's Manual / the Historical Design & Decision Log, each from its own source chapters via pandoc + xelatex |
 | `make tutorial-section-user-manual` | The User Manual's Chapter 3 alone, as a PDF, with screenshots from `test-e2e-tutorial-browser` |
-| `make tutorial-section-user-manual-tui` / `make tutorial-section-user-manual-manufacturing-tui` | Chapters 3 and 4 as terminal transcripts, as PDFs: the API-path tutorial, then `backend/scripts/capture-tui-transcripts.ts` or `capture-manufacturing-tui-transcripts.ts` driving the built terminal UI. They fail while the terminal UI does not start |
+| `make tutorial-section-user-manual-tui` / `make tutorial-section-user-manual-manufacturing-tui` / `make tutorial-section-user-manual-project-builder-tui` | Chapters 3, 4 and 5 as terminal transcripts (3b, 4b, 5b), as PDFs: the API-path tutorial, then `backend/scripts/capture-tui-transcripts.ts`, `capture-manufacturing-tui-transcripts.ts` or `capture-project-builder-tui-transcripts.ts` driving the built terminal UI (`capture-tui.ts`: each screen as it opens, and with a capture's `keys`, again after those keys). They fail while the terminal UI does not start |
 | `make screens-inventory` | Regenerates `docs/screens-inventory.md` from the live frontend route tree |
 | `make function-inventory` / `make check-function-inventory` | Regenerates / checks `docs/function-inventory.md` against the live backend source |
 | `make servers-status` / `make ensure-servers` / `make stop-servers` | Dev-server lifecycle management, see below |

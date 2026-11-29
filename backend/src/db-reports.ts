@@ -712,7 +712,7 @@ export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerNa
     liabilities_tree.push({ ...line, is_leaf: true, children: [] });
   }
 
-  const { net_income_minor } = getProfitAndLoss(businessName, ledgerName, undefined, undefined, false);
+  const { net_income_minor } = getProfitAndLoss(businessName, ledgerName, undefined, asOfDate, false);
   if (net_income_minor !== 0) {
     const raw = -net_income_minor;
     const line: StatementLine = {

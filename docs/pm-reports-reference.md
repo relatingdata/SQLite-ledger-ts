@@ -59,7 +59,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 `getBalanceSheet` uses `getBusinessReports` only for structural grouping (which category an account falls under); the actual balance per line always comes from `getLedgerBalances`. `is_contra` marks a line whose balance landed in the column opposite its section's normal side (an Asset with a credit balance, say) — genuinely unusual, not an error, worth flagging rather than presenting as an ordinary signed number.
 
-It includes a "Current Year Earnings" equity line equal to net income from `getProfitAndLoss`. Without it, Assets = Liabilities + Equity would hold only right after a close: until then, income has increased Assets with no Equity entry.
+It includes a "Current Year Earnings" equity line equal to net income from `getProfitAndLoss` up to the as-of date, the same date every other line is as of (an entry dated after it, a project accepted for next year, say, is in neither). Without it, Assets = Liabilities + Equity would hold only right after a close: until then, income has increased Assets with no Equity entry.
 
 Accounts Receivable and Accounts Payable are summed separately via `sumHierarchyDescendants`, because `Customers`/`Vendors` are Vocabulary words living structurally outside the Chart of Accounts, reached only through the "Header Account" hierarchy link — generic, not hardcoded by name, so any entity linked to a heading that way is included. The two differ: a customer reaches "Accounts Receivable" only via an indirect hierarchy child ("Customers"), while a vendor (`createProvider`) lives directly under "Accounts Payable" itself — so the header account's own id is also a valid starting point for the walk, not just its hierarchy children.
 
@@ -69,6 +69,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "balance sheet computes real totals and confirms Assets = Liabilities + Equity" (`backend/test/db.test.ts`)
 - "Balance Sheet and P&L split each line into debit/credit columns per accounting convention, and flag a line whose balance sits opposite its normal side" (`backend/test/db.test.ts`)
 - "getBalanceSheet: a real close must not leave Current Year Earnings still showing the closed period's net income" (`backend/test/db.test.ts`)
+- "getBalanceSheet: Current Year Earnings is as of the as-of date, so an entry dated after it leaves the sheet balanced" (`backend/test/db.test.ts`)
 - "getBalanceSheet includes real AR/AP posted directly to customer/vendor names — without this, any ledger with outstanding AR/AP silently fails to balance" (`backend/test/db.test.ts`)
 
 ## Profit and Loss
