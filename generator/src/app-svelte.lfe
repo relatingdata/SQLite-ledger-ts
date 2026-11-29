@@ -21,7 +21,6 @@
     (#"transaction" (transaction s id))
     (#"not-implemented" (not-implemented s id))
     (#"tiles" (tiles s id))
-    (#"compose" (compose s id))
     (#"report" (report s id))
     (#"drill" (drill s id))
     (#"forms" (forms s id))
@@ -71,23 +70,6 @@
                            #"<h3>" (t (val s tile #"Title")) #"</h3><p>" (t (val s tile #"Description" #"")) #"</p></a>\n"))
                    (lists:filter (lambda (p) (== (kind s p) #"Tile")) (app-view:things s id)))
         #"  </div>\n</fieldset>\n"))
-
-;; A screen that is one or more existing components, each with fixed props.
-(defun compose (s id)
-  (let ((uses (lists:filter (lambda (p) (== (kind s p) #"Use")) (app-view:things s id))))
-    (list #"<script lang='ts'>\n" (header s id)
-          (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
-                     (lists:usort (lists:map (lambda (u) (app-entities:name s (app-view:target s u #"Component"))) uses)))
-          #"</script>\n\n"
-          (lists:map (lambda (u)
-                       (list #"<" (app-entities:name s (app-view:target s u #"Component"))
-                             (lists:filtermap (lambda (r)
-                                                (case r
-                                                  ((tuple (binary "Prop " (prop binary)) v) (tuple 'true (list #" " prop #"={" (js v) #"}")))
-                                                  (_ 'false)))
-                                              (app-view:relations s u))
-                             #" />\n"))
-                     uses))))
 
 ;; --- the transaction template ------------------------------------------------
 ;;

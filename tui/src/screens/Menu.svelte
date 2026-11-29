@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MenuScreenKey = 'business-structure' | 'payment' | 'customers';
+  export type MenuScreenKey = 'business-structure';
 
   // Which real menu-link hrefs this TUI actually knows how to open —
   // matched on href (the real, stable, hand-authored route path),
@@ -8,8 +8,6 @@
   // reports it isn't wired up yet rather than vanishing.
   const KNOWN_SCREENS: Record<string, MenuScreenKey> = {
     '/setup/business-structure': 'business-structure',
-    '/arap/ap-payment': 'payment',
-    '/contacts?focus=customers': 'customers',
   };
 </script>
 
@@ -77,7 +75,7 @@
       onSelect={(item) => {
         const link = selectableLinks.find((l) => l.key === item.value);
         const known = link ? KNOWN_SCREENS[link.href] : undefined;
-        if (link && generatedScreens[link.href]) {
+        if (link && generatedScreens[link.href.split('?')[0]]) {
           onOpenGenerated(link.href);
         } else if (known) {
           onOpenScreen(known);

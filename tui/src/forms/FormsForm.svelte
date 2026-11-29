@@ -65,7 +65,8 @@
     ledgerName,
     onBack,
     onGo = () => {},
-  }: { spec: Desc; businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void } = $props();
+    query = '',
+  }: { spec: Desc; businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void; query?: string } = $props();
 
   const t = (word: string) => translations.current[word] ?? word;
   const words = (x: string | undefined) => (x ?? '').split(' ').filter(Boolean);
@@ -88,7 +89,11 @@
 
   // --- the parameters --------------------------------------------------------
   const defaultOf = (f: Desc) => (f.default === 'today' || (control(f) === 'date' && f.default === undefined) ? todayIsoDate() : f.default === 'first' ? '' : (f.default ?? ''));
-  let values: Values = $state(Object.fromEntries(params.map((f) => [f.name, defaultOf(f)])));
+  // A parameter with Query starts from that parameter of the route's
+  // query, as the web's follows the page's address.
+  // svelte-ignore state_referenced_locally
+  const fromQuery = new URLSearchParams(query);
+  let values: Values = $state(Object.fromEntries(params.map((f) => [f.name, (f.query && fromQuery.get(f.query)) || defaultOf(f)])));
   let paramChoices: Record<string, Choice[]> = $state({});
   let screenState = $state('');
   let stateLines: { label: string; value: string }[] = $state([]);
@@ -256,6 +261,7 @@
     | { kind: 'list'; sec: Desc }
     | { kind: 'lines'; sec: Desc }
     | { kind: 'adding'; sec: Desc; second: boolean }
+    | { kind: 'record'; sec: Desc; f: Desc; key: string }
     | { kind: 'tiles' };
   // The line being added (its section, and its values), or the member
   // or group being added in a tree.
@@ -285,6 +291,10 @@
         }
       } else if (sec.pick || sec.tree || (sec.each && sec.action)) {
         if (rowsOf(sec).length > 0) out.push({ kind: 'list', sec });
+      } else if (sec.each) {
+        // An Each table with no action: each record's fields, filled in
+        // for another section's action.
+        for (const r of records[sec.name] ?? []) for (const f of fieldsOf(sec).filter(shown)) out.push({ kind: 'record', sec, f, key: r.key });
       } else if (isForm(sec) && !(sec.once && outcomes[sec.name])) {
         for (const f of fieldsOf(sec).filter(shown)) out.push({ kind: 'field', sec, f });
         if (sec.action || sec.outcome) out.push({ kind: 'button', sec });
@@ -343,17 +353,23 @@
     const all = f.choices ? (fieldChoices[`${sec.name}.${f.name}`] ?? []) : control(f) === 'checkbox' ? [{ value: '', label: 'No' }, { value: 'yes', label: 'Yes' }] : optionsOf(f);
     return f.empty !== undefined ? [{ value: '', label: f.empty }, ...all] : all;
   }
-  const valueOf = (s: Stop) => (s.kind === 'param' ? values[s.f.name] : s.kind === 'field' ? (lineFor ? line[s.f.name] : forms[s.sec.name]?.[s.f.name]) : undefined);
+  const valueOf = (s: Stop) =>
+    s.kind === 'param' ? values[s.f.name] : s.kind === 'field' ? (lineFor ? line[s.f.name] : forms[s.sec.name]?.[s.f.name]) : s.kind === 'record' ? recordOf(s)?.values[s.f.name] : undefined;
   function listOf(s: Stop): Row[] {
     if (s.kind === 'param' && !isTyped(s.f)) return choicesOfParam(s.f).map((c) => ({ value: c.value, label: t(c.label) }));
     if (s.kind === 'field' && !isTyped(s.f)) return choicesOfField(s.sec, s.f).map((c) => ({ value: c.value, label: t(c.label) }));
+    if (s.kind === 'record' && !isTyped(s.f)) return recordChoices(s).map((c) => ({ value: c.value, label: t(c.label) }));
     if (s.kind === 'button') return [{ value: 'run', label: t(s.sec.submitLabel ?? 'Save') }];
     if (s.kind === 'list') return rowsOf(s.sec);
     if (s.kind === 'lines') return [{ value: 'run', label: t(s.sec.submitLabel ?? 'Save') }];
     if (s.kind === 'tiles') return tiles.map((x) => ({ value: x.href, label: t(x.title) }));
     return [];
   }
-  const typedStop = (s: Stop) => s.kind === 'adding' || ((s.kind === 'param' || s.kind === 'field') && isTyped(s.f));
+  const typedStop = (s: Stop) => s.kind === 'adding' || ((s.kind === 'param' || s.kind === 'field' || s.kind === 'record') && isTyped(s.f));
+  // A record's stop: the record, and its field's choices.
+  const recordOf = (s: Extract<Stop, { kind: 'record' }>) => (records[s.sec.name] ?? []).find((r) => r.key === s.key);
+  const recordChoices = (s: Extract<Stop, { kind: 'record' }>): Choice[] =>
+    control(s.f) === 'checkbox' ? [{ value: '', label: 'No' }, { value: 'yes', label: 'Yes' }] : (recordOf(s)?.options?.[s.f.name] ?? []).map((o) => ({ value: o, label: o }));
 
   // The stop with focus keeps it when rows come or go around it.
   let focusedId = '';
@@ -371,6 +387,9 @@
     else if (x.kind === 'field') {
       if (lineFor) line[x.f.name] = v;
       else forms[x.sec.name][x.f.name] = v;
+    } else if (x.kind === 'record') {
+      const r = recordOf(x);
+      if (r) r.values[x.f.name] = v;
     }
   };
   function moveTo(next: number) {
@@ -467,6 +486,9 @@
       if (s.f.sets) values[s.f.sets] = row?.value ?? '';
       if (lineFor && at === stops.length - 1) addLine();
       else moveTo(at + 1);
+    } else if (s.kind === 'record') {
+      setTyped(s, row?.value ?? '');
+      moveTo(at + 1);
     } else if (s.kind === 'button') void run(s.sec);
     else if (s.kind === 'lines') void run(s.sec);
     else if (s.kind === 'tiles') onGo(row?.value ?? '/');
@@ -614,7 +636,7 @@
   // sveltui draws a row added inside a Panel that stays mounted as a blank
   // row (docs/tui-design.md, "Running on Svelte 5.56"): the Panel is made
   // again, whole, whenever the rows it holds change, never only their text.
-  const stopId = (x: Stop) => `${x.kind}:${'sec' in x ? x.sec.name : ''}:${'f' in x ? x.f.name : ''}${x.kind === 'adding' && x.second ? ':2' : ''}`;
+  const stopId = (x: Stop) => `${x.kind}:${'sec' in x ? x.sec.name : ''}:${'f' in x ? x.f.name : ''}${x.kind === 'adding' && x.second ? ':2' : ''}${x.kind === 'record' ? `:${x.key}` : ''}`;
   const layout = $derived(
     JSON.stringify([
       lineFor,
@@ -628,9 +650,15 @@
         !!outcomes[sec.name],
         !!totalsText(sec),
         (sec.pick || sec.each) && rowsOf(sec).length === 0,
+        sec.each && !sec.action && fieldsOf(sec).length === 0 ? rowsOf(sec).length : 0,
       ]),
     ])
   );
+  // The title, or the one of its Titles (value=Label) its Title Param picks.
+  const screenTitle = () => {
+    const picked = spec.titleParam ? words(spec.titles).map((w) => w.split('=')).find(([v]) => v === values[spec.titleParam])?.[1] : undefined;
+    return picked ? picked.replace(/_/g, ' ') : (spec.title ?? '');
+  };
   const addingPlaceholder = (sec: Desc, second: boolean) => {
     const raw = second ? sec.memberExtraPlaceholder : adding?.mode === 'group' ? (adding.under ? (sec.subPlaceholder ?? sec.groupPlaceholder) : sec.groupPlaceholder) : adding?.mode === 'sub' ? sec.subMemberPlaceholder : sec.memberPlaceholder;
     return (raw ?? 'New name').replace(/\{(\w+)\}/g, (_, p) => t(String(values[p] ?? '')));
@@ -668,6 +696,18 @@
         <Text text={listText(listOf(s), isStop(s), String(valueOf(s) ?? ''))} color={ink} />
       </Box>
     {/if}
+  {:else if s.kind === 'record'}
+    {@const r = recordOf(s)}
+    {@const label = r?.title ?? s.key}
+    {@const note = Object.values(r?.cells ?? {}).filter((c) => c && c !== r?.title).join('  ')}
+    {#if isTyped(s.f)}
+      {@render typedRow(label, isStop(s), `${note} · ${t(s.f.label ?? s.f.name)}`, false, () => String(valueOf(s) ?? ''), (v) => setTyped(s, v), s)}
+    {:else}
+      <Box flexDirection="row">
+        <Box width={28}><Text text={label} color={isStop(s) ? brass : inkSoft} /></Box>
+        <Text text={`${listText(listOf(s), isStop(s), String(valueOf(s) ?? ''))}  ${note}`} color={ink} />
+      </Box>
+    {/if}
   {:else if s.kind === 'adding'}
     {@render typedRow(addingPlaceholder(s.sec, s.second), isStop(s), '', false, () => (s.second ? addingExtra : addingText), (v) => (s.second ? (addingExtra = v) : (addingText = v)), s)}
   {:else}
@@ -676,7 +716,7 @@
 {/snippet}
 
 {#key layout}
-<Panel title={t(spec.title ?? '')} focused>
+<Panel title={t(screenTitle())} focused>
   {#if spec.intro}<Text text={t(spec.intro)} color={inkSoft} />{/if}
   <Text text={`${businessName}${ledgerName ? ` — ${ledgerName}` : ''}`} color={ink} bold />
   {#if lineFor}
@@ -701,6 +741,7 @@
         <Text text={linesText(sec)} color={ink} />
         {#if totalsText(sec)}<Text text={totalsText(sec)} color={ink} bold />{/if}
       {/if}
+      {#if sec.each && !sec.action && fieldsOf(sec).length === 0 && rowsOf(sec).length > 0}<Text text={rowsOf(sec).map((r) => `  ${r.label}`).join('\n')} color={ink} />{/if}
       {#if (sec.pick || sec.each) && rowsOf(sec).length === 0 && sec.emptyText}<Text text={t(sec.emptyText)} color={inkSoft} dim />{/if}
       {#each stops.filter((x) => x.kind !== 'param' && x.kind !== 'tiles' && 'sec' in x && x.sec === sec) as s (stopId(s))}{@render stopRow(s)}{/each}
       {#if confirmFor === sec.name}<Text text={`${t(sec.confirm)} — ${t('Enter again to confirm, Escape to cancel.')}`} color="red" />{/if}

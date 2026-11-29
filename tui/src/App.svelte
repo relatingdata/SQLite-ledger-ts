@@ -10,13 +10,11 @@
   import { getSession, setSession, whenSessionEnds } from './api.ts';
   import Menu, { type MenuScreenKey } from './screens/Menu.svelte';
   import BusinessStructure from './screens/BusinessStructure.svelte';
-  import Payment from './screens/Payment.svelte';
-  import Customers from './screens/Customers.svelte';
   import { generatedScreens } from './generated/screens.ts';
   import { inkSoft } from './theme.ts';
 
   type ScreenState =
-    | { name: 'route'; route: string; businessName: string; ledgerName: string }
+    | { name: 'route'; route: string; query?: string; businessName: string; ledgerName: string }
     | { name: 'menu'; businessName: string; ledgerName: string }
     | { name: MenuScreenKey; businessName: string; ledgerName: string };
 
@@ -50,7 +48,8 @@
       screen = { name: 'menu', businessName: businessName(), ledgerName: ledgerName() };
       return;
     }
-    screen = { name: 'route', route: route.split('?')[0], businessName: businessName(), ledgerName: ledgerName() };
+    const [path, query = ''] = route.split('?');
+    screen = { name: 'route', route: path, query, businessName: businessName(), ledgerName: ledgerName() };
   }
 
   function backToMenu() {
@@ -64,8 +63,8 @@
   {#if screen.name === 'route'}
     {@const Generated = generatedScreens[screen.route]}
     {#if Generated}
-      {#key screen.route}
-        <Generated businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} onGo={go} />
+      {#key `${screen.route}?${screen.query ?? ''}`}
+        <Generated businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} onGo={go} query={screen.query} />
       {/key}
     {:else}
       <Text text={`No screen for ${screen.route} yet.`} color="red" />
@@ -78,9 +77,5 @@
     />
   {:else if screen.name === 'business-structure'}
     <BusinessStructure businessName={screen.businessName} onBack={backToMenu} />
-  {:else if screen.name === 'payment'}
-    <Payment businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} />
-  {:else if screen.name === 'customers'}
-    <Customers businessName={screen.businessName} onBack={backToMenu} />
   {/if}
 </Box>

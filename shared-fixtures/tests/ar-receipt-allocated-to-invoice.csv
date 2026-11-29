@@ -1,0 +1,18 @@
+# AR Receipt lists the chosen customer's posted invoices with something
+# still outstanding; a receipt allocated to one leaves only the rest of
+# it outstanding.
+"Include","../common/business.csv"
+"Create Customer","${business}","Receipt Customer","Accounts Receivable"
+"Set","customer","Receipt Customer"
+"Create Sales Invoice","${business}","${customer}","INV-100","12500","manual"
+"Post Sales Invoice","${business}","INV-100"
+"Open Page","/arap/ar-receipt"
+"Select Option",".controls select","${customer}"
+"Page Shows",".each-table tbody tr","INV-100"
+"Page Shows",".each-table tbody tr","125.00"
+"Fill",".generic-form fieldset:has(> legend:text-is('Reference')) input","RCT-1"
+"Fill",".generic-form fieldset:has(> legend:text-is('Amount')) input","50.00"
+"Fill",".each-table tbody tr:has-text('INV-100') input","50.00"
+"Click",".generic-form button:has-text('Save')"
+"Page Shows",".success","Receipt recorded."
+"Page Shows",".each-table tbody tr:has-text('INV-100')","75.00"

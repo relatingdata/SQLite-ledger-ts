@@ -72,13 +72,12 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users, Structured Editor | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `tree` | Entity Tree | `Title`, `Intro` (`Intro Html`: markup), `Tree` (the runtime's `trees`: nodes by dot-separated path, each a name and tags) |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
 | `pivot` | Stock on Hand (`/reports/new-stock-on-hand`), Sales and Margin (`/reports/sales-margin`) | `Title`, `Intro`, `Row Axis`, `Column Axis`, `Axis Chooser` (`drag` or `select`), `Highlight`, `Highlight Across`, `Empty Text`, `Clear Label`; date `Field`s `fromDate`/`toDate`; one `Entry` per measure |
 | `tiles` | AR / AP, Stock, Reports (section index pages) | `Title`, `Intro`; one `Tile` (`Href`, `Title`, `Description`) per link |
-| `compose` | AP Payment, AR Receipt | One `Use` per component, its props as `Prop <name>` |
 | `not-implemented` | 16 screens not built yet | `Title`, `Description` |
 
 In `transaction`, fields before the first column go above the line grid
@@ -617,8 +616,13 @@ differ, and that difference lives in one place per front end:
   Lines section's I opens a new line: the parameters it `Asks`, then its
   fields; Enter on the last adds the line. A typed field holding a value
   is cleared when reached and keeps that value if left blank. A table
-  shows five rows and how many more. An action's `go` opens that
-  route's screen (`/` is the Menu).
+  shows five rows and how many more. An `Each` table with no `Action`
+  is a stop per record's field (the record's reference and cells
+  beside it). An action's `go` opens that route's screen (`/` is the
+  Menu); a route's query sets the parameters with that `Query`, and
+  `Title Param` picks the title as on the web. A section's `Uses`
+  components (the address, phone and contact lists) are the web's
+  only: the TUI does not show them.
 - **The behaviour** is shared, not translated: choice sources, filters,
   reactions, totals, actions and reports are the web's
   `frontend/src/lib/screen-runtime.ts`, which the TUI build
@@ -639,7 +643,7 @@ ledger or language", opens the session page (`/session`). The TUI starts
 on the login page with no saved session, on the session page with no
 business chosen, else on the Menu. The generator prints the screens it did
 not make for the TUI and why: a template the TUI has no form for yet
-(tiles, compose, pivot, list, tree, review, not-implemented) or a part its form does not do
+(tiles, pivot, list, tree, review, not-implemented) or a part its form does not do
 yet (Commands).
 
 ### Hand-written screens: debt
@@ -662,12 +666,10 @@ Hand-written TUI screens (`tui/src/screens`, by file):
 
 <!-- hand-written-tui -->
 - `BusinessStructure.svelte`
-- `Customers.svelte`
 - `ItemCategories.svelte`
 - `Menu.svelte`
 - `OrgChart.svelte`
 - `OtherHierarchies.svelte`
-- `Payment.svelte`
 <!-- /hand-written-tui -->
 
 The TUI screens generated today: AP Purchase, AR Sale, Cash Purchase,

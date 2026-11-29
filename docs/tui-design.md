@@ -366,8 +366,6 @@ tui/
     screens/             # hand-written, still to be described (pm-application-config.md, "Hand-written screens: debt")
       Menu.svelte
       BusinessStructure.svelte, OrgChart.svelte, ItemCategories.svelte, OtherHierarchies.svelte
-      Customers.svelte
-      Payment.svelte
     components/
       Panel.svelte, SelectList.svelte, TextInput.svelte, MoneyText.svelte
 ```

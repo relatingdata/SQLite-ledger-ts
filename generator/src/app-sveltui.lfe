@@ -56,10 +56,10 @@
     #"  // Generated from application/application.entities (screen " (app-entities:name s id) #",\n"
     #"  // template " (val s id #"Template") #"). Not source: change the entities.\n"
     #"  import " form #" from '../forms/" form #".svelte';\n\n"
-    #"  let { businessName, ledgerName, onBack, onGo = () => {} }: { businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void } = $props();\n\n"
+    #"  let { businessName, ledgerName, onBack, onGo = () => {}, query = '' }: { businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void; query?: string } = $props();\n\n"
     #"  const spec = " spec #";\n"
     #"</script>\n\n"
-    #"<" form #" {spec} {businessName} {ledgerName} {onBack}" (if (== form #"FormsForm") #" {onGo}" #"") #" />\n"))
+    #"<" form #" {spec} {businessName} {ledgerName} {onBack}" (if (== form #"FormsForm") #" {onGo} {query}" #"") #" />\n"))
 
 ;; --- the spec as a JS object literal ------------------------------------------
 

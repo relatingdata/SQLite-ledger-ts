@@ -208,6 +208,10 @@ import {
   getInvoiceById,
   postInvoiceById,
   getInvoiceOutstanding,
+  stageAPPayment,
+  postAPPayment,
+  stageARReceipt,
+  postARReceipt,
   allocatePaymentToInvoice,
   exportInvoiceAsEInvoice,
   importEInvoice,
@@ -1704,11 +1708,65 @@ export const sameGroup = (axes: Axes, a: string, b: string): boolean =>
 // its Initial gives its first values, its Preview a line shown under it.
 
 /** A form's first values. */
+/** A party's posted invoices on one side with something outstanding:
+ * reference, date and outstanding amount, and an amount to allocate. None
+ * when they cannot be read: the payment can still be recorded. */
+async function outstandingInvoices(c: Context, side: 'AP' | 'AR', party: string): Promise<FormRecord[]> {
+  if (!party) return [];
+  try {
+    const { rows } = await listInvoices(asBusinessName(c.business), asLedgerName(c.ledger), side, 'manual', 500);
+    const own = rows.filter((inv) => inv.counterparty === party && inv.status === 'posted');
+    const withOutstanding = await Promise.all(own.map(async (inv) => ({ inv, outstanding: (await getInvoiceOutstanding(inv.id)).outstanding_minor })));
+    return withOutstanding
+      .filter((x) => x.outstanding > 0)
+      .map(({ inv, outstanding }) => ({
+        key: String(inv.id),
+        title: inv.reference,
+        values: { allocate: '' },
+        options: {},
+        cells: { reference: inv.reference, date: inv.invoice_date, outstanding: (outstanding / 100).toFixed(2) },
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/** A payment to a provider (AP) or a receipt from a customer (AR): staged
+ * and posted, then each allocation (allocations, as JSON) to an invoice
+ * made after it, each with its own reference. */
+async function recordSettlement(c: Context, v: Values, side: 'AP' | 'AR'): Promise<Values> {
+  const isPayment = side === 'AP';
+  const reference = (v.reference ?? '').trim();
+  const party = v.party ?? '';
+  if (!reference || !party || !v.amount) throw new Invalid(t(isPayment ? 'Reference, provider, and amount are all required.' : 'Reference, customer, and amount are all required.'));
+  const amount_minor = parseMinorUnits(v.amount);
+  const allocations = (JSON.parse(v.allocations || '[]') as { key: string; values: Values }[])
+    .map((r) => ({ invoiceId: Number(r.key), minor: parseMinorUnits(r.values.allocate || '0') || 0 }))
+    .filter((a) => a.minor > 0);
+  const allocated = allocations.reduce((sum, a) => sum + a.minor, 0);
+  if (allocated > amount_minor) throw new Invalid(t(isPayment ? 'More is allocated to invoices than is being paid.' : 'More is allocated to invoices than is being received.'));
+  const business = asBusinessName(c.business);
+  const ledger = asLedgerName(c.ledger);
+  const transdate = v.transdate || todayIsoDate();
+  const description = v.description || undefined;
+  if (isPayment) {
+    await stageAPPayment({ reference, business, ledger, vendor: asProviderName(party), amount_minor, transdate, description });
+    await postAPPayment(reference, business, ledger);
+  } else {
+    await stageARReceipt({ reference, business, ledger, customer: asCustomerName(party), amount_minor, transdate, description });
+    await postARReceipt(reference, business, ledger);
+  }
+  for (const a of allocations) await allocatePaymentToInvoice(a.invoiceId, `${reference}-alloc-${a.invoiceId}`, a.minor, transdate, 'Cash and Bank');
+  return { message: `${t(isPayment ? 'Payment recorded.' : 'Receipt recorded.')} ${reference}` };
+}
+
 export const formInitials: Record<string, () => Values> = {
   /** A new location: Retail, in the browser's own time zone. */
   newLocation: () => ({ name: '', city: '', locationType: 'Retail', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   /** A new business: this year's financial year, from 1 July, annual. */
   newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01`, businessType: 'Sole Trader', prototype: 'English', reportingFrequency: 'annual' }),
+  /** A payment or receipt: today. */
+  settlement: () => ({ transdate: todayIsoDate() }),
   /** Closing through today. */
   closeThrough: () => ({ throughDate: new Date().toISOString().slice(0, 10) }),
   /** The user's page size. */
@@ -1719,6 +1777,11 @@ export const formInitials: Record<string, () => Values> = {
 
 /** A form's saving. */
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Pays a provider (party): the payment staged and posted, then
+   * allocated to their invoices as the allocations table says. */
+  recordPayment: (c, v) => recordSettlement(c, v, 'AP'),
+  /** Records a customer's (party) receipt, as recordPayment. */
+  recordReceipt: (c, v) => recordSettlement(c, v, 'AR'),
   /** Adds a value (name) to a location hierarchy (hierarchy), within
    * another (parent) or at the top; it belongs to the business. */
   addOrgGroup: async (c, v) => {
@@ -2743,6 +2806,11 @@ export interface FormRecord {
 
 /** The records of a forms Section with Each. */
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
+  /** The provider's (party) posted purchases with something outstanding,
+   * an amount to allocate to each. */
+  outstandingPurchases: (c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? ''),
+  /** The customer's (party) posted sales with something outstanding. */
+  outstandingSales: (c, _p, v) => outstandingInvoices(c, 'AR', v?.party ?? ''),
   /** The business's other location hierarchies (but the one shown,
    * hierarchy), each with the value of it the location picked (picked) is
    * tagged with. */

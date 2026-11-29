@@ -716,21 +716,29 @@ word the business sees now: `translations.current` for its
 Choosing the default word again removes the preference. After saving,
 the page reloads, so every screen shows the new word.
 
-## `frontend/src/lib/components/PaymentReceipt.svelte` — the shared AP Payment/AR Receipt screen
+## `/arap/ap-payment` and `/arap/ar-receipt` — AP Payment and AR Receipt
 
-The screen behind both AP Payment and AR Receipt, set by `direction`
-(provider or customer, Accounts Payable or Receivable), which does not
-change while the component lives (hence `svelte-ignore
-state_referenced_locally`, as in `CashTransaction.svelte`).
+Both are generated `forms` screens: the party (a provider or a
+customer) is the screen's parameter, the payment's form (date,
+reference, amount, description) saves through `recordPayment` or
+`recordReceipt`, and an `Each` table under it lists the party's posted
+invoices with something outstanding (`outstandingPurchases`,
+`outstandingSales`), an amount to allocate to each.
 
-**Outstanding invoices** of the chosen party, each with its remaining
-balance, are fetched when the party changes. If they fail to load, the
+**Outstanding invoices** are read again whenever the party changes and
+after each save. If they cannot be read, the table is empty and the
 payment can still be recorded.
 
 **Allocation** to invoices is optional and done per invoice after the
 payment posts: a failed allocation does not undo the payment. Each
-allocation has its own reference, since the payment's reference is
-already used by its journal entry.
+allocation has its own reference (`<reference>-alloc-<invoice id>`),
+since the payment's reference is already used by its journal entry.
+More allocated than paid is refused before anything is posted. The
+choices are the parties directly under Accounts Payable or Accounts
+Receivable, as on AP Purchase and AR Sale.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "ar-receipt-allocated-to-invoice" (`shared-fixtures/tests/ar-receipt-allocated-to-invoice.csv`)
 
 ## `/setup/translations` — the translator screen
 
