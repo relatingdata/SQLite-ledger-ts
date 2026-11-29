@@ -507,7 +507,7 @@ place. A value is never put under itself or under a value it holds
 (`checkHierarchyTag` refuses the cycle). The location hierarchy's tree
 (`getHierarchyTree(business, hierarchy)`) lists every value and every
 tagged location or item with its parent (`null` at the top), values
-first; Business Setup and the Business Structure popup's org chart draw
+first; Business Setup and the Business Structure screen's org chart draw
 it, and the Profit and Loss rolls a value up through the values it
 holds (`getProfitAndLossByHierarchyTree`). The core keeps a value's
 parent as a relation named after the hierarchy, the same as an item's
@@ -542,8 +542,9 @@ own name:
   business's item hierarchies (the first created comes first); items in
   none of its values are listed unassigned. With no item hierarchy the
   items are listed unassigned and "+ New Hierarchy" names one.
-- Business Setup and the Business Structure popup do the same with the
-  location hierarchies; the popup's items step with the item hierarchies.
+- Business Setup and the Business Structure screen do the same with the
+  location hierarchies; the screen's Item Hierarchies tab with the item
+  hierarchies.
 - The P&L and the pivots offer Item and each item hierarchy on one
   side, Location and each location hierarchy on the other (the
   redundancy guard goes by what each hierarchy is of,
@@ -565,7 +566,7 @@ Everything takes the hierarchy name as a parameter:
 - `getLedgerBalancesByHierarchyStructural(business, ledger, hierarchyPath, fromDate?, toDate?, excludeCloseEntries?)` — resolves each account to its group by walking `hierarchyPath` (an ordered list of hierarchy names) one `getHierarchyParent` hop at a time; `['Location']` for a one-hop breakdown, `['Location', 'Region']` for a two-hop one through a location hierarchy the business called Region.
 - `closeBooks`/`previewCloseBooks`/`computeCloseLines` take an explicit `hierarchyPath: string[] = []`; their result's informational summary field is `groupBreakdown`.
 - `MatrixAxis` is `'Item' | 'Location' | 'Consolidated' | (string & {})`; any other axis name is a hierarchy, which `resolveKey` looks up on the item for an item hierarchy and on the location for a location hierarchy. `resolvePostingRoot` posts every product's Sales/COGS leaves flat, whatever its hierarchies.
-- The frontend's generic `HierarchyGroupTreePicker.svelte`/`HierarchyGroupPLNode.svelte`/`HierarchyGroupTreeNode.svelte` each take a `hierarchyName` prop; every screen reads the business's hierarchies live (`getHierarchy`/`getAxisValues`).
+- Every screen reads the business's hierarchies live (`getHierarchy`/`getAxisValues`).
 - A business with no hierarchy at all (one item, one location) works the same way.
 
 `getOrganizationChart` uses relationship records instead (`Belongs To
@@ -805,8 +806,8 @@ written. An item with no known cost posts no COGS line.
 provider, stock received at the chosen location (any location, not
 only a warehouse), then paid at once.
 
-Both take any customer or provider; the Cash Purchase/Cash Sale screen
-(`frontend/src/lib/components/CashTransaction.svelte`) always passes
+Both take any customer or provider; the Cash Purchase and Cash Sale
+screens (`Party=Cash` in `application/application.entities`) always pass
 `'Cash'` (see "Cash Sale and Cash Purchase", below).
 
 A POS terminal (`terminalName`) resolves its own currency
@@ -1111,7 +1112,7 @@ business's subtree, from the business entity under `Businesses`
 (its `PER_BUSINESS_ROOTS` are all its children). The `getEntityTree`
 dispatch entry (`call-dispatch/entities.ts`) and `getEntityTree(business?)`
 in `frontend/src/lib/api.ts` pass it through. The Items catalog and the
-Business Structure popup use the scoped form; manufacturers and
+Business Structure screen use the scoped form; manufacturers and
 providers are global, so the Items page fetches them separately,
 unscoped (*Frontend Reference*, "`/items` — the Items catalog tree").
 
@@ -1303,7 +1304,7 @@ doesn't split itself among incoming partners; that's a real business
 decision (buy-in amounts, agreed capital contributions, how retained
 earnings-to-date get allocated) that only a human can make. The real
 design, then, is a short wizard — likely a new step on
-`BusinessStructurePopup.svelte` or its own screen — that:
+the Business Structure screen or its own screen — that:
 
 1. Changes the business's recorded `EntityStructure` (not currently
    stored anywhere as mutable state — `entityStructure` is only ever

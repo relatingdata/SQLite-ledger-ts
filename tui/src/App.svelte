@@ -8,15 +8,13 @@
   import { Box, Text } from 'sveltui';
   import { auth, session as webSession } from '$lib/state.svelte';
   import { getSession, setSession, whenSessionEnds } from './api.ts';
-  import Menu, { type MenuScreenKey } from './screens/Menu.svelte';
-  import BusinessStructure from './screens/BusinessStructure.svelte';
+  import Menu from './screens/Menu.svelte';
   import { generatedScreens } from './generated/screens.ts';
   import { inkSoft } from './theme.ts';
 
   type ScreenState =
     | { name: 'route'; route: string; query?: string; businessName: string; ledgerName: string }
-    | { name: 'menu'; businessName: string; ledgerName: string }
-    | { name: MenuScreenKey; businessName: string; ledgerName: string };
+    | { name: 'menu'; businessName: string; ledgerName: string };
 
   function initialScreen(): ScreenState {
     const s = getSession();
@@ -72,10 +70,7 @@
   {:else if screen.name === 'menu'}
     <Menu
       businessName={screen.businessName}
-      onOpenScreen={(key) => (screen = { name: key, businessName: businessName(), ledgerName: ledgerName() })}
       onOpenGenerated={(route) => go(route)}
     />
-  {:else if screen.name === 'business-structure'}
-    <BusinessStructure businessName={screen.businessName} onBack={backToMenu} />
   {/if}
 </Box>

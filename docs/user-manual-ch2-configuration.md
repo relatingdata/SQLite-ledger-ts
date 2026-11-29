@@ -166,7 +166,7 @@ A value of a hierarchy can hold other values, locations, or both, to any depth. 
 
 A hierarchy's tree of values can be saved as a **prototype**, for this or any other business to start from, the way a new business starts from a Chart of Accounts prototype. Under **Setup → Hierarchies**, select the hierarchy and choose **Save as prototype**, giving the prototype a name (say "Australian Retail Divisions"). Only the values are saved, nested as they are; the business's own locations and items stay with it.
 
-Another business then chooses that prototype when it adds a hierarchy --- in **Setup → Hierarchies**, in Business Setup, or in the Business Structure popup, where **+ New Hierarchy** offers the prototypes of the right kind --- and gets the same tree of values, ready for its own locations or items.
+Another business then chooses that prototype when it adds a hierarchy --- in **Setup → Hierarchies**, in Business Setup, or in Business Structure, where **+ New Hierarchy** offers the prototypes of the right kind --- and gets the same tree of values, ready for its own locations or items.
 
 **Setting this up**: under **Setup → Hierarchies & Products**, add a real hierarchy (e.g. "Storage") and its real values (e.g. "Cold," "Ambient"), then define a real Product shape --- the ordered list of dimensions (Location, Item, Storage, and so on) a specific combination will follow.
 

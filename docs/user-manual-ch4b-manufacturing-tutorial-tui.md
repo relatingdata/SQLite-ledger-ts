@@ -1,56 +1,52 @@
 # Chapter 4b --- The Manufacturing Tutorial, in the Terminal
 
-Chapter 3b showed the terminal (text) user interface against the wine retailer, screen for screen. This chapter does the same, full, complete walk for the **Tutorial Window & Door Manufacturing** business instead --- the same real terminal client, the same real backend, a genuinely different kind of business behind it, and (per direct correction to an earlier, thinner draft of this chapter) every one of the same eighteen real screens Chapter 3b documents, captured fresh against this business's own real data rather than skipped as merely "identical."
+Chapter 3b showed the terminal (text) user interface against the wine retailer. This chapter shows the same screens for the **Tutorial Window & Door Manufacturing** business instead --- the same terminal client and backend, a different kind of business behind it: three locations that are a factory floor and two stores, eight workshops as departments, and items built from bills of materials.
 
-**The TUI has the same screens Chapter 3b names**; those generated from the same descriptions as the web app's screens (Purchase, Cash Purchase, Purchase Order, AR Sale, Cash Sale, Balance Sheet and the other reports) ask for the same fields in the same order. None of those screens are business-type-specific --- every one is the exact same real mechanism, just reflecting this manufacturer's own real data: three real storage locations (a warehouse for raw materials, the real Factory floor, a warehouse for finished goods) instead of a wine retailer's single shop, eight real Departments and ten real Employees across those workshops, five real Item Categories, a real "Process" Other Hierarchy, and a Balance Sheet carrying far more real inventory accounts than one shop ever needs.
+The terminal has the same screens Chapter 3b describes, made from the same descriptions as the web app's, and moved around in the same way; what it does not have is listed there. None of them is specific to a kind of business: each shows this manufacturer's own data.
 
-**There is still no TUI screen at all for Items, the Bill of Materials, or Transfer Items.** Chapter 4's own web story is built around the Items page's BOM card --- creating every raw material (including the two real 6.1 metre bulk lengths this factory buys timber and aluminum extrusion in), defining each assembly's exact component list (including the fractional BOM lines that cut a bulk length down into ordinary stock), assembling, and selling --- and around the real Transfer Items screen that moves stock between the three real locations. None of that has a terminal screen yet. That is the one real, honest gap this chapter exists to name plainly, not paper over: the web app remains the only way to set up or inspect a Bill of Materials, or to move stock between locations, today.
-
-Every transcript below is real text, captured directly from a live, passing run of the real terminal program --- never hand-typed --- against the exact same **Tutorial Window & Door Manufacturing** business this manual's Chapter 4 builds (created fresh via the same, shared `shared-fixtures/manufacturing-tutorial-steps.csv` fixture, run through the fast, backend-only `--path api` route rather than re-driven screen by screen). A terminal's own natural "screenshot" is its real text output, captured with `terminal.text()` against a genuine, running `@microsoft/tui-test` session rather than a bitmap of one --- see `backend/scripts/capture-manufacturing-tui-transcripts.ts`, run fresh by `make tutorial-section-user-manual-manufacturing-tui`.
+Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Window & Door Manufacturing** business this manual's Chapter 4 builds (created fresh by the same `shared-fixtures/manufacturing-tutorial-steps.csv` fixture, run through the backend directly, so the figures are those the web chapter shows by the end of its story), by `backend/scripts/capture-manufacturing-tui-transcripts.ts`, run by `make tutorial-section-user-manual-manufacturing-tui`.
 
 ## Logging in
-
-The same account, the same backend --- just a different, real client of it.
 
 ```
 sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ sql-ledger-ts — Log in                                                                           │
+│ Log in                                                                                           │
+│ Welcome to Better Brighter Multi-Ledger — please log in.                                         │
+│                                                                                                  │
+│ Language                    English                                                              │
 │ Username                                                                                         │
-│                                                                                                  │
 │ Password                                                                                         │
+│   Log in                                                                                         │
 │                                                                                                  │
-│ Enter on Username moves to Password · Enter on Password logs in                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-## Choosing a business, then a ledger
+## Choosing a business, ledger and language
 
-**Tutorial Window & Door Manufacturing** is listed with every other business the account can open, as Chapter 3b shows:
+**Tutorial Window & Door Manufacturing** in its **Actual** ledger:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Choose a business                                                                                │
-│ ❯ Tutorial Window & Door Manufacturing                                                           │
-│   New Business                                                                                   │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
-
-Choosing it offers its own real ledgers --- the Actual ledger this tutorial trades in, and the Budget ledger created alongside it:
-
-```
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Choose a ledger — Tutorial Window & Door Manufacturing                                           │
-│ ❯ Actual                                                                                         │
-│   Budget 2026-27                                                                                 │
+│ Choose a business, ledger, and language                                                          │
+│ Pick which business you're working in, which ledger — “Actual” is the real books; anything else  │
+│ is a separate, isolated scenario — and which language the interface displays in.                 │
+│                                                                                                  │
+│ Business                    ❯ Tutorial Window & Door Manufacturing                               │
+│ Ledger                      Actual                                                               │
+│ Language                    English                                                              │
+│   Continue                                                                                       │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## The Menu
 
-The same real, live, server-computed menu the web app renders --- same sections, same labels, the same standing rule that the GUI and TUI must line up completely. A section with no TUI screen behind any of its links yet (Logistics, Shipping, Vendors/Providers, and others) is still shown here, exactly as it is --- nothing is hidden --- it just says so plainly the moment you actually try to open one of those links.
-
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Menu — Tutorial Window & Door Manufacturing                                                      │
 │ ❯ General Ledger                                                                                 │
@@ -64,36 +60,46 @@ The same real, live, server-computed menu the web app renders --- same sections,
 │   Shipping                                                                                       │
 │   Projects & Jobs                                                                                │
 │   Configuration                                                                                  │
+│   Switch business, ledger or language                                                            │
 │ ↑/↓ move · Enter open a section · q quit                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## General Journal
 
-The same real journal every one of this tutorial's own entries posts through --- the owner's $20,000.00 capital contribution, every raw-material purchase (including the two real bulk 6.1 metre lengths), both rounds of BOM reclassification, a weekly wage and overhead run against all eight real Departments' own Payroll/Other Expenses accounts, and every real sale. Reached fresh, before any line is staged:
+The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages and overhead against the eight departments, and the sales. Reached fresh:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ General Journal — Tutorial Window & Door Manufacturing / Actual                                  │
-│ Account                   Debit / Credit                                                         │
-│ Total                     $0.00 debit / $0.00 credit                                             │
-│ No lines staged yet — press I to add one.                                                        │
-│ I add a line · ↑/↓ select · D delete selected · Enter posts (once balanced) · Escape back to     │
-│ menu                                                                                             │
+│ General Journal                                                                                  │
+│ A direct, multi-line entry into the ledger — debits and credits across any accounts, balanced to │
+│ zero. Fill in the header fields, add lines until the entry balances, then Save.                  │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Date                        2026-11-29                                                           │
+│ Reference                                                     e.g. GJ-1001                       │
+│ Description                                                   optional                           │
+│ Recurrence                  Once                                                                 │
+│ Period: Period open                                                                              │
+│ Balance: Add at least two lines to begin.                                                        │
+│   No lines yet — press I to add one.                                                             │
+│ Debit: 0.00   Credit: 0.00                                                                       │
+│ ❯ Save                                                                                           │
 │                                                                                                  │
-│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Balance Sheet
 
-The same report as the web app's Balance Sheet, generated from the same description --- here it is reflecting the real, final state after every purchase, every bulk-length cut, both rounds of assembly, a full week's real wages and overhead across eight real workshops, and every real sale (including the three builder orders and a small, same-day spot sale of two extra frames) have posted. Fourteen real raw-material/assembly accounts are still carrying a genuine leftover buffer --- most visibly the Timber Rail and Timber Stile left over from cutting bulk timber lengths, and the Aluminum Extrusion left over from cutting bulk aluminum --- and the books are genuinely balanced:
+As of today, after every purchase, every bulk length cut, both rounds of assembly, a week's wages and overhead, and every sale. Cash and Bank is negative: this business has paid for everything in cash this early in its story, with no loan. The inventory is mostly the cut timber and aluminium the cutting shops made beyond what the orders used:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Balance Sheet                                                                                    │
 │ For Actual only.                                                                                 │
-│ As of date                                  blank keeps 2026-11-28                               │
+│ As of date                                  blank keeps 2026-11-29                               │
 │ Assets                                                                                           │
 │                                Debit      Credit                                                 │
 │ Cash and Bank                         (9 327.00)                                                 │
@@ -131,83 +137,184 @@ The same report as the web app's Balance Sheet, generated from the same descript
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-Cash and Bank shows negative here --- a real, honest result of this business trading entirely in cash this early in its own story (every purchase, every wage, every sale moves through it, never a bank loan), not a display bug. Note too that the day's real cutting-shop output genuinely dwarfs what the three builder orders and the one small spot sale actually consumed: the Timber Stile/Rail and Aluminum Extrusion lines above are mostly real, unsold, on-hand buffer stock left over from cutting bulk lengths --- these three orders, by design, are a modest slice of a normal day's real output from these eight workshops, never the whole of it.
-
 ## New Business
 
-The same real wizard, reached the same real way --- shown here only at its own first, real step (naming the new business); this chapter doesn't carry a second business through creation, so as not to disturb the one real Manufacturing business every other screen below is captured against.
+Shown only as it opens; this chapter creates no second business:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ New Business — name                                                                              │
+│ New Business                                                                                     │
+│ Creates a brand-new business and its first real ledger, ready to actually transact in            │
+│ immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense)   │
+│ are genuinely shared across every business here — the real, named accounts underneath are        │
+│ country-specific prototypes that already exist. Choose which existing prototype's real accounts  │
+│ most closely match this business's own country/jurisdiction below, so you know exactly which     │
+│ real accounts to post to — this doesn't create anything new, it just shows you what already      │
+│ exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set    │
+│ for a country not yet represented here.                                                          │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ This only changes the Balance Sheet's own equity section — Sole Trader needs nothing extra (the  │
+│ real, shared Owner's Equity account already exists); the others get their own real, additional   │
+│ equity accounts.                                                                                 │
+│ Owner name                                                     · Answer                          │
+│ Real accounts this prototype actually uses:                                                      │
+│   0                                                                                              │
+│   Accounts Receivable                                                                            │
+│   Bank Account (DKK)                                                                             │
+│   Bank Account (EUR)                                                                             │
+│   Cash and Bank                                                                                  │
+│   … 23 more                                                                                      │
+│ Business Name                                                 e.g. Corner Store Pty Ltd          │
+│ Financial Year              2026-27                           e.g. 2026-27                       │
+│ Financial Year Start Date   2026-07-01                                                           │
+│ Partners                                                      e.g. Alice Nguyen, Bob Lee         │
+│ Additional currencies                                         e.g. EUR                           │
+│ accepted as cash                                                                                 │
+│ Business type               Sole Trader                                                          │
+│ Chart of Accounts prototype English / generic                                                    │
+│ to reuse                                                                                         │
+│ Reporting Period            Annual                                                               │
+│   Create Business                                                                                │
+│   General Journal                                                                                │
+│   Compare Ledgers                                                                                │
+│   Business Structure                                                                             │
+│   Entity Tree                                                                                    │
+│   Locations                                                                                      │
 │                                                                                                  │
-│ Enter continues · Escape cancels                                                                 │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Business Structure
 
-The same real, three-step popup Chapter 3b documents --- Org Chart, Item Categories, and Other Hierarchies --- stepped between here with ←/→ instead of Back/Next buttons. This business's own real story genuinely differs from the wine retailer's: a real factory floor behind every one of the three orders above, not just a shop and a head office.
-
-**Org Chart** --- three real locations across two real Divisions (**Production**, carrying the Factory floor; **Warehousing**, carrying both the Raw Materials Store and the Finished Goods Store), and all eight real Departments --- one per workshop, the four window workshops (Aluminum Cutting, Aluminum Assembly, Wood Cutting, Wood Assembly), the two glass workshops (Glass Cutting, Glazing), the Door Framing & Lock Fitting workshop, and the two-hand Packaging bay:
+**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and the eight departments, one per workshop, each with its employees and whom they report to. The list is longer than the screen shows at once; ↓ through it shows the rest:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Org Chart — Tutorial Window & Door Manufacturing                                                 │
-│ Divisions                                                                                        │
-│ › Production (1)                                                                                 │
-│   Warehousing (2)                                                                                │
-│   Unassigned (no division) (0)                                                                   │
-│ Departments                                                                                      │
-│   Aluminum Assembly (1)                                                                          │
-│   Aluminum Cutting (1)                                                                           │
-│   Door Framing & Lock Fitting (2)                                                                │
-│   Glass Cutting (1)                                                                              │
-│   Glazing (1)                                                                                    │
-│   Packaging (2)                                                                                  │
-│   Wood Assembly (1)                                                                              │
-│   Wood Cutting (1)                                                                               │
-│   Unassigned (no department) (0)                                                                 │
-│ ↑/↓ highlight · Enter open a bucket · I add Location/Division/Department · D delete highlighted  │
-│ (not Unassigned) · ←/→ Item Categories / Other Hierarchies · Escape back to menu                 │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Org Chart                                                                                        │
+│ Hierarchy                   Division                                                             │
+│ Where this business physically operates, and who works there — locations and their groups,       │
+│ departments, and employees, all in one chart. Add as many as you like, or skip this entirely and │
+│ come back to it later from the Locations and Employees screens.                                  │
+│ New Hierarchy                                                 Name of the hierarchy              │
+│ Start from                  Empty                                                                │
+│   + New Hierarchy                                                                                │
+│   Production  (Division)                                                                         │
+│     Factory  (Location)                                                                          │
+│   Warehousing  (Division)                                                                        │
+│     Finished Goods Store  (Location)                                                             │
+│     Raw Materials Store  (Location)                                                              │
+│   Unassigned                                                                                     │
+│   Aluminum Assembly  (Department)                                                                │
+│     Noah Bartlett  (Employee → Grace Oyelaran)                                                   │
+│   Aluminum Cutting  (Department)                                                                 │
+│     Mia Carrington  (Employee → Grace Oyelaran)                                                  │
+│   Door Framing & Lock Fitting  (Department)                                                      │
+│     Grace Oyelaran  (Employee)                                                                   │
+│   … 13 more                                                                                      │
+│ New Location                                                                                     │
+│ Location name                                                                                    │
+│ City                                                                                             │
+│ Location type               Retail                                                               │
+│ Bottle capacity (optional)                                                                       │
+│ Carton capacity (optional)                                                                       │
+│   Create Location                                                                                │
+│ New value — Division                                                                             │
+│ New value                                                     New value                          │
+│   Create                                                                                         │
+│ New Department                                                                                   │
+│ New Department                                                Department name, e.g. Sales        │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-Door Framing & Lock Fitting and Packaging both carry two real employees (a craftsman plus, respectively, the floor supervisor and a second packaging hand) --- every other workshop above, one.
-
-**Item Categories**, one step over, carries five real categories every one of this business's real items (raw materials, hardware and fittings, the two real bulk lengths, frame assemblies, and complete units) is tagged into:
+**Item Hierarchies** --- the five values of the **Category** hierarchy every item is tagged with:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Item Categories — Tutorial Window & Door Manufacturing                                           │
-│ › Bulk Lengths                                                                                   │
-│   Complete Units                                                                                 │
-│   Frame Assemblies                                                                               │
-│   Hardware & Fittings                                                                            │
-│   Raw Materials                                                                                  │
-│ ↑/↓ highlight · Enter drill in · I add a category here · D delete highlighted · ←/→ Org Chart /  │
-│ Other Hierarchies · Escape back to menu                                                          │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│   Org Chart                                                                                      │
+│ ❯ Item Hierarchies                                                                               │
+│   Other Hierarchies                                                                              │
+│ Hierarchy                   Category                                                             │
+│ An optional reporting hierarchy of what this business sells or stocks, under a name of its own.  │
+│ Plenty of businesses never need one — items can always stay unassigned.                          │
+│ New Hierarchy                                                 Name of the hierarchy              │
+│ Start from                  Empty                                                                │
+│   + New Hierarchy                                                                                │
+│   [Bulk Lengths]                                                                                 │
+│   [Complete Units]                                                                               │
+│   [Frame Assemblies]                                                                             │
+│   [Hardware & Fittings]                                                                          │
+│   [Raw Materials]                                                                                │
+│ New top-level value                                                                              │
+│ New value                                                     New value                          │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-And Other Hierarchies carries a real **Process** hierarchy --- which production stage each item belongs to (Cutting, Glazing, Framing & Lock Fitting, Packaging), independent of, and coarser than, the eight Departments' own workshop-level granularity:
+**Other Hierarchies** --- every hierarchy, among them **Process**, the production stage of each item:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Other Hierarchies — Tutorial Window & Door Manufacturing                                         │
-│ › Process (4)                                                                                    │
-│ ↑/↓ highlight · Enter open · I add a hierarchy · D delete highlighted · ←/→ Org Chart / Item     │
-│ Categories · Escape back to menu                                                                 │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│   Org Chart                                                                                      │
+│   Item Hierarchies                                                                               │
+│ ❯ Other Hierarchies                                                                              │
+│ Every reporting hierarchy of your business, of its items or of its locations — region, bottle    │
+│ size, storage.                                                                                   │
+│ Hierarchies                                                                                      │
+│   [Category (Items)]                                                                             │
+│     Bulk Lengths                                                                                 │
+│     Complete Units                                                                               │
+│     Frame Assemblies                                                                             │
+│     Hardware & Fittings                                                                          │
+│     Raw Materials                                                                                │
+│   [Division (Locations)]                                                                         │
+│     Production                                                                                   │
+│     Warehousing                                                                                  │
+│   [Process (Items)]                                                                              │
+│     Cutting                                                                                      │
+│     Framing & Lock Fitting                                                                       │
+│   … 2 more                                                                                       │
+│ New Hierarchy                                                                                    │
+│ New Hierarchy                                                 Hierarchy name, e.g. Storage       │
+│ Type                                                                                             │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Purchasing
 
-Four real screens, each shown here exactly as it first opens --- this chapter doesn't carry a purchase, payment, or order through to completion on this business's own real books, so as not to disturb the figures the Balance Sheet above, and the web chapter's own figures, both depend on.
+Each screen is shown as it first opens; this chapter posts nothing.
 
-**Purchase** (on account, from a real provider --- this business now has eleven of them, from Statewide Timber & Glass Supplies to Southern Cross Aluminum Extrusions, Adelaide Hills Timber Mill, and eight more, each mapped to the specific materials they'd realistically sell):
+**Purchase** (on account, from one of this business's providers):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ AP Purchase                                                                                      │
 │ A purchase from a provider on credit — debits an expense or asset account, credits their         │
@@ -234,9 +341,10 @@ Four real screens, each shown here exactly as it first opens --- this chapter do
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Cash Purchase** (from the 'Cash' provider, posted and paid off in full the same instant) --- its location field chooses among this manufacturer's three locations, the Factory floor included:
+**Cash Purchase** --- its location is one of this manufacturer's three:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Cash Purchase                                                                                    │
 │ A purchase from the 'Cash' provider — posted exactly like any on-account purchase, then paid off │
@@ -261,9 +369,10 @@ Four real screens, each shown here exactly as it first opens --- this chapter do
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Purchase Order** (a memo-only commitment to buy --- no real ledger effect until a Stock Receipt fulfills it):
+**Purchase Order**:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Purchase Order                                                                                   │
 │ Commits to buying from a provider — memo only, no real ledger effect until a Stock Receipt       │
@@ -285,22 +394,31 @@ Four real screens, each shown here exactly as it first opens --- this chapter do
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Payment** (to a provider --- debits their Accounts Payable balance, credits Cash and Bank):
+**Payment** (to a provider; once one is chosen, their invoices with something outstanding are listed to allocate the payment to):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ AP Payment — Tutorial Window & Door Manufacturing / Actual                                       │
+│ AP Payment                                                                                       │
 │ A payment to a provider — debits their Accounts Payable balance, credits Cash and Bank.          │
-│ Reference                                                                                        │
-│ Enter continues · Escape back to menu                                                            │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Provider                    Select provider…                                                     │
+│ Date                                                          blank keeps 2026-11-29             │
+│ Reference                                                     e.g. PMT-1001                      │
+│ Amount                                                        0.00                               │
+│ Description                                                   optional                           │
+│   Save                                                                                           │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Sales
 
-**AR Sale** (reached from the menu's **Sale** link --- a sale to a customer on credit):
+**AR Sale** (the menu's **Sale** link):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ AR Sale                                                                                          │
 │ A sale to a customer on credit — debits their Accounts Receivable balance, credits Sales         │
@@ -325,9 +443,10 @@ Four real screens, each shown here exactly as it first opens --- this chapter do
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Cash Sale** (to the 'Cash' customer, posted and paid off in full the same instant) --- the same three locations to dispatch from:
+**Cash Sale** --- the same three locations to dispatch from:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Cash Sale                                                                                        │
 │ A sale to the 'Cash' customer — posted exactly like any on-account sale, then paid off in full   │
@@ -353,39 +472,54 @@ Four real screens, each shown here exactly as it first opens --- this chapter do
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Customers** --- a real, read-only browse of this business's own real, account-based customers: **BuildRight Constructions Pty Ltd** (two of the three builder orders, plus the small spot sale of two extra frames) and **Coastal Home Builders Pty Ltd** (the second, genuinely different builder's own townhouse-block order). The same real, honest limit Chapter 3b notes applies here too --- a new named customer is still only ever created through the Structured Editor or an API-side fixture step, never from this screen itself.
+**Customers**:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Customers — Tutorial Window & Door Manufacturing                                                 │
-│ Real, account-based customers — created today only via the Structured Editor or an API-side      │
-│ fixture step, not from this screen.                                                              │
-│ Enter opens a customer's details · Escape back to menu                                           │
-│ ❯ BuildRight Constructions Pty Ltd                                                               │
-│   Cash                                                                                           │
-│   Coastal Home Builders Pty Ltd                                                                  │
+│ Customers                                                                                        │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Real, account-based customers — created automatically the first time one is used on an AR Sale.  │
+│ A walk-in POS sale never creates one of these.                                                   │
+│ ❯ Show everything (employees, customers, providers, manufacturers)                               │
+│ Customers                                                                                        │
+│ None yet.                                                                                        │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## POS Terminal
 
-The everyday retail register, scoped to a real location of type Retail --- this manufacturer has none (every one of its three real locations is a warehouse or a factory floor, never a shop), so the screen says exactly that, plainly, rather than offer an empty or misleading picker:
+This manufacturer has no retail location --- its three locations are a factory floor and two stores --- so the register has no store to choose:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ POS Terminal — Tutorial Window & Door Manufacturing / Actual                                     │
-│ The everyday retail register — a real location of type 'Retail'.                                 │
-│ No real Retail-type location exists yet.                                                         │
-│ Escape back to menu                                                                              │
+│ POS Terminal                                                                                     │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Sale                        Cash Sale                                                            │
+│ Payment method              Cash                                                                 │
+│ Cash tendered                                                 0.00                               │
+│ Scan or search a product                                      Scan barcode or type a name…       │
+│ Subtotal: 0.00                                                                                   │
+│ Tax: 0.00                                                                                        │
+│ Total: 0.00                                                                                      │
+│ Change due: 0.00                                                                                 │
+│   No lines yet — press I to add one.                                                             │
+│ ❯ Complete sale                                                                                  │
+│ Add a foreign-currency terminal                                                                  │
+│ Terminal name                                                                                    │
+│ Currency                                                      e.g. USD                           │
+│   Add                                                                                            │
+│ Customer registrations awaiting verification                                                     │
+│ Check the customer's actual card/ID against what's shown here before approving.                  │
+│ No customer registrations await verification.                                                    │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## What's still web-only
 
-Everything above is real and current, captured from the real, running terminal program against this business's own real figures. Three real things Chapter 4's own web narrative covers still have no TUI screen at all, and this chapter doesn't pretend otherwise:
-
-- **Items and the Bill of Materials.** Every raw material (including the two real bulk 6.1 metre lengths), every assembly, and every one of this tutorial's own BOM lines --- including the fractional ones (a real, `REAL`-typed quantity column, never an integer) that cut a bulk length down into ordinary Aluminum Extrusion, Timber Stile, or Timber Rail stock --- was set up and is still only inspectable through the web app's Items page. There is no terminal screen for any of it yet.
-- **Transfer Items.** Every real movement of stock between this business's own three locations --- raw bulk lengths from the Raw Materials Store to the Factory floor, freshly cut stock back again, finished frames from the Factory to the Finished Goods Store --- happens through the same real `transferItems` mechanism the web app's own Transfer Items screen uses, but that screen itself has no terminal counterpart yet.
-- Everything Chapter 3b already names as web-only for the wine retailer --- an item's own registered unit cost and pack size, Open/Close Container, the Close Books / Rollover To New Period sequence, and the Profit and Loss report grouped two ways --- remains exactly as web-only here. None of it is specific to retail or to manufacturing; it simply hasn't grown a terminal screen yet for either business.
-
-Those steps remain exactly what Chapter 4 shows them as: real, exercised end to end by the automated Manufacturing tutorial test, through the web app.
+The same as for the wine retailer (Chapter 3b): Close Books and Rollover To New Period, the pivot reports, Setup's lists, and a contact's addresses and phones. Those steps remain what Chapter 4 shows them as: exercised end to end by the automated Manufacturing tutorial test, through the web app.

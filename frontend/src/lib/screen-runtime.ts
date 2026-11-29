@@ -208,6 +208,14 @@ import {
   getInvoiceById,
   postInvoiceById,
   getInvoiceOutstanding,
+  createDepartment,
+  listDepartments,
+  deleteDepartment,
+  getOrgChartStructure,
+  setEmployeeDepartment,
+  deleteEmployeeDepartment,
+  setEmployeeManager,
+  deleteEmployeeManager,
   stageAPPayment,
   postAPPayment,
   stageARReceipt,
@@ -219,6 +227,8 @@ import {
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
+import { browser } from '$app/environment';
+import type { OrgChartBox } from '$lib/org-chart-layout';
 import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
 import { openContainerLines, freshReference } from '$lib/canned-journal';
@@ -370,6 +380,33 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** Every location type (getLocationTypes). */
   locationTypes: async () => (await getLocationTypes()).map((x) => ({ value: x, label: x })),
+  /** The item prototypes a new item hierarchy can start from. */
+  itemPrototypes: async () => (await listHierarchyPrototypes()).filter((p) => p.of === 'Items').map((p) => ({ value: p.prototype, label: `${t('From')} ${p.prototype}` })),
+  /** Where an org chart's box (as moveBox gives it: kind, name and the
+   * location hierarchy shown) can move: a location within a value or
+   * none, a value within another value it does not hold or at the top,
+   * an employee into a department or none. */
+  orgMoveTargets: async (box) => {
+    const [kind, name, hierarchy] = box.split('\u0000');
+    const business = session.current?.businessName ?? '';
+    if (kind === 'employee') return [{ value: '', label: t('Unassigned (no department)') }, ...(await listDepartments(business)).map((d) => ({ value: d.name, label: t(d.name) }))];
+    if (!hierarchy) return [];
+    const tree = await getHierarchyTree(business, hierarchy);
+    const values = tree.filter((n) => n.kind === 'value').map((n) => n.name);
+    if (kind === 'location') return [{ value: '', label: t('Unassigned') }, ...values.map((x) => ({ value: x, label: t(x) }))];
+    if (kind !== 'division') return [];
+    const parentOf = Object.fromEntries(tree.filter((n) => n.kind === 'value').map((n) => [n.name, n.parent]));
+    const held = (x: string | null): boolean => x === name || (x != null && held(parentOf[x] ?? null));
+    return [{ value: '', label: t('(top level)') }, ...values.filter((x) => !held(x)).map((x) => ({ value: x, label: t(x) }))];
+  },
+  /** Whom an employee (the employee given) can report to: no one, or any
+   * other of the business's employees. */
+  orgManagers: async (employee) => {
+    if (!employee) return [];
+    const chart = await getOrgChartStructure(session.current?.businessName ?? '');
+    const names = [...chart.departments.flatMap((d) => d.employees.map((e) => e.name)), ...chart.unassignedEmployees.map((e) => e.name)];
+    return [{ value: '', label: t('No manager') }, ...names.filter((n) => n !== employee).sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: t(n) }))];
+  },
   /** The business's locations but their refrigerated sections, each
    * with its city and type. */
   locationEntries: async (business) =>
@@ -1765,6 +1802,8 @@ export const formInitials: Record<string, () => Values> = {
   newLocation: () => ({ name: '', city: '', locationType: 'Retail', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   /** A new business: this year's financial year, from 1 July, annual. */
   newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01`, businessType: 'Sole Trader', prototype: 'English', reportingFrequency: 'annual' }),
+  /** A new location of the business structure: Retail. */
+  structureLocation: () => ({ locationType: 'Retail' }),
   /** A payment or receipt: today. */
   settlement: () => ({ transdate: todayIsoDate() }),
   /** Closing through today. */
@@ -1776,7 +1815,122 @@ export const formInitials: Record<string, () => Values> = {
 };
 
 /** A form's saving. */
+/** Asks before something that cannot be undone: in the browser, a
+ * confirm dialog; the TUI does not ask. */
+const confirmed = (question: string) => !browser || confirm(question);
+
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
+  /** Deletes the org chart's box picked (picked, of the kind pickedKind),
+   * after asking: a location, a value of the location hierarchy shown
+   * (hierarchy) or a department. An employee is not deleted here. */
+  deleteOrgBox: async (c, v) => {
+    const kind = v.pickedKind ?? '';
+    if (!v.picked || !['location', 'division', 'department'].includes(kind)) return;
+    if (!confirmed(`${t('Delete this? It cannot be undone.')}\n\n${t(v.picked)}`)) return;
+    if (kind === 'location') await deleteLocation(v.picked, c.business);
+    else if (kind === 'division') await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
+    else await deleteDepartment(v.picked, c.business);
+    return { picked: '', pickedKind: '' };
+  },
+  /** Moves the org chart's box picked (picked): a location or a value
+   * within a value of the location hierarchy shown (hierarchy), or out of
+   * any; an employee into a department, or out of any (destination). */
+  moveOrgBox: async (_c, v) => {
+    if (v.pickedKind === 'employee') {
+      if (v.destination) await setEmployeeDepartment(v.picked, v.destination);
+      else await deleteEmployeeDepartment(v.picked);
+    } else {
+      if (v.destination === v.picked) throw new Error(t('A value cannot be within itself.'));
+      if (v.destination) await setHierarchyTag(v.picked, v.hierarchy, v.destination);
+      else await deleteHierarchyTag(v.picked, v.hierarchy);
+    }
+    return { message: t('Saved.') };
+  },
+  /** Sets whom the employee picked (picked) reports to (manager), or no one. */
+  setPickedManager: async (_c, v) => {
+    if (v.manager) await setEmployeeManager(v.picked, v.manager);
+    else await deleteEmployeeManager(v.picked);
+    return { message: t('Saved.') };
+  },
+  /** Creates a location (name, city, locationType and optional bottle
+   * and carton capacities) in the browser's own time zone. */
+  createStructureLocation: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    const capacity = (x: string | undefined) => (x?.trim() && Number.isFinite(Number(x)) ? Number(x) : null);
+    await createLocation(name, c.business, {
+      city: v.city?.trim() ?? '',
+      location_type: v.locationType || 'Retail',
+      is_billing_address: false,
+      bottle_capacity: capacity(v.bottleCapacity),
+      carton_capacity: capacity(v.cartonCapacity),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    return { message: t('Saved.') };
+  },
+  /** Adds a department (departmentName) to the business. */
+  addDepartment: async (c, v) => {
+    const name = v.departmentName?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createDepartment(c.business, name);
+    return { message: t('Saved.') };
+  },
+  /** Adds an item hierarchy (itemHierarchyName), empty or from a
+   * prototype (itemStartFrom), and shows it. */
+  addStructureItemHierarchy: async (c, v) => {
+    const name = v.itemHierarchyName?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    if (v.itemStartFrom) await createHierarchyFromPrototype(c.business, v.itemStartFrom, name);
+    else await createHierarchy(c.business, name, 'Items');
+    return { itemHierarchy: name, pickedValue: '', pickedValueKind: '' };
+  },
+  /** Adds a value (name) to the item hierarchy shown (itemHierarchy),
+   * within another (parent, or group) or at the top. */
+  addItemValue: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    if (!v.itemHierarchy) throw new Error(t('Select a hierarchy first.'));
+    await createHierarchyValue(c.business, v.itemHierarchy, name, v.parent || v.group || undefined);
+    return { message: t('Saved.') };
+  },
+  /** Deletes the item hierarchy's value picked (pickedValue), after asking. */
+  deleteItemValue: async (c, v) => {
+    if (!v.pickedValue || !confirmed(`${t('Delete this? It cannot be undone.')}\n\n${t(v.pickedValue)}`)) return;
+    await deleteHierarchyValue(c.business, v.itemHierarchy, v.pickedValue);
+    return { pickedValue: '', pickedValueKind: '', pickedValueGroup: '', pickedValueMember: '' };
+  },
+  /** Moves the item hierarchy's value picked (pickedValue) within another
+   * value (itemMoveTarget), or to the top. */
+  moveItemValue: async (_c, v) => {
+    if (v.itemMoveTarget === v.pickedValue) throw new Error(t('A value cannot be within itself.'));
+    if (v.itemMoveTarget) await setHierarchyTag(v.pickedValue, v.itemHierarchy, v.itemMoveTarget);
+    else await deleteHierarchyTag(v.pickedValue, v.itemHierarchy);
+    return { message: t('Saved.') };
+  },
+  /** Adds a hierarchy (anyHierarchyName) of items or of locations (of). */
+  addAnyHierarchy: async (c, v) => {
+    const name = v.anyHierarchyName?.trim() ?? '';
+    if (!name) throw new Error(t('Enter a name.'));
+    await createHierarchy(c.business, name, v.of === 'Locations' ? 'Locations' : 'Items');
+    return { message: t('Saved.') };
+  },
+  /** Adds a value (name) to a hierarchy (group, or parent). */
+  addHierarchyValueTo: async (c, v) => {
+    const name = v.name?.trim() ?? '';
+    const hierarchy = v.group || v.parent || '';
+    if (!name) throw new Error(t('Enter a name.'));
+    if (!hierarchy) throw new Error(t('Select a hierarchy first.'));
+    await createHierarchyValue(c.business, hierarchy, name);
+    return { message: t('Saved.') };
+  },
+  /** Deletes the hierarchy or value picked (node, nodeKind group or
+   * member of nodeGroup), after asking. */
+  deleteHierarchyNode: async (c, v) => {
+    if (!v.node || !confirmed(`${t('Delete this? It cannot be undone.')}\n\n${t(v.node)}`)) return;
+    if (v.nodeKind === 'group') await deleteHierarchy(c.business, v.node);
+    else await deleteHierarchyValue(c.business, v.nodeGroup, v.node);
+    return { node: '', nodeKind: '', nodeGroup: '', nodeMember: '' };
+  },
   /** Pays a provider (party): the payment staged and posted, then
    * allocated to their invoices as the allocations table says. */
   recordPayment: (c, v) => recordSettlement(c, v, 'AP'),
@@ -3344,6 +3498,31 @@ const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) 
 
 /** A forms section's values, loaded again whenever the parameters change. */
 export const sectionLoads: Record<string, (c: Context, v: Values) => Promise<Values>> = {
+  /** The org chart's box picked (picked, pickedKind) and the location
+   * hierarchy shown, for the move form's choices; where it is now. */
+  orgMoveFrom: async (c, v) => {
+    const moveBox = `${v.pickedKind ?? ''}\u0000${v.picked ?? ''}\u0000${v.hierarchy ?? ''}`;
+    if (!v.picked) return { moveBox, destination: '' };
+    if (v.pickedKind === 'employee') {
+      const chart = await getOrgChartStructure(c.business);
+      return { moveBox, destination: chart.departments.find((d) => d.employees.some((e) => e.name === v.picked))?.name ?? '' };
+    }
+    return { moveBox, destination: v.hierarchy ? ((await getHierarchyTag(v.picked, v.hierarchy)).parentName ?? '') : '' };
+  },
+  /** The employee picked (picked), for the manager's choices, and whom
+   * they report to now. */
+  orgManagerFrom: async (c, v) => {
+    if (v.pickedKind !== 'employee' || !v.picked) return { managerOf: '', manager: '' };
+    const chart = await getOrgChartStructure(c.business);
+    const all = [...chart.departments.flatMap((d) => d.employees), ...chart.unassignedEmployees];
+    return { managerOf: v.picked, manager: all.find((e) => e.name === v.picked)?.managerName ?? '' };
+  },
+  /** The item hierarchy shown (itemHierarchy), for the move form's
+   * choices, and where the value picked (pickedValue) sits now. */
+  itemMoveFrom: async (_c, v) => {
+    if (!v.pickedValue || !v.itemHierarchy) return { itemMoveHierarchy: v.itemHierarchy ?? '', itemMoveTarget: '' };
+    return { itemMoveHierarchy: v.itemHierarchy, itemMoveTarget: (await getHierarchyTag(v.pickedValue, v.itemHierarchy)).parentName ?? '' };
+  },
   /** The location picked (picked): its city, type and open hours. */
   orgLocation: async (_c, v) => {
     if (v.pickedKind !== 'member' || !v.picked) return { city: '', locationType: 'Retail', openHours: '[]' };
@@ -3692,6 +3871,28 @@ export const lineScans: Record<string, (c: Context, code: string, rows: Values[]
 
 /** The trees of a Group Tree section, given the parameters. */
 export const groupTrees: Record<string, (c: Context, v: Values) => Promise<GroupTree>> = {
+  /** The values of one of the business's item hierarchies
+   * (itemHierarchy), nested as they are. */
+  itemValues: async (c, v) => {
+    if (!v.itemHierarchy) return { groups: [], loose: [] };
+    const values = hierarchiesOf(await getHierarchy(c.business), 'Items').find((h) => h.hierarchy === v.itemHierarchy)?.values ?? [];
+    const tags = await getHierarchyAssignments(v.itemHierarchy);
+    const build = (name: string): GroupNode => ({ name, label: t(name), members: [], children: values.filter((x) => tags[x] === name).sort((a, b) => a.localeCompare(b)).map(build) });
+    return { groups: values.filter((x) => !(tags[x] && values.includes(tags[x]))).sort((a, b) => a.localeCompare(b)).map(build), loose: [] };
+  },
+  /** Every hierarchy of the business, saying what it is of, with its values. */
+  allHierarchies: async (c) => ({
+    groups: (await getHierarchy(c.business))
+      .filter((h) => h.of)
+      .sort((a, b) => a.hierarchy.localeCompare(b.hierarchy))
+      .map((h) => ({
+        name: h.hierarchy,
+        label: `${t(h.hierarchy)} (${t(h.of ?? '')})`,
+        members: h.values.slice().sort((a, b) => a.localeCompare(b)).map((x) => ({ name: x, label: t(x) })),
+        children: [],
+      })),
+    loose: [],
+  }),
   /** The business's items in the values of one of its item hierarchies
    * (hierarchy), nested as the values are; items in no value are loose.
    * Each item notes how many sources it has. */
@@ -3738,4 +3939,40 @@ groupTrees.orgChart = async (c, v) => {
     topTitle: t('Company-wide staff'),
     legend: hierarchy ? `${chart.business} \u2014 ${t(hierarchy)} ${t('for Locations')}` : `${chart.business} \u2014 ${t('Locations')}`,
   };
+};
+
+/** What a forms screen draws as an org chart: its boxes. */
+export const orgCharts: Record<string, (c: Context, v: Values) => Promise<OrgChartBox[]>> = {
+  /** The business's locations in the values of one of its location
+   * hierarchies (hierarchy), values within values and the locations in
+   * none unassigned; and its departments with their employees, the
+   * employees in none unassigned, each employee's manager drawn. */
+  businessOrgChart: async (c, v) => {
+    const [locations, departments, chart] = await Promise.all([listLocations(asBusinessName(c.business)), listDepartments(c.business), getOrgChartStructure(c.business)]);
+    const tree = v.hierarchy ? await getHierarchyTree(c.business, v.hierarchy) : [];
+    const values = tree.filter((n) => n.kind === 'value');
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    const boxes: OrgChartBox[] = [];
+    for (const x of values.map((n) => n.name).sort(byName)) {
+      const parent = values.find((n) => n.name === x)?.parent ?? null;
+      boxes.push({ key: `div:${x}`, parentId: parent ? `div:${parent}` : null, label: x, kind: 'division' });
+    }
+    boxes.push({ key: 'unassigned:locations', parentId: null, label: 'Unassigned', kind: 'unassigned' });
+    for (const l of locations.map((l) => l.name).sort(byName)) {
+      const at = tree.find((n) => n.kind === 'location' && n.name === l)?.parent ?? null;
+      boxes.push({ key: `loc:${l}`, parentId: at ? `div:${at}` : 'unassigned:locations', label: l, kind: 'location' });
+    }
+    for (const d of departments.map((d) => d.name).sort(byName)) boxes.push({ key: `dept:${d}`, parentId: null, label: d, kind: 'department' });
+    boxes.push({ key: 'unassigned:departments', parentId: null, label: 'Unassigned (no department)', kind: 'unassigned' });
+    const employee = (e: { name: string; managerName?: string | null }, department: string | null): OrgChartBox => ({
+      key: `emp:${e.name}`,
+      parentId: department ? `dept:${department}` : 'unassigned:departments',
+      label: e.name,
+      kind: 'employee',
+      managerId: e.managerName ? `emp:${e.managerName}` : null,
+    });
+    for (const d of chart.departments) for (const e of d.employees) boxes.push(employee(e, d.name));
+    for (const e of chart.unassignedEmployees) boxes.push(employee(e, null));
+    return boxes;
+  },
 };

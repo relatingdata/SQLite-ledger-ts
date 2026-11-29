@@ -1,64 +1,23 @@
 <script lang="ts">
-  // Graphical, typed-box org chart — Locations, Divisions, Departments and
-  // Employees, all on one canvas. Replaces StructureTreeNode's indented
-  // tree only for BusinessStructurePopup.svelte's first step; Item
-  // Categories and Other Hierarchies still use StructureTreeNode
-  // unchanged. See /root/.claude/plans/stateful-snacking-adleman.md.
+  // The org chart a forms screen's Org Chart section draws: typed boxes
+  // (groups of locations, locations, departments, employees), their
+  // containment lines, and a dashed line from each employee to their
+  // manager. Clicking a box (or Enter on it) picks it; what is done with
+  // the box picked is the screen's own sections (docs/pm-frontend-reference.md).
   //
-  // Deliberately NOT a graph-layout library (none of d3/dagre/reactflow/
-  // svelte-flow is installed) - org-chart-layout.ts is a small, pure,
-  // independently-tested layout function; this component only turns its
-  // output into absolutely-positioned boxes plus one overlaid <svg> for
-  // the connector lines (both containment lines and dashed "reports to"
-  // lines), using the same {id -> x,y} table for both.
+  // Not a graph-layout library: org-chart-layout.ts is a small, pure,
+  // tested layout; this component turns its boxes into absolutely
+  // positioned elements and one overlaid <svg> for the lines.
   import { translations } from '$lib/state.svelte';
-  import { layoutOrgChart, BOX_WIDTH, BOX_HEIGHT, type OrgChartBoxKind } from '$lib/org-chart-layout';
-
-  export interface OrgChartBox {
-    /** Unique within the whole chart - same role as StructureNode's key;
-     * doubles as org-chart-layout.ts's own `id`. */
-    key: string;
-    parentId: string | null;
-    label: string;
-    kind: OrgChartBoxKind;
-    managerId?: string | null;
-    canAddChild?: boolean;
-    canMove?: boolean;
-    /** "Reports to…" is a second, independent action only Employee boxes
-     * offer, alongside the generic "Move…" (which Employee boxes use for
-     * "change Department"). */
-    canReassignManager?: boolean;
-  }
+  import { layoutOrgChart, BOX_WIDTH, BOX_HEIGHT, type OrgChartBox, type OrgChartBoxKind } from '$lib/org-chart-layout';
 
   let {
     nodes,
-    onAddChild,
-    onStartMove,
-    movingKey,
-    moveOptions,
-    onConfirmMove,
-    onCancelMove,
-    onStartReassignManager,
-    reassigningManagerKey,
-    managerOptions,
-    onConfirmReassignManager,
-    onCancelReassignManager,
     selectedKey = null,
     onSelect = () => {},
     groupLabel = '',
   }: {
     nodes: OrgChartBox[];
-    onAddChild: (node: OrgChartBox) => void;
-    onStartMove: (node: OrgChartBox) => void;
-    movingKey: string | null;
-    moveOptions: { value: string | null; label: string }[];
-    onConfirmMove: (node: OrgChartBox, destination: string | null) => void;
-    onCancelMove: () => void;
-    onStartReassignManager: (node: OrgChartBox) => void;
-    reassigningManagerKey: string | null;
-    managerOptions: { value: string | null; label: string }[];
-    onConfirmReassignManager: (node: OrgChartBox, managerKey: string | null) => void;
-    onCancelReassignManager: () => void;
     selectedKey?: string | null;
     onSelect?: (node: OrgChartBox) => void;
     /** The name of the location hierarchy the group boxes are values of. */
@@ -79,50 +38,6 @@
     };
     return translations.current[map[kind]] ?? map[kind];
   }
-
-  let moveSelectedDestination: string | null = $state(null);
-  let managerSelectedDestination: string | null = $state(null);
-  let moveSelectEl: HTMLSelectElement | undefined = $state();
-  let managerSelectEl: HTMLSelectElement | undefined = $state();
-  $effect(() => {
-    if (movingKey) {
-      moveSelectedDestination = moveOptions[0]?.value ?? null;
-      // Real keyboard focus must land on the select itself (same reasoning
-      // as StructureTreeNode.svelte's own identical effect) - otherwise
-      // Enter/Escape stay on the "Move…" trigger button that opened this
-      // panel (a native button treats Enter as "click me again") and never
-      // reach onMovePanelKeydown below at all, since .inline-panel is a
-      // sibling of the side-panel's action buttons, not their ancestor.
-      moveSelectEl?.focus();
-    }
-  });
-  $effect(() => {
-    if (reassigningManagerKey) {
-      managerSelectedDestination = managerOptions[0]?.value ?? null;
-      managerSelectEl?.focus();
-    }
-  });
-
-  function onMovePanelKeydown(e: KeyboardEvent, node: OrgChartBox) {
-    if (e.key === 'Enter') {
-      e.stopPropagation();
-      onConfirmMove(node, moveSelectedDestination);
-    } else if (e.key === 'Escape') {
-      e.stopPropagation();
-      onCancelMove();
-    }
-  }
-  function onManagerPanelKeydown(e: KeyboardEvent, node: OrgChartBox) {
-    if (e.key === 'Enter') {
-      e.stopPropagation();
-      onConfirmReassignManager(node, managerSelectedDestination);
-    } else if (e.key === 'Escape') {
-      e.stopPropagation();
-      onCancelReassignManager();
-    }
-  }
-
-  const selectedNode = $derived(selectedKey ? (byKey.get(selectedKey) ?? null) : null);
 </script>
 
 <div class="chart-wrap">
@@ -161,45 +76,6 @@
       {/if}
     {/each}
   </div>
-
-  {#if selectedNode}
-    <div class="side-panel">
-      <h4>{translations.current[selectedNode.label] ?? selectedNode.label}</h4>
-      <p class="side-kind">{kindLabel(selectedNode.kind)}</p>
-      <div class="side-actions">
-        {#if selectedNode.canAddChild}
-          <button type="button" class="link-btn" onclick={() => onAddChild(selectedNode)}>+ {translations.current['Add'] ?? 'Add'}</button>
-        {/if}
-        {#if selectedNode.canMove}
-          <button type="button" class="link-btn" onclick={() => onStartMove(selectedNode)}>{translations.current['Move…'] ?? 'Move…'}</button>
-        {/if}
-        {#if selectedNode.canReassignManager}
-          <button type="button" class="link-btn" onclick={() => onStartReassignManager(selectedNode)}>{translations.current['Reports to…'] ?? 'Reports to…'}</button>
-        {/if}
-      </div>
-
-      {#if movingKey === selectedNode.key}
-        <div class="inline-panel" onkeydown={(e) => onMovePanelKeydown(e, selectedNode)}>
-          <select bind:this={moveSelectEl} bind:value={moveSelectedDestination}>
-            {#each moveOptions as opt (opt.value ?? '')}
-              <option value={opt.value}>{opt.label}</option>
-            {/each}
-          </select>
-          <p class="keyboard-hint">{translations.current['Enter moves it here. Escape cancels.'] ?? 'Enter moves it here. Escape cancels.'}</p>
-        </div>
-      {/if}
-      {#if reassigningManagerKey === selectedNode.key}
-        <div class="inline-panel" onkeydown={(e) => onManagerPanelKeydown(e, selectedNode)}>
-          <select bind:this={managerSelectEl} bind:value={managerSelectedDestination}>
-            {#each managerOptions as opt (opt.value ?? '')}
-              <option value={opt.value}>{opt.label}</option>
-            {/each}
-          </select>
-          <p class="keyboard-hint">{translations.current['Enter sets the manager. Escape cancels.'] ?? 'Enter sets the manager. Escape cancels.'}</p>
-        </div>
-      {/if}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -280,50 +156,5 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .side-panel {
-    width: 14rem;
-    flex-shrink: 0;
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    padding: 0.7rem 0.8rem;
-    background: var(--paper-raised, var(--paper));
-  }
-  .side-panel h4 {
-    margin: 0 0 0.1rem;
-    font-size: var(--font-size-medium);
-  }
-  .side-kind {
-    margin: 0 0 0.6rem;
-    font-size: var(--font-size-small);
-    color: var(--ink-soft);
-  }
-  .side-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.3rem;
-  }
-  .link-btn {
-    background: none;
-    border: none;
-    color: var(--brass-dark);
-    cursor: pointer;
-    font-size: var(--font-size-small);
-    padding: 0.1rem 0;
-  }
-  .link-btn:hover {
-    text-decoration: underline;
-  }
-  .inline-panel {
-    margin-top: 0.6rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-  .keyboard-hint {
-    font-size: var(--font-size-small);
-    color: var(--ink-soft);
-    margin: 0;
   }
 </style>

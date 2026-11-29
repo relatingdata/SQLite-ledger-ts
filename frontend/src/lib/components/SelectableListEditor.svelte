@@ -12,9 +12,7 @@
   //
   // Unlike TypedList.svelte, this component does not manage its own
   // "inserting"/selection state — the caller owns both (`inserting`,
-  // `selectedId`), the same way TreeEditor.svelte already leaves "adding"
-  // entirely to its own callers. This keeps one, single, consistent
-  // ownership model across both of this idiom's shared primitives.
+  // `selectedId`).
   import type { Snippet } from 'svelte';
 
   let {

@@ -1,16 +1,3 @@
-<script lang="ts" module>
-  export type MenuScreenKey = 'business-structure';
-
-  // Which real menu-link hrefs this TUI actually knows how to open —
-  // matched on href (the real, stable, hand-authored route path),
-  // never on `key` (a generated identifier with no stability
-  // guarantee). Every other real, live link is still shown; it just
-  // reports it isn't wired up yet rather than vanishing.
-  const KNOWN_SCREENS: Record<string, MenuScreenKey> = {
-    '/setup/business-structure': 'business-structure',
-  };
-</script>
-
 <script lang="ts">
   import { Text } from 'sveltui';
   import { generatedScreens } from '../generated/screens.ts';
@@ -22,13 +9,8 @@
   import { inkSoft } from '../theme.ts';
 
   // A link whose route has a generated screen (tui/src/generated, from
-  // application/application.entities) opens it; KNOWN_SCREENS are the
-  // hand-written ones still to be described there (docs/tui-design.md).
-  let {
-    businessName,
-    onOpenScreen,
-    onOpenGenerated,
-  }: { businessName: string; onOpenScreen: (screen: MenuScreenKey) => void; onOpenGenerated: (route: string) => void } = $props();
+  // application/application.entities) opens it.
+  let { businessName, onOpenGenerated }: { businessName: string; onOpenGenerated: (route: string) => void } = $props();
 
   // The session page, as the web's header link to it: another business,
   // ledger or language.
@@ -74,11 +56,8 @@
       items={selectableLinks.map((l) => ({ label: l.notImplemented ? `${l.label} (not in the web app yet)` : l.label, value: l.key }))}
       onSelect={(item) => {
         const link = selectableLinks.find((l) => l.key === item.value);
-        const known = link ? KNOWN_SCREENS[link.href] : undefined;
         if (link && generatedScreens[link.href.split('?')[0]]) {
           onOpenGenerated(link.href);
-        } else if (known) {
-          onOpenScreen(known);
         } else {
           notice = `"${link?.label}" is a real, live menu entry — this TUI just doesn't have that screen built yet.`;
         }

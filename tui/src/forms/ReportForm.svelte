@@ -162,7 +162,7 @@
         : report.columns.every((c) => c.groups.length === 0)
           ? t(spec.emptyText ?? 'None')
           : report.columns
-              .map((c) => [...c.groups.map(groupText), ...(c.summary ? [`${c.summary.label}  ${c.summary.value}`] : [])].join('\n\n'))
+              .map((c) => [...c.groups.map((g) => groupText(g)), ...(c.summary ? [`${c.summary.label}  ${c.summary.value}`] : [])].join('\n\n'))
               .join('\n\n')
   );
   const statusText = $derived([report?.status?.text, report?.note].filter(Boolean).join('\n'));

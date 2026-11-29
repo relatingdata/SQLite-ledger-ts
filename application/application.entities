@@ -1235,58 +1235,6 @@ Root
     - :Field Control=input Placeholder="Region / State"
     - :Field Control=input Placeholder="{translations.current['Postal code'] ?? 'Postal code'}"
     - :Field Control=input Placeholder="{translations.current['Country'] ?? 'Country'}"
-   AxisPLNode :Component Source="frontend/src/lib/components/AxisPLNode.svelte"
-    - :Action Handler="() => (open = !open)"
-    - :Use Component>/Root/Application/Components/ProfitAndLossTable "Prop pl"="{node.profitAndLoss}"
-    - :Use Component>/Root/Application/Components/AxisPLNode "Prop depth"="{depth + 1}" "Prop node"="{child}"
-   BusinessStructurePopup :Component "Calls createDepartment">/Root/Application/Calls/createDepartment "Calls createHierarchy">/Root/Application/Calls/createHierarchy "Calls createHierarchyValue">/Root/Application/Calls/createHierarchyValue "Calls createLocation">/Root/Application/Calls/createLocation "Calls deleteDepartment">/Root/Application/Calls/deleteDepartment "Calls deleteEmployeeDepartment">/Root/Application/Calls/deleteEmployeeDepartment "Calls deleteEmployeeManager">/Root/Application/Calls/deleteEmployeeManager "Calls deleteHierarchy">/Root/Application/Calls/deleteHierarchy "Calls deleteHierarchyTag">/Root/Application/Calls/deleteHierarchyTag "Calls deleteHierarchyValue">/Root/Application/Calls/deleteHierarchyValue "Calls deleteLocation">/Root/Application/Calls/deleteLocation "Calls getHierarchy">/Root/Application/Calls/getHierarchy "Calls getHierarchyAssignments">/Root/Application/Calls/getHierarchyAssignments "Calls getHierarchyTag">/Root/Application/Calls/getHierarchyTag "Calls getLocationTypes">/Root/Application/Calls/getLocationTypes "Calls getOrgChartStructure">/Root/Application/Calls/getOrgChartStructure "Calls listDepartments">/Root/Application/Calls/listDepartments "Calls listLocations">/Root/Application/Calls/listLocations "Calls setEmployeeDepartment">/Root/Application/Calls/setEmployeeDepartment "Calls setEmployeeManager">/Root/Application/Calls/setEmployeeManager "Calls setHierarchyTag">/Root/Application/Calls/setHierarchyTag Source="frontend/src/lib/components/BusinessStructurePopup.svelte"
-    - :Heading Text="Business Structure"
-    - :Action Handler=onClose Label="\u00d7"
-    - :Action Handler="() => goToStep(i)"
-    - :Use Component>/Root/Application/Components/OrgChartNode "Prop managerOptions"="{managerOptions}" "Prop moveOptions"="{moveStructureOptions}" "Prop movingKey"="{movingStructureKey}" "Prop nodes"="{orgChartNodes}" "Prop onAddChild"="{onAddChildStructureTab}" "Prop onCancelMove"="{() => (movingStructureKey = null)}" "Prop onCancelReassignManager"="{() => (reassigningManagerKey = null)}" "Prop onConfirmMove"="{confirmMoveStructureNode}" "Prop onConfirmReassignManager"="{confirmReassignManager}" "Prop onSelect"="{selectNode}" "Prop onStartMove"="{startMoveStructureNode}" "Prop onStartReassignManager"="{startReassignManager}" "Prop reassigningManagerKey"="{reassigningManagerKey}" "Prop selectedKey"="{selectedKey}"
-    - :Action Handler="() => (addingLocationForm = true)" Label=+
-    - :Action Handler="() => (addingDivisionValue = true)" Label=+
-    - :Action Handler="() => (addingDepartmentForm = true)" Label=+
-    - :Use Component>/Root/Application/Components/Form "Prop fields"="{locationFields}" "Prop onSubmit"="{submitNewLocation}" "Prop submitLabel"="Create Location" "Prop values"="{newLocationValues}"
-    - :Field Bind=newDivisionValueName Control=input Placeholder="{translations.current['Division name, e.g. Adelaide Metro'] ?? 'Division name, e.g. Adelaide Metro'}"
-    - :Action Handler=submitNewDivisionValue Label=Create
-    - :Action Handler="() => (addingDivisionValue = false)" Label=Cancel
-    - :Field Bind=newDepartmentName Control=input Placeholder="{translations.current['Department name, e.g. Sales'] ?? 'Department name, e.g. Sales'}"
-    - :Action Handler=submitNewDepartment Label=Create
-    - :Action Handler="() => (addingDepartmentForm = false)" Label=Cancel
-    - :Use Component>/Root/Application/Components/StructureTreeNode "Prop moveOptions"="{moveCategoryOptions}" "Prop movingKey"="{movingCategoryKey}" "Prop node"="{node}" "Prop onAddChild"="{onAddChildCategoriesTab}" "Prop onCancelMove"="{() => (movingCategoryKey = null)}" "Prop onConfirmMove"="{confirmMoveCategory}" "Prop onSelect"="{selectNode}" "Prop onStartMove"="{startMoveCategory}" "Prop selectedKey"="{selectedKey}"
-    - :Action Handler=addTopLevelCategory Label=+
-    - :Field Bind=newCategoryName Control=input Placeholder="{translations.current['Category name'] ?? 'Category name'}"
-    - :Action Handler=submitNewCategory Label=Create
-    - :Action Handler="() => (addingCategoryUnder = null)" Label=Cancel
-    - :Use Component>/Root/Application/Components/StructureTreeNode "Prop moveOptions"="{[]}" "Prop movingKey"="{null}" "Prop node"="{node}" "Prop onAddChild"="{onAddChildHierarchiesTab}" "Prop onCancelMove"="{() => {}}" "Prop onConfirmMove"="{() => {}}" "Prop onSelect"="{selectNode}" "Prop onStartMove"="{() => {}}" "Prop selectedKey"="{selectedKey}"
-    - :Action Handler="() => (addingHierarchy = true)" Label=+
-    - :Field Bind=newHierarchyName Control=input Placeholder="{translations.current['Hierarchy name, e.g. Storage'] ?? 'Hierarchy name, e.g. Storage'}"
-    - :Action Handler=submitNewHierarchy Label=Create
-    - :Action Handler="() => (addingHierarchy = false)" Label=Cancel
-    - :Field Bind=newHierarchyValueName Control=input Placeholder="{translations.current['Value name, e.g. Secure'] ?? 'Value name, e.g. Secure'}"
-    - :Action Handler=submitNewHierarchyValue Label=Create
-    - :Action Handler="() => (addingValueUnderHierarchy = null)" Label=Cancel
-    - :Action Handler=prevStep Label=Back
-    - :Action Handler=nextStep Label=Finish
-   CashTransaction :Component "Calls completeCashPurchase">/Root/Application/Calls/completeCashPurchase "Calls completePosSale">/Root/Application/Calls/completePosSale "Calls getBusinesses">/Root/Application/Calls/getBusinesses "Calls getLedgers">/Root/Application/Calls/getLedgers "Calls listItems">/Root/Application/Calls/listItems "Calls listLocations">/Root/Application/Calls/listLocations Source="frontend/src/lib/components/CashTransaction.svelte"
-    - :Heading Text=Date
-    - :Field Bind=transdate Control=input Label=Date Type=date
-    - :Field Bind=locationName Control=select
-    - :Column Label=Item
-    - :Column Label=Quantity
-    - :Column Label="Unit price"
-    - :Column Label=Tax
-    - :Column Label=Storage
-    - :Field Bind=line.itemName Control=input Placeholder="e.g. Golden Lager 330ml"
-    - :Field Bind=line.quantity Control=input Type=number
-    - :Field Control=input Type=number
-    - :Field Control=input Type=number
-    - :Action Handler="() => removeLine(line.key)" Label="\u2715"
-    - :Heading Text="Payment method"
-    - :Field Bind=paymentMethod Control=input Label=Cash Type=radio
-    - :Field Bind=paymentMethod Control=input Label=EFT Type=radio
-    - :Action Handler=submit
    ContactList :Component "Calls deleteTypedContactPerson">/Root/Application/Calls/deleteTypedContactPerson "Calls getTypedContactPersons">/Root/Application/Calls/getTypedContactPersons "Calls listContactPersonTypes">/Root/Application/Calls/listContactPersonTypes "Calls setTypedContactPerson">/Root/Application/Calls/setTypedContactPerson Source="frontend/src/lib/components/ContactList.svelte"
     - :Use Component>/Root/Application/Components/TypedList "Prop canSave"="{(values) => !!String(values.name ?? '').trim()}" "Prop emptyText"="No contacts yet \u2014 click here and press Insert to add one." "Prop entityName"="{entityName}" "Prop getItems"="{getTypedContactPersons}" "Prop initialValues"="{() => ({ name: '', phone: '', email: '' })}" "Prop kindLabel"=Contacts "Prop listTypes"="{listContactPersonTypes}" "Prop newTypePlaceholder"="e.g. Store Man, Dispatch, Help Desk" "Prop remove"="{deleteTypedContactPerson}" "Prop save"="{(name, type, values) =>\n    setTypedContactPerson(name, type, {\n      name: String(values.name ?? '').trim(),\n      phone: (values.phone as string) || null,\n      email: (values.email as string) || null,\n    })}" "Prop typeField"=contact_type
     - :Field Control=input Placeholder="e.g. Jordan Reyes, or Help Desk"
@@ -1302,27 +1250,9 @@ Root
     - :Field Bind="values[field.name]" Control=input Type=date
     - :Field Bind="values[field.name]" Control=input Type=text
     - :Action Handler=submit
-   FromToDateFields :Component Source="frontend/src/lib/components/FromToDateFields.svelte"
-    - :Heading Text=From
-    - :Field Bind=fromDate Control=input Label=From Type=date
-    - :Heading Text=To
-    - :Field Bind=toDate Control=input Label=To Type=date
-   HierarchyGroupPLNode :Component Source="frontend/src/lib/components/HierarchyGroupPLNode.svelte"
-    - :Action Handler="() => (open = !open)" Label="(No group)"
-    - :Use Component>/Root/Application/Components/ProfitAndLossTable "Prop pl"="{node.profitAndLoss}"
-   HierarchyGroupTreeNode :Component Source="frontend/src/lib/components/HierarchyGroupTreeNode.svelte"
-    - :Action Handler="() => onSelect(name)"
-   HierarchyGroupTreePicker :Component Source="frontend/src/lib/components/HierarchyGroupTreePicker.svelte"
-    - :Action Handler="() => (open = !open)" Label=Consolidated
-    - :Action Handler="() => pick('')" Label=Consolidated
-    - :Use Component>/Root/Application/Components/HierarchyGroupTreeNode "Prop children"="{node.children}" "Prop depth"="{1}" "Prop hierarchyName"="{hierarchyName}" "Prop name"="{translations.current[node.name] ?? node.name}" "Prop onSelect"="{pick}" "Prop selected"="{selected}"
    NotImplemented :Component
    OrgChartNode :Component Source="frontend/src/lib/components/OrgChartNode.svelte"
-    - :Action Handler="() => onAddChild(selectedNode)" Label=+
-    - :Action Handler="() => onStartMove(selectedNode)" Label="Move\u2026"
-    - :Action Handler="() => onStartReassignManager(selectedNode)" Label="Reports to\u2026"
-    - :Field Bind=moveSelectEl Control=select
-    - :Field Bind=managerSelectEl Control=select
+    - :Action Handler="() => onSelect(node)"
    Pager :Component
     - :Heading Text=Date
     - :Field Bind=transdate Control=input Label=Date Type=date
@@ -1344,18 +1274,9 @@ Root
     - :Use Component>/Root/Application/Components/TypedList "Prop canSave"="{(values) => !!String(values.number ?? '').trim()}" "Prop emptyText"="No phone numbers yet \u2014 click here and press Insert to add one." "Prop entityName"="{entityName}" "Prop getItems"="{getTypedPhones}" "Prop initialValues"="{() => ({ number: '', businessName: '' })}" "Prop kindLabel"="Phone numbers" "Prop listTypes"="{listPhoneTypes}" "Prop newTypePlaceholder"="e.g. Direct Line, After Hours" "Prop remove"="{deleteTypedPhone}" "Prop save"="{(name, type, values) => setTypedPhone(name, type, String(values.number ?? ''), (values.businessName as string) || null)}" "Prop typeField"=phone_type
     - :Field Control=input Placeholder="{translations.current['Number'] ?? 'Number'}" Type=tel
     - :Field Control=input Placeholder="Business / company name (optional)"
-   ProfitAndLossTable :Component Source="frontend/src/lib/components/ProfitAndLossTable.svelte"
-    - :Column Label=Debit
-    - :Column Label=Credit
    SelectableListEditor :Component Source="frontend/src/lib/components/SelectableListEditor.svelte"
    Self :Component
-   StructureTreeNode :Component Source="frontend/src/lib/components/StructureTreeNode.svelte"
-    - :Action Handler="(e) => { e.stopPropagation(); onAddChild(node); }" Label=+
-    - :Action Handler="(e) => { e.stopPropagation(); onStartMove(node); }" Label="Move\u2026"
-    - :Field Bind=moveSelectEl Control=select
-    - :Use Component>/Root/Application/Components/Self "Prop depth"="{depth + 1}" "Prop moveOptions"="{moveOptions}" "Prop movingKey"="{movingKey}" "Prop node"="{child}" "Prop onAddChild"="{onAddChild}" "Prop onCancelMove"="{onCancelMove}" "Prop onConfirmMove"="{onConfirmMove}" "Prop onSelect"="{onSelect}" "Prop onStartMove"="{onStartMove}" "Prop selectedKey"="{selectedKey}"
    Tree :Component
-   TreeEditor :Component Source="frontend/src/lib/components/TreeEditor.svelte"
    TypedList :Component Source="frontend/src/lib/components/TypedList.svelte"
     - :Field Bind=newTypeText Control=input Placeholder="{newTypePlaceholder}"
     - :Field Bind=newType Control=select
@@ -1903,10 +1824,55 @@ Root
      a2 :Field Control=weekly Label="Weekly schedule" Name=schedule Options="from=Starts to=Ends"
     - :Section Action=saveOtherSchedule Card=additional-location-form "Heading Param"=otherLocation "Heading Prefix"="Weekly schedule" "Heading Tag"=h5 Load=otherSchedule Name=other "Not In"=+ "When Param"=otherLocation "When State"=employee
      a0 :Field Control=weekly Label="Weekly schedule" Name=schedule Options="from=Starts to=Ends"
-   "/setup/business-structure" :Screen Source="frontend/src/routes/setup/business-structure/+page.svelte" Title="Business Structure"
-    - :Heading Text="Business Structure"
-    - :Action Handler="() => (showPopup = true)" Label=Open
-    - :Use Component>/Root/Application/Components/BusinessStructurePopup "Prop business"="{session.current.businessName}" "Prop onClose"="{() => (showPopup = false)}"
+   "/setup/business-structure" :Screen Intro="Add locations, divisions, item categories and other hierarchies to your current business, and move things between them \u2014 the same screens as Locations, Hierarchies & Products and Inventory Catalog, in one graphical view." "Needs Session"="/session" Tabs="structure=Org_Chart categories=Item_Hierarchies hierarchies=Other_Hierarchies" Template=forms Title="Business Structure"
+    - :Field Control=hidden Name=picked
+    - :Field Control=hidden Name=pickedKind
+    - :Field Control=hidden Name=pickedValue
+    - :Field Control=hidden Name=pickedValueKind
+    - :Field Control=hidden Name=pickedValueGroup
+    - :Field Control=hidden Name=pickedValueMember
+    - :Field Control=hidden Name=node
+    - :Field Control=hidden Name=nodeKind
+    - :Field Control=hidden Name=nodeGroup
+    - :Field Control=hidden Name=nodeMember
+    - :Field "Button Class"="btn secondary small hierarchy-choice" Choices=locationHierarchies Class=hierarchy-bar Control=toggle Default=first Label=Hierarchy Name=hierarchy Tab=structure
+    - :Field "Button Class"="btn secondary small hierarchy-choice" Choices=itemHierarchies Class=hierarchy-bar Control=toggle Default=first Label=Hierarchy Name=itemHierarchy Tab=categories
+    - :Section Name=structureIntro Tab=structure Text="Where this business physically operates, and who works there \u2014 locations and their groups, departments, and employees, all in one chart. Add as many as you like, or skip this entirely and come back to it later from the Locations and Employees screens."
+    - :Section Action=addLocationHierarchy Name=newHierarchy "Submit Label"="+ New Hierarchy" Tab=structure
+     a0 :Field Label="New Hierarchy" Name=hierarchyName Placeholder="Name of the hierarchy" Reset=yes
+     a1 :Field Choices=locationPrototypes Control=select Empty=Empty Label="Start from" Name=startFrom
+    - :Section "Delete Action"=deleteOrgBox "Group Param"=hierarchy Hint="Select a box, then press Delete to remove it. Locations, their groups and Departments delete here; Employees are only (re)assigned here \u2014 see the Employees screen to add or remove one." Name=chart "Org Chart"=businessOrgChart Sets=picked Tab=structure
+    - :Section Action=moveOrgBox Card=side-panel "Heading Param"=picked In="location division employee" Load=orgMoveFrom Name=move "Submit Label"=Move Tab=structure "When Param"=pickedKind
+     a0 :Field Control=hidden Label=Hierarchy Name=moveBox
+     a1 :Field Choices=orgMoveTargets "Choices From"=moveBox Control=select Label="Move\u2026" Name=destination
+    - :Section Action=setPickedManager Card=side-panel In=employee Load=orgManagerFrom Name=reportsTo "Submit Label"=Save Tab=structure "When Param"=pickedKind
+     a0 :Field Control=hidden Label=Employee Name=managerOf
+     a1 :Field Choices=orgManagers "Choices From"=managerOf Control=select Label="Reports to\u2026" Name=manager
+    - :Section Action=createStructureLocation Initial=structureLocation Name=newLocation "Submit Label"="Create Location" Tab=structure Title="New Location"
+     a0 :Field Label="Location name" Name=name Reset=yes
+     a1 :Field Label=City Name=city Reset=yes
+     a2 :Field Choices=locationTypes Control=select Label="Location type" Name=locationType
+     a3 :Field Label="Bottle capacity (optional)" Name=bottleCapacity Reset=yes
+     a4 :Field Label="Carton capacity (optional)" Name=cartonCapacity Reset=yes
+    - :Section Action=addOrgGroup "Heading Param"=hierarchy "Heading Prefix"="New value" Name=newGroup "Submit Label"=Create Tab=structure "When Param"=hierarchy
+     a0 :Field Label="New value" Name=name Placeholder="New value" Reset=yes
+    - :Section Action=addDepartment Name=newDepartment "Submit Label"=Create Tab=structure Title="New Department"
+     a0 :Field Label="New Department" Name=departmentName Placeholder="Department name, e.g. Sales" Reset=yes
+    - :Section Name=categoriesIntro Tab=categories Text="An optional reporting hierarchy of what this business sells or stocks, under a name of its own. Plenty of businesses never need one \u2014 items can always stay unassigned."
+    - :Section Action=addStructureItemHierarchy Name=newItemHierarchy "Submit Label"="+ New Hierarchy" Tab=categories
+     a0 :Field Label="New Hierarchy" Name=itemHierarchyName Placeholder="Name of the hierarchy" Reset=yes
+     a1 :Field Choices=itemPrototypes Control=select Empty=Empty Label="Start from" Name=itemStartFrom
+    - :Section "Delete Action"=deleteItemValue "Group Action"=addItemValue "Group Param"=itemHierarchy "Group Tree"=itemValues Hint="Select a group, then press Delete to remove it." "Member Action"=addItemValue "Member Placeholder"="New value" Name=categories Sets=pickedValue Tab=categories
+    - :Section Action=addItemValue Name=newTopValue "Submit Label"=Create Tab=categories Title="New top-level value" "When Param"=itemHierarchy
+     a0 :Field Label="New value" Name=name Placeholder="New value" Reset=yes
+    - :Section Action=moveItemValue Card=side-panel "Heading Param"=pickedValue Load=itemMoveFrom Name=moveValue "Submit Label"=Move Tab=categories "When Param"=pickedValue
+     a0 :Field Control=hidden Label=Hierarchy Name=itemMoveHierarchy
+     a1 :Field Choices=hierarchyValues "Choices From"=itemMoveHierarchy Control=select Empty="Top level" Label="Move\u2026" Name=itemMoveTarget
+    - :Section Name=hierarchiesIntro Tab=hierarchies Text="Every reporting hierarchy of your business, of its items or of its locations \u2014 region, bottle size, storage."
+    - :Section "Delete Action"=deleteHierarchyNode "Group Action"=addHierarchyValueTo "Group Tree"=allHierarchies Hint="Select a hierarchy or value, then press Delete to remove it." "Member Action"=addHierarchyValueTo "Member Placeholder"="Value name, e.g. Secure" Name=everyHierarchy Sets=node Tab=hierarchies Title=Hierarchies
+    - :Section Action=addAnyHierarchy Name=newAnyHierarchy "Submit Label"=Create Tab=hierarchies Title="New Hierarchy"
+     a0 :Field Label="New Hierarchy" Name=anyHierarchyName Placeholder="Hierarchy name, e.g. Storage" Reset=yes
+     a1 :Field Control=select Label=Type Name=of Options="Items=Of_items Locations=Of_locations"
    "/setup/chart-of-accounts" :Screen "Delete Submits"=delete "Delete When State"=editable Intro="Every real account, in hierarchy order, under Asset, Liability, Equity, Income, and Expense. The Balance Sheet and P&L's own structure rests on this tree \u2014 the five top-level categories, and a few further, established anchors, can't be renamed or deleted here." State=accountChosen Template=forms Title="Chart of Accounts"
     - :Field Control=hidden Name=account
     - :Section Name=accounts Sets=account Tree=chartOfAccounts

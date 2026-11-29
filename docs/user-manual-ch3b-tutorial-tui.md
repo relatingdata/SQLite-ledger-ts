@@ -1,55 +1,60 @@
 # Chapter 3b --- The Tutorial, in the Terminal
 
-The previous chapter walked through building Tutorial Wine Retail Business entirely through the web app, screenshot by screenshot. This application also has a second, real, independent client of the exact same backend: a terminal (text) user interface, in `tui/`, built with the same real screens, the same real menu, against the same real data. This short chapter is its own, honest companion --- not a second walk through the whole story, but a real look at what the terminal frontend covers today, and what it doesn't yet.
+The previous chapter walked through building Tutorial Wine Retail Business through the web app, screenshot by screenshot. This application also has a second client of the same backend: a terminal (text) user interface, in `tui/`. Its screens are made from the same descriptions as the web app's, so each asks for the same things in the same order, with the same words, against the same data. This chapter is its companion --- not a second walk through the whole story, but a look at the same business through the terminal.
 
-**The TUI does not yet cover everything the web app does.** Its screens are Login, Choose a business and a ledger, the Menu, General Journal, Balance Sheet, New Business, Business Structure (Org Chart / Item Categories / Other Hierarchies), Locations, Inventory Catalog (Items & BOM), Purchase, Cash Purchase, Purchase Order, Payment, AR Sale ("Sale" on screen), Cash Sale, Customers, POS Terminal, and Transfer Items. It has no screen yet for Vendors/Providers, setting an item's unit cost or pack size, the Trial Balance and Profit and Loss reports, Open Container, Close Books, Rollover To New Period, or the Profit and Loss report grouped two ways --- all of those still need the web app. Where this chapter shows a real screen, it is genuinely real; where the web tutorial's own narrative goes somewhere the TUI can't follow yet, this chapter says so plainly rather than skip past it.
+**What the terminal does not have.** Close Books and Rollover To New Period, the pivot reports (Sales and Margin, New Stock on Hand), the lists of Setup (Users, Bank Accounts, Hierarchies & Products, Translations), the Entity Tree and Structured Editor, and Reminders have no terminal screen yet: those still need the web app. Contact addresses, phones and contact people are edited in the web app only. Everything else on the Menu opens its screen.
 
-Every transcript below is real text, captured directly from a live, passing run of the real terminal program --- never hand-typed --- against the exact same **Tutorial Wine Retail Business** the web chapter builds (created fresh via the same, shared `shared-fixtures/tutorial-steps.csv` fixture, run through the fast, backend-only `--path api` route rather than re-driven screenshot by screenshot, so the figures below are the same real figures the web chapter's own screenshots show by the time its story is finished). A terminal's own natural "screenshot" is its real text output, captured with `terminal.text()` against a genuine, running `@microsoft/tui-test` session rather than a bitmap of one --- see `backend/scripts/capture-tui-transcripts.ts`, run fresh by `make tutorial-section-user-manual-tui`.
+Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Wine Retail Business** the web chapter builds (created fresh by the same `shared-fixtures/tutorial-steps.csv` fixture, run through the backend directly rather than screen by screen, so the figures are those the web chapter shows by the end of its story). A terminal's own "screenshot" is its text, captured with `@microsoft/tui-test` by `backend/scripts/capture-tui-transcripts.ts`, run by `make tutorial-section-user-manual-tui`.
+
+## Moving around
+
+Each screen is a column of places to stop: a field to type in, a list to choose from, a button, a list of lines. **Enter** (or ↓) moves to the next and, on a list or a button, chooses or presses it; **↑** goes back one; **I** adds (a line, a value in a tree, a new location); **Delete** removes what is selected; **Escape** goes back to the Menu. A field that already holds a value is cleared when reached, so what is typed replaces it; left blank, it keeps its value ("blank keeps …").
 
 ## Logging in
 
-The same account, the same backend --- just a different, real client of it.
+The same account, the same backend --- a different client of it.
 
 ```
 sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ sql-ledger-ts — Log in                                                                           │
+│ Log in                                                                                           │
+│ Welcome to Better Brighter Multi-Ledger — please log in.                                         │
+│                                                                                                  │
+│ Language                    English                                                              │
 │ Username                                                                                         │
-│                                                                                                  │
 │ Password                                                                                         │
+│   Log in                                                                                         │
 │                                                                                                  │
-│ Enter on Username moves to Password · Enter on Password logs in                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-## Choosing a business, then a ledger
+## Choosing a business, ledger and language
 
-An account can work in more than one business, each with its own books, as in the web app; the screen lists every business the account can open, then **New Business**, as the web app's session page has a New Business button:
+As on the web app's session page: the business, its ledger, and the language the screens are shown in. **Continue** opens the Menu. This tutorial's business is working in **Actual 2027-28**, the ledger rollover created for its second year:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Choose a business                                                                                │
-│ ❯ Tutorial Wine Retail Business                                                                  │
-│   New Business                                                                                   │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
-
-Choosing **Tutorial Wine Retail Business** then offers its own real ledgers --- the Actual ledger this whole tutorial trades in, the Budget ledger created alongside it, and the further Actual ledger rollover created for the following year:
-
-```
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Choose a ledger — Tutorial Wine Retail Business                                                  │
-│ ❯ Actual                                                                                         │
-│   Budget 2026-27                                                                                 │
-│   Actual 2027-28                                                                                 │
+│ Choose a business, ledger, and language                                                          │
+│ Pick which business you're working in, which ledger — “Actual” is the real books; anything else  │
+│ is a separate, isolated scenario — and which language the interface displays in.                 │
+│                                                                                                  │
+│ Business                    ❯ Tutorial Wine Retail Business                                      │
+│ Ledger                      Actual 2027-28                                                       │
+│ Language                    English                                                              │
+│   Continue                                                                                       │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## The Menu
 
-The same real, live, server-computed menu the web app renders, the exact same sections and labels --- this is a direct consequence of this project's own standing rule that the GUI and TUI must line up completely, so the same `screen_name` genuinely drives both. A section with no TUI screen behind any of its links yet (Logistics, Shipping, Vendors/Providers, and others) is still shown here, exactly as it is --- nothing is hidden --- it just says so plainly the moment you actually try to open one of those links.
+The same live menu the web app shows, the same sections and labels. A link whose screen the terminal does not have says so when it is opened. The last entry, **Switch business, ledger or language**, returns to the session page.
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Menu — Tutorial Wine Retail Business                                                             │
 │ ❯ General Ledger                                                                                 │
@@ -63,40 +68,54 @@ The same real, live, server-computed menu the web app renders, the exact same se
 │   Shipping                                                                                       │
 │   Projects & Jobs                                                                                │
 │   Configuration                                                                                  │
+│   Switch business, ledger or language                                                            │
 │ ↑/↓ move · Enter open a section · q quit                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## General Journal
 
-The same real journal the web chapter's owner's-capital deposit, rent expense, and year-end entries all post through --- staging a balanced entry line by line, then posting the whole thing in one, final step, same as the web app's own, real convention. **I** adds a line, asking in turn for the reference (blank keeps the entry's), the account (picked from this business's own postable accounts), and the debit or credit in dollars; Enter on the credit stages the line. Leaving the screen keeps the entry: coming back finds its staged lines. Once debits and credits match, Enter posts it. Reached fresh, before any line is staged:
+The same journal the web chapter's owner's capital, rent and year-end entries post through. **I** adds a line, asking for the reference (blank keeps the entry's), then the line's memo, account, debit and credit; Enter on the credit adds it. Leaving the screen and coming back keeps the lines. Once debits and credits match, **Save** posts the entry. Reached fresh:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ General Journal — Tutorial Wine Retail Business / Actual                                         │
-│ Account                   Debit / Credit                                                         │
-│ Total                     $0.00 debit / $0.00 credit                                             │
-│ No lines staged yet — press I to add one.                                                        │
-│ I add a line · ↑/↓ select · D delete selected · Enter posts (once balanced) · Escape back to     │
-│ menu                                                                                             │
+│ General Journal                                                                                  │
+│ A direct, multi-line entry into the ledger — debits and credits across any accounts, balanced to │
+│ zero. Fill in the header fields, add lines until the entry balances, then Save.                  │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Date                        2026-11-29                                                           │
+│ Reference                                                     e.g. GJ-1001                       │
+│ Description                                                   optional                           │
+│ Recurrence                  Once                                                                 │
+│ Period: Period open                                                                              │
+│ Balance: Add at least two lines to begin.                                                        │
+│   No lines yet — press I to add one.                                                             │
+│ Debit: 0.00   Credit: 0.00                                                                       │
+│ ❯ Save                                                                                           │
 │                                                                                                  │
-│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Balance Sheet
 
-The same report as the web app's Balance Sheet, generated from the same description: its as-of date is a field (blank keeps today), and the report shows below it. Here it is as of today, after the owner's $5,000.00 capital contribution, the Ice stock bought and sold for cash, and the $100.00 rent expense: Cash and Bank at $5,900.00. As of a date inside a financial year that has since been closed, the balance sheet does not yet show that year's earnings, so it reports Assets ≠ Liabilities + Equity; as of the year's end, Retained Earnings of $900.00 balance it. The web app's Balance Sheet shows the same:
+The same report as the web app's Balance Sheet: its as-of date is a field (blank keeps today), the report below it. As of today, in Actual 2027-28:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Balance Sheet                                                                                    │
-│ For Actual only.                                                                                 │
-│ As of date                                  blank keeps 2026-11-28                               │
+│ For Actual 2027-28 only.                                                                         │
+│ As of date                                  blank keeps 2026-11-29                               │
 │ Assets                                                                                           │
-│                   Debit  Credit                                                                  │
-│ Cash and Bank  5 900.00                                                                          │
-│ Total Assets   5 900.00                                                                          │
+│                                               Debit  Credit                                      │
+│ Cash and Bank                             19 744.00                                              │
+│ Inventory                                    280.00                                              │
+│   Amber Ale 330ml                            280.00                                              │
+│     Amber Ale 330ml — Head Office            252.00                                              │
+│     Amber Ale 330ml — Main Street Cellar      28.00                                              │
+│ Total Assets                              20 024.00                                              │
 │                                                                                                  │
 │ Liabilities                                                                                      │
 │                    Debit  Credit                                                                 │
@@ -104,85 +123,194 @@ The same report as the web app's Balance Sheet, generated from the same descript
 │ Total Liabilities                                                                                │
 │                                                                                                  │
 │ Equity                                                                                           │
-│                 Debit    Credit                                                                  │
-│ Owner's Equity         5 000.00                                                                  │
-│ Total Equity           5 000.00                                                                  │
+│                        Debit     Credit                                                          │
+│ Owner's Equity                20 000.00                                                          │
+│ Current Year Earnings             24.00                                                          │
+│ Total Equity                  20 024.00                                                          │
 │                                                                                                  │
-│ Total Liabilities + Equity  5 000.00                                                             │
-│ Assets ≠ Liabilities + Equity                                                                    │
+│ Total Liabilities + Equity  20 024.00                                                            │
+│ ✓ Assets = Liabilities + Equity                                                                  │
 │ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## New Business
 
-The same real wizard, reached the same real way (and from Choose a business, for an account's first business) --- it asks for the web form's fields in its order: the name, the financial year label, the legal structure and the Chart of Accounts prototype, and Enter on the last of these creates the business. Before that, O opens the form's other settings (financial-year start date, reporting frequency, home currency, additional currencies), which otherwise keep their defaults. Once the business exists, **Work in** it opens its ledgers. It is shown here only at its own first, real step (naming the new business); this chapter doesn't carry a second business through creation, so as not to disturb the one real Tutorial Wine Retail Business every other screen below is captured against.
+The same form as the web app's New Business page, in the same order: the business type's questions and the accounts its Chart of Accounts prototype uses, then the name, financial year and its start date, partners, other currencies, the business type, the prototype and the reporting period, then **Create Business**. It is shown here only as it opens; this chapter creates no second business.
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ New Business — name                                                                              │
+│ New Business                                                                                     │
+│ Creates a brand-new business and its first real ledger, ready to actually transact in            │
+│ immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense)   │
+│ are genuinely shared across every business here — the real, named accounts underneath are        │
+│ country-specific prototypes that already exist. Choose which existing prototype's real accounts  │
+│ most closely match this business's own country/jurisdiction below, so you know exactly which     │
+│ real accounts to post to — this doesn't create anything new, it just shows you what already      │
+│ exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set    │
+│ for a country not yet represented here.                                                          │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ This only changes the Balance Sheet's own equity section — Sole Trader needs nothing extra (the  │
+│ real, shared Owner's Equity account already exists); the others get their own real, additional   │
+│ equity accounts.                                                                                 │
+│ Owner name                                                     · Answer                          │
+│ Real accounts this prototype actually uses:                                                      │
+│   0                                                                                              │
+│   Accounts Receivable                                                                            │
+│   Bank Account (DKK)                                                                             │
+│   Bank Account (EUR)                                                                             │
+│   Cash and Bank                                                                                  │
+│   … 23 more                                                                                      │
+│ Business Name                                                 e.g. Corner Store Pty Ltd          │
+│ Financial Year              2026-27                           e.g. 2026-27                       │
+│ Financial Year Start Date   2026-07-01                                                           │
+│ Partners                                                      e.g. Alice Nguyen, Bob Lee         │
+│ Additional currencies                                         e.g. EUR                           │
+│ accepted as cash                                                                                 │
+│ Business type               Sole Trader                                                          │
+│ Chart of Accounts prototype English / generic                                                    │
+│ to reuse                                                                                         │
+│ Reporting Period            Annual                                                               │
+│   Create Business                                                                                │
+│   General Journal                                                                                │
+│   Compare Ledgers                                                                                │
+│   Business Structure                                                                             │
+│   Entity Tree                                                                                    │
+│   Locations                                                                                      │
 │                                                                                                  │
-│ Enter continues · Escape cancels                                                                 │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Business Structure
 
-The same real, three-step popup the web app has --- Org Chart, Item Categories, and Other Hierarchies --- stepped between here with ←/→ instead of Back/Next buttons. By the time this tutorial's business has grown (per the web chapter's own, full narrative), its Org Chart carries two real locations under the **Adelaide Metro** division and one, Mount Barker Depot, directly in **South Australia**, plus a **Warehouse Ops** department. The terminal's Org Chart lists the divisions side by side: it does not yet show that Adelaide Metro sits inside South Australia, which the web app's Business Setup does:
+The same three tabs as the web app --- **Org Chart**, **Item Hierarchies** and **Other Hierarchies** --- chosen from the list at the top of the screen. The web app draws the org chart as boxes and lines; the terminal lists the same boxes, each under the one it is in, with its kind, and an employee's manager after an arrow. By the end of the web chapter, South Australia holds Adelaide Metro, with Head Office and Main Street Cellar in it, and Mount Barker Depot beside it; Jordan Lee is in Warehouse Ops and reports to Sam Carter. Selecting a box with Enter shows its **Move…** (and, for an employee, **Reports to…**) under the chart:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Org Chart — Tutorial Wine Retail Business                                                        │
-│ Divisions                                                                                        │
-│ › Adelaide Metro (2)                                                                             │
-│   South Australia (1)                                                                            │
-│   Unassigned (no division) (0)                                                                   │
-│ Departments                                                                                      │
-│   Warehouse Ops (1)                                                                              │
-│   Unassigned (no department) (1)                                                                 │
-│ ↑/↓ highlight · Enter open a bucket · I add Location/Division/Department · D delete highlighted  │
-│ (not Unassigned) · ←/→ Item Categories / Other Hierarchies · Escape back to menu                 │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Org Chart                                                                                        │
+│ Hierarchy                   Division                                                             │
+│ Where this business physically operates, and who works there — locations and their groups,       │
+│ departments, and employees, all in one chart. Add as many as you like, or skip this entirely and │
+│ come back to it later from the Locations and Employees screens.                                  │
+│ New Hierarchy                                                 Name of the hierarchy              │
+│ Start from                  Empty                                                                │
+│   + New Hierarchy                                                                                │
+│   South Australia  (Division)                                                                    │
+│     Adelaide Metro  (Division)                                                                   │
+│       Head Office  (Location)                                                                    │
+│       Main Street Cellar  (Location)                                                             │
+│     Mount Barker Depot  (Location)                                                               │
+│   Unassigned                                                                                     │
+│   Warehouse Ops  (Department)                                                                    │
+│     Jordan Lee  (Employee → Sam Carter)                                                          │
+│   Unassigned (no department)                                                                     │
+│     Sam Carter  (Employee)                                                                       │
+│ New Location                                                                                     │
+│ Location name                                                                                    │
+│ City                                                                                             │
+│ Location type               Retail                                                               │
+│ Bottle capacity (optional)                                                                       │
+│ Carton capacity (optional)                                                                       │
+│   Create Location                                                                                │
+│ New value — Division                                                                             │
+│ New value                                                     New value                          │
+│   Create                                                                                         │
+│ New Department                                                                                   │
+│ New Department                                                Department name, e.g. Sales        │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-Item Categories, one step over, carries the real **Beer** and **Whiskey** categories the web chapter grows into:
+Item Hierarchies shows the values of the business's **Category** hierarchy, **Beer** and **Whiskey**:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Item Categories — Tutorial Wine Retail Business                                                  │
-│ › Beer                                                                                           │
-│   Whiskey                                                                                        │
-│ ↑/↓ highlight · Enter drill in · I add a category here · D delete highlighted · ←/→ Org Chart /  │
-│ Other Hierarchies · Escape back to menu                                                          │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│   Org Chart                                                                                      │
+│ ❯ Item Hierarchies                                                                               │
+│   Other Hierarchies                                                                              │
+│ Hierarchy                   Category                                                             │
+│ An optional reporting hierarchy of what this business sells or stocks, under a name of its own.  │
+│ Plenty of businesses never need one — items can always stay unassigned.                          │
+│ New Hierarchy                                                 Name of the hierarchy              │
+│ Start from                  Empty                                                                │
+│   + New Hierarchy                                                                                │
+│   [Beer]                                                                                         │
+│   [Whiskey]                                                                                      │
+│ New top-level value                                                                              │
+│ New value                                                     New value                          │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-And Other Hierarchies carries the real OSASCOMP-style hierarchies this tutorial's items are tagged by --- Container, Packaging, Size, Storage:
+And Other Hierarchies lists every hierarchy, of items or of locations, with its values:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Other Hierarchies — Tutorial Wine Retail Business                                                │
-│ › Container (2)                                                                                  │
-│   Packaging (1)                                                                                  │
-│   Size (2)                                                                                       │
-│   Storage (1)                                                                                    │
-│ ↑/↓ highlight · Enter open · I add a hierarchy · D delete highlighted · ←/→ Org Chart / Item     │
-│ Categories · Escape back to menu                                                                 │
+│ Business Structure                                                                               │
+│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
+│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
+│ Catalog, in one graphical view.                                                                  │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│   Org Chart                                                                                      │
+│   Item Hierarchies                                                                               │
+│ ❯ Other Hierarchies                                                                              │
+│ Every reporting hierarchy of your business, of its items or of its locations — region, bottle    │
+│ size, storage.                                                                                   │
+│ Hierarchies                                                                                      │
+│   [Category (Items)]                                                                             │
+│     Beer                                                                                         │
+│     Whiskey                                                                                      │
+│   [Container (Items)]                                                                            │
+│     Bottle                                                                                       │
+│     Carton                                                                                       │
+│   [Division (Locations)]                                                                         │
+│     Adelaide Metro                                                                               │
+│     South Australia                                                                              │
+│   [Packaging (Items)]                                                                            │
+│     Glass Bottle                                                                                 │
+│   [Size (Items)]                                                                                 │
+│   … 4 more                                                                                       │
+│ New Hierarchy                                                                                    │
+│ New Hierarchy                                                 Hierarchy name, e.g. Storage       │
+│ Type                                                                                             │
+│   Create                                                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Purchasing
 
-Four screens, each shown as it first opens --- this chapter doesn't carry a purchase, payment, or order through to completion, so as not to disturb the figures the Balance Sheet above and the web chapter both depend on. Purchase, Cash Purchase and Purchase Order are generated from the same descriptions as the web app's screens of those names, so they ask for the same fields in the same order: Enter moves from one to the next (on a list, chooses the highlighted entry), a field left blank keeps its default, and the screen's action is the first of the choices listed at the bottom.
+Each screen is shown as it first opens --- this chapter posts nothing, so the figures above and in the web chapter stay as they are. Each asks for the same fields as the web app's screen of the same name, in the same order; the screen's action is the first of the choices at the bottom.
 
-**Purchase** (on account, from a real provider):
+**Purchase** (on account, from a provider):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ AP Purchase                                                                                      │
 │ A purchase from a provider on credit — debits an expense or asset account, credits their         │
 │ Accounts Payable balance.                                                                        │
-│ Tutorial Wine Retail Business — Actual                                                           │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
 │ Date                                                                                             │
 │ Reference                                               e.g. PO-1001                             │
 │ Provider                  Select provider…                                                       │
@@ -204,16 +332,17 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Cash Purchase** (from the 'Cash' provider, posted and paid off in full the same instant): the date, the location to receive at, a line's item, quantity, unit price and tax, the payment method, then **Complete purchase** or **Add another line**:
+**Cash Purchase** (from the 'Cash' provider, posted and paid off in full the same instant):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Cash Purchase                                                                                    │
 │ A purchase from the 'Cash' provider — posted exactly like any on-account purchase, then paid off │
 │ in full the same instant, so the balance is real even if only for a moment. Choose any real      │
 │ location to receive stock at, including a warehouse — possibly the start of a real wholesale     │
 │ channel.                                                                                         │
-│ Tutorial Wine Retail Business — Actual — Provider: Cash                                          │
+│ Tutorial Wine Retail Business — Actual 2027-28 — Provider: Cash                                  │
 │ Date                                                                                             │
 │ Receive at location       Head Office                                                            │
 │                                                                                                  │
@@ -231,14 +360,15 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Purchase Order** (a memo-only commitment to buy --- no real ledger effect until a Stock Receipt fulfills it):
+**Purchase Order** (a commitment to buy --- no ledger effect until a Stock Receipt fulfills it):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Purchase Order                                                                                   │
 │ Commits to buying from a provider — memo only, no real ledger effect until a Stock Receipt       │
 │ fulfills it (all or item).                                                                       │
-│ Tutorial Wine Retail Business — Actual                                                           │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
 │ Date                                                                                             │
 │ Reference                                               e.g. PO-1001                             │
 │ Item                      Select item…                                                           │
@@ -255,27 +385,36 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Payment** (to a provider --- debits their Accounts Payable balance, credits Cash and Bank):
+**Payment** (to a provider --- debits their Accounts Payable balance, credits Cash and Bank). Once a provider is chosen, their posted invoices with something outstanding are listed under the payment, each with an amount to allocate to it:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ AP Payment — Tutorial Wine Retail Business / Actual                                              │
+│ AP Payment                                                                                       │
 │ A payment to a provider — debits their Accounts Payable balance, credits Cash and Bank.          │
-│ Reference                                                                                        │
-│ Enter continues · Escape back to menu                                                            │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Provider                    Select provider…                                                     │
+│ Date                                                          blank keeps 2026-11-29             │
+│ Reference                                                     e.g. PMT-1001                      │
+│ Amount                                                        0.00                               │
+│ Description                                                   optional                           │
+│   Save                                                                                           │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Sales
 
-**AR Sale** (reached from the menu's **Sale** link --- a sale to a customer on credit; generated, like Cash Sale, from the same description as the web app's):
+**AR Sale** (the menu's **Sale** link --- a sale to a customer on credit):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ AR Sale                                                                                          │
 │ A sale to a customer on credit — debits their Accounts Receivable balance, credits Sales         │
 │ Revenue.                                                                                         │
-│ Tutorial Wine Retail Business — Actual                                                           │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
 │ Date                                                                                             │
 │ Reference                                               e.g. INV-1001                            │
 │ Customer                  Select customer…                                                       │
@@ -298,6 +437,7 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 **Cash Sale** (to the 'Cash' customer, posted and paid off in full the same instant):
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Cash Sale                                                                                        │
 │ A sale to the 'Cash' customer — posted exactly like any on-account sale, then paid off in full   │
@@ -305,7 +445,7 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 │ dispatch from, including a warehouse — possibly the start of a real wholesale channel. The       │
 │ everyday retail register is the real POS Terminal; this is the same real mechanism for a larger, │
 │ non-register sale.                                                                               │
-│ Tutorial Wine Retail Business — Actual — Customer: Cash                                          │
+│ Tutorial Wine Retail Business — Actual 2027-28 — Customer: Cash                                  │
 │ Date                                                                                             │
 │ Dispatch from location    Head Office                                                            │
 │                                                                                                  │
@@ -323,48 +463,78 @@ Four screens, each shown as it first opens --- this chapter doesn't carry a purc
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Customers** --- a real, read-only browse of this business's real account-based customers, including **Riverside Restaurant** from the web chapter's own, full narrative. A note right on screen is honest about the one, real limit here: a new named, account-based customer is still only ever created through the Structured Editor or an API-side fixture step, never from this screen itself.
+**Customers** --- the business's account-based customers; **Show everything** lists employees, providers and manufacturers too. Choosing one shows their email, payment terms, credit limit, invoice language and history; their addresses, phones and contact people are edited in the web app:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Customers — Tutorial Wine Retail Business                                                        │
-│ Real, account-based customers — created today only via the Structured Editor or an API-side      │
-│ fixture step, not from this screen.                                                              │
-│ Enter opens a customer's details · Escape back to menu                                           │
-│ ❯ Cash                                                                                           │
-│   Riverside Restaurant                                                                           │
+│ Customers                                                                                        │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Real, account-based customers — created automatically the first time one is used on an AR Sale.  │
+│ A walk-in POS sale never creates one of these.                                                   │
+│ ❯ Show everything (employees, customers, providers, manufacturers)                               │
+│ Customers                                                                                        │
+│ None yet.                                                                                        │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## POS Terminal
 
-The everyday retail register, scoped to a real location of type Retail --- this business's own **Main Street Cellar**:
+The everyday retail register, at one of the business's retail locations --- here **Main Street Cellar**. **I** adds a line (or a product is scanned or searched for by name), and **Complete sale** sells the cart:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ POS Terminal — Tutorial Wine Retail Business / Actual                                            │
-│ The everyday retail register — a real location of type 'Retail'.                                 │
-│ ❯ Main Street Cellar                                                                             │
-│ Escape back to menu                                                                              │
+│ POS Terminal                                                                                     │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Store                       Main Street Cellar (Adelaide)                                        │
+│ Sale                        Cash Sale                                                            │
+│ Payment method              Cash                                                                 │
+│ Cash tendered                                                 0.00                               │
+│ Scan or search a product                                      Scan barcode or type a name…       │
+│ Subtotal: 0.00                                                                                   │
+│ Tax: 0.00                                                                                        │
+│ Total: 0.00                                                                                      │
+│ Change due: 0.00                                                                                 │
+│   No lines yet — press I to add one.                                                             │
+│ ❯ Complete sale                                                                                  │
+│ Add a foreign-currency terminal                                                                  │
+│ Terminal name                                                                                    │
+│ Currency                                                      e.g. USD                           │
+│   Add                                                                                            │
+│ Customer registrations awaiting verification                                                     │
+│ Check the customer's actual card/ID against what's shown here before approving.                  │
+│ No customer registrations await verification.                                                    │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Locations
 
-The business's own locations, as the web app's Locations screen lists them; **I** adds one, asking as the web form does for its name, its city and its location type, and creating it on the type's Enter. Editing a location, its addresses, capacities and currencies still needs the web app:
+The business's locations, as the web app's Locations screen lists them. **I** opens the **New Location** form (name, city, type and time zone); choosing a location shows its type, time zone, city and capacities to edit, its currencies, and its containers:
 
 ```
+sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Locations — Tutorial Wine Retail Business                                                        │
-│   Location                    City            Type                                               │
-│   Head Office                 Adelaide        Warehouse                                          │
-│   Main Street Cellar          Adelaide        Retail                                             │
-│   Mount Barker Depot          Mount Barker    Warehouse                                          │
-│ I add a location · Escape back to menu                                                           │
+│ Locations                                                                                        │
+│ Retail outlets and warehouses — each has a real street address and phone number (the exact same  │
+│ mechanism already used for customers and providers), a city (locations in the same city can      │
+│ transfer stock between each other), and the real physical capacity of the space. Retail outlets  │
+│ track both shelving (bottles) and floor area (cartons), and, separately, real cold storage       │
+│ (sparkling wine, some beer) — genuinely smaller, distinct real estate, not a subdivision of the  │
+│ same shelf space, with its own real total. A warehouse deals in full cartons only.               │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ ❯ Head Office                                                                                    │
+│   Main Street Cellar                                                                             │
+│   Mount Barker Depot                                                                             │
 │                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## What's still web-only
 
-Everything above is real and current, captured from the real, running terminal program. The rest of the web chapter's own full story --- naming a supplier (Vendors), giving an item its own registered unit cost and pack size, transferring stock between locations, sealing and opening a container, the Close Books / Rollover To New Period sequence that moves this business between financial years, and the Profit and Loss report grouped two ways --- still has no real TUI screen to show, and this chapter doesn't pretend otherwise. Those steps remain exactly what Chapter 3 shows them as: real, exercised end to end by the automated Tutorial test, through the web app.
+Close Books and Rollover To New Period, which move this business from one financial year to the next, the pivot reports, Setup's lists, and a contact's addresses and phones have no terminal screen yet. Those steps remain what Chapter 3 shows them as: exercised end to end by the automated Tutorial test, through the web app.

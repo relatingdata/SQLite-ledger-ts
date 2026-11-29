@@ -2,7 +2,7 @@
 
 This chapter walks through one, single, real, worked exercise --- setting a brand-new wine retail business up entirely through this application's own real interface, from the very first login through its first real posted transactions, checking the real, live figures at each step along the way. Every numbered step below is exercised, end to end, by this project's own automated Tutorial test (`make test-e2e-tutorial-browser`, driven by `shared-fixtures/tutorial-steps.csv`) --- the same, real, data-driven test-runner described in the Programmer's Manual, never a separate, hand-maintained script. Every screenshot below is real and current, captured directly from a live, passing run of this exact tutorial. A step whose own screenshot is not shown is marked plainly: most run through the real UI the same as every other step, simply with no screenshot yet configured for them; exactly one (creating a new ledger at rollover) has no UI screen at all, by design --- the only place a new ledger is ever created is inline, as part of the Rollover screen's own flow, so that one step runs at the API layer directly.
 
-This tutorial's own business trades in a home currency (AUD) but, at creation, also nominates a further currency (NZD) it is willing to accept --- a real, further note on multi-currency follows at the end of this chapter. It also, deliberately, starts from as little real structure as a business can have --- one location, one item, no divisions, no categories --- trades like that for real, for the last two months of its very first financial year, then genuinely closes its books and rolls over into a new one, before growing into a proper multi-location wine retailer, through the real **Business Structure** popup, rather than arriving already fully built.
+This tutorial's own business trades in a home currency (AUD) but, at creation, also nominates a further currency (NZD) it is willing to accept --- a real, further note on multi-currency follows at the end of this chapter. It also, deliberately, starts from as little real structure as a business can have --- one location, one item, no divisions, no categories --- trades like that for real, for the last two months of its very first financial year, then genuinely closes its books and rolls over into a new one, before growing into a proper multi-location wine retailer, through the real **Business Structure** screen, rather than arriving already fully built.
 
 ## Logging in and choosing a business
 
@@ -94,19 +94,19 @@ With a single Ice stall's first year closed out, the owner puts in a further, re
 
 ![The further capital investment staged and posted, into Actual 2027-28.](manual-images-tutorial/second_capital_investment_posted.png)
 
-## Growing the business, through the Business Structure popup
+## Growing the business, through Business Structure
 
-Everything from here on is genuine growth, carried out entirely through the real **Business Structure** popup --- reachable either from **Configuration → Business Structure**, at any time, or straight from the **Set up your business structure** button shown right after creating a business. It is a graphical, editable view over a business's Locations, and its own hierarchies of its locations and of its items, built from the exact, same screens and backend calls as the dedicated Locations, Hierarchies & Products, and Inventory Catalog pages it fronts --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
+Everything from here on is genuine growth, carried out through the **Business Structure** screen --- reachable from **Configuration → Business Structure** at any time, or from the **Business Structure** tile shown right after creating a business. It is a graphical, editable view over a business's locations, its departments and employees, and its hierarchies of its locations and of its items, in three tabs (**Org Chart**, **Item Hierarchies**, **Other Hierarchies**), built from the same backend calls as the dedicated Locations, Hierarchies & Products, Business Setup and Inventory Catalog pages --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
 
-![The Business Structure popup, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
+![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
-A second location first: **Head Office**, a warehouse in Adelaide, added via the popup's own "+ New Location" form, on its Org Chart step. Unlike the dedicated Locations screen, the popup's own quick-add form has no capacity fields of its own --- a warehouse added this way can still have its real carton capacity set afterwards, directly on the Locations page.
+A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. Its bottle and carton capacity are optional; left blank, as here, the warehouse tracks no capacity until one is set on the Locations page.
 
-The business has no hierarchy of its locations yet, so it names one: **Division**, typed into the popup's "+ New Hierarchy" on the Org Chart step (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the "+ Division" button that now appears.
+The business has no hierarchy of its locations yet, so it names one: **Division**, typed into "+ New Hierarchy" on the Org Chart tab (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the **New value --- Division** form that now appears.
 
-![A new division, Adelaide Metro, created from inside the popup.](manual-images-tutorial/structure_popup_division_added.png)
+![A new division, Adelaide Metro, created on the Org Chart tab.](manual-images-tutorial/structure_popup_division_added.png)
 
-Then the real growing-up moment: **Main Street Cellar**, which already existed with no division at all, is tagged into Adelaide Metro using the popup's "Move…" action on its own tree node --- this is a *repositioning*, not a structural move; the location's own real record never changes, only which division it now reports under. Head Office joins the same division the same way, right after.
+Then the real growing-up moment: **Main Street Cellar**, which already existed with no division at all, is tagged into Adelaide Metro: its box in the chart is selected, and its **Move…** panel, under the chart, moves it --- this is a *repositioning*, not a structural move; the location's own real record never changes, only which division it now reports under. Head Office joins the same division the same way, right after.
 
 ![Main Street Cellar, repositioned into the Adelaide Metro division.](manual-images-tutorial/structure_popup_move_msc.png)
 
@@ -118,9 +118,9 @@ The Division hierarchy then grows a level. A new top-level value, **South Austra
 
 Under **Setup → Hierarchies**, the Division hierarchy is saved with **Save as prototype** as **Australian Retail Divisions**. The prototype keeps South Australia and Adelaide Metro, nested as they are, but none of this business's locations, so any other business can start its own Division hierarchy from it.
 
-One further growth step, on the popup's **Item Hierarchies** step: the business names its hierarchy of its items, **Category**, with "+ New Hierarchy", and creates its first value, **Whiskey**, with "+ New top-level value" --- so that Highland Single Malt's own creation, later in this chapter, can simply be placed in it.
+One further growth step, on the **Item Hierarchies** tab: the business names its hierarchy of its items, **Category**, with "+ New Hierarchy", and creates its first value, **Whiskey**, with the **New top-level value** form --- so that Highland Single Malt's own creation, later in this chapter, can simply be placed in it.
 
-![A Whiskey category, pre-created from the popup, ready for Highland Single Malt to select directly.](manual-images-tutorial/structure_popup_category_added.png)
+![A Whiskey category, created on the Item Hierarchies tab, ready for Highland Single Malt to select directly.](manual-images-tutorial/structure_popup_category_added.png)
 
 ## Creating the first employee
 
@@ -134,7 +134,7 @@ The **Items Catalog** creates two further items. Unlike Ice, both get a value of
 
 ![A new Beer category, created on its own, before any item sits inside it.](manual-images-tutorial/category_beer_created.png)
 
-**Amber Ale 330ml** is then added under it --- the category selected in the tree, then Insert again, this time adding an item within it. **Highland Single Malt 700ml** goes under **Whiskey** instead --- already sitting there in the tree, exactly as the Business Structure popup left it earlier in this chapter, so no further category needs creating here. Neither screen sets a cost or selling price yet --- no cost/price field exists here; that is set separately below, once a real supplier exists for the item to be costed against.
+**Amber Ale 330ml** is then added under it --- the category selected in the tree, then Insert again, this time adding an item within it. **Highland Single Malt 700ml** goes under **Whiskey** instead --- already sitting there in the tree, exactly as Business Structure left it earlier in this chapter, so no further category needs creating here. Neither screen sets a cost or selling price yet --- no cost/price field exists here; that is set separately below, once a real supplier exists for the item to be costed against.
 
 ![Amber Ale 330ml added under the new Beer category.](manual-images-tutorial/item_amber_ale_created.png)
 
@@ -144,7 +144,7 @@ The **Items Catalog** creates two further items. Unlike Ice, both get a value of
 
 ## Tagging items by Size and Packaging --- and why their names already read correctly
 
-"Amber Ale 330ml" and "Highland Single Malt 700ml" each carry two further, real facts in their own name --- a **Size** (`330ml`, `700ml`) and a **Packaging** (both, here, `Glass Bottle`) --- and both are registered as real, further Hierarchies, the exact, same generic mechanism this business's own Category and Division already use (see "Growing the business, through the Business Structure popup" above, and the Programmer's Manual for the full, generic design). Tagging an item this way never changes the item's own real identity or its own real Sales/Cost of Goods Sold/Inventory accounts --- it is a further, independent, lateral fact, read back purely by reports.
+"Amber Ale 330ml" and "Highland Single Malt 700ml" each carry two further, real facts in their own name --- a **Size** (`330ml`, `700ml`) and a **Packaging** (both, here, `Glass Bottle`) --- and both are registered as real, further Hierarchies, the exact, same generic mechanism this business's own Category and Division already use (see "Growing the business, through Business Structure" above, and the Programmer's Manual for the full, generic design). Tagging an item this way never changes the item's own real identity or its own real Sales/Cost of Goods Sold/Inventory accounts --- it is a further, independent, lateral fact, read back purely by reports.
 
 **Why not reuse the existing "Container" hierarchy for Packaging?** This business already has a real, different hierarchy named "Container," used by Open Container below for converting a sealed carton into individual bottles (Carton ↔ Bottle). Reusing that same name for "glass bottle versus aluminium can" would have silently mixed two unrelated meanings into one hierarchy --- so this further concept is named **Packaging** instead, kept genuinely distinct.
 
@@ -210,7 +210,7 @@ The same **Profit and Loss** screen now shows this fuller business. Left at its 
 
 ![Grouped by Location against Category --- Main Street Cellar's own row, carrying Beer's real activity.](manual-images-tutorial/pl_by_category_detailed.png)
 
-A further, real hierarchy --- **Division** --- exists once the Business Structure popup has created one, as this chapter's own `Adelaide Metro` was, earlier. Grouped by **Division** against **Consolidated** --- reached by setting Inner to Consolidated first, the one, always-selectable value on either side, which is what actually lets Division appear as a real Outer choice at all --- Adelaide Metro's own single, real row covers both of this business's own locations at once, and its own total matches this same section's Profit and Loss above exactly: no matter which real hierarchy a report slices this business by, summing every one of its own outer rows always comes back to the same, one, real, whole-business net income.
+A further, real hierarchy --- **Division** --- exists once the Business Structure screen has created one, as this chapter's own `Adelaide Metro` was, earlier. Grouped by **Division** against **Consolidated** --- reached by setting Inner to Consolidated first, the one, always-selectable value on either side, which is what actually lets Division appear as a real Outer choice at all --- Adelaide Metro's own single, real row covers both of this business's own locations at once, and its own total matches this same section's Profit and Loss above exactly: no matter which real hierarchy a report slices this business by, summing every one of its own outer rows always comes back to the same, one, real, whole-business net income.
 
 ![Grouped by Division against Consolidated --- Adelaide Metro's own single row, covering the whole business.](manual-images-tutorial/pl_by_division_consolidated.png)
 

@@ -863,9 +863,11 @@
       #"  import Form from '$lib/components/Form.svelte';\n"
       (if (== (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections) '()) #""
         #"  import { Tree, type LTreeNode } from '@keenmate/svelte-treeview';\n")
+      (if (== (org-charted s sections) '()) #""
+        #"  import OrgChartNode from '$lib/components/OrgChartNode.svelte';\n  import type { OrgChartBox } from '$lib/org-chart-layout';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -889,6 +891,7 @@
       (lists:map (lambda (sec) (list #"  let lines_" (val s sec #"Name") #": Values[] = $state([]);\n")) lined)
       (lists:map (lambda (sec) (list #"  let tree_" (val s sec #"Name") #": TreeNode[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (group-tree-functions s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
+      (lists:map (lambda (sec) (org-chart-functions s sec)) (org-charted s sections))
       #"  async function refresh() {\n"
       (case (val s id #"State")
         ('undefined #"")
@@ -907,7 +910,9 @@
                  (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"    try {\n      groups_" (val s sec #"Name") #" = await groupTrees." (val s sec #"Group Tree") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
                  (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
-      #"    await loadFieldChoices();\n"
+      (lists:map (lambda (sec) (list #"    try {\n      chart_" (val s sec #"Name") #" = await orgCharts." (val s sec #"Org Chart") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
+                 (org-charted s sections))
+      #"    await loadFieldChoices();\n    await loadParamChoices();\n"
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
       (lists:map (lambda (sec) (form-state s sec)) (lists:filter (lambda (sec) (== (val s sec #"Outline") 'undefined)) sections))
@@ -988,12 +993,14 @@
         ('undefined #"")
         (l (list #"    try {\n      Object.assign(params, await paramLoads." l #"(context()));\n    } catch {\n      /* the parameters keep their defaults */\n    }\n")))
       #"    await refresh();\n"
-
+      #"  });\n"
+      #"  // The parameters' choices, loaded again with the screen (a save can add one).\n"
+      #"  async function loadParamChoices() {\n"
       (lists:map (lambda (f) (list #"    try {\n      paramChoices." (val s f #"Name") #" = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
                                    (if (== (val s f #"Default") #"first") (list #"      if (!params." (val s f #"Name") #") params." (val s f #"Name") #" = paramChoices." (val s f #"Name") #"[0]?.value ?? '';\n") #"")
                                    #"    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
-      #"  });\n"
+      #"  }\n"
       #"</script>\n\n"
       #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"
       (case (val s id #"Frame")
@@ -1146,6 +1153,7 @@
                                    ((=/= (val s sec #"Pick") 'undefined) (pick-block s sec))
                                    ((=/= (val s sec #"Tree") 'undefined) (tree-block s sec))
                                    ((=/= (val s sec #"Group Tree") 'undefined) (group-tree-block s sec))
+                                   ((=/= (val s sec #"Org Chart") 'undefined) (org-chart-block s sec))
                                    ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
@@ -1296,6 +1304,37 @@
       #"      </div>\n    </div>\n"
       (case (val s sec #"Hint") ('undefined #"") (h (list #"    <p class='keyboard-hint'>" (t h) #"</p>\n")))
       #"  </fieldset>\n")))
+
+;; An Org Chart section: the runtime's orgCharts (given the parameters)
+;; drawn by OrgChartNode, the boxes of its Group Param's hierarchy named
+;; after it. Clicking a box picks it: its Sets parameter is the box's
+;; label, with Kind its kind (division, location, department, employee).
+;; Delete, pressed on the chart, runs its Delete Action on the one
+;; picked. Its Hint is under it.
+(defun org-charted (s sections)
+  (lists:filter (lambda (sec) (=/= (val s sec #"Org Chart") 'undefined)) sections))
+
+(defun org-chart-functions (s sec)
+  (let ((n (val s sec #"Name"))
+        (p (val s sec #"Sets")))
+    (list
+      #"  let chart_" n #": OrgChartBox[] = $state([]);\n"
+      #"  const picked_" n #" = $derived(chart_" n #".find((b) => b.kind !== 'unassigned' && b.label === params." p #" && b.kind === params." p #"Kind)?.key ?? null);\n"
+      #"  function pickBox_" n #"(box: OrgChartBox) {\n    if (box.kind === 'unassigned') return;\n    params." p #" = box.label;\n    params." p #"Kind = box.kind;\n  }\n"
+      #"  function chartKeys_" n #"(e: KeyboardEvent) {\n"
+      #"    if (e.key !== 'Delete' || !params." p #") return;\n    e.preventDefault();\n"
+      (case (val s sec #"Delete Action")
+        ('undefined #"")
+        (da (list #"    formActions." da #"(context(), { ...params }).then(async (next) => { settle(next, () => {}); await refresh(); }).catch((err) => (error = err instanceof Error ? err.message : t('Could not complete.')));\n")))
+      #"  }\n")))
+
+(defun org-chart-block (s sec)
+  (let ((n (val s sec #"Name")))
+    (list
+      #"  <div class='card org-chart' role='toolbar' tabindex='0' aria-keyshortcuts='Delete' onkeydown={chartKeys_" n #"}>\n"
+      #"    <OrgChartNode nodes={chart_" n #"} groupLabel={" (case (val s sec #"Group Param") ('undefined #"''") (gp (list #"params." gp #" ?? ''"))) #"} selectedKey={picked_" n #"} onSelect={pickBox_" n #"} />\n"
+      #"  </div>\n"
+      (case (val s sec #"Hint") ('undefined #"") (h (list #"  <p class='keyboard-hint'>" (t h) #"</p>\n"))))))
 
 ;; A Pick section: its source's choices as buttons (class entry), the one
 ;; its Sets parameter holds active; clicking one sets it.

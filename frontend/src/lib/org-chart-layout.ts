@@ -26,6 +26,16 @@ export interface OrgChartBoxInput {
   managerId?: string | null;
 }
 
+/** A box of the org chart as a screen gives it: key (the layout's id),
+ * containment parent, label, kind and, for an employee, their manager's key. */
+export interface OrgChartBox {
+  key: string;
+  parentId: string | null;
+  label: string;
+  kind: OrgChartBoxKind;
+  managerId?: string | null;
+}
+
 export interface LayoutBox extends OrgChartBoxInput {
   x: number;
   y: number;

@@ -47,6 +47,7 @@
     tables,
     trees,
     groupTrees,
+    orgCharts,
     type Choice,
     type FormRecord,
     type GroupTree,
@@ -55,6 +56,7 @@
     type TreeNode,
     type Values,
   } from '$lib/screen-runtime';
+  import type { OrgChartBox } from '$lib/org-chart-layout';
   import Panel from '../components/Panel.svelte';
   import TextInput from '../components/TextInput.svelte';
   import { brass, ink, inkSoft } from '../theme.ts';
@@ -115,9 +117,14 @@
   let shownTables: Record<string, Table> = $state({});
   let treeNodes: Record<string, TreeNode[]> = $state({});
   let groups: Record<string, GroupTree> = $state({});
+  let charts: Record<string, OrgChartBox[]> = $state({});
 
   // --- when a part is shown -------------------------------------------------------
+  // The screen's Tabs (value=Label ...): one shown at a time.
+  const tabs = words(spec.tabs).map((w) => w.split('='));
+  let tab = $state(tabs[0]?.[0] ?? '');
   function shown(d: Desc): boolean {
+    if (d.tab && tabs.length > 0 && d.tab !== tab) return false;
     if (d.needsRole && !hasRole(auth.current, d.needsRole)) return false;
     if (d.unlessRole && hasRole(auth.current, d.unlessRole)) return false;
     if (d.whenState && !words(d.whenState).includes(screenState)) return false;
@@ -158,6 +165,7 @@
         if (sec.table) shownTables[sec.name] = await tables[sec.table](c, { ...values });
         if (sec.tree) treeNodes[sec.name] = await trees[sec.tree](c);
         if (sec.groupTree) groups[sec.name] = await groupTrees[sec.groupTree](c, { ...values });
+        if (sec.orgChart) charts[sec.name] = await orgCharts[sec.orgChart](c, { ...values });
       }
       await loadFieldChoices();
     } catch (e) {
@@ -243,6 +251,7 @@
         for (const f of fieldsOf(sec).filter((f) => f.reset)) forms[sec.name][f.name] = '';
         if (sec.lines && sec.reset) await loadLines(sec);
       }
+      await loadParamChoices();
       await refresh();
     } catch (e) {
       error = message(e);
@@ -262,7 +271,8 @@
     | { kind: 'lines'; sec: Desc }
     | { kind: 'adding'; sec: Desc; second: boolean }
     | { kind: 'record'; sec: Desc; f: Desc; key: string }
-    | { kind: 'tiles' };
+    | { kind: 'tiles' }
+    | { kind: 'tabs' };
   // The line being added (its section, and its values), or the member
   // or group being added in a tree.
   let lineFor = $state('');
@@ -280,7 +290,8 @@
         ...fieldsOf(sec).map((f) => ({ kind: 'field' as const, sec, f })),
       ];
     }
-    const out: Stop[] = params.filter((f) => shown(f) && !(f.choices && (paramChoices[f.name] ?? []).length === 0)).map((f) => ({ kind: 'param' as const, f }));
+    const out: Stop[] = tabs.length > 0 ? [{ kind: 'tabs' }] : [];
+    out.push(...params.filter((f) => shown(f) && !(f.choices && (paramChoices[f.name] ?? []).length === 0)).map((f) => ({ kind: 'param' as const, f })));
     for (const sec of sections.filter(shown)) {
       if (sec.lines) out.push({ kind: 'lines', sec });
       else if (sec.groupTree) {
@@ -289,7 +300,7 @@
           out.push({ kind: 'adding', sec, second: false });
           if (sec.memberExtraPlaceholder && adding.mode !== 'group' && adding.mode !== 'sub') out.push({ kind: 'adding', sec, second: true });
         }
-      } else if (sec.pick || sec.tree || (sec.each && sec.action)) {
+      } else if (sec.pick || sec.tree || sec.orgChart || (sec.each && sec.action)) {
         if (rowsOf(sec).length > 0) out.push({ kind: 'list', sec });
       } else if (sec.each) {
         // An Each table with no action: each record's fields, filled in
@@ -338,8 +349,26 @@
     if (!sec.looseFirst) for (const m of g.loose) memberRows(m, '', 0);
     return out;
   }
+  // An org chart's boxes as a tree: each under its containing box, with
+  // its kind; an employee's manager beside them.
+  function flatChart(sec: Desc): Row[] {
+    const boxes = charts[sec.name] ?? [];
+    const keys = new Set(boxes.map((b) => b.key));
+    const labelOf = (key: string | null | undefined) => boxes.find((b) => b.key === key)?.label;
+    const kindName = (b: OrgChartBox) => t(b.kind === 'division' ? String(values[sec.groupParam] || 'Group') : b.kind === 'location' ? 'Location' : b.kind === 'department' ? 'Department' : b.kind === 'employee' ? 'Employee' : '');
+    const out: Row[] = [];
+    const visit = (b: OrgChartBox, depth: number) => {
+      const manager = labelOf(b.managerId);
+      const label = b.kind === 'unassigned' ? `${'  '.repeat(depth)}${t(b.label)}` : `${'  '.repeat(depth)}${t(b.label)}  (${kindName(b)}${manager ? ` \u2192 ${t(manager)}` : ''})`;
+      out.push({ value: b.key, label, kind: b.kind, member: b.label });
+      for (const c of boxes.filter((x) => x.parentId === b.key)) visit(c, depth + 1);
+    };
+    for (const b of boxes.filter((x) => !x.parentId || !keys.has(x.parentId))) visit(b, 0);
+    return out;
+  }
   function rowsOf(sec: Desc): Row[] {
     if (sec.groupTree) return flatGroups(sec);
+    if (sec.orgChart) return flatChart(sec);
     if (sec.pick) return (picks[sec.name] ?? []).map((c) => ({ value: c.value, label: t(c.label) }));
     if (sec.tree) return (treeNodes[sec.name] ?? []).map((n) => ({ value: n.id ?? n.path.at(-1) ?? '', label: `${'  '.repeat(n.path.length - 1)}${t(n.name)}` }));
     if (sec.each) return (records[sec.name] ?? []).map((r) => ({ value: r.key, label: [r.title, ...Object.values(r.cells ?? {})].filter(Boolean).join('  ') }));
@@ -354,7 +383,7 @@
     return f.empty !== undefined ? [{ value: '', label: f.empty }, ...all] : all;
   }
   const valueOf = (s: Stop) =>
-    s.kind === 'param' ? values[s.f.name] : s.kind === 'field' ? (lineFor ? line[s.f.name] : forms[s.sec.name]?.[s.f.name]) : s.kind === 'record' ? recordOf(s)?.values[s.f.name] : undefined;
+    s.kind === 'param' ? values[s.f.name] : s.kind === 'field' ? (lineFor ? line[s.f.name] : forms[s.sec.name]?.[s.f.name]) : s.kind === 'record' ? recordOf(s)?.values[s.f.name] : s.kind === 'tabs' ? tab : undefined;
   function listOf(s: Stop): Row[] {
     if (s.kind === 'param' && !isTyped(s.f)) return choicesOfParam(s.f).map((c) => ({ value: c.value, label: t(c.label) }));
     if (s.kind === 'field' && !isTyped(s.f)) return choicesOfField(s.sec, s.f).map((c) => ({ value: c.value, label: t(c.label) }));
@@ -363,6 +392,7 @@
     if (s.kind === 'list') return rowsOf(s.sec);
     if (s.kind === 'lines') return [{ value: 'run', label: t(s.sec.submitLabel ?? 'Save') }];
     if (s.kind === 'tiles') return tiles.map((x) => ({ value: x.href, label: t(x.title) }));
+    if (s.kind === 'tabs') return tabs.map(([v, l]) => ({ value: v, label: t((l ?? v).replace(/_/g, ' ')) }));
     return [];
   }
   const typedStop = (s: Stop) => s.kind === 'adding' || ((s.kind === 'param' || s.kind === 'field' || s.kind === 'record') && isTyped(s.f));
@@ -492,6 +522,7 @@
     } else if (s.kind === 'button') void run(s.sec);
     else if (s.kind === 'lines') void run(s.sec);
     else if (s.kind === 'tiles') onGo(row?.value ?? '/');
+    else if (s.kind === 'tabs') tab = row?.value ?? tab;
     else if (s.kind === 'list' && row) {
       const sec = s.sec;
       if (sec.groupTree) {
@@ -500,6 +531,10 @@
         values[`${sec.sets}Group`] = row.group ?? '';
         if (`${sec.sets}Member` in values) values[`${sec.sets}Member`] = row.member ?? '';
         adding = null;
+      } else if (sec.orgChart) {
+        if (row.kind === 'unassigned') return;
+        values[sec.sets] = row.member ?? '';
+        values[`${sec.sets}Kind`] = row.kind ?? '';
       } else if (sec.each && sec.action) void run(sec, { key: row.value, ...(records[sec.name]?.find((r) => r.key === row.value)?.values ?? {}) });
       else if (sec.sets) values[sec.sets] = row.value;
     }
@@ -584,8 +619,8 @@
     }
     if (event.key === 'Delete' && s.kind === 'list') {
       const row = list[highlighted];
-      if (row && s.sec.groupTree) choose(s, row);
-      if (row && s.sec.sets && !s.sec.groupTree) values[s.sec.sets] = row.value;
+      if (row && (s.sec.groupTree || s.sec.orgChart)) choose(s, row);
+      if (row && s.sec.sets && !s.sec.groupTree && !s.sec.orgChart) values[s.sec.sets] = row.value;
       queueMicrotask(() => void deleteFrom(s.sec));
       return true;
     }
@@ -601,12 +636,18 @@
     const first = focused && highlighted >= size ? highlighted - size + 1 : 0;
     return rows.slice(first, first + size).map((r, i) => ({ r, i: first + i }));
   };
+  // A list longer than its window says how many rows are above and below it.
+  const withMore = (rows: Row[], shown: { r: Row; i: number }[], line: (x: { r: Row; i: number }) => string) => {
+    const above = shown[0]?.i ?? 0;
+    const below = rows.length - above - shown.length;
+    return [...(above > 0 ? [`  \u2026 ${above} ${t('more')}`] : []), ...shown.map(line), ...(below > 0 ? [`  \u2026 ${below} ${t('more')}`] : [])].join('\n');
+  };
   const listText = (rows: Row[], focused: boolean, value?: string) =>
     focused
-      ? windowed(rows, true).map(({ r, i }) => `${i === highlighted ? '❯ ' : '  '}${r.label}`).join('\n') || t('None yet.')
+      ? withMore(rows, windowed(rows, true), ({ r, i }) => `${i === highlighted ? '❯ ' : '  '}${r.label}`) || t('None yet.')
       : value !== undefined
         ? (rows.find((r) => r.value === value)?.label ?? value)
-        : windowed(rows, false).map(({ r }) => `  ${r.label}`).join('\n');
+        : withMore(rows, windowed(rows, false), ({ r }) => `  ${r.label}`);
   const hintOf = (f: Desc, s?: Stop) => {
     const k = s && isStop(s) ? kept[stopId(s)] : '';
     return k ? `${t('blank keeps')} ${k}` : f.placeholder ? t(f.placeholder) : '';
@@ -640,6 +681,7 @@
   const layout = $derived(
     JSON.stringify([
       lineFor,
+      tab,
       stops.map(stopId),
       stateLines.length,
       !!stateNote,
@@ -724,6 +766,7 @@
     <Text text={`${t('New line')} — ${t(sec?.title ?? spec.title ?? '')}`} color={brass} bold />
     {#each stops as s (stopId(s))}{@render stopRow(s)}{/each}
   {:else}
+    {#each stops.filter((x) => x.kind === 'tabs') as s (stopId(s))}<Text text={listText(listOf(s), isStop(s), isStop(s) ? undefined : tab)} color={brass} />{/each}
     {#each params.filter((f) => shown(f)) as f (f.name)}
       {@const s = stopFor((x) => x.kind === 'param' && x.f === f)}
       {#if s}{@render stopRow(s)}{/if}

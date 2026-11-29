@@ -16,10 +16,10 @@ shared state and no state-management library.
 **Components.** Most screens are one `+page.svelte` (markup, `<style>`
 and `<script>` together). Shared pieces live in
 `frontend/src/lib/components/` where the same shape is needed in more
-than one place (`AddressList.svelte`, `TreeEditor.svelte`,
-`CashTransaction.svelte`, …). Many transaction and report screens are
-generated from `application/application.entities` ("Generated
-transaction and report screens", below).
+than one place (`AddressList.svelte`, `OrgChartNode.svelte`,
+`WeeklyHoursGrid.svelte`, …). Every screen is generated from
+`application/application.entities` ("Generated transaction and report
+screens", below).
 
 **Dependencies** beyond Svelte and SvelteKit: `@keenmate/svelte-treeview`
 (the Entity Tree page's tree) and `svelte-dnd-action` (drag and drop in
@@ -408,23 +408,6 @@ at startup (see `checkVersion` in the api.ts chapter above).
 Its own small `/api/call` wrapper for the matrix reports, with the same
 request shape as `api.ts`'s `callRaw` (which `api.ts` does not export).
 
-## `frontend/src/lib/components/AxisPLNode.svelte` — the P&L axis tree node
-
-The disclosure's initial open/collapsed state deliberately captures
-`openByDefault`'s value only once, per its own name — this sets the
-starting state of a further, user-togglable disclosure, never meant
-to force-collapse or force-reopen an already-interacted-with node if
-a parent later re-renders with a different default (hence the
-`svelte-ignore state_referenced_locally`).
-
-## `frontend/src/lib/components/HierarchyGroupTreeNode.svelte` — group display stripping
-
-A group made for a single location is named after it with the
-hierarchy name added (`Head Office Division`), so a lookup by name
-cannot confuse it with the location. This component and
-`HierarchyGroupTreePicker.svelte` show it without the suffix; the
-selected value keeps the full name.
-
 ## `/setup/chart-of-accounts` — the CoA tree
 
 Generated from the forms template: the tree is `trees.chartOfAccounts`,
@@ -448,11 +431,6 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 
 ## The remaining screens, by route
-
-Hand-written pages (`frontend/src/routes/…/+page.svelte`):
-`/setup/business-structure` (the Business Structure popup,
-`BusinessStructurePopup.svelte`), each
-described in its own section.
 
 Among the generated pages are `/account/password` (Account Settings:
 the user's own password, page size, number format and date format),
@@ -534,13 +512,6 @@ so when another is chosen.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "stock-movement-by-hierarchy" (`shared-fixtures/tests/stock-movement-by-hierarchy.csv`)
-
-## `frontend/src/lib/components/HierarchyGroupTreePicker.svelte` — the nested group picker
-
-Groups can nest (a location's group under a city's), so the picker
-is a tree, Consolidated → group → location, and any level can be
-chosen. The caller passes the hierarchy name. A group whose parent is
-not itself a group is at the top level.
 
 ## `/stock/restock` — the restock suggestions screen
 
@@ -882,28 +853,13 @@ Insert, focus goes to the field to type in. Insert and Delete are
 handled on the component's own root, not the window, and are the only
 way to add or remove an item (there are no buttons).
 
-## `frontend/src/lib/components/TreeEditor.svelte` — the shared tree+Insert/Delete shell
-
-The shell of every tree screen with Insert/Delete (Business Setup,
-Items; `docs/shared-tree-editor-component-plan.md`). It owns the
-toolbar (`role="toolbar"` on an inner `<div>`, since a `<fieldset>`
-cannot take an interactive role; "CSS", above), the id linking it to
-its keyboard-hint text, the guard that ignores Insert/Delete typed in
-an input, select or textarea, and turning those keys into the
-caller's `onInsert`/`onDelete`. What a node is, and what Insert or
-Delete means for the selection, is the caller's.
-
-Props: the legend; the hint text (from the caller, which knows what
-the keys will do); `onInsert`/`onDelete`; the tree itself as the
-default snippet.
-
 ## `frontend/src/lib/components/SelectableListEditor.svelte` — the shared flat-list+Insert/Delete shell
 
 The same shell for flat lists (the list template, as for
 `bank-accounts`; `hierarchy`'s
 hierarchies and values, `translations`' words and languages,
 `locations`' main list), keyed by `getId: (item: T) => string | number`.
-As with `TreeEditor.svelte`, the caller owns the selection
+The caller owns the selection
 (`selectedId`/`onSelect`) and whether a row is being inserted
 (`inserting`, set from `onInsert` and cleared when its `form`
 snippet's Enter or Escape finishes, through `Form.svelte`'s
@@ -912,7 +868,7 @@ snippet's Enter or Escape finishes, through `Form.svelte`'s
 Each item is drawn by the caller's `row: Snippet<[T]>` inside a
 selectable wrapper (`role="button"`, Enter selects); the insert row is
 the `form` snippet, shown while `inserting`. The toolbar handling is
-the same as `TreeEditor.svelte`'s and `TypedList.svelte`'s, so the keys
+the same as `TypedList.svelte`'s, so the keys
 behave the same everywhere. `emptyText` is shown when there are no
 items and none is being inserted. Like the other components, it has no
 unit test (the frontend tests cover plain TypeScript modules only);
@@ -959,49 +915,53 @@ currencies, then ticks which bank-account × currency pairs exist
 lead on to the General Journal, Compare Ledgers, Business Structure,
 the Entity Tree and Locations.
 
-## `frontend/src/lib/components/BusinessStructurePopup.svelte` and `StructureTreeNode.svelte` — the Business Structure popup
+## `/setup/business-structure` — Business Structure
 
-An editable picture of one business's locations, its hierarchies of
-locations and of items, and their values, using the same calls as the
-Locations, Setup → Hierarchies and Items screens.
-
-It is a wizard: a stepper (Org Chart → Item Hierarchies → Other
-Hierarchies), a line of explanation per step, and Back/Next/Finish.
-Every step can be skipped; a business may have no locations and no
+An editable picture of one business's locations, its departments and
+employees, its hierarchies of locations and of items, and their
+values, using the same calls as the Locations, Setup → Hierarchies,
+Business Setup and Items screens. It is a generated `forms` screen in
+three tabs: Org Chart, Item Hierarchies and Other Hierarchies. Any of
+them can be left alone; a business may have no locations and no
 hierarchies at all.
 
 **No hierarchy is named in the code.** The Org Chart shows one of the
-business's location hierarchies and the Item Hierarchies step one of its
-item hierarchies, each chosen with the `hierarchy-choice` buttons of a
-`hierarchyBar` (the first created by default); "+ New Hierarchy" names
-a new one of that kind (`createHierarchy(business, name,
-'Locations' | 'Items')`). The Org Chart's "+ <hierarchy>" button
-(`add-group-value`) adds a value, and its group boxes are labelled with
-the hierarchy's name (`OrgChartNode`'s `groupLabel`). Other
-Hierarchies lists every hierarchy with what it is of, and asks which
-when it creates one. "+ New Hierarchy" can start from a prototype of
-the step's kind. The org chart nests a value's box within its parent
-value's (`getHierarchyTree`, `valueParent`), and a value's box can be
-moved within another value, except itself or one it holds (`heldBy`). `activeTab` is `$derived` from
-`stepIndex`, and each step loads when first shown (`loadStep`).
+business's location hierarchies and the Item Hierarchies tab one of
+its item hierarchies, each chosen with `hierarchy-choice` buttons (the
+first by default; the choices are read again after each save, so one
+just created appears); "+ New Hierarchy" names a new one of that kind,
+empty or from a prototype (`formActions.addLocationHierarchy`,
+`addStructureItemHierarchy`). Other Hierarchies lists every hierarchy
+with what it is of (`groupTrees.allHierarchies`), Insert on one adding
+a value to it, and asks which kind when it creates one
+(`addAnyHierarchy`).
 
-The quick-add Location form has optional bottle and carton capacity;
-`parseOptionalInt` turns a blank into `null` (no capacity tracked),
-not 0.
+**The org chart** (an `Org Chart` section, `orgCharts.businessOrgChart`,
+drawn by `OrgChartNode.svelte`) has the values of the location
+hierarchy as boxes nested as they are, the locations in each (those in
+none under Unassigned), the departments with their employees (those
+in none under "Unassigned (no department)"), and a dashed line from
+each employee to their manager. Clicking a box picks it (`picked`,
+`pickedKind`); Delete deletes a location, a value or a department
+after asking (`deleteOrgBox`); an employee is only (re)assigned here.
+The box picked has a panel (`side-panel`) under the chart: **Move…**
+moves a location or a value within a value (a value never within
+itself or one it holds, `sources.orgMoveTargets`) or an employee into
+a department (`moveOrgBox`), and an employee's **Reports to…** sets
+their manager (`setPickedManager`). Under them are the forms for a new
+location (with optional bottle and carton capacity, a blank one being
+no capacity, not 0), a new value of the hierarchy shown, and a new
+department.
 
-**Entry point**: the `setup/business-structure/+page.svelte` route (a
-tile on New Business leads there), reachable at any later
-time via a "Business Structure" entry under Configuration
-(`migrateForMenuEntities`, `backend/src/db-seed.ts`), which opens the
-same popup for `session.current.businessName`.
+**The item hierarchy** is a group tree of its values (`groupTrees.itemValues`):
+Insert adds a value within the one picked, "New top-level value" one at
+the top, Delete deletes the one picked, and **Move…** moves it within
+another value or to the top.
 
-**Every reposition in this popup is a hierarchy *tag*, never a
-structural reparent** — a Location ↔ a value of the location hierarchy,
-an item hierarchy's value ↔ its parent value, and Employee ↔
-Department/Manager are all the
-same kind of move, carried through the component without being
-collapsed into one mechanism only because each targets a different
-named link:
+**Every reposition here is a hierarchy *tag*, never a structural
+reparent** — a Location ↔ a value of the location hierarchy, an item
+hierarchy's value ↔ its parent value, and Employee ↔
+Department/Manager:
 
 - **A Location's value of the location hierarchy** is a tag on the Location
   (`setHierarchyTag`/`deleteHierarchyTag`, `frontend/src/lib/api.ts` —
@@ -1023,22 +983,12 @@ named link:
   `setEntityLink`), since neither is a reporting hierarchy (*The Entity
   Model*, "Departments and the Org Chart").
 
-**`StructureTreeNode.svelte`** is the generic, recursive node renderer
-shared by the Item Hierarchies and Other Hierarchies tabs (the Org
-Chart tab uses the separate `OrgChartNode.svelte`, described above) —
-unlike the read-only, select-only `HierarchyGroupTreeNode.svelte`,
-each node can offer an "+ Add" action (opens a type-specific form the
-caller owns) and a "Move…" action (an inline destination picker
-rendered by the node itself). The component has no opinion on Item
-Categories vs a generic Hierarchy; the caller supplies
-`canAddChild`/`canMove` per node and the valid move destinations, and
-makes no API call of its own.
-
-The popup reads groups with `getHierarchy(business)`, which is scoped
-to the business. A new location's capacity account goes in the
-business's active ledger (`getActiveLedger(business) ?? 'Actual'`,
-in `createAndConfigureLocation` and `postLocation`), so a location added
-after a rollover is not filed in the closed ledger.
+**Entry point**: a tile on New Business, and a "Business Structure"
+entry under Configuration (`migrateForMenuEntities`,
+`backend/src/db-seed.ts`). A new location's capacity account goes in
+the business's active ledger (`getActiveLedger(business) ?? 'Actual'`,
+in `createAndConfigureLocation` and `postLocation`), so a location
+added after a rollover is not filed in the closed ledger.
 
 ## `/locations` — Locations setup and storage actions
 
@@ -1081,11 +1031,10 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "location-addresses-by-keyboard" (`shared-fixtures/tests/location-addresses-by-keyboard.csv`)
 - "location-type-added-on-the-fly" (`shared-fixtures/tests/location-type-added-on-the-fly.csv`)
 
-## `frontend/src/lib/components/CashTransaction.svelte` — the shared Cash Purchase/Sale screen
+## `/arap/cash-purchase` and `/arap/cash-sale` — Cash Purchase and Cash Sale
 
-The screen behind both Cash Purchase and Cash Sale, set by `direction`
-from the route (`<CashTransaction direction="purchase" />`) and never
-changed (hence `svelte-ignore state_referenced_locally`).
+Generated transaction screens, each a variant of AP Purchase or AR Sale
+(`Variant Of`) with the party fixed (`Party=Cash`).
 
 **The party is always `Cash`**: the provider under `Accounts Payable`
 and the customer under `Customers`

@@ -72,7 +72,7 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt, Business Structure | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users, Structured Editor | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `tree` | Entity Tree | `Title`, `Intro` (`Intro Html`: markup), `Tree` (the runtime's `trees`: nodes by dot-separated path, each a name and tags) |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
@@ -266,11 +266,23 @@ Insert key sets to `yes`, and its `Delete` an action the Delete key runs
 on the one picked. A section's `Into` names forms its action's returned
 values go into, instead of its own. A form field with `Choices From`
 another field of its form takes its choices from that field's value;
-the forms' choices load again after each save. A form field with `Sets`
+the forms' choices load again after each save, and the parameters'
+(a select's or a toggle's) with each refresh of the screen. A form field with `Sets`
 sets that parameter to its value as it changes. A `Lines` section's
 `Asks` names the parameters the TUI asks for again with each new line
 (on the web they stay above the table). A toggle parameter with `Choices` has a
 button per choice, of its `Button Class`.
+
+A `Section` with `Org Chart` draws the runtime's `orgCharts` (given
+the parameters) with `OrgChartNode`: boxes of the values of a hierarchy
+(labelled with its `Group Param`'s value), locations, departments and
+employees, each in its containing box, and a dashed line from an
+employee to their manager. Clicking a box sets its `Sets` parameter to
+the box's label and the parameter named after it with `Kind` to the
+box's kind (`division`, `location`, `department`, `employee`); Delete
+on the chart runs its `Delete Action` on the one picked; its `Hint` is
+under it. What is done with the box picked is the screen's other
+sections (shown by `When Param` on the kind).
 
 A `Section` with `Group Tree` shows the runtime's `groupTrees` (given
 the parameters): groups (the values of a hierarchy) nested as they
@@ -618,7 +630,10 @@ differ, and that difference lives in one place per front end:
   is cleared when reached and keeps that value if left blank. A table
   shows five rows and how many more. An `Each` table with no `Action`
   is a stop per record's field (the record's reference and cells
-  beside it). An action's `go` opens that route's screen (`/` is the
+  beside it). A screen's `Tabs` are a list at the top, the tab chosen
+  showing its own parameters and sections; an `Org Chart` is a list of
+  its boxes, each under its containing box with its kind and its
+  manager. An action's `go` opens that route's screen (`/` is the
   Menu); a route's query sets the parameters with that `Query`, and
   `Title Param` picks the title as on the web. A section's `Uses`
   components (the address, phone and contact lists) are the web's
@@ -656,20 +671,15 @@ on a hand-written screen not listed here, on a listed screen that no
 longer exists (so the list only shrinks), and on a route that is both
 generated and hand-written.
 
-Hand-written web pages (`frontend/src/routes`, by route):
+Hand-written web pages (`frontend/src/routes`, by route): none.
 
 <!-- hand-written-web -->
-- `/setup/business-structure`
 <!-- /hand-written-web -->
 
 Hand-written TUI screens (`tui/src/screens`, by file):
 
 <!-- hand-written-tui -->
-- `BusinessStructure.svelte`
-- `ItemCategories.svelte`
 - `Menu.svelte`
-- `OrgChart.svelte`
-- `OtherHierarchies.svelte`
 <!-- /hand-written-tui -->
 
 The TUI screens generated today: AP Purchase, AR Sale, Cash Purchase,

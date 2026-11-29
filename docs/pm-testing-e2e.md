@@ -485,7 +485,7 @@ the API path, rather than calling a backend function 1:1:
   (`setHierarchyParent(itemName, hierarchyName, valueName, userId)`).
   No step names a hierarchy itself: each fixture creates the hierarchies
   it uses ("Create Hierarchy", or the Business Structure
-  popup's "Create Location Hierarchy Via Structure Popup" / "Create Item
+  screen's "Create Location Hierarchy Via Structure Popup" / "Create Item
   Hierarchy Via Structure Popup"), saying what each is of, and passes
   the hierarchy's name to every step that uses it (*Core Domain
   Reference*, "No hierarchy name is in the code").
@@ -518,10 +518,9 @@ needs focus clicks a non-interactive child, such as
 `.card.list th:first-child;;key:Insert` (`Create Provider`,
 `Create Customer`): the header focuses the toolbar and is never a row.
 
-An inline panel opened by a button that is not its ancestor must move
-focus into itself on opening, or Enter and Escape go to the button's
-handlers instead. `StructureTreeNode.svelte`'s Move panel focuses its
-`<select>` when it opens (`moveSelectEl?.focus()`).
+The Business Structure steps (named "… Via Structure Popup" after the
+popup the screen replaced) click a box of the org chart (`.box`) and
+then the Move or Save button of its panel (`.card.side-panel`).
 
 ## Tutorial / minimal — `tutorial-steps.csv`
 
@@ -540,7 +539,7 @@ and `common/bank-account.csv` and then runs in two ledgers:
    `ice_profit_and_loss_after_close`, `ice_balance_sheet_after_close`).
 2. **`Actual 2027-28`**, after `Create Ledger` and `Rollover To New
    Period`: the business grows into a wine retailer through the
-   Business Structure popup (Head Office, divisions, departments,
+   Business Structure screen (Head Office, divisions, departments,
    employees, categories) and trades: items, a provider and a customer,
    a purchase order, cash purchases and sales, a transfer, two POS
    sales, and Storage and Container movements.

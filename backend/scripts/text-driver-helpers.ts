@@ -196,3 +196,12 @@ export async function openSessionScreen(terminal: TuiTest): Promise<void> {
     await sleep(400);
   }
 }
+
+/** Chooses one of a screen's tabs: ↑ until the tabs (its first stop)
+ * have the focus, showing every tab as a row, then the tab with that
+ * label. */
+export async function chooseTab(terminal: TuiTest, label: string): Promise<void> {
+  const tabRow = (l: string) => l.startsWith(`│ ❯ ${label}`) || l.startsWith(`│   ${label}`);
+  for (let i = 0; i < 40 && !(await terminal.text()).split('\n').some(tabRow); i++) await press(terminal, 'Up');
+  if (await findItemByText(terminal, label, 5)) await press(terminal, 'Enter');
+}
