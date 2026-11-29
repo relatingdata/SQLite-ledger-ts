@@ -933,6 +933,11 @@
                  (lists:filter (lambda (sec) (andalso (lists:all (lambda (r) (== (val s sec r) 'undefined)) (list #"Outline" #"Table" #"Text" #"Each" #"Columns" #"Lines" #"Pick"))
                                                      (orelse (=/= (val s sec #"Action") 'undefined) (=/= (val s sec #"Outcome") 'undefined))))
                                sections))
+      (lists:map (lambda (sec)
+                   (lists:map (lambda (f) (list #"  // " (val s f #"Name") #" sets the parameter " (val s f #"Sets") #".\n"
+                                                #"  $effect(() => {\n    const v = String(" (form-values s sec) #"." (val s f #"Name") #" ?? '');\n    if (params." (val s f #"Sets") #" !== v) params." (val s f #"Sets") #" = v;\n  });\n"))
+                              (lists:filter (lambda (f) (andalso (== (kind s f) #"Field") (=/= (val s f #"Sets") 'undefined))) (app-view:things s sec))))
+                 sections)
       #"  // Each table's rows, as JSON under its name, for any action.\n"
       #"  const eachRows = (): Values => ({ "
       (lists:join #", " (lists:append

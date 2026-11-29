@@ -1,87 +1,86 @@
 <script lang="ts">
+  // The TUI's shell: which screen shows, by the web's route. Every screen
+  // is generated from application/application.entities (tui/src/generated)
+  // but the Menu; a screen's action that goes to a route (logged in: the
+  // session page; a session chosen: the home page) opens that route's
+  // screen. The web's own auth and session state, which the shared
+  // runtime sets, is kept in the TUI's saved session (session.ts).
   import { Box, Text } from 'sveltui';
-  import { getSession, whenSessionEnds } from './api.ts';
-  import Login from './screens/Login.svelte';
-  import ChooseBusiness from './screens/ChooseBusiness.svelte';
+  import { auth, session as webSession } from '$lib/state.svelte';
+  import { getSession, setSession, whenSessionEnds } from './api.ts';
   import Menu, { type MenuScreenKey } from './screens/Menu.svelte';
-  import GeneralJournal from './screens/GeneralJournal.svelte';
   import BusinessStructure from './screens/BusinessStructure.svelte';
-  import NewBusinessWizard from './screens/NewBusinessWizard.svelte';
   import Payment from './screens/Payment.svelte';
   import Customers from './screens/Customers.svelte';
-  import POS from './screens/POS.svelte';
-  import ItemsBom from './screens/ItemsBom.svelte';
-  import Locations from './screens/Locations.svelte';
   import { generatedScreens } from './generated/screens.ts';
   import { inkSoft } from './theme.ts';
 
   type ScreenState =
-    | { name: 'login' }
-    | { name: 'choose-business'; startWith?: string }
-    | { name: 'first-business' }
-    | { name: MenuScreenKey; businessName: string; ledgerName: string }
+    | { name: 'route'; route: string; businessName: string; ledgerName: string }
     | { name: 'menu'; businessName: string; ledgerName: string }
-    | { name: 'generated'; route: string; businessName: string; ledgerName: string };
+    | { name: MenuScreenKey; businessName: string; ledgerName: string };
 
   function initialScreen(): ScreenState {
-    const session = getSession();
-    if (!session) return { name: 'login' };
-    if (session.businessName && session.ledgerName) {
-      return { name: 'menu', businessName: session.businessName, ledgerName: session.ledgerName };
-    }
-    return { name: 'choose-business' };
+    const s = getSession();
+    if (!s) return { name: 'route', route: '/login', businessName: '', ledgerName: '' };
+    if (s.businessName && s.ledgerName) return { name: 'menu', businessName: s.businessName, ledgerName: s.ledgerName };
+    return { name: 'route', route: '/session', businessName: '', ledgerName: '' };
   }
 
   let screen: ScreenState = $state(initialScreen());
-  // A saved session the backend no longer accepts (an old token, a
-  // business since removed) goes back to the login screen.
-  whenSessionEnds(() => (screen = { name: 'login' }));
+  // A saved session the backend no longer accepts goes back to logging in.
+  whenSessionEnds(() => (screen = { name: 'route', route: '/login', businessName: '', ledgerName: '' }));
+
+  const businessName = () => ('businessName' in screen ? screen.businessName : '');
+  const ledgerName = () => ('ledgerName' in screen ? screen.ledgerName : '');
+
+  // Where an action goes: the web's auth and session it set are kept, and
+  // the route's screen opens; the home page is the Menu.
+  function go(route: string) {
+    const current = getSession();
+    if (auth.current && (!current || current.token !== auth.current.token)) setSession({ token: auth.current.token, user: auth.current.user });
+    const chosen = webSession.current;
+    if (chosen && route === '/') {
+      const s = getSession();
+      if (s) setSession({ ...s, businessName: chosen.businessName, ledgerName: chosen.ledgerName });
+      screen = { name: 'menu', businessName: chosen.businessName, ledgerName: chosen.ledgerName };
+      return;
+    }
+    if (route === '/') {
+      screen = { name: 'menu', businessName: businessName(), ledgerName: ledgerName() };
+      return;
+    }
+    screen = { name: 'route', route: route.split('?')[0], businessName: businessName(), ledgerName: ledgerName() };
+  }
 
   function backToMenu() {
-    if ('businessName' in screen) screen = { name: 'menu', businessName: screen.businessName, ledgerName: screen.ledgerName };
+    if (businessName()) screen = { name: 'menu', businessName: businessName(), ledgerName: ledgerName() };
+    else screen = { name: 'route', route: '/session', businessName: '', ledgerName: '' };
   }
 </script>
 
 <Box flexDirection="column">
-  <Text
-    text="sql-ledger-ts — text user interface"
-    color={inkSoft}
-    dim
-  />
-  {#if screen.name === 'login'}
-    <Login onLoggedIn={() => (screen = { name: 'choose-business' })} />
-  {:else if screen.name === 'choose-business'}
-    <ChooseBusiness
-      startWith={screen.startWith}
-      onChosen={(businessName, ledgerName) => (screen = { name: 'menu', businessName, ledgerName })}
-      onNewBusiness={() => (screen = { name: 'first-business' })}
-    />
-  {:else if screen.name === 'first-business'}
-    <NewBusinessWizard onBack={() => (screen = { name: 'choose-business' })} onWorkIn={(businessName) => (screen = { name: 'choose-business', startWith: businessName })} />
+  <Text text="sql-ledger-ts — text user interface" color={inkSoft} dim />
+  {#if screen.name === 'route'}
+    {@const Generated = generatedScreens[screen.route]}
+    {#if Generated}
+      {#key screen.route}
+        <Generated businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} onGo={go} />
+      {/key}
+    {:else}
+      <Text text={`No screen for ${screen.route} yet.`} color="red" />
+    {/if}
   {:else if screen.name === 'menu'}
     <Menu
       businessName={screen.businessName}
-      onOpenScreen={(key) => (screen = { name: key, businessName: screen.businessName, ledgerName: screen.ledgerName })}
-      onOpenGenerated={(route) => (screen = { name: 'generated', route, businessName: screen.businessName, ledgerName: screen.ledgerName })}
+      onOpenScreen={(key) => (screen = { name: key, businessName: businessName(), ledgerName: ledgerName() })}
+      onOpenGenerated={(route) => go(route)}
     />
-  {:else if screen.name === 'generated'}
-    {@const Generated = generatedScreens[screen.route]}
-    <Generated businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} />
-  {:else if screen.name === 'general-journal'}
-    <GeneralJournal businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} />
   {:else if screen.name === 'business-structure'}
     <BusinessStructure businessName={screen.businessName} onBack={backToMenu} />
-  {:else if screen.name === 'new-business-wizard'}
-    <NewBusinessWizard onBack={backToMenu} onWorkIn={(businessName) => (screen = { name: 'choose-business', startWith: businessName })} />
   {:else if screen.name === 'payment'}
     <Payment businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} />
   {:else if screen.name === 'customers'}
     <Customers businessName={screen.businessName} onBack={backToMenu} />
-  {:else if screen.name === 'pos'}
-    <POS businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} />
-  {:else if screen.name === 'items-bom'}
-    <ItemsBom businessName={screen.businessName} onBack={backToMenu} />
-  {:else if screen.name === 'locations'}
-    <Locations businessName={screen.businessName} onBack={backToMenu} />
   {/if}
 </Box>

@@ -368,6 +368,11 @@ presence of two web columns:
   moving down to a highlighted line containing the value
   (`findItemByText`, `backend/scripts/text-driver-helpers.ts`).
 
+A session step on `/session` (Switch Session) first shows the session
+page (`openSessionScreen`, same module): Escape backs out of the last
+step's screen, up to six times, and from the Menu its "Switch business,
+ledger or language" entry opens it.
+
 `openScreenGenerically` (same module) opens a screen by its menu label:
 the label of the one menu link (`getMenuTree`) whose href is the
 screen's `ui_path`, or `screen_name` when there is no such link. It
@@ -382,7 +387,9 @@ value is looked for over up to 200 rows. When two menu links share the
 screen's `ui_path` (Locations and Warehouses both open `/locations`),
 the first is used.
 
-A data step with an `api_function` must change the database: the runner
+A data step with an `api_function` and a `submit_selector` must change
+the database (a step that only adds a line changes nothing until its
+entry is saved, as on the `ui` path): the runner
 counts entities, journal entries, journal lines and staged lines before
 the step and, for up to five seconds, after it, and fails the step when
 nothing changed ("the terminal UI did not carry it out"). Without this a
@@ -412,8 +419,6 @@ on the web and so have no TUI screen (docs/pm-application-config.md,
 "Hand-written screens: debt"): Profit and Loss (steps 17 to 19, whose
 checks pass on the books alone), Close Books (step 20) and Rollover To
 New Period (step 25). Also:
-- `Select Business` picks a business only; the TUI's `ChooseBusiness`
-  picks a business and a ledger (`onChosen(businessName, ledgerName)`).
 - The driver's `TOP_LEVEL_SECTION_COUNT` (12) is more than the Menu
   shows to a business's administrator, so a screen in no section is
   looked for past the end of the list.

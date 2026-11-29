@@ -350,46 +350,33 @@ file first, so every run starts at the login screen.
 
 ```
 tui/
-  package.json           # new workspace member, alongside backend/frontend/e2e
-  tsconfig.json
+  package.json           # workspace member, alongside backend/frontend/e2e
+  sveltui-build          # compiles src/ and the web's shared modules (WEB_LIB)
   src/
+    cli.ts               # start-up: the sveltui workarounds, then App
     theme.ts             # the token table above
     session.ts           # token read/write to ~/.sql-ledger-ts-tui/session.json
-    api.ts                # ported request() wrapper + the v1 functions
-    App.tsx               # top-level screen router (a small state machine)
-    screens/
-      Login.tsx
-      ChooseBusiness.tsx  # business, then ledger
-      Menu.tsx
-      GeneralJournal.tsx
-      BalanceSheet.tsx
-      NewBusinessWizard.tsx
-      BusinessStructure.tsx # ←/→ step-switcher over the three real steps below
-      OrgChart.tsx          # step 1: Locations/Divisions + Departments/Employees drill-down (the Business Structure popup's unified Org Chart step, as a list)
-      ItemCategories.tsx    # step 2: recursively-nestable Category Hierarchy, as a drill-down list
-      OtherHierarchies.tsx  # step 3: any further, flat Hierarchy grouping besides Division/Category
-      Purchase.tsx          # AP Purchase — on-account, createInvoice + optional receiveStock + postInvoiceById
-      CashPurchase.tsx      # Cash Purchase — one atomic completeCashPurchase call
-      Payment.tsx           # AP Payment — stageAPPayment + postAPPayment
-      PurchaseOrder.tsx     # Purchase Order — memo-only, stagePurchaseOrder + postPurchaseOrder
-      ARSale.tsx            # AR Sale — on-account, createInvoice + optional dispatchStock + postInvoiceById
-      CashSale.tsx          # Cash Sale — one atomic completePosSale call, to the one real 'Cash' customer
-      Customers.tsx         # browse + edit real customer contacts (unscoped entity tree)
-      POS.tsx               # POS Terminal — the retail register, completePosSale cash or on-account
+    api.ts               # the TUI's request() wrapper and calls
+    App.svelte           # which screen shows, by the web's route
+    generated/           # one screen per route, from application.entities (make generate)
+    forms/
+      TransactionForm.svelte  # the transaction template
+      ReportForm.svelte       # the report and drill templates
+      FormsForm.svelte        # the forms template: parameters, states, sections
+    screens/             # hand-written, still to be described (pm-application-config.md, "Hand-written screens: debt")
+      Menu.svelte
+      BusinessStructure.svelte, OrgChart.svelte, ItemCategories.svelte, OtherHierarchies.svelte
+      Customers.svelte
+      Payment.svelte
     components/
-      Panel.tsx           # a bordered box using --rule/--rule-strong, a title bar in --brass
-      MoneyText.tsx        # minor-units → "$1,234.56" / "$(100.00)" for negatives, matching StatementLine's own sign convention
+      Panel.svelte, SelectList.svelte, TextInput.svelte, MoneyText.svelte
 ```
 
-Built with **Ink** (React for terminals) — chosen in preference to
-`blessed`/`terminal-kit` specifically because its component model matches
-the one the Svelte components already use conceptually (composable,
-re-rendering on state change), so a screen like `GeneralJournal.tsx` reads
-the same shape as `GeneralJournal.svelte`'s own stage/post logic, not a
-foreign imperative-draw API. `ink-text-input` and `ink-select-input` cover
-the Login form and the Menu/business/ledger pickers; the Balance Sheet's
-own section tables are small enough to hand-render with `<Box>`/`<Text>`
-column alignment rather than pulling in a table library for three columns.
+Built with **sveltui** (Svelte for terminals), so a generated screen is a
+Svelte component like the web's, sharing the web's
+`frontend/src/lib/screen-runtime.ts` for everything a screen does. A
+screen's action that goes to a route opens that route's screen: the
+login page goes to the session page, the session page to the Menu.
 
 ## Testing: a real terminal-emulator engine, driven purely generically
 
@@ -483,21 +470,13 @@ the database. Cash Purchase, Cash Sale and Trial Balance are generated
 screens (docs/pm-application-config.md, "One description, two front
 ends").
 
-Locations (`tui/src/screens/Locations.svelte`, from the Menu's
-Locations link) lists the business's locations; I adds one, asking for
-the web form's fields in its order (name, city, location type) and
-creating it on the type's Enter. Inventory Catalog (Items & BOM) adds
-an item with no category with I, as the web's "+ Item (unassigned)"
-does. Create Business opens from the
-Choose a business screen, whose last entry is "New Business" as on the
-web's session page; the New Business wizard asks for the web form's
-fields in its order (name, financial year label, legal structure,
-Chart of Accounts prototype), and Enter on the last of them creates the
-business with the form's other settings at their defaults. O on that
-last step first opens those settings: financial-year start date,
-reporting frequency, home currency and additional currencies. After the
-business is created, "Work in …" opens its ledger choice, which is how
-Switch Session continues.
+Locations, Inventory Catalog, General Journal, New Business and the
+session page are generated `forms` screens (`FormsForm.svelte`).
+Locations' I opens its "New Location" form (the Pick's Insert); Inventory
+Catalog's I adds an item with no category, as the web's "+ Item
+(unassigned)" does; General Journal's I opens a new line, asking for the
+reference and then the line's fields. Switch Session opens the session
+page from the Menu's last entry, "Switch business, ledger or language".
 
 The General Journal opens on the entry's lines, as the web screen opens
 on its grid. I adds a line, asking for the web screen's fields in its

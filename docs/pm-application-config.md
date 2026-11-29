@@ -267,7 +267,10 @@ Insert key sets to `yes`, and its `Delete` an action the Delete key runs
 on the one picked. A section's `Into` names forms its action's returned
 values go into, instead of its own. A form field with `Choices From`
 another field of its form takes its choices from that field's value;
-the forms' choices load again after each save. A toggle parameter with `Choices` has a
+the forms' choices load again after each save. A form field with `Sets`
+sets that parameter to its value as it changes. A `Lines` section's
+`Asks` names the parameters the TUI asks for again with each new line
+(on the web they stay above the table). A toggle parameter with `Choices` has a
 button per choice, of its `Button Class`.
 
 A `Section` with `Group Tree` shows the runtime's `groupTrees` (given
@@ -597,10 +600,25 @@ differ, and that difference lives in one place per front end:
 - **The web** draws a template's page in HTML (`app-svelte` writes the
   whole page).
 - **The TUI** draws a template's screen with its form for that template
-  (`tui/src/forms/TransactionForm.svelte`, `ReportForm.svelte`); `app-sveltui`
+  (`tui/src/forms/TransactionForm.svelte`, `ReportForm.svelte`, and
+  `FormsForm.svelte` for the `forms` template); `app-sveltui`
   writes the screen's spec, which the form draws: a typed field is a
   text input, a choice is a list, the submit button is the first of the
-  actions listed below the form, the web's Insert key is I.
+  actions listed below the form, the web's Insert key is I. For a
+  `forms` screen the spec is the screen's description itself (every
+  relation but `Kind`, camel-cased, with its things), and `FormsForm`
+  reads it as the web page does: parameters, states, and sections (a
+  form, Lines, Each, a Pick, a Table, a Tree, a Group Tree, text, an
+  Outcome), shown by the same roles, states, choices and parameters. Its
+  stops are a parameter, a field, a section's button, a list, a Lines
+  section's rows: Enter moves to the next (on a list or a button,
+  chooses or runs it), ↑ the previous, I adds (a line, a tree's member
+  or group, a Pick's Insert form), Delete removes, Escape goes back. A
+  Lines section's I opens a new line: the parameters it `Asks`, then its
+  fields; Enter on the last adds the line. A typed field holding a value
+  is cleared when reached and keeps that value if left blank. A table
+  shows five rows and how many more. An action's `go` opens that
+  route's screen (`/` is the Menu).
 - **The behaviour** is shared, not translated: choice sources, filters,
   reactions, totals, actions and reports are the web's
   `frontend/src/lib/screen-runtime.ts`, which the TUI build
@@ -616,10 +634,13 @@ differ, and that difference lives in one place per front end:
 `make generate` writes the TUI's screens into `tui/src/generated`
 (`<route with / as -->.svelte`, and `screens.ts`, their index by route),
 build output ignored by git. The TUI's Menu opens a link's generated
-screen when its route has one. The generator prints the screens it did
+screen when its route has one, and its last entry, "Switch business,
+ledger or language", opens the session page (`/session`). The TUI starts
+on the login page with no saved session, on the session page with no
+business chosen, else on the Menu. The generator prints the screens it did
 not make for the TUI and why: a template the TUI has no form for yet
-(tiles, compose, pivot, forms, not-implemented) or a part its form does not do
-yet (listed Records, Commands).
+(tiles, compose, pivot, list, tree, review, not-implemented) or a part its form does not do
+yet (Commands).
 
 ### Hand-written screens: debt
 
@@ -641,18 +662,11 @@ Hand-written TUI screens (`tui/src/screens`, by file):
 
 <!-- hand-written-tui -->
 - `BusinessStructure.svelte`
-- `ChooseBusiness.svelte`
 - `Customers.svelte`
-- `GeneralJournal.svelte`
 - `ItemCategories.svelte`
-- `ItemsBom.svelte`
-- `Locations.svelte`
-- `Login.svelte`
 - `Menu.svelte`
-- `NewBusinessWizard.svelte`
 - `OrgChart.svelte`
 - `OtherHierarchies.svelte`
-- `POS.svelte`
 - `Payment.svelte`
 <!-- /hand-written-tui -->
 

@@ -6,9 +6,9 @@ Switch Session,session,/session,,,button:has-text('Continue'),1,businessName,sel
 Switch Session,session,/session,,,button:has-text('Continue'),2,ledger,select >> nth=1,select
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),1,businessName,input[placeholder='e.g. Corner Store Pty Ltd'],text
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),2,financialYearLabel,input[placeholder='e.g. 2026-27'],text
-Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),3,businessType,select >> nth=2,select
+Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),3,businessType,fieldset:has(> legend:text-is('Business type')) select,select
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),4,homeCurrency,,text
-Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),5,coaPrototype,select >> nth=1,select
+Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),5,coaPrototype,fieldset:has(> legend:text-is('Chart of Accounts prototype to reuse')) select,select
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),6,secondaryCurrencies,,text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),1,businessName,,text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),2,bankAccountName,"input[placeholder='Bank name, e.g. Westpac Business Cheque']",text
@@ -18,12 +18,12 @@ Build Bank Currency Structure,data,,,buildBankCurrencyStructureSimple,button:has
 Build Bank Currency Structure,data,,,buildBankCurrencyStructureSimple,button:has-text('Confirm and build Cash at Bank'),2,bankAccountName,,text
 Build Bank Currency Structure,data,,,buildBankCurrencyStructureSimple,button:has-text('Confirm and build Cash at Bank'),3,currency,input[placeholder='e.g. AUD'],text
 Build Bank Currency Structure,data,,,buildBankCurrencyStructureSimple,button:has-text('Confirm and build Cash at Bank'),4,confirmCombination,table input[type=checkbox],check
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,1,businessName,,text
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,2,locationName,.generic-form fieldset >> nth=0 >> input,text
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,3,city,.generic-form fieldset >> nth=1 >> input,text
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,4,locationType,.generic-form fieldset >> nth=2 >> select,select
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,5,bottleCapacity,,text
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,key:Enter,6,cartonCapacity,,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),1,businessName,,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),2,locationName,.generic-form fieldset >> nth=0 >> input,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),3,city,.generic-form fieldset >> nth=1 >> input,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),4,locationType,.generic-form fieldset >> nth=2 >> select,select
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),5,bottleCapacity,,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),6,cartonCapacity,,text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,1,businessName,,text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,2,employeeName,input[placeholder='Employee name'],text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,3,locationName,,text

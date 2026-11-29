@@ -13648,7 +13648,7 @@ Called from: nowhere the compiler could find.
 **`formInitials.newBusiness`** *(exported)*
 
 ```
-formInitials.newBusiness(): { financialYear: string; financialYearStart: string; }
+formInitials.newBusiness(): { financialYear: string; financialYearStart: string; businessType: string; prototype: string; reportingFrequency: string; }
 ```
 
 Called from: nowhere the compiler could find.

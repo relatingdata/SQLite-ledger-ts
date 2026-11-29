@@ -90,7 +90,7 @@
       (lists:map (lambda (n)
                    (list #"import Screen" (integer_to_binary n) #" from './" (app-sveltui:file (lists:nth n routes)) #"';\n"))
                  (lists:seq 1 (length routes)))
-      #"\nexport type GeneratedScreen = Component<{ businessName: string; ledgerName: string; onBack: () => void }>;\n"
+      #"\nexport type GeneratedScreen = Component<{ businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void }>;\n"
       #"export const generatedScreens: Record<string, GeneratedScreen> = {\n"
       (lists:map (lambda (n)
                    (list #"  '" (lists:nth n routes) #"': Screen" (integer_to_binary n) #" as GeneratedScreen,\n"))

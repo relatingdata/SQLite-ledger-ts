@@ -1,13 +1,5 @@
 <script lang="ts" module>
-  export type MenuScreenKey =
-    | 'general-journal'
-    | 'new-business-wizard'
-    | 'business-structure'
-    | 'payment'
-    | 'customers'
-    | 'pos'
-    | 'items-bom'
-    | 'locations';
+  export type MenuScreenKey = 'business-structure' | 'payment' | 'customers';
 
   // Which real menu-link hrefs this TUI actually knows how to open —
   // matched on href (the real, stable, hand-authored route path),
@@ -15,14 +7,9 @@
   // guarantee). Every other real, live link is still shown; it just
   // reports it isn't wired up yet rather than vanishing.
   const KNOWN_SCREENS: Record<string, MenuScreenKey> = {
-    '/post': 'general-journal',
-    '/setup/new-business': 'new-business-wizard',
     '/setup/business-structure': 'business-structure',
     '/arap/ap-payment': 'payment',
     '/contacts?focus=customers': 'customers',
-    '/pos': 'pos',
-    '/items': 'items-bom',
-    '/locations': 'locations',
   };
 </script>
 
@@ -45,6 +32,10 @@
     onOpenGenerated,
   }: { businessName: string; onOpenScreen: (screen: MenuScreenKey) => void; onOpenGenerated: (route: string) => void } = $props();
 
+  // The session page, as the web's header link to it: another business,
+  // ledger or language.
+  const SWITCH = '\u0000session';
+  const SWITCH_LABEL = 'Switch business, ledger or language';
   let sections: MenuSectionRow[] | null = $state(null);
   let error: string | null = $state(null);
   let activeSection: MenuSectionRow | null = $state(null);
@@ -69,10 +60,11 @@
 {:else if !activeSection}
   <Panel title={`Menu — ${businessName}`} focused>
     <SelectList
-      items={sections.map((s) => ({ label: s.label, value: s.key }))}
+      items={[...sections.map((s) => ({ label: s.label, value: s.key })), { label: SWITCH_LABEL, value: SWITCH }]}
       onSelect={(item) => {
         notice = null;
-        activeSection = sections!.find((s) => s.key === item.value) ?? null;
+        if (item.value === SWITCH) onOpenGenerated('/session');
+        else activeSection = sections!.find((s) => s.key === item.value) ?? null;
       }}
     />
     {#if notice}<Text text={notice} color={inkSoft} />{/if}

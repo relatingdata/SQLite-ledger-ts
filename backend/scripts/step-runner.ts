@@ -13,7 +13,7 @@ import { getBalanceSheet } from '../src/db-reports.js';
 import { getProfitAndLossByAxis } from '../src/db-matrix-reports.js';
 import * as auth from '../src/auth.js';
 import { unescapeAscii } from '../../shared-fixtures/csv.js';
-import { press, typeAndEnter, findItemByText, openScreenGenerically } from './text-driver-helpers.js';
+import { press, typeAndEnter, findItemByText, openSessionScreen, openScreenGenerically } from './text-driver-helpers.js';
 import { CoreApiClient, runStepViaFrontendApi } from './core-api-client.js';
 import { resetCore } from '../src/core/api.js';
 
@@ -1287,9 +1287,14 @@ export async function runStepViaText(terminal: TuiTest, step: Step, screens: Map
     const args = buildArgs(step, screen);
     if (!screen) return { ok: false, error: `No real screen registry entry for "${step.screen_name}".` };
     if (screen.screen_kind === 'api') return runStepViaApi(step, screens);
-    const before = screen.screen_kind === 'data' && screen.api_function ? databaseFingerprint() : undefined;
+    // A step that only adds a line (no submit_selector) changes nothing
+    // until its entry is saved, as on the ui path: only a step that
+    // submits must change the database.
+    const before = screen.screen_kind === 'data' && screen.api_function && screen.submit_selector ? databaseFingerprint() : undefined;
     if (screen.screen_kind !== 'session') {
       await openScreenGenerically(terminal, menuLabelFor(screen));
+    } else if (screen.ui_path === '/session') {
+      await openSessionScreen(terminal);
     }
     const realFields = screen.fields.filter((f) => f.field_selector);
     // A screen with no submit_selector adds one line, and a web screen
@@ -1350,7 +1355,10 @@ export async function runStepViaText(terminal: TuiTest, step: Step, screens: Map
           await press(terminal, 'Enter');
           break;
         }
-        if (shown.some((l) => l.includes('❯'))) {
+        // A row list with its highlight (│ ❯ …) holds the submit row; a
+        // field's own list (its choices indented after its label) is
+        // passed with Enter, keeping its value, below.
+        if (shown.some((l) => l.startsWith('│ ❯ '))) {
           if (await findItemByText(terminal, submitLabel, 10)) await press(terminal, 'Enter');
           break;
         }
@@ -1553,6 +1561,12 @@ async function main() {
         mkdirSync(failureDir, { recursive: true });
         await page.screenshot({ path: join(failureDir, `${step.index}.png`), fullPage: true }).catch(() => {});
         writeFileSync(join(failureDir, `${step.index}.txt`), `${page.url()}\n\n${await page.locator('body').innerText().catch(() => '')}`);
+      }
+      if (!result.ok && stepPath === 'text' && textTerminal) {
+        // What the terminal showed when the step failed, for diagnosis.
+        const failureDir = join(process.env.STEP_RUNNER_FAILURE_DIR ?? '/tmp/step-runner-failures', 'text');
+        mkdirSync(failureDir, { recursive: true });
+        writeFileSync(join(failureDir, `${step.index}.txt`), await textTerminal.text().catch(() => ''));
       }
       const uiSucceededDirectly = stepPath === 'ui' && result.ok;
       console.log(result.ok ? `✅ ${step.index}: ${step.screen_name} (${stepPath}) [${stepMs}ms]` : `❌ ${step.index}: ${step.screen_name} (${stepPath}): ${result.error} [${stepMs}ms]`);

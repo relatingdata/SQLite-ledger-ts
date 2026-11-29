@@ -1708,7 +1708,7 @@ export const formInitials: Record<string, () => Values> = {
   /** A new location: Retail, in the browser's own time zone. */
   newLocation: () => ({ name: '', city: '', locationType: 'Retail', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   /** A new business: this year's financial year, from 1 July, annual. */
-  newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01` }),
+  newBusiness: () => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01`, businessType: 'Sole Trader', prototype: 'English', reportingFrequency: 'annual' }),
   /** Closing through today. */
   closeThrough: () => ({ throughDate: new Date().toISOString().slice(0, 10) }),
   /** The user's page size. */

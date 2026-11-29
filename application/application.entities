@@ -1683,9 +1683,9 @@ Root
     - :Field Class=grow Control=text Label=Description Name=description Placeholder=optional
     - :Field Default=once Label=Recurrence Name=recurrence Options="once=Once weekly=Weekly monthly=Monthly yearly=Yearly"
     - :Field Control=text In="weekly monthly yearly" Label="Number of occurrences" Name=occurrences Placeholder="leave blank for ongoing" "When Param"=recurrence
-    - :Section Action=postJournal "Add Label"="+ Add line" "Cancel Label"=Cancel "Enabled State"=balanced Hint="Press Insert to add a line; Delete on an empty field or the account picker to remove one." "Line Edits"=journal "Line Totals"=journal Lines=journalStart Name=lines Reset=yes "Submit Label"=Save "Table Class"="lines-table journal-grid"
-     a0 :Field Choices=journalAccounts Label=Account Name=account
-     a1 :Field Label=Memo Name=memo Placeholder=optional
+    - :Section Action=postJournal "Add Label"="+ Add line" Asks=reference "Cancel Label"=Cancel "Enabled State"=balanced Hint="Press Insert to add a line; Delete on an empty field or the account picker to remove one." "Line Edits"=journal "Line Totals"=journal Lines=journalStart Name=lines Reset=yes "Submit Label"=Save "Table Class"="lines-table journal-grid"
+     a0 :Field Label=Memo Name=memo Placeholder=optional
+     a1 :Field Choices=journalAccounts Label=Account Name=account
      a2 :Field Control=amount Label=Debit Name=debit Placeholder=0.00
      a3 :Field Control=amount Label=Credit Name=credit Placeholder=0.00
    "/projects" :Screen Intro="Clocking in is placing a real, standing order for an employee's own product \u2014 their time, at their own real price per hour. Clocking out completes its real delivery, rendering the hours worked genuinely due for payment." State=projectClock Template=forms Title=Projects
@@ -1924,9 +1924,8 @@ Root
      a1 :Field Name=hierarchy Placeholder="Hierarchy (e.g. Location)"
    "/setup/new-business" :Screen Intro="Creates a brand-new business and its first real ledger, ready to actually transact in immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense) are genuinely shared across every business here \u2014 the real, named accounts underneath are country-specific prototypes that already exist. Choose which existing prototype's real accounts most closely match this business's own country/jurisdiction below, so you know exactly which real accounts to post to \u2014 this doesn't create anything new, it just shows you what already exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set for a country not yet represented here." State=newBusiness Template=forms Title="New Business"
     - :Field Control=hidden Name=created
-    - :Field Default=annual Label="Reporting Period" Name=reportingFrequency Options="annual=Annual biannual=Biannual_(every_6_months) quarterly=Quarterly monthly=Monthly" "When State"=new
-    - :Field Default=English Label="Chart of Accounts prototype to reuse" Name=prototype Options="English=English_/_generic German=German French=French" "When State"=new
-    - :Field Choices=businessTypes Default="Sole Trader" Label="Business type" Name=businessType "When State"=new
+    - :Field Control=hidden Default=English Name=prototype
+    - :Field Control=hidden Default="Sole Trader" Name=businessType
     - :Field Control=text Default=AUD Label="Home currency" Name=homeCurrency "When State"=created
     - :Field Control=text Label="Other currencies traded" Name=currencies Placeholder="e.g. EUR USD" "When State"=created
     - :Section Name=typeNote Text="This only changes the Balance Sheet's own equity section \u2014 Sole Trader needs nothing extra (the real, shared Owner's Equity account already exists); the others get their own real, additional equity accounts." "When State"=new
@@ -1939,6 +1938,9 @@ Root
      a2 :Field Control=date Hint="The real date, not just a label \u2014 this is what lets Close Books/Rollover suggest the right quarter or month-end dates." Label="Financial Year Start Date" Name=financialYearStart
      a4 :Field Hint="For a Partnership or a Pty Ltd Company: its partners or members, separated by commas." Label=Partners Name=partners Placeholder="e.g. Alice Nguyen, Bob Lee"
      a5 :Field Hint="Only for a business that expects to take real cash in another currency \u2014 each gets its own real Cash at Bank account." Label="Additional currencies accepted as cash" Name=cashCurrencies Placeholder="e.g. EUR"
+     a6 :Field Choices=businessTypes Control=select Label="Business type" Name=businessType Sets=businessType
+     a7 :Field Control=select Label="Chart of Accounts prototype to reuse" Name=prototype Options="English=English_/_generic German=German French=French" Sets=prototype
+     a8 :Field Control=select Hint="How often this business closes its books \u2014 annually is the simplest and most common choice." Label="Reporting Period" Name=reportingFrequency Options="annual=Annual biannual=Biannual_(every_6_months) quarterly=Quarterly monthly=Monthly"
     - :Section Action=nominateBank Name=bank "Submit Label"="+ Add bank account" Title="Nominate each real bank account" "When State"=created
      a0 :Field Label="Bank name" Name=bankName Placeholder="e.g. Westpac Business Cheque" Reset=yes
      a1 :Field Label="BSB / routing detail" Name=routingDetail Reset=yes

@@ -161,6 +161,11 @@ export async function openScreenGenerically(terminal: TuiTest, label: string): P
   const panelLines = (text: string) => text.split('\n').filter((l) => l.startsWith('│'));
   const atMenu = (text: string) => panelLines(text).some((l) => l.includes('Menu — ') && !/Menu — .* — /.test(l));
   const text = await terminal.text();
+  // The screen is already open (its title is the label), as the ui path
+  // stays on a page already at the screen's route: what it holds (lines
+  // added, say) stays.
+  const title = panelLines(text)[0]?.replace(/^│\s*|\s*│$/g, '');
+  if (title === label) return;
   if (!atMenu(text) && panelLines(text).some((l) => l.includes(label)) && (await findItemByText(terminal, label, 20))) {
     await press(terminal, 'Enter');
     return;
@@ -172,4 +177,22 @@ export async function openScreenGenerically(terminal: TuiTest, label: string): P
     await sleep(300);
   }
   await navigateMenuGenerically(terminal, label);
+}
+
+/** Shows the session page (Choose a business, ledger, and language), as
+ * the ui path opens /session: Escape backs out of the screen the last step
+ * left open, up to six times, and from the Menu its "Switch business,
+ * ledger or language" entry opens it. */
+export async function openSessionScreen(terminal: TuiTest): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    const text = await terminal.text();
+    if (text.includes('Choose a business, ledger, and language')) return;
+    if (/│ Menu — /.test(text) && text.includes('Switch business, ledger or language') && (await findItemByText(terminal, 'Switch business, ledger or language', 30))) {
+      await press(terminal, 'Enter');
+      await sleep(500);
+      continue;
+    }
+    await press(terminal, 'Escape');
+    await sleep(400);
+  }
 }

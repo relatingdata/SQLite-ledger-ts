@@ -9,9 +9,14 @@
 ;;; reports), which the TUI build compiles from frontend/src/lib.
 ;;;
 ;;; A screen is generated for the TUI only when its template is one the
-;;; TUI has (transaction, report, drill) and it uses nothing the TUI form does
-;;; not do yet (listed Records, Commands); `screen` returns `skip` with
-;;; the reason otherwise. The templates are ASCII only.
+;;; TUI has (transaction, report, drill, forms) and it uses nothing the TUI
+;;; form does not do yet (listed Records, Commands); `screen` returns `skip`
+;;; with the reason otherwise. The templates are ASCII only.
+;;;
+;;; A forms screen's spec is its whole description: every attribute of the
+;;; screen and of each of its things, by its name in camel case (When State
+;;; is whenState), with its things under `things`, in their order; the TUI's
+;;; FormsForm reads what it draws from it.
 
 (defmodule app-sveltui
   (export (screen 2) (file 1)))
@@ -21,9 +26,10 @@
 (defun kind (s id) (app-view:kind s id))
 
 ;; The file a route's TUI screen is written to, under tui/src/generated:
-;; "/arap/cash-purchase" is "arap--cash-purchase.svelte".
-(defun file (route)
-  (list (binary:replace (string:trim route 'leading "/") #"/" #"--" '(global)) #".svelte"))
+;; "/arap/cash-purchase" is "arap--cash-purchase.svelte", "/" is "index.svelte".
+(defun file
+  ((#"/") #"index.svelte")
+  ((route) (list (binary:replace (string:trim route 'leading "/") #"/" #"--" '(global)) #".svelte")))
 
 ;; The screen's TUI component, or (tuple 'skip reason).
 (defun screen (s id)
@@ -36,6 +42,7 @@
              ('true (component s id #"TransactionForm" (transaction s id parts)))))
       (#"report" (report-screen s id parts kinds))
       (#"drill" (report-screen s id parts kinds))
+      (#"forms" (component s id #"FormsForm" (describe s id)))
       (other (tuple 'skip (list #"template " other))))))
 
 (defun report-screen (s id parts kinds)
@@ -49,10 +56,10 @@
     #"  // Generated from application/application.entities (screen " (app-entities:name s id) #",\n"
     #"  // template " (val s id #"Template") #"). Not source: change the entities.\n"
     #"  import " form #" from '../forms/" form #".svelte';\n\n"
-    #"  let { businessName, ledgerName, onBack }: { businessName: string; ledgerName: string; onBack: () => void } = $props();\n\n"
+    #"  let { businessName, ledgerName, onBack, onGo = () => {} }: { businessName: string; ledgerName: string; onBack: () => void; onGo?: (route: string) => void } = $props();\n\n"
     #"  const spec = " spec #";\n"
     #"</script>\n\n"
-    #"<" form #" {spec} {businessName} {ledgerName} {onBack} />\n"))
+    #"<" form #" {spec} {businessName} {ledgerName} {onBack}" (if (== form #"FormsForm") #" {onGo}" #"") #" />\n"))
 
 ;; --- the spec as a JS object literal ------------------------------------------
 
@@ -105,6 +112,25 @@
                         (list #"control: " (js (val s c #"Control" #"text"))))
                   (prop s c #"Default" #"default")
                   (prop s c #"Placeholder" #"placeholder")))))
+
+;; --- the forms template: the description itself ---------------------------------
+
+;; "Submit Label" is submitLabel.
+(defun camel (rel)
+  (case (binary:split rel #" " '(global trim_all))
+    ((cons first rest)
+     (iolist_to_binary
+       (cons (string:lowercase first)
+             (lists:map (lambda (w) (let (((binary (h binary (size 1)) (t binary)) w)) (list (string:uppercase h) t))) rest))))))
+
+(defun describe (s id)
+  (object (lists:append (list
+            (case (kind s id) ('undefined '()) (k (list (list #"kind: " (js k)))))
+            (lists:map (lambda (r) (list (js (camel (element 1 r))) #": " (js (element 2 r))))
+                       (lists:filter (lambda (r) (=/= (element 1 r) #"Kind")) (app-view:relations s id)))
+            (case (app-view:things s id)
+              ('() '())
+              (ts (list (list #"things: " (array (lists:map (lambda (x) (describe s x)) ts))))))))))
 
 ;; --- the transaction template -----------------------------------------------
 ;;
