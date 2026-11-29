@@ -8,10 +8,9 @@
 ;;; $lib/screen-runtime (choice sources, totals, actions, reactions,
 ;;; reports), which the TUI build compiles from frontend/src/lib.
 ;;;
-;;; A screen is generated for the TUI only when its template is one the
-;;; TUI has (transaction, report, drill, forms) and it uses nothing the TUI
-;;; form does not do yet (listed Records, Commands); `screen` returns `skip`
-;;; with the reason otherwise. The templates are ASCII only.
+;;; A screen is generated for the TUI when its template is one the TUI
+;;; has a form for; `screen` returns `skip` with the reason otherwise.
+;;; The templates are ASCII only.
 ;;;
 ;;; A forms screen's spec is its whole description: every attribute of the
 ;;; screen and of each of its things, by its name in camel case (When State
@@ -37,18 +36,20 @@
          (kinds (lists:map (lambda (p) (kind s p)) parts)))
     (case (val s id #"Template")
       (#"transaction"
-       (cond ((=/= (val s id #"Records") 'undefined) (tuple 'skip #"lists Records"))
-             ((lists:member #"Command" kinds) (tuple 'skip #"has Commands"))
-             ('true (component s id #"TransactionForm" (transaction s id parts)))))
+       (component s id #"TransactionForm" (transaction s id parts)))
       (#"report" (report-screen s id parts kinds))
       (#"drill" (report-screen s id parts kinds))
       (#"forms" (component s id #"FormsForm" (describe s id)))
+      (#"tiles" (component s id #"FormsForm" (describe s id)))
+      (#"not-implemented" (component s id #"FormsForm" (describe s id)))
+      (#"review" (component s id #"ReviewForm" (describe s id)))
+      (#"tree" (component s id #"FormsForm" (tree-spec s id)))
+      (#"pivot" (component s id #"PivotForm" (describe s id)))
+      (#"list" (component s id #"ListForm" (describe s id)))
       (other (tuple 'skip (list #"template " other))))))
 
 (defun report-screen (s id parts kinds)
-  (if (lists:member #"Command" kinds)
-    (tuple 'skip #"has Commands")
-    (component s id #"ReportForm" (report s id parts))))
+  (component s id #"ReportForm" (report s id parts)))
 
 (defun component (s id form spec)
   (list
@@ -132,6 +133,17 @@
               ('() '())
               (ts (list (list #"things: " (array (lists:map (lambda (x) (describe s x)) ts))))))))))
 
+;; A tree screen is, for the TUI, a forms screen of one Tree section: the
+;; screen's Tree.
+(defun tree-spec (s id)
+  (object (lists:append (list
+            (prop s id #"Title" #"title")
+            (prop s id #"Intro" #"intro")
+            (prop s id #"Intro Html" #"introHtml")
+            (list (list #"things: " (array (list (object (list (list #"kind: " (js #"Section"))
+                                                               (list #"name: " (js #"tree"))
+                                                               (list #"tree: " (js (val s id #"Tree")))))))))))))
+
 ;; --- the transaction template -----------------------------------------------
 ;;
 ;; The fields before the line columns, the columns of one line at a time,
@@ -152,6 +164,11 @@
                     (prop s id #"Submit Label" #"submitLabel")
                     (prop s id #"Total Label" #"totalLabel")
                     (prop s id #"Totals" #"totals")
+                    (prop s id #"Records" #"records")
+                    (prop s id #"Empty Text" #"emptyText")
+                    (prop s id #"Command Fail Text" #"commandFailText")
+                    (record-commands s parts)
+                    (record-entries s parts)
                     (list (list #"fields: " (array (lists:append (lists:map (lambda (f) (field s f #"before")) before)
                                                                  (lists:map (lambda (f) (field s f #"after")) after)))))
                     (list (list #"columns: " (array (lists:map (lambda (c) (column s c)) columns)))))))))
@@ -162,20 +179,34 @@
 ;; report the screen names, reloaded whenever a parameter changes.
 
 (defun report (s id parts)
-  (let ((fields (lists:filter (lambda (p) (== (kind s p) #"Field")) parts))
-        (entries (lists:filter (lambda (p) (== (kind s p) #"Entry")) parts)))
+  (let ((fields (lists:filter (lambda (p) (== (kind s p) #"Field")) parts)))
     (object (lists:append
               (list (prop s id #"Title" #"title")
                     (prop s id #"Intro" #"intro")
                     (prop s id #"Intro Name" #"introName")
                     (prop s id #"Report" #"report")
                     (prop s id #"Empty Text" #"emptyText")
+                    (prop s id #"Command Fail Text" #"commandFailText")
                     (list (list #"fields: " (array (lists:map (lambda (f) (field s f #"before")) fields))))
-                    (list (list #"entries: "
-                                (array (lists:map (lambda (e)
-                                                    (object (lists:append
-                                                              (list (list (list #"name: " (js (val s e #"Name")))
-                                                                          (list #"label: " (js (val s e #"Label" #"")))
-                                                                          (list #"control: " (js (val s e #"Control" #"text"))))
-                                                                    (prop s e #"Table" #"table")))))
-                                                  entries)))))))))
+                    (record-commands s parts)
+                    (record-entries s parts))))))
+
+;; A screen's Commands (run on a listed row whose status When names) and
+;; Entries (the row's columns), for a report or a transaction's Records.
+(defun record-commands (s parts)
+  (list (list #"commands: "
+              (array (lists:map (lambda (c)
+                                  (object (list (list #"command: " (js (val s c #"Command")))
+                                                (list #"label: " (js (val s c #"Label")))
+                                                (list #"when: " (js (val s c #"When" #""))))))
+                                (lists:filter (lambda (p) (== (kind s p) #"Command")) parts))))))
+
+(defun record-entries (s parts)
+  (list (list #"entries: "
+              (array (lists:map (lambda (e)
+                                  (object (lists:append
+                                            (list (list (list #"name: " (js (val s e #"Name")))
+                                                        (list #"label: " (js (val s e #"Label" #"")))
+                                                        (list #"control: " (js (val s e #"Control" #"text"))))
+                                                  (prop s e #"Table" #"table")))))
+                                (lists:filter (lambda (p) (== (kind s p) #"Entry")) parts))))))

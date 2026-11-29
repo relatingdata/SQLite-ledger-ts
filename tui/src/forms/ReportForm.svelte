@@ -11,6 +11,11 @@
   highlighted entry), Up to the previous; Escape goes back. A typed
   parameter left blank keeps its default. The report is drawn as text,
   every line of a tree shown, its columns stacked one above the other.
+  A report with Commands lists each row's commands after it (those the
+  row's status is offered for); Enter runs the one highlighted and the
+  report loads again. A drillable report's input cells (Inventory
+  Listing's levels) are listed after that: Enter edits the one
+  highlighted, Enter again saves it (blank keeps it), Escape stops.
 -->
 <script lang="ts" module>
   import type { FieldSpec } from './TransactionForm.svelte';
@@ -26,8 +31,12 @@
     introName?: string;
     report: string;
     emptyText?: string;
+    commandFailText?: string;
     fields: FieldSpec[];
     entries: EntrySpec[];
+    /** What can be done to a row: the command, its label, and the row
+     * statuses it is offered for (any, when empty). */
+    commands: { command: string; label: string; when: string }[];
   }
 </script>
 
@@ -38,7 +47,7 @@
   import { translations } from '$lib/state.svelte';
   import { ApiError, getLedgers, asBusinessName } from '$lib/api';
   import { todayIsoDate } from '$lib/format';
-  import { reports, sources, filters, reactions, type Choice, type Patch, type Report, type ReportGroup, type ReportSection } from '$lib/screen-runtime';
+  import { reports, sources, filters, reactions, commands, type Choice, type Patch, type Report, type ReportGroup, type ReportSection, type ReportRow } from '$lib/screen-runtime';
   import Panel from '../components/Panel.svelte';
   import TextInput from '../components/TextInput.svelte';
   import { brass, ink, inkSoft } from '../theme.ts';
@@ -107,8 +116,12 @@
   let report: Report | null = $state(null);
   let loading = $state(true);
   let error = $state('');
+  let message = $state('');
   let latest = 0;
+  // A command run reloads the report.
+  let reloads = $state(0);
   $effect(() => {
+    void reloads;
     const parameters = { ...values };
     const forLedger = ledger;
     const request = ++latest;
@@ -170,20 +183,115 @@
     (report?.intro ?? t(spec.intro ?? '')).replace('{NAME}', spec.introName === 'ledger' ? ledger : businessName)
   );
 
+  // A report with Commands: each row's commands (those its status is
+  // offered for), a list after the parameters; Enter runs one.
+  const commandRows = $derived(
+    (report?.columns ?? []).flatMap((c) => c.groups).flatMap((g) =>
+      g.rows.flatMap((row) =>
+        spec.commands
+          .filter((cmd) => !cmd.when || cmd.when.split(' ').includes(row.cells.status ?? ''))
+          .map((cmd) => ({ row, cmd, label: `${spec.entries.slice(0, 2).map((e) => row.cells[e.name] ?? '').join('  ')} \u2014 ${t(cmd.label)}` })),
+      ),
+    ),
+  );
+  async function runCommand(i: number) {
+    const chosenRow = commandRows[i];
+    if (!chosenRow) return;
+    error = '';
+    message = '';
+    try {
+      message = await commands[chosenRow.cmd.command]({ business: businessName, ledger, party: '' }, chosenRow.row.cells);
+      reloads++;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : t(spec.commandFailText ?? 'Could not update this record.');
+    }
+  }
+
   // --- stops ------------------------------------------------------------------
+  // The parameters, then (with Commands) the rows' commands.
+  // A drillable report's input cells (an `input` column of a section that
+  // saves): each row's, a list after the report; Enter edits one, typed
+  // keys change it, Enter saves it (blank keeps it), Escape stops.
+  const editCells = $derived.by(() => {
+    const out: { section: ReportSection; row: ReportRow; column: string; label: string }[] = [];
+    const walk = (sec: ReportSection) => {
+      const inputs = sec.save ? (sec.columns ?? []).filter((c) => c.input) : [];
+      for (const row of sec.rows) for (const c of inputs) out.push({ section: sec, row, column: c.name, label: `${sec.name} / ${row.cells[sec.columns![0].name] ?? ''} \u2014 ${c.label}` });
+      sec.children.forEach(walk);
+    };
+    (report?.sections ?? []).forEach(walk);
+    return out;
+  });
+  let editing: { i: number; text: string } | null = $state(null);
+  async function saveCell(i: number, text: string) {
+    const cell = editCells[i];
+    if (!cell || text === '') return;
+    error = '';
+    message = '';
+    try {
+      await cell.section.save!(cell.row, { ...cell.row.cells, [cell.column]: text });
+      reloads++;
+    } catch (e) {
+      error = e instanceof Error ? e.message : t('Could not save.');
+    }
+  }
+
+  // --- stops ------------------------------------------------------------------
+  // The parameters, then (with Commands) the rows' commands, then (with
+  // input cells) the cells.
+  const commandStop = $derived(spec.commands.length > 0 ? spec.fields.length : -1);
+  const editStop = $derived(editCells.length > 0 ? spec.fields.length + (spec.commands.length > 0 ? 1 : 0) : -1);
+  const stopCount = $derived(spec.fields.length + (spec.commands.length > 0 ? 1 : 0) + (editCells.length > 0 ? 1 : 0));
   let at = $state(0);
   let highlighted = $state(0);
-  const stop = $derived(spec.fields[Math.min(at, spec.fields.length - 1)]);
+  const onCommands = $derived(at === commandStop);
+  const onEdits = $derived(at === editStop);
+  const stop = $derived(at >= spec.fields.length ? undefined : spec.fields[Math.min(at, spec.fields.length - 1)]);
   function moveTo(next: number) {
-    at = Math.max(0, Math.min(next, spec.fields.length - 1));
+    at = Math.max(0, Math.min(next, stopCount - 1));
+    editing = null;
     const f = spec.fields[at];
-    if (!f) return; // a report with no parameters
+    if (!f) {
+      highlighted = 0;
+      return; // the commands, the cells, or a report with no parameters
+    }
     highlighted = Math.max(0, choicesOf(f).findIndex((c) => c.value === valueOf(f)));
   }
   moveTo(0);
 
   const unsubscribe = keyboard.on((event) => {
+    if (editing) {
+      const e = editing;
+      if (event.key === 'Escape') editing = null;
+      else if (event.key === 'Enter') {
+        editing = null;
+        queueMicrotask(() => void saveCell(e.i, e.text.trim()));
+      } else if (event.key === 'Backspace') e.text = e.text.slice(0, -1);
+      else if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) e.text += event.key;
+      else return false;
+      return true;
+    }
     if (event.key === 'Escape') { onBack(); return true; }
+    if (onCommands || onEdits) {
+      const count = onCommands ? commandRows.length : editCells.length;
+      if (event.key === 'ArrowUp') {
+        if (highlighted > 0) highlighted--;
+        else moveTo(at - 1);
+        return true;
+      }
+      if (event.key === 'ArrowDown') {
+        if (highlighted < count - 1) highlighted++;
+        else if (at < stopCount - 1) moveTo(at + 1);
+        return true;
+      }
+      if (event.key === 'Enter') {
+        const i = highlighted;
+        if (onCommands) queueMicrotask(() => void runCommand(i));
+        else editing = { i, text: '' };
+        return true;
+      }
+      return false;
+    }
     if (!stop) return false;
     const onList = !isTyped(stop.control);
     const list = onList ? choicesOf(stop) : [];
@@ -231,6 +339,11 @@
     </Box>
   {/each}
   <Text text={reportText} color={ink} />
+  <!-- Always drawn (empty when nothing to show): an element added inside
+       the mounted Panel would draw blank (docs/tui-design.md). -->
+  <Text text={commandRows.map((r, i) => `${onCommands && i === highlighted ? '❯ ' : '  '}${r.label}`).join('\n')} color={onCommands ? brass : ink} />
+  <Text text={editCells.map((c, i) => `${onEdits && i === highlighted ? '❯ ' : '  '}${c.label}: ${editing && editing.i === i ? `${editing.text}▌` : (c.row.cells[c.column] ?? '')}`).join('\n')} color={onEdits ? brass : ink} />
+  <Text text={message} color={brass} />
   <Text text={error || statusText || (loading && report ? t('Loading') + '…' : '')} color={error ? 'red' : brass} bold />
   <Text text="Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu" color={inkSoft} dim />
 </Panel>

@@ -21,7 +21,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 ## Summary
 
 - **Backend:** 1216 functions (1032 exported); 850 are called from production code; 46 only from tests or tooling; 320 from nowhere the compiler could find.
-- **Frontend library:** 680 functions (582 exported); 150 are called from production code; 8 only from tests or tooling; 522 from nowhere the compiler could find.
+- **Frontend library:** 680 functions (582 exported); 138 are called from production code; 8 only from tests or tooling; 534 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
 
@@ -64,7 +64,7 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 
 Candidates to review, not proof of dead code: a function may be reached in a way the limits above cannot see.
 
-- `frontend/src/lib/api.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `getEntityTree`, `getHierarchyLinksPointingAt`, `createEntity`, `setEntityRelationship`, `createProvider`, `createCustomer`, `createEmployeeContact`, `supersedeEntity`, `renameEntity`, `revokeEntity`, `getBankAccounts`, `getCashPosition`, `getCashFlowForecast`, `registerBankAccount`, `unregisterBankAccount`, `getTrialBalance`, `getSalesReport`, `getBalanceSheet`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getLedgerDateRange`, `getLanguages`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getConceptsWithAlternates`, `getVocabularyWords`, `deleteVocabularyWord`, `setVocabularyPreference`, `deleteVocabularyPreference`, `setTranslation`, `getHierarchy`, `hierarchiesOf`, `getProductShapes`, `createHierarchy`, `createHierarchyValue`, `defineProductShape`, `deleteHierarchy`, `deleteHierarchyValue`, `setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`, `getHierarchyTree`, `listHierarchyPrototypes`, `saveHierarchyPrototype`, `createHierarchyFromPrototype`, `getBusinesses`, `getBusinessTypes`, `saveBusinessTypeAnswers`, `getActiveLedger`, `getProfitCenters`, `createProfitCenter`, `setSessionProfitCenter`, `createBusiness`, `getCoaPrototypeAccounts`, `getReportingPeriods`, `nominateBankAccount`, `getBusinessConfigurationReport`, `buildBankCurrencyStructure`, `stageLine`, `postJournalEntry`, `listJournalEntries`, `getJournalEntry`, `getTrialBalanceComparison`, `getProfitAndLossComparison`, `getContact`, `setContact`, `getCreditStatus`, `getLocationTypes`, `createLocationType`, `createRecurringJournal`, `stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`, `apiLogin`, `getUsers`, `getRoles`, `createUserAccount`, `setUserRolesApi`, `setUserActiveApi`, `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`, `unsetUserRoleInBusiness`, `reverseJournalEntry`, `stagePurchaseOrder`, `postPurchaseOrder`, `stageOrderReceipt`, `postOrderReceipt`, `stageSalesOrder`, `postSalesOrder`, `listQuotations`, `getQuotation`, `createQuotation`, `createRfq`, `markQuotationSent`, `acceptQuotation`, `rejectQuotation`, `stageOrderDispatch`, `postOrderDispatch`, `getOrderStatus`, `getPeriodStatus`, `closePeriod`, `reopenPeriod`, `changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`, `getItem`, `setItem`, `listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`, `listInvoices`, `getInvoiceById`, `createInvoice`, `postInvoiceById`, `postOnAccountInvoice`, `getInvoiceOutstanding`, `allocatePaymentToInvoice`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `importEInvoice`, `getAgedInvoices`, `getAgedSummary`, `getCustomerStatement`, `getCounterpartyHistory`, `getReminderCandidates`, `sendReminder`, `resetReminder`, `writeOffItems`, `receiveLot`, `getExpiringStock`, `listLocations`, `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`, `getLocationByName`, `saveLocation`, `createLocation`, `deleteLocation`, `listDepartments`, `createDepartment`, `deleteDepartment`, `getOrgChartStructure`, `setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`, `convertStorageSpace`, `openStorageContainer`, `resolveOpenContainerAccounts`, `getLocationCurrencies`, `nominateLocationCurrency`, `getPosTerminals`, `createPosTerminal`, `getLocationOpenHours`, `setLocationOpenHours`, `getEmployeeSchedule`, `setEmployeeSchedule`, `getItemLocation`, `setItemLocationLevels`, `receiveItems`, `receiveIntoStorageStock`, `resolveReceiveAccounts`, `transferItems`, `getBelowReorderStock`, `getStockOutRiskReport`, `getRestockPickingList`, `confirmRestockPickedLine`, `dispatchRestockRun`, `createStockTake`, `getStockTake`, `recordStockTakeCount`, `completeStockTake`, `lookupItemByUpc`, `completePosSale`, `completeCashPurchase`, `payEmployeeWages`, `getOrganizationChart`, `closeBooks`, `previewCloseBooks`, `resolveRolloverLines`, `createLedger`, `registerCustomer`, `listPendingCustomers`, `verifyCustomer`, `getInventoryListingByLocation`, `getStorageSpaceReport`, `getStockMovementReport`
+- `frontend/src/lib/api.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `getEntityTree`, `getHierarchyLinksPointingAt`, `createEntity`, `setEntityRelationship`, `createProvider`, `createCustomer`, `createEmployeeContact`, `supersedeEntity`, `renameEntity`, `revokeEntity`, `getBankAccounts`, `getCashPosition`, `getCashFlowForecast`, `registerBankAccount`, `unregisterBankAccount`, `getTrialBalance`, `getSalesReport`, `getBalanceSheet`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getLedgerDateRange`, `getLanguages`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getConceptsWithAlternates`, `getVocabularyWords`, `deleteVocabularyWord`, `setVocabularyPreference`, `deleteVocabularyPreference`, `setTranslation`, `getHierarchy`, `hierarchiesOf`, `getProductShapes`, `createHierarchy`, `createHierarchyValue`, `defineProductShape`, `deleteHierarchy`, `deleteHierarchyValue`, `setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`, `getHierarchyTree`, `listHierarchyPrototypes`, `saveHierarchyPrototype`, `createHierarchyFromPrototype`, `getBusinesses`, `getBusinessTypes`, `saveBusinessTypeAnswers`, `getActiveLedger`, `getProfitCenters`, `createProfitCenter`, `setSessionProfitCenter`, `createBusiness`, `getCoaPrototypeAccounts`, `getReportingPeriods`, `nominateBankAccount`, `getBusinessConfigurationReport`, `buildBankCurrencyStructure`, `stageLine`, `postJournalEntry`, `listJournalEntries`, `getJournalEntry`, `getTrialBalanceComparison`, `getProfitAndLossComparison`, `getContact`, `setContact`, `getCreditStatus`, `getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `listContactPersonTypes`, `listAddressTypes`, `getLocationTypes`, `createLocationType`, `listPhoneTypes`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`, `createRecurringJournal`, `stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`, `apiLogin`, `getUsers`, `getRoles`, `createUserAccount`, `setUserRolesApi`, `setUserActiveApi`, `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`, `unsetUserRoleInBusiness`, `reverseJournalEntry`, `stagePurchaseOrder`, `postPurchaseOrder`, `stageOrderReceipt`, `postOrderReceipt`, `stageSalesOrder`, `postSalesOrder`, `listQuotations`, `getQuotation`, `createQuotation`, `createRfq`, `markQuotationSent`, `acceptQuotation`, `rejectQuotation`, `stageOrderDispatch`, `postOrderDispatch`, `getOrderStatus`, `getPeriodStatus`, `closePeriod`, `reopenPeriod`, `changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`, `getItem`, `setItem`, `listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`, `listInvoices`, `getInvoiceById`, `createInvoice`, `postInvoiceById`, `postOnAccountInvoice`, `getInvoiceOutstanding`, `allocatePaymentToInvoice`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `importEInvoice`, `getAgedInvoices`, `getAgedSummary`, `getCustomerStatement`, `getCounterpartyHistory`, `getReminderCandidates`, `sendReminder`, `resetReminder`, `writeOffItems`, `receiveLot`, `getExpiringStock`, `listLocations`, `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`, `getLocationByName`, `saveLocation`, `createLocation`, `deleteLocation`, `listDepartments`, `createDepartment`, `deleteDepartment`, `getOrgChartStructure`, `setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`, `convertStorageSpace`, `openStorageContainer`, `resolveOpenContainerAccounts`, `getLocationCurrencies`, `nominateLocationCurrency`, `getPosTerminals`, `createPosTerminal`, `getLocationOpenHours`, `setLocationOpenHours`, `getEmployeeSchedule`, `setEmployeeSchedule`, `getItemLocation`, `setItemLocationLevels`, `receiveItems`, `receiveIntoStorageStock`, `resolveReceiveAccounts`, `transferItems`, `getBelowReorderStock`, `getStockOutRiskReport`, `getRestockPickingList`, `confirmRestockPickedLine`, `dispatchRestockRun`, `createStockTake`, `getStockTake`, `recordStockTakeCount`, `completeStockTake`, `lookupItemByUpc`, `completePosSale`, `completeCashPurchase`, `payEmployeeWages`, `getOrganizationChart`, `closeBooks`, `previewCloseBooks`, `resolveRolloverLines`, `createLedger`, `registerCustomer`, `listPendingCustomers`, `verifyCustomer`, `getInventoryListingByLocation`, `getStorageSpaceReport`, `getStockMovementReport`
 - `frontend/src/lib/canned-journal.ts`: `openContainerLines`, `receiveIntoStorageLines`, `freshReference`
 - `frontend/src/lib/matrix-api.ts`: `getStockOnHandMatrix`, `getProfitAndLossByAxis`, `getCube`, `getAxisValues`, `getAxes`
 - `frontend/src/lib/money.ts`: `parseMinorUnits`, `parseQuantity`
@@ -10753,7 +10753,7 @@ Called from: nowhere the compiler could find.
 getTypedAddresses(name: string): Promise<TypedAddress[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`setTypedAddress`** *(exported)*
 
@@ -10761,7 +10761,7 @@ Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×
 setTypedAddress(name: string, address: Partial<TypedAddress> & { address_type: string; }): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×1
+Called from: nowhere the compiler could find.
 
 **`deleteTypedAddress`** *(exported)*
 
@@ -10769,7 +10769,7 @@ Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×
 deleteTypedAddress(name: string, addressType: string): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`getTypedPhones`** *(exported)*
 
@@ -10777,7 +10777,7 @@ Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×
 getTypedPhones(name: string): Promise<TypedPhone[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`setTypedPhone`** *(exported)*
 
@@ -10785,7 +10785,7 @@ Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
 setTypedPhone(name: string, phoneType: string, phone: string, businessName?: string | null): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×1
+Called from: nowhere the compiler could find.
 
 **`deleteTypedPhone`** *(exported)*
 
@@ -10793,7 +10793,7 @@ Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×1
 deleteTypedPhone(name: string, phoneType: string): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`listContactPersonTypes`** *(exported)*
 
@@ -10801,7 +10801,7 @@ Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
 listContactPersonTypes(): Promise<string[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`listAddressTypes`** *(exported)*
 
@@ -10809,7 +10809,7 @@ Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×
 listAddressTypes(): Promise<string[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): AddressList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`getLocationTypes`** *(exported)*
 
@@ -10833,7 +10833,7 @@ Called from: nowhere the compiler could find.
 listPhoneTypes(): Promise<string[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`getTypedContactPersons`** *(exported)*
 
@@ -10841,7 +10841,7 @@ Called from: Svelte pages (by name in the file's imports): PhoneList.svelte ×0
 getTypedContactPersons(name: string): Promise<ContactPerson[]>
 ```
 
-Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`setTypedContactPerson`** *(exported)*
 
@@ -10849,7 +10849,7 @@ Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×
 setTypedContactPerson(name: string, contactType: string, value: { name: string; phone?: string | null; email?: string | null; }): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×1
+Called from: nowhere the compiler could find.
 
 **`deleteTypedContactPerson`** *(exported)*
 
@@ -10857,7 +10857,7 @@ Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×
 deleteTypedContactPerson(name: string, contactType: string): Promise<any>
 ```
 
-Called from: Svelte pages (by name in the file's imports): ContactList.svelte ×0
+Called from: nowhere the compiler could find.
 
 **`createRecurringJournal`** *(exported)*
 
@@ -13739,7 +13739,7 @@ Called from: nowhere the compiler could find.
 confirmed(question: string): boolean
 ```
 
-Called from: production: screen-runtime.ts (formActions.deleteHierarchyNode ×1, formActions.deleteItemValue ×1, formActions.deleteOrgBox ×1)
+Called from: production: screen-runtime.ts (formActions.createEntityNamed ×1, formActions.deleteHierarchyNode ×1, formActions.deleteItemValue ×1, formActions.deleteLocation ×1, formActions.deleteOrgBox ×1, formActions.deleteOrgPicked ×1, and 3 more)
 
 **`formActions.deleteOrgBox`** *(exported)*
 

@@ -616,8 +616,11 @@ differ, and that difference lives in one place per front end:
 - **The web** draws a template's page in HTML (`app-svelte` writes the
   whole page).
 - **The TUI** draws a template's screen with its form for that template
-  (`tui/src/forms/TransactionForm.svelte`, `ReportForm.svelte`, and
-  `FormsForm.svelte` for the `forms` template); `app-sveltui`
+  (`tui/src/forms/`: `TransactionForm.svelte` for `transaction`,
+  `ReportForm.svelte` for `report` and `drill`, `FormsForm.svelte` for
+  `forms`, `tiles`, `not-implemented` and `tree`, `ReviewForm.svelte`
+  for `review`, `PivotForm.svelte` for `pivot`, `ListForm.svelte` for
+  `list`); `app-sveltui`
   writes the screen's spec, which the form draws: a typed field is a
   text input, a choice is a list, the submit button is the first of the
   actions listed below the form, the web's Insert key is I. For a
@@ -644,8 +647,23 @@ differ, and that difference lives in one place per front end:
   the Menu, `/menu`: the TUI has no sidebar), or says the TUI has no
   screen for it yet; a route's query sets the parameters with that `Query`, and
   `Title Param` picks the title as on the web. A section's `Uses`
-  components (the address, phone and contact lists) are the web's
-  only: the TUI does not show them.
+  components (the address, phone and contact lists) are one stop
+  (`tui/src/components/TypedLists.svelte`, from the same descriptions as
+  the web's, `frontend/src/lib/typed-lists.ts`): ↑/↓ move through the
+  entries, I adds one to the list highlighted (Enter on its type steps
+  through the types not used yet, then a new one; then its fields; Save
+  saves it), Delete removes the entry highlighted. A report's or a
+  transaction's `Commands` are a list after it, one line per record and
+  command its status is offered for (`When`); Enter runs it, and the
+  records are loaded again. A transaction's `Records` are listed below
+  its form, loaded again after it is saved. A `review` screen's stops
+  are its fields and each section's button, then on a proposal Reject
+  and Accept; a `pivot` screen's its date fields and its Rows and
+  Columns axes, the pivot drawn as text; a `list` screen's its records
+  lists (I adds, Delete removes, asking first where the web does:
+  Delete again), its fields, its buttons, its grids (a row's checks and
+  actions) and its Lines; a `tree` screen is a Tree section; a
+  `not-implemented` screen says so.
 - **The behaviour** is shared, not translated: choice sources, filters,
   reactions, totals, actions and reports are the web's
   `frontend/src/lib/screen-runtime.ts`, which the TUI build
@@ -665,9 +683,7 @@ differ, and that difference lives in one place per front end:
 build output ignored by git. The TUI starts on the login page with no
 saved session, on the session page with no business chosen, else on the
 Menu (`/menu`, a Menu section and a tile to the session page). The generator prints the screens it did
-not make for the TUI and why: a template the TUI has no form for yet
-(tiles, pivot, list, tree, review, not-implemented) or a part its form does not do
-yet (Commands).
+not make for the TUI and why: a template the TUI has no form for.
 
 ### Hand-written screens: debt
 
@@ -689,14 +705,10 @@ Hand-written TUI screens (`tui/src/screens`, by file): none.
 <!-- hand-written-tui -->
 <!-- /hand-written-tui -->
 
-The TUI screens generated today: AP Purchase, AR Sale, Cash Purchase,
-Cash Sale, Purchase Order, Sales Order, Stock Receipt and Transfer Items
-(transaction); Aged, Balance Sheet, Below Reorder, Business
-Configuration, Cash Flow Forecast, Sales, Statement, Storage Space, Trial
-Balance, Stock-Out Risk, Journal Entries and Compare Ledgers (report);
-and Profit and Loss, Stock Movement Report and Inventory Listing (drill,
-drawn by the TUI's report form, every section open). Inventory Listing's
-levels are edited on the web only.
+Every screen is generated for the TUI. A drillable report (Profit and
+Loss, Stock Movement Report, Inventory Listing) is drawn by the TUI's
+report form, every section open; Inventory Listing's levels are a list
+after the report: Enter edits the one highlighted, Enter again saves it.
 
 ## The ASCII form (`backend/src/entities/entities-text.ts`)
 

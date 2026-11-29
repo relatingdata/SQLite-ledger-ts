@@ -55,7 +55,7 @@ async function build() {
   // description, two front ends"): its API client, state, formatting and
   // the generated screens' runtime, compiled into dist/weblib and
   // imported as $lib/... exactly as the web imports them.
-  const WEB_LIB = ['api.ts', 'state.svelte.ts', 'screen-runtime.ts', 'format.ts', 'money.ts', 'matrix-api.ts', 'journalGrid.ts', 'treeAdapter.ts', 'canned-journal.ts']
+  const WEB_LIB = ['api.ts', 'state.svelte.ts', 'screen-runtime.ts', 'format.ts', 'money.ts', 'matrix-api.ts', 'journalGrid.ts', 'treeAdapter.ts', 'canned-journal.ts', 'typed-lists.ts']
   for (const name of WEB_LIB) {
     files.push(join('weblib', name))
     sourceOf.set(join('weblib', name), join('../frontend/src/lib', name))

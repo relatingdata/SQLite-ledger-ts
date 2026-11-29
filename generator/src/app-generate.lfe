@@ -31,8 +31,9 @@
                                               (element 2 r) acc))
                                 (tuple 0 0) made))
           (counts (write-file (filename:join dir "screens.ts") (tui-index s made) counts0)))
-     (io:format "Generated ~p TUI screens: ~p written, ~p unchanged; not for the TUI yet:~n"
-                (list (length made) (element 1 counts) (element 2 counts)))
+     (io:format "Generated ~p TUI screens: ~p written, ~p unchanged~s~n"
+                (list (length made) (element 1 counts) (element 2 counts)
+                      (if (== (length made) (length results)) "." "; not for the TUI:")))
      (lists:foreach (lambda (r)
                       (case (element 2 r)
                         ((tuple 'skip why) (io:format "  ~s (~s)~n" (list (app-entities:name s (element 1 r)) why)))

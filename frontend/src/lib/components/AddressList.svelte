@@ -1,40 +1,30 @@
 <script lang="ts">
-  import { getTypedAddresses, setTypedAddress, deleteTypedAddress, listAddressTypes, type TypedAddress } from '$lib/api';
+  import { typedLists } from '$lib/typed-lists';
   import { translations } from '$lib/state.svelte';
   import TypedList from '$lib/components/TypedList.svelte';
 
   let { entityName }: { entityName: string } = $props();
+  const kind = typedLists.AddressList;
 
   // Combined address box, split across address_line1/2 — see docs/pm-frontend-reference.md.
-  function combinedLines(a: TypedAddress): string {
+  function combinedLines(a: { address_line1?: string | null; address_line2?: string | null }): string {
     return [a.address_line1, a.address_line2].filter(Boolean).join('\n');
   }
 </script>
 
+<!-- What the list loads and saves: $lib/typed-lists (the TUI draws the same list from it). -->
 <TypedList
   {entityName}
-  kindLabel="Addresses"
-  typeField="address_type"
-  emptyText="No addresses yet — click here and press Insert to add one."
-  newTypePlaceholder="e.g. Head Office, Warehouse, Site Office"
-  listTypes={listAddressTypes}
-  getItems={getTypedAddresses}
-  save={(name, type, values) => {
-    const lines = String(values.lines ?? '').split('\n');
-    return setTypedAddress(name, {
-      address_type: type,
-      business_name: (values.businessName as string) || null,
-      address_line1: lines[0] || null,
-      address_line2: lines.slice(1).join('\n') || null,
-      city: (values.city as string) || null,
-      region: (values.region as string) || null,
-      postal_code: (values.postal as string) || null,
-      country: (values.country as string) || null,
-    });
-  }}
-  remove={deleteTypedAddress}
-  canSave={(values) => !!String(values.lines ?? '').trim()}
-  initialValues={() => ({ businessName: '', lines: '', city: '', region: '', postal: '', country: '' })}
+  kindLabel={kind.kindLabel}
+  typeField={kind.typeField}
+  emptyText={kind.emptyText}
+  newTypePlaceholder={kind.newTypePlaceholder}
+  listTypes={kind.listTypes}
+  getItems={kind.getItems}
+  save={kind.save}
+  remove={kind.remove}
+  canSave={kind.canSave}
+  initialValues={kind.initialValues}
 >
   {#snippet form({ values, setFirstField })}
     <label class="field-label" for="addr-business-{entityName}">Business / company name</label>

@@ -1,28 +1,25 @@
 <script lang="ts">
-  import { listContactPersonTypes, getTypedContactPersons, setTypedContactPerson, deleteTypedContactPerson, type ContactPerson } from '$lib/api';
+  import { typedLists } from '$lib/typed-lists';
   import { translations } from '$lib/state.svelte';
   import TypedList from '$lib/components/TypedList.svelte';
 
   let { entityName }: { entityName: string } = $props();
+  const kind = typedLists.ContactList;
 </script>
 
+<!-- What the list loads and saves: $lib/typed-lists (the TUI draws the same list from it). -->
 <TypedList
   {entityName}
-  kindLabel="Contacts"
-  typeField="contact_type"
-  emptyText="No contacts yet — click here and press Insert to add one."
-  newTypePlaceholder="e.g. Store Man, Dispatch, Help Desk"
-  listTypes={listContactPersonTypes}
-  getItems={getTypedContactPersons}
-  save={(name, type, values) =>
-    setTypedContactPerson(name, type, {
-      name: String(values.name ?? '').trim(),
-      phone: (values.phone as string) || null,
-      email: (values.email as string) || null,
-    })}
-  remove={deleteTypedContactPerson}
-  canSave={(values) => !!String(values.name ?? '').trim()}
-  initialValues={() => ({ name: '', phone: '', email: '' })}
+  kindLabel={kind.kindLabel}
+  typeField={kind.typeField}
+  emptyText={kind.emptyText}
+  newTypePlaceholder={kind.newTypePlaceholder}
+  listTypes={kind.listTypes}
+  getItems={kind.getItems}
+  save={kind.save}
+  remove={kind.remove}
+  canSave={kind.canSave}
+  initialValues={kind.initialValues}
 >
   {#snippet form({ values, setFirstField })}
     <label class="field-label" for="cp-name-{entityName}">{translations.current['Name'] ?? 'Name'}</label>

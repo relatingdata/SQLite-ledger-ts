@@ -3,12 +3,14 @@
 The TUI (`tui/`) is a second client of the same backend as the web app,
 in the terminal. Its screens are generated from the same descriptions
 as the web's (docs/pm-application-config.md, "One description, two
-front ends"): each route's screen is one of three forms
-(`TransactionForm.svelte`, `ReportForm.svelte`, `FormsForm.svelte`)
-given the screen's description, and every action, choice, total and
+front ends"): each route's screen is one of the forms in `tui/src/forms`
+(`TransactionForm.svelte`, `ReportForm.svelte`, `FormsForm.svelte`,
+`ReviewForm.svelte`, `PivotForm.svelte`, `ListForm.svelte`), one per
+template, given the screen's description, and every action, choice, total and
 report is the web's own `frontend/src/lib/screen-runtime.ts`. No screen
 is hand-written: the TUI's own code is its shell (`App.svelte`), its
-saved session, and the three forms.
+saved session, the forms, and the components they share
+(`tui/src/components`: the panel, the text input, the typed lists).
 
 ## Running it
 
@@ -40,14 +42,16 @@ A screen's action that goes to a route opens that route's screen (the
 home page, `/`, is the Menu), and Escape goes back to the Menu.
 
 A screen is a column of stops: a parameter, a field, a section's
-button, a list, a Lines section's rows, a screen's tabs.
+button, a list, a Lines section's rows, a screen's tabs, a records
+list, a grid's row, the typed lists of a section's `Uses`, the commands
+of listed records.
 
 | Key | Meaning |
 |---|---|
 | ↓ / Enter | The next stop; on a list or a button, Enter chooses or runs it |
 | ↑ | The previous stop |
-| I | Add: a new line, a tree's member or group, a Pick's Insert form |
-| Delete | Remove: the line, member, group or box picked |
+| I | Add: a new line, a tree's member or group, a Pick's Insert form, a record, a typed list's entry |
+| Delete | Remove: the line, member, group, box, record or entry picked |
 | Escape | Back: out of a line being added, a menu section, or to the Menu |
 | Ctrl+C | Quit |
 
@@ -230,12 +234,9 @@ tsx scripts/inspect-entities.ts show <exact-name>
 (the Department/Manager tags, for one): where an entity really ended
 up, and what points at it.
 
-## What the TUI does not do
+## What the TUI does differently
 
-- A section's `Uses` components (the address, phone and contact lists)
-  are the web's only.
-- A screen in a template the TUI has no form for (tiles, pivot, list,
-  tree, review, not-implemented) has no TUI screen; the generator lists
-  them.
-- Delete in the TUI does not ask before deleting where the web asks
-  with a dialog (an org chart box, a hierarchy or its value).
+- Delete does not ask before deleting where the web asks with a dialog
+  (an org chart box, a hierarchy or its value), except in a list
+  screen's records list whose description asks (`Confirm`): Delete again
+  deletes, Escape cancels.

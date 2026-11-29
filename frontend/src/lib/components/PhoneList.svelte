@@ -1,23 +1,25 @@
 <script lang="ts">
-  import { getTypedPhones, setTypedPhone, deleteTypedPhone, listPhoneTypes, type TypedPhone } from '$lib/api';
+  import { typedLists } from '$lib/typed-lists';
   import { translations } from '$lib/state.svelte';
   import TypedList from '$lib/components/TypedList.svelte';
 
   let { entityName }: { entityName: string } = $props();
+  const kind = typedLists.PhoneList;
 </script>
 
+<!-- What the list loads and saves: $lib/typed-lists (the TUI draws the same list from it). -->
 <TypedList
   {entityName}
-  kindLabel="Phone numbers"
-  typeField="phone_type"
-  emptyText="No phone numbers yet — click here and press Insert to add one."
-  newTypePlaceholder="e.g. Direct Line, After Hours"
-  listTypes={listPhoneTypes}
-  getItems={getTypedPhones}
-  save={(name, type, values) => setTypedPhone(name, type, String(values.number ?? ''), (values.businessName as string) || null)}
-  remove={deleteTypedPhone}
-  canSave={(values) => !!String(values.number ?? '').trim()}
-  initialValues={() => ({ number: '', businessName: '' })}
+  kindLabel={kind.kindLabel}
+  typeField={kind.typeField}
+  emptyText={kind.emptyText}
+  newTypePlaceholder={kind.newTypePlaceholder}
+  listTypes={kind.listTypes}
+  getItems={kind.getItems}
+  save={kind.save}
+  remove={kind.remove}
+  canSave={kind.canSave}
+  initialValues={kind.initialValues}
 >
   {#snippet form({ values, setFirstField })}
     <input

@@ -48,6 +48,12 @@
     submitLabel?: string;
     totalLabel?: string;
     totals?: string;
+    /** Listed records (the runtime's `records`), below the form. */
+    records?: string;
+    emptyText?: string;
+    commandFailText?: string;
+    commands: { command: string; label: string; when: string }[];
+    entries: { name: string; label: string; control: string }[];
     fields: FieldSpec[];
     columns: ColumnSpec[];
   }
@@ -61,7 +67,7 @@
   import { ApiError } from '$lib/api';
   import { formatAmount, todayIsoDate } from '$lib/format';
   import { parseMinorUnits } from '$lib/money';
-  import { sources, filters, reactions, totals, actions, Invalid, type Choice, type Patch, type Line } from '$lib/screen-runtime';
+  import { sources, filters, reactions, totals, actions, records, commands, Invalid, type Choice, type Patch, type Line } from '$lib/screen-runtime';
   import Panel from '../components/Panel.svelte';
   import TextInput from '../components/TextInput.svelte';
   import { brass, ink, inkSoft } from '../theme.ts';
@@ -148,8 +154,55 @@
   const allLines = $derived([...lines, ...current]);
   const sums = $derived(spec.totals ? totals[spec.totals](allLines, values) : null);
 
+  // --- listed records ------------------------------------------------------------
+  // Each record, and for each a command its status is offered for (When).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let rows: Record<string, any>[] = $state([]);
+  async function refresh() {
+    if (!spec.records) return;
+    try {
+      rows = await records[spec.records](context());
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Failed to load.';
+    }
+  }
+  void refresh();
+  const rowText = (row: Record<string, unknown>) =>
+    spec.entries.map((e) => (e.control === 'status' ? t(String(row[e.name] ?? '')) : String(row[e.name] ?? ''))).join('  ');
+  const commandItems = $derived(
+    rows.flatMap((row) =>
+      spec.commands
+        .filter((c) => !c.when || c.when.split(' ').includes(String(row.status ?? '')))
+        .map((c) => ({ row, command: c.command, label: `${rowText(row)} \u2014 ${t(c.label)}` })),
+    ),
+  );
+  async function run(i: number) {
+    const item = commandItems[i];
+    if (!item) return;
+    error = '';
+    message = '';
+    try {
+      message = await commands[item.command](context(), item.row);
+      await refresh();
+      highlighted = Math.min(highlighted, Math.max(0, commandItems.length - 1));
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : t(spec.commandFailText ?? 'Could not update this record.');
+    }
+  }
+  // The records without a command, as text; with Commands, the list Enter runs.
+  const recordsText = $derived(
+    !spec.records
+      ? ''
+      : rows.length === 0
+        ? t(spec.emptyText ?? 'Nothing yet.')
+        : spec.commands.length > 0
+          ? commandItems.map((c, i) => `${stop.kind === 'records' && i === highlighted ? '❯ ' : '  '}${c.label}`).join('\n') ||
+            rows.map((r) => `  ${rowText(r)}`).join('\n')
+          : rows.map((r) => `  ${rowText(r)}`).join('\n'),
+  );
+
   // --- stops ------------------------------------------------------------------
-  type Stop = { kind: 'field'; field: FieldSpec } | { kind: 'column'; column: ColumnSpec } | { kind: 'actions' };
+  type Stop = { kind: 'field'; field: FieldSpec } | { kind: 'column'; column: ColumnSpec } | { kind: 'actions' } | { kind: 'records' };
   const actionItems = [
     { value: 'submit', label: t(spec.submitLabel ?? 'Save') },
     ...(spec.columns.length > 0 ? [{ value: 'add', label: t('Add another line') }] : []),
@@ -159,11 +212,12 @@
     ...spec.columns.map((column) => ({ kind: 'column' as const, column })),
     ...spec.fields.filter((f) => f.placement === 'after' && !(f.unless && values[f.unless])).map((field) => ({ kind: 'field' as const, field })),
     { kind: 'actions' as const },
+    ...(spec.records && spec.commands.length > 0 ? [{ kind: 'records' as const }] : []),
   ]);
   let at = $state(0);
   let highlighted = $state(0);
   const stop = $derived(stops[Math.min(at, stops.length - 1)]);
-  const listOf = (s: Stop): Choice[] => (s.kind === 'actions' ? actionItems : s.kind === 'field' && !isTyped(s.field.control) ? choicesOf(s.field) : []);
+  const listOf = (s: Stop): Choice[] => (s.kind === 'actions' ? actionItems : s.kind === 'records' ? commandItems.map((c) => ({ value: c.label, label: c.label })) : s.kind === 'field' && !isTyped(s.field.control) ? choicesOf(s.field) : []);
   const isFieldStop = (f: FieldSpec) => stop.kind === 'field' && stop.field === f;
   const isColumnStop = (c: ColumnSpec) => stop.kind === 'column' && stop.column === c;
 
@@ -195,6 +249,7 @@
       lines = [];
       line = blankLine();
       moveTo(0);
+      await refresh();
     } catch (e) {
       error = e instanceof ApiError || e instanceof Invalid ? e.message : t(spec.failText ?? 'Could not save.');
     } finally {
@@ -205,7 +260,7 @@
   const unsubscribe = keyboard.on((event) => {
     if (event.key === 'Escape') { onBack(); return true; }
     const list = listOf(stop);
-    const onList = stop.kind === 'actions' || (stop.kind === 'field' && !isTyped(stop.field.control));
+    const onList = stop.kind === 'actions' || stop.kind === 'records' || (stop.kind === 'field' && !isTyped(stop.field.control));
     if (event.key === 'ArrowUp') {
       if (onList && highlighted > 0) highlighted--;
       else moveTo(at - 1);
@@ -213,12 +268,16 @@
     }
     if (event.key === 'ArrowDown') {
       if (onList && highlighted < list.length - 1) highlighted++;
-      else if (!onList) moveTo(at + 1);
+      else if (!onList || stop.kind === 'actions') moveTo(at + 1);
       return true;
     }
     if (onList && event.key === 'Enter') {
       const choice = list[highlighted];
       if (stop.kind === 'actions') void act(choice?.value ?? 'submit');
+      else if (stop.kind === 'records') {
+        const i = highlighted;
+        queueMicrotask(() => void run(i));
+      }
       else if (stop.kind === 'field') {
         chosen[stop.field.name] = choice?.value ?? '';
         moveTo(at + 1);
@@ -283,6 +342,7 @@
   {/each}
   <Text text={totalText} color={ink} bold />
   <Text text={actionsText} color={brass} />
+  {#if spec.records}<Text text={recordsText} color={stop.kind === 'records' ? brass : ink} />{/if}
   <Text text={error || message || (busy ? t('Saving') + '…' : '')} color={error ? 'red' : brass} />
   <Text text="Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu" color={inkSoft} dim />
 </Panel>

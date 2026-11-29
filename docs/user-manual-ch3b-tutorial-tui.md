@@ -2,7 +2,7 @@
 
 The previous chapter walked through building Tutorial Wine Retail Business through the web app, screenshot by screenshot. This application also has a second client of the same backend: a terminal (text) user interface, in `tui/`. Its screens are made from the same descriptions as the web app's, so each asks for the same things in the same order, with the same words, against the same data. This chapter is its companion --- not a second walk through the whole story, but a look at the same business through the terminal.
 
-**What the terminal does not have.** Close Books and Rollover To New Period, the pivot reports (Sales and Margin, New Stock on Hand), the lists of Setup (Users, Bank Accounts, Hierarchies & Products, Translations), the Entity Tree and Structured Editor, and Reminders have no terminal screen yet: those still need the web app. Contact addresses, phones and contact people are edited in the web app only. Everything else on the Menu opens its screen.
+**Every screen on the Menu opens in the terminal**: the transaction forms, the reports and pivots, Year End Close, Setup's lists, the Entity Tree and the Structured Editor, and a contact's addresses, phones and contact people. Where the web app draws a picture --- the org chart's boxes and lines, a pivot's table --- the terminal lists the same things as text.
 
 Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Wine Retail Business** the web chapter builds (created fresh by the same `shared-fixtures/tutorial-steps.csv` fixture, run through the backend directly rather than screen by screen, so the figures are those the web chapter shows by the end of its story). A terminal's own "screenshot" is its text, captured with `@microsoft/tui-test` by `backend/scripts/capture-tui-transcripts.ts`, run by `make tutorial-section-user-manual-tui`.
 
@@ -132,6 +132,9 @@ sql-ledger-ts — text user interface
 │ Total Equity                  20 024.00                                                          │
 │                                                                                                  │
 │ Total Liabilities + Equity  20 024.00                                                            │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
 │ ✓ Assets = Liabilities + Equity                                                                  │
 │ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -466,7 +469,7 @@ sql-ledger-ts — text user interface
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-**Customers** --- the business's account-based customers; **Show everything** lists employees, providers and manufacturers too. Choosing one shows their email, payment terms, credit limit, invoice language and history; their addresses, phones and contact people are edited in the web app:
+**Customers** --- the business's account-based customers; **Show everything** lists employees, providers and manufacturers too. Choosing one shows their email, payment terms, credit limit, invoice language and history, and below them their addresses, phones and contact people: ↓ past **Save** reaches those lists, **I** adds an entry (Enter on its type steps through the types not used yet, then its fields; **Save** saves it), **Delete** removes the one highlighted:
 
 ```
 sql-ledger-ts — text user interface
@@ -538,6 +541,120 @@ sql-ledger-ts — text user interface
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-## What's still web-only
+## Quotations
 
-Close Books and Rollover To New Period, which move this business from one financial year to the next, the pivot reports, Setup's lists, and a contact's addresses and phones have no terminal screen yet. Those steps remain what Chapter 3 shows them as: exercised end to end by the automated Tutorial test, through the web app.
+A quotation is a Sales Order staged but not yet posted. Below the form, each quotation is listed with what can be done to it now --- **Mark sent**, **Accept → Order**, **Reject**, by its status; Enter on one does it:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Quotations                                                                                       │
+│ A quote to a customer — a real Sales Order, staged but not yet posted. Accepting it posts the    │
+│ exact same order a Sales Order screen would create.                                              │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Date                                                                                             │
+│ Reference                                               e.g. QUOTE-1001                          │
+│ Expires                                                                                          │
+│ Customer                  Select customer…                                                       │
+│ Item                      Select item…                                                           │
+│ Quantity                                                                                         │
+│ Price per unit                                                                                   │
+│ Dispatch location         Not yet known                                                          │
+│ Description                                             optional                                 │
+│                                                                                                  │
+│                                                                                                  │
+│   Save draft                                                                                     │
+│ No quotations yet.                                                                               │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+## Sales and Margin
+
+The pivot of sales by any two of the business's axes. **Rows** and **Columns** are lists (Enter chooses); the pivot is drawn as text, each row's value with each column's under it and the row's total, the grand total first:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Sales and Margin                                                                                 │
+│ Sales against their cost of goods sold, broken down by any two of Item, Category, Location and   │
+│ the business's own hierarchies. Drag a field into Rows or Columns (⇄ swaps them); in each row    │
+│ the margin is shaded from the weakest (red) to the strongest (green) — click a heading, such as  │
+│ Sales, to shade by it instead — an item's under-performing and excellent locations, or a         │
+│ location's best and worst items.                                                                 │
+│ From                                        blank: all time                                      │
+│ To                                          blank: all time                                      │
+│ Rows                ❯ Item                                                                       │
+│                       Category                                                                   │
+│                       Size                                                                       │
+│                       Packaging                                                                  │
+│                       Division                                                                   │
+│ Columns             Location                                                                     │
+│ Total   Sales 80.00   COGS 56.00   Margin 24.00                                                  │
+│                                                                                                  │
+│ Amber Ale 330ml                                                                                  │
+│                            Sales 80.00   COGS 56.00   Margin 24.00   Margin % 30.0%              │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+## Year End Close
+
+Closing the books and rolling over to the next financial year, on one screen. **Preview the close** shows the journal the close would post; **Reject** drops it, **Accept and close** posts it. The rollover's **Resolve opening balances** and **Accept and roll over** work the same way. Shown here only as it opens: this chapter posts nothing:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Year End Close                                                                                   │
+│ A real, one-time close: zeros every real income and expense account, posting the real, net       │
+│ difference into a real equity account as one, single, balanced entry.                            │
+│ Real balance-sheet accounts — Cash, Inventory, Accounts Receivable/Payable, and every other real │
+│ asset/liability — are never touched by this process at all. Their real, ending balance simply    │
+│ carries forward as-is, automatically becoming the new period's own opening balance, since a real │
+│ balance-sheet account is a genuine, persistent running total, not something that resets each     │
+│ period the way income and expense do.                                                            │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ Reporting Period            ❯ Pick a period…                                                     │
+│ As of date                                          blank keeps 2026-11-29                       │
+│ Retained earnings account   Owner's Equity                                                       │
+│ Close the books                                                                                  │
+│ Nothing posts yet — the next step shows the real, proposed general journal entry for you to      │
+│ review, before anything is actually closed.                                                      │
+│   Preview the close                                                                              │
+│ Roll over to a new period                                                                        │
+│ Carries every real, non-zero Balance Sheet account — Cash, Inventory, Accounts                   │
+│ Receivable/Payable, and every other real asset/liability/equity — forward into a new ledger as   │
+│ that ledger's own opening balance, as of the date above. Run this after closing the books above, │
+│ since a real rollover should only ever carry forward real Balance Sheet accounts once            │
+│ Income/Expense have already been closed into Retained Earnings.                                  │
+│ New ledger                  + New ledger…                                                        │
+│ New ledger name                                     New ledger name                              │
+│   Resolve opening balances                                                                       │
+│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+## Users
+
+Setup's lists open as the web app's do: the records, then the chosen one's fields. Here the users, and under them the roles each holds in a business: Enter on a user's row there shows its roles as checks, and **Reset password**:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Users                                                                                            │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
+│ ❯ admin  Active                                                                                  │
+│   multirole1  Active                                                                             │
+│ Insert adds a new user. Delete deactivates the selected, active user.                            │
+│ Roles per business                                                                               │
+│ Which roles a user holds in one specific business — a separate fact from the global role above,  │
+│ additive and independent of it.                                                                  │
+│ Business                    Tutorial Wine Retail Business                                        │
+│   admin                                                                                          │
+│   multirole1                                                                                     │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+

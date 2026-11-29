@@ -853,6 +853,18 @@ Insert, focus goes to the field to type in. Insert and Delete are
 handled on the component's own root, not the window, and are the only
 way to add or remove an item (there are no buttons).
 
+## `frontend/src/lib/typed-lists.ts` — what each typed sub-list is
+
+`typedLists` describes each `Uses` component (`AddressList`,
+`PhoneList`, `ContactList`): its legend, the property holding its type,
+its empty text and new-type placeholder, how it lists its types and an
+entity's entries, saves and removes one (by type), whether the values
+typed can be saved, a blank entry, the fields of a new entry (name,
+label, placeholder) in order, and an entry as lines of text. The web's
+three components give `TypedList.svelte` these and keep their own
+markup; the TUI's `TypedLists.svelte` draws the same lists from the
+same descriptions, so the two load and save the same way.
+
 ## `frontend/src/lib/components/SelectableListEditor.svelte` — the shared flat-list+Insert/Delete shell
 
 The same shell for flat lists (the list template, as for

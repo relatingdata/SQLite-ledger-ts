@@ -2,7 +2,7 @@
 
 Chapter 3b showed the terminal (text) user interface against the wine retailer. This chapter shows the same screens for the **Tutorial Window & Door Manufacturing** business instead --- the same terminal client and backend, a different kind of business behind it: three locations that are a factory floor and two stores, eight workshops as departments, and items built from bills of materials.
 
-The terminal has the same screens Chapter 3b describes, made from the same descriptions as the web app's, and moved around in the same way; what it does not have is listed there. None of them is specific to a kind of business: each shows this manufacturer's own data.
+The terminal has the same screens Chapter 3b describes, made from the same descriptions as the web app's, and moved around in the same way; every screen on the Menu opens. None of them is specific to a kind of business: each shows this manufacturer's own data.
 
 Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Window & Door Manufacturing** business this manual's Chapter 4 builds (created fresh by the same `shared-fixtures/manufacturing-tutorial-steps.csv` fixture, run through the backend directly, so the figures are those the web chapter shows by the end of its story), by `backend/scripts/capture-manufacturing-tui-transcripts.ts`, run by `make tutorial-section-user-manual-manufacturing-tui`.
 
@@ -135,6 +135,9 @@ sql-ledger-ts — text user interface
 │ Total Equity                  29 488.00                                                          │
 │                                                                                                  │
 │ Total Liabilities + Equity  29 488.00                                                            │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
 │ ✓ Assets = Liabilities + Equity                                                                  │
 │ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -523,6 +526,67 @@ sql-ledger-ts — text user interface
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-## What's still web-only
+## Sales and Margin
 
-The same as for the wine retailer (Chapter 3b): Close Books and Rollover To New Period, the pivot reports, Setup's lists, and a contact's addresses and phones. Those steps remain what Chapter 4 shows them as: exercised end to end by the automated Manufacturing tutorial test, through the web app.
+This manufacturer's sales, by the axes it has:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Sales and Margin                                                                                 │
+│ Sales against their cost of goods sold, broken down by any two of Item, Category, Location and   │
+│ the business's own hierarchies. Drag a field into Rows or Columns (⇄ swaps them); in each row    │
+│ the margin is shaded from the weakest (red) to the strongest (green) — click a heading, such as  │
+│ Sales, to shade by it instead — an item's under-performing and excellent locations, or a         │
+│ location's best and worst items.                                                                 │
+│ From                                        blank: all time                                      │
+│ To                                          blank: all time                                      │
+│ Rows                ❯ Item                                                                       │
+│ Columns             Location                                                                     │
+│ Total   Sales 41 610.00   COGS 19 862.00   Margin 21 748.00                                      │
+│                                                                                                  │
+│ Cost of Goods Sold                                                                               │
+│                            Sales 0.00   COGS 19 862.00   Margin (19 862.00)   Margin % —         │
+│ Sales Revenue                                                                                    │
+│                            Sales 41 610.00   COGS 0.00   Margin 41 610.00   Margin % 100.0%      │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+## Year End Close
+
+As it opens, before anything is proposed:
+
+```
+sql-ledger-ts — text user interface
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Year End Close                                                                                   │
+│ A real, one-time close: zeros every real income and expense account, posting the real, net       │
+│ difference into a real equity account as one, single, balanced entry.                            │
+│ Real balance-sheet accounts — Cash, Inventory, Accounts Receivable/Payable, and every other real │
+│ asset/liability — are never touched by this process at all. Their real, ending balance simply    │
+│ carries forward as-is, automatically becoming the new period's own opening balance, since a real │
+│ balance-sheet account is a genuine, persistent running total, not something that resets each     │
+│ period the way income and expense do.                                                            │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
+│ Reporting Period            ❯ Pick a period…                                                     │
+│ As of date                                          blank keeps 2026-11-29                       │
+│ Retained earnings account   Owner's Equity                                                       │
+│ Close the books                                                                                  │
+│ Nothing posts yet — the next step shows the real, proposed general journal entry for you to      │
+│ review, before anything is actually closed.                                                      │
+│   Preview the close                                                                              │
+│ Roll over to a new period                                                                        │
+│ Carries every real, non-zero Balance Sheet account — Cash, Inventory, Accounts                   │
+│ Receivable/Payable, and every other real asset/liability/equity — forward into a new ledger as   │
+│ that ledger's own opening balance, as of the date above. Run this after closing the books above, │
+│ since a real rollover should only ever carry forward real Balance Sheet accounts once            │
+│ Income/Expense have already been closed into Retained Earnings.                                  │
+│ New ledger                  + New ledger…                                                        │
+│ New ledger name                                     New ledger name                              │
+│   Resolve opening balances                                                                       │
+│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+

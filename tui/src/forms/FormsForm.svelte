@@ -60,6 +60,7 @@
   } from '$lib/screen-runtime';
   import type { OrgChartBox } from '$lib/org-chart-layout';
   import Panel from '../components/Panel.svelte';
+  import TypedLists from '../components/TypedLists.svelte';
   import TextInput from '../components/TextInput.svelte';
   import { brass, ink, inkSoft } from '../theme.ts';
 
@@ -277,6 +278,7 @@
     | { kind: 'param'; f: Desc }
     | { kind: 'field'; sec: Desc; f: Desc }
     | { kind: 'button'; sec: Desc }
+    | { kind: 'uses'; sec: Desc }
     | { kind: 'list'; sec: Desc }
     | { kind: 'lines'; sec: Desc }
     | { kind: 'adding'; sec: Desc; second: boolean }
@@ -319,6 +321,8 @@
       } else if (isForm(sec) && !(sec.once && outcomes[sec.name])) {
         for (const f of fieldsOf(sec).filter(shown)) out.push({ kind: 'field', sec, f });
         if (sec.action || sec.outcome) out.push({ kind: 'button', sec });
+        // Its Uses components: the typed lists of the entity it is about.
+        if (sec.uses && usesEntity(sec)) out.push({ kind: 'uses', sec });
       }
     }
     if (tiles.length > 0) out.push({ kind: 'tiles' });
@@ -351,6 +355,11 @@
     if (first >= 0) moveTo(first);
   });
   const stop = $derived(stops[Math.max(0, Math.min(at, stops.length - 1))]);
+  // The entity a section's Uses components are about: its Entity Param's
+  // value, or its Entity Field's.
+  function usesEntity(sec: Desc): string {
+    return String(sec.entityParam ? (values[sec.entityParam] ?? '') : (forms[sec.name]?.[sec.entityField ?? 'name'] ?? ''));
+  }
 
   // A list's rows: a parameter's or a field's choices, a section's
   // entries, a tree flattened in order.
@@ -404,7 +413,7 @@
     if (sec.groupTree) return flatGroups(sec);
     if (sec.orgChart) return flatChart(sec);
     if (sec.pick) return (picks[sec.name] ?? []).map((c) => ({ value: c.value, label: t(c.label) }));
-    if (sec.tree) return (treeNodes[sec.name] ?? []).map((n) => ({ value: n.id ?? n.path.at(-1) ?? '', label: `${'  '.repeat(n.path.length - 1)}${t(n.name)}` }));
+    if (sec.tree) return (treeNodes[sec.name] ?? []).map((n) => ({ value: n.id ?? n.path, label: `${'  '.repeat(n.path.split('.').length - 1)}${t(n.name)}${n.tags.map((g) => `  ${g.text}`).join('')}` }));
     if (sec.each) return (records[sec.name] ?? []).map((r) => ({ value: r.key, label: [r.title, ...Object.values(r.cells ?? {})].filter(Boolean).join('  ') }));
     return [];
   }
@@ -592,6 +601,8 @@
 
   const unsubscribe = keyboard.on((event) => {
     const s = stop;
+    // The typed lists take the keys while they have the focus.
+    if (s?.kind === 'uses') return false;
     if (!s) {
       if (event.key === 'Escape') {
         onBack();
@@ -730,6 +741,7 @@
       lineFor,
       tab,
       menuOpen,
+      sections.filter((x) => x.uses).map(usesEntity),
       stops.map(stopId),
       stateLines.length,
       !!stateNote,
@@ -804,6 +816,10 @@
         <Text text={`${listText(listOf(s), isStop(s), String(valueOf(s) ?? ''))}  ${note}`} color={ink} />
       </Box>
     {/if}
+  {:else if s.kind === 'uses'}
+    {#key usesEntity(s.sec)}
+      <TypedLists uses={words(s.sec.uses)} entityName={usesEntity(s.sec)} focused={isStop(s)} onExit={(d) => moveTo(at + d)} onEscape={onBack} />
+    {/key}
   {:else if s.kind === 'adding'}
     {@render typedRow(addingPlaceholder(s.sec, s.second), isStop(s), '', false, () => (s.second ? addingExtra : addingText), (v) => (s.second ? (addingExtra = v) : (addingText = v)), s)}
   {:else}
@@ -813,7 +829,14 @@
 
 {#key layout}
 <Panel title={screenTitle()} focused>
-  {#if spec.intro}<Text text={t(spec.intro)} color={inkSoft} />{/if}
+  <!-- An Intro Html's markup is the web's: its text is shown. -->
+  {#if spec.intro}<Text text={spec.introHtml ? t(spec.intro).replace(/<[^>]+>/g, '') : t(spec.intro)} color={inkSoft} />{/if}
+  {#if spec.template === 'not-implemented'}
+    <!-- A screen not built yet, as the web's NotImplemented shows it. -->
+    <Text text={t('NOT IMPLEMENTED CURRENTLY')} color="red" />
+    {#if spec.description}<Text text={t(spec.description)} color={ink} />{/if}
+    <Text text={t("This screen exists in the original SQL-Ledger. It's shown here as a placeholder in the menu so the full shape of the application is visible — nothing on this page is functional yet.")} color={inkSoft} />
+  {/if}
   <Text text={`${businessName}${ledgerName ? ` — ${ledgerName}` : ''}`} color={ink} bold />
   {#if lineFor}
     {@const sec = sections.find((x) => x.name === lineFor)}

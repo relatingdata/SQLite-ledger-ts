@@ -20,4 +20,8 @@ await captureTutorialScreens('Tutorial Wine Retail Business', '../docs/manual-im
   { label: 'Customers', name: '17-customers' },
   { label: 'POS Terminal', name: '18-pos-terminal' },
   { label: 'Locations', name: '19-locations' },
+  { label: 'Quotation', name: '20-quotation' },
+  { label: 'Sales and Margin', name: '21-sales-and-margin' },
+  { label: 'Year End Close', name: '22-year-end-close' },
+  { label: 'Users', name: '23-users' },
 ]);

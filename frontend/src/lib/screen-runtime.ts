@@ -1818,7 +1818,7 @@ export const formInitials: Record<string, () => Values> = {
 /** A form's saving. */
 /** Asks before something that cannot be undone: in the browser, a
  * confirm dialog; the TUI does not ask. */
-const confirmed = (question: string) => !browser || confirm(question);
+const confirmed = (question: string) => !browser || window.confirm(question);
 
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
   /** Deletes the org chart's box picked (picked, of the kind pickedKind),
@@ -1966,7 +1966,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   },
   /** Deletes what is picked (picked), after asking. */
   deleteOrgPicked: async (_c, v) => {
-    if (!v.picked || !confirm(`${t('Delete this? It cannot be undone.')}\n\n${t(v.picked)}`)) return;
+    if (!v.picked || !confirmed(`${t('Delete this? It cannot be undone.')}\n\n${t(v.picked)}`)) return;
     const target = (await getEntityTree()).find((e) => e.name === v.picked);
     if (!target) throw new Error(`${t('No real entity named')} \u201c${v.picked}\u201d.`);
     await revokeEntity(target.id);
@@ -2044,7 +2044,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   /** Deletes the item or value picked (picked, pickedKind), after asking;
    * a value only once nothing is in it. */
   deletePicked: async (c, v) => {
-    if (!v.picked || !confirm(`${t(v.pickedKind === 'group' ? 'Delete this group? This cannot be undone.' : 'Delete this item? This cannot be undone.')}\n\n${t(v.picked)}`)) return;
+    if (!v.picked || !confirmed(`${t(v.pickedKind === 'group' ? 'Delete this group? This cannot be undone.' : 'Delete this item? This cannot be undone.')}\n\n${t(v.picked)}`)) return;
     if (v.pickedKind === 'group') await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
     else {
       const target = (await getEntityTree(c.business)).find((e) => e.name === v.picked);
@@ -2161,7 +2161,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   },
   /** Deletes the location chosen (location), after asking. */
   deleteLocation: async (c, v) => {
-    if (!v.location || !confirm(`${t('Delete this location? This cannot be undone.')}\n\n${t(v.location)}`)) return;
+    if (!v.location || !confirmed(`${t('Delete this location? This cannot be undone.')}\n\n${t(v.location)}`)) return;
     await deleteLocation(v.location, c.business);
     return { location: '', message: `${t(v.location)} ${t('deleted.')}` };
   },
@@ -2247,7 +2247,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const e = es.find((x) => String(x.id) === v.key);
     if (!e) return;
     const before = e.parent_id == null ? '' : es.find((x) => x.id === e.parent_id)?.name ?? '';
-    if ((v.parent ?? '') !== before && !confirm(`${t('Move this entity to a new parent? Everything reported under its old parent will no longer include it.')}\n\n${before || '\u2014'} \u2192 ${v.parent || '\u2014'}`)) return;
+    if ((v.parent ?? '') !== before && !confirmed(`${t('Move this entity to a new parent? Everything reported under its old parent will no longer include it.')}\n\n${before || '\u2014'} \u2192 ${v.parent || '\u2014'}`)) return;
     await supersedeEntity(e.id, { name: v.name, parent: v.parent || null, relation: v.relation || null, accountnumber: v.accountNumber || null });
     return { message: 'Saved.' };
   },
@@ -2270,7 +2270,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const same = (x: string) => x.trim().toLowerCase().replace(/[\s\-\u2013\u2014.,'\u2019]+/g, ' ').trim();
     const es = await getEntityTree();
     const twin = es.find((e) => same(e.name) === same(name));
-    if (twin && !confirm(`${t('An entity of much the same name already exists \u2014 did you mean to link to it via Relation instead? Create a new, separate entity anyway?')}\n\n${t(twin.name)}`)) return;
+    if (twin && !confirmed(`${t('An entity of much the same name already exists \u2014 did you mean to link to it via Relation instead? Create a new, separate entity anyway?')}\n\n${t(twin.name)}`)) return;
     if (v.parent === 'Accounts Payable' && !v.relation) await createProvider(name);
     else if (v.parent === 'Customers' && !v.relation) await createCustomer(name);
     else await createEntity({ name, parent: v.parent || null, relation: v.relation || null, accountnumber: v.accountNumber || null });
@@ -2797,7 +2797,7 @@ export const rowActions: Record<string, (c: Context, v: Values, key: string, inp
   /** Deletes an entity (key: its id), after asking. */
   deleteEntity: async (_c, _v, key) => {
     const e = (await getEntityTree()).find((x) => String(x.id) === key);
-    if (!e || !confirm(`${t('Delete this entity? This cannot be undone.')}\n\n${t(e.name)}`)) return;
+    if (!e || !confirmed(`${t('Delete this entity? This cannot be undone.')}\n\n${t(e.name)}`)) return;
     await revokeEntity(e.id);
     return `${t(e.name)} ${t('deleted.')}`;
   },

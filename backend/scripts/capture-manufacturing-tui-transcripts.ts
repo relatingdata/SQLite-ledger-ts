@@ -21,4 +21,6 @@ await captureTutorialScreens('Tutorial Window & Door Manufacturing', '../docs/ma
   { label: 'Cash Sale', name: '16-cash-sale' },
   { label: 'Customers', name: '17-customers' },
   { label: 'POS Terminal', name: '18-pos-terminal' },
+  { label: 'Sales and Margin', name: '21-sales-and-margin' },
+  { label: 'Year End Close', name: '22-year-end-close' },
 ]);
