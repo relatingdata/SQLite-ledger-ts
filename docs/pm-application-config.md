@@ -273,6 +273,11 @@ sets that parameter to its value as it changes. A `Lines` section's
 (on the web they stay above the table). A toggle parameter with `Choices` has a
 button per choice, of its `Button Class`.
 
+A `Section` with `Menu` lists the runtime's `menus`: the live menu
+(`getMenuTree`), each section's links those the user's roles may open,
+as the sidebar shows them; the web draws each section as a heading over
+its links.
+
 A `Section` with `Org Chart` draws the runtime's `orgCharts` (given
 the parameters) with `OrgChartNode`: boxes of the values of a hierarchy
 (labelled with its `Group Param`'s value), locations, departments and
@@ -633,8 +638,11 @@ differ, and that difference lives in one place per front end:
   beside it). A screen's `Tabs` are a list at the top, the tab chosen
   showing its own parameters and sections; an `Org Chart` is a list of
   its boxes, each under its containing box with its kind and its
-  manager. An action's `go` opens that route's screen (`/` is the
-  Menu); a route's query sets the parameters with that `Query`, and
+  manager; a `Menu` is a list of its sections, Enter on one listing its
+  links (Escape back to the sections), its title naming the business and
+  the section open. An action's `go` opens that route's screen (`/` is
+  the Menu, `/menu`: the TUI has no sidebar), or says the TUI has no
+  screen for it yet; a route's query sets the parameters with that `Query`, and
   `Title Param` picks the title as on the web. A section's `Uses`
   components (the address, phone and contact lists) are the web's
   only: the TUI does not show them.
@@ -648,15 +656,15 @@ differ, and that difference lives in one place per front end:
   one it imports that is not compiled stops the TUI at start), and imports as `$lib/...` exactly as the
   web does (`$app/environment` is shimmed with `browser = false`). The
   TUI's login sets the web's `auth`, so the shared API client has its
-  token.
+  token; the TUI keeps the web's `auth` and `session` between runs
+  (`tui/src/session.ts`), and a call the backend refuses (401), which
+  clears `auth`, goes back to the login page.
 
 `make generate` writes the TUI's screens into `tui/src/generated`
 (`<route with / as -->.svelte`, and `screens.ts`, their index by route),
-build output ignored by git. The TUI's Menu opens a link's generated
-screen when its route has one, and its last entry, "Switch business,
-ledger or language", opens the session page (`/session`). The TUI starts
-on the login page with no saved session, on the session page with no
-business chosen, else on the Menu. The generator prints the screens it did
+build output ignored by git. The TUI starts on the login page with no
+saved session, on the session page with no business chosen, else on the
+Menu (`/menu`, a Menu section and a tile to the session page). The generator prints the screens it did
 not make for the TUI and why: a template the TUI has no form for yet
 (tiles, pivot, list, tree, review, not-implemented) or a part its form does not do
 yet (Commands).
@@ -676,10 +684,9 @@ Hand-written web pages (`frontend/src/routes`, by route): none.
 <!-- hand-written-web -->
 <!-- /hand-written-web -->
 
-Hand-written TUI screens (`tui/src/screens`, by file):
+Hand-written TUI screens (`tui/src/screens`, by file): none.
 
 <!-- hand-written-tui -->
-- `Menu.svelte`
 <!-- /hand-written-tui -->
 
 The TUI screens generated today: AP Purchase, AR Sale, Cash Purchase,

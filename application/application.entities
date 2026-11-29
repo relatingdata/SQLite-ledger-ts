@@ -1592,6 +1592,9 @@ Root
      a0 :Field Autocomplete=username Label=Username Name=username
      a1 :Field Autocomplete=current-password Control=password Label=Password Name=password
    "/logistics/assembly-bom" :Screen Description="Consuming a Bill of Materials' component items to produce a finished assembly \u2014 relevant if this ever needs to model a manufactured/kitted product, not just resold wine." Template=not-implemented Title="Assembly BOM Transfer"
+   "/menu" :Screen Intro="Every screen of this business, by section." "Needs Session"="/session" Template=forms Title=Menu
+    - :Section Menu=serverMenu Name=menu
+    - :Tile Description="Another business, another of its ledgers, or another language." Href="/session" Title="Switch business, ledger or language"
    "/order-entry/generate-invoices" :Screen Description="Consolidating open Sales Orders into real invoices automatically, mirroring Generate Purchase Orders on the sales side." Template=not-implemented Title="Generate Sales Invoices"
    "/order-entry/generate-po" :Screen Description="Automatically proposing purchase orders from real reorder levels and stock on hand, staged for a human to actually approve, not auto-posted. Discussed at length but not yet built." Template=not-implemented Title="Generate Purchase Orders"
    "/pos" :Screen State=posSale Template=forms Title="POS Terminal"

@@ -30,6 +30,7 @@
 "Page Opens Cleanly","/locations"
 "Page Opens Cleanly","/login"
 "Page Opens Cleanly","/logistics/assembly-bom"
+"Page Opens Cleanly","/menu"
 "Page Opens Cleanly","/order-entry/generate-invoices"
 "Page Opens Cleanly","/order-entry/generate-po"
 "Page Opens Cleanly","/pos"

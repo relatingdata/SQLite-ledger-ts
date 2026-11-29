@@ -12,7 +12,7 @@
 //
 // Run via `make check-screens-described`; part of `make check-manual`.
 import { execSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +29,7 @@ const webPages = execSync('git ls-files frontend/src/routes', { cwd: ROOT, encod
   .split('\n')
   .filter((f) => f.endsWith('/+page.svelte'))
   .map((f) => f.slice('frontend/src/routes'.length, -'/+page.svelte'.length) || '/');
-const tuiScreens = readdirSync(join(ROOT, 'tui/src/screens')).filter((f) => f.endsWith('.svelte'));
+const tuiScreens = existsSync(join(ROOT, 'tui/src/screens')) ? readdirSync(join(ROOT, 'tui/src/screens')).filter((f) => f.endsWith('.svelte')) : [];
 
 // The routes the entities describe with a Template: one line per screen,
 // `   "<route>" :Screen ... Template=<name>`, or a variant of one.

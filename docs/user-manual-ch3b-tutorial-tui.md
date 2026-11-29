@@ -8,7 +8,7 @@ Every transcript below is real text, captured from the running terminal program 
 
 ## Moving around
 
-Each screen is a column of places to stop: a field to type in, a list to choose from, a button, a list of lines. **Enter** (or ↓) moves to the next and, on a list or a button, chooses or presses it; **↑** goes back one; **I** adds (a line, a value in a tree, a new location); **Delete** removes what is selected; **Escape** goes back to the Menu. A field that already holds a value is cleared when reached, so what is typed replaces it; left blank, it keeps its value ("blank keeps …").
+Each screen is a column of places to stop: a field to type in, a list to choose from, a button, a list of lines. **Enter** (or ↓) moves to the next and, on a list or a button, chooses or presses it; **↑** goes back one; **I** adds (a line, a value in a tree, a new location); **Delete** removes what is selected; **Escape** goes back to the Menu, and **Ctrl+C** quits. A field that already holds a value is cleared when reached, so what is typed replaces it; left blank, it keeps its value ("blank keeps …").
 
 ## Logging in
 
@@ -51,12 +51,14 @@ sql-ledger-ts — text user interface
 
 ## The Menu
 
-The same live menu the web app shows, the same sections and labels. A link whose screen the terminal does not have says so when it is opened. The last entry, **Switch business, ledger or language**, returns to the session page.
+The same live menu the web app shows in its sidebar, the same sections and labels, made from the same description as the web app's Menu page. Enter on a section lists its links, Escape goes back to the sections; a link whose screen the terminal does not have says so under the menu. Below the sections, **Switch business, ledger or language** returns to the session page.
 
 ```
 sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Menu — Tutorial Wine Retail Business                                                             │
+│ Every screen of this business, by section.                                                       │
+│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
 │ ❯ General Ledger                                                                                 │
 │   Accounts Receivable (Debtors / Sales)                                                          │
 │   Accounts Payable (Creditors / Purchasing)                                                      │
@@ -69,7 +71,8 @@ sql-ledger-ts — text user interface
 │   Projects & Jobs                                                                                │
 │   Configuration                                                                                  │
 │   Switch business, ledger or language                                                            │
-│ ↑/↓ move · Enter open a section · q quit                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 

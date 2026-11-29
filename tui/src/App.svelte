@@ -1,76 +1,59 @@
 <script lang="ts">
   // The TUI's shell: which screen shows, by the web's route. Every screen
-  // is generated from application/application.entities (tui/src/generated)
-  // but the Menu; a screen's action that goes to a route (logged in: the
-  // session page; a session chosen: the home page) opens that route's
-  // screen. The web's own auth and session state, which the shared
-  // runtime sets, is kept in the TUI's saved session (session.ts).
+  // is generated from application/application.entities (tui/src/generated);
+  // a screen's action that goes to a route (logged in: the session page;
+  // a session chosen: the home page) opens that route's screen. The TUI
+  // has no sidebar, so its home page is the Menu (/menu). The web's auth
+  // and session state the screens set is kept between runs (session.ts).
   import { Box, Text } from 'sveltui';
-  import { auth, session as webSession } from '$lib/state.svelte';
-  import { getSession, setSession, whenSessionEnds } from './api.ts';
-  import Menu from './screens/Menu.svelte';
+  import { auth, session } from '$lib/state.svelte';
+  import { keepSession, startsLoggedIn, startsInBusiness } from './session.ts';
   import { generatedScreens } from './generated/screens.ts';
   import { inkSoft } from './theme.ts';
 
-  type ScreenState =
-    | { name: 'route'; route: string; query?: string; businessName: string; ledgerName: string }
-    | { name: 'menu'; businessName: string; ledgerName: string };
+  const HOME = '/menu';
+  let route = $state(startsInBusiness() ? HOME : startsLoggedIn() ? '/session' : '/login');
+  let query = $state('');
+  // A route the TUI has no screen for, said under the screen still open.
+  let notice = $state('');
 
-  function initialScreen(): ScreenState {
-    const s = getSession();
-    if (!s) return { name: 'route', route: '/login', businessName: '', ledgerName: '' };
-    if (s.businessName && s.ledgerName) return { name: 'menu', businessName: s.businessName, ledgerName: s.ledgerName };
-    return { name: 'route', route: '/session', businessName: '', ledgerName: '' };
-  }
+  // Logged out, or refused by the backend (which clears auth): log in again.
+  $effect(() => {
+    if (!auth.current && route !== '/login') {
+      keepSession();
+      route = '/login';
+    }
+  });
 
-  let screen: ScreenState = $state(initialScreen());
-  // A saved session the backend no longer accepts goes back to logging in.
-  whenSessionEnds(() => (screen = { name: 'route', route: '/login', businessName: '', ledgerName: '' }));
-
-  const businessName = () => ('businessName' in screen ? screen.businessName : '');
-  const ledgerName = () => ('ledgerName' in screen ? screen.ledgerName : '');
-
-  // Where an action goes: the web's auth and session it set are kept, and
-  // the route's screen opens; the home page is the Menu.
-  function go(route: string) {
-    const current = getSession();
-    if (auth.current && (!current || current.token !== auth.current.token)) setSession({ token: auth.current.token, user: auth.current.user });
-    const chosen = webSession.current;
-    if (chosen && route === '/') {
-      const s = getSession();
-      if (s) setSession({ ...s, businessName: chosen.businessName, ledgerName: chosen.ledgerName });
-      screen = { name: 'menu', businessName: chosen.businessName, ledgerName: chosen.ledgerName };
+  // Where an action goes: the auth and session it set are kept, and the
+  // route's screen opens; the home page is the Menu.
+  function go(to: string) {
+    keepSession();
+    const [path, q = ''] = to.split('?');
+    const target = path === '/' ? HOME : path;
+    if (!generatedScreens[target]) {
+      notice = `${to}: the text user interface has no screen for this yet.`;
       return;
     }
-    if (route === '/') {
-      screen = { name: 'menu', businessName: businessName(), ledgerName: ledgerName() };
-      return;
-    }
-    const [path, query = ''] = route.split('?');
-    screen = { name: 'route', route: path, query, businessName: businessName(), ledgerName: ledgerName() };
+    notice = '';
+    route = target;
+    query = q;
   }
 
-  function backToMenu() {
-    if (businessName()) screen = { name: 'menu', businessName: businessName(), ledgerName: ledgerName() };
-    else screen = { name: 'route', route: '/session', businessName: '', ledgerName: '' };
+  function back() {
+    notice = '';
+    route = session.current ? HOME : '/session';
+    query = '';
   }
 </script>
 
 <Box flexDirection="column">
   <Text text="sql-ledger-ts — text user interface" color={inkSoft} dim />
-  {#if screen.name === 'route'}
-    {@const Generated = generatedScreens[screen.route]}
-    {#if Generated}
-      {#key `${screen.route}?${screen.query ?? ''}`}
-        <Generated businessName={screen.businessName} ledgerName={screen.ledgerName} onBack={backToMenu} onGo={go} query={screen.query} />
-      {/key}
-    {:else}
-      <Text text={`No screen for ${screen.route} yet.`} color="red" />
-    {/if}
-  {:else if screen.name === 'menu'}
-    <Menu
-      businessName={screen.businessName}
-      onOpenGenerated={(route) => go(route)}
-    />
-  {/if}
+  <!-- The notice is in the screen's key: a row added below a mounted
+       screen would draw blank (docs/tui-design.md, "Running on Svelte 5.56"). -->
+  {#key `${route}?${query}\u0000${notice}`}
+    {@const Generated = generatedScreens[route]}
+    <Generated businessName={session.current?.businessName ?? ''} ledgerName={session.current?.ledgerName ?? ''} onBack={back} onGo={go} {query} />
+    {#if notice}<Text text={notice} color={inkSoft} />{/if}
+  {/key}
 </Box>

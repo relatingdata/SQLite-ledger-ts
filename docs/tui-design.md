@@ -6,8 +6,9 @@ as the web's (docs/pm-application-config.md, "One description, two
 front ends"): each route's screen is one of three forms
 (`TransactionForm.svelte`, `ReportForm.svelte`, `FormsForm.svelte`)
 given the screen's description, and every action, choice, total and
-report is the web's own `frontend/src/lib/screen-runtime.ts`. The one
-hand-written screen left is the Menu, listed as debt there.
+report is the web's own `frontend/src/lib/screen-runtime.ts`. No screen
+is hand-written: the TUI's own code is its shell (`App.svelte`), its
+saved session, and the three forms.
 
 ## Running it
 
@@ -19,22 +20,24 @@ test-e2e-tutorial-text` drives the TUI through the tutorial's first
 sixteen steps (below), reseeding the database and starting the backend
 first.
 
-The TUI logs in with a bearer token (`POST /auth/login` returns
-`{ token, user }`), kept in `~/.sql-ledger-ts-tui/session.json` so a
-second run does not ask again. The web's own `auth` and `session` state
-(`frontend/src/lib/state.svelte.ts`), which the shared runtime sets, is
-copied into that file when a screen goes to another route.
+The TUI logs in through the generated login page, which sets the web's
+own `auth` (the token and user) and the session page its `session`
+(business, ledger, language) in `frontend/src/lib/state.svelte.ts`.
+`tui/src/session.ts` keeps both in `~/.sql-ledger-ts-tui/session.json`
+whenever a screen goes to another route, and sets them again when the
+TUI starts, so a second run starts where the last left off.
 
 ## Screens and keys
 
 The TUI starts on the login page with no saved session, on the session
 page (business, ledger, language) with no business chosen, and on the
-Menu otherwise. The Menu is the live, server-computed menu
-(`getMenuTree`): its sections, then their links; a link whose route has
-a generated screen opens it, any other says the TUI has no screen for
-it yet. Its last entry, "Switch business, ledger or language", opens the
-session page. A screen's action that goes to a route opens that
-route's screen (the home page is the Menu).
+Menu otherwise. The Menu is the generated `/menu` screen: the live menu
+(`getMenuTree`), its sections, then, Enter on one, its links (Escape
+back to the sections); a link whose route has a screen opens it, any
+other says under the screen that the TUI has none for it yet. Below the
+sections, "Switch business, ledger or language" opens the session page.
+A screen's action that goes to a route opens that route's screen (the
+home page, `/`, is the Menu), and Escape goes back to the Menu.
 
 A screen is a column of stops: a parameter, a field, a section's
 button, a list, a Lines section's rows, a screen's tabs.
@@ -45,8 +48,8 @@ button, a list, a Lines section's rows, a screen's tabs.
 | ↑ | The previous stop |
 | I | Add: a new line, a tree's member or group, a Pick's Insert form |
 | Delete | Remove: the line, member, group or box picked |
-| Escape | Back: out of a line being added, or to the Menu |
-| q (on the Menu) | Quit |
+| Escape | Back: out of a line being added, a menu section, or to the Menu |
+| Ctrl+C | Quit |
 
 A typed field holding a value is cleared when reached, so what is
 typed replaces it; left blank, it keeps that value ("blank keeps …").
@@ -133,8 +136,8 @@ compile sveltui's TypeScript.
 
 The TUI keeps its session in `~/.sql-ledger-ts-tui/session.json`. When
 the backend refuses that session's token (an old token, a business
-since removed), any call answered 401 ends the session and the TUI goes
-back to its login screen. `make test-e2e-tutorial-text` removes the
+since removed), the web's API client clears `auth` on the 401, and the
+TUI goes back to its login screen. `make test-e2e-tutorial-text` removes the
 file first, so every run starts at the login screen.
 
 ## Architecture
@@ -146,18 +149,15 @@ tui/
   src/
     cli.ts               # start-up: the sveltui workarounds, then App
     theme.ts             # the token table above
-    session.ts           # token read/write to ~/.sql-ledger-ts-tui/session.json
-    api.ts               # the TUI's request() wrapper and calls
+    session.ts           # the web's auth and session, kept in ~/.sql-ledger-ts-tui/session.json
     App.svelte           # which screen shows, by the web's route
     generated/           # one screen per route, from application.entities (make generate)
     forms/
       TransactionForm.svelte  # the transaction template
       ReportForm.svelte       # the report and drill templates
       FormsForm.svelte        # the forms template: parameters, states, sections
-    screens/             # hand-written, still to be described (pm-application-config.md, "Hand-written screens: debt")
-      Menu.svelte
     components/
-      Panel.svelte, SelectList.svelte, TextInput.svelte, MoneyText.svelte
+      Panel.svelte, TextInput.svelte
 ```
 
 Built with **sveltui** (Svelte for terminals), so a generated screen is a

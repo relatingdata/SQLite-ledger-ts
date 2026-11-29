@@ -356,7 +356,7 @@ presence of two web columns:
 - A `select` field the TUI's form reaches after fields the row does not
   fill (a generated form's date before its location): Enter keeps those
   fields' defaults until a list shows a highlighted entry. A form with no such row submitted
-  on its last field's Enter. A SelectList shows its highlight only while
+  on its last field's Enter. A list shows its highlight only while
   it has focus, which is what marks the moment.
 - A `money` field is typed in dollars (`500000` as `5000.00`), as on the
   `ui` path. A `signed_money` field is the TUI's two inputs, debit then

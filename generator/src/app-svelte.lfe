@@ -867,7 +867,7 @@
         #"  import OrgChartNode from '$lib/components/OrgChartNode.svelte';\n  import type { OrgChartBox } from '$lib/org-chart-layout';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, menus, type MenuSection, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
@@ -892,6 +892,7 @@
       (lists:map (lambda (sec) (list #"  let tree_" (val s sec #"Name") #": TreeNode[] = $state([]);\n")) (lists:filter (lambda (sec) (=/= (val s sec #"Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (group-tree-functions s sec)) (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (org-chart-functions s sec)) (org-charted s sections))
+      (lists:map (lambda (sec) (list #"  let menu_" (val s sec #"Name") #": MenuSection[] = $state([]);\n")) (menued s sections))
       #"  async function refresh() {\n"
       (case (val s id #"State")
         ('undefined #"")
@@ -912,6 +913,8 @@
                  (lists:filter (lambda (sec) (=/= (val s sec #"Group Tree") 'undefined)) sections))
       (lists:map (lambda (sec) (list #"    try {\n      chart_" (val s sec #"Name") #" = await orgCharts." (val s sec #"Org Chart") #"(context(), { ...params });\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
                  (org-charted s sections))
+      (lists:map (lambda (sec) (list #"    try {\n      menu_" (val s sec #"Name") #" = await menus." (val s sec #"Menu") #"(context());\n    } catch (e) {\n      error = e instanceof Error ? e.message : t('Could not complete.');\n    }\n"))
+                 (menued s sections))
       #"    await loadFieldChoices();\n    await loadParamChoices();\n"
       (lists:map (lambda (sec) (list #"    try {\n      outline_" (val s sec #"Name") #" = await outlines." (val s sec #"Outline") #"(context());\n    } catch {\n      outline_" (val s sec #"Name") #" = [];\n    }\n")) outlines)
       #"  }\n"
@@ -1154,6 +1157,7 @@
                                    ((=/= (val s sec #"Tree") 'undefined) (tree-block s sec))
                                    ((=/= (val s sec #"Group Tree") 'undefined) (group-tree-block s sec))
                                    ((=/= (val s sec #"Org Chart") 'undefined) (org-chart-block s sec))
+                                   ((=/= (val s sec #"Menu") 'undefined) (menu-block s sec))
                                    ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
@@ -1335,6 +1339,26 @@
       #"    <OrgChartNode nodes={chart_" n #"} groupLabel={" (case (val s sec #"Group Param") ('undefined #"''") (gp (list #"params." gp #" ?? ''"))) #"} selectedKey={picked_" n #"} onSelect={pickBox_" n #"} />\n"
       #"  </div>\n"
       (case (val s sec #"Hint") ('undefined #"") (h (list #"  <p class='keyboard-hint'>" (t h) #"</p>\n"))))))
+
+;; A Menu section: the runtime's menus (the live menu), each section a
+;; heading over its links (a subheading not a link, a link not
+;; implemented yet marked as the sidebar marks it).
+(defun menued (s sections)
+  (lists:filter (lambda (sec) (=/= (val s sec #"Menu") 'undefined)) sections))
+
+(defun menu-block (s sec)
+  (let ((n (val s sec #"Name")))
+    (list
+      #"  <nav class='card site-menu'>\n"
+      #"    {#each menu_" n #" as section (section.key)}\n"
+      #"      <h3>{t(section.label)}</h3>\n"
+      #"      <ul>\n"
+      #"        {#each section.links as link, i (i)}\n"
+      #"          <li>{#if link.isSubheading}<span class='menu-subheading'>{t(link.label)}</span>{:else}<a href={link.href} class:not-implemented={link.notImplemented}>{t(link.label)}</a>{/if}</li>\n"
+      #"        {/each}\n"
+      #"      </ul>\n"
+      #"    {/each}\n"
+      #"  </nav>\n")))
 
 ;; A Pick section: its source's choices as buttons (class entry), the one
 ;; its Sets parameter holds active; clicking one sets it.

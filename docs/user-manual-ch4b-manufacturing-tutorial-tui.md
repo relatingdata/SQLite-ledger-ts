@@ -49,6 +49,8 @@ sql-ledger-ts — text user interface
 sql-ledger-ts — text user interface
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Menu — Tutorial Window & Door Manufacturing                                                      │
+│ Every screen of this business, by section.                                                       │
+│ Tutorial Window & Door Manufacturing — Actual                                                    │
 │ ❯ General Ledger                                                                                 │
 │   Accounts Receivable (Debtors / Sales)                                                          │
 │   Accounts Payable (Creditors / Purchasing)                                                      │
@@ -61,7 +63,8 @@ sql-ledger-ts — text user interface
 │   Projects & Jobs                                                                                │
 │   Configuration                                                                                  │
 │   Switch business, ledger or language                                                            │
-│ ↑/↓ move · Enter open a section · q quit                                                         │
+│                                                                                                  │
+│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 

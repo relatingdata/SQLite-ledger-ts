@@ -208,6 +208,7 @@ import {
   getInvoiceById,
   postInvoiceById,
   getInvoiceOutstanding,
+  getMenuTree,
   createDepartment,
   listDepartments,
   deleteDepartment,
@@ -3975,4 +3976,28 @@ export const orgCharts: Record<string, (c: Context, v: Values) => Promise<OrgCha
     for (const e of chart.unassignedEmployees) boxes.push(employee(e, null));
     return boxes;
   },
+};
+
+/** A menu's section, its links those the user's roles may open. */
+export interface MenuSection {
+  key: string;
+  label: string;
+  links: { href: string; label: string; notImplemented: boolean; isSubheading: boolean }[];
+}
+
+/** What a forms screen's Menu section lists. */
+export const menus: Record<string, (c: Context) => Promise<MenuSection[]>> = {
+  /** The live menu of the business (getMenuTree), as the web's sidebar
+   * shows it: each section's links the user's roles may open, a section
+   * left with none not shown. */
+  serverMenu: async (c) =>
+    (await getMenuTree(c.business))
+      .map((s) => ({
+        key: s.key,
+        label: s.label,
+        links: s.links
+          .filter((l) => !l.requiredRoles || hasRole(auth.current, ...l.requiredRoles))
+          .map((l) => ({ href: l.href, label: l.label, notImplemented: l.notImplemented, isSubheading: l.isSubheading })),
+      }))
+      .filter((s) => s.links.length > 0),
 };

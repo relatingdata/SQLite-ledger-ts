@@ -47,9 +47,7 @@
     if (!focused) return;
     switch (event.key) {
       case 'Enter':
-        // Deferred for the same reason as SelectList's Enter case: see
-        // its comment. onSubmit commonly swaps fields or the whole
-        // screen, which can mount new keyboard.on() subscribers into
+        // Deferred: onSubmit commonly swaps fields or the whole screen, which can mount new keyboard.on() subscribers into
         // the same listener set this dispatch loop is still iterating.
         queueMicrotask(() => onSubmit?.());
         return true;

@@ -48,6 +48,8 @@
     trees,
     groupTrees,
     orgCharts,
+    menus,
+    type MenuSection,
     type Choice,
     type FormRecord,
     type GroupTree,
@@ -118,6 +120,9 @@
   let treeNodes: Record<string, TreeNode[]> = $state({});
   let groups: Record<string, GroupTree> = $state({});
   let charts: Record<string, OrgChartBox[]> = $state({});
+  // A Menu section's sections, and the one open (its links listed).
+  let menuOf: Record<string, MenuSection[]> = $state({});
+  let menuOpen = $state('');
 
   // --- when a part is shown -------------------------------------------------------
   // The screen's Tabs (value=Label ...): one shown at a time.
@@ -146,6 +151,8 @@
   const linesJson = () => Object.fromEntries(Object.entries(lines).map(([k, rows]) => [k, JSON.stringify(rows)]));
   const eachRows = () => Object.fromEntries(Object.entries(records).map(([k, rs]) => [k, JSON.stringify(rs.map((r) => ({ key: r.key, values: r.values })))]));
   let latest = 0;
+  // Whether the screen's data has loaded once: the first stop is chosen then.
+  let loaded = $state(false);
   async function refresh() {
     const request = ++latest;
     const c = context();
@@ -166,10 +173,13 @@
         if (sec.tree) treeNodes[sec.name] = await trees[sec.tree](c);
         if (sec.groupTree) groups[sec.name] = await groupTrees[sec.groupTree](c, { ...values });
         if (sec.orgChart) charts[sec.name] = await orgCharts[sec.orgChart](c, { ...values });
+        if (sec.menu) menuOf[sec.name] = await menus[sec.menu](c);
       }
       await loadFieldChoices();
     } catch (e) {
       if (request === latest) error = message(e);
+    } finally {
+      loaded = true;
     }
   }
   async function loadFieldChoices() {
@@ -300,7 +310,7 @@
           out.push({ kind: 'adding', sec, second: false });
           if (sec.memberExtraPlaceholder && adding.mode !== 'group' && adding.mode !== 'sub') out.push({ kind: 'adding', sec, second: true });
         }
-      } else if (sec.pick || sec.tree || sec.orgChart || (sec.each && sec.action)) {
+      } else if (sec.pick || sec.tree || sec.orgChart || sec.menu || (sec.each && sec.action)) {
         if (rowsOf(sec).length > 0) out.push({ kind: 'list', sec });
       } else if (sec.each) {
         // An Each table with no action: each record's fields, filled in
@@ -317,13 +327,28 @@
   let at = $state(-1);
   let highlighted = $state(0);
   // A screen with a Lines section, a Pick or a tree opens on it; else on
-  // its first typed field; else on its first stop.
+  // its first typed parameter or field (not an Each table's); else on
+  // its first stop.
+  // A screen with nothing of those until its data has loaded (a list
+  // still empty) opens on its first stop for now, and on its list once
+  // loaded.
+  const firstStop = () => {
+    const list = stops.findIndex((s) => s.kind === 'lines' || s.kind === 'list');
+    return list >= 0 ? list : stops.findIndex((s) => typedStop(s) && s.kind !== 'record');
+  };
+  let provisional = false;
   $effect(() => {
     if (at >= 0 || stops.length === 0) return;
-    const list = stops.findIndex((s) => s.kind === 'lines' || s.kind === 'list');
-    const typed = stops.findIndex((s) => typedStop(s));
-    at = Math.max(0, list >= 0 ? list : typed);
+    const first = firstStop();
+    provisional = first < 0;
+    at = Math.max(0, first);
     moveTo(at);
+  });
+  $effect(() => {
+    if (!loaded || !provisional) return;
+    provisional = false;
+    const first = firstStop();
+    if (first >= 0) moveTo(first);
   });
   const stop = $derived(stops[Math.max(0, Math.min(at, stops.length - 1))]);
 
@@ -366,7 +391,16 @@
     for (const b of boxes.filter((x) => !x.parentId || !keys.has(x.parentId))) visit(b, 0);
     return out;
   }
+  // A Menu section's rows: its sections, or the links of the one open
+  // (a link the web app has no page for yet saying so).
+  function menuRows(sec: Desc): Row[] {
+    const sections = menuOf[sec.name] ?? [];
+    const open = sections.find((m) => m.key === menuOpen);
+    if (!open) return sections.map((m) => ({ value: m.key, label: t(m.label) }));
+    return open.links.filter((l) => !l.isSubheading).map((l) => ({ value: l.href, label: l.notImplemented ? `${t(l.label)} (${t('not in the web app yet')})` : t(l.label) }));
+  }
   function rowsOf(sec: Desc): Row[] {
+    if (sec.menu) return menuRows(sec);
     if (sec.groupTree) return flatGroups(sec);
     if (sec.orgChart) return flatChart(sec);
     if (sec.pick) return (picks[sec.name] ?? []).map((c) => ({ value: c.value, label: t(c.label) }));
@@ -531,6 +565,12 @@
         values[`${sec.sets}Group`] = row.group ?? '';
         if (`${sec.sets}Member` in values) values[`${sec.sets}Member`] = row.member ?? '';
         adding = null;
+      } else if (sec.menu) {
+        if (menuOpen) onGo(row.value);
+        else {
+          menuOpen = row.value;
+          highlighted = 0;
+        }
       } else if (sec.orgChart) {
         if (row.kind === 'unassigned') return;
         values[sec.sets] = row.member ?? '';
@@ -572,7 +612,14 @@
         adding = null;
         moveTo(stops.findIndex((x) => x.kind === 'list'));
       } else if (confirmFor) confirmFor = '';
-      else onBack();
+      else if (menuOpen) {
+        // Back to the menu's sections, at the one just left.
+        const menuSec = sections.find((x) => x.menu);
+        const left = (menuOf[menuSec?.name ?? ''] ?? []).findIndex((m) => m.key === menuOpen);
+        menuOpen = '';
+        moveTo(stops.findIndex((x) => x.kind === 'list' && x.sec === menuSec));
+        highlighted = Math.max(0, left);
+      } else onBack();
       return true;
     }
     if (typedStop(s)) {
@@ -682,6 +729,7 @@
     JSON.stringify([
       lineFor,
       tab,
+      menuOpen,
       stops.map(stopId),
       stateLines.length,
       !!stateNote,
@@ -697,9 +745,15 @@
     ])
   );
   // The title, or the one of its Titles (value=Label) its Title Param picks.
+  // A screen with a Menu section names the business, and the menu's
+  // section open.
   const screenTitle = () => {
     const picked = spec.titleParam ? words(spec.titles).map((w) => w.split('=')).find(([v]) => v === values[spec.titleParam])?.[1] : undefined;
-    return picked ? picked.replace(/_/g, ' ') : (spec.title ?? '');
+    const title = t(picked ? picked.replace(/_/g, ' ') : (spec.title ?? ''));
+    const menuSec = sections.find((x) => x.menu);
+    if (!menuSec) return title;
+    const open = (menuOf[menuSec.name] ?? []).find((m) => m.key === menuOpen);
+    return `${title} \u2014 ${businessName}${open ? ` \u2014 ${t(open.label)}` : ''}`;
   };
   const addingPlaceholder = (sec: Desc, second: boolean) => {
     const raw = second ? sec.memberExtraPlaceholder : adding?.mode === 'group' ? (adding.under ? (sec.subPlaceholder ?? sec.groupPlaceholder) : sec.groupPlaceholder) : adding?.mode === 'sub' ? sec.subMemberPlaceholder : sec.memberPlaceholder;
@@ -758,7 +812,7 @@
 {/snippet}
 
 {#key layout}
-<Panel title={t(screenTitle())} focused>
+<Panel title={screenTitle()} focused>
   {#if spec.intro}<Text text={t(spec.intro)} color={inkSoft} />{/if}
   <Text text={`${businessName}${ledgerName ? ` — ${ledgerName}` : ''}`} color={ink} bold />
   {#if lineFor}

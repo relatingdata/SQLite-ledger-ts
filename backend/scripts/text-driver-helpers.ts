@@ -107,29 +107,21 @@ export async function selectItemByText(terminal: TuiTest, labelSubstring: string
 // is a property of the web app, not of any one screen.
 const TOP_LEVEL_SECTION_COUNT = 12;
 
-/** Finds and opens a screen from the Menu's own top level, by on-screen
- * text alone — never a hardcoded Down-count naming a specific screen,
- * never a screen_name special case. The Menu component
- * (tui/src/screens/Menu.tsx) remounts fresh — resetting its own
- * activeSection to null — every single time App.tsx's screen union
- * returns to 'menu' via a screen's own onBack(), so "press Escape, land
- * back at the top level's own index 0" is a real, reliable, generic
- * reset this can lean on between attempts; there is no "deep link" the
- * way the `ui` path's own open_selector sometimes provides.
- *
- * Tries each of the real, current top-level sections in turn: opens
- * it, searches its own item list for `screenLabel` (findItemByText),
- * and either opens the match or backs out and tries the next section.
- * Throws, rather than guessing, if `screenLabel` isn't found in any of
- * them — most commonly because the TUI's own on-screen menu label
- * doesn't actually match `screenLabel` (see "`--path text` — driving the terminal UI",
- * docs/pm-testing-e2e.md). */
+/** Finds and opens a screen from the Menu (the generated /menu screen)
+ * by on-screen text alone, never a screen_name special case: opens each
+ * of the top-level sections in turn, from the first, searches its links
+ * for `screenLabel` (findItemByText), and either opens the match or
+ * backs out (Escape leaves the highlight on the section just left) and
+ * tries the next. Throws, rather than guessing, if `screenLabel` isn't
+ * found in any of them — most commonly because the on-screen label
+ * doesn't match `screenLabel` (see "`--path text` — driving the terminal
+ * UI", docs/pm-testing-e2e.md). */
 export async function navigateMenuGenerically(terminal: TuiTest, screenLabel: string): Promise<void> {
   await terminal.getByText('Menu — ').expect();
   for (let section = 0; section < TOP_LEVEL_SECTION_COUNT; section++) {
-    if (section > 0) await pressRepeated(terminal, 'Down', section);
+    if (section > 0) await press(terminal, 'Down');
     await press(terminal, 'Enter');
-    const found = await findItemByText(terminal, screenLabel, 20);
+    const found = await findItemByText(terminal, screenLabel, 40);
     if (found) {
       await press(terminal, 'Enter');
       return;
@@ -138,7 +130,7 @@ export async function navigateMenuGenerically(terminal: TuiTest, screenLabel: st
     await terminal.getByText('Menu — ').expect();
   }
   throw new Error(
-    `navigateMenuGenerically: no menu item matching "${screenLabel}" found in any of the ${TOP_LEVEL_SECTION_COUNT} top-level Menu sections. Most likely the TUI's own on-screen label for this screen doesn't match screen_name exactly — see "--path text — driving the terminal UI" in docs/pm-testing-e2e.md.`
+    `navigateMenuGenerically: no menu item matching "${screenLabel}" found in any of the ${TOP_LEVEL_SECTION_COUNT} top-level Menu sections. Most likely the on-screen label for this screen doesn't match screen_name exactly — see "--path text — driving the terminal UI" in docs/pm-testing-e2e.md.`
   );
 }
 
