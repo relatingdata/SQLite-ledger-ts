@@ -17,9 +17,9 @@ file, extending the established `shared-fixtures/*.csv` convention.
 Each step can run three ways: a direct backend function call
 (`--path api`, fast, no browser), a driven Playwright browser action
 (`--path ui`, proving the web UI works, producing screenshots), or a
-driven `@microsoft/tui-test` terminal action (`--path text`, the
-terminal UI in `tui/`; see "`--path text` — driving the terminal UI"
-for its state). The step is the same on every path.
+driven terminal action (`--path text`, the same pages in the terminal
+UI in `tui/`, through `@microsoft/tui-test`; see "`--path text` —
+driving the terminal UI"). The step is the same on every path.
 
 **The core separation (Page Object Model + data-driven tests)**: how
 to drive a screen is defined once, per screen, in a registry — never
@@ -94,9 +94,9 @@ its own `screens.csv` uses that one; any other uses
   - `api`: setup no screen has a form for (a translation, a location's
     capacity, an item's known supplier) or a check of stored data. It
     calls its `api_function` on every path, the browser's too.
-  - `ui`: a browser-only gesture or check ("Browser-only steps",
-    below). It runs only on the `ui` path and is skipped, and said to
-    be, on the others.
+  - `ui`: a gesture or check made on the page ("Browser-only steps",
+    below). It runs on the `ui` and `text` paths (the same pages) and
+    is skipped, and said to be, on the `api` path.
 
   The lint check's "submit_selector but no api_function" warning only
   applies to `data`-kind screens, and it flags a `ui`-kind screen with
@@ -110,16 +110,15 @@ An optional, same-base-name `.control.csv` file, header
 to mix the fast API path and the driven UI path freely within one
 non-interactive run. A row's own `path` column, when present,
 overrides the command line's `--path` flag for that row; `ui-only`
-runs the row only on the `ui` path (a check the API path has already
-made another way). `skip` (`true`/`false`) skips any specific row,
+runs the row only on the `ui` and `text` paths, the pages (a check the
+API path has already made another way). `skip` (`true`/`false`) skips any specific row,
 not only a contiguous prefix (which the CLI's `--skip N` still
 covers). A `screenshot` name with a `/` in it is relative to `docs/`
 (`manual-images/m_login`, a picture for the manuals); a bare name goes
 to `--screenshot-dir`.
 
-`skip` applies to every path: a row cannot be skipped on `--path text`
-only, which is one reason `make test-e2e-tutorial-text` runs only the
-steps the terminal UI can already take (`--until 16`).
+`skip` applies to every path: a row cannot be skipped on one path
+only.
 
 ### The CLI
 
@@ -333,98 +332,53 @@ return `ok: false`, rather than doing nothing and reporting success, so
 
 ### `--path text` — driving the terminal UI
 
-`runStepViaText` (`backend/scripts/step-runner.ts`) drives the terminal
-UI as a separate process through `@microsoft/tui-test`'s `TuiTest`
-client, as `--path ui` drives the browser. `ensureTextTerminal` starts
-one process for the whole run, the built TUI (`bun --conditions
-browser dist/src/cli.mjs` in `tui/`, built by `tui/sveltui-build`),
-and fails unless its Log in panel appears.
+The terminal UI (`tui/`) is the web front end's own pages rendered in a
+terminal (`docs/tui-design.md`), so `--path text` runs a step exactly as
+`--path ui` does: `runStepViaText` (`backend/scripts/step-runner.ts`)
+calls `runStepViaUi` with a terminal page in place of Playwright's
+page. The same `screens.csv` rows, selectors and action sequences
+drive it, browser-only steps (screen_kind `ui`) included, and there is
+no code for any screen.
 
-There is no per-screen driver code. `runStepViaText` uses the same
-`screen_name` and positional fields as the other paths, and only the
-presence of two web columns:
+The terminal page (`backend/scripts/terminal-page.ts`) is the part of
+Playwright's `Page` and `Locator` that `runStepViaUi` and `UI_ACTIONS`
+use. `ensureTextTerminal` starts one for the whole run, as `--path ui`
+keeps one browser page: the built TUI (`tui/dist/app.mjs`) in a
+terminal of its own, through `@microsoft/tui-test`, with svelterm's
+debug protocol on (`SVELTERM_DEBUG_PORT`).
 
-- A field with a blank `field_selector` is skipped, as on the `ui` path.
-- A screen with no `submit_selector` adds one line: `i` opens the line
-  form and Enter on its last field adds the line. A screen whose web form
-  opens with an `open_selector` (Insert on a list, a "+ Item" button)
-  opens it with `i` too.
-- A `submit_selector` of the form `button:has-text('X')` that the TUI
-  shows as a list row X below its form: after the fields, Enter moves
-  past the form's remaining fields (left blank, or a list's current
-  choice kept, as on the web) until X is highlighted, and X is chosen.
-- A `select` field the TUI's form reaches after fields the row does not
-  fill (a generated form's date before its location): Enter keeps those
-  fields' defaults until a list shows a highlighted entry. A form with no such row submitted
-  on its last field's Enter. A list shows its highlight only while
-  it has focus, which is what marks the moment.
-- A `money` field is typed in dollars (`500000` as `5000.00`), as on the
-  `ui` path. A `signed_money` field is the TUI's two inputs, debit then
-  credit: a positive amount is typed in the debit and the credit left
-  blank, a negative one the other way round. A screen with a
-  `submit_selector` and no fields of its own (`Post Journal Entry`) is
-  one Enter.
-- `select`, `select_value` and `search_and_select` fields are chosen by
-  moving down to a highlighted line containing the value
-  (`findItemByText`, `backend/scripts/text-driver-helpers.ts`).
+- A locator is resolved by the debug protocol (`DOM.locate`), which
+  takes Playwright's selectors: CSS with `:has()`, `:has-text()`,
+  `:text-is()` and `:visible`, `text=`, `role=`, `nth=`, and steps
+  joined by `>>`; `first`, `last`, `nth`, `filter({ hasText })` and a
+  locator inside another narrow it as in Playwright. An action waits up
+  to ten seconds for its element, as Playwright does.
+- `click` is a mouse click in the middle of the element (of the part
+  of it on the screen), scrolled onto the screen first; a container
+  (a toolbar, a box) whose middle is drawn on one of its own controls
+  is clicked on the nearest cell of its own instead, the space a
+  browser's middle usually lands on; `fill` focuses the field, empties it and types the
+  value; `selectOption` presses ↓ on the focused select until the option
+  is chosen; `check`/`uncheck` press Space; `press` and
+  `keyboard.press` send the key. After each, a dialog the page opened
+  (`confirm`, `alert`) is answered OK, as the ui path accepts every
+  dialog, and the runner waits until the screen stops changing.
+- `count`, `allTextContents`, `inputValue`, `isEnabled`, `isVisible` and
+  `evaluate` (whether an element has the focus; the login's token in
+  `sessionStorage`) read the page through the protocol, as Playwright
+  reads the DOM.
+- `goto` goes to the route as the address bar does, and `url()` is the
+  route shown.
+- `Download` waits for the file the TUI saves in `tui/` when the link is
+  clicked. `Upload` fails: a terminal has no file picker.
+- A screenshot is the terminal's text, written only when
+  `STEP_RUNNER_TEXT_SCREENS` names a folder; a failed step's terminal
+  text is in `/tmp/step-runner-failures/text/<step>.txt`.
 
-A session step on `/session` (Switch Session) first shows the session
-page (`openSessionScreen`, same module): Escape backs out of the last
-step's screen, up to six times, and from the Menu its "Switch business,
-ledger or language" entry opens it.
-
-`openScreenGenerically` (same module) opens a screen by its menu label:
-the label of the one menu link (`getMenuTree`) whose href is the
-screen's `ui_path`, or `screen_name` when there is no such link. It
-first waits, for up to five seconds, until the screen stops changing
-and shows no "…" progress text. Then, on a screen other than the Menu
-that lists the label as an item (Choose a business lists "New
-Business"), it selects that item; otherwise it presses Escape, up to
-five times, until the Menu's top level shows, and
-`navigateMenuGenerically` searches each top-level Menu section for an
-item matching the label, and throws when none does. A `select` field's
-value is looked for over up to 200 rows. When two menu links share the
-screen's `ui_path` (Locations and Warehouses both open `/locations`),
-the first is used.
-
-A data step with an `api_function` and a `submit_selector` must change
-the database (a step that only adds a line changes nothing until its
-entry is saved, as on the `ui` path): the runner
-counts entities, journal entries, journal lines and staged lines before
-the step and, for up to five seconds, after it, and fails the step when
-nothing changed ("the terminal UI did not carry it out"). Without this a
-step whose keys a screen ignored passed. A step fails when the screen shows the TUI's
-runtime-error banner.
-
-`make test-e2e-tutorial-text` removes the TUI's saved session, starts
-the servers (`ensure-servers`, since `reset-db` stops the backend),
-builds the TUI and runs the tutorial's steps 1 to 8 (`--until 8`): Log
-in, Create Business (from Choose a business, through the TUI's New
-Business wizard), Switch Session (the wizard's "Work in …", then the
-ledger), the two API steps that set up the bank account, the owner's
-capital entry (two Stage Journal Line steps and Post Journal Entry,
-through the TUI's General Journal), Create Location (the TUI's
-Locations), Create Item No Category (Inventory Catalog's I), Cash
-Purchase and Cash Sale (generated screens, from the same descriptions
-as the web's), the rent entry, and the first trial balance check, which
-opens the generated Trial Balance and picks its ledger. It is in
-no gate and not in CI.
-
-The TUI runs on the Svelte the workspace installs (5.56.8) through a
-start-up workaround for `@rlabs-inc/sveltui` 0.1.7, its latest release
-(`docs/tui-design.md`, "Running on Svelte 5.56").
-
-Past step 16 the next steps need screens that are still hand-written
-on the web and so have no TUI screen (docs/pm-application-config.md,
-"Hand-written screens: debt"): Profit and Loss (steps 17 to 19, whose
-checks pass on the books alone), Close Books (step 20) and Rollover To
-New Period (step 25). Also:
-- The driver's `TOP_LEVEL_SECTION_COUNT` (12) is more than the Menu
-  shows to a business's administrator, so a screen in no section is
-  looked for past the end of the list.
-
-Closing this is a change to the fixture rows or to the TUI screens, not
-to the driver.
+`make test-e2e-tutorial-text` removes the TUI's kept `localStorage`,
+starts the servers (`ensure-servers`, since `reset-db` stops the
+backend), builds the TUI and runs the whole tutorial on this path. It
+is in no gate and not in CI.
 
 ### Structural verification, not golden figures — the ledger-isolation checks
 
@@ -883,8 +837,11 @@ steps are skipped, so a test still builds and checks its data there.
 
 ### Browser-only steps
 
-A `ui`-kind screen is a gesture or a check made in the browser, its
-values the screen's fields in order. Each check waits up to ten seconds
+A `ui`-kind screen is a gesture or a check made on the page, in the
+browser or the terminal UI, its values the screen's fields in order. On
+the text path `Page Opens Cleanly` finds no HTTP status (the TUI loads
+no page) and a script error is in the TUI's console file
+(`docs/tui-design.md`), and `Upload` fails. Each check waits up to ten seconds
 for the page to agree, then fails saying what it waited for.
 
 | Step | Values | Does |

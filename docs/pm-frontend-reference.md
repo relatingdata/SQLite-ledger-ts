@@ -862,8 +862,7 @@ entity's entries, saves and removes one (by type), whether the values
 typed can be saved, a blank entry, the fields of a new entry (name,
 label, placeholder) in order, and an entry as lines of text. The web's
 three components give `TypedList.svelte` these and keep their own
-markup; the TUI's `TypedLists.svelte` draws the same lists from the
-same descriptions, so the two load and save the same way.
+markup; the terminal UI draws these same components.
 
 ## `frontend/src/lib/components/SelectableListEditor.svelte` — the shared flat-list+Insert/Delete shell
 

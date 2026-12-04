@@ -1620,7 +1620,7 @@ Root
     - :Field Class=grow Control=text Label=Description Name=description Placeholder=optional
     - :Field Default=once Label=Recurrence Name=recurrence Options="once=Once weekly=Weekly monthly=Monthly yearly=Yearly"
     - :Field Control=text In="weekly monthly yearly" Label="Number of occurrences" Name=occurrences Placeholder="leave blank for ongoing" "When Param"=recurrence
-    - :Section Action=postJournal "Add Label"="+ Add line" Asks=reference "Cancel Label"=Cancel "Enabled State"=balanced Hint="Press Insert to add a line; Delete on an empty field or the account picker to remove one." "Line Edits"=journal "Line Totals"=journal Lines=journalStart Name=lines Reset=yes "Submit Label"=Save "Table Class"="lines-table journal-grid"
+    - :Section Action=postJournal "Add Label"="+ Add line" "Cancel Label"=Cancel "Enabled State"=balanced Hint="Press Insert to add a line; Delete on an empty field or the account picker to remove one." "Line Edits"=journal "Line Totals"=journal Lines=journalStart Name=lines Reset=yes "Submit Label"=Save "Table Class"="lines-table journal-grid"
      a0 :Field Label=Memo Name=memo Placeholder=optional
      a1 :Field Choices=journalAccounts Label=Account Name=account
      a2 :Field Control=amount Label=Debit Name=debit Placeholder=0.00

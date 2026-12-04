@@ -1,18 +1,18 @@
 // Fails when a screen is written by hand in a way the manual does not list.
 //
 // Every screen is described once in application/application.entities
-// and generated for both front ends (docs/pm-application-config.md, "One
-// description, two front ends"). The screens still written by hand are
-// listed there as debt, and this gate keeps that list true and shrinking:
+// and its web page generated from it; the terminal UI draws those same
+// pages (docs/pm-application-config.md, "One description, two front
+// ends"). The pages still written by hand are listed there as debt, and
+// this gate keeps that list true and shrinking:
 // - every hand-written web page (a +page.svelte in git under
-//   frontend/src/routes) and TUI screen (tui/src/screens/*.svelte) is
-//   listed;
+//   frontend/src/routes) is listed;
 // - every listed one exists, so deleting a screen removes it from the list;
 // - no route is both generated (has a Template) and hand-written.
 //
 // Run via `make check-screens-described`; part of `make check-manual`.
 import { execSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +29,6 @@ const webPages = execSync('git ls-files frontend/src/routes', { cwd: ROOT, encod
   .split('\n')
   .filter((f) => f.endsWith('/+page.svelte'))
   .map((f) => f.slice('frontend/src/routes'.length, -'/+page.svelte'.length) || '/');
-const tuiScreens = existsSync(join(ROOT, 'tui/src/screens')) ? readdirSync(join(ROOT, 'tui/src/screens')).filter((f) => f.endsWith('.svelte')) : [];
 
 // The routes the entities describe with a Template: one line per screen,
 // `   "<route>" :Screen ... Template=<name>`, or a variant of one.
@@ -46,11 +45,10 @@ const compare = (what: string, actual: string[], list: string[]) => {
   for (const l of list) if (!actual.includes(l)) failures.push(`${what} ${l} is listed in docs/pm-application-config.md but no longer exists: remove it from the list.`);
 };
 compare('Web page', webPages, listed('hand-written-web'));
-compare('TUI screen', tuiScreens, listed('hand-written-tui'));
 for (const page of webPages) if (templated.has(page)) failures.push(`Web page ${page} is both generated and written by hand.`);
 
 if (failures.length > 0) {
   for (const f of failures) console.log(`❌ ${f}`);
   process.exit(1);
 }
-console.log(`✅ PASS: ${webPages.length} hand-written web pages and ${tuiScreens.length} hand-written TUI screens, all listed; ${templated.size} screens described in the entities.`);
+console.log(`✅ PASS: ${webPages.length} hand-written web pages, all listed; ${templated.size} screens described in the entities.`);

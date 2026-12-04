@@ -1,0 +1,399 @@
+diff --git a/packages/svelte/src/compiler/phases/2-analyze/visitors/AnimateDirective.js b/packages/svelte/src/compiler/phases/2-analyze/visitors/AnimateDirective.js
+index 8c5b1a695..6d2cc2e7d 100644
+--- a/packages/svelte/src/compiler/phases/2-analyze/visitors/AnimateDirective.js
++++ b/packages/svelte/src/compiler/phases/2-analyze/visitors/AnimateDirective.js
+@@ -8,9 +8,6 @@ import { custom_renderer } from '../../../state.js';
+  * @param {Context} context
+  */
+ export function AnimateDirective(node, context) {
+-	if (custom_renderer) {
+-		e.incompatible_with_custom_renderer(node, '`animate:`');
+-	}
+ 
+ 	context.next({ ...context.state, expression: node.metadata.expression });
+ 
+diff --git a/packages/svelte/src/compiler/phases/2-analyze/visitors/BindDirective.js b/packages/svelte/src/compiler/phases/2-analyze/visitors/BindDirective.js
+index 2fe202b30..d181362ee 100644
+--- a/packages/svelte/src/compiler/phases/2-analyze/visitors/BindDirective.js
++++ b/packages/svelte/src/compiler/phases/2-analyze/visitors/BindDirective.js
+@@ -28,7 +28,7 @@ export function BindDirective(node, context) {
+ 		parent?.type === 'SvelteDocument' ||
+ 		parent?.type === 'SvelteBody'
+ 	) {
+-		if (custom_renderer) {
++		if (custom_renderer && !['value', 'checked', 'group', 'this'].includes(node.name)) {
+ 			e.incompatible_with_custom_renderer(node, '`bind:`');
+ 		}
+ 		if (node.name in binding_properties) {
+diff --git a/packages/svelte/src/compiler/phases/2-analyze/visitors/HtmlTag.js b/packages/svelte/src/compiler/phases/2-analyze/visitors/HtmlTag.js
+index 55b038410..13728b69e 100644
+--- a/packages/svelte/src/compiler/phases/2-analyze/visitors/HtmlTag.js
++++ b/packages/svelte/src/compiler/phases/2-analyze/visitors/HtmlTag.js
+@@ -10,9 +10,6 @@ import { custom_renderer } from '../../../state.js';
+  * @param {Context} context
+  */
+ export function HtmlTag(node, context) {
+-	if (custom_renderer) {
+-		e.incompatible_with_custom_renderer(node, '`@html`');
+-	}
+ 	if (context.state.analysis.runes) {
+ 		validate_opening_tag(node, context.state, '@');
+ 	}
+diff --git a/packages/svelte/src/compiler/phases/2-analyze/visitors/SvelteHead.js b/packages/svelte/src/compiler/phases/2-analyze/visitors/SvelteHead.js
+index 4a70ea078..651193638 100644
+--- a/packages/svelte/src/compiler/phases/2-analyze/visitors/SvelteHead.js
++++ b/packages/svelte/src/compiler/phases/2-analyze/visitors/SvelteHead.js
+@@ -9,9 +9,6 @@ import { mark_subtree_dynamic } from './shared/fragment.js';
+  * @param {Context} context
+  */
+ export function SvelteHead(node, context) {
+-	if (custom_renderer) {
+-		e.incompatible_with_custom_renderer(node, '`<svelte:head>`');
+-	}
+ 
+ 	for (const attribute of node.attributes) {
+ 		e.svelte_head_illegal_attribute(attribute);
+diff --git a/packages/svelte/src/compiler/phases/2-analyze/visitors/TransitionDirective.js b/packages/svelte/src/compiler/phases/2-analyze/visitors/TransitionDirective.js
+index 3b78997d2..ef7bb97bb 100644
+--- a/packages/svelte/src/compiler/phases/2-analyze/visitors/TransitionDirective.js
++++ b/packages/svelte/src/compiler/phases/2-analyze/visitors/TransitionDirective.js
+@@ -10,10 +10,6 @@ import { mark_subtree_dynamic } from './shared/fragment.js';
+  * @param {Context} context
+  */
+ export function TransitionDirective(node, context) {
+-	if (custom_renderer) {
+-		const directive = node.intro && node.outro ? '`transition:`' : node.intro ? '`in:`' : '`out:`';
+-		e.incompatible_with_custom_renderer(node, directive);
+-	}
+ 
+ 	mark_subtree_dynamic(context.path);
+ 
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/AnimateDirective.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/AnimateDirective.js
+index c1f1991fa..f88773465 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/AnimateDirective.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/AnimateDirective.js
+@@ -2,6 +2,7 @@
+ /** @import { AST } from '#compiler' */
+ /** @import { ComponentContext } from '../types' */
+ import * as b from '#compiler/builders';
++import { custom_renderer } from '../../../../state.js';
+ import { parse_directive_name } from './shared/utils.js';
+ 
+ /**
+@@ -9,6 +10,9 @@ import { parse_directive_name } from './shared/utils.js';
+  * @param {ComponentContext} context
+  */
+ export function AnimateDirective(node, context) {
++	// a DOM effect: a custom renderer has none
++	if (custom_renderer) return;
++
+ 	const expression =
+ 		node.expression === null
+ 			? b.null
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/BindDirective.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/BindDirective.js
+index 6838e5006..710f728bb 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/BindDirective.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/BindDirective.js
+@@ -1,7 +1,7 @@
+ /** @import { CallExpression, Expression, Pattern } from 'estree' */
+ /** @import { AST } from '#compiler' */
+ /** @import { ComponentContext } from '../types' */
+-import { dev, is_ignored } from '../../../../state.js';
++import { dev, is_ignored, custom_renderer } from '../../../../state.js';
+ import { is_text_attribute } from '../../../../utils/ast.js';
+ import * as b from '#compiler/builders';
+ import { binding_properties } from '../../../bindings.js';
+@@ -78,7 +78,22 @@ export function BindDirective(node, context) {
+ 	/** @type {CallExpression} */
+ 	let call;
+ 
+-	if (property?.event) {
++	if (custom_renderer && node.name !== 'this') {
++		// the renderer's nodes carry value/checked as properties and fire input/change events
++		const kind =
++			node.name === 'value' && parent?.type === 'RegularElement' && parent.name === 'select'
++				? 'select'
++				: node.name;
++		/** @type {Expression} */
++		let value_getter = b.void0;
++		if (node.name === 'group' && parent?.type === 'RegularElement') {
++			const value = /** @type {any} */ (
++				parent.attributes.find((a) => a.type === 'Attribute' && a.name === 'value')
++			);
++			if (value && value.value !== true) value_getter = b.thunk(build_attribute_value(value.value, context).value);
++		}
++		call = b.call('$.bind_custom', context.state.node, b.literal(kind), get, set ?? get, value_getter);
++	} else if (property?.event) {
+ 		call = b.call(
+ 			'$.bind_property',
+ 			b.literal(node.name),
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/HtmlTag.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/HtmlTag.js
+index 6c8b7c035..1fba4b233 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/HtmlTag.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/HtmlTag.js
+@@ -1,6 +1,6 @@
+ /** @import { AST } from '#compiler' */
+ /** @import { ComponentContext } from '../types' */
+-import { is_ignored } from '../../../../state.js';
++import { is_ignored, custom_renderer } from '../../../../state.js';
+ import * as b from '#compiler/builders';
+ import { build_expression } from './shared/utils.js';
+ 
+@@ -26,7 +26,9 @@ export function HtmlTag(node, context) {
+ 	const is_svg = !is_controlled && context.state.metadata.namespace === 'svg';
+ 	const is_mathml = !is_controlled && context.state.metadata.namespace === 'mathml';
+ 
+-	const statement = b.stmt(
++	const statement = custom_renderer
++		? b.stmt(b.call('$.html_custom', context.state.node, b.thunk(html), is_controlled && b.true))
++		: b.stmt(
+ 		b.call(
+ 			'$.html',
+ 			context.state.node,
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/SvelteHead.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/SvelteHead.js
+index f57e333a3..04286ebdc 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/SvelteHead.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/SvelteHead.js
+@@ -3,13 +3,15 @@
+ /** @import { ComponentContext } from '../types' */
+ import * as b from '#compiler/builders';
+ import { hash } from '../../../../../utils.js';
+-import { filename } from '../../../../state.js';
++import { filename, custom_renderer } from '../../../../state.js';
+ 
+ /**
+  * @param {AST.SvelteHead} node
+  * @param {ComponentContext} context
+  */
+ export function SvelteHead(node, context) {
++	// a custom renderer has no document head: nothing to render
++	if (custom_renderer) return;
+ 	// TODO attributes?
+ 	context.state.init.push(
+ 		b.stmt(
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/TransitionDirective.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/TransitionDirective.js
+index bab843de0..5b8245235 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/TransitionDirective.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/TransitionDirective.js
+@@ -3,6 +3,7 @@
+ /** @import { ComponentContext } from '../types' */
+ import { TRANSITION_GLOBAL, TRANSITION_IN, TRANSITION_OUT } from '../../../../../constants.js';
+ import * as b from '#compiler/builders';
++import { custom_renderer } from '../../../../state.js';
+ import { parse_directive_name } from './shared/utils.js';
+ 
+ /**
+@@ -10,6 +11,9 @@ import { parse_directive_name } from './shared/utils.js';
+  * @param {ComponentContext} context
+  */
+ export function TransitionDirective(node, context) {
++	// a DOM effect: a custom renderer has none
++	if (custom_renderer) return;
++
+ 	let flags = node.modifiers.includes('global') ? TRANSITION_GLOBAL : 0;
+ 	if (node.intro) flags |= TRANSITION_IN;
+ 	if (node.outro) flags |= TRANSITION_OUT;
+diff --git a/packages/svelte/src/compiler/phases/3-transform/client/visitors/UseDirective.js b/packages/svelte/src/compiler/phases/3-transform/client/visitors/UseDirective.js
+index 13d305765..65fd41879 100644
+--- a/packages/svelte/src/compiler/phases/3-transform/client/visitors/UseDirective.js
++++ b/packages/svelte/src/compiler/phases/3-transform/client/visitors/UseDirective.js
+@@ -2,6 +2,7 @@
+ /** @import { AST } from '#compiler' */
+ /** @import { ComponentContext } from '../types' */
+ import * as b from '#compiler/builders';
++import { custom_renderer } from '../../../../state.js';
+ import { parse_directive_name } from './shared/utils.js';
+ 
+ /**
+@@ -9,6 +10,9 @@ import { parse_directive_name } from './shared/utils.js';
+  * @param {ComponentContext} context
+  */
+ export function UseDirective(node, context) {
++	// a DOM effect: a custom renderer has none
++	if (custom_renderer) return;
++
+ 	const params = [b.id('$$node')];
+ 
+ 	if (node.expression) {
+diff --git a/packages/svelte/src/internal/client/dom/elements/bindings/custom.js b/packages/svelte/src/internal/client/dom/elements/bindings/custom.js
+new file mode 100644
+index 000000000..29b95c222
+--- /dev/null
++++ b/packages/svelte/src/internal/client/dom/elements/bindings/custom.js
+@@ -0,0 +1,164 @@
++/** @import { Renderer } from '../../../custom-renderer/types.js' */
++import { render_effect, teardown } from '../../../reactivity/effects.js';
++import { untrack } from '../../../runtime.js';
++import { current_renderer } from '../../../custom-renderer/state.js';
++
++/**
++ * The options of a select, through optgroups, in order.
++ * @param {Renderer<any, any, any, any>} r
++ * @param {any} node
++ * @param {any[]} out
++ */
++function options_of(r, node, out = []) {
++	for (let child = r.getFirstChild(node); child; child = r.getNextSibling(child)) {
++		if (r.nodeType(child) !== 'element') continue;
++		if (child.tag === 'option' || child.name === 'option') out.push(child);
++		else options_of(r, child, out);
++	}
++	return out;
++}
++
++/**
++ * An option's value: its value attribute, else its text.
++ * @param {Renderer<any, any, any, any>} r
++ * @param {any} option
++ */
++function option_value(r, option) {
++	if (r.hasAttribute(option, 'value')) {
++		const v = option.__value ?? r.getAttribute(option, 'value');
++		return v;
++	}
++	return String(option.textContent ?? '').trim();
++}
++
++/**
++ * Marks the option holding `value` selected (none when no option holds it).
++ * @param {Renderer<any, any, any, any>} r
++ * @param {any} select
++ * @param {unknown} value
++ */
++export function select_custom_value(r, select, value) {
++	for (const option of options_of(r, select)) {
++		const v = option_value(r, option);
++		if (v === value || String(v) === String(value ?? '')) r.setAttribute(option, 'selected', true);
++		else r.removeAttribute(option, 'selected');
++	}
++}
++
++/**
++ * `bind:value`, `bind:checked` and `bind:group` on a custom renderer's
++ * element: the renderer's nodes hold `value`/`checked` as properties and
++ * fire `input`/`change` (with `{ value }` as the event's data) when the
++ * user changes them.
++ * @param {any} node
++ * @param {'value' | 'select' | 'checked' | 'group'} kind
++ * @param {() => any} get
++ * @param {(value: any) => void} set
++ * @param {(() => any) | undefined} [value_of] the element's value, for a group
++ */
++export function bind_custom(node, kind, get, set, value_of) {
++	var r = /** @type {Renderer<any, any, any, any>} */ (current_renderer);
++	var own = () => (value_of ? value_of() : r.getAttribute(node, 'value'));
++	var numeric = () => {
++		const type = r.getAttribute(node, 'type');
++		return type === 'number' || type === 'range';
++	};
++
++	render_effect(() => {
++		var v = get();
++		untrack(() => {
++			if (kind === 'value') {
++				var text = v == null ? '' : String(v);
++				if (String(node.value ?? '') !== text) node.value = text;
++			} else if (kind === 'select') {
++				// kept on the select, so the renderer can keep it selected
++				// when the options change (a browser's select keeps its value)
++				node.__svelte_bound_value = v;
++				select_custom_value(r, node, v);
++			} else if (kind === 'checked') {
++				node.checked = !!v;
++			} else {
++				var mine = own();
++				node.checked = Array.isArray(v) ? v.includes(mine) : v === mine;
++			}
++		});
++	});
++
++	/** @param {any} event */
++	var handler = (event) => {
++		if (kind === 'value') {
++			var text = node.value ?? event?.data?.value ?? '';
++			set(numeric() ? (text === '' ? null : Number(text)) : text);
++		} else if (kind === 'select') {
++			var chosen = options_of(r, node).find((o) => r.hasAttribute(o, 'selected'));
++			var value = chosen ? option_value(r, chosen) : event?.data?.value;
++			node.__svelte_bound_value = value;
++			set(value);
++		} else if (kind === 'checked') {
++			set(!!node.checked);
++		} else {
++			var mine = own();
++			var now = untrack(get);
++			if (r.getAttribute(node, 'type') === 'checkbox' || Array.isArray(now)) {
++				var list = Array.isArray(now) ? now.filter((x) => x !== mine) : [];
++				set(node.checked ? [...list, mine] : list);
++			} else if (node.checked) {
++				set(mine);
++			}
++		}
++	};
++	var type = kind === 'checked' || kind === 'group' || kind === 'select' ? 'change' : 'input';
++	// a binding's listener goes before the element's own handlers (its
++	// onchange/oninput), so they see the value already bound, as in the DOM
++	r.addEventListener(node, type, handler, { binding: true });
++	teardown(() => r.removeEventListener(node, type, handler));
++}
++
++/**
++ * `{@html}` on a custom renderer: the markup is parsed into the renderer's
++ * own elements and text, inserted before the anchor (or into it, when the
++ * tag is its parent's only child), replaced whenever it changes.
++ * @param {any} anchor
++ * @param {() => any} get
++ * @param {boolean} [is_controlled]
++ */
++export function html_custom(anchor, get, is_controlled = false) {
++	var r = /** @type {Renderer<any, any, any, any>} */ (current_renderer);
++	/** @type {any[]} */
++	var nodes = [];
++	render_effect(() => {
++		var markup = String(get() ?? '');
++		untrack(() => {
++			for (const n of nodes) r.remove(n);
++			nodes = [];
++			var parent = is_controlled ? anchor : r.getParent(anchor);
++			var before = is_controlled ? null : anchor;
++			/** @type {any[]} */
++			var stack = [];
++			var put = (/** @type {any} */ n) => {
++				if (stack.length > 0) r.insert(stack[stack.length - 1], n, null);
++				else {
++					r.insert(parent, n, before);
++					nodes.push(n);
++				}
++			};
++			var decode = (/** @type {string} */ s) =>
++				s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[/** @type {'amp'} */ (e)]);
++			var re = /<\/?([a-zA-Z][\w-]*)([^>]*)>|([^<]+)/g;
++			var m;
++			while ((m = re.exec(markup))) {
++				if (m[3] !== undefined) put(r.createTextNode(decode(m[3])));
++				else if (m[0][1] === '/') stack.pop();
++				else {
++					var el = r.createElement(m[1].toLowerCase());
++					for (const a of m[2].matchAll(/([\w-]+)(?:\s*=\s*"([^"]*)")?/g)) r.setAttribute(el, a[1], a[2] === undefined ? '' : decode(a[2]));
++					put(el);
++					if (!m[0].endsWith('/>') && !['br', 'hr', 'img', 'input'].includes(m[1].toLowerCase())) stack.push(el);
++				}
++			}
++		});
++	});
++	teardown(() => {
++		for (const n of nodes) r.remove(n);
++	});
++}
+diff --git a/packages/svelte/src/internal/client/index.js b/packages/svelte/src/internal/client/index.js
+index f52235dfc..83ad42ff5 100644
+--- a/packages/svelte/src/internal/client/index.js
++++ b/packages/svelte/src/internal/client/index.js
+@@ -52,6 +52,7 @@ export { set_style } from './dom/elements/style.js';
+ export { animation, transition } from './dom/elements/transitions.js';
+ export { bind_active_element } from './dom/elements/bindings/document.js';
+ export { bind_checked, bind_files, bind_group, bind_value } from './dom/elements/bindings/input.js';
++export { bind_custom, html_custom, select_custom_value } from './dom/elements/bindings/custom.js';
+ export {
+ 	bind_buffered,
+ 	bind_current_time,

@@ -1,9 +1,9 @@
 // What a section's Uses components are (AddressList, PhoneList,
 // ContactList): an entity's typed sub-list — one entry per type
 // (Billing, Shipping, Mobile, Help Desk, …) — each saved and removed by
-// type. The web's components (frontend/src/lib/components) draw them with
-// TypedList; the TUI's TypedLists draws the same lists from these same
-// descriptions, so the two cannot differ in what they load or save.
+// type. The components (frontend/src/lib/components) draw them with
+// TypedList, in the browser and, being the same components, in the
+// terminal UI.
 import {
   getTypedAddresses,
   setTypedAddress,

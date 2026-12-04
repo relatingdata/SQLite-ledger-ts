@@ -9,7 +9,8 @@
 | `make dev` | Starts backend (`:3001`) and frontend (`:5173`) together, one `Ctrl+C` stops both |
 | `make dev-verbose` | The same, with `DB_VERBOSE=1` — every SQL statement the backend executes is printed live |
 | `make web-frontend` / `make frontend` | The browser (SvelteKit) frontend alone |
-| `make text-frontend` | The terminal UI (`tui/`, on sveltui), built and run in the current terminal, so not part of `dev`. It currently stops at start-up (*Testing: The Test-Runner*, "`--path text` — driving the terminal UI"). |
+| `make text-frontend` | The terminal UI (`tui/`: the web front end's own pages, rendered in the terminal by svelterm), built and run in the current terminal, so not part of `dev` (`docs/tui-design.md`) |
+| `make tui-renderer` | The terminal UI's renderer, Svelte's custom-renderer branch and svelterm at fixed commits with `tui/vendor/*.patch` applied, built into `tui/.vendor/`; made again when a patch changes (`docs/tui-design.md`, "The renderer") |
 | `make test` | `make test-unit`, the standalone tests on the API path (`make test-steps`), then `make check-manual` ("Gates", below) |
 | `make test-unit` | The unit tests in five levels, `test-unit-frontend`, `test-unit-store`, `test-unit-core`, `test-unit-backend` and `test-unit-calls`, each depending on the one before (*Testing: Unit*, "Levels") |
 | `make test-steps` / `make test-steps-browser` | The standalone tests in `shared-fixtures/tests/`, on the API path or in the browser, each on a fresh database (`scripts/run-step-tests.ts`; `TEST=a,b` runs only those) — see the Testing: E2E chapter, "Standalone tests" |
@@ -17,13 +18,13 @@
 | `make test-e2e-tutorials` | The Retail, Manufacturing and Project Builder fixtures on the API path. `MIDDLEWARE=core` (the default) sends every step through the core middleware's frontend API in-process; `MIDDLEWARE=legacy` runs them on the original middleware. See "The Core Middleware" |
 | `make test-e2e-tutorials-http` | The same three fixtures on the core, over real HTTP: starts the backend with `MIDDLEWARE=core` on `CORE_HTTP_PORT` (default 3101), runs the step runner with `STEP_RUNNER_API_URL`, stops the server |
 | `make test-storage-engine` / `make storage-engine-deps` | The Gleam storage engine's own suite (`storage_engine/`); its dependencies are first cloned at pinned commits into `storage_engine/deps/` by `storage_engine/fetch_deps.sh` |
-| `make test-e2e-tutorial-text` | Builds the terminal UI and runs the tutorial's first step through it (*Testing: The Test-Runner*, "`--path text` — driving the terminal UI") |
+| `make test-e2e-tutorial-text` | Builds the terminal UI and runs the tutorial through it (*Testing: The Test-Runner*, "`--path text` — driving the terminal UI") |
 | `make check-db-consistency` | The consistency check alone, on whatever database currently exists — balanced entries, no orphaned references, referential integrity |
 | `make reset-db` | Stops a running backend and storage engine, copies `backend/data/entities.sqlite` to `backend/data/archive/`, deletes it and `backend/data/core.sqlite`, and builds a new one from `backend/schema/` (`scripts/bootstrap-schema.ts`); the core middleware's database installs itself on first open |
 | `make verify-fresh` | `reset-db`, then `scripts/sanity-check-db-loads.ts`, then `make test` |
 | `make manual` / `make programmer-manual` / `make historical-manual` | Builds the User Manual / this Programmer's Manual / the Historical Design & Decision Log, each from its own source chapters via pandoc + xelatex |
 | `make tutorial-section-user-manual` | The User Manual's Chapter 3 alone, as a PDF, with screenshots from `test-e2e-tutorial-browser` |
-| `make tutorial-section-user-manual-tui` / `make tutorial-section-user-manual-manufacturing-tui` / `make tutorial-section-user-manual-project-builder-tui` | Chapters 3, 4 and 5 as terminal transcripts (3b, 4b, 5b), as PDFs: the API-path tutorial, then `backend/scripts/capture-tui-transcripts.ts`, `capture-manufacturing-tui-transcripts.ts` or `capture-project-builder-tui-transcripts.ts` driving the built terminal UI (`capture-tui.ts`: each screen as it opens, and with a capture's `keys`, again after those keys). They fail while the terminal UI does not start |
+| `make tutorial-section-user-manual-tui` / `make tutorial-section-user-manual-manufacturing-tui` / `make tutorial-section-user-manual-project-builder-tui` | Chapters 3, 4 and 5 as terminal transcripts (3b, 4b, 5b), as PDFs: the API-path tutorial, then `backend/scripts/capture-tui-transcripts.ts`, `capture-manufacturing-tui-transcripts.ts` or `capture-project-builder-tui-transcripts.ts` driving the built terminal UI as the step runner's text path does (`capture-tui.ts`: each screen as it opens, and with a capture's `then`, again after that is done) |
 | `make screens-inventory` | Regenerates `docs/screens-inventory.md` from the live frontend route tree |
 | `make function-inventory` / `make check-function-inventory` | Regenerates / checks `docs/function-inventory.md` against the live backend source |
 | `make servers-status` / `make ensure-servers` / `make stop-servers` | Dev-server lifecycle management, see below |
@@ -82,10 +83,11 @@ first.
 
 ## Testing the terminal frontend
 
-The step runner's `--path text` drives the terminal UI through
-`@microsoft/tui-test`, with the same fixtures as the other paths
-(*Testing: The Test-Runner*, "`--path text` — driving the terminal
-UI"). `docs/tui-design.md` describes the terminal UI.
+The step runner's `--path text` runs each step as `--path ui` does, in
+the terminal UI instead of a browser, through `@microsoft/tui-test`
+and svelterm's debug protocol (*Testing: The Test-Runner*, "`--path
+text` — driving the terminal UI"). `docs/tui-design.md` describes the
+terminal UI.
 
 ## The Wine Retail Business simulation and its companion scripts
 
@@ -245,8 +247,9 @@ make test RUNTIME=deno
 | deno | `deno install --allow-scripts` | `deno run -A --no-check` | `deno task` | `scripts/deno-run-bin.sh` | `deno test -A --no-check` |
 
 A target runs a script, a binary or a package script only through these
-variables. The exception is the terminal UI, which runs on bun
-whatever `RUNTIME` is (`tui/package.json`).
+variables. The exception is the terminal UI, whose build and program
+run on node whatever `RUNTIME` is (`tui/package.json`), as its renderer
+is built for node.
 
 Two modules hide the differences:
 

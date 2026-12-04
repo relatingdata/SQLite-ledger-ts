@@ -903,9 +903,8 @@ item is one of the business's catalog items at `locationName`, and
 posts the invoice to `revenueOrExpenseAccount` and `taxAccount`. A
 catalog item with no location is refused before anything is written;
 a failed receipt or dispatch rolls the invoice back. The web screens
-(`onAccount`, `frontend/src/lib/screen-runtime.ts`) and the terminal
-screens generated from the same descriptions (the TUI's transaction
-form calls the same `onAccount`) call it
+(`onAccount`, `frontend/src/lib/screen-runtime.ts`, which the terminal
+UI runs as the same pages) call it
 through the `postOnAccountInvoice` dispatch entry
 (`call-dispatch/invoices.ts`).
 

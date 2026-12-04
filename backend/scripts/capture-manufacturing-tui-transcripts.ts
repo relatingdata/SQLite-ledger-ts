@@ -6,13 +6,16 @@
 // docs/manual-images-manufacturing-tutorial-tui/. Taller than the retail
 // capture: this business's Balance Sheet has many more accounts. How each
 // is captured: capture-tui.ts.
-import { captureTutorialScreens } from './capture-tui.js';
+import { captureTutorialScreens, clickButton } from './capture-tui.js';
 
 await captureTutorialScreens('Tutorial Window & Door Manufacturing', '../docs/manual-images-manufacturing-tutorial-tui', 60, [
   { label: 'General Journal', name: '05-general-journal' },
   { label: 'Balance Sheet', name: '06-balance-sheet' },
   { label: 'New Business', name: '07-new-business' },
-  { label: 'Business Structure', name: '08-business-structure' },
+  { label: 'Business Structure', name: '08-business-structure', then: [
+    { after: 'item-hierarchies', act: clickButton('Item Hierarchies') },
+    { after: 'other-hierarchies', act: clickButton('Other Hierarchies') },
+  ] },
   { label: 'Purchase', name: '11-purchase' },
   { label: 'Cash Purchase', name: '12-cash-purchase' },
   { label: 'Purchase Order', name: '13-purchase-order' },

@@ -3,23 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "bun": ">=1.0.0"
-  },
   "scripts": {
-    "dev": "bun run build && bun run start",
-    "build": "./sveltui-build",
-    "start": "bun --conditions browser dist/src/cli.mjs"
-  },
-  "dependencies": {
-    "@happy-dom/global-registrator": "^18.0.1",
-    "@rlabs-inc/sveltui": "^0.1.7",
-    "svelte": "^5.38.7",
-    "yoga-layout": "^3.2.1"
+    "build": "node build.mjs",
+    "start": "node dist/app.mjs",
+    "dev": "node build.mjs && node dist/app.mjs"
   },
   "devDependencies": {
     "@microsoft/tui-test": "^0.1.1",
-    "@types/bun": "latest",
+    "rolldown": "1.3.4",
     "typescript": "^5"
   }
 }

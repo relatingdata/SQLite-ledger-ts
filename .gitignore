@@ -71,7 +71,8 @@ frontend/src/routes/arap/quotations/+page.svelte
 frontend/src/routes/arap/rfq/+page.svelte
 application/.generated
 # The TUI's screens generated from application/application.entities.
-tui/src/generated/
+tui/.vendor/
+tui/dist/
 frontend/src/lib/generated.css
 frontend/src/routes/arap/ap-purchase/+page.svelte
 frontend/src/routes/arap/ar-sale/+page.svelte

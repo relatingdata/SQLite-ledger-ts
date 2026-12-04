@@ -1,0 +1,2673 @@
+diff --git a/src/css/compute.ts b/src/css/compute.ts
+index 6edeffa..a972e5c 100644
+--- a/src/css/compute.ts
++++ b/src/css/compute.ts
+@@ -7,7 +7,7 @@ export type StyleMap = NodeMap<ResolvedStyle>
+ import { CSSStyleSheet } from './parser.js'
+ import { matchesSelector } from './selector.js'
+ import { resolveColor, expandLightDark } from './color.js'
+-import { parseCellValue, parseSizeValue, parseJustify, parseAlign, parsePadding } from './values.js'
++import { parseCellValue, parseSizeValue, parseJustify, parseAlign, parsePadding, type Axis } from './values.js'
+ import { collectVariables, resolveVar } from './variables.js'
+ import { computeSpecificity, compareSpecificity } from './specificity.js'
+ import { evaluateMediaQuery, type MediaContext } from './media.js'
+@@ -40,6 +40,10 @@ export interface ResolvedStyle {
+     alignItems: 'start' | 'end' | 'center' | 'stretch'
+     alignSelf: 'auto' | 'start' | 'end' | 'center' | 'stretch'
+     gap: number
++    /** The gap between rows (a column flex's items, a grid's rows); `gap` is the one between columns. */
++    rowGap: number
++    /** Rounded corners asked for (`border-radius`), applied to a single-line border. */
++    rounded: boolean
+     paddingTop: number | string
+     paddingRight: number | string
+     paddingBottom: number | string
+@@ -118,7 +122,10 @@ export interface ResolvedStyle {
+     emptyCells: 'show' | 'hide'
+ }
+ 
+-const INLINE_ELEMENTS = new Set(['span', 'a', 'strong', 'em', 'b', 'i', 'u', 'code', 'small', 'sub', 'sup'])
++const INLINE_ELEMENTS = new Set(['span', 'a', 'strong', 'em', 'b', 'i', 'u', 'code', 'small', 'sub', 'sup',
++    'label', 'abbr', 'cite', 'kbd', 'mark', 'q', 's', 'samp', 'var', 'time', 'del', 'ins', 'dfn', 'bdi', 'bdo', 'data', 'output', 'br', 'img'])
++/** Inline-level boxes with a size of their own, as a browser's user-agent stylesheet makes them. */
++const INLINE_BLOCK_ELEMENTS = new Set(['button', 'input', 'select', 'textarea', 'progress', 'meter'])
+ const TABLE_ELEMENTS: Record<string, ResolvedStyle['display']> = {
+     table: 'table',
+     tr: 'table-row',
+@@ -134,6 +141,7 @@ const TABLE_ELEMENTS: Record<string, ResolvedStyle['display']> = {
+ function defaultDisplay(tag?: string): ResolvedStyle['display'] {
+     if (!tag) return 'block'
+     if (INLINE_ELEMENTS.has(tag)) return 'inline'
++    if (INLINE_BLOCK_ELEMENTS.has(tag)) return 'inline-block'
+     if (tag in TABLE_ELEMENTS) return TABLE_ELEMENTS[tag]!
+     return 'block'
+ }
+@@ -146,7 +154,7 @@ export function defaultStyle(tag?: string): ResolvedStyle {
+         display: defaultDisplay(tag),
+         flexDirection: 'row',
+         justifyContent: 'start', alignItems: 'stretch', alignSelf: 'auto',
+-        gap: 0,
++        gap: 0, rowGap: 0, rounded: false,
+         paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: defaultPaddingLeft,
+         width: null, height: null,
+         minWidth: null, minHeight: null, maxWidth: null, maxHeight: null,
+@@ -258,7 +266,7 @@ export function filterByMedia(stylesheet: CSSStyleSheet, context: MediaContext):
+ 
+ const SUPPORTED_PROPERTIES = new Set([
+     'display', 'flex-direction', 'justify-content', 'align-items', 'align-self',
+-    'gap', 'flex-grow', 'flex-shrink', 'flex-wrap', 'flex', 'order',
++    'gap', 'row-gap', 'column-gap', 'border-radius', 'border-width', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width', 'flex-grow', 'flex-shrink', 'flex-wrap', 'flex', 'order',
+     'grid-template-columns', 'grid-column',
+     'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+     'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+@@ -484,9 +492,11 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+         case 'color': style.fg = resolveColor(v); break
+         case 'background-color':
+         case 'background': style.bg = resolveColor(v); break
+-        case 'font-weight': style.bold = value === 'bold' || parseInt(value) >= 700; break
++        case 'font-weight': style.bold = value === 'bold' || value === 'bolder' || parseInt(value) >= 600; break
+         case 'font-style': style.italic = value === 'italic'; break
+         case 'text-decoration':
++        case 'text-decoration-line':
++            if (value === 'none') { style.underline = false; style.strikethrough = false; break }
+             if (value.includes('underline')) style.underline = true
+             if (value.includes('line-through')) style.strikethrough = true
+             break
+@@ -514,12 +524,20 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+                 style.alignSelf = value === 'flex-start' ? 'start' : value === 'flex-end' ? 'end' : value as ResolvedStyle['alignSelf']
+             }
+             break
+-        case 'gap': style.gap = parseCellValue(value); break
++        case 'gap': {
++            const [row, column] = value.split(/\s+/)
++            style.rowGap = parseCellValue(row, 'y')
++            style.gap = parseCellValue(column ?? row, 'x')
++            break
++        }
++        case 'row-gap': style.rowGap = parseCellValue(value, 'y'); break
++        case 'column-gap': style.gap = parseCellValue(value, 'x'); break
+         case 'padding': {
+             const parts = value.split(/\s+/)
+-            const parsed = parts.map(parseSizeOrCell)
++            const parsed = parts.map((p, i) => parseSizeOrCell(p, shorthandAxis(parts.length, i)))
+             if (parsed.length === 1) {
+-                style.paddingTop = style.paddingRight = style.paddingBottom = style.paddingLeft = parsed[0]
++                style.paddingTop = style.paddingBottom = parsed[0]
++                style.paddingRight = style.paddingLeft = parseSizeOrCell(parts[0], 'x')
+             } else if (parsed.length === 2) {
+                 style.paddingTop = style.paddingBottom = parsed[0]
+                 style.paddingRight = style.paddingLeft = parsed[1]
+@@ -533,21 +551,22 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+             }
+             break
+         }
+-        case 'padding-top': style.paddingTop = parseSizeOrCell(value); break
++        case 'padding-top': style.paddingTop = parseSizeOrCell(value, 'y'); break
+         case 'padding-right': style.paddingRight = parseSizeOrCell(value); break
+-        case 'padding-bottom': style.paddingBottom = parseSizeOrCell(value); break
++        case 'padding-bottom': style.paddingBottom = parseSizeOrCell(value, 'y'); break
+         case 'padding-left': style.paddingLeft = parseSizeOrCell(value); break
+         case 'width': style.width = parseSizeValue(value); break
+-        case 'height': style.height = parseSizeValue(value); break
+-        case 'min-width': style.minWidth = parseCellValue(value); break
+-        case 'min-height': style.minHeight = parseCellValue(value); break
+-        case 'max-width': style.maxWidth = parseCellValue(value); break
+-        case 'max-height': style.maxHeight = parseCellValue(value); break
++        case 'height': style.height = parseSizeValue(value, 'y'); break
++        case 'min-width': style.minWidth = value === 'none' || value === 'auto' ? null : parseCellValue(value); break
++        case 'min-height': style.minHeight = value === 'none' || value === 'auto' ? null : parseCellValue(value, 'y'); break
++        case 'max-width': style.maxWidth = value === 'none' || value === 'auto' ? null : parseCellValue(value); break
++        case 'max-height': style.maxHeight = value === 'none' || value === 'auto' ? null : parseCellValue(value, 'y'); break
+         case 'margin': {
+             const parts = value.split(/\s+/)
+-            const parsed = parts.map(p => p === 'auto' ? -1 as number | string : parseSizeOrCell(p))
++            const parsed = parts.map((p, i) => p === 'auto' ? -1 as number | string : parseSizeOrCell(p, shorthandAxis(parts.length, i)))
+             if (parsed.length === 1) {
+-                style.marginTop = style.marginRight = style.marginBottom = style.marginLeft = parsed[0]
++                style.marginTop = style.marginBottom = parsed[0]
++                style.marginRight = style.marginLeft = parts[0] === 'auto' ? -1 : parseSizeOrCell(parts[0], 'x')
+             } else if (parsed.length === 2) {
+                 style.marginTop = style.marginBottom = parsed[0]
+                 style.marginRight = style.marginLeft = parsed[1]
+@@ -564,23 +583,28 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+         case 'box-sizing':
+             if (value === 'border-box' || value === 'content-box') style.boxSizing = value
+             break
+-        case 'margin-top': style.marginTop = value === 'auto' ? -1 : parseSizeOrCell(value); break
++        case 'margin-top': style.marginTop = value === 'auto' ? -1 : parseSizeOrCell(value, 'y'); break
+         case 'margin-right': style.marginRight = value === 'auto' ? -1 : parseSizeOrCell(value); break
+-        case 'margin-bottom': style.marginBottom = value === 'auto' ? -1 : parseSizeOrCell(value); break
++        case 'margin-bottom': style.marginBottom = value === 'auto' ? -1 : parseSizeOrCell(value, 'y'); break
+         case 'margin-left': style.marginLeft = value === 'auto' ? -1 : parseSizeOrCell(value); break
+         case 'flex': {
+             // flex shorthand: flex: <grow> [<shrink> [<basis>]]
++            // (as in CSS: a lone number is <grow> 1 0; none is 0 0 auto; auto is 1 1 auto)
++            if (value === 'none') { style.flexGrow = 0; style.flexShrink = 0; style.flexBasis = 'auto'; break }
++            if (value === 'auto') { style.flexGrow = 1; style.flexShrink = 1; style.flexBasis = 'auto'; break }
+             const flexParts = value.split(/\s+/)
+-            style.flexGrow = parseFloat(flexParts[0]) || 0
+-            if (flexParts.length > 1) style.flexShrink = parseFloat(flexParts[1]) || 1
+-            if (flexParts.length > 2) style.flexBasis = parseFlexBasis(flexParts[2])
++            const numbers = flexParts.filter(p => /^[\d.]+$/.test(p))
++            const basis = flexParts.find(p => !/^[\d.]+$/.test(p))
++            style.flexGrow = parseFloat(numbers[0] ?? '0') || 0
++            style.flexShrink = numbers.length > 1 ? parseFloat(numbers[1]) : 1
++            style.flexBasis = basis !== undefined ? parseFlexBasis(basis) : (numbers.length > 0 ? 0 : 'auto')
+             break
+         }
+         case 'flex-basis':
+             style.flexBasis = parseFlexBasis(value)
+             break
+         case 'flex-grow': style.flexGrow = parseFloat(value) || 0; break
+-        case 'flex-shrink': style.flexShrink = parseFloat(value) || 1; break
++        case 'flex-shrink': style.flexShrink = isNaN(parseFloat(value)) ? 1 : parseFloat(value); break
+         case 'flex-wrap': style.flexWrap = value === 'wrap' ? 'wrap' : 'nowrap'; break
+         case 'order': style.order = parseInt(value) || 0; break
+         case 'grid-template-columns': style.gridTemplateColumns = value; break
+@@ -633,9 +657,24 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+             break
+         case 'border':
+             if (BORDER_STYLES.has(value)) style.borderStyle = value as ResolvedStyle['borderStyle']
++            else applyBrowserBorder(style, v, null)
+             break
+         case 'border-style':
+             if (BORDER_STYLES.has(value)) style.borderStyle = value as ResolvedStyle['borderStyle']
++            else if (BROWSER_BORDER_STYLES.has(value)) style.borderStyle = lineStyle(style, value)
++            else if (value === 'none' || value === 'hidden') style.borderStyle = 'none'
++            break
++        case 'border-width':
++        case 'border-top-width': case 'border-right-width': case 'border-bottom-width': case 'border-left-width':
++            if (parseFloat(value) === 0 || value === '0') {
++                if (property === 'border-width') style.borderStyle = 'none'
++                else style[sideOf(property)] = false
++            }
++            break
++        case 'border-radius':
++            style.rounded = parseFloat(value) > 0
++            if (style.rounded && style.borderStyle === 'single') style.borderStyle = 'rounded'
++            if (!style.rounded && style.borderStyle === 'rounded') style.borderStyle = 'single'
+             break
+         case 'border-color':
+             style.borderColor = value === 'currentColor' ? style.fg : resolveColor(v)
+@@ -643,10 +682,10 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+         case 'border-corner':
+             if (value === 'h' || value === 'v' || value === 'none') style.borderCorner = value
+             break
+-        case 'border-top': setIndividualBorderSide(style, 'borderTop', value); break
+-        case 'border-right': setIndividualBorderSide(style, 'borderRight', value); break
+-        case 'border-bottom': setIndividualBorderSide(style, 'borderBottom', value); break
+-        case 'border-left': setIndividualBorderSide(style, 'borderLeft', value); break
++        case 'border-top': case 'border-right': case 'border-bottom': case 'border-left':
++            if (value === 'true' || value === '1' || value === 'false' || value === '0') setIndividualBorderSide(style, sideOf(property), value)
++            else applyBrowserBorder(style, v, sideOf(property))
++            break
+         case 'overflow':
+             if (value === 'hidden' || value === 'scroll' || value === 'auto') style.overflow = value
+             else style.overflow = 'visible'
+@@ -663,7 +702,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+             style.wordBreak = value === 'break-all' ? 'break-all' : 'normal'
+             break
+         case 'text-align':
++            // start/end are left/right: the terminal writes left to right
+             if (value === 'center' || value === 'right') style.textAlign = value
++            else if (value === 'end') style.textAlign = 'right'
+             else style.textAlign = 'left'
+             break
+         case 'text-transform':
+@@ -674,9 +715,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+             if (value === 'relative' || value === 'absolute' || value === 'fixed' || value === 'sticky') style.position = value
+             else style.position = 'static'
+             break
+-        case 'top': style.top = parseCellValue(value); break
++        case 'top': style.top = parseCellValue(value, 'y'); break
+         case 'right': style.right = parseCellValue(value); break
+-        case 'bottom': style.bottom = parseCellValue(value); break
++        case 'bottom': style.bottom = parseCellValue(value, 'y'); break
+         case 'left': style.left = parseCellValue(value); break
+         case 'z-index': style.zIndex = parseInt(value) || 0; break
+         case 'visibility': style.visibility = value === 'hidden' ? 'hidden' : 'visible'; break
+@@ -686,9 +727,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+         case 'empty-cells': style.emptyCells = value === 'hide' ? 'hide' : 'show'; break
+         case 'border-spacing': {
+             // One value applies to both axes; two values are horizontal then vertical.
+-            const parts = value.split(/\s+/).map(parseCellValue)
+-            style.borderSpacingH = parts[0] ?? 0
+-            style.borderSpacingV = (parts.length > 1 ? parts[1] : parts[0]) ?? 0
++            const parts = value.split(/\s+/)
++            style.borderSpacingH = parseCellValue(parts[0] ?? '0', 'x')
++            style.borderSpacingV = parseCellValue(parts[1] ?? parts[0] ?? '0', 'y')
+             break
+         }
+         case 'vertical-align':
+@@ -713,6 +754,59 @@ const BORDER_STYLES = new Set([
+     'full-cell',
+ ])
+ 
++/** Browser border line styles; double is drawn double, the rest single. */
++const BROWSER_BORDER_STYLES = new Set(['solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset'])
++
++function sideOf(property: string): 'borderTop' | 'borderRight' | 'borderBottom' | 'borderLeft' {
++    const side = property.split('-')[1]
++    return side === 'top' ? 'borderTop' : side === 'right' ? 'borderRight' : side === 'bottom' ? 'borderBottom' : 'borderLeft'
++}
++
++/** The box-drawing style for a browser line style, rounded when border-radius asks. */
++function lineStyle(style: ResolvedStyle, browserStyle: string): ResolvedStyle['borderStyle'] {
++    if (browserStyle === 'double') return 'double'
++    return style.rounded ? 'rounded' : 'single'
++}
++
++/**
++ * A browser border — `1px solid var(--rule)`, `none`, `0` — on all sides
++ * (side null) or one: any visible line is one cell of box drawing, in its
++ * colour; a zero width or no style draws none.
++ */
++function applyBrowserBorder(style: ResolvedStyle, value: string, side: 'borderTop' | 'borderRight' | 'borderBottom' | 'borderLeft' | null): void {
++    const tokens: string[] = []
++    let depth = 0, current = ''
++    for (const ch of value.trim()) {
++        if (ch === '(') depth++
++        if (ch === ')') depth--
++        if (ch === ' ' && depth === 0) { if (current) tokens.push(current); current = '' } else current += ch
++    }
++    if (current) tokens.push(current)
++    let lineType: string | null = null
++    let zero = false
++    let color: string | null = null
++    for (const token of tokens) {
++        if (BROWSER_BORDER_STYLES.has(token)) lineType = token
++        else if (token === 'none' || token === 'hidden') lineType = 'none'
++        else if (/^[\d.]+(px|rem|em|cell|ch)?$/.test(token) || ['thin', 'medium', 'thick'].includes(token)) zero = parseFloat(token) === 0
++        else color = token
++    }
++    const visible = lineType !== null && lineType !== 'none' && !zero
++    if (side === null) {
++        style.borderStyle = visible ? lineStyle(style, lineType as string) : 'none'
++        style.borderTop = style.borderRight = style.borderBottom = style.borderLeft = true
++    } else if (visible) {
++        if (style.borderStyle === 'none') {
++            style.borderTop = style.borderRight = style.borderBottom = style.borderLeft = false
++            style.borderStyle = lineStyle(style, lineType as string)
++        }
++        style[side] = true
++    } else {
++        style[side] = false
++    }
++    if (visible && color) style.borderColor = color === 'currentColor' ? style.fg : resolveColor(color)
++}
++
+ function setIndividualBorderSide(style: ResolvedStyle, side: 'borderTop' | 'borderRight' | 'borderBottom' | 'borderLeft', value: string): void {
+     const enabled = value === 'true' || value === '1'
+     // When setting individual sides, disable all others first (if this is the first individual side set)
+@@ -731,10 +825,17 @@ function parseFlexBasis(value: string): number | 'auto' {
+     return num
+ }
+ 
+-function parseSizeOrCell(value: string): number | string {
++function parseSizeOrCell(value: string, axis: Axis = 'x'): number | string {
+     if (value.endsWith('%')) return value
+     if (value.startsWith('calc(') || value.startsWith('min(') || value.startsWith('max(') || value.startsWith('clamp(')) return value
+-    return parseCellValue(value)
++    return parseCellValue(value, axis)
++}
++
++/** The axis of a box shorthand's nth value (top, right, bottom, left). */
++function shorthandAxis(count: number, index: number): Axis {
++    if (count === 1) return 'y'
++    if (count === 2 || count === 3) return index === 1 ? 'x' : 'y'
++    return index % 2 === 0 ? 'y' : 'x'
+ }
+ 
+ /** Parse grid-area: an area name, or numeric row-start / col-start / row-end / col-end lines. */
+diff --git a/src/css/defaults.ts b/src/css/defaults.ts
+index 49268bb..ac48615 100644
+--- a/src/css/defaults.ts
++++ b/src/css/defaults.ts
+@@ -40,6 +40,8 @@ th { font-weight: bold; text-align: center; }
+ caption { text-align: center; }
+ figure { margin-left: 2cell; margin-right: 2cell; margin-top: 1cell; margin-bottom: 1cell; }
+ figcaption { font-style: italic; }
++fieldset { border: single; padding: 0 1cell; }
++legend { padding: 0 1cell; }
+ 
+ @media (prefers-color-scheme: dark) {
+     code { color: cyan; }
+diff --git a/src/css/incremental.ts b/src/css/incremental.ts
+index d39fb8c..5fe748e 100644
+--- a/src/css/incremental.ts
++++ b/src/css/incremental.ts
+@@ -1,7 +1,7 @@
+ import { TermNode } from '../renderer/node.js'
+ import { CSSStyleSheet } from './parser.js'
+ import { resolveNode, type ResolvedStyle } from './compute.js'
+-import { collectVariables } from './variables.js'
++import { collectVariablesFor } from './variables.js'
+ 
+ const LAYOUT_PROPERTIES: (keyof ResolvedStyle)[] = [
+     'display', 'flexDirection', 'justifyContent', 'alignItems', 'alignSelf',
+@@ -30,8 +30,8 @@ export function resolveStylesIncremental(
+ ): Map<number, ResolvedStyle> {
+     if (dirtyNodes.size === 0) return existingStyles
+ 
+-    // Collect variables from the full tree — same as full resolution
+-    const variables = collectVariables(root, stylesheet)
++    // Custom properties of the restyled subtrees, each from its ancestors'
++    const variables = collectVariablesFor(dirtyNodes, stylesheet)
+ 
+     // Start with existing styles
+     const result = new Map(existingStyles)
+diff --git a/src/css/selector.ts b/src/css/selector.ts
+index a766664..000ed22 100644
+--- a/src/css/selector.ts
++++ b/src/css/selector.ts
+@@ -152,18 +152,27 @@ export function splitPseudoElement(selector: string): { base: string; pseudoElem
+     return { base: match[1], pseudoElement: match[2] as PseudoElement }
+ }
+ 
++/** The DOM-compatible node queries match with this engine. */
+ export function matchesSelector(node: TermNode, selector: string): boolean {
+     if (node.nodeType !== 'element') return false
+ 
+     const trimmed = selector.trim()
+     if (trimmed === ':root') return node.parent === null
+ 
+-    const parts = splitIntoParts(trimmed)
++    let parts = splitSelectors.get(trimmed)
++    if (!parts) {
++        parts = splitIntoParts(trimmed)
++        if (splitSelectors.size > 20_000) splitSelectors.clear()
++        splitSelectors.set(trimmed, parts)
++    }
+     if (parts.length === 0) return false
+ 
+     return matchParts(node, parts, parts.length - 1)
+ }
+ 
++/** Each selector split once: the stylesheet's selectors are matched against every node. */
++const splitSelectors = new Map<string, SelectorPart[]>()
++
+ function splitIntoParts(selector: string): SelectorPart[] {
+     const parts: SelectorPart[] = []
+     const tokens = tokenizeSelector(selector)
+@@ -285,7 +294,8 @@ function getPreviousElementSibling(node: TermNode): TermNode | null {
+ }
+ 
+ function matchesParsed(node: TermNode, parsed: ParsedSelector): boolean {
+-    if (parsed.tag && node.tag !== parsed.tag) return false
++    // The root stands for the page's html and body elements, which a terminal app has no others of
++    if (parsed.tag && node.tag !== parsed.tag && !(node.tag === 'root' && (parsed.tag === 'html' || parsed.tag === 'body'))) return false
+     if (parsed.id && node.attributes.get('id') !== parsed.id) return false
+ 
+     const nodeClasses = node.classes
+@@ -310,6 +320,8 @@ function matchesPseudo(node: TermNode, pseudo: string, arg?: string): boolean {
+     switch (pseudo) {
+         case 'root': return node.parent === null
+         case 'focus': return node.attributes.get('data-focused') === 'true'
++        case 'focus-visible': return node.attributes.get('data-focused') === 'true'
++        case 'focus-within': return node.attributes.get('data-focus-within') === 'true'
+         case 'hover': return node.attributes.get('data-hovered') === 'true'
+         case 'first-child': return isFirstChild(node)
+         case 'last-child': return isLastChild(node)
+@@ -334,6 +346,36 @@ function matchesPseudo(node: TermNode, pseudo: string, arg?: string): boolean {
+         case 'is':
+             if (!arg) return false
+             return matchesSelectorList(node, arg)
++        case 'has': {
++            // :has(> a b), :has(a): an element below this one that the
++            // relative selector reaches from it
++            if (!arg) return false
++            const scope = `data-svelterm-has-${++hasScopes}`
++            node.attributes.set(scope, '')
++            try {
++                const relative = `[${scope}]${/^[>+~]/.test(arg) ? ' ' : ' '}${arg}`
++                const stack = [...node.children]
++                const following = node.parent ? node.parent.children.slice(node.parent.children.indexOf(node) + 1) : []
++                stack.push(...(/^[+~]/.test(arg) ? following : []))
++                while (stack.length > 0) {
++                    const n = stack.pop()!
++                    if (n.nodeType !== 'element') continue
++                    if (matchesSelector(n, relative)) return true
++                    stack.push(...n.children)
++                }
++                return false
++            } finally {
++                node.attributes.delete(scope)
++            }
++        }
++        // Playwright's text pseudo-classes, which test locators use (the
++        // debug protocol's DOM.locate): text inside the element, ignoring
++        // case and spacing, or (text-is) all of its text, exactly
++        case 'has-text':
++        case 'text':
++            return arg !== undefined && squash(node.textContent).toLowerCase().includes(squash(unquoteArg(arg)).toLowerCase())
++        case 'text-is':
++            return arg !== undefined && squash(node.textContent) === squash(unquoteArg(arg))
+         case 'nth-child':
+             return matchesNth(node, arg, { fromEnd: false, sameType: false })
+         case 'nth-last-child':
+@@ -346,6 +388,10 @@ function matchesPseudo(node: TermNode, pseudo: string, arg?: string): boolean {
+     }
+ }
+ 
++let hasScopes = 0
++const squash = (t: string) => t.replace(/\s+/g, ' ').trim()
++const unquoteArg = (t: string) => t.trim().replace(/^(["'])(.*)\1$/s, '$2')
++
+ function matchesNth(
+     node: TermNode, arg: string | undefined,
+     opts: { fromEnd: boolean; sameType: boolean },
+@@ -410,3 +456,5 @@ function isLastChild(node: TermNode): boolean {
+     const siblings = node.parent.children.filter(c => c.nodeType === 'element')
+     return siblings[siblings.length - 1] === node
+ }
++
++TermNode.matcher = (node, selector) => matchesSelector(node, selector)
+diff --git a/src/css/values.ts b/src/css/values.ts
+index 0a3962c..a976a4d 100644
+--- a/src/css/values.ts
++++ b/src/css/values.ts
+@@ -1,15 +1,50 @@
++import { TermNode } from '../renderer/node.js'
+ import type { ResolvedStyle } from './compute.js'
+ 
+ /** A number with the cell unit or its browser-CSS alias ch (one character width). */
+ const CELL_LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+))(cell|ch)$/
+ 
++/** A browser length: pixels, or rem/em (16px each, the browser default font size). */
++const BROWSER_LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+))(px|rem|em|vw|vh|vmin|vmax)$/
++
++/** The terminal's size in cells, for viewport units (set before each style resolution). */
++export const viewport = { width: 80, height: 24 }
++
++/**
++ * How many browser pixels one cell stands for, across and down: a
++ * character of a page's 13–14px text is about 7px wide, and a 16px
++ * font line is one row — so text and the boxes around it keep the
++ * proportions they have on the screen. Browser lengths become cells by these, so a page's
++ * own CSS lays out on the grid as it does on the screen.
++ */
++export const PIXELS_PER_CELL = { x: 7, y: 16 }
++TermNode.pixelsPerCell = PIXELS_PER_CELL
++const PIXELS_PER_EM = 16
++
++/** The axis a length runs along: across (widths, left/right) or down (heights, top/bottom). */
++export type Axis = 'x' | 'y'
++
+ /**
+  * Parse a length in cells, returning the unrounded number, or null when the
+- * value is not a cell/ch length (keywords like `stretch` end in "ch" too).
++ * value is not a length (keywords like `stretch` end in "ch" too). Cell/ch
++ * lengths are cells; px, rem and em are browser lengths, converted along
++ * the given axis.
+  */
+-export function parseCellLength(value: string): number | null {
+-    const match = CELL_LENGTH.exec(value.trim())
+-    return match ? parseFloat(match[1]) : null
++export function parseCellLength(value: string, axis: Axis = 'x'): number | null {
++    const trimmed = value.trim()
++    const match = CELL_LENGTH.exec(trimmed)
++    if (match) return parseFloat(match[1])
++    const browser = BROWSER_LENGTH.exec(trimmed)
++    if (!browser) return null
++    const n = parseFloat(browser[1])
++    switch (browser[2]) {
++        case 'vw': return n * viewport.width / 100
++        case 'vh': return n * viewport.height / 100
++        case 'vmin': return n * Math.min(viewport.width, viewport.height) / 100
++        case 'vmax': return n * Math.max(viewport.width, viewport.height) / 100
++    }
++    const pixels = parseFloat(browser[1]) * (browser[2] === 'px' ? 1 : PIXELS_PER_EM)
++    return pixels / PIXELS_PER_CELL[axis]
+ }
+ 
+ /**
+@@ -18,20 +53,38 @@ export function parseCellLength(value: string): number | null {
+  * - `0` → 0 (unitless zero is valid CSS)
+  * - Returns 0 for unrecognised values (browser-only units like px, em, rem)
+  */
+-export function parseCellValue(value: string): number {
++export function parseCellValue(value: string, axis: Axis = 'x'): number {
+     if (value === '0') return 0
+-    const length = parseCellLength(value)
+-    return length === null ? 0 : Math.round(length)
++    const length = parseCellLength(value, axis)
++    if (length === null) return 0
++    return isBrowserLength(value) ? toCells(length, axis) : Math.round(length)
+ }
+ 
+-export function parseSizeValue(value: string): number | string | null {
++/** Whether a length is in browser units (px, rem, em) rather than cells. */
++export function isBrowserLength(value: string): boolean {
++    return BROWSER_LENGTH.test(value.trim())
++}
++
++/**
++ * Whole cells for a browser length already divided into cells: across,
++ * to the nearest; down, a row only from about three-quarters of one —
++ * a 16px row is coarse, and the half-row paddings and margins a page
++ * spreads around would otherwise double its height.
++ */
++export function toCells(cells: number, axis: Axis): number {
++    if (axis === 'x') return Math.round(cells)
++    const whole = Math.floor(Math.abs(cells) + 0.3)
++    return cells < 0 ? -whole : whole
++}
++
++export function parseSizeValue(value: string, axis: Axis = 'x'): number | string | null {
+     if (value === 'auto') return null
+     if (value.endsWith('%')) return value
+     // Preserve calc/min/max/clamp expressions as strings for layout-time evaluation
+     if (value.startsWith('calc(') || value.startsWith('min(') || value.startsWith('max(') || value.startsWith('clamp(')) {
+         return value
+     }
+-    return parseCellValue(value)
++    return parseCellValue(value, axis)
+ }
+ 
+ export function parseJustify(value: string): ResolvedStyle['justifyContent'] {
+@@ -56,7 +109,13 @@ export function parseAlign(value: string): ResolvedStyle['alignItems'] {
+ }
+ 
+ export function parsePadding(value: string): { top: number; right: number; bottom: number; left: number } {
+-    const parts = value.split(/\s+/).map(parseCellValue)
++    const raw = value.split(/\s+/)
++    const axes: Axis[][] = [['y'], ['y', 'x'], ['y', 'x', 'y'], ['y', 'x', 'y', 'x']]
++    const parts = raw.map((v, i) => parseCellValue(v, (axes[Math.min(raw.length, 4) - 1] ?? axes[3])[i] ?? 'x'))
++    if (parts.length === 1) {
++        const across = parseCellValue(raw[0], 'x')
++        return { top: parts[0], right: across, bottom: parts[0], left: across }
++    }
+     if (parts.length === 1) {
+         return { top: parts[0], right: parts[0], bottom: parts[0], left: parts[0] }
+     }
+diff --git a/src/css/variables.ts b/src/css/variables.ts
+index cec3f6d..9f9badb 100644
+--- a/src/css/variables.ts
++++ b/src/css/variables.ts
+@@ -2,6 +2,45 @@ import { TermNode } from '../renderer/node.js'
+ import { CSSStyleSheet } from './parser.js'
+ import { matchesSelector } from './selector.js'
+ 
++/**
++ * Custom properties for the elements in some subtrees only (those whose
++ * styles are being resolved again), each starting from what its
++ * ancestors define: a few elements restyled do not cost a walk of the
++ * whole page.
++ */
++export function collectVariablesFor(
++    nodes: Iterable<TermNode>,
++    stylesheet: CSSStyleSheet,
++): Map<number, Map<string, string>> {
++    const result = new Map<number, Map<string, string>>()
++    for (const node of nodes) {
++        if (result.has(node.id)) continue
++        const chain: TermNode[] = []
++        for (let n = node.parent; n; n = n.parent) chain.unshift(n)
++        let inherited = new Map<string, string>()
++        for (const ancestor of chain) {
++            if (ancestor.nodeType !== 'element') continue
++            const known = result.get(ancestor.id)
++            inherited = known ?? ownVariables(ancestor, stylesheet, inherited)
++            result.set(ancestor.id, inherited)
++        }
++        collectNode(node, stylesheet, result, inherited)
++    }
++    return result
++}
++
++function ownVariables(node: TermNode, stylesheet: CSSStyleSheet, inherited: Map<string, string>): Map<string, string> {
++    const vars = new Map(inherited)
++    for (const rule of stylesheet.rules) {
++        if (!rule.declarations.some(d => d.property.startsWith('--'))) continue
++        if (!rule.selectors.some(sel => matchesSelector(node, sel))) continue
++        for (const decl of rule.declarations) {
++            if (decl.property.startsWith('--')) vars.set(decl.property, decl.value)
++        }
++    }
++    return vars
++}
++
+ /** Collect custom properties for each element, with inheritance from ancestors. */
+ export function collectVariables(
+     root: TermNode,
+@@ -20,18 +59,9 @@ function collectNode(
+ ): void {
+     if (node.nodeType !== 'element') return
+ 
+-    // Start with inherited variables
+-    const vars = new Map(inherited)
+-
+-    // Add variables from matching rules
+-    for (const rule of stylesheet.rules) {
+-        if (!rule.selectors.some(sel => matchesSelector(node, sel))) continue
+-        for (const decl of rule.declarations) {
+-            if (decl.property.startsWith('--')) {
+-                vars.set(decl.property, decl.value)
+-            }
+-        }
+-    }
++    // Inherited variables, and those of the rules that match it
++    // (only rules that define a custom property need matching)
++    const vars = ownVariables(node, stylesheet, inherited)
+ 
+     result.set(node.id, vars)
+ 
+diff --git a/src/debug/context.ts b/src/debug/context.ts
+index 362d98e..5f029c9 100644
+--- a/src/debug/context.ts
++++ b/src/debug/context.ts
+@@ -9,6 +9,8 @@ export interface DebugContext {
+     layout: () => Map<number, LayoutBox> | undefined
+     /** Schedule a repaint after a domain mutates the tree. */
+     requestRender?: () => void
++    /** Move the keyboard focus to a node, as element.focus() does. */
++    focus?: (node: TermNode) => void
+ }
+ 
+ /** Depth-first search for a node by id under the context root. */
+diff --git a/src/debug/dom.ts b/src/debug/dom.ts
+index 63460d0..73f2cb7 100644
+--- a/src/debug/dom.ts
++++ b/src/debug/dom.ts
+@@ -7,7 +7,7 @@
+ import { matchesSelector } from '../css/selector.js'
+ import { type DebugContext, findNodeById } from './context.js'
+ import type { DebugDomain } from './server.js'
+-import type { TermNode } from '../renderer/node.js'
++import { TermNode } from '../renderer/node.js'
+ 
+ interface SerialNode {
+     nodeId: number
+@@ -29,6 +29,26 @@ export class DomDomain implements DebugDomain {
+                 return { nodeId: this.firstMatch(params.selector)?.id ?? null }
+             case 'getBoxModel':
+                 return this.boxModel(params.nodeId)
++            case 'locate':
++                return { nodes: this.locate(params.selector, params.within ?? null).map(n => this.describe(n)) }
++            case 'describe':
++                return this.describe(this.node(params.nodeId))
++            case 'nodeAt': {
++                // the element drawn at a screen cell, as a click there lands on it
++                const px = TermNode.pixelsPerCell
++                const hit = (globalThis as any).document?.elementFromPoint?.(params.x * px.x, params.y * px.y) as TermNode | null
++                return { nodeId: hit?.id ?? null, interactive: hit ? isInteractive(hit) : false }
++            }
++            case 'scrollIntoView': {
++                this.node(params.nodeId).scrollIntoView()
++                return {}
++            }
++            case 'focus': {
++                const node = this.node(params.nodeId)
++                this.ctx.focus?.(node)
++                this.ctx.requestRender?.()
++                return {}
++            }
+             case 'setAttribute':
+                 return this.setAttribute(params.nodeId, params.name, params.value)
+             case 'removeAttribute':
+@@ -54,6 +74,100 @@ export class DomDomain implements DebugDomain {
+         return null
+     }
+ 
++    /**
++     * The elements a test locator names, as Playwright reads one: steps
++     * separated by `>>`, each a CSS selector (with `:has-text("…")` and
++     * `:visible`), `text=…`, `role=…[name="…"]` or `nth=N`, each step
++     * looking inside the matches of the one before.
++     */
++    private locate(selector: string, within: number | null): TermNode[] {
++        let scope: TermNode[] = [within === null ? this.ctx.root : this.node(within)]
++        for (const step of selector.split('>>').map(s => s.trim()).filter(Boolean)) {
++            const nth = /^nth=(-?\d+)$/.exec(step)
++            if (nth) {
++                const i = Number(nth[1])
++                const one = i < 0 ? scope[scope.length + i] : scope[i]
++                scope = one ? [one] : []
++                continue
++            }
++            const found: TermNode[] = []
++            for (const base of scope) for (const n of this.descendants(base)) if (this.matchesStep(n, step) && !found.includes(n)) found.push(n)
++            scope = found
++        }
++        return scope
++    }
++
++    private descendants(base: TermNode): TermNode[] {
++        const out: TermNode[] = []
++        const walk = (n: TermNode) => {
++            for (const c of n.children) {
++                if (c.nodeType !== 'element') continue
++                out.push(c)
++                walk(c)
++            }
++        }
++        walk(base)
++        return out
++    }
++
++    private matchesStep(node: TermNode, step: string): boolean {
++        const textStep = /^text=(.*)$/.exec(step)
++        if (textStep) {
++            const want = unquote(textStep[1])
++            return node.children.some(c => c.nodeType === 'text' && normalise(c.text ?? '').includes(normalise(want)))
++        }
++        const roleStep = /^role=([\w-]+)(?:\[name=(.+)\])?$/.exec(step)
++        if (roleStep) {
++            if (!hasRole(node, roleStep[1])) return false
++            return roleStep[2] === undefined || normalise(accessibleName(node)).includes(normalise(unquote(roleStep[2])))
++        }
++        // :visible filters what the CSS (a list of selectors) matches;
++        // the text pseudo-classes (:has-text, :text-is) are the CSS engine's
++        let visibleOnly = false
++        const css = step.replace(/:visible\b/g, () => { visibleOnly = true; return '' }).trim() || '*'
++        if (css !== '*' && !splitList(css).some(one => matchesSelector(node, one.trim() || '*'))) return false
++        if (visibleOnly && !this.isVisible(node)) return false
++        return true
++    }
++
++    private scrolled(node: TermNode, x: number, y: number): { x: number; y: number } {
++        for (let n = node.parent; n; n = n.parent) { x -= n.scrollLeft; y -= n.scrollTop }
++        return { x, y }
++    }
++
++    private isVisible(node: TermNode): boolean {
++        const box = this.ctx.layout()?.get(node.id)
++        if (!box || box.width === 0 || box.height === 0) return false
++        for (let n: TermNode | null = node; n; n = n.parent) if (this.ctx.styles()?.get(n.id)?.display === 'none') return false
++        return true
++    }
++
++    /** What a test needs of an element: its box, text, value, state and (a select's) options. */
++    private describe(node: TermNode): Record<string, any> {
++        const box = this.ctx.layout()?.get(node.id)
++        const options = node.tag === 'select'
++            ? this.descendants(node).filter(o => o.tag === 'option').map(o => ({
++                label: o.textContent.trim(),
++                value: String(o.attributes.get('value') ?? o.textContent.trim()),
++                selected: o.attributes.has('selected') && o.attributes.get('selected') !== 'false',
++            }))
++            : undefined
++        return {
++            nodeId: node.id,
++            tag: node.tag,
++            type: node.attributes.get('type') ?? null,
++            text: node.textContent,
++            value: node.tag === 'select' ? (options?.find(o => o.selected) ?? options?.[0])?.value ?? '' : String(node.attributes.get('value') ?? ''),
++            checked: node.attributes.has('checked') && node.attributes.get('checked') !== 'false',
++            disabled: node.attributes.has('disabled') && node.attributes.get('disabled') !== 'false',
++            focused: node.attributes.get('data-focused') === 'true',
++            visible: this.isVisible(node),
++            // where it is on the screen: its layout box less the scrolling of the boxes it is in
++            box: box ? { ...this.scrolled(node, box.x, box.y), width: box.width, height: box.height } : null,
++            options,
++        }
++    }
++
+     private node(nodeId: number): TermNode {
+         const node = findNodeById(this.ctx.root, nodeId)
+         if (!node) throw new Error(`No node with id ${nodeId}`)
+@@ -96,3 +210,70 @@ function serialise(node: TermNode): SerialNode {
+     }
+     return out
+ }
++
++/** Text compared as Playwright compares it: whitespace collapsed, case ignored. */
++function normalise(text: string): string {
++    return text.replace(/\s+/g, ' ').trim().toLowerCase()
++}
++
++function unquote(text: string): string {
++    const t = text.trim()
++    return (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")) ? t.slice(1, -1) : t
++}
++
++/** An element's ARIA role, implicit (from its tag) or explicit. */
++function hasRole(node: TermNode, role: string): boolean {
++    const explicit = node.attributes.get('role')
++    if (explicit) return explicit === role
++    const type = node.attributes.get('type')
++    switch (role) {
++        case 'button': return node.tag === 'button' || (node.tag === 'input' && (type === 'button' || type === 'submit'))
++        case 'link': return node.tag === 'a' && node.attributes.has('href')
++        case 'textbox': return node.tag === 'textarea' || (node.tag === 'input' && (!type || ['text', 'email', 'search', 'tel', 'url', 'password'].includes(type)))
++        case 'combobox': return node.tag === 'select'
++        case 'checkbox': return node.tag === 'input' && type === 'checkbox'
++        case 'radio': return node.tag === 'input' && type === 'radio'
++        case 'option': return node.tag === 'option'
++        case 'heading': return /^h[1-6]$/.test(node.tag ?? '')
++        case 'row': return node.tag === 'tr'
++        case 'cell': return node.tag === 'td'
++        case 'table': return node.tag === 'table'
++        case 'listitem': return node.tag === 'li'
++        case 'group': return node.tag === 'fieldset'
++        default: return false
++    }
++}
++
++/** An element's accessible name: aria-label, its label, else its text. */
++function accessibleName(node: TermNode): string {
++    const aria = node.attributes.get('aria-label')
++    if (aria) return aria
++    const label = node.closest('label')
++    if (label && node.tag !== 'label') return label.textContent
++    return node.textContent
++}
++
++/** A selector list cut at its top-level commas (not those in brackets, parentheses or quotes). */
++function splitList(list: string): string[] {
++    const out: string[] = []
++    let depth = 0, quote = '', start = 0
++    for (let i = 0; i < list.length; i++) {
++        const ch = list[i]
++        if (quote) { if (ch === quote) quote = ''; continue }
++        if (ch === '"' || ch === "'") quote = ch
++        else if (ch === '(' || ch === '[') depth++
++        else if (ch === ')' || ch === ']') depth--
++        else if (ch === ',' && depth === 0) { out.push(list.slice(start, i)); start = i + 1 }
++    }
++    out.push(list.slice(start))
++    return out
++}
++
++/** A control a click works on by itself: a button, link, field or select (or something inside one). */
++function isInteractive(node: TermNode): boolean {
++    for (let n: TermNode | null = node; n; n = n.parent) {
++        if (['button', 'a', 'input', 'select', 'textarea', 'summary', 'label'].includes(n.tag ?? '')) return true
++        if (n.attributes.get('role') === 'toolbar' || n.attributes.has('tabindex')) return false
++    }
++    return false
++}
+diff --git a/src/index.ts b/src/index.ts
+index 97ce931..6e33e10 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,3 +1,4 @@
++import { execFileSync } from 'node:child_process'
+ import { mount, unmount } from 'svelte/renderer'
+ import type { Component, ComponentType, SvelteComponent } from 'svelte'
+ import { TermNode } from './renderer/index.js'
+@@ -22,12 +23,13 @@ import { type RenderQueueSnapshot } from './render/queue.js'
+ import { parseKeyEvent } from './input/keyboard.js'
+ import { parseMouseEvent, type MouseEvent } from './input/mouse.js'
+ import { hitTest } from './input/hit.js'
++import { viewport, PIXELS_PER_CELL } from './css/values.js'
+ import { FocusManager } from './input/focus.js'
+ import { dispatchEvent } from './input/dispatch.js'
+ import { isCheckableInput, toggleCheckable } from './input/checkable.js'
+ import { applyScrollInput } from './input/scroll.js'
+ import { toggleDetails } from './input/details.js'
+-import { cycleSelect } from './input/select.js'
++import { cycleSelect, selectByTyping } from './input/select.js'
+ import { labelledControl } from './input/label.js'
+ import { TextBuffer } from './components/text-buffer.js'
+ import { syncEditConstraints } from './input/edit-constraints.js'
+@@ -46,6 +48,18 @@ import { emitFocusCursor } from './render/cursor-emit.js'
+ import { enterFullscreen, exitFullscreen } from './terminal/screen.js'
+ import { type TerminalIO, ProcessIO } from './terminal/io.js'
+ 
++/** What keyframes resolve against, the page's custom properties found only
++ * when an animation asks (finding them walks every element against every
++ * rule, which a frame without animations should not pay for). */
++function lazyResolution(root: any, stylesheet: any, scheme: any): { variables: Map<number, Map<string, string>>; scheme: any } {
++    let variables: Map<number, Map<string, string>> | undefined
++    return {
++        get variables() { return variables ??= collectVariables(root, stylesheet) },
++        scheme,
++    }
++}
++
++
+ export interface ConsoleEntry {
+     level: 'log' | 'warn' | 'error' | 'info' | 'debug'
+     args: string[]
+@@ -58,6 +72,8 @@ export interface RunOptions {
+     mouse?: boolean
+     debug?: boolean
+     debugPort?: number
++    /** The app's own debug-protocol domains, served beside svelterm's when debug is on. */
++    debugDomains?: Record<string, { handle(method: string, params: Record<string, any>): any }>
+     io?: TerminalIO
+     onConsole?: (entry: ConsoleEntry) => void
+     /**
+@@ -311,6 +327,8 @@ export function run<Props extends Record<string, any>>(
+ 
+     /** Resolve styles + layout for the current terminal size. */
+     const resolveForRender = (size: { width: number; height: number }) => {
++        viewport.width = size.width
++        viewport.height = size.height
+         root.attributes.set('data-width', String(size.width))
+         root.attributes.set('data-height', String(size.height))
+         const media = { colorScheme: detectedScheme, displayMode: 'terminal' as const, width: size.width, height: size.height }
+@@ -327,10 +345,7 @@ export function run<Props extends Record<string, any>>(
+             }
+         }
+         if (lastStyles && lastFilteredStylesheet) {
+-            animationClock.sync(root, lastStyles, getKeyframes(lastFilteredStylesheet), {
+-                variables: collectVariables(root, lastFilteredStylesheet),
+-                scheme: detectedScheme,
+-            })
++            animationClock.sync(root, lastStyles, getKeyframes(lastFilteredStylesheet), lazyResolution(root, lastFilteredStylesheet, detectedScheme))
+             animationClock.syncTransitions(root, lastStyles)
+             animationClock.apply(lastStyles)
+         }
+@@ -412,10 +427,7 @@ export function run<Props extends Record<string, any>>(
+             )
+             // Newly mounted or restyled nodes may start/stop animations,
+             // and re-resolution resets styles to their base keyframe.
+-            animationClock.sync(root, lastStyles, getKeyframes(lastFilteredStylesheet), {
+-                variables: collectVariables(root, lastFilteredStylesheet),
+-                scheme: detectedScheme,
+-            })
++            animationClock.sync(root, lastStyles, getKeyframes(lastFilteredStylesheet), lazyResolution(root, lastFilteredStylesheet, detectedScheme))
+             animationClock.syncTransitions(root, lastStyles, resolvedIds)
+             animationClock.apply(lastStyles)
+         }
+@@ -462,12 +474,15 @@ export function run<Props extends Record<string, any>>(
+     }
+ 
+     const focusManager = new FocusManager()
++    let typed = '', typedAt = 0
++    TermNode.scroller = (node) => { scrollIntoView(node, lastLayout, lastStyles, ctx); scheduleRender() }
+     focusManager.onSetAttribute = (node, key, value) => ctx.onSetAttribute(node, key, value)
+     focusManager.onRemoveAttribute = (node, key) => ctx.onRemoveAttribute(node, key)
+     focusManager.onFocusChange = (focused, previous) => {
+-        if (previous) dispatchEvent(previous, 'blur')
++        if (previous) { dispatchEvent(previous, 'blur'); dispatchEvent(previous, 'focusout') }
+         if (focused) {
+             dispatchEvent(focused, 'focus')
++            dispatchEvent(focused, 'focusin')
+             scrollIntoView(focused, lastLayout, lastStyles, ctx)
+         }
+     }
+@@ -529,45 +544,69 @@ export function run<Props extends Record<string, any>>(
+             focusManager.focusNext() // pull focus into the modal
+         }
+ 
+-        // Tab cycles focus — but with nothing focusable it falls through
+-        // to keydown so full-screen apps (e.g. a mux) can forward it
++        // As in a browser, keydown goes first, to the focused element (or
++        // the document): a listener's preventDefault() keeps the key's
++        // default action — moving the focus, activating, typing — from
++        // happening.
++        const focused = focusManager.focused
++        const keyTarget = focused ?? findFirstElement(root) ?? root
++        const keydown = dispatchEvent(keyTarget, 'keydown', key)
++        if (keydown.defaultPrevented) { scheduleRender(); return }
++
++        // Tab moves the focus
+         if (key.key === 'Tab' && focusManager.count > 0) {
+             if (key.shift) focusManager.focusPrevious()
+             else focusManager.focusNext()
+             scheduleRender()
+             return
+         }
+-        // Enter belongs to a focused textarea's buffer (newline), not click
+-        if (key.key === 'Enter' && focusManager.focused && focusManager.focused.tag !== 'textarea') {
+-            const target = focusManager.focused
+-            if (hasBooleanAttribute(target, 'disabled')) return
+-            const event = dispatchEvent(target, 'click')
+-            // Default action: open links in browser (unless preventDefault was called)
+-            if (!event.defaultPrevented && target.tag === 'a') {
+-                const href = target.attributes.get('href')
+-                if (href) openUrl(href)
+-            }
+-            if (!event.defaultPrevented && target.tag === 'summary') toggleDetails(target)
+-            if (!event.defaultPrevented && target.tag === 'select') cycleSelect(target, 1)
++        // Enter in a text field submits its form, as a browser's implicit submission does
++        if (key.key === 'Enter' && focused && focused.tag === 'input' && !isCheckableInput(focused)) {
++            const form = focused.closest('form')
++            if (form) submitForm(form, null)
++            scheduleRender()
++            return
++        }
++        // Enter activates a focused control or link (a textarea takes it as a newline)
++        if (key.key === 'Enter' && focused && focused.tag !== 'textarea' && focused.tag !== 'input') {
++            if (focused.tag === 'select') cycleSelect(focused, 1)
++            else activate(focused)
+             scheduleRender()
+             return
+         }
+ 
+-        // Space toggles a focused checkbox or selects a focused radio
+-        if (key.key === ' ' && focusManager.focused && isCheckableInput(focusManager.focused)) {
+-            toggleCheckable(focusManager.focused)
++        // Space toggles a focused checkbox or selects a focused radio, presses a focused button
++        if (key.key === ' ' && focused && isCheckableInput(focused)) {
++            toggleCheckable(focused)
++            scheduleRender()
++            return
++        }
++        if (key.key === ' ' && focused && focused.tag === 'button') {
++            activate(focused)
+             scheduleRender()
+             return
+         }
+ 
+         // A focused select cycles its options (popup-less interaction)
+-        if (focusManager.focused?.tag === 'select') {
+-            if (key.key === 'ArrowUp') { cycleSelect(focusManager.focused, -1); scheduleRender(); return }
+-            if (key.key === 'ArrowDown' || key.key === ' ') { cycleSelect(focusManager.focused, 1); scheduleRender(); return }
++        if (focused?.tag === 'select') {
++            if (key.key === 'ArrowUp') { cycleSelect(focused, -1); scheduleRender(); return }
++            // a space in the middle of typing a choice is part of it
++            const typing = Date.now() - typedAt < 1000 && typed !== ''
++            if (key.key === 'ArrowDown' || (key.key === ' ' && !typing)) { cycleSelect(focused, 1); scheduleRender(); return }
++            // Typing chooses the option whose text starts with what was
++            // typed, as a browser's select does (typed within a second of
++            // the last key, the letters add up)
++            if (key.key.length === 1 && !key.ctrl && !key.meta) {
++                const now = Date.now()
++                typed = now - typedAt < 1000 ? typed + key.key : key.key
++                typedAt = now
++                selectByTyping(focused, typed)
++                scheduleRender()
++                return
++            }
+         }
+ 
+         // Text input for focused input/textarea
+-        const focused = focusManager.focused
+         if (focused && (focused.tag === 'input' || focused.tag === 'textarea') && !isCheckableInput(focused)) {
+             if (!focused.textBuffer) focused.textBuffer = new TextBuffer(focused.attributes.get('value') ?? focused.collectText())
+             syncEditConstraints(focused)
+@@ -594,23 +633,64 @@ export function run<Props extends Record<string, any>>(
+             }
+         }
+ 
+-        const keyTarget = focused ?? findFirstElement(root)
+-        if (keyTarget) {
+-            const event = dispatchEvent(keyTarget, 'keydown', key)
+-            // Default action: unconsumed navigation keys scroll the pane
+-            // around the focus (or the first scroll pane), as in a browser.
+-            // Arrows stay with a focused text field; PageUp/Down always
+-            // scroll; preventDefault() suppresses it.
+-            if (!event.defaultPrevented && !key.ctrl && !key.meta && !key.shift) {
+-                const inTextField = focused && (focused.tag === 'input' || focused.tag === 'textarea')
+-                    && !isCheckableInput(focused)
+-                const wanted = PAGE_SCROLL_KEYS.has(key.key)
+-                    || (!inTextField && ARROW_SCROLL_KEYS.has(key.key))
+-                if (wanted) scrollByKey(keyTarget, key.key)
+-            }
+-            scheduleRender()
++        // Unconsumed navigation keys scroll the pane around the focus (or
++        // the first scroll pane), as in a browser. Arrows stay with a
++        // focused text field; PageUp/Down always scroll.
++        if (!key.ctrl && !key.meta && !key.shift) {
++            const inTextField = focused && (focused.tag === 'input' || focused.tag === 'textarea')
++                && !isCheckableInput(focused)
++            const wanted = PAGE_SCROLL_KEYS.has(key.key)
++                || (!inTextField && ARROW_SCROLL_KEYS.has(key.key))
++            if (wanted) scrollByKey(keyTarget, key.key)
+         }
++        scheduleRender()
++    }
++
++    /**
++     * A click and its default action, as a browser runs them: a submit
++     * button submits its form, a link opens (unless a listener prevented
++     * it), a summary toggles its details.
++     */
++    const activate = (target: TermNode) => {
++        if (hasBooleanAttribute(target, 'disabled')) return
++        const event = dispatchEvent(target, 'click')
++        if (event.defaultPrevented) return
++        const link = target.closest('a')
++        if (link) {
++            const href = (link as any).href ?? link.attributes.get('href')
++            const download = (link as any).download ?? link.attributes.get('download')
++            if (download != null && href) saveDownload(String(href), String(download))
++            else if (href) openUrl(String(href))
++            return
++        }
++        if (target.tag === 'summary') { toggleDetails(target); return }
++        const button = target.closest('button')
++        if (button && (button.attributes.get('type') ?? 'submit') === 'submit') {
++            const form = button.closest('form')
++            if (form) submitForm(form, button)
++        }
++    }
++
++    /** Submit a form: a submit event its listeners handle (a terminal has no page to post to). */
++    const submitForm = (form: TermNode, submitter: TermNode | null) => {
++        const event = dispatchEvent(form, 'submit', { submitter })
++        void event
++    }
++
++    ctx.focus = (node: TermNode) => {
++        if (!focusManager.has(node) && node.nodeType === 'element') focusManager.register(node)
++        focusManager.focusByNode(node)
++        scheduleRender()
+     }
++    ctx.blur = (node: TermNode) => {
++        if (focusManager.focused === node) focusManager.clearFocus()
++        scheduleRender()
++    }
++    ctx.click = (node: TermNode) => {
++        activate(node)
++        scheduleRender()
++    }
++    installDocument(root, focusManager)
+ 
+     /** Scroll the pane a navigation key addresses: the scrollable around
+      *  `from`, else the first scroll pane in the document, else the root. */
+@@ -693,6 +773,7 @@ export function run<Props extends Record<string, any>>(
+                 styles: () => lastStyles,
+                 layout: () => lastLayout,
+                 requestRender: () => { ctx.queue.setFullRecompute(); scheduleRender() },
++                focus: (node: TermNode) => ctx.focus?.(node),
+             }
+             debugServer.registerDomain('Console', consoleDomain)
+             debugServer.registerDomain('DOM', new DomDomain(debugCtx))
+@@ -707,6 +788,7 @@ export function run<Props extends Record<string, any>>(
+                 renderPending: () => renderScheduled || !ctx.queue.isEmpty(),
+             }))
+             debugServer.registerDomain('Runtime', new RuntimeDomain())
++            for (const [name, domain] of Object.entries(options?.debugDomains ?? {})) debugServer.registerDomain(name, domain)
+             consoleDomain.start()
+             consoleDomain.replay(pendingConsole.splice(0))
+             debugServer.start().then(() => {
+@@ -762,6 +844,50 @@ export function run<Props extends Record<string, any>>(
+         if (inline && io instanceof ProcessIO) queryInlineOrigin()
+     })
+ 
++    // The browser's own modal dialogs (alert, confirm, prompt), which
++    // stop the page until answered: drawn over the screen, answered at
++    // the keyboard (Enter for OK, Escape for Cancel), then the page
++    // repainted. Only on a real terminal, where the keys come from.
++    if (io instanceof ProcessIO) {
++        const dialog = (message: string, buttons: string[], input?: string): { ok: boolean; text: string } => {
++            const { width, height } = io.getSize()
++            const inner = Math.min(width - 4, Math.max(40, ...String(message).split('\n').map(l => l.length + 4)))
++            const title = ' localhost says '
++            const lines = String(message).split('\n').flatMap(l => l.match(new RegExp(`.{1,${inner - 4}}`, 'g')) ?? [''])
++            const buttonRow = buttons.map(b => `[ ${b} ]`).join('  ')
++            let text = input ?? ''
++            const draw = () => {
++                const body = [...lines, ...(input !== undefined ? ['', '▏' + text.padEnd(inner - 6)] : []), '', ' '.repeat(Math.max(0, inner - 4 - buttonRow.length)) + buttonRow]
++                const top = Math.max(0, Math.floor((height - body.length - 2) / 2))
++                const left = Math.max(0, Math.floor((width - inner) / 2))
++                let out = `\x1b[${top + 1};${left + 1}H\x1b[0m╭─${title}${'─'.repeat(Math.max(0, inner - 3 - title.length))}╮`
++                body.forEach((l, i) => { out += `\x1b[${top + 2 + i};${left + 1}H│ ${l.slice(0, inner - 4).padEnd(inner - 4)} │` })
++                out += `\x1b[${top + 2 + body.length};${left + 1}H╰${'─'.repeat(inner - 2)}╯`
++                io.write(out)
++            }
++            draw()
++            let ok = false
++            for (;;) {
++                const key = execFileSync('head', ['-c', '1'], { stdio: ['inherit', 'pipe', 'inherit'] }).toString('latin1')
++                if (key === '\r' || key === '\n') { ok = true; break }
++                if (key === '\x1b' || key === '\x03' || key === '') break
++                if (input !== undefined) {
++                    if (key === '\x7f' || key === '\b') text = text.slice(0, -1)
++                    else if (key >= ' ') text += key
++                    draw()
++                }
++            }
++            prevBuffer = null
++            ctx.onResize()
++            scheduleRender()
++            return { ok, text }
++        }
++        const g = globalThis as any
++        g.alert = (message = '') => { dialog(message, ['OK']) }
++        g.confirm = (message = '') => dialog(message, ['Cancel', 'OK']).ok
++        g.prompt = (message = '', value = '') => { const r = dialog(message, ['Cancel', 'OK'], String(value)); return r.ok ? r.text : null }
++    }
++
+     // Detect color scheme in background and re-render if different.
+     // Skipped when the host pinned a scheme via options.colorScheme.
+     let pollRunning = true
+@@ -950,7 +1076,7 @@ function handleMouse(
+         if (mouse.button === 'left' && selection.onMotion(mouse.col, mouse.row)) {
+             redrawSelection()
+         }
+-        const target = hitTest(root, layout, mouse.col, mouse.row)
++        const target = hitTest(root, layout, mouse.col, mouse.row, lastStyles)
+         const hoveredId = target?.id ?? -1
+         if (hoveredId !== lastHoveredId) {
+             updateHover(root, hoveredId, ctx)
+@@ -969,7 +1095,7 @@ function handleMouse(
+     if (mouse.type !== 'press' && mouse.type !== 'scroll') return
+ 
+     if (mouse.button === 'left') {
+-        const target = hitTest(root, layout, mouse.col, mouse.row)
++        const target = hitTest(root, layout, mouse.col, mouse.row, lastStyles)
+         const fieldBox = target && isEditableField(target) ? layout.get(target.id) : undefined
+         if (target && fieldBox) {
+             // Clicks in an editable field drive the field caret/selection;
+@@ -982,19 +1108,20 @@ function handleMouse(
+             if (hadSelection || selection.range() !== null) redrawSelection()
+         }
+         if (target) {
+-            // Disabled interactive elements swallow the click, as in browsers
+-            if (FOCUSABLE_TAGS.has(target.tag ?? '') && hasBooleanAttribute(target, 'disabled')) return
+-            if (FOCUSABLE_TAGS.has(target.tag ?? '')) {
+-                focusManager.focusByNode(target)
+-            }
++            // The click lands on the control or link the element is part of
++            // (a button's text, a link's span), as in browsers: it takes
++            // the focus, and a disabled one swallows the click.
++            let control: TermNode | null = target
++            while (control && !(control.nodeType === 'element' && focusManager.has(control))) control = control.parent
++            if (control && hasBooleanAttribute(control, 'disabled')) return
++            if (control) focusManager.focusByNode(control)
+             if (isCheckableInput(target)) toggleCheckable(target)
+-            const event = dispatchEvent(target, 'click', mouse)
+-            if (!event.defaultPrevented && target.tag === 'a') {
+-                const href = target.attributes.get('href')
+-                if (href) openUrl(href)
+-            }
+-            if (!event.defaultPrevented && target.tag === 'summary') toggleDetails(target)
+-            if (!event.defaultPrevented && target.tag === 'select') cycleSelect(target, 1)
++            // The click and its default action (a link opens, a submit
++            // button submits its form, a summary toggles) as Enter runs them
++            if (ctx.click) ctx.click(target)
++            else dispatchEvent(target, 'click', mouse)
++            const event = { defaultPrevented: false }
++            if (target.tag === 'select') cycleSelect(target, 1)
+             // Clicking a label activates its control, as in browsers
+             if (!event.defaultPrevented) {
+                 const control = labelledControl(target)
+@@ -1006,7 +1133,7 @@ function handleMouse(
+             scheduleRender()
+         }
+     } else if (mouse.button === 'scrollLeft' || mouse.button === 'scrollRight') {
+-        const target = hitTest(root, layout, mouse.col, mouse.row)
++        const target = hitTest(root, layout, mouse.col, mouse.row, lastStyles)
+         if (target) {
+             const scrollTarget = findScrollableAncestor(target, lastStyles)
+             if (scrollTarget) {
+@@ -1028,7 +1155,7 @@ function handleMouse(
+             scheduleRender()
+         }
+     } else if (mouse.button === 'scrollUp' || mouse.button === 'scrollDown') {
+-        const target = hitTest(root, layout, mouse.col, mouse.row)
++        const target = hitTest(root, layout, mouse.col, mouse.row, lastStyles)
+         if (target) {
+             const scrollTarget = findScrollableAncestor(target, lastStyles)
+             if (scrollTarget) {
+@@ -1053,10 +1180,100 @@ function handleMouse(
+ }
+ 
+ 
++/**
++ * The page's document, for code written for a browser: the focused
++ * element, the body (the root), lookups by id and selector, and new
++ * elements. Installed as globalThis.document when nothing else is.
++ */
++function installDocument(root: TermNode, focusManager: FocusManager): void {
++    const g = globalThis as any
++    if (g.document && !g.document.__svelterm) return
++    installWindow(root)
++    g.document = {
++        __svelterm: true,
++        get activeElement() { return focusManager.focused ?? root },
++        get body() { return root },
++        get documentElement() { return root },
++        getElementById: (id: string) => root.querySelector('#' + id),
++        querySelector: (selector: string) => root.querySelector(selector),
++        querySelectorAll: (selector: string) => root.querySelectorAll(selector),
++        createElement: (tag: string) => new TermNode('element', tag.toLowerCase()),
++        // the deepest element laid out at a point (browser pixels)
++        elementFromPoint: (x: number, y: number) => {
++            const cx = Math.floor(x / PIXELS_PER_CELL.x), cy = Math.floor(y / PIXELS_PER_CELL.y)
++            let found: TermNode | null = null
++            // boxes in screen cells: each less the scrolling of the boxes it is in
++            const walk = (n: TermNode, sx: number, sy: number) => {
++                const b = n.cache.layoutBox
++                if (n.nodeType === 'element' && b && cx >= b.x - sx && cx < b.x - sx + b.width && cy >= b.y - sy && cy < b.y - sy + b.height) found = n
++                for (const c of n.children) walk(c, sx + n.scrollLeft, sy + n.scrollTop)
++            }
++            walk(root, 0, 0)
++            return found
++        },
++        createTextNode: (text: string) => new TermNode('text', text),
++        addEventListener: (type: string, handler: any, options?: any) => root.addEventListener(type, handler, options),
++        removeEventListener: (type: string, handler: any, options?: any) => root.removeEventListener(type, handler, options),
++        title: '',
++    }
++}
++
++/**
++ * The window's timing, geometry and listeners, for code written for a
++ * browser: animation frames (every 16ms) and idle callbacks, the
++ * viewport's size and media queries (in the browser pixels a cell stands
++ * for), and window listeners (on the root, where the document's are).
++ */
++function installWindow(root: TermNode): void {
++    const g = globalThis as any
++    g.requestAnimationFrame ??= (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 16)
++    g.cancelAnimationFrame ??= (id: any) => clearTimeout(id)
++    g.requestIdleCallback ??= (cb: (deadline: { didTimeout: boolean; timeRemaining(): number }) => void) =>
++        setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 50 }), 1)
++    g.cancelIdleCallback ??= (id: any) => clearTimeout(id)
++    g.addEventListener ??= (type: string, handler: any, options?: any) => root.addEventListener(type, handler, options)
++    g.removeEventListener ??= (type: string, handler: any, options?: any) => root.removeEventListener(type, handler, options)
++    g.matchMedia ??= (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
++    if (!('innerWidth' in g)) Object.defineProperty(g, 'innerWidth', { get: () => viewport.width * PIXELS_PER_CELL.x, configurable: true })
++    if (!('innerHeight' in g)) Object.defineProperty(g, 'innerHeight', { get: () => viewport.height * PIXELS_PER_CELL.y, configurable: true })
++}
++
++/** A download (a link with a download name): its content saved under that name in the working directory. */
++function saveDownload(href: string, name: string): void {
++    const fileName = name || href.split('/').pop() || 'download'
++    void (async () => {
++        try {
++            const { resolveObjectURL } = await import('node:buffer')
++            const { writeFile } = await import('node:fs/promises')
++            const blob = href.startsWith('blob:') ? resolveObjectURL(href) : undefined
++            const bytes = blob
++                ? new Uint8Array(await blob.arrayBuffer())
++                : href.startsWith('data:')
++                    ? new Uint8Array(Buffer.from(decodeURIComponent(href.slice(href.indexOf(',') + 1)), href.includes(';base64,') ? 'base64' : 'utf8'))
++                    : null
++            if (bytes) await writeFile(fileName, bytes)
++        } catch {
++            /* nothing to save */
++        }
++    })()
++}
++
+ const FOCUSABLE_TAGS = new Set(['button', 'input', 'textarea', 'a', 'select', 'summary'])
+ 
++/**
++ * Focusable as in a browser: a control or link, or anything with a
++ * tabindex (a negative one focusable from script only, never by Tab).
++ */
++function isFocusable(node: TermNode): boolean {
++    if (node.nodeType !== 'element') return false
++    const tabindex = node.attributes.get('tabindex')
++    if (tabindex != null && tabindex !== '') return true
++    if (node.tag === 'a') return node.attributes.has('href')
++    return FOCUSABLE_TAGS.has(node.tag ?? '')
++}
++
+ function registerFocusableNodes(node: TermNode, focusManager: FocusManager): void {
+-    if (node.nodeType === 'element' && FOCUSABLE_TAGS.has(node.tag ?? '')) {
++    if (isFocusable(node)) {
+         focusManager.register(node)
+     }
+     for (const child of node.children) {
+@@ -1065,7 +1282,7 @@ function registerFocusableNodes(node: TermNode, focusManager: FocusManager): voi
+ }
+ 
+ function unregisterFocusableNodes(node: TermNode, focusManager: FocusManager): void {
+-    if (node.nodeType === 'element' && FOCUSABLE_TAGS.has(node.tag ?? '')) {
++    if (node.nodeType === 'element' && focusManager.has(node)) {
+         focusManager.unregister(node)
+     }
+     for (const child of node.children) {
+@@ -1181,14 +1398,16 @@ function scrollIntoView(
+     const borderInset = (styles?.get(scroller.id)?.borderStyle !== 'none' &&
+         styles?.get(scroller.id)?.borderStyle !== undefined) ? 1 : 0
+     const viewTop = scrollerBox.y + borderInset + scroller.scrollTop
+-    const viewBottom = viewTop + scrollerBox.height - borderInset * 2
++    // the root's view is the terminal, however tall its content
++    const viewHeight = scroller.tag === 'root' ? viewport.height : scrollerBox.height
++    const viewBottom = viewTop + viewHeight - borderInset * 2
+ 
+     // Node position relative to scroller content
+     if (nodeBox.y < viewTop) {
+         scroller.scrollTop = nodeBox.y - scrollerBox.y - borderInset
+         ctx.onScroll(scroller)
+     } else if (nodeBox.y + nodeBox.height > viewBottom) {
+-        scroller.scrollTop = nodeBox.y + nodeBox.height - scrollerBox.y - scrollerBox.height + borderInset
++        scroller.scrollTop = Math.min(nodeBox.y - scrollerBox.y - borderInset, nodeBox.y + nodeBox.height - scrollerBox.y - viewHeight + borderInset)
+         ctx.onScroll(scroller)
+     }
+ }
+diff --git a/src/input/dispatch.ts b/src/input/dispatch.ts
+index 05509bb..d6477fc 100644
+--- a/src/input/dispatch.ts
++++ b/src/input/dispatch.ts
+@@ -3,23 +3,44 @@ import { TermNode } from '../renderer/node.js'
+ export interface TermEvent {
+     type: string
+     target: TermNode
++    /** The node whose listener is running, as in a browser. */
++    currentTarget: TermNode | null
+     data?: any
++    /** A keyboard event's key and modifiers, named as a browser's are. */
++    key?: string
++    shiftKey: boolean
++    ctrlKey: boolean
++    altKey: boolean
++    metaKey: boolean
++    /** A custom event's payload. */
++    detail?: any
+     propagationStopped: boolean
+     defaultPrevented: boolean
+     stopPropagation(): void
++    stopImmediatePropagation(): void
+     preventDefault(): void
+ }
+ 
+ function createEvent(type: string, target: TermNode, data?: any): TermEvent {
++    const keyboard = data && typeof data === 'object' && typeof data.key === 'string' && 'ctrl' in data
+     const event: TermEvent = {
+         type,
+         target,
++        currentTarget: null,
+         data,
++        key: keyboard ? data.key : undefined,
++        shiftKey: keyboard ? !!data.shift : false,
++        ctrlKey: keyboard ? !!data.ctrl : false,
++        altKey: keyboard ? !!data.meta : false,
++        metaKey: false,
++        detail: data,
+         propagationStopped: false,
+         defaultPrevented: false,
+         stopPropagation() { event.propagationStopped = true },
++        stopImmediatePropagation() { event.propagationStopped = true },
+         preventDefault() { event.defaultPrevented = true },
+     }
++    event.currentTarget = null
+     return event
+ }
+ 
+@@ -46,6 +67,7 @@ export function dispatchEvent(target: TermNode, type: string, data?: any): TermE
+     for (const node of path) {
+         const handlers = node.listeners.get(captureType)
+         if (handlers) {
++            event.currentTarget = node
+             for (const handler of handlers) {
+                 handler(event)
+             }
+@@ -54,6 +76,7 @@ export function dispatchEvent(target: TermNode, type: string, data?: any): TermE
+     }
+ 
+     // Phase 2: Target (fire both capture and bubble listeners on target)
++    event.currentTarget = target
+     const captureHandlers = target.listeners.get(captureType)
+     if (captureHandlers) {
+         for (const handler of captureHandlers) {
+@@ -74,6 +97,7 @@ export function dispatchEvent(target: TermNode, type: string, data?: any): TermE
+     for (let i = path.length - 1; i >= 0; i--) {
+         const handlers = path[i].listeners.get(type)
+         if (handlers) {
++            event.currentTarget = path[i]
+             for (const handler of handlers) {
+                 handler(event)
+             }
+@@ -81,5 +105,6 @@ export function dispatchEvent(target: TermNode, type: string, data?: any): TermE
+         if (event.propagationStopped) break
+     }
+ 
++    event.currentTarget = null
+     return event
+ }
+diff --git a/src/input/focus.ts b/src/input/focus.ts
+index ab24f12..9869212 100644
+--- a/src/input/focus.ts
++++ b/src/input/focus.ts
+@@ -1,6 +1,20 @@
+ import { TermNode, hasBooleanAttribute } from '../renderer/node.js'
+ import { withinSubtree } from './modal.js'
+ 
++/** The child indexes from the root down to a node. */
++function treePath(node: TermNode): number[] {
++    const path: number[] = []
++    for (let n: TermNode | null = node; n?.parent; n = n.parent) path.unshift(n.parent.children.indexOf(n))
++    return path
++}
++
++/** Negative when a comes before b in the document, positive when after. */
++export function documentOrder(a: TermNode, b: TermNode): number {
++    const pa = treePath(a), pb = treePath(b)
++    for (let i = 0; i < Math.min(pa.length, pb.length); i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
++    return pa.length - pb.length
++}
++
+ export class FocusManager {
+     private elements: TermNode[] = []
+     private focusIndex: number = -1
+@@ -20,9 +34,18 @@ export class FocusManager {
+     }
+ 
+     register(node: TermNode): void {
+-        if (!this.elements.includes(node)) {
+-            this.elements.push(node)
+-        }
++        if (this.elements.includes(node)) return
++        // Tab moves in document order, as a browser's does, whenever the
++        // element was added: find where the node falls among the others.
++        const focused = this.focused
++        let index = this.elements.length
++        while (index > 0 && documentOrder(this.elements[index - 1], node) > 0) index--
++        this.elements.splice(index, 0, node)
++        if (focused) this.focusIndex = this.elements.indexOf(focused)
++    }
++
++    has(node: TermNode): boolean {
++        return this.elements.includes(node)
+     }
+ 
+     unregister(node: TermNode): void {
+@@ -61,8 +84,26 @@ export class FocusManager {
+     }
+ 
+     clearFocus(): void {
+-        if (this.focused) this.clearFocusAttribute(this.focused)
++        const prev = this.focused
++        if (prev) this.clearFocusAttribute(prev)
+         this.focusIndex = -1
++        this.markFocusWithin(prev, null)
++        if (prev) this.onFocusChange?.(null, prev)
++    }
++
++    /** :focus-within — the focused element and its ancestors carry data-focus-within. */
++    private markFocusWithin(prev: TermNode | null, next: TermNode | null): void {
++        const set = (node: TermNode, on: boolean) => {
++            if (on) {
++                if (this.onSetAttribute) this.onSetAttribute(node, 'data-focus-within', 'true')
++                else node.attributes.set('data-focus-within', 'true')
++            } else if (this.onRemoveAttribute) this.onRemoveAttribute(node, 'data-focus-within')
++            else node.attributes.delete('data-focus-within')
++        }
++        const keep = new Set<TermNode>()
++        for (let n = next; n; n = n.parent) keep.add(n)
++        for (let n = prev; n; n = n.parent) if (!keep.has(n)) set(n, false)
++        for (const n of keep) set(n, true)
+     }
+ 
+     /** Step through the ring from `start` until an enabled element is found. */
+@@ -72,6 +113,8 @@ export class FocusManager {
+             const index = ((start + step * offset) % count + count) % count
+             const element = this.elements[index]
+             if (hasBooleanAttribute(element, 'disabled')) continue
++            // focusable from script only (tabindex="-1"): never a Tab stop
++            if (Number(element.attributes.get('tabindex') ?? 0) < 0) continue
+             if (this.scope && !withinSubtree(element, this.scope)) continue
+             this.setFocusIndex(index)
+             return
+@@ -90,6 +133,7 @@ export class FocusManager {
+                 next.attributes.set('data-focused', 'true')
+             }
+         }
++        this.markFocusWithin(prev, next)
+         this.onFocusChange?.(next, prev)
+     }
+ 
+diff --git a/src/input/hit.ts b/src/input/hit.ts
+index e9b749d..6ba87aa 100644
+--- a/src/input/hit.ts
++++ b/src/input/hit.ts
+@@ -6,8 +6,9 @@ export function hitTest(
+     layout: Map<number, LayoutBox>,
+     col: number,
+     row: number,
++    styles?: Map<number, { overflow?: string }>,
+ ): TermNode | null {
+-    return hitTestNode(root, layout, col, row, 0, 0)
++    return hitTestNode(root, layout, col, row, 0, 0, styles)
+ }
+ 
+ function hitTestNode(
+@@ -17,6 +18,7 @@ function hitTestNode(
+     row: number,
+     scrollX: number,
+     scrollY: number,
++    styles?: Map<number, { overflow?: string }>,
+ ): TermNode | null {
+     if (node.nodeType !== 'element') return null
+ 
+@@ -26,7 +28,10 @@ function hitTestNode(
+     // Apply accumulated scroll offset to convert screen coords to layout coords
+     const layoutCol = col + scrollX
+     const layoutRow = row + scrollY
+-    if (!isInBox(layoutCol, layoutRow, box)) return null
++    const inside = isInBox(layoutCol, layoutRow, box)
++    // Content that overflows a box which doesn't clip it is still there
++    // to click, outside the box (as in a browser)
++    if (!inside && (styles?.get(node.id)?.overflow ?? 'visible') !== 'visible') return null
+ 
+     // Accumulate this node's scroll offset for children
+     const childScrollX = scrollX + node.scrollLeft
+@@ -34,9 +39,10 @@ function hitTestNode(
+ 
+     // Check children deepest-first (last child = highest z)
+     for (let i = node.children.length - 1; i >= 0; i--) {
+-        const hit = hitTestNode(node.children[i], layout, col, row, childScrollX, childScrollY)
++        const hit = hitTestNode(node.children[i], layout, col, row, childScrollX, childScrollY, styles)
+         if (hit) return hit
+     }
++    if (!inside) return null
+ 
+     // A union box (inline element in an IFC) bounds its fragments but
+     // only occupies cells its descendants' content covers — ragged
+diff --git a/src/input/keyboard.ts b/src/input/keyboard.ts
+index 74887c9..47b2144 100644
+--- a/src/input/keyboard.ts
++++ b/src/input/keyboard.ts
+@@ -55,6 +55,13 @@ export function parseKeyEvent(data: Buffer | Uint8Array): KeyEvent | null {
+         return { key: String.fromCharCode(byte), ctrl: false, shift: false, meta: false }
+     }
+ 
++    // Any other character (é, א, ü): the key is the character itself, as in a browser
++    if (byte >= 0x80) {
++        const text = decodeBytes(data)
++        const ch = String.fromCodePoint(text.codePointAt(0)!)
++        if (ch !== '\ufffd') return { key: ch, ctrl: false, shift: false, meta: false }
++    }
++
+     return null
+ }
+ 
+@@ -69,6 +76,16 @@ function parseEscapeSequence(data: Buffer | Uint8Array): KeyEvent {
+         return parseCSI(data)
+     }
+ 
++    // SS3 keys (ESC O x): the arrows, Home and End in application cursor mode, F1–F4
++    if (data[1] === 0x4f && data.length >= 3) {
++        const ss3: Record<number, string> = {
++            0x41: 'ArrowUp', 0x42: 'ArrowDown', 0x43: 'ArrowRight', 0x44: 'ArrowLeft',
++            0x48: 'Home', 0x46: 'End', 0x50: 'F1', 0x51: 'F2', 0x52: 'F3', 0x53: 'F4',
++        }
++        const key = ss3[data[2]]
++        if (key) return { key, ctrl: false, shift: false, meta: false }
++    }
++
+     // Alt+key: ESC followed by a printable character or DEL
+     const second = data[1]
+     if (second === 0x7f) {
+diff --git a/src/input/select.ts b/src/input/select.ts
+index 2e43dfb..938c837 100644
+--- a/src/input/select.ts
++++ b/src/input/select.ts
+@@ -42,7 +42,8 @@ export function cycleSelect(select: TermNode, delta: 1 | -1): void {
+ 
+ function collectOptions(node: TermNode, out: TermNode[]): void {
+     for (const child of node.children) {
+-        if (child.nodeType !== 'element') continue
++        // options an {#each} block draws sit in its region, not as the select's own children
++        if (child.nodeType !== 'element') { if (child.children.length > 0) collectOptions(child, out); continue }
+         if (child.tag === 'option') out.push(child)
+         else if (child.tag === 'optgroup') collectOptions(child, out)
+     }
+@@ -57,3 +58,55 @@ function setSelected(option: TermNode, selected: boolean): void {
+         else option.attributes.delete('selected')
+     }
+ }
++
++/**
++ * A select keeps its value while its options change, as a browser's
++ * does: when the value bound to it (Svelte's bind:value, kept on the
++ * select) is one of its new options, that option is the selected one.
++ */
++export function keepBoundValue(select: TermNode): void {
++    const bound = (select as any).__svelte_bound_value
++    if (bound === undefined) return
++    for (const option of selectOptions(select)) {
++        const v = (option as any).__value ?? option.attributes.get('value') ?? option.textContent.trim()
++        const match = v === bound || String(v) === String(bound ?? '')
++        if (match !== hasBooleanAttribute(option, 'selected')) setSelected(option, match)
++    }
++}
++
++/** The select an option or optgroup is in, if any. */
++export function selectOf(node: TermNode | null): TermNode | null {
++    for (let n = node; n; n = n.parent) {
++        if (n.tag === 'select') return n
++        if (n.nodeType === 'element' && n.tag !== 'option' && n.tag !== 'optgroup') return null
++    }
++    return null
++}
++
++/**
++ * The option whose text starts with what was typed chosen, as typing in
++ * a browser's select does: the first after the one selected for a
++ * single letter typed again (so pressing it again moves on), else the
++ * first in the list. Fires change and input when the choice changes.
++ */
++export function selectByTyping(select: TermNode, typed: string): void {
++    const options = selectOptions(select)
++    if (options.length === 0) return
++    const current = selectedIndex(select)
++    const want = typed.toLowerCase()
++    const label = (o: TermNode) => o.textContent.trim().toLowerCase()
++    const repeat = want.length > 1 && [...want].every(c => c === want[0])
++    const prefix = repeat ? want[0] : want
++    const start = repeat || want.length === 1 ? current + 1 : current
++    let next = -1
++    for (let i = 0; i < options.length; i++) {
++        const j = (start + i) % options.length
++        if (label(options[j]).startsWith(prefix)) { next = j; break }
++    }
++    if (next === -1 || next === current) return
++    setSelected(options[current], false)
++    setSelected(options[next], true)
++    const value = selectValue(select)
++    dispatchEvent(select, 'change', { value })
++    dispatchEvent(select, 'input', { value })
++}
+diff --git a/src/layout/engine.ts b/src/layout/engine.ts
+index 8489ba4..b762c2a 100644
+--- a/src/layout/engine.ts
++++ b/src/layout/engine.ts
+@@ -130,7 +130,9 @@ export function computeLayout(
+     availHeight: number,
+ ): Map<number, LayoutBox> {
+     const boxes = new NodeMap<LayoutBox>()
++    laidOut.clear()
+     layoutNode(root, styles, boxes, 0, 0, availWidth, availHeight)
++    laidOut.clear()
+     return boxes
+ }
+ 
+@@ -144,7 +146,37 @@ function layoutNode(
+     if (node.nodeType === 'text') return layoutText(node, boxes, x, y, availWidth, styles)
+     if (node.nodeType === 'comment') return { width: 0, height: 0 }
+     if (node.nodeType === 'fragment') return layoutFragment(node, styles, boxes, x, y, availWidth, availHeight)
+-    return layoutElement(node, styles, boxes, x, y, availWidth, availHeight)
++    // An element laid out again in the space it was laid out in before
++    // (as measuring a flex item, a table's columns or a shrink-to-fit box
++    // does, level upon level) comes out the same: the boxes that layout
++    // made are put back, moved to the new place, instead of the whole
++    // subtree being laid out again.
++    const key = `${availWidth},${availHeight},${intrinsicMeasuring > 0},${forcedWidths.get(node.id)},${forcedHeights.get(node.id)}`
++    const known = laidOut.get(node.id)?.get(key)
++    if (known) {
++        const dx = x - known.x, dy = y - known.y
++        for (const [id, box] of known.boxes) boxes.set(id, { ...box, x: box.x + dx, y: box.y + dy })
++        return { width: known.width, height: known.height }
++    }
++    const size = layoutElement(node, styles, boxes, x, y, availWidth, availHeight)
++    const made: [number, LayoutBox][] = []
++    collectBoxes(node, boxes, made)
++    let byKey = laidOut.get(node.id)
++    if (!byKey) laidOut.set(node.id, byKey = new Map())
++    byKey.set(key, { x, y, width: size.width, height: size.height, boxes: made })
++    return size
++}
++
++/** Each element's layouts in this pass, by the space it had: where, its size, and the boxes made. */
++const laidOut = new Map<number, Map<string, { x: number; y: number; width: number; height: number; boxes: [number, LayoutBox][] }>>()
++
++/** Copies of an element's box and of every box inside it. */
++function collectBoxes(node: TermNode, boxes: Map<number, LayoutBox>, out: [number, LayoutBox][]): void {
++    const box = boxes.get(node.id)
++    if (box) out.push([node.id, { ...box }])
++    for (const child of node.children) collectBoxes(child, boxes, out)
++    if (node.pseudoBefore) collectBoxes(node.pseudoBefore, boxes, out)
++    if (node.pseudoAfter) collectBoxes(node.pseudoAfter, boxes, out)
+ }
+ 
+ function layoutText(
+@@ -274,14 +306,19 @@ function layoutElement(
+     const parentDisplay = layoutParent ? styles.get(layoutParent.id)?.display : undefined
+     const isFlexOrGridChild = parentDisplay === 'flex' || parentDisplay === 'grid'
+     const isContentBox = style?.boxSizing === 'content-box'
+-    let explicitWidth = resolveSize(style?.width, availWidth - margin.left - margin.right)
+-    if (explicitWidth !== null && isContentBox) explicitWidth += inset.left + inset.right
++    // While a shrink-to-fit box measures its content, a percentage width
++    // inside it has nothing definite to be a percentage of: it is auto,
++    // as a browser sizes it (CSS Sizing §5.2.1, cyclic percentages).
++    const percentWidth = typeof style?.width === 'string' && style.width.includes('%')
++    let explicitWidth = forcedWidths.get(node.id)
++        ?? (intrinsicMeasuring > 0 && percentWidth ? null : resolveSize(style?.width, availWidth - margin.left - margin.right))
++    if (explicitWidth !== null && isContentBox && !forcedWidths.has(node.id)) explicitWidth += inset.left + inset.right
+     // Flex/grid children are sized by their parent algorithm, not clamped to available width
+     const nodeWidth = explicitWidth !== null
+         ? (isFlexOrGridChild ? explicitWidth : Math.min(explicitWidth, availWidth - margin.left - margin.right))
+         : null
+-    let nodeHeight = resolveSize(style?.height, availHeight - margin.top - margin.bottom)
+-    if (nodeHeight !== null && isContentBox) nodeHeight += inset.top + inset.bottom
++    let nodeHeight = forcedHeights.get(node.id) ?? resolveSize(style?.height, availHeight - margin.top - margin.bottom)
++    if (nodeHeight !== null && isContentBox && !forcedHeights.has(node.id)) nodeHeight += inset.top + inset.bottom
+ 
+     // Apply max-width/max-height to available space so children (e.g. flex-wrap) respect constraints
+     let effectiveW = nodeWidth ?? (availWidth - margin.left - margin.right)
+@@ -294,27 +331,45 @@ function layoutElement(
+     const display = style?.display ?? 'block'
+     let content: { width: number; height: number }
+ 
+-    if (display === 'flex') {
+-        content = positionChildren(
+-            childrenWithPseudos(node), styles, boxes,
+-            boxX + inset.left, boxY + inset.top, innerW, innerH,
+-            style?.flexDirection ?? 'column', style?.gap ?? 0,
+-            style?.justifyContent ?? 'start', style?.alignItems ?? 'start',
+-            style?.flexWrap ?? 'nowrap',
+-        )
+-    } else if (display === 'table' || display === 'inline-table') {
+-        content = layoutTable(node, styles, boxes, boxX + inset.left, boxY + inset.top, innerW, innerH)
+-    } else if (display === 'grid' && style) {
+-        content = layoutGrid(node, styles, boxes, boxX + inset.left, boxY + inset.top, innerW, innerH, style)
+-    } else {
+-        // block or inline — use block flow (inline children flow horizontally within)
+-        content = layoutBlockFlow(childrenWithPseudos(node), styles, boxes, boxX + inset.left, boxY + inset.top, innerW, innerH)
++    // A fieldset's legend sits in its top border, as a browser draws it:
++    // laid out on the border row, shrink-wrapped, and out of the content flow.
++    const legend = renderedLegend(node, styles, borderWidth > 0 && style?.borderTop !== false)
++    let legendWidth = 0
++    if (legend) {
++        const legendX = boxX + (style?.borderLeft !== false ? borderWidth : 0)
++        const legendSize = layoutNode(legend, styles, boxes, legendX, boxY, Math.max(innerW, effectiveW - 2 * borderWidth), 1)
++        legendWidth = legendSize.width + legendX - boxX
++        // A legend of several lines straddles the border on its first: the content starts below its last
++        if (legendSize.height > 1) inset.top += legendSize.height - 1
+     }
++    const flowChildren = legend ? childrenWithPseudos(node).filter(c => c !== legend) : null
++
++    const layContent = (w: number): { width: number; height: number } => {
++        if (display === 'flex') {
++            return positionChildren(
++                flowChildren ?? childrenWithPseudos(node), styles, boxes,
++                boxX + inset.left, boxY + inset.top, w, innerH,
++                style?.flexDirection ?? 'column', mainGap(style),
++                style?.justifyContent ?? 'start', style?.alignItems ?? 'start',
++                style?.flexWrap ?? 'nowrap', crossGap(style), nodeHeight !== null || node.tag === 'root',
++                Math.max(0, (style?.minHeight ?? 0) - inset.top - inset.bottom),
++            )
++        } else if (display === 'table' || display === 'inline-table') {
++            return layoutTable(node, styles, boxes, boxX + inset.left, boxY + inset.top, w, innerH)
++        } else if (display === 'grid' && style) {
++            return layoutGrid(node, styles, boxes, boxX + inset.left, boxY + inset.top, w, innerH, style)
++        } else {
++            // block or inline — use block flow (inline children flow horizontally within)
++            return layoutBlockFlow(flowChildren ?? childrenWithPseudos(node), styles, boxes, boxX + inset.left, boxY + inset.top, w, innerH)
++        }
++        return { width: 0, height: 0 }
++    }
++    content = layContent(innerW)
+ 
+     // Block elements fill parent width; inline/inline-block shrink-wrap to content.
+     // Flex/grid children are sized by the flex/grid algorithm, so they shrink-wrap.
+     const isBlock = (display === 'block' || display === 'flex' || display === 'grid' || display === 'table')
+-        && !isFlexOrGridChild
++        && !isFlexOrGridChild && !isBorderLegend(node, styles)
+     // Paint primitives (svt-region) have no meaningful content size — they
+     // exist to fill an allocated cell area. Default to the parent's available
+     // box on both axes when no explicit dimension was given, like an
+@@ -330,6 +385,16 @@ function layoutElement(
+         autoWidth = Math.min(intrinsicImage.width + inset.left + inset.right,
+             availWidth - margin.left - margin.right)
+     }
++    // A shrink-wrapped fieldset is wide enough for its legend, as a browser's is
++    if (legend && !isBlock) autoWidth = Math.max(autoWidth, legendWidth + borderWidth + 1)
++    // A text field is about 20 characters wide by default, as a browser's is (size=20, cols=20)
++    if ((node.tag === 'input' || node.tag === 'textarea') && !isBlock && explicitWidth === null) {
++        const type = node.attributes.get('type')
++        if (type !== 'checkbox' && type !== 'radio' && type !== 'hidden') {
++            const chars = Number(node.attributes.get(node.tag === 'input' ? 'size' : 'cols')) || 20
++            autoWidth = Math.max(autoWidth, Math.min(chars + inset.left + inset.right, availWidth - margin.left - margin.right))
++        }
++    }
+     // A select shrink-wraps to its longest option label plus the " ▾" indicator
+     if (node.tag === 'select') {
+         autoWidth = Math.max(autoWidth, longestOptionLength(node) + 2 + inset.left + inset.right)
+@@ -344,13 +409,62 @@ function layoutElement(
+             ? intrinsicImage.height + inset.top + inset.bottom
+             : intrinsicHeight + inset.top + inset.bottom
+     const finalWidth = constrain(nodeWidth ?? autoWidth, style?.minWidth, style?.maxWidth)
+-    const finalHeight = constrain(nodeHeight ?? autoHeight, style?.minHeight, style?.maxHeight)
++    // A box narrower than the space its content was laid out in (shrink-
++    // wrapped, or held to a max-width) lays it out again in its own width,
++    // so centred or right-aligned content lines up inside it.
++    const ownInnerW = finalWidth - inset.left - inset.right
++    let laidHeight = autoHeight
++    if (ownInnerW < innerW && ownInnerW > 0 && node.tag !== 'select' && !intrinsicImage) {
++        const again = layContent(ownInnerW)
++        if (!isFillPrimitive) laidHeight = Math.max(again.height, node.tag === 'input' || node.tag === 'textarea' ? 1 : 0) + inset.top + inset.bottom
++    }
++    const finalHeight = constrain(nodeHeight ?? laidHeight, style?.minHeight, style?.maxHeight)
+ 
+     boxes.set(node.id, { x: boxX, y: boxY, width: finalWidth, height: finalHeight })
+     // Return outer size including margin
+     return { width: finalWidth + margin.left + margin.right, height: finalHeight + margin.top + margin.bottom }
+ }
+ 
++/**
++ * Heights a flex container has given its items (a stretched row item, a
++ * grown or shrunk column item): definite for their own layout, as CSS
++ * Flexbox §9.8 makes them, though their style says auto.
++ */
++const forcedHeights = new Map<number, number>()
++const forcedWidths = new Map<number, number>()
++
++/** Above zero while a shrink-to-fit box measures its content (see layoutElement). */
++let intrinsicMeasuring = 0
++
++/** The legend a fieldset draws in its top border: its first rendered element child, when that is a legend. */
++function renderedLegend(node: TermNode, styles: Map<number, ResolvedStyle>, hasTopBorder: boolean): TermNode | null {
++    if (node.tag !== 'fieldset' || !hasTopBorder) return null
++    for (const child of node.children) {
++        if (child.nodeType !== 'element') continue
++        if (styles.get(child.id)?.display === 'none') continue
++        return child.tag === 'legend' ? child : null
++    }
++    return null
++}
++/** A legend drawn in its fieldset's border shrink-wraps, as a browser's does. */
++function isBorderLegend(node: TermNode, styles: Map<number, ResolvedStyle>): boolean {
++    if (node.tag !== 'legend' || !node.parent) return false
++    const parentStyle = styles.get(node.parent.id)
++    const bordered = !!parentStyle?.borderStyle && parentStyle.borderStyle !== 'none' && parentStyle.borderTop !== false
++    return renderedLegend(node.parent, styles, bordered) === node
++}
++
++/** A flex container's gap along its main axis: across for a row, down for a column. */
++function mainGap(style: ResolvedStyle | undefined): number {
++    const column = style?.flexDirection === 'column' || style?.flexDirection === 'column-reverse'
++    return (column ? style?.rowGap : style?.gap) ?? 0
++}
++/** The gap between wrapped lines: down for a row, across for a column. */
++function crossGap(style: ResolvedStyle | undefined): number {
++    const column = style?.flexDirection === 'column' || style?.flexDirection === 'column-reverse'
++    return (column ? style?.gap : style?.rowGap) ?? 0
++}
++
+ function longestOptionLength(select: TermNode): number {
+     let longest = 0
+     const walk = (node: TermNode) => {
+@@ -385,8 +499,9 @@ function layoutAbsolute(
+     const content = positionChildren(
+         childrenWithPseudos(node), styles, boxes,
+         x + inset.left, y + inset.top, innerW, innerH,
+-        style.flexDirection ?? 'column', style.gap ?? 0,
++        style.flexDirection ?? 'column', mainGap(style),
+         style.justifyContent ?? 'start', style.alignItems ?? 'start',
++        'nowrap', crossGap(style),
+     )
+ 
+     const finalWidth = constrain(nodeWidth ?? (content.width + inset.left + inset.right), style.minWidth, style.maxWidth)
+@@ -795,7 +910,16 @@ function measureColumnWidths(
+             while (grid.occupied[r][col]) col++
+             const span = cellColspan(grid, cell)
+             if (span === 1) {
+-                const size = layoutNode(cell, styles, boxes, 0, 0, availW, availH)
++                // A cell's content measures at its own size: a percentage
++                // width inside it (an input's 100%) is auto here, as in a
++                // browser's automatic table layout
++                intrinsicMeasuring++
++                let size
++                try {
++                    size = layoutNode(cell, styles, boxes, 0, 0, availW, availH)
++                } finally {
++                    intrinsicMeasuring--
++                }
+                 colWidths[col] = Math.max(colWidths[col], size.width)
+             }
+             col += span
+@@ -929,8 +1053,22 @@ function layoutTableChildren(
+     for (let i = 0; i < colWidths.length; i++) {
+         if (colHints[i] !== undefined) colWidths[i] = Math.max(colWidths[i], colHints[i])
+     }
+-    const colsWidth = colWidths.reduce((sum, w) => sum + w, 0)
++    let colsWidth = colWidths.reduce((sum, w) => sum + w, 0)
+         + gaps.col * Math.max(0, colWidths.length - 1)
++    // A table given a width (width: 100%) is that wide: its columns share
++    // the extra in proportion to their content, as a browser's automatic
++    // table layout widens them.
++    if (tableStyle?.width != null && colsWidth < availW && colWidths.length > 0) {
++        const extra = availW - colsWidth
++        const content = colWidths.reduce((sum, w) => sum + w, 0) || colWidths.length
++        let given = 0
++        for (let i = 0; i < colWidths.length; i++) {
++            const share = i === colWidths.length - 1 ? extra - given : Math.floor(extra * (colWidths[i] || 1) / content)
++            colWidths[i] += share
++            given += share
++        }
++        colsWidth = availW
++    }
+ 
+     // Measure caption against availW so the table can grow to fit it.
+     let captionWidth = 0
+@@ -962,22 +1100,23 @@ function layoutGrid(
+     if (children.length === 0) return { width: 0, height: 0 }
+ 
+     const areas = style.gridTemplateAreas ? parseTemplateAreas(style.gridTemplateAreas) : null
+-    let colWidths = parseGridTemplate(style.gridTemplateColumns ?? '', availW)
++    let colWidths = parseGridTemplate(style.gridTemplateColumns ?? '', availW, style.gap ?? 0, children.length)
+     if (colWidths.length === 0 && areas && areas.columnCount > 0) {
+         // Areas without a column template: split the width evenly
+         colWidths = Array(areas.columnCount).fill(Math.floor(availW / areas.columnCount))
+     }
+-    const rowHeights = parseGridTemplate(style.gridTemplateRows ?? '', availH)
++    const rowHeights = parseGridTemplate(style.gridTemplateRows ?? '', availH, style.rowGap ?? 0)
+     const numCols = colWidths.length || 1
+     const columnFlow = style.gridAutoFlow === 'column'
+     // Column flow wraps at the explicit row count; implicit columns take
+     // the last explicit column's width.
+     const numRows = rowHeights.length || 1
+     const gap = style.gap ?? 0
++    const rowGap = style.rowGap ?? 0
+ 
+     // Pre-compute border-adjusted gaps for grid children
+     let hGap = gap
+-    let vGap = gap
++    let vGap = rowGap
+     if (children.length >= 2) {
+         // Check first two adjacent children for horizontal collapse
+         if (numCols >= 2 && shouldAdjustBorderGap(styles.get(children[0].id), styles.get(children[1].id), 'horizontal')) {
+@@ -985,7 +1124,7 @@ function layoutGrid(
+         }
+         // Check first child and first child of second row for vertical collapse
+         if (children.length > numCols && shouldAdjustBorderGap(styles.get(children[0].id), styles.get(children[numCols].id), 'vertical')) {
+-            vGap = Math.max(-1, gap - 1)
++            vGap = Math.max(-1, rowGap - 1)
+         }
+     }
+ 
+@@ -1030,12 +1169,32 @@ function layoutGrid(
+         const rowY = y + trackOffset(trackHeights, row, vGap)
+         const rh = trackSpanSize(trackHeights, row, rowSpan, vGap)
+ 
+-        layoutNode(child, styles, boxes, colX, rowY, colW, rh)
+-
+-        const childBox = boxes.get(child.id)
+-        if (childBox) {
+-            childBox.width = colW
+-            childBox.height = rh
++        // align-items/align-self: a stretched item fills its area (its height
++        // definite for its own content); start, center and end keep its own
++        // height and place it within the area.
++        const childStyle = styles.get(child.id)
++        const align = childStyle?.alignSelf && childStyle.alignSelf !== 'auto' ? childStyle.alignSelf : style.alignItems
++        const stretch = (align === 'stretch' || align === undefined) && childStyle?.height == null
++        if (stretch) {
++            forcedHeights.set(child.id, rh)
++            try {
++                layoutNode(child, styles, boxes, colX, rowY, colW, rh)
++            } finally {
++                forcedHeights.delete(child.id)
++            }
++            const childBox = boxes.get(child.id)
++            if (childBox) {
++                childBox.width = colW
++                childBox.height = rh
++            }
++        } else {
++            const natural = layoutNode(child, styles, boxes, colX, rowY, colW, rh).height
++            const offset = align === 'end' ? rh - natural : align === 'center' ? Math.floor((rh - natural) / 2) : 0
++            if (offset > 0) {
++                layoutNode(child, styles, boxes, colX, rowY + offset, colW, rh)
++            }
++            const childBox = boxes.get(child.id)
++            if (childBox) childBox.width = colW
+         }
+ 
+         maxWidth = Math.max(maxWidth, colX - x + colW)
+@@ -1169,12 +1328,30 @@ function trackSpanSize(trackSizes: number[], startTrack: number, span: number, g
+     return size
+ }
+ 
+-function parseGridTemplate(template: string, availSize: number): number[] {
++function parseGridTemplate(template: string, availSize: number, gap = 0, items = Infinity): number[] {
+     if (!template) return []
+ 
+     // Expand repeat() before splitting
+-    const expanded = expandRepeat(template)
+-    return resolveTrackSizes(splitTracks(expanded), availSize)
++    const expanded = expandRepeat(expandAutoRepeat(template, availSize, gap, items))
++    const tracks = splitTracks(expanded)
++    // The gaps between tracks come out of the space the tracks share
++    return resolveTrackSizes(tracks, Math.max(0, availSize - gap * Math.max(0, tracks.length - 1)))
++}
++
++/**
++ * repeat(auto-fill | auto-fit, track): as many tracks as fit the space at
++ * the track's minimum; auto-fit drops the ones no item would fill, so the
++ * items share the space (CSS Grid §7.2.3.2).
++ */
++function expandAutoRepeat(template: string, availSize: number, gap: number, items: number): string {
++    return template.replace(/repeat\(\s*(auto-fill|auto-fit)\s*,\s*((?:[^()]|\([^()]*\))+)\)/g, (_match, kind, track) => {
++        const trackText = String(track).trim()
++        const minmax = /^minmax\(([^,]+),/.exec(trackText)
++        const minSize = Math.max(1, resolveTrackLength((minmax ? minmax[1] : trackText).trim(), availSize) ?? 1)
++        let count = Math.max(1, Math.floor((availSize + gap) / (minSize + gap)))
++        if (kind === 'auto-fit') count = Math.max(1, Math.min(count, items))
++        return Array(count).fill(trackText).join(' ')
++    })
+ }
+ 
+ /** Split a track list on whitespace, keeping function arguments (minmax(a, b)) together */
+@@ -1288,6 +1465,9 @@ function positionChildren(
+     dir: ResolvedStyle['flexDirection'], gap: number,
+     justify: ResolvedStyle['justifyContent'], align: ResolvedStyle['alignItems'],
+     wrap: 'nowrap' | 'wrap' = 'nowrap',
++    lineGap: number = gap,
++    heightDefinite: boolean = true,
++    minInnerHeight: number = 0,
+ ): { width: number; height: number } {
+     // Layout absolute children first (they don't affect flow)
+     for (const child of children) {
+@@ -1313,10 +1493,16 @@ function positionChildren(
+     const baseDir = (dir === 'row' || dir === 'row-reverse') ? 'row' : 'column'
+ 
+     // Pre-measure to filter out zero-size items (e.g. whitespace text nodes)
+-    const measured = visible.map(child => ({
+-        child,
+-        size: layoutNode(child, styles, boxes, 0, 0, innerW, innerH),
+-    }))
++    const measured = visible.map(child => {
++        // A row's item with no width of its own is as wide as its content
++        const shrinkToFit = baseDir === 'row' && styles.get(child.id)?.width == null && child.nodeType === 'element'
++        if (shrinkToFit) intrinsicMeasuring++
++        try {
++            return { child, size: layoutNode(child, styles, boxes, 0, 0, innerW, innerH) }
++        } finally {
++            if (shrinkToFit) intrinsicMeasuring--
++        }
++    })
+     const nonEmpty = measured.filter(({ size }) => size.width > 0 || size.height > 0)
+     if (nonEmpty.length === 0) return { width: 0, height: 0 }
+ 
+@@ -1341,6 +1527,17 @@ function positionChildren(
+         }
+         return item.size
+     })
++    // An item sized from a flex-basis is never smaller than its automatic
++    // minimum (CSS Flexbox §4.5): its explicit min-width/min-height, else,
++    // unless it scrolls, its content — down a column, the content's height.
++    const basisMinimum = orderedItems.map(item => {
++        const s = styles.get(item.child.id)
++        if (s?.flexBasis === undefined || s.flexBasis === 'auto') return 0
++        const explicitMin = baseDir === 'row' ? s.minWidth : s.minHeight
++        if (explicitMin != null) return explicitMin
++        if (s.overflow !== 'visible') return 0
++        return baseDir === 'column' ? item.size.height : autoMinMainSize(item.child, s, baseDir)
++    })
+     const growValues = ordered.map(child => styles.get(child.id)?.flexGrow ?? 0)
+     const shrinkValues = ordered.map(child => styles.get(child.id)?.flexShrink ?? 1)
+     const totalGrow = growValues.reduce((a, b) => a + b, 0)
+@@ -1359,7 +1556,9 @@ function positionChildren(
+         return sum + (baseDir === 'row' ? s.width : s.height) + pairGaps[i]
+     }, 0)
+ 
+-    const availMain = baseDir === 'row' ? innerW : innerH
++    // A column whose height is auto has no free space to distribute: it is
++    // as tall as its items, as a browser's is (justify-content does nothing).
++    const availMain = baseDir === 'row' ? innerW : (heightDefinite ? innerH : Math.min(innerH, Math.max(totalMain, minInnerHeight)))
+     const rawFreeSpace = availMain - totalMain
+     const freeSpace = Math.max(0, rawFreeSpace)
+     // With wrapping enabled, items wrap instead of shrinking
+@@ -1539,6 +1738,8 @@ function positionChildren(
+         lineHeights.push(currentLineHeight)
+     }
+ 
++    const rowLineHeight = Math.max(0, ...sizes.map(size => size.height))
++
+     // Position
+     let mainPos = hasAutoMargins ? 0 : computeMainStart(justify, rawFreeSpace, ordered.length, hasGrow)
+     const baseItemGap = hasAutoMargins ? gap : computeItemGap(justify, gap, freeSpace, ordered.length, hasGrow)
+@@ -1554,7 +1755,7 @@ function positionChildren(
+         mainPos += autoMargins[i].before
+ 
+         let mainSize = (baseDir === 'row' ? sizes[i].width : sizes[i].height) + mainAdjust[i]
+-        mainSize = Math.max(0, mainSize)
++        mainSize = Math.max(0, mainSize, basisMinimum[i])
+ 
+         // Wrap check
+         const contentMainSize = baseDir === 'row' ? sizes[i].width : sizes[i].height
+@@ -1566,7 +1767,7 @@ function positionChildren(
+             const prevStyle = styles.get(prevLineItem.id)
+             const curStyle = styles.get(ordered[i].id)
+             const collapseGap = shouldAdjustBorderGap(prevStyle, curStyle, crossDir) ? 1 : 0
+-            crossPos += lineHeight + Math.max(-1, gap - collapseGap)
++            crossPos += lineHeight + Math.max(-1, lineGap - collapseGap)
+             mainPos = 0
+             lineHeight = 0
+             currentLine++
+@@ -1575,7 +1776,10 @@ function positionChildren(
+         const crossSize = baseDir === 'row' ? sizes[i].height : sizes[i].width
+         // In wrap mode, cross available is the line height; otherwise full container
+         const lineCrossSize = wrap === 'wrap' ? lineHeights[currentLine] : 0
+-        const crossAvail = wrap === 'wrap' ? lineCrossSize : (baseDir === 'row' ? innerH : innerW)
++        // A single line is as tall as the container when its height is set,
++        // else as its tallest item (CSS Flexbox §9.4)
++        const crossAvail = wrap === 'wrap' ? lineCrossSize
++            : (baseDir === 'row' ? (heightDefinite ? innerH : rowLineHeight) : innerW)
+ 
+         const childStyle = styles.get(ordered[i].id)
+         const selfAlign: ResolvedStyle['alignItems'] = childStyle?.alignSelf !== 'auto'
+@@ -1586,15 +1790,29 @@ function positionChildren(
+         const crossSizeIsAuto = baseDir === 'row'
+             ? childStyle?.height == null
+             : childStyle?.width == null
+-        const isStretch = selfAlign === 'stretch' && crossSizeIsAuto
+-        const crossOffset = isStretch ? 0 : computeCrossOffset(selfAlign, crossAvail, crossSize)
++        // Auto margins on the cross axis take its free space instead (CSS
++        // Flexbox §8.1): both centre the item, one pushes it to the far side.
++        const crossMarginBefore = baseDir === 'column' ? childStyle?.marginLeft : childStyle?.marginTop
++        const crossMarginAfter = baseDir === 'column' ? childStyle?.marginRight : childStyle?.marginBottom
++        const autoBefore = crossMarginBefore === -1, autoAfter = crossMarginAfter === -1
++        const isStretch = selfAlign === 'stretch' && crossSizeIsAuto && !autoBefore && !autoAfter
++        const crossOffset = autoBefore || autoAfter
++            ? (autoBefore && autoAfter ? Math.floor(Math.max(0, crossAvail - crossSize) / 2) : autoBefore ? Math.max(0, crossAvail - crossSize) : 0)
++            : isStretch ? 0 : computeCrossOffset(selfAlign, crossAvail, crossSize)
+ 
+         const finalCx = baseDir === 'row' ? innerX + mainPos : innerX + crossOffset
+         const finalCy = baseDir === 'row' ? innerY + crossPos + crossOffset : innerY + mainPos
+ 
+         const childAvailW = baseDir === 'row' ? mainSize : innerW
+         const childAvailH = baseDir === 'row' ? (isStretch ? crossAvail : innerH) : mainSize
+-        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, childAvailW, childAvailH)
++        if (baseDir === 'column' && mainSize !== sizes[i].height) forcedHeights.set(ordered[i].id, mainSize)
++        if (baseDir === 'row' && mainSize !== sizes[i].width) forcedWidths.set(ordered[i].id, mainSize)
++        try {
++            layoutNode(ordered[i], styles, boxes, finalCx, finalCy, childAvailW, childAvailH)
++        } finally {
++            forcedHeights.delete(ordered[i].id)
++            forcedWidths.delete(ordered[i].id)
++        }
+ 
+         const box = boxes.get(ordered[i].id)
+         if (box) {
+@@ -1604,14 +1822,26 @@ function positionChildren(
+                 if (baseDir === 'row' && box.height < crossAvail) {
+                     const stretchH = constrain(crossAvail, childStyle?.minHeight, childStyle?.maxHeight)
+                     box.height = stretchH
+-                    layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
++                    forcedHeights.set(ordered[i].id, stretchH)
++                    try {
++                        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
++                    } finally {
++                        forcedHeights.delete(ordered[i].id)
++                    }
+                     const rebox = boxes.get(ordered[i].id)
+                     if (rebox) { rebox.width = mainSize; rebox.height = stretchH }
+                 }
+                 if (baseDir === 'column' && box.width < crossAvail) {
+                     const stretchW = constrain(crossAvail, childStyle?.minWidth, childStyle?.maxWidth)
+                     box.width = stretchW
+-                    layoutNode(ordered[i], styles, boxes, finalCx, finalCy, stretchW, mainSize)
++                    forcedWidths.set(ordered[i].id, stretchW)
++                    forcedHeights.set(ordered[i].id, mainSize)
++                    try {
++                        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, stretchW, mainSize)
++                    } finally {
++                        forcedWidths.delete(ordered[i].id)
++                        forcedHeights.delete(ordered[i].id)
++                    }
+                     const rebox = boxes.get(ordered[i].id)
+                     if (rebox) { rebox.width = stretchW; rebox.height = mainSize }
+                 }
+diff --git a/src/layout/text.ts b/src/layout/text.ts
+index 4ad6ad0..6d14392 100644
+--- a/src/layout/text.ts
++++ b/src/layout/text.ts
+@@ -126,8 +126,18 @@ export function truncateMiddle(text: string, width: number): string {
+     return head + '…' + tail
+ }
+ 
++// Measuring is pure, and layout asks the same question many times over
++// (each intrinsic-size pass measures a box's text again): answers are
++// kept, the store emptied when it grows large.
++const measured = new Map<string, { width: number; height: number }>()
++
+ export function measureText(text: string, availWidth: number, wordBreak: WordBreak = 'normal'): { width: number; height: number } {
++    const key = `${availWidth}\u0000${wordBreak}\u0000${text}`
++    const known = measured.get(key)
++    if (known) return { width: known.width, height: known.height }
+     const lines = wrapText(text, availWidth, wordBreak)
+     const maxLineWidth = lines.reduce((max, line) => Math.max(max, stringWidth(line)), 0)
++    if (measured.size > 50_000) measured.clear()
++    measured.set(key, { width: maxLineWidth, height: lines.length })
+     return { width: maxLineWidth, height: lines.length }
+ }
+diff --git a/src/layout/unicode.ts b/src/layout/unicode.ts
+index 45296ea..32a0c05 100644
+--- a/src/layout/unicode.ts
++++ b/src/layout/unicode.ts
+@@ -10,6 +10,13 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+ /** Split into user-perceived characters (grapheme clusters). */
+ export function graphemes(text: string): string[] {
+     if (text === '') return []
++    // Printable ASCII (the overwhelmingly common case): one grapheme a character
++    let ascii = true
++    for (let i = 0; i < text.length; i++) {
++        const c = text.charCodeAt(i)
++        if (c < 0x20 || c > 0x7e) { ascii = false; break }
++    }
++    if (ascii) return text.split('')
+     const out: string[] = []
+     for (const segment of segmenter.segment(text)) out.push(segment.segment)
+     return out
+diff --git a/src/render/context.ts b/src/render/context.ts
+index e3c945e..b26c265 100644
+--- a/src/render/context.ts
++++ b/src/render/context.ts
+@@ -9,6 +9,10 @@ import { RenderQueue } from './queue.js'
+ export class RenderContext {
+     readonly queue = new RenderQueue()
+     onScheduleRender?: () => void
++    /** Focus, blur and activation, as element.focus()/blur()/click() ask for them (set by run()). */
++    focus?: (node: TermNode) => void
++    blur?: (node: TermNode) => void
++    click?: (node: TermNode) => void
+ 
+     onSetText(node: TermNode, newText: string): void {
+         node.text = newText
+diff --git a/src/render/paint.ts b/src/render/paint.ts
+index 2403b7e..676f15d 100644
+--- a/src/render/paint.ts
++++ b/src/render/paint.ts
+@@ -86,14 +86,19 @@ function paintNode(
+         }
+     }
+ 
++    // A subtree is wholly inside its box only when the box clips what
++    // overflows it (or it has nothing below it): content overflowing a
++    // box (a min-height: 100vh shell taller content spills out of, as in
++    // a browser) paints even when the box itself is off the screen.
++    const contained = node.nodeType !== 'element' || node.children.length === 0
++        || (styles?.get(node.id)?.overflow ?? 'visible') !== 'visible'
++
+     // Skip nodes entirely outside the damage region
+-    if (damageClip && box && !boxesOverlap(box, damageClip)) return
++    if (contained && damageClip && box && !boxesOverlap(box, damageClip)) return
+ 
+     // Cull subtrees fully outside the active clip: every cell write is
+     // clipped anyway, so this can't change output — it skips the walk.
+-    // (In-flow descendants sit inside their ancestor's box; positioned
+-    // ones offset from their parent, so they leave with it.)
+-    if (clip && box && box.width > 0 && box.height > 0 && !boxesOverlap(box, clip)) return
++    if (contained && clip && box && box.width > 0 && box.height > 0 && !boxesOverlap(box, clip)) return
+ 
+     // Check display:none — element and all descendants are invisible and take no space
+     const ownStyle = node.nodeType === 'element' ? styles?.get(node.id) : undefined
+@@ -489,11 +494,25 @@ function paintInput(
+     const visibleEnd = Math.min(scrollOffset + contentW, value.length)
+     const hasOverflowRight = visibleEnd < value.length
+ 
++    // An empty field shows its placeholder, faint, as a browser does
++    const placeholder = node.attributes.get('placeholder')
++    if (value.length === 0 && placeholder) {
++        for (let i = 0; i < Math.min(contentW, placeholder.length); i++) {
++            const cx = contentX + i
++            if (clip && !inClip(cx, contentY, clip)) continue
++            buffer.setCell(cx, contentY, { char: placeholder[i], fg: visuals.fg, dim: true })
++        }
++    }
++
++    // text-align: a value that fits is placed right or centred in the field
++    const slack = hasOverflowLeft || hasOverflowRight ? 0 : Math.max(0, contentW - value.length - (isFocused ? 1 : 0))
++    const alignShift = style?.textAlign === 'right' ? slack : style?.textAlign === 'center' ? Math.floor(slack / 2) : 0
++
+     // Paint text — overflow indicators replace the first/last visible character
+     for (let i = 0; i < contentW; i++) {
+         const charIdx = scrollOffset + i
+         if (charIdx >= value.length) break
+-        const cx = contentX + i
++        const cx = contentX + alignShift + i
+         if (clip && !inClip(cx, contentY, clip)) continue
+         buffer.setCell(cx, contentY, { char: value[charIdx], fg: visuals.fg })
+     }
+@@ -534,7 +553,7 @@ function paintInput(
+         // Cursor cell offset = cell width of the text before it (wide
+         // glyphs take two columns), not its code-unit index.
+         const cursorCells = stringWidth(value.substring(0, cursor))
+-        const cursorScreenX = contentX + (cursorCells - scrollOffset)
++        const cursorScreenX = contentX + alignShift + (cursorCells - scrollOffset)
+         const inViewport = cursorScreenX >= contentX
+             && cursorScreenX <= contentX + contentW
+             && (!clip || inClip(cursorScreenX, contentY, clip))
+diff --git a/src/renderer/index.ts b/src/renderer/index.ts
+index 7f7194e..4460dcd 100644
+--- a/src/renderer/index.ts
++++ b/src/renderer/index.ts
+@@ -1,6 +1,7 @@
+ import { createRenderer as svelteCreateRenderer } from 'svelte/renderer'
+ import type { Component, ComponentType, SvelteComponent } from 'svelte'
+ import { TermNode, SvtRegionNode, syncTextareaValueChild } from './node.js'
++import { keepBoundValue, selectOf } from '../input/select.js'
+ 
+ type TermNodes = {
+     fragment: TermNode
+@@ -63,6 +64,10 @@ export function createTermRenderer(): ReturnType<typeof svelteCreateRenderer<Ter
+             const ctx = element.ctx
+             if (ctx) {
+                 ctx.onSetAttribute(element, key, String(value))
++                if (key === 'value' && element.tag === 'option') {
++                    const select = selectOf(element.parent)
++                    if (select) keepBoundValue(select)
++                }
+             } else {
+                 element.attributes.set(key, String(value))
+                 // Pre-insertion writes still shape the tree (Svelte's first
+@@ -116,6 +121,8 @@ export function createTermRenderer(): ReturnType<typeof svelteCreateRenderer<Ter
+ 
+         insert(parent: TermNode, node: TermNode, anchor: TermNode | null): void {
+             insertWithContext(parent, node, anchor)
++            const select = selectOf(parent)
++            if (select) keepBoundValue(select)
+         },
+ 
+         remove(node: TermNode): void {
+@@ -129,13 +136,16 @@ export function createTermRenderer(): ReturnType<typeof svelteCreateRenderer<Ter
+             return node.parent
+         },
+ 
+-        addEventListener(target: TermNode, type: string, handler: any): void {
++        addEventListener(target: TermNode, type: string, handler: any, options?: { binding?: boolean }): void {
+             let handlers = target.listeners.get(type)
+             if (!handlers) {
+                 handlers = new Set()
+                 target.listeners.set(type, handlers)
+             }
+-            handlers.add(handler)
++            if (options?.binding) {
++                // a binding's listener runs before the element's own handlers (Svelte's bind_custom)
++                target.listeners.set(type, new Set([handler, ...handlers]))
++            } else handlers.add(handler)
+         },
+ 
+         removeEventListener(target: TermNode, type: string, handler: any): void {
+diff --git a/src/renderer/node.ts b/src/renderer/node.ts
+index 38a1f2a..b770cd3 100644
+--- a/src/renderer/node.ts
++++ b/src/renderer/node.ts
+@@ -7,6 +7,19 @@ import { paintGeneration } from '../render/generation.js'
+ 
+ let nextId = 1
+ 
++/** A selector list split at its top-level commas. */
++function splitSelectorList(list: string): string[] {
++    const parts: string[] = []
++    let depth = 0, current = ''
++    for (const ch of list) {
++        if (ch === '(' || ch === '[') depth++
++        if (ch === ')' || ch === ']') depth--
++        if (ch === ',' && depth === 0) { parts.push(current.trim()); current = '' } else current += ch
++    }
++    if (current.trim()) parts.push(current.trim())
++    return parts
++}
++
+ export type NodeType = 'element' | 'text' | 'comment' | 'fragment'
+ 
+ export interface CursorScreenPos {
+@@ -142,16 +155,128 @@ export class TermNode {
+         return node
+     }
+ 
+-    /** DOM compat — append_styles uses querySelector */
++    /**
++     * Selector matching for the DOM-compatible queries below, installed by
++     * the CSS engine (which imports this module, so cannot be imported here).
++     */
++    static matcher: ((node: TermNode, selector: string) => boolean) | null = null
++
++    /** DOM compat — the first descendant matching a CSS selector list. */
+     querySelector(selector: string): TermNode | null {
+-        // Simple #id selector support for append_styles
+-        if (selector.startsWith('#')) {
+-            const id = selector.slice(1)
+-            return this.findById(id)
++        if (/^#[\w-]+$/.test(selector)) return this.findById(selector.slice(1))
++        return this.querySelectorAll(selector)[0] ?? null
++    }
++
++    /** DOM compat — every descendant matching a CSS selector list, in document order. */
++    querySelectorAll(selector: string): TermNode[] {
++        const found: TermNode[] = []
++        const walk = (node: TermNode) => {
++            for (const child of node.children) {
++                if (child.nodeType !== 'element') continue
++                if (child.matches(selector)) found.push(child)
++                walk(child)
++            }
+         }
++        walk(this)
++        return found
++    }
++
++    /** DOM compat — whether this element matches a CSS selector list. */
++    matches(selector: string): boolean {
++        if (this.nodeType !== 'element' || !TermNode.matcher) return false
++        return splitSelectorList(selector).some(one => TermNode.matcher!(this, one))
++    }
++
++    /** DOM compat — this element or its nearest ancestor matching a selector. */
++    closest(selector: string): TermNode | null {
++        for (let n: TermNode | null = this; n; n = n.parent) if (n.nodeType === 'element' && n.matches(selector)) return n
+         return null
+     }
+ 
++    /** DOM compat — whether a node is this one or inside it. */
++    contains(node: TermNode | null): boolean {
++        for (let n = node; n; n = n.parent) if (n === this) return true
++        return false
++    }
++
++    /** DOM compat — the element's tag, upper-cased as an HTML element's is. */
++    get tagName(): string {
++        return (this.tag ?? '').toUpperCase()
++    }
++
++    get nodeName(): string {
++        return this.nodeType === 'element' ? this.tagName : this.nodeType === 'text' ? '#text' : '#comment'
++    }
++
++    /** DOM compat — data-* attributes, by camel-cased name. */
++    get dataset(): Record<string, string> {
++        const out: Record<string, string> = {}
++        for (const [k, v] of this.attributes) {
++            if (k.startsWith('data-')) out[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(v)
++        }
++        return out
++    }
++
++    getAttribute(name: string): string | null {
++        const v = this.attributes.get(name)
++        return v === undefined ? null : String(v)
++    }
++
++    hasAttribute(name: string): boolean {
++        return this.attributes.has(name)
++    }
++
++    /**
++     * DOM compat — the box laid out last, in the browser pixels its cells
++     * stand for (PIXELS_PER_CELL), where it is on the screen (less the
++     * scrolling of the boxes it is in), as getBoundingClientRect reports.
++     */
++    getBoundingClientRect(): { x: number; y: number; left: number; top: number; right: number; bottom: number; width: number; height: number } {
++        const b = this.cache.layoutBox
++        const px = TermNode.pixelsPerCell
++        let cx = b?.x ?? 0, cy = b?.y ?? 0
++        for (let n = this.parent; n; n = n.parent) { cx -= n.scrollLeft; cy -= n.scrollTop }
++        const x = cx * px.x, y = cy * px.y, width = (b?.width ?? 0) * px.x, height = (b?.height ?? 0) * px.y
++        return { x, y, left: x, top: y, right: x + width, bottom: y + height, width, height }
++    }
++
++    /** DOM compat — the box scrolled into view, by the renderer that lays it out (TermNode.scroller). */
++    scrollIntoView(): void { TermNode.scroller?.(this) }
++
++    /** Set by the renderer: scrolls a node's box into view in its scroll container. */
++    static scroller: ((node: TermNode) => void) | null = null
++
++    /** Set by the CSS engine: how many browser pixels one cell stands for. */
++    static pixelsPerCell = { x: 7, y: 16 }
++
++    /** DOM compat — listen for an event (capture listeners run on the way down). */
++    addEventListener(type: string, handler: (...args: any[]) => void, options?: boolean | { capture?: boolean }): void {
++        const key = (typeof options === 'boolean' ? options : options?.capture) ? type + '__capture' : type
++        let handlers = this.listeners.get(key)
++        if (!handlers) this.listeners.set(key, handlers = new Set())
++        handlers.add(handler)
++    }
++
++    removeEventListener(type: string, handler: (...args: any[]) => void, options?: boolean | { capture?: boolean }): void {
++        const key = (typeof options === 'boolean' ? options : options?.capture) ? type + '__capture' : type
++        this.listeners.get(key)?.delete(handler)
++    }
++
++    /** DOM compat — move the focus here, as element.focus() does. */
++    focus(): void {
++        this.ctx?.focus?.(this)
++    }
++
++    /** DOM compat — let go of the focus. */
++    blur(): void {
++        this.ctx?.blur?.(this)
++    }
++
++    /** DOM compat — activate, as element.click() does (a button, a link, a submit). */
++    click(): void {
++        this.ctx?.click?.(this)
++    }
++
+     private findById(id: string): TermNode | null {
+         if (this.attributes.get('id') === id) return this
+         for (const child of this.children) {
+diff --git a/src/terminal/stdin-router.ts b/src/terminal/stdin-router.ts
+index ba810b5..87b9b4b 100644
+--- a/src/terminal/stdin-router.ts
++++ b/src/terminal/stdin-router.ts
+@@ -155,16 +155,51 @@ export class StdinRouter {
+                 remaining = remaining.replace(match[0], '')
+             }
+             if (remaining.length > 0 && remaining.trim().length > 0) {
+-                this.handlers?.onKey(toBytes(remaining))
++                for (const key of splitKeys(remaining)) this.handlers?.onKey(toBytes(key))
+             }
+             return
+         }
+ 
+-        // Everything else is keyboard input
+-        this.handlers?.onKey(data)
++        // Everything else is keyboard input: each key on its own, as a
++        // terminal hands several keys typed quickly over in one read.
++        for (const key of splitKeys(str)) this.handlers?.onKey(toBytes(key))
+     }
+ }
+ 
++/** One read of keyboard input cut into its keys: each escape sequence
++ * (CSI to its final byte, SS3 and its letter, Alt and its key) and each
++ * character (a whole code point, so é or א is one key). */
++export function splitKeys(str: string): string[] {
++    const keys: string[] = []
++    let i = 0
++    while (i < str.length) {
++        if (str[i] === '\x1b' && i + 1 < str.length) {
++            if (str[i + 1] === '[') {
++                let j = i + 2
++                while (j < str.length && !(str.charCodeAt(j) >= 0x40 && str.charCodeAt(j) <= 0x7e)) j++
++                keys.push(str.slice(i, j + 1))
++                i = j + 1
++                continue
++            }
++            if (str[i + 1] === 'O' && i + 2 < str.length) {
++                keys.push(str.slice(i, i + 3))
++                i += 3
++                continue
++            }
++            const cp = str.codePointAt(i + 1)!
++            const len = cp > 0xffff ? 2 : 1
++            keys.push(str.slice(i, i + 1 + len))
++            i += 1 + len
++            continue
++        }
++        const cp = str.codePointAt(i)!
++        const len = cp > 0xffff ? 2 : 1
++        keys.push(str.slice(i, i + len))
++        i += len
++    }
++    return keys
++}
++
+ /** Match an OSC 11 response and extract the RGB values */
+ export function matchOSC11(data: string): string | null {
+     const match = data.match(/\x1b\]11;rgb:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)/i)

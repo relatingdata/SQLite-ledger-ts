@@ -12,7 +12,7 @@
   }
 </script>
 
-<!-- What the list loads and saves: $lib/typed-lists (the TUI draws the same list from it). -->
+<!-- What the list loads and saves: $lib/typed-lists. -->
 <TypedList
   {entityName}
   kindLabel={kind.kindLabel}

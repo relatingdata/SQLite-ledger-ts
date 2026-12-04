@@ -7,13 +7,12 @@ import { join, dirname, relative, resolve } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import { chromium, type Browser, type Page } from 'playwright';
-import { TuiTest } from '@microsoft/tui-test';
 import * as db from '../src/db.js';
 import { getBalanceSheet } from '../src/db-reports.js';
 import { getProfitAndLossByAxis } from '../src/db-matrix-reports.js';
 import * as auth from '../src/auth.js';
 import { unescapeAscii } from '../../shared-fixtures/csv.js';
-import { press, typeAndEnter, findItemByText, openSessionScreen, openScreenGenerically } from './text-driver-helpers.js';
+import { TerminalPage } from './terminal-page.js';
 import { CoreApiClient, runStepViaFrontendApi } from './core-api-client.js';
 import { resetCore } from '../src/core/api.js';
 
@@ -1221,175 +1220,14 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
   }
 }
 
-/** Drives one real, already-open TUI session via @microsoft/tui-test —
- * purely generic, exactly the same real way runStepViaUi is: no
- * per-screen driver code anywhere, no screen_name-keyed registry. It
- * reuses exactly the same screen_name + positional field list
- * (position/field_name/field_type) screens.csv already carries for
- * `--path api`/`--path ui`, plus the PRESENCE (never the web-specific
- * value) of two columns that mechanism already has:
- *
- * - A field with a blank `field_selector` has no real on-screen TUI
- *   input either — the exact, same skip rule runStepViaUi already
- *   applies (a position that only ever fed `api_function`, e.g. "Post
- *   Journal Entry"'s own reference/businessName/ledger columns, which
- *   carry no real UI field on the web path either).
- * - A screen with no real `submit_selector` is an intermediate "add
- *   one line" action — driven by the one, real, uniform
- *   Insert/Enter/Escape/Delete idiom every TUI screen already shares
- *   (Insert opens the line-item sub-form; its own last field's Enter
- *   both confirms that field AND adds the line, returning to the
- *   list) — never a screen-specific key. A screen WITH a real
- *   `submit_selector` and no real fields of its own (e.g. "Post
- *   Journal Entry") is a pure finalize action: one, real, standalone
- *   Enter at the screen's own list, now standardized across every TUI
- *   screen to both confirm and finalize (save/post) — see
- *   docs/tui-design.md.
- *
- * Navigating there in the first place (`navigateMenuGenerically`,
- * `text-driver-helpers.ts`) is the same kind of generic, text-search
- * mechanism — it never hardcodes which top-level section a given
- * screen_name lives under.
- *
- * This genuinely can't reach every screen yet: it depends on the TUI's
- * own on-screen menu label matching `screen_name` exactly, which isn't
- * true for every row today (see "`--path text` — driving the terminal UI"
- * in docs/pm-testing-e2e.md — General
- * Journal's "Stage Journal Line"/"Post Journal Entry" rows are real,
- * separate screen_names that don't match the TUI's own single
- * "General Journal" menu label, for one). Fails loudly either way —
- * `navigateMenuGenerically` throws rather than guessing, same as every
- * other real failure path here. */
-/** How many entities, journal entries, journal lines and staged lines
- * the database holds: a data step with an api_function (one that writes)
- * on the text path must change it, or
- * it did nothing (a screen that ignored the keys, a form never
- * submitted) however cleanly its keys were sent. */
-function databaseFingerprint(): string {
-  const row = db.db
-    .prepare('SELECT (SELECT count(*) FROM entities) AS e, (SELECT count(*) FROM journal) AS j, (SELECT count(*) FROM journal_line) AS l, (SELECT count(*) FROM journal_entry_staging) AS s')
-    .get() as Record<string, number>;
-  return `${row.e}/${row.j}/${row.l}/${row.s}`;
-}
-
-/** The label the menu shows for a screen: the first menu link whose
- * href is the screen's ui_path, as getMenuTree gives it; the screen's own
- * name when no link has that href. */
-function menuLabelFor(screen: Screen): string {
-  if (!screen.ui_path) return screen.screen_name;
-  const links = db.getMenuTree().flatMap((section) => section.links).filter((l) => l.href === screen.ui_path);
-  return links.length > 0 ? links[0].label : screen.screen_name;
-}
-
-export async function runStepViaText(terminal: TuiTest, step: Step, screens: Map<string, Screen>): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const screen = screens.get(step.screen_name);
-    const args = buildArgs(step, screen);
-    if (!screen) return { ok: false, error: `No real screen registry entry for "${step.screen_name}".` };
-    if (screen.screen_kind === 'api') return runStepViaApi(step, screens);
-    // A step that only adds a line (no submit_selector) changes nothing
-    // until its entry is saved, as on the ui path: only a step that
-    // submits must change the database.
-    const before = screen.screen_kind === 'data' && screen.api_function && screen.submit_selector ? databaseFingerprint() : undefined;
-    if (screen.screen_kind !== 'session') {
-      await openScreenGenerically(terminal, menuLabelFor(screen));
-    } else if (screen.ui_path === '/session') {
-      await openSessionScreen(terminal);
-    }
-    const realFields = screen.fields.filter((f) => f.field_selector);
-    // A screen with no submit_selector adds one line, and a web screen
-    // that opens its form with an open_selector (Insert on a list, a
-    // "+ Item" button) opens it in the TUI with I: the one, uniform
-    // "add" key, never screen-specific.
-    if ((screen.open_selector || !screen.submit_selector) && realFields.length > 0) {
-      await press(terminal, 'i');
-    }
-    for (const field of realFields) {
-      const value = step.values[field.position - 1] ?? '';
-      if (value === '') {
-        await press(terminal, 'Enter'); // blank — accept whatever default this step is already on
-        continue;
-      }
-      if (field.field_type === 'signed_money') {
-        // The web's debit and credit columns are two inputs in the TUI,
-        // debit first: a positive amount is typed in the debit, a negative
-        // one in the credit, in dollars as on the ui path.
-        const minorUnits = Number(value);
-        const dollars = (Math.abs(minorUnits) / 100).toFixed(2);
-        if (minorUnits >= 0) {
-          await typeAndEnter(terminal, dollars);
-          await press(terminal, 'Enter');
-        } else {
-          await press(terminal, 'Enter');
-          await typeAndEnter(terminal, dollars);
-        }
-        continue;
-      }
-      if (field.field_type === 'money') {
-        await typeAndEnter(terminal, (Number(value) / 100).toFixed(2));
-        continue;
-      }
-      if (field.field_type === 'select' || field.field_type === 'select_value' || field.field_type === 'search_and_select') {
-        // A form's earlier fields the row does not fill (a date before the
-        // location) keep their defaults: Enter moves on until a list shows
-        // a highlighted entry.
-        for (let i = 0; i < 5 && !(await terminal.text()).includes('❯'); i++) await press(terminal, 'Enter');
-        const found = await findItemByText(terminal, value, 200);
-        if (!found) return { ok: false, error: `No real picker item matching "${value}" found for field "${field.field_name}".` };
-        await press(terminal, 'Enter');
-      } else {
-        await typeAndEnter(terminal, value);
-      }
-    }
-    // A web submit button (button:has-text('X')) the TUI shows as a list
-    // row X below the form: Enter moves past the form's remaining fields
-    // (left blank, as on the web) until a row is highlighted, then X is
-    // chosen. A form with no such row submitted on its last field's Enter.
-    const submitLabel = /button:has-text\('([^']+)'\)\s*$/.exec(screen.submit_selector)?.[1];
-    if (submitLabel && realFields.length > 0) {
-      const rows = (text: string) => text.split('\n').filter((l) => /^│ (❯ | {2})/.test(l));
-      for (let i = 0; i < 8; i++) {
-        const shown = rows(await terminal.text());
-        if (!shown.some((l) => l.includes(submitLabel))) break;
-        if (shown.some((l) => l.includes('❯') && l.includes(submitLabel))) {
-          await press(terminal, 'Enter');
-          break;
-        }
-        // A row list with its highlight (│ ❯ …) holds the submit row; a
-        // field's own list (its choices indented after its label) is
-        // passed with Enter, keeping its value, below.
-        if (shown.some((l) => l.startsWith('│ ❯ '))) {
-          if (await findItemByText(terminal, submitLabel, 10)) await press(terminal, 'Enter');
-          break;
-        }
-        // A field still to pass, typed or a list (a payment method): Enter
-        // keeps its value and moves on.
-        await press(terminal, 'Enter');
-      }
-    }
-    if (screen.submit_selector && realFields.length === 0) {
-      // A pure finalize row with no real fields of its own — the one,
-      // standalone Enter every TUI screen now uses uniformly.
-      await press(terminal, 'Enter');
-    }
-    if ((await terminal.text()).includes('RUNTIME ERROR')) return { ok: false, error: 'The terminal UI stopped with a runtime error.' };
-    if (before !== undefined) {
-      let changed = false;
-      for (let waited = 0; waited <= 5000 && !changed; waited += 250) {
-        changed = databaseFingerprint() !== before;
-        if (!changed) await new Promise((r) => setTimeout(r, 250));
-      }
-      if (!changed) return { ok: false, error: 'The step changed nothing in the database: the terminal UI did not carry it out.' };
-    }
-    if (step.verify) {
-      const verifyFn = VERIFY_REGISTRY[step.verify];
-      if (!verifyFn) return { ok: false, error: `No real verify registry entry for "${step.verify}".` };
-      if (!verifyFn(args)) return { ok: false, error: `Verify "${step.verify}" returned false.` };
-    }
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+/** The text path: the same step, through the terminal front end (tui/),
+ * which is the web front end's own pages rendered in a terminal. The
+ * terminal page answers the part of Playwright's Page that runStepViaUi
+ * uses (terminal-page.ts), so a step is carried out exactly as on the ui
+ * path, with the same selectors, by real keys and mouse clicks in the
+ * terminal. See docs/pm-testing-e2e.md, "`--path text`". */
+export async function runStepViaText(terminal: TerminalPage, step: Step, screens: Map<string, Screen>, screenshotDir: string): Promise<{ ok: boolean; error?: string }> {
+  return runStepViaUi(terminal as unknown as Page, step, screens, screenshotDir);
 }
 
 async function prompt(question: string): Promise<string> {
@@ -1502,22 +1340,11 @@ async function main() {
   }
   if (path === 'ui') await ensureUiPage();
 
-  // One TUI process for the whole run, as `ui` keeps one Playwright page:
-  // the built terminal UI (tui/dist/src/cli.mjs, from `tui/sveltui-build`),
-  // run as a separate process. It must show its Log in panel, or the run
-  // fails here.
-  let textTerminal: TuiTest | undefined;
-  async function ensureTextTerminal(): Promise<TuiTest> {
-    if (!textTerminal) {
-      textTerminal = TuiTest.ephemeral('step-runner-text');
-      await textTerminal.run('bun', ['--conditions', 'browser', 'dist/src/cli.mjs'], {
-        cwd: join(__dirname, '../../tui'),
-        cols: 100,
-        rows: 40,
-        timeouts: { text: 10_000 } as any,
-      });
-      await textTerminal.getByText('Log in').expect();
-    }
+  // One terminal front end for the whole run, as `ui` keeps one
+  // Playwright page: the built tui/dist/app.mjs in a terminal of its own.
+  let textTerminal: TerminalPage | undefined;
+  async function ensureTextTerminal(): Promise<TerminalPage> {
+    if (!textTerminal) textTerminal = await TerminalPage.open();
     return textTerminal;
   }
   if (path === 'text') await ensureTextTerminal();
@@ -1538,20 +1365,21 @@ async function main() {
       if (answer.trim().toLowerCase() === 'n') { console.log('Stopped.'); if (browser) await browser.close(); return; }
     }
     for (const step of batch) {
-      // A control row's path `ui-only` runs the step only in the browser:
-      // a check of data that only the browser's gestures created.
+      // A control row's path `ui-only` runs the step only on the pages
+      // (the browser, or the same pages in the terminal UI): a check of
+      // data that only the page's gestures created.
       const uiOnly = step.path === 'ui-only';
       const stepPath = uiOnly ? path : step.path || path;
       if (step.comment) console.log(`\n# ${step.comment}`);
-      if ((uiOnly || screens.get(step.screen_name)?.screen_kind === 'ui') && stepPath !== 'ui') {
-        console.log(`⏭  ${step.index}: ${step.screen_name} (browser only, skipped on the ${stepPath} path)`);
+      if ((uiOnly || screens.get(step.screen_name)?.screen_kind === 'ui') && stepPath !== 'ui' && stepPath !== 'text') {
+        console.log(`⏭  ${step.index}: ${step.screen_name} (on the page only, skipped on the ${stepPath} path)`);
         continue;
       }
       const stepStart = Date.now();
       let result = stepPath === 'ui'
         ? await runStepViaUi(await ensureUiPage(), step, screens, screenshotDir)
         : stepPath === 'text'
-          ? await runStepViaText(await ensureTextTerminal(), step, screens)
+          ? await runStepViaText(await ensureTextTerminal(), step, screens, screenshotDir)
           : await runApiStep(step);
       const stepMs = Date.now() - stepStart;
       recordTiming(step.index, step.screen_name, stepPath, stepMs, result.ok, result.ok ? undefined : result.error);
@@ -1566,7 +1394,7 @@ async function main() {
         // What the terminal showed when the step failed, for diagnosis.
         const failureDir = join(process.env.STEP_RUNNER_FAILURE_DIR ?? '/tmp/step-runner-failures', 'text');
         mkdirSync(failureDir, { recursive: true });
-        writeFileSync(join(failureDir, `${step.index}.txt`), await textTerminal.text().catch(() => ''));
+        writeFileSync(join(failureDir, `${step.index}.txt`), `${await textTerminal.path().catch(() => '')}\n\n${await textTerminal.text().catch(() => '')}`);
       }
       const uiSucceededDirectly = stepPath === 'ui' && result.ok;
       console.log(result.ok ? `✅ ${step.index}: ${step.screen_name} (${stepPath}) [${stepMs}ms]` : `❌ ${step.index}: ${step.screen_name} (${stepPath}): ${result.error} [${stepMs}ms]`);

@@ -228,7 +228,6 @@ import {
 } from '$lib/api';
 import { getCube, getAxes, getProfitAndLossByAxis, type ProfitAndLossByAxisNode } from '$lib/matrix-api';
 import { parseMinorUnits, parseQuantity } from '$lib/money';
-import { browser } from '$app/environment';
 import type { OrgChartBox } from '$lib/org-chart-layout';
 import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
@@ -1816,9 +1815,9 @@ export const formInitials: Record<string, () => Values> = {
 };
 
 /** A form's saving. */
-/** Asks before something that cannot be undone: in the browser, a
- * confirm dialog; the TUI does not ask. */
-const confirmed = (question: string) => !browser || window.confirm(question);
+/** Asks before something that cannot be undone: a confirm dialog (the
+ * terminal UI shows the same dialog, docs/tui-design.md). */
+const confirmed = (question: string) => window.confirm(question);
 
 export const formActions: Record<string, (c: Context, v: Values) => Promise<Values | void>> = {
   /** Deletes the org chart's box picked (picked, of the kind pickedKind),

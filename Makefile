@@ -1,4 +1,4 @@
-.PHONY: all install clean seed seed-pivot-demo print-screen dev dev-verbose backend load-translations-api load-translations-ui backend-verbose frontend web-frontend text-frontend test test-unit test-unit-frontend test-unit-store test-unit-core test-unit-backend test-unit-calls check-unit-levels check-translations check-hierarchy-names check-screens-described test-e2e test-e2e-tutorial test-e2e-tutorials test-e2e-tutorials-http test-storage-engine storage-engine-deps generator generate format-application-config test-e2e-tutorial-browser test-e2e-tutorial-text test-e2e-tutorial-docs test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-manufacturing-full test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-project-builder-full reset-db manual programmer-manual historical-manual entity-tree-svg entity-tree-sample-svg check-db-consistency check-node-refs verify-fresh checkpoint untrack search list-menu-labels add-menu-translations add-journal-translations check-frontend add-journal-remaining-translations add-header-translations check-backend-types check-unused add-brand-translation branch proof-year-end check-docs-coverage call-graph svelte-call-trace source-reference manual-diagrams servers-status ensure-servers stop-servers check-schema-table-count screens-inventory role-routes-matrix check-no-python analyze-classification measure-comments show-comments find-symbols find-uses function-inventory check-function-inventory explain-function comment-out-functions rename-identifiers sim-golden check-sim-unchanged knip check-cycles analyze-vocabulary strip-comments check-test-docs check-manual test-steps test-steps-browser test-one release check-manual-pictures check-step-tests
+.PHONY: all install clean seed seed-pivot-demo print-screen dev dev-verbose backend load-translations-api load-translations-ui backend-verbose frontend web-frontend text-frontend tui-renderer test test-unit test-unit-frontend test-unit-store test-unit-core test-unit-backend test-unit-calls check-unit-levels check-translations check-hierarchy-names check-screens-described test-e2e test-e2e-tutorial test-e2e-tutorials test-e2e-tutorials-http test-storage-engine storage-engine-deps generator generate format-application-config test-e2e-tutorial-browser test-e2e-tutorial-text test-e2e-tutorial-docs test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-manufacturing-full test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-project-builder-full reset-db manual programmer-manual historical-manual entity-tree-svg entity-tree-sample-svg check-db-consistency check-node-refs verify-fresh checkpoint untrack search list-menu-labels add-menu-translations add-journal-translations check-frontend add-journal-remaining-translations add-header-translations check-backend-types check-unused add-brand-translation branch proof-year-end check-docs-coverage call-graph svelte-call-trace source-reference manual-diagrams servers-status ensure-servers stop-servers check-schema-table-count screens-inventory role-routes-matrix check-no-python analyze-classification measure-comments show-comments find-symbols find-uses function-inventory check-function-inventory explain-function comment-out-functions rename-identifiers sim-golden check-sim-unchanged knip check-cycles analyze-vocabulary strip-comments check-test-docs check-manual test-steps test-steps-browser test-one release check-manual-pictures check-step-tests
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -125,10 +125,31 @@ web-frontend: generate
 
 frontend: web-frontend
 
-# The terminal UI (tui/), built and run in this terminal; it needs the
-# backend running (`make backend` in another terminal).
-text-frontend: generate
+# The terminal UI (tui/): the web front end's own Svelte, rendered in this
+# terminal by svelterm, built and run here; it needs the backend running
+# (`make backend` in another terminal). See docs/tui-design.md.
+text-frontend: generate tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) dev
+
+# The renderer the terminal UI is built with, in tui/.vendor/: Svelte's
+# custom-renderer branch and svelterm, each at a fixed commit with this
+# project's patch (tui/vendor/*.patch) applied, then built. Remade when a
+# patch changes.
+SVELTE_RENDERER_REPO := https://github.com/tomyan/svelte.git
+SVELTE_RENDERER_COMMIT := caf0541433846f9f134de245c1dcb84a468e1d6f
+SVELTERM_REPO := https://github.com/tomyan/svelterm.git
+SVELTERM_COMMIT := 32533b06ebe2f9fb57f803888a963956043ef08b
+PNPM := $(shell command -v pnpm 2>/dev/null || echo "npx --yes pnpm@10")
+tui-renderer: tui/.vendor/built
+tui/.vendor/built: tui/vendor/svelte.patch tui/vendor/svelterm.patch
+	rm -rf tui/.vendor && mkdir -p tui/.vendor
+	git clone --quiet --branch svelte-custom-renderer $(SVELTE_RENDERER_REPO) tui/.vendor/svelte
+	cd tui/.vendor/svelte && git checkout --quiet $(SVELTE_RENDERER_COMMIT) && git apply ../../vendor/svelte.patch
+	cd tui/.vendor/svelte && $(PNPM) install --silent && $(PNPM) -C packages/svelte build >/dev/null
+	git clone --quiet $(SVELTERM_REPO) tui/.vendor/svelterm
+	cd tui/.vendor/svelterm && git checkout --quiet $(SVELTERM_COMMIT) && git apply ../../vendor/svelterm.patch
+	cd tui/.vendor/svelterm && npm install --no-save --ignore-scripts --silent typescript@6 @types/node @types/ws ws ../svelte/packages/svelte && npx tsc -p .
+	touch $@
 
 # The unit tests in five levels, each building on the one before, so a
 # level runs only once everything beneath it passes (docs/pm-testing-unit.md,
@@ -273,9 +294,9 @@ test-e2e-tutorials-http: reset-db
 # --- The frontends, generated from application/application.entities -----
 #
 # The screens that have a Template in the configuration entities are
-# generated by the LFE generator (generator/) into frontend/src/routes,
-# and those the TUI has a form for into tui/src/generated; those files
-# are build output, ignored by git. See "Application
+# generated by the LFE generator (generator/) into frontend/src/routes
+# (which the terminal UI renders too); those files are build output,
+# ignored by git. See "Application
 # Configuration as Entities" in the Programmer's Manual.
 APPLICATION_CONFIG ?= application/application.entities
 GENERATOR_LFE := $(CURDIR)/generator/deps/lfe
@@ -294,7 +315,7 @@ generator: $(GENERATOR_BEAMS)
 # Make-style: regenerates only when the entities or the generator changed.
 generate: application/.generated
 application/.generated: $(APPLICATION_CONFIG) $(GENERATOR_BEAMS)
-	$(GENERATOR_ERL) -eval "'app-generate':main([\"$(APPLICATION_CONFIG)\", \"frontend\", \"tui\"]), halt()."
+	$(GENERATOR_ERL) -eval "'app-generate':main([\"$(APPLICATION_CONFIG)\", \"frontend\"]), halt()."
 	@touch $@
 
 # Demo data for the pivots (Sales and Margin, Stock on Hand): adds "Pivot
@@ -406,11 +427,11 @@ test-e2e-project-builder-full: reset-db
 # The tutorial's first step (Login) through the terminal UI: builds tui/
 # and runs step-runner.ts --path text (docs/pm-testing-e2e.md, "`--path
 # text` — driving the terminal UI", which says why only one step runs).
-test-e2e-tutorial-text: generate reset-db
-	@rm -f $(HOME)/.sql-ledger-ts-tui/session.json
+test-e2e-tutorial-text: generate reset-db tui-renderer
+	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
 	@$(MAKE) --no-print-directory ensure-servers
 	cd tui && $(RUN_NPM_SCRIPT) build
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path text --non-interactive --until 16
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path text --non-interactive
 
 # The one, real, test-runner-driven way every non-English translation
 # in shared-fixtures/translations.csv is ever loaded into a running
@@ -1243,7 +1264,8 @@ tutorial-section-user-manual: test-e2e-tutorial-browser
 tutorial-section-user-manual-tui: generate
 	@$(MAKE) --no-print-directory test-e2e-tutorial MIDDLEWARE=legacy
 	@$(MAKE) --no-print-directory ensure-servers
-	@rm -f $(HOME)/.sql-ledger-ts-tui/session.json
+	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
+	@$(MAKE) --no-print-directory tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
 	cd backend && $(RUN_SCRIPT) scripts/capture-tui-transcripts.ts
 	cd docs && pandoc user-manual-ch3b-tutorial-tui.md -o ../sql-ledger-ts_Tutorial_Section_TUI.pdf \
@@ -1264,7 +1286,8 @@ tutorial-section-user-manual-tui: generate
 tutorial-section-user-manual-manufacturing-tui: generate
 	@$(MAKE) --no-print-directory test-e2e-manufacturing-tutorial MIDDLEWARE=legacy
 	@$(MAKE) --no-print-directory ensure-servers
-	@rm -f $(HOME)/.sql-ledger-ts-tui/session.json
+	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
+	@$(MAKE) --no-print-directory tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
 	cd backend && $(RUN_SCRIPT) scripts/capture-manufacturing-tui-transcripts.ts
 	cd docs && pandoc user-manual-ch4b-manufacturing-tutorial-tui.md -o ../sql-ledger-ts_Manufacturing_Tutorial_Section_TUI.pdf \
@@ -1280,7 +1303,8 @@ tutorial-section-user-manual-manufacturing-tui: generate
 tutorial-section-user-manual-project-builder-tui: generate
 	@$(MAKE) --no-print-directory test-e2e-project-builder-tutorial MIDDLEWARE=legacy
 	@$(MAKE) --no-print-directory ensure-servers
-	@rm -f $(HOME)/.sql-ledger-ts-tui/session.json
+	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
+	@$(MAKE) --no-print-directory tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
 	cd backend && $(RUN_SCRIPT) scripts/capture-project-builder-tui-transcripts.ts
 	cd docs && pandoc user-manual-ch5b-project-builder-tutorial-tui.md -o ../sql-ledger-ts_Project_Builder_Tutorial_Section_TUI.pdf \

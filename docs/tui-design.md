@@ -1,215 +1,176 @@
 # The text user interface
 
-The TUI (`tui/`) is a second client of the same backend as the web app,
-in the terminal. Its screens are generated from the same descriptions
-as the web's (docs/pm-application-config.md, "One description, two
-front ends"): each route's screen is one of the forms in `tui/src/forms`
-(`TransactionForm.svelte`, `ReportForm.svelte`, `FormsForm.svelte`,
-`ReviewForm.svelte`, `PivotForm.svelte`, `ListForm.svelte`), one per
-template, given the screen's description, and every action, choice, total and
-report is the web's own `frontend/src/lib/screen-runtime.ts`. No screen
-is hand-written: the TUI's own code is its shell (`App.svelte`), its
-saved session, the forms, and the components they share
-(`tui/src/components`: the panel, the text input, the typed lists).
+The TUI (`tui/`) is the web front end itself, in a terminal. It has no
+screens, forms or components of its own: it is every `+page.svelte` in
+`frontend/src/routes` and the `+layout.svelte` around them, the same
+source the browser runs, compiled for a terminal renderer instead of
+the DOM. Each page shows the same text in the same places as in the
+browser: a fieldset's legend sits in its top border, a field's label in
+the top edge of its box, the menus, tables and grids lie out as they do
+on the web page, all drawn with box-drawing characters. What the web
+app does, the TUI does, because it is the same code.
 
 ## Running it
 
-`make backend` starts the backend; `make text-frontend` starts the TUI
-against it, in its own terminal (it needs real stdin and stdout, so it
-is never part of `dev`/`dev-verbose`). The web frontend's target is
-`make web-frontend` (`make frontend` is an alias). `make
-test-e2e-tutorial-text` drives the TUI through the tutorial's first
-sixteen steps (below), reseeding the database and starting the backend
-first.
+`make backend` starts the backend; `make text-frontend` builds the TUI
+and starts it in the current terminal (it needs the terminal's own
+input and output, so it is never part of `dev`/`dev-verbose`). The web
+front end's target is `make web-frontend` (`make frontend` is an
+alias). `make test-e2e-tutorial-text` runs the tutorial through the TUI
+(below).
 
-The TUI logs in through the generated login page, which sets the web's
-own `auth` (the token and user) and the session page its `session`
-(business, ledger, language) in `frontend/src/lib/state.svelte.ts`.
-`tui/src/session.ts` keeps both in `~/.sql-ledger-ts-tui/session.json`
-whenever a screen goes to another route, and sets them again when the
-TUI starts, so a second run starts where the last left off.
+The TUI opens on `/`, which the layout sends on to the login page, as
+in a browser.
 
-## Screens and keys
+## The renderer
 
-The TUI starts on the login page with no saved session, on the session
-page (business, ledger, language) with no business chosen, and on the
-Menu otherwise. The Menu is the generated `/menu` screen: the live menu
-(`getMenuTree`), its sections, then, Enter on one, its links (Escape
-back to the sections); a link whose route has a screen opens it, any
-other says under the screen that the TUI has none for it yet. Below the
-sections, "Switch business, ledger or language" opens the session page.
-A screen's action that goes to a route opens that route's screen (the
-home page, `/`, is the Menu), and Escape goes back to the Menu.
+The pages are drawn by **svelterm** (`@svelterm/core`), a terminal
+renderer for Svelte: it lays out the page's elements with the page's
+own CSS (flex, grid, tables, borders, padding) in character cells and
+paints them in the terminal, redrawing only what changed. It needs
+Svelte compiled for a custom renderer, which Svelte's
+`svelte-custom-renderer` branch adds.
 
-A screen is a column of stops: a parameter, a field, a section's
-button, a list, a Lines section's rows, a screen's tabs, a records
-list, a grid's row, the typed lists of a section's `Uses`, the commands
-of listed records.
+`make tui-renderer` builds both into `tui/.vendor/` (not kept in git):
+it clones Svelte's branch and svelterm at fixed commits (the
+`SVELTE_RENDERER_*` and `SVELTERM_*` variables in the Makefile), applies
+this project's patches, `tui/vendor/svelte.patch` and
+`tui/vendor/svelterm.patch`, and builds them. It runs again whenever a
+patch changes. A change to the renderer is made in
+`tui/.vendor/svelterm` (or `tui/.vendor/svelte`) and kept by writing
+the patch again (`git diff > ../../vendor/svelterm.patch` there).
 
-| Key | Meaning |
-|---|---|
-| ↓ / Enter | The next stop; on a list or a button, Enter chooses or runs it |
-| ↑ | The previous stop |
-| I | Add: a new line, a tree's member or group, a Pick's Insert form, a record, a typed list's entry |
-| Delete | Remove: the line, member, group, box, record or entry picked |
-| Escape | Back: out of a line being added, a menu section, or to the Menu |
-| Ctrl+C | Quit |
+### What the Svelte patch adds
 
-A typed field holding a value is cleared when reached, so what is
-typed replaces it; left blank, it keeps that value ("blank keeps …").
-A list shows its choices while it has the focus, and its value
-otherwise.
+- `bind:value`, `bind:checked`, `bind:group` and `bind:this` on a
+  custom renderer's elements (the branch compiled none of them).
+- `{@html …}`, parsed into the renderer's own elements.
+- A binding's listener runs before the element's own `onchange` or
+  `oninput`, so a handler sees the value already bound, as in the DOM;
+  a bound select keeps its value when its options are drawn again, as
+  a browser's select does.
+- `<svelte:head>`, transitions, `animate:` and actions (`use:`) are
+  accepted and do nothing: a terminal has no document head, no
+  animation between frames, and no DOM for an action to work on.
 
-## Theme: porting the web app's own color tokens
+### What the svelterm patch adds
 
-`frontend/src/lib/app.css`'s real, named tokens — not an invented, separate
-TUI palette:
+The page's CSS is in browser units, so the patch maps them to cells: a
+cell is 7 pixels across and 16 down, `rem` and `em` are 16 pixels, and
+`vw`/`vh` are the terminal's size. A border is drawn with box-drawing
+characters (rounded where the CSS has a `border-radius`), and a
+`<legend>` in its fieldset's top border. Beyond that it makes svelterm
+lay out what the web's pages use as a browser does: flex basis, grow
+and shrink, definite and minimum sizes, auto margins, grids with
+`repeat(auto-fit, minmax(…))`, tables sized to their content and to
+`width: 100%`, shrink-to-fit boxes, `text-align` (`start`, `end`),
+bold from `font-weight: 600`, inline elements, inputs 20 characters
+wide by default, placeholders. Content that overflows a box which does
+not clip it (the layout's `min-height: 100vh` shell, for one) is
+painted and can be clicked, as in a browser. An element laid out
+again in the space it had before (as measuring flex items, a table's
+columns and shrink-to-fit boxes does, one level inside another) is
+not laid out again: the boxes its first layout made are put back where
+it now is, so a page of thousands of elements (the Structured Editor's
+tree) is laid out in a moment, not in minutes.
 
-| Token | Hex | Web role | TUI role |
-|---|---|---|---|
-| `--ink` | `#1e2430` | primary text | primary foreground |
-| `--ink-soft` | `#5a6472` | secondary text | dim/secondary foreground |
-| `--paper` | `#ffffff` | page background | (terminal default background — not forced; see below) |
-| `--paper-raised` | `#f7f8fa` | raised panel background | selected-row background (lightest) |
-| `--paper-dim` | `#f9f5ec` | subtle warm panel tint | focused-field background |
-| `--rule` | `#e2e5ea` | hairline borders | box-drawing borders, inactive |
-| `--rule-strong` | `#c7ccd4` | emphasized borders | box-drawing borders, active panel |
-| `--brass` | `#a9812f` | the app's own accent (links, active state) | selection highlight, focused-row accent, headings |
-| `--brass-dark` | `#8a6a24` | hover/pressed brass | pressed/confirmed state (e.g. "posted") |
+And it gives the pages the browser they were written for:
 
-`tui/src/theme.ts` exports these as plain hex strings, which sveltui's
-`<Text color=…>` draws in 24-bit color where the terminal supports it.
+- **Elements**: `querySelector`/`querySelectorAll`, `matches`,
+  `closest`, `contains`, `tagName`, `dataset`, attributes,
+  `focus`/`blur`/`click`, `addEventListener`, `getBoundingClientRect`
+  (in browser pixels, on the screen), `scrollIntoView`.
+- **Events**: `currentTarget`, `key` and its modifiers, `detail`,
+  `stopImmediatePropagation`; `focusin`/`focusout`.
+- **document and window**: `document.activeElement`, `body`,
+  `getElementById`, `querySelector`, `createElement`,
+  `elementFromPoint`, `addEventListener`; `requestAnimationFrame`,
+  `requestIdleCallback`, `matchMedia`, `innerWidth`/`innerHeight`.
+- **Dialogs**: `alert`, `confirm` and `prompt` stop the page, as a
+  browser's do, and show a box over it ("localhost says"): Enter is OK,
+  Escape is Cancel.
+- **Keys**, in the browser's order: `keydown` first, then its default
+  action: Tab and Shift+Tab move the focus in document order (an
+  element with a negative `tabindex` is never a stop), Enter submits a
+  form from one of its fields or activates a button or link, Space
+  toggles a checkbox, ↑/↓ change a focused select, and typed text goes
+  into the focused field. Several keys arriving in one read (typed
+  quickly, or pasted) are taken one at a time; a character outside
+  ASCII (é, א) is a key like any other; the arrows are read in either
+  of the terminal's encodings (`ESC [ B` and `ESC O B`).
+- **The mouse**: a click focuses what it lands on and clicks it (a
+  link, a button, a checkbox, a select), as in a browser; the wheel,
+  PageUp and PageDown scroll.
+- **Downloads**: a link with `download` saves its file, under that
+  name, in the folder the TUI was started in.
 
-One deliberate departure from the literal web palette: the TUI does
-**not** force `--paper`'s white as the terminal background. A terminal's
-own background (often dark) is the person's own, standing preference,
-the same way their OS theme is; forcing white would fight it on every dark
-terminal. Foreground colors (ink/brass/rule) carry the app's identity;
-background stays whatever the terminal already is, with `--paper-raised`/
-`--paper-dim` used only as relative (lighter-than-surrounding) highlight
-states, not literal hex fills, so they read correctly on light or dark
-terminals alike.
-
-### Running on Svelte 5.56
-
-sveltui 0.1.7 is its latest release. It starts its root with
-`$effect.root` and calls the root component itself, bypassing Svelte's
-own `mount()`. Five things need doing, three of them from Svelte 5.56
-on, and `tui/src/cli.ts` does them before handing the root to sveltui:
-
-- Svelte initialises its DOM operations only inside its own `mount()`,
-  so the empty component `tui/src/components/Nothing.svelte` is mounted
-  once into a detached element, and unmounted at once.
-- A component appends its nodes before an anchor, which sveltui never
-  passes, so the root `App` is called with a comment anchor in a
-  detached element. sveltui draws from its own state, not from these
-  nodes.
-- sveltui keeps each component in a numbered slot and hands a destroyed
-  component's slot to the next component created. On Svelte 5.56 the
-  component given a reused slot is not drawn: after a screen change,
-  rows of a list went missing (the Menu without "Accounts Payable", a
-  section without its first item). `cli.ts` replaces sveltui's free list
-  with one that stays empty, so every component gets a new slot. With
-  slots never reused, the list rows draw.
-- sveltui's `mount` registers an Escape handler, which clears sveltui's
-  own focus, ahead of every screen's handler, and that handler consumes
-  the key: no screen ever saw Escape. The TUI does not use sveltui's
-  focus (each screen passes `focused` itself), so `cli.ts` leaves that
-  one registration out while `mount` runs.
-- sveltui reads each chunk of terminal input as one key. Keys pressed
-  while a screen is busy (Customers parsing the entity tree) arrive
-  together in one chunk: six Escapes came as `"\x1b\x1b\x1b\x1b\x1b\x1b"`,
-  which matches no key. `cli.ts` splits each chunk into its keys
-  (`splitKeys`: an escape sequence, a lone Escape, or one character)
-  before sveltui sees it.
-
-One problem has no workaround in `cli.ts`: content that appears inside
-a Panel that stays mounted is placed after the Panel's other content
-and draws as a blank row. A Panel created whole draws correctly, so
-`FormsForm.svelte` keeps its Panel in `{#key layout}`, `layout` naming
-everything whose rows come or go (the stops, the sections shown, the
-line being added, the tab), and creates it again whenever that
-changes. Its rows are keyed by the stop's name, not the stop object,
-so rows that stay are not created again when the screen's data
-reloads.
-
-Pinning an older Svelte does not help: releases up to 5.56.0 cannot
-compile sveltui's TypeScript.
-
-### A saved session the backend no longer accepts
-
-The TUI keeps its session in `~/.sql-ledger-ts-tui/session.json`. When
-the backend refuses that session's token (an old token, a business
-since removed), the web's API client clears `auth` on the 401, and the
-TUI goes back to its login screen. `make test-e2e-tutorial-text` removes the
-file first, so every run starts at the login screen.
-
-## Architecture
+## The TUI's own code
 
 ```
 tui/
-  package.json           # workspace member, alongside backend/frontend/e2e
-  sveltui-build          # compiles src/ and the web's shared modules (WEB_LIB)
+  package.json      # the build (rolldown) and @microsoft/tui-test
+  build.mjs         # bundles the web's pages for svelterm: tui/dist/app.mjs
   src/
-    cli.ts               # start-up: the sveltui workarounds, then App
-    theme.ts             # the token table above
-    session.ts           # the web's auth and session, kept in ~/.sql-ledger-ts-tui/session.json
-    App.svelte           # which screen shows, by the web's route
-    generated/           # one screen per route, from application.entities (make generate)
-    forms/
-      TransactionForm.svelte  # the transaction template
-      ReportForm.svelte       # the report and drill templates
-      FormsForm.svelte        # the forms template: parameters, states, sections
-    components/
-      Panel.svelte, TextInput.svelte
+    main.ts         # storage, console, window and location; runs App
+    App.svelte      # the layout, and the page for the URL
+    router.svelte.ts  # the URL, and going to another
+    app/            # SvelteKit's $app/environment, $app/navigation, $app/stores
+  vendor/           # the renderer patches (above)
 ```
 
-Built with **sveltui** (Svelte for terminals), so a generated screen is a
-Svelte component like the web's, sharing the web's
-`frontend/src/lib/screen-runtime.ts` for everything a screen does. A
-screen's action that goes to a route opens that route's screen: the
-login page goes to the session page, the session page to the Menu.
+`build.mjs` compiles every `.svelte` file with Svelte's
+`customRenderer` option (`@svelterm/core`), runs `.svelte.ts` modules
+through Svelte's module compiler, gives each stylesheet to svelterm,
+resolves `$lib` to `frontend/src/lib` and `$app/*` to `tui/src/app`,
+and writes one file, `tui/dist/app.mjs`. Its `virtual:routes` module
+lists every page by its route.
 
-## Testing: the generic text driver
+What SvelteKit gives a page in a browser, the TUI gives it:
 
-There is no hand-written TUI test. `backend/scripts/step-runner.ts`'s
-`--path text` (`runStepViaText`) drives the built TUI through
-`@microsoft/tui-test`, a terminal-testing library built on a real
-terminal emulator, from the same `screens.csv` rows and fixtures as the
-api and ui paths, with no per-screen code. Its keystroke helpers
-(`press`, `typeAndEnter`, `findItemByText`, `navigateMenuGenerically`,
-`openScreenGenerically`, `openSessionScreen`) are in
-`backend/scripts/text-driver-helpers.ts`. Text is typed one key per
-`press()`, each followed by a short pause, so keys never arrive
-together.
+- **Routing**: `App.svelte` finds the page for the URL (a `[param]`
+  route sets `$page.params`), inside the layout, and makes it anew when
+  the URL changes; `goto` (`$app/navigation`) and a click on a link to
+  one of the app's pages change the URL (`router.svelte.ts`). A new page
+  starts at its top.
+- **`$app/environment`**: `browser` is true, since the pages run their
+  browser code.
+- **Storage**: `localStorage` (the chosen business, the display
+  language) is kept in `~/.sql-ledger-ts-tui/local-storage.json`;
+  `sessionStorage` (the login) lasts as long as the TUI runs, as a
+  browser tab's does.
+- **The console**: what a page logs, and any error nothing caught, is
+  appended to `~/.sql-ledger-ts-tui/console.log`, where a browser's
+  console would show it; the page carries on, as in a browser.
 
-- **Opening the screen**: the Menu's link to the screen's route, found
-  by its on-screen text; a screen already open (its title is the link's
-  label) stays open, as the ui path stays on a page already at its
-  route, so lines added by one step are there for the next. The session
-  page opens from the Menu's last entry.
-- **Fields**: each field with a `field_selector` is driven by its
-  `field_type`: text is typed and confirmed with Enter; a select's
-  choice is found by its text and chosen with Enter; a blank value
-  presses Enter, keeping what is there.
-- **Adding**: a step with an `open_selector`, or with no
-  `submit_selector`, presses I first.
-- **Submitting**: a `submit_selector` naming a button's text is the row
-  with that text below the form: Enter passes the fields left (a
-  field's own list included) until it is reached, then chooses it.
-- **Checking**: a step that writes must change the database (its
-  entities, journal entries, lines and staged lines) or it fails. On a
-  failure the terminal's text is saved in
-  `/tmp/step-runner-failures/text/<step>.txt`.
+## Testing: the terminal page
 
-`make test-e2e-tutorial-text` runs the tutorial's first sixteen steps
-this way: Log in, Create Business, Switch Session, the owner's capital
-entry (two Stage Journal Line steps and Post Journal Entry), Create
-Location, Create Item No Category, Cash Purchase, Cash Sale, the rent
-entry and the first trial balance check. From step 17 the tutorial
-needs Profit and Loss with its two axes chosen by the web's own
-controls, and Close Books and Rollover, whose rows are written for the
-web's page.
+`backend/scripts/step-runner.ts`'s `--path text` runs each step as
+`--path ui` does, with the same `screens.csv` rows and selectors, in
+the TUI instead of a browser (*Testing: The Test-Runner*, "`--path
+text`"). `backend/scripts/terminal-page.ts` gives `runStepViaUi` the
+part of Playwright's `Page` and `Locator` it uses:
+
+- It starts the built TUI in a terminal of its own
+  (`@microsoft/tui-test`, a real terminal emulator) with
+  `SVELTERM_DEBUG_PORT` set, so svelterm serves its debug protocol, as a
+  browser serves its debugging protocol to Playwright.
+- It finds elements with that protocol: `DOM.locate` takes a
+  Playwright selector (CSS with `:has()`, `:has-text()`, `:text-is()`
+  and `:visible`, `text=`, `role=`, `nth=`, steps joined by `>>`), and
+  `DOM.describe` gives an element's text, value, state, options and
+  place on the screen. `main.ts` adds a `Page` domain: the URL,
+  going to a URL, and an item of `sessionStorage`.
+- It acts as a person does, in the terminal: a click is a mouse click
+  in the middle of the element (scrolled onto the screen first), a
+  field is filled by typing into it, a select's option chosen with ↓, a
+  checkbox toggled with Space. A dialog the action opens is answered
+  OK, as the ui path accepts every dialog. After each it waits until
+  the screen stops changing (`Screen.settle`).
+
+A step that fails leaves the terminal's text in
+`/tmp/step-runner-failures/text/<step>.txt`. With
+`STEP_RUNNER_TEXT_SCREENS` set to a folder, a step's screenshot is the
+terminal's text, in that folder, named as the screenshot is.
 
 ## Entity-tree inspection: `backend/scripts/inspect-entities.ts`
 
@@ -234,9 +195,15 @@ tsx scripts/inspect-entities.ts show <exact-name>
 (the Department/Manager tags, for one): where an entity really ended
 up, and what points at it.
 
-## What the TUI does differently
+## What the terminal cannot show
 
-- Delete does not ask before deleting where the web asks with a dialog
-  (an org chart box, a hierarchy or its value), except in a list
-  screen's records list whose description asks (`Confirm`): Delete again
-  deletes, Escape cancels.
+- Pictures drawn as SVG (the org chart's connecting lines) and images
+  are not drawn.
+- A date field shows and takes its value as `YYYY-MM-DD`; there is no
+  date picker.
+- Right-to-left languages (Hebrew, Arabic) are laid out left to right.
+- Transitions and animations do not run; the page is drawn in its
+  final state.
+- Nothing is dragged: the pivot screens' axis chooser takes its fields
+  by clicking them, as it also does in a browser.
+- `window.print` (the statement's Print button) does nothing.

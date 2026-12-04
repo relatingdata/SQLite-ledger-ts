@@ -37,9 +37,9 @@ system is built on.
   backend's default driver is still `sql`, in-process better-sqlite3:
   under `gleam` the tutorials fail on database locks (see "The Core
   Middleware", "The storage engine").
-- **Terminal UI** — `tui/`, Svelte on sveltui, another client of
-  `/api/call` (*Testing: The Test-Runner*, "`--path text`", for its
-  state).
+- **Terminal UI** — `tui/`, the web front end's own pages rendered in
+  a terminal by svelterm, so another client of `/api/call` through the
+  web's own code (`docs/tui-design.md`).
 - `backend`, `frontend` and `tui` are npm workspaces of the root
   `package.json`; `make install` installs all three.
 

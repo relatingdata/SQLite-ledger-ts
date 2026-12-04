@@ -1,8 +1,8 @@
 # Application Configuration as Entities
 
-Both front ends are generated from configuration kept as entities: part
-of the web frontend and part of the TUI today, all of both by rule (see
-"One description, two front ends"). The configuration is one ASCII file in git,
+The front end is generated from configuration kept as entities: part
+of the web frontend today, all of it by rule, and the terminal UI is the
+same pages (see "One description, two front ends"). The configuration is one ASCII file in git,
 `application/application.entities` (about 170 KB, 29 KB compressed):
 the current state of the entities, with no history. The words it refers to (labels, titles) are the existing
 vocabulary and translation entities, by key.
@@ -51,12 +51,11 @@ build output, ignored by git, written by `make generate`.
   share smaller functions (a field, a column's header and cell, a money
   input), and the templates contain no characters outside ASCII (HTML
   entities and `\u` escapes instead).
-- `app-sveltui` holds the TUI's templates (see "One description, two
-  front ends" below).
 - `app-generate` is the command line: `generate <application.entities>
-  <frontend-dir> [<tui-dir>]` writes `<frontend-dir>/src/routes<route>/+page.svelte`
-  for each such screen and, given the TUI's directory, its TUI screen,
-  only when its text changed.
+  <frontend-dir>` writes `<frontend-dir>/src/routes<route>/+page.svelte`
+  for each such screen, only when its text changed. The terminal UI
+  renders these same pages (see "One description, two front ends"
+  below).
 
 `make generate` reruns only when the entities or the generator changed
 (stamp: `application/.generated`); `dev`, `dev-verbose`, `web-frontend`,
@@ -268,15 +267,14 @@ values go into, instead of its own. A form field with `Choices From`
 another field of its form takes its choices from that field's value;
 the forms' choices load again after each save, and the parameters'
 (a select's or a toggle's) with each refresh of the screen. A form field with `Sets`
-sets that parameter to its value as it changes. A `Lines` section's
-`Asks` names the parameters the TUI asks for again with each new line
-(on the web they stay above the table). A toggle parameter with `Choices` has a
+sets that parameter to its value as it changes. A toggle parameter with `Choices` has a
 button per choice, of its `Button Class`.
 
 A `Section` with `Menu` lists the runtime's `menus`: the live menu
 (`getMenuTree`), each section's links those the user's roles may open,
 as the sidebar shows them; the web draws each section as a heading over
-its links.
+its links. The Menu screen, `/menu`, is one: every screen of the
+business on one page, by section, and a tile to the session page.
 
 A `Section` with `Org Chart` draws the runtime's `orgCharts` (given
 the parameters) with `OrgChartNode`: boxes of the values of a hierarchy
@@ -604,92 +602,20 @@ page, and `svelte-check` (`make check-frontend`) checks them all.
 ## One description, two front ends
 
 Every screen is described once, in `application/application.entities`,
-and both front ends are generated from that description: the web page by
-`app-svelte`, the terminal screen by `app-sveltui`. Neither front end has
-a screen of its own. A field added to a screen's description appears on
-the web and in the TUI, or in neither; nothing in either front end
-repeats what the description says.
-
-The two generated screens differ only where the two kinds of display
-differ, and that difference lives in one place per front end:
-
-- **The web** draws a template's page in HTML (`app-svelte` writes the
-  whole page).
-- **The TUI** draws a template's screen with its form for that template
-  (`tui/src/forms/`: `TransactionForm.svelte` for `transaction`,
-  `ReportForm.svelte` for `report` and `drill`, `FormsForm.svelte` for
-  `forms`, `tiles`, `not-implemented` and `tree`, `ReviewForm.svelte`
-  for `review`, `PivotForm.svelte` for `pivot`, `ListForm.svelte` for
-  `list`); `app-sveltui`
-  writes the screen's spec, which the form draws: a typed field is a
-  text input, a choice is a list, the submit button is the first of the
-  actions listed below the form, the web's Insert key is I. For a
-  `forms` screen the spec is the screen's description itself (every
-  relation but `Kind`, camel-cased, with its things), and `FormsForm`
-  reads it as the web page does: parameters, states, and sections (a
-  form, Lines, Each, a Pick, a Table, a Tree, a Group Tree, text, an
-  Outcome), shown by the same roles, states, choices and parameters. Its
-  stops are a parameter, a field, a section's button, a list, a Lines
-  section's rows: Enter moves to the next (on a list or a button,
-  chooses or runs it), ↑ the previous, I adds (a line, a tree's member
-  or group, a Pick's Insert form), Delete removes, Escape goes back. A
-  Lines section's I opens a new line: the parameters it `Asks`, then its
-  fields; Enter on the last adds the line. A typed field holding a value
-  is cleared when reached and keeps that value if left blank. A table
-  shows five rows and how many more. An `Each` table with no `Action`
-  is a stop per record's field (the record's reference and cells
-  beside it). A screen's `Tabs` are a list at the top, the tab chosen
-  showing its own parameters and sections; an `Org Chart` is a list of
-  its boxes, each under its containing box with its kind and its
-  manager; a `Menu` is a list of its sections, Enter on one listing its
-  links (Escape back to the sections), its title naming the business and
-  the section open. An action's `go` opens that route's screen (`/` is
-  the Menu, `/menu`: the TUI has no sidebar), or says the TUI has no
-  screen for it yet; a route's query sets the parameters with that `Query`, and
-  `Title Param` picks the title as on the web. A section's `Uses`
-  components (the address, phone and contact lists) are one stop
-  (`tui/src/components/TypedLists.svelte`, from the same descriptions as
-  the web's, `frontend/src/lib/typed-lists.ts`): ↑/↓ move through the
-  entries, I adds one to the list highlighted (Enter on its type steps
-  through the types not used yet, then a new one; then its fields; Save
-  saves it), Delete removes the entry highlighted. A report's or a
-  transaction's `Commands` are a list after it, one line per record and
-  command its status is offered for (`When`); Enter runs it, and the
-  records are loaded again. A transaction's `Records` are listed below
-  its form, loaded again after it is saved. A `review` screen's stops
-  are its fields and each section's button, then on a proposal Reject
-  and Accept; a `pivot` screen's its date fields and its Rows and
-  Columns axes, the pivot drawn as text; a `list` screen's its records
-  lists (I adds, Delete removes, asking first where the web does:
-  Delete again), its fields, its buttons, its grids (a row's checks and
-  actions) and its Lines; a `tree` screen is a Tree section; a
-  `not-implemented` screen says so.
-- **The behaviour** is shared, not translated: choice sources, filters,
-  reactions, totals, actions and reports are the web's
-  `frontend/src/lib/screen-runtime.ts`, which the TUI build
-  (`tui/sveltui-build`) compiles from `frontend/src/lib` together with
-  the web's API client (`api.ts`), state (`state.svelte.ts`), `format.ts`,
-  `money.ts`, `matrix-api.ts`, and the modules the runtime itself
-  imports (`journalGrid.ts`, `treeAdapter.ts`, `canned-journal.ts`;
-  one it imports that is not compiled stops the TUI at start), and imports as `$lib/...` exactly as the
-  web does (`$app/environment` is shimmed with `browser = false`). The
-  TUI's login sets the web's `auth`, so the shared API client has its
-  token; the TUI keeps the web's `auth` and `session` between runs
-  (`tui/src/session.ts`), and a call the backend refuses (401), which
-  clears `auth`, goes back to the login page.
-
-`make generate` writes the TUI's screens into `tui/src/generated`
-(`<route with / as -->.svelte`, and `screens.ts`, their index by route),
-build output ignored by git. The TUI starts on the login page with no
-saved session, on the session page with no business chosen, else on the
-Menu (`/menu`, a Menu section and a tile to the session page). The generator prints the screens it did
-not make for the TUI and why: a template the TUI has no form for.
+and its web page is generated from that description by `app-svelte`.
+The terminal UI (`tui/`) has no screens of its own: it is the same
+generated pages, and the same layout, compiled for svelterm and drawn
+in a terminal (`docs/tui-design.md`). A field added to a screen's
+description is on the web page and in the TUI, because they are one
+page; nothing in either front end repeats what the description says,
+and the behaviour (choice sources, filters, reactions, totals, actions,
+reports) is the one `frontend/src/lib/screen-runtime.ts` both run.
 
 ### Hand-written screens: debt
 
-Screens written by hand, in either front end, predate this rule. Each is
-to be described in the entities and deleted on both sides; until then
-it is listed here, and `make check-screens-described`
+Screens written by hand predate this rule. Each is to be described in
+the entities and its hand-written page deleted; until then it is listed
+here, and `make check-screens-described`
 (`scripts/check-screens-described.ts`, part of `make check-manual`) fails
 on a hand-written screen not listed here, on a listed screen that no
 longer exists (so the list only shrinks), and on a route that is both
@@ -700,15 +626,7 @@ Hand-written web pages (`frontend/src/routes`, by route): none.
 <!-- hand-written-web -->
 <!-- /hand-written-web -->
 
-Hand-written TUI screens (`tui/src/screens`, by file): none.
-
-<!-- hand-written-tui -->
-<!-- /hand-written-tui -->
-
-Every screen is generated for the TUI. A drillable report (Profit and
-Loss, Stock Movement Report, Inventory Listing) is drawn by the TUI's
-report form, every section open; Inventory Listing's levels are a list
-after the report: Enter edits the one highlighted, Enter again saves it.
+The terminal UI has no screens to write by hand: it draws the web's.
 
 ## The ASCII form (`backend/src/entities/entities-text.ts`)
 
