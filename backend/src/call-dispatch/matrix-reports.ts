@@ -27,13 +27,13 @@ function encodeProfitAndLossByAxis(nodes: ProfitAndLossByAxisNode[]): string {
 
 export const matrixReportsFunctions: Record<string, BackendCall> = {
   // The general report cube. Positional args: [0] business, [1] ledger,
-  // [2] rowAxis, [3] colAxis, [4] fromDate, [5] toDate, then one measure per
-  // further argument (name=postings:-Root|Root, name=onHand,
+  // [2] rowAxis, [3] colAxis, [4] fromDate, [5] toDate, [6] currency
+  // (optional: the home currency), then one measure per further argument (name=postings:-Root|Root, name=onHand,
   // name=onHandAt:cost|retail). Table columns: rowKey,colKey,measure,value,
   // one row per cell per measure.
   getCube: (v, user) => {
     requireAuth(user);
-    const [business, ledger, rowAxis, colAxis, fromDate, toDate, ...measureTexts] = v;
+    const [business, ledger, rowAxis, colAxis, fromDate, toDate, currency, ...measureTexts] = v;
     if (!business || !ledger || !rowAxis || !colAxis) throw new CallError(400, 'business, ledger, rowAxis and colAxis are all required.');
     let measures;
     try {
@@ -42,7 +42,7 @@ export const matrixReportsFunctions: Record<string, BackendCall> = {
       throw new CallError(400, (e as Error).message);
     }
     if (measures.length === 0) throw new CallError(400, 'At least one measure is required.');
-    const cells = getCube(asBusinessName(business), asLedgerName(ledger), rowAxis as MatrixAxis, colAxis as MatrixAxis, measures, fromDate || undefined, toDate || undefined);
+    const cells = getCube(asBusinessName(business), asLedgerName(ledger), rowAxis as MatrixAxis, colAxis as MatrixAxis, measures, fromDate || undefined, toDate || undefined, currency || undefined);
     return table(
       ['rowKey', 'colKey', 'measure', 'value'],
       cells.flatMap((c) => Object.entries(c.values).map(([measure, value]) => ({ rowKey: c.rowKey, colKey: c.colKey, measure, value })))
@@ -110,7 +110,7 @@ export const matrixReportsFunctions: Record<string, BackendCall> = {
   // its own encodeProfitAndLoss building block.
   getProfitAndLossByAxis: (v, user) => {
     requireAuth(user);
-    const [business, ledger, outerAxis, innerAxis, fromDate, toDate, outerFilter, innerFilter] = v;
+    const [business, ledger, outerAxis, innerAxis, fromDate, toDate, outerFilter, innerFilter, currency] = v;
     if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
     if (!outerAxis || !innerAxis) throw new CallError(400, 'outerAxis and innerAxis are both required.');
     const nodes = getProfitAndLossByAxis(
@@ -121,7 +121,8 @@ export const matrixReportsFunctions: Record<string, BackendCall> = {
       outerAxis as MatrixAxis,
       innerAxis as MatrixAxis,
       outerFilter || undefined,
-      innerFilter || undefined
+      innerFilter || undefined,
+      currency || undefined
     );
     return row(encodeProfitAndLossByAxis(nodes));
   },

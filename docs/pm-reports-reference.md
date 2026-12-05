@@ -38,6 +38,34 @@ Looks in the business's own `Asset` category (`resolveBusinessCoaAccountId`). Th
 
 So the cash leg of a foreign-currency sale (`completePosSale`) is in that currency, like its other legs, and the entry balances in each currency.
 
+## Reports by currency
+
+Amounts in different currencies are never added together
+(`docs/multicurrency-design.md`, "A currency is bought and sold like any
+other item"). Every account has a currency: its own `account.currency`,
+or, when that is none (or the business's own home currency code), the
+business's home currency (`getBusinessHomeCurrency`). `reportCurrencyOf`
+gives an account's currency so (the home currency's code, or `''` when
+the business has none set), and `inReportCurrency` says whether an
+account's amounts are in a given currency.
+
+So each money report is for one currency, `currency`, the business's home
+currency when not given: `getBalanceSheet`, `getProfitAndLoss`,
+`getProfitAndLossByAxis` (the profit-center P&L: a border business's
+profit centers in USD, then in CAD) and `getCube` (the pivots: its
+`postings` and `stockValue` measures). Each takes only the accounts in
+that currency, and the Balance Sheet's Current Year Earnings is that
+currency's net income, so each currency's sheet balances on its own. The
+Trial Balance shows every currency at once, each in its own group with its
+own subtotals (`by_currency`).
+
+`getReportCurrencies(business, ledger)` lists the currencies a ledger
+has amounts in: the home currency first, then the others in order, the
+choices of each report screen's Currency field (`Choices=currencies`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "Reports by currency: the Balance Sheet, the P&L, the profit-center P&L and the pivot each show one currency, every currency balancing on its own" (`backend/test/db.test.ts`)
+
 ## Trial Balance
 
 `getTrialBalance` qualifies a display name (via `getQualifiedDisplayName`/`getCombinationDisplayName`) only for accounts that are both genuinely duplicated by bare name **and** actually have a non-zero balance in this specific business/ledger — checking `balances.get(id)` for a non-zero value, not just map-key presence, since `getLedgerBalances`'s map carries an entry (possibly zero) for every reportable account system-wide.
@@ -59,7 +87,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 `getBalanceSheet` uses `getBusinessReports` only for structural grouping (which category an account falls under); the actual balance per line always comes from `getLedgerBalances`. `is_contra` marks a line whose balance landed in the column opposite its section's normal side (an Asset with a credit balance, say) — genuinely unusual, not an error, worth flagging rather than presenting as an ordinary signed number.
 
-It includes a "Current Year Earnings" equity line equal to net income from `getProfitAndLoss` up to the as-of date, the same date every other line is as of (an entry dated after it, a project accepted for next year, say, is in neither). Without it, Assets = Liabilities + Equity would hold only right after a close: until then, income has increased Assets with no Equity entry.
+It is for one currency (*Reports by currency*): only that currency's accounts, Accounts Receivable and Payable included. It includes a "Current Year Earnings" equity line equal to net income from `getProfitAndLoss`, in the same currency, up to the as-of date, the same date every other line is as of (an entry dated after it, a project accepted for next year, say, is in neither). Without it, Assets = Liabilities + Equity would hold only right after a close: until then, income has increased Assets with no Equity entry.
 
 Accounts Receivable and Accounts Payable are summed separately via `sumHierarchyDescendants`, because `Customers`/`Vendors` are Vocabulary words living structurally outside the Chart of Accounts, reached only through the "Header Account" hierarchy link — generic, not hardcoded by name, so any entity linked to a heading that way is included. The two differ: a customer reaches "Accounts Receivable" only via an indirect hierarchy child ("Customers"), while a vendor (`createProvider`) lives directly under "Accounts Payable" itself — so the header account's own id is also a valid starting point for the walk, not just its hierarchy children.
 
@@ -74,7 +102,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## Profit and Loss
 
-`getProfitAndLoss` is a thin wrapper: fetch the one balance map this ledger/date-range needs via `getLedgerBalances`, then hand it to `buildProfitAndLossFromBalances`, which holds the actual P&L-building logic. So `getProfitAndLossByHierarchy` runs the balance query once and builds every group's P&L from its slice of the result, rather than querying once per group.
+`getProfitAndLoss` is a thin wrapper: fetch the one balance map this ledger/date-range needs via `getLedgerBalances`, keep the accounts in its currency (*Reports by currency*), then hand it to `buildProfitAndLossFromBalances`, which holds the actual P&L-building logic. So `getProfitAndLossByHierarchy` runs the balance query once and builds every group's P&L from its slice of the result, rather than querying once per group.
 
 `cogs_expenses` is split out of `expenses` via a direct `relation_id` check against the "COGS" entity — not derived from `getBusinessReports`, which only tags top-level categories, not individual accounts within one. `gross_profit_minor` is revenue minus COGS specifically, a distinct subtotal from `net_income_minor` that most tax/lending contexts expect.
 
@@ -183,5 +211,15 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 `getCube` is the spreadsheet-style pivot (measures by a row and a column
 axis); `getProfitAndLossByAxis` is the drillable P&L statement grouped by
-two nested axes. Both resolve axes with `resolveKey`.
+two nested axes. Both resolve axes with `resolveKey`. Both are for one
+currency (*Reports by currency*): their postings are only the accounts in
+it; `getCube`'s `stockValue` in the home currency is each item's
+first-in, first-out cost layers at each location (`stockCostLayers`), and
+in another currency the balance of the item's Inventory account at that
+location in that currency (`<item> — <location> (<currency>)`, which a
+sale at a till in that currency, or a purchase from a provider in it,
+posts to). Quantities (`onHand`) are not money and are the same in every
+currency; `onHandAt` prices them at the item's preferred source price in
+that currency (`item_source.currency`), and at its retail price only in
+the home currency, the one currency a retail price is recorded in.
 

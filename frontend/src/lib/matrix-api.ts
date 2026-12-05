@@ -226,9 +226,10 @@ export const getProfitAndLossByAxis = async (
   fromDate?: string,
   toDate?: string,
   outerFilter?: string,
-  innerFilter?: string
+  innerFilter?: string,
+  currency?: string
 ): Promise<ProfitAndLossByAxisNode[]> => {
-  const fields = await matrixCallRow('getProfitAndLossByAxis', [business, ledger, outerAxis, innerAxis, fromDate, toDate, outerFilter, innerFilter]);
+  const fields = await matrixCallRow('getProfitAndLossByAxis', [business, ledger, outerAxis, innerAxis, fromDate, toDate, outerFilter, innerFilter, currency]);
   return decodeProfitAndLossByAxis(fields[0]);
 };
 
@@ -249,9 +250,10 @@ export const getCube = async (
   colAxis: MatrixAxis,
   measures: { name: string; source: string }[],
   fromDate?: string,
-  toDate?: string
+  toDate?: string,
+  currency?: string
 ): Promise<CubeCell[]> => {
-  const rows = await matrixCallTable('getCube', [business, ledger, rowAxis, colAxis, fromDate, toDate, ...measures.map((m) => `${m.name}=${m.source}`)], (f) => f);
+  const rows = await matrixCallTable('getCube', [business, ledger, rowAxis, colAxis, fromDate, toDate, currency, ...measures.map((m) => `${m.name}=${m.source}`)], (f) => f);
   const cells = new Map<string, CubeCell>();
   for (const r of rows) {
     const key = `${r.rowKey}\u0000${r.colKey}`;

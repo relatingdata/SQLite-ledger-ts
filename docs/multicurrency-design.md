@@ -130,6 +130,42 @@ below serves:
   or a till selling in each currency, sees each profit center's profit
   in each currency it trades in.
 
+- **Every journal that buys or sells a currency has a quantity and a
+  total**, as one buying or selling beer has: the quantity is the amount
+  of the foreign currency (USD 1,000.00), the total what it cost or
+  fetched in the currency paid with (CAD 1,372.00); the total over the
+  quantity is its cost or sell price, so nothing about a currency trade
+  needs a rate of its own beyond the prices at which it was done.
+- **Foreign debtors and creditors**: a customer's or provider's account
+  may be in a foreign currency (a US customer in USD); its invoices,
+  receipts and payments are in that currency, received into and paid
+  from a bank account in that currency. Holding the currency is holding
+  an item: the business may buy or sell it at a time of its choosing,
+  and the difference between what it cost and what it fetched is a
+  realized trading profit or loss.
+- **The year-end translation**: once a financial year's final reports
+  are prepared, one journal dated the last day of that year states the
+  whole financial position in the reporting (home) currency. For each
+  foreign currency, its net assets (its assets less its liabilities, in
+  that currency, as at that day) are valued at that day's rate into the
+  home currency: debit (or, when negative, credit) `Foreign Net Assets
+  (<currency>)`, an asset in the home currency, and the other side to
+  `Foreign Currency Translation Reserve`, equity in the home currency.
+  The entry is in the home currency only, so it balances as every entry
+  must; the foreign currencies' own accounts are untouched. The rate is
+  the currency pair's sell rate (what the business would get for the
+  foreign currency), its buy rate when no sell rate is set. It is
+  subject to revision: posting it again for the same day (revised rates,
+  late entries) replaces the earlier one (`translateToReportingCurrency`,
+  reference `TRANSLATE-<ledger>-<date>`).
+- **Two cash drawers per POS terminal**: a till on the border may hold a
+  drawer for each currency, CAD and USD, so a sale may be paid in either:
+  the cash goes into the drawer of the currency paid in, at the item's
+  price in that currency (`getItemPriceForCurrency`), and the sale's
+  lines are in that currency. A terminal with one drawer is the case
+  already built (`setTerminalCurrency`); one with two takes the currency
+  per sale. (Designed here, to be built after the year-end translation.)
+
 What this asks of the code that is not there yet (2026-12-05):
 `getBalanceSheet` adds every currency's balances into one set of totals;
 stock valuation has no currency; the Profit and Loss reports have no

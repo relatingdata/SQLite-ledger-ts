@@ -3902,6 +3902,49 @@ test('postJournalEntry: a real multi-currency entry must balance independently p
   db.postJournalEntry('CCY-HOME-1', biz.business, biz.actualLedger, fx.userId);
 });
 
+test('Reports by currency: the Balance Sheet, the P&L, the profit-center P&L and the pivot each show one currency, every currency balancing on its own', async () => {
+  const { getProfitAndLossByAxis, getCube } = await import('../src/db-matrix-reports.ts');
+  const biz = fx.freshBusiness('CcyReportsTest Co');
+  const home = db.getBusinessHomeCurrency(biz.business) ?? '';
+  const cashUsd = fx.uniqueName('CcyReports Cash (USD)');
+  const salesUsd = fx.uniqueName('CcyReports Sales (USD)');
+  db.create(fx.coaCategoryRoot(biz.business, 'Asset'), db.typeRootName, cashUsd, fx.userId);
+  db.create(fx.coaCategoryRoot(biz.business, 'Income'), db.typeRootName, salesUsd, fx.userId);
+  db.setAccountCurrency(cashUsd, 'USD');
+  db.setAccountCurrency(salesUsd, 'USD');
+  db.stageLine({ reference: 'CCYREP-USD-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName(cashUsd), amount_minor: 20000 });
+  db.stageLine({ reference: 'CCYREP-USD-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName(salesUsd), amount_minor: -20000 });
+  db.postJournalEntry('CCYREP-USD-1', biz.business, biz.actualLedger, fx.userId);
+  const cashAccount = db.requireEntityById(db.resolveBusinessCoaAccountId(biz.business, 'Cash and Bank'), db.typeRootName).name;
+  db.stageLine({ reference: 'CCYREP-HOME-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName(cashAccount), amount_minor: 7500 });
+  db.stageLine({ reference: 'CCYREP-HOME-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName('Sales Revenue'), amount_minor: -7500 });
+  db.postJournalEntry('CCYREP-HOME-1', biz.business, biz.actualLedger, fx.userId);
+
+  assert.deepEqual(db.getReportCurrencies(biz.business, biz.actualLedger), [home, 'USD'], 'the home currency first, then each other currency with amounts');
+
+  const bsHome = db.getBalanceSheet(biz.business, biz.actualLedger);
+  assert.equal(bsHome.currency, home, 'with no currency given, the home currency');
+  assert.equal(bsHome.total_assets_minor, 7500, 'the home sheet has only the home currency: USD 200.00 is not added to it');
+  assert.equal(bsHome.balanced, true);
+  const bsUsd = db.getBalanceSheet(biz.business, biz.actualLedger, undefined, 'USD');
+  assert.equal(bsUsd.currency, 'USD');
+  assert.equal(bsUsd.total_assets_minor, 20000, 'the USD sheet has only the USD accounts');
+  assert.equal(bsUsd.total_equity_minor, 20000, "its Current Year Earnings is USD's own net income");
+  assert.equal(bsUsd.balanced, true, 'each currency sheet balances on its own');
+
+  assert.equal(db.getProfitAndLoss(biz.business, biz.actualLedger).net_income_minor, 7500);
+  assert.equal(db.getProfitAndLoss(biz.business, biz.actualLedger, undefined, undefined, true, 'USD').net_income_minor, 20000);
+
+  const byAxis = (currency?: string) => getProfitAndLossByAxis(biz.business, biz.actualLedger, undefined, undefined, 'Consolidated', 'Consolidated', undefined, undefined, currency);
+  assert.equal(byAxis()[0].profitAndLoss.net_income_minor, 7500, 'the profit-center P&L, in the home currency');
+  assert.equal(byAxis('USD')[0].profitAndLoss.net_income_minor, 20000, 'and in USD');
+
+  const sales = (currency?: string) =>
+    getCube(biz.business, biz.actualLedger, 'Consolidated', 'Consolidated', [{ name: 'sales', kind: 'postings', under: ['Income'], sign: -1 }], undefined, undefined, currency)[0]?.values.sales;
+  assert.equal(sales(), 7500, 'the pivot, in the home currency');
+  assert.equal(sales('USD'), 20000, 'and in USD');
+});
+
 test('getTrialBalance: by_currency genuinely separates each real currency\'s own debit/credit totals - a combined, cross-currency sum can look balanced or unbalanced for entirely the wrong reason', () => {
   const biz = fx.freshBusiness('CcyTBTest Co');
   const cashEur = fx.uniqueName('CcyTBTest Cash (EUR)');

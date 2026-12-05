@@ -515,6 +515,8 @@ export interface BalanceSheet {
   total_liabilities_minor: number;
   total_equity_minor: number;
   balanced: boolean;
+  /** The currency every amount here is in. */
+  currency: string;
 }
 export interface MenuLinkRow {
   key: string;
@@ -574,8 +576,8 @@ function decodeStatementLines(encoded: string): AccountStatementLine[] {
   }));
 }
 
-export const getBalanceSheet = (business: BusinessName, ledger: LedgerName, asOfDate?: string) =>
-  callRow('getBalanceSheet', [business, ledger, asOfDate], (f): BalanceSheet => ({
+export const getBalanceSheet = (business: BusinessName, ledger: LedgerName, asOfDate?: string, currency?: string) =>
+  callRow('getBalanceSheet', [business, ledger, asOfDate, currency], (f): BalanceSheet => ({
     assets: decodeStatementLines(f[0]),
     liabilities: decodeStatementLines(f[1]),
     equity: decodeStatementLines(f[2]),
@@ -586,7 +588,12 @@ export const getBalanceSheet = (business: BusinessName, ledger: LedgerName, asOf
     total_liabilities_minor: Number(f[7]),
     total_equity_minor: Number(f[8]),
     balanced: f[9] === 'true',
+    currency: f[10] ?? '',
   }));
+
+/** The currencies a ledger has amounts in, the home currency first. */
+export const getReportCurrencies = (business: BusinessName, ledger: LedgerName, asOfDate?: string) =>
+  callTable('getReportCurrencies', [business, ledger, asOfDate], (f) => f.currency);
 
 export interface CategoryTreeNode {
   name: string;

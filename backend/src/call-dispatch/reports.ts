@@ -7,6 +7,7 @@ import {
   getChartOfAccounts,
   getTrialBalance,
   getBalanceSheet,
+  getReportCurrencies,
   getProfitAndLoss,
   getProfitAndLossByHierarchy,
   getProfitAndLossByHierarchyTree,
@@ -192,12 +193,13 @@ export const reportsFunctions: Record<string, BackendCall> = {
       encodeRecordList(['currency', 'total_debit_minor', 'total_credit_minor', 'balanced'], tb.by_currency)
     );
   },
-  // Positional args: [0] business, [1] ledger, [2] asOfDate (optional).
+  // Positional args: [0] business, [1] ledger, [2] asOfDate (optional),
+  // [3] currency (optional: the home currency).
   getBalanceSheet: (v, user) => {
     requireAuth(user);
-    const [business, ledger, asOfDate] = v;
+    const [business, ledger, asOfDate, currency] = v;
     if (!business || !ledger) throw new CallError(400, "Both business and ledger are required — financial statements are always scoped to one business's own ledger.");
-    const bs = getBalanceSheet(asBusinessName(business), asLedgerName(ledger), asOfDate || undefined);
+    const bs = getBalanceSheet(asBusinessName(business), asLedgerName(ledger), asOfDate || undefined, currency || undefined);
     return row(
       encodeRecordList(STATEMENT_LINE_FIELDS, bs.assets),
       encodeRecordList(STATEMENT_LINE_FIELDS, bs.liabilities),
@@ -208,8 +210,17 @@ export const reportsFunctions: Record<string, BackendCall> = {
       bs.total_assets_minor,
       bs.total_liabilities_minor,
       bs.total_equity_minor,
-      bs.balanced
+      bs.balanced,
+      bs.currency
     );
+  },
+  // Positional args: [0] business, [1] ledger, [2] asOfDate (optional).
+  // One row per currency the ledger has amounts in, the home currency first.
+  getReportCurrencies: (v, user) => {
+    requireAuth(user);
+    const [business, ledger, asOfDate] = v;
+    if (!business || !ledger) throw new CallError(400, "Both business and ledger are required — financial statements are always scoped to one business's own ledger.");
+    return table(['currency'], getReportCurrencies(asBusinessName(business), asLedgerName(ledger), asOfDate || undefined).map((currency) => ({ currency })));
   },
   // Positional args: [0] business, [1] ledger.
   getLedgerDateRange: (v, user) => {
@@ -224,10 +235,11 @@ export const reportsFunctions: Record<string, BackendCall> = {
   // (comma-separated, optional), [6] hierarchyName (optional — defaults
   // to the last segment of hierarchyPath). Mirrors the old route's own
   // group/hierarchyPath/hierarchyName dispatch: plain getProfitAndLoss
-  // unless both group and a non-empty hierarchyPath are given.
+  // unless both group and a non-empty hierarchyPath are given. [7]
+  // currency (optional: the home currency), for the plain one.
   getProfitAndLoss: (v, user) => {
     requireAuth(user);
-    const [business, ledger, fromDate, toDate, group, hierarchyPathRaw, hierarchyNameRaw] = v;
+    const [business, ledger, fromDate, toDate, group, hierarchyPathRaw, hierarchyNameRaw, currency] = v;
     if (!business || !ledger) throw new CallError(400, "Both business and ledger are required — financial statements are always scoped to one business's own ledger.");
     const hierarchyPath = hierarchyPathRaw ? hierarchyPathRaw.split(',').filter(Boolean) : undefined;
     const pl =
@@ -241,7 +253,7 @@ export const reportsFunctions: Record<string, BackendCall> = {
             fromDate || undefined,
             toDate || undefined
           )
-        : getProfitAndLoss(asBusinessName(business), asLedgerName(ledger), fromDate || undefined, toDate || undefined);
+        : getProfitAndLoss(asBusinessName(business), asLedgerName(ledger), fromDate || undefined, toDate || undefined, true, currency || undefined);
     return row(encodeProfitAndLoss(pl));
   },
   // Positional args: [0] root (e.g. Income, Expense, Inventory). No live

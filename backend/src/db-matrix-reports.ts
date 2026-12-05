@@ -2,8 +2,8 @@
 // Stock-on-Hand matrix reports" - this file carries no further
 // multiline comments.
 import { db } from './db.js';
-import { getHierarchyParent, getBusinessHierarchy } from './db.js';
-import { buildProfitAndLossFromBalances, getLedgerBalances, type ProfitAndLoss } from './db-reports.js';
+import { getHierarchyParent, getBusinessHierarchy, getBusinessHomeCurrency, resolveBusinessCoaAccountId } from './db.js';
+import { buildProfitAndLossFromBalances, getLedgerBalances, inReportCurrency, type ProfitAndLoss } from './db-reports.js';
 import { allQtyLocationAccounts, stockCostLayers } from './db-stock.js';
 import { resolveBusinessLocationsRootId, asItemName, asLocationName } from './db.js';
 import type { BusinessName, LedgerName } from './db.js';
@@ -218,11 +218,14 @@ export function getProfitAndLossByAxis(
   outerAxis: MatrixAxis,
   innerAxis: MatrixAxis,
   outerFilter?: string,
-  innerFilter?: string
+  innerFilter?: string,
+  currency?: string
 ): ProfitAndLossByAxisNode[] {
   const entityIndex = loadEntityIndex();
   const validIds = plAccountIds(entityIndex);
-  const balances = getLedgerBalances(businessName, ledgerName, fromDate, toDate, true);
+  // One currency's accounts only (docs/pm-reports-reference.md, "Reports by currency")
+  const inCurrency = inReportCurrency(businessName, currency);
+  const balances = new Map([...getLedgerBalances(businessName, ledgerName, fromDate, toDate, true)].filter(([id]) => inCurrency(id)));
 
   const resolved: { id: number; balance: number; outerKey: string; innerKey: string }[] = [];
   for (const [id, balance] of balances.entries()) {
@@ -362,9 +365,13 @@ export function getCube(
   colAxis: MatrixAxis,
   measures: CubeMeasure[],
   fromDate?: string,
-  toDate?: string
+  toDate?: string,
+  currency?: string
 ): CubeCell[] {
   const cells = new Map<string, CubeCell>();
+  // One currency's amounts only (docs/pm-reports-reference.md, "Reports by currency")
+  const inCurrency = inReportCurrency(businessName, currency);
+  const home = !currency || currency === (getBusinessHomeCurrency(businessName) ?? '');
   const add = (rowKey: string, colKey: string, name: string, amount: number) => {
     const key = `${rowKey}\u0000${colKey}`;
     let cell = cells.get(key);
@@ -403,7 +410,7 @@ export function getCube(
       })
     );
     for (const r of totals) {
-      if (r.balance_minor === 0) continue;
+      if (r.balance_minor === 0 || !inCurrency(r.id)) continue;
       let keys: [string, string] | undefined;
       for (const m of postings) {
         if (!accountsOf.get(m.name)!.has(r.id)) continue;
@@ -426,14 +433,40 @@ export function getCube(
           m.kind === 'onHand'
             ? s.quantity
             : m.kind === 'stockValue'
-              ? stockCostLayers(businessName, ledgerName, asItemName(s.item), asLocationName(s.location)).reduce((t, l) => t + l.value, 0)
-              : s.quantity * (m.price === 'cost' ? s.unitCostMinor : s.retailPriceMinor);
+              ? home
+                ? stockCostLayers(businessName, ledgerName, asItemName(s.item), asLocationName(s.location)).reduce((t, l) => t + l.value, 0)
+                : foreignStockValue(businessName, ledgerName, s.item, s.location, currency!)
+              : home
+                ? s.quantity * (m.price === 'cost' ? s.unitCostMinor : s.retailPriceMinor)
+                : m.price === 'cost'
+                  ? s.quantity * foreignUnitCost(s.item, currency!)
+                  : 0;
         add(rowKey, colKey, m.name, amount);
       }
     }
   }
 
   return [...cells.values()].filter((c) => Object.values(c.values).some((v) => v !== 0));
+}
+
+/** An item's Inventory value at a location in a foreign currency: the
+ * balance of its Inventory account there in that currency
+ * (`<item> — <location> (<currency>)`). */
+function foreignStockValue(businessName: BusinessName, ledgerName: LedgerName, item: string, location: string, currency: string): number {
+  const itemInventory = Entity.getUnder(item, resolveBusinessCoaAccountId(businessName, 'Inventory'));
+  const account = itemInventory ? Entity.getUnder(`${item} — ${location} (${currency})`, itemInventory.id) : undefined;
+  if (!account) return 0;
+  return getLedgerBalances(businessName, ledgerName).get(account.id) ?? 0;
+}
+
+/** An item's preferred source cost per unit in a currency (none: 0). */
+function foreignUnitCost(item: string, currency: string): number {
+  const id = Entity.get(item)?.id;
+  if (id === undefined) return 0;
+  const s = db
+    .prepare(`SELECT price_minor, package_quantity FROM item_source WHERE item_id = ? AND currency = ? ORDER BY is_preferred DESC, id ASC LIMIT 1`)
+    .get(id, currency) as { price_minor: number | null; package_quantity: number | null } | undefined;
+  return s?.price_minor && s.package_quantity ? Math.round(s.price_minor / s.package_quantity) : 0;
 }
 
 /** Each item at each location with stock on hand: its quantity, its

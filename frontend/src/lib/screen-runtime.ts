@@ -92,6 +92,7 @@ import {
   resetReminder,
   getStorageSpaceReport,
   getBalanceSheet,
+  getReportCurrencies,
   type CategoryTreeNode,
   type ProfitAndLoss,
   type ProfitAndLossComparisonLine,
@@ -554,6 +555,11 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     const city = all.find((l) => l.name === warehouse)?.city;
     return all.filter((l) => l.location_type === 'Retail' && l.city === city).map((l) => ({ value: l.name, label: l.name }));
   },
+  /** The currencies this ledger has amounts in, the home currency first
+   * (a money report's Currency: docs/pm-reports-reference.md, "Reports by
+   * currency"). */
+  currencies: async (business, ledger) =>
+    (await getReportCurrencies(asBusinessName(business), asLedgerName(ledger))).map((c, i) => ({ value: c, label: i === 0 ? `${c || t('Home currency')} (${t('Home currency').toLowerCase()})` : c })),
   /** The roles, by name. */
   roles: async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name })),
   /** Every business, by name. */
@@ -1490,7 +1496,7 @@ export const reports: Record<string, (c: Context, v: Values) => Promise<Report>>
   profitAndLossByAxis: async (c, v) => {
     const [outer, outerFilter] = (v.outerAxis || 'Consolidated').split('::');
     const [inner, innerFilter] = (v.innerAxis || 'Consolidated').split('::');
-    const nodes = await getProfitAndLossByAxis(c.business, c.ledger, outer, inner, v.fromDate || undefined, v.toDate || undefined, outerFilter, innerFilter);
+    const nodes = await getProfitAndLossByAxis(c.business, c.ledger, outer, inner, v.fromDate || undefined, v.toDate || undefined, outerFilter, innerFilter, v.currency || undefined);
     const signed = (minor: number) => (minor < 0 ? `(${money(-minor)})` : money(minor));
     const section = (n: ProfitAndLossByAxisNode, path: string, open: boolean): ReportSection => ({
       key: `${path}/${n.key}`,
@@ -1604,7 +1610,7 @@ export const reports: Record<string, (c: Context, v: Values) => Promise<Report>>
   },
   /** Assets against liabilities and equity, each a tree of categories. */
   balanceSheet: async (c, v) => {
-    const bs = await getBalanceSheet(asBusinessName(c.business), asLedgerName(c.ledger), v.asOfDate || undefined);
+    const bs = await getBalanceSheet(asBusinessName(c.business), asLedgerName(c.ledger), v.asOfDate || undefined, v.currency || undefined);
     const amount = (minor: number, contra: boolean) => (minor === 0 ? '' : contra ? `(${money(minor)})` : money(minor));
     const cellOf = (n: CategoryTreeNode) => ({ debit: amount(n.debit_minor, n.is_contra), credit: amount(n.credit_minor, n.is_contra) });
     const section = (title: string, nodes: CategoryTreeNode[], total: number, normal: 'debit' | 'credit', totalLabel: string): ReportGroup => {
@@ -1659,7 +1665,7 @@ export interface MeasureDef {
  * A period (fromDate to toDate) applies to postings; stock is as it is now. */
 export async function cube(c: Context, v: Values, rowAxis: string, colAxis: string, defs: MeasureDef[]): Promise<PivotCell[]> {
   const sources = defs.filter((d): d is MeasureDef & { source: string } => !!d.source).map((d) => ({ name: d.name, source: d.source }));
-  return (await getCube(c.business, c.ledger, rowAxis, colAxis, sources, v.fromDate || undefined, v.toDate || undefined)).map((x) => ({
+  return (await getCube(c.business, c.ledger, rowAxis, colAxis, sources, v.fromDate || undefined, v.toDate || undefined, v.currency || undefined)).map((x) => ({
     row: x.rowKey,
     col: x.colKey,
     base: x.values,

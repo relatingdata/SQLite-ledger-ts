@@ -600,6 +600,49 @@ export function getTrialBalance(businessName: BusinessName, ledgerName: LedgerNa
   };
 }
 
+// --- Reports by currency (docs/pm-reports-reference.md, "Reports by currency") ---
+
+/** An account's currency as reports show it: its own, or, when it has none
+ * (or the home currency's own code), the business's home currency ('' when
+ * the business has none set). */
+export function reportCurrencyOf(business: BusinessName, accountCurrency: string | null): string {
+  const home = getBusinessHomeCurrency(business) ?? '';
+  return accountCurrency === null || accountCurrency === '' ? home : accountCurrency;
+}
+
+/** Every account's own currency (none: the home currency). */
+function accountCurrencies(): Map<number, string | null> {
+  const rows = db.prepare(`SELECT entity_id AS id, currency FROM account`).all() as { id: number; currency: string | null }[];
+  return new Map(rows.map((r) => [r.id, r.currency]));
+}
+
+/** Whether an account's amounts are in `currency` (the business's home
+ * currency when not given); an account with no account record is in the
+ * home currency. */
+export function inReportCurrency(business: BusinessName, currency?: string): (accountId: number) => boolean {
+  const home = getBusinessHomeCurrency(business) ?? '';
+  const wanted = currency === undefined || currency === '' ? home : currency;
+  const own = accountCurrencies();
+  return (accountId) => reportCurrencyOf(business, own.get(accountId) ?? null) === wanted;
+}
+
+/** The currencies a ledger has amounts in, as of a date: the business's
+ * home currency first, then the others in order (each report screen's
+ * Currency choices). */
+export function getReportCurrencies(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string): string[] {
+  const home = getBusinessHomeCurrency(businessName) ?? '';
+  const balances = getLedgerBalances(businessName, ledgerName, undefined, asOfDate);
+  const own = accountCurrencies();
+  const money = new Set(getBusinessReports(businessName).map((r) => r.account_id));
+  const found = new Set<string>();
+  for (const [id, balance] of balances) {
+    if (balance === 0 || !money.has(id)) continue;
+    found.add(reportCurrencyOf(businessName, own.get(id) ?? null));
+  }
+  found.delete(home);
+  return [home, ...[...found].sort()];
+}
+
 export interface StatementLine {
   name: string;
   accountnumber: string | null;
@@ -619,10 +662,13 @@ export interface BalanceSheet {
   total_liabilities_minor: number;
   total_equity_minor: number;
   balanced: boolean;
+  /** The currency every amount here is in. */
+  currency: string;
 }
 
-export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string): BalanceSheet {
-  const balances = getLedgerBalances(businessName, ledgerName, undefined, asOfDate);
+export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string, currency?: string): BalanceSheet {
+  const inCurrency = inReportCurrency(businessName, currency);
+  const balances = new Map([...getLedgerBalances(businessName, ledgerName, undefined, asOfDate)].filter(([id]) => inCurrency(id)));
   // Real money only, by construction: every row here already came from
   // getBusinessReports' own Chart-of-Accounts walk, and every pseudo-
   // account nonMoneyAccountIds excludes elsewhere (quantity/Level/Order-
@@ -673,7 +719,7 @@ export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerNa
         for (const node of Entity.descendantsWithDepth(root.id)) walkIds.add(node.id);
       }
     }
-    const targetIds = [...walkIds].filter((id) => !alreadyCapturedIds.has(id));
+    const targetIds = [...walkIds].filter((id) => !alreadyCapturedIds.has(id) && inCurrency(id));
     if (targetIds.length === 0) return 0;
     const row = db
       .prepare(
@@ -712,7 +758,7 @@ export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerNa
     liabilities_tree.push({ ...line, is_leaf: true, children: [] });
   }
 
-  const { net_income_minor } = getProfitAndLoss(businessName, ledgerName, undefined, asOfDate, false);
+  const { net_income_minor } = getProfitAndLoss(businessName, ledgerName, undefined, asOfDate, false, currency);
   if (net_income_minor !== 0) {
     const raw = -net_income_minor;
     const line: StatementLine = {
@@ -741,6 +787,7 @@ export function getBalanceSheet(businessName: BusinessName, ledgerName: LedgerNa
     total_liabilities_minor,
     total_equity_minor,
     balanced: total_assets_minor === total_liabilities_minor + total_equity_minor,
+    currency: currency || (getBusinessHomeCurrency(businessName) ?? ''),
   };
 }
 
@@ -796,8 +843,9 @@ export function buildCategoryTree(lines: StatementLine[], accountIdByName: Map<s
   return topLevel;
 }
 
-export function getProfitAndLoss(businessName: BusinessName, ledgerName: LedgerName, fromDate?: string, toDate?: string, excludeCloseEntries = true): ProfitAndLoss {
-  const balances = getLedgerBalances(businessName, ledgerName, fromDate, toDate, excludeCloseEntries);
+export function getProfitAndLoss(businessName: BusinessName, ledgerName: LedgerName, fromDate?: string, toDate?: string, excludeCloseEntries = true, currency?: string): ProfitAndLoss {
+  const inCurrency = inReportCurrency(businessName, currency);
+  const balances = new Map([...getLedgerBalances(businessName, ledgerName, fromDate, toDate, excludeCloseEntries)].filter(([id]) => inCurrency(id)));
   return buildProfitAndLossFromBalances(businessName, balances);
 }
 
