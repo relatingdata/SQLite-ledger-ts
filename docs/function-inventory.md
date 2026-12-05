@@ -20,8 +20,8 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1232 functions (1040 exported); 862 are called from production code; 49 only from tests or tooling; 321 from nowhere the compiler could find.
-- **Frontend library:** 682 functions (584 exported); 138 are called from production code; 8 only from tests or tooling; 536 from nowhere the compiler could find.
+- **Backend:** 1238 functions (1046 exported); 867 are called from production code; 45 only from tests or tooling; 326 from nowhere the compiler could find.
+- **Frontend library:** 692 functions (594 exported); 138 are called from production code; 8 only from tests or tooling; 546 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
 
@@ -38,7 +38,7 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 - `backend/src/call-dispatch/i18n.ts`: `i18nFunctions.getLanguages`, `i18nFunctions.getLanguageDirection`, `i18nFunctions.setLanguageDirection`, `i18nFunctions.getDefaultLanguage`, `i18nFunctions.setDefaultLanguage`, `i18nFunctions.getLocalizedText`, `i18nFunctions.getVocabularyAlternates`, `i18nFunctions.getConceptsWithAlternates`, `i18nFunctions.getVocabularyWords`, `i18nFunctions.deleteVocabularyWord`, `i18nFunctions.setVocabularyPreference`, `i18nFunctions.deleteVocabularyPreference`, `i18nFunctions.setTranslation`
 - `backend/src/call-dispatch/invoices.ts`: `invoicesFunctions.listInvoices`, `invoicesFunctions.getInvoiceById`, `invoicesFunctions.createInvoice`, `invoicesFunctions.postInvoiceById`, `invoicesFunctions.postOnAccountInvoice`, `invoicesFunctions.getInvoiceOutstanding`, `invoicesFunctions.allocatePaymentToInvoice`, `invoicesFunctions.exportInvoiceAsEInvoice`, `invoicesFunctions.importEInvoice`, `invoicesFunctions.getPickingList`, `invoicesFunctions.confirmPickedLine`, `invoicesFunctions.dispatchOrderFromPickingList`, `invoicesFunctions.getAgedInvoices`, `invoicesFunctions.getAgedSummary`, `invoicesFunctions.getCustomerStatement`, `invoicesFunctions.getCounterpartyHistory`, `invoicesFunctions.getReminderCandidates`, `invoicesFunctions.sendReminder`, `invoicesFunctions.resetReminder`, `invoicesFunctions.exportInvoicePdf`
 - `backend/src/call-dispatch/items.ts`: `itemsFunctions.listItems`, `itemsFunctions.getItem`, `itemsFunctions.setItem`, `itemsFunctions.listItemSources`, `itemsFunctions.addOrUpdateItemSource`, `itemsFunctions.deleteItemSource`, `itemsFunctions.getBomComponents`, `itemsFunctions.setBomComponent`, `itemsFunctions.deleteBomComponent`, `itemsFunctions.getItemStorageOrigin`, `itemsFunctions.setItemStorageOrigin`
-- `backend/src/call-dispatch/journal.ts`: `journalFunctions.listJournalEntries`, `journalFunctions.getJournalEntry`, `journalFunctions.stageLine`, `journalFunctions.getStagedLines`, `journalFunctions.removeStagedLine`, `journalFunctions.postJournalEntry`, `journalFunctions.createRecurringJournal`, `journalFunctions.reverseJournalEntry`, `journalFunctions.previewCloseBooks`, `journalFunctions.closeBooks`, `journalFunctions.createLedger`, `journalFunctions.rolloverToNewPeriod`, `journalFunctions.resolveRolloverLines`
+- `backend/src/call-dispatch/journal.ts`: `journalFunctions.listJournalEntries`, `journalFunctions.getJournalEntry`, `journalFunctions.stageLine`, `journalFunctions.getStagedLines`, `journalFunctions.removeStagedLine`, `journalFunctions.postJournalEntry`, `journalFunctions.createRecurringJournal`, `journalFunctions.reverseJournalEntry`, `journalFunctions.previewCloseBooks`, `journalFunctions.setCurrencyExchangeRate`, `journalFunctions.buyCurrency`, `journalFunctions.sellCurrency`, `journalFunctions.previewTranslation`, `journalFunctions.translateToReportingCurrency`, `journalFunctions.closeBooks`, `journalFunctions.createLedger`, `journalFunctions.rolloverToNewPeriod`, `journalFunctions.resolveRolloverLines`
 - `backend/src/call-dispatch/locations.ts`: `locationsFunctions.listLocations`, `locationsFunctions.getLocationTypes`, `locationsFunctions.createLocationType`, `locationsFunctions.convertStorageSpace`, `locationsFunctions.openStorageContainer`, `locationsFunctions.resolveOpenContainerAccounts`, `locationsFunctions.resolveReceiveAccounts`, `locationsFunctions.transferItems`, `locationsFunctions.getLocationByName`, `locationsFunctions.createLocation`, `locationsFunctions.saveLocation`, `locationsFunctions.deleteLocation`, `locationsFunctions.getLocationCurrencies`, `locationsFunctions.nominateLocationCurrency`, `locationsFunctions.getItemLocation`, `locationsFunctions.setItemLocationLevels`, `locationsFunctions.receiveItems`, `locationsFunctions.receiveIntoStorageStock`, `locationsFunctions.dispatchItems`, `locationsFunctions.getRestockPickingList`, `locationsFunctions.confirmRestockPickedLine`, `locationsFunctions.dispatchRestockRun`, `locationsFunctions.setLocationOpenHours`, `locationsFunctions.getLocationOpenHours`, `locationsFunctions.getScheduleAtLocation`, `locationsFunctions.setEmployeeSchedule`, `locationsFunctions.getEmployeeSchedule`, `locationsFunctions.getBelowReorderStock`, `locationsFunctions.getStockOutRiskReport`, `locationsFunctions.setItemSourceLeadTime`, `locationsFunctions.getInventoryListing`, `locationsFunctions.getInventoryListingByLocation`, `locationsFunctions.getStorageSpaceReport`, `locationsFunctions.getStockMovementReport`, `locationsFunctions.createStockTake`, `locationsFunctions.getStockTake`, `locationsFunctions.recordStockTakeCount`, `locationsFunctions.completeStockTake`
 - `backend/src/call-dispatch/matrix-reports.ts`: `matrixReportsFunctions.getCube`, `matrixReportsFunctions.getStockOnHandMatrix`, `matrixReportsFunctions.getAxisValues`, `matrixReportsFunctions.getProfitAndLossByAxis`
 - `backend/src/call-dispatch/menu.ts`: `menuFunctions.getMenuTree`, `menuFunctions.setMenuOverride`, `menuFunctions.deleteMenuOverride`
@@ -64,12 +64,12 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 
 Candidates to review, not proof of dead code: a function may be reached in a way the limits above cannot see.
 
-- `frontend/src/lib/api.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `getEntityTree`, `getHierarchyLinksPointingAt`, `createEntity`, `setEntityRelationship`, `createProvider`, `createCustomer`, `createEmployeeContact`, `supersedeEntity`, `renameEntity`, `revokeEntity`, `getBankAccounts`, `getCashPosition`, `getCashFlowForecast`, `registerBankAccount`, `unregisterBankAccount`, `getTrialBalance`, `getSalesReport`, `getBalanceSheet`, `getReportCurrencies`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getLedgerDateRange`, `getLanguages`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getConceptsWithAlternates`, `getVocabularyWords`, `deleteVocabularyWord`, `setVocabularyPreference`, `deleteVocabularyPreference`, `setTranslation`, `getHierarchy`, `hierarchiesOf`, `getProductShapes`, `createHierarchy`, `createHierarchyValue`, `defineProductShape`, `deleteHierarchy`, `deleteHierarchyValue`, `setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`, `getHierarchyTree`, `listHierarchyPrototypes`, `saveHierarchyPrototype`, `createHierarchyFromPrototype`, `getBusinesses`, `getBusinessTypes`, `saveBusinessTypeAnswers`, `getActiveLedger`, `getProfitCenters`, `createProfitCenter`, `setSessionProfitCenter`, `createBusiness`, `getCoaPrototypeAccounts`, `getReportingPeriods`, `nominateBankAccount`, `getBusinessConfigurationReport`, `buildBankCurrencyStructure`, `stageLine`, `postJournalEntry`, `listJournalEntries`, `getJournalEntry`, `getTrialBalanceComparison`, `getProfitAndLossComparison`, `getContact`, `setContact`, `getCreditStatus`, `getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `listContactPersonTypes`, `listAddressTypes`, `getLocationTypes`, `createLocationType`, `listPhoneTypes`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`, `createRecurringJournal`, `stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`, `apiLogin`, `getUsers`, `getRoles`, `createUserAccount`, `setUserRolesApi`, `setUserActiveApi`, `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`, `unsetUserRoleInBusiness`, `reverseJournalEntry`, `stagePurchaseOrder`, `postPurchaseOrder`, `stageOrderReceipt`, `postOrderReceipt`, `stageSalesOrder`, `postSalesOrder`, `listQuotations`, `getQuotation`, `createQuotation`, `createRfq`, `markQuotationSent`, `acceptQuotation`, `rejectQuotation`, `stageOrderDispatch`, `postOrderDispatch`, `getOrderStatus`, `getPeriodStatus`, `closePeriod`, `reopenPeriod`, `changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`, `getItem`, `setItem`, `listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`, `listInvoices`, `getInvoiceById`, `createInvoice`, `postInvoiceById`, `postOnAccountInvoice`, `getInvoiceOutstanding`, `allocatePaymentToInvoice`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `importEInvoice`, `getAgedInvoices`, `getAgedSummary`, `getCustomerStatement`, `getCounterpartyHistory`, `getReminderCandidates`, `sendReminder`, `resetReminder`, `writeOffItems`, `receiveLot`, `getExpiringStock`, `listLocations`, `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`, `getLocationByName`, `saveLocation`, `createLocation`, `deleteLocation`, `listDepartments`, `createDepartment`, `deleteDepartment`, `getOrgChartStructure`, `setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`, `convertStorageSpace`, `openStorageContainer`, `resolveOpenContainerAccounts`, `getLocationCurrencies`, `nominateLocationCurrency`, `getPosTerminals`, `createPosTerminal`, `getLocationOpenHours`, `setLocationOpenHours`, `getEmployeeSchedule`, `setEmployeeSchedule`, `getItemLocation`, `setItemLocationLevels`, `receiveItems`, `receiveIntoStorageStock`, `resolveReceiveAccounts`, `transferItems`, `getBelowReorderStock`, `getStockOutRiskReport`, `getRestockPickingList`, `confirmRestockPickedLine`, `dispatchRestockRun`, `createStockTake`, `getStockTake`, `recordStockTakeCount`, `completeStockTake`, `lookupItemByUpc`, `completePosSale`, `completeCashPurchase`, `payEmployeeWages`, `getOrganizationChart`, `closeBooks`, `previewCloseBooks`, `resolveRolloverLines`, `createLedger`, `registerCustomer`, `listPendingCustomers`, `verifyCustomer`, `getInventoryListingByLocation`, `getStorageSpaceReport`, `getStockMovementReport`
+- `frontend/src/lib/api.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `getEntityTree`, `getHierarchyLinksPointingAt`, `createEntity`, `setEntityRelationship`, `createProvider`, `createCustomer`, `createEmployeeContact`, `supersedeEntity`, `renameEntity`, `revokeEntity`, `getBankAccounts`, `getCashPosition`, `getCashFlowForecast`, `registerBankAccount`, `unregisterBankAccount`, `getTrialBalance`, `getSalesReport`, `getBalanceSheet`, `getReportCurrencies`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getLedgerDateRange`, `getLanguages`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getConceptsWithAlternates`, `getVocabularyWords`, `deleteVocabularyWord`, `setVocabularyPreference`, `deleteVocabularyPreference`, `setTranslation`, `getHierarchy`, `hierarchiesOf`, `getProductShapes`, `createHierarchy`, `createHierarchyValue`, `defineProductShape`, `deleteHierarchy`, `deleteHierarchyValue`, `setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`, `getHierarchyTree`, `listHierarchyPrototypes`, `saveHierarchyPrototype`, `createHierarchyFromPrototype`, `getBusinesses`, `getBusinessTypes`, `saveBusinessTypeAnswers`, `getActiveLedger`, `getProfitCenters`, `createProfitCenter`, `setSessionProfitCenter`, `createBusiness`, `getCoaPrototypeAccounts`, `getReportingPeriods`, `nominateBankAccount`, `getBusinessConfigurationReport`, `buildBankCurrencyStructure`, `stageLine`, `postJournalEntry`, `listJournalEntries`, `getJournalEntry`, `getTrialBalanceComparison`, `getProfitAndLossComparison`, `getContact`, `setContact`, `getCreditStatus`, `getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `listContactPersonTypes`, `listAddressTypes`, `getLocationTypes`, `createLocationType`, `listPhoneTypes`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`, `createRecurringJournal`, `stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`, `apiLogin`, `getUsers`, `getRoles`, `createUserAccount`, `setUserRolesApi`, `setUserActiveApi`, `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`, `unsetUserRoleInBusiness`, `reverseJournalEntry`, `stagePurchaseOrder`, `postPurchaseOrder`, `stageOrderReceipt`, `postOrderReceipt`, `stageSalesOrder`, `postSalesOrder`, `listQuotations`, `getQuotation`, `createQuotation`, `createRfq`, `markQuotationSent`, `acceptQuotation`, `rejectQuotation`, `stageOrderDispatch`, `postOrderDispatch`, `getOrderStatus`, `getPeriodStatus`, `closePeriod`, `reopenPeriod`, `changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`, `getItem`, `setItem`, `listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`, `listInvoices`, `getInvoiceById`, `createInvoice`, `postInvoiceById`, `postOnAccountInvoice`, `getInvoiceOutstanding`, `allocatePaymentToInvoice`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `importEInvoice`, `getAgedInvoices`, `getAgedSummary`, `getCustomerStatement`, `getCounterpartyHistory`, `getReminderCandidates`, `sendReminder`, `resetReminder`, `writeOffItems`, `receiveLot`, `getExpiringStock`, `listLocations`, `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`, `getLocationByName`, `saveLocation`, `createLocation`, `deleteLocation`, `listDepartments`, `createDepartment`, `deleteDepartment`, `getOrgChartStructure`, `setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`, `convertStorageSpace`, `openStorageContainer`, `resolveOpenContainerAccounts`, `getLocationCurrencies`, `nominateLocationCurrency`, `getPosTerminals`, `createPosTerminal`, `getLocationOpenHours`, `setLocationOpenHours`, `getEmployeeSchedule`, `setEmployeeSchedule`, `getItemLocation`, `setItemLocationLevels`, `receiveItems`, `receiveIntoStorageStock`, `resolveReceiveAccounts`, `transferItems`, `getBelowReorderStock`, `getStockOutRiskReport`, `getRestockPickingList`, `confirmRestockPickedLine`, `dispatchRestockRun`, `createStockTake`, `getStockTake`, `recordStockTakeCount`, `completeStockTake`, `lookupItemByUpc`, `completePosSale`, `completeCashPurchase`, `payEmployeeWages`, `getOrganizationChart`, `closeBooks`, `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency`, `previewTranslation`, `translateToReportingCurrency`, `previewCloseBooks`, `resolveRolloverLines`, `createLedger`, `registerCustomer`, `listPendingCustomers`, `verifyCustomer`, `getInventoryListingByLocation`, `getStorageSpaceReport`, `getStockMovementReport`
 - `frontend/src/lib/canned-journal.ts`: `openContainerLines`, `receiveIntoStorageLines`, `freshReference`
 - `frontend/src/lib/matrix-api.ts`: `getStockOnHandMatrix`, `getProfitAndLossByAxis`, `getCube`, `getAxisValues`, `getAxes`
 - `frontend/src/lib/money.ts`: `parseMinorUnits`, `parseQuantity`
 - `frontend/src/lib/pagination.ts`: `createPaginator`
-- `frontend/src/lib/screen-runtime.ts`: `sources.locationHierarchies`, `sources.locationPrototypes`, `sources.employeeNewLocations`, `sources.locationTypes`, `sources.itemPrototypes`, `sources.orgMoveTargets`, `sources.orgManagers`, `sources.locationEntries`, `sources.timezones`, `sources.hierarchies`, `sources.hierarchyValues`, `sources.retailStores`, `sources.posTerminals`, `sources.parentableEntities`, `sources.businessTypes`, `sources.journalAccounts`, `sources.numberFormats`, `sources.dateFormats`, `sources.stockGroupings`, `sources.ledgers`, `sources.reportingPeriods`, `sources.bankAccountCandidates`, `sources.bankScopes`, `sources.employees`, `sources.expenseAccounts`, `sources.expenseHeads`, `sources.assetHeads`, `sources.ledgersOf`, `sources.profitCentersOf`, `sources.warehouses`, `sources.outletsNear`, `sources.currencies`, `sources.roles`, `sources.businesses`, `sources.languages`, `sources.hierarchyPrototypes`, `sources.equityAccounts`, `sources.itemHierarchies`, `sources.locations`, `sources.items`, `sources.providers`, `sources.customers`, `sources.postedInvoices`, `sources.manufacturers`, `sources.postableAccounts`, `filters.otherThanLedgerA`, `filters.otherThanReference`, `filters.againstInner`, `filters.againstOuter`, `filters.sameCityAsFrom`, `reactions.invoiceTypeChosen`, `reactions.invoiceSourceChosen`, `reactions.warehouseChosen`, `reactions.outletChosen`, `reactions.displayLanguage`, `reactions.businessChosen`, `reactions.periodChosen`, `reactions.ledgerAChanged`, `reactions.outerAxisChanged`, `reactions.innerAxisChanged`, `reactions.orderStatus`, `reactions.onHand`, `reactions.fromLocationChanged`, `reactions.itemSources`, `reactions.providerPrice`, `totals.lineTax`, `totals.quantityTimesPrice`, `totals.valueTaxRate`, `totals.salePriceTaxRate`, `totals.taxRate`, `actions.purchase`, `actions.sale`, `actions.transfer`, `actions.orderReceipt`, `actions.orderDispatch`, `actions.salesOrder`, `actions.quotation`, `actions.purchaseOrder`, `records.hierarchies`, `records.vocabularyWords`, `records.languages`, `records.hierarchyValues`, `records.bankAccounts`, `records.quotations`, `commands.deleteVocabularyWord`, `commands.removeLanguage`, `commands.deleteHierarchy`, `commands.deleteHierarchyValue`, `commands.unregisterBankAccount`, `commands.sendReminder`, `commands.resetReminder`, `commands.markSent`, `commands.accept`, `commands.reject`, `reports.aged`, `reports.businessConfiguration`, `reports.cashFlow`, `reports.sales`, `reports.statement`, `reports.reminders`, `reports.belowReorder`, `reports.stockMovement`, `reports.inventoryListing`, `reports.compareLedgers`, `reports.profitAndLossByAxis`, `reports.journalEntry`, `reports.journalEntries`, `reports.stockOutRisk`, `reports.storageSpace`, `reports.trialBalance`, `reports.balanceSheet`, `formInitials.newLocation`, `formInitials.newBusiness`, `formInitials.structureLocation`, `formInitials.settlement`, `formInitials.closeThrough`, `formInitials.pageSize`, `formInitials.formats`, `formActions.deleteOrgBox`, `formActions.moveOrgBox`, `formActions.setPickedManager`, `formActions.createStructureLocation`, `formActions.addDepartment`, `formActions.addStructureItemHierarchy`, `formActions.addItemValue`, `formActions.deleteItemValue`, `formActions.moveItemValue`, `formActions.addAnyHierarchy`, `formActions.addHierarchyValueTo`, `formActions.deleteHierarchyNode`, `formActions.recordPayment`, `formActions.recordReceipt`, `formActions.addOrgGroup`, `formActions.addOrgLocation`, `formActions.addEmployeeAt`, `formActions.deleteOrgPicked`, `formActions.startMoving`, `formActions.moveOrgPicked`, `formActions.addLocationHierarchy`, `formActions.saveOrgLocation`, `formActions.saveLocationTag`, `formActions.saveOrgEmployee`, `formActions.saveOtherSchedule`, `formActions.addItem`, `formActions.addItemGroup`, `formActions.deletePicked`, `formActions.addItemHierarchy`, `formActions.saveItemDetails`, `formActions.addItemSource`, `formActions.removeItemSource`, `formActions.receiveIntoStorage`, `formActions.addBomComponent`, `formActions.removeBomComponent`, `formActions.createLocationNamed`, `formActions.addLocationType`, `formActions.saveLocationDetails`, `formActions.deleteLocation`, `formActions.nominateLocationCurrency`, `formActions.openContainer`, `formActions.convertStorage`, `formActions.completePosSale`, `formActions.addPosTerminal`, `formActions.approveCustomer`, `formActions.rejectCustomer`, `formActions.saveEntity`, `formActions.saveEntityContact`, `formActions.createEntityNamed`, `formActions.nominateBank`, `formActions.buildCashAtBank`, `formActions.postJournal`, `formActions.closePeriod`, `formActions.reopenPeriod`, `formActions.saveVocabulary`, `formActions.createUser`, `formActions.clockIn`, `formActions.clockOut`, `formActions.generatePickingList`, `formActions.tickPicked`, `formActions.dispatchRestock`, `formActions.addChildAccount`, `formActions.renameAccount`, `formActions.deleteAccount`, `formActions.openNewInvoice`, `formActions.openCreditNote`, `formActions.openImport`, `formActions.closeInvoiceForm`, `formActions.createInvoice`, `formActions.postInvoice`, `formActions.allocatePayment`, `formActions.exportEInvoice`, `formActions.saveContact`, `formActions.showAllContacts`, `formActions.reverseJournal`, `formActions.logIn`, `formActions.chooseSession`, `formActions.openNewBusiness`, `formActions.saveDefaultLanguage`, `formActions.startStockTake`, `formActions.recordCount`, `formActions.finishStockTake`, `formActions.leaveStockTake`, `formActions.writeOff`, `formActions.receiveLot`, `formActions.addVocabularyWord`, `formActions.addLanguage`, `formActions.setTranslation`, `formActions.createHierarchy`, `formActions.createHierarchyValue`, `formActions.saveHierarchyPrototype`, `formActions.createHierarchyFromPrototype`, `formActions.registerBankAccount`, `formActions.savePageSize`, `formActions.saveFormats`, `formActions.changePassword`, `grids.entities`, `grids.users`, `grids.businessRoles`, `gridToggles.userRole`, `gridToggles.businessRole`, `rowLoads.entityEdit`, `rowLoads.entityContact`, `rowActions.deleteEntity`, `rowActions.reactivateUser`, `rowActions.deactivateUser`, `rowActions.resetPassword`, `cards.productShapes`, `lineActions.defineProductShape`, `tables.locationCurrencies`, `tables.prototypeAccounts`, `tables.invoiceLines`, `tables.counterpartyHistory`, `tables.expiringStock`, `tables.cashPosition`, `formRecords.outstandingPurchases`, `formRecords.outstandingSales`, `formRecords.locationOtherTags`, `formRecords.itemSources`, `formRecords.bomComponents`, `formRecords.pendingCustomers`, `formRecords.businessTypeQuestions`, `formRecords.bankCurrencyPairs`, `formRecords.restockPicking`, `formRecords.stockTakeLines`, `formRecords.stockTakeVariances`, `formRecords.wordTranslations`, `formRecords.wordsToTranslate`, `formRecords.vocabularyConcepts`, `downloads.dispatchInvoice`, `trees.chartOfAccounts`, `trees.entityTree`, `previews.formats`, `proposals.closeBooks`, `proposals.rollover`, `accepts.closeBooks`, `accepts.rollover`, `formOutcomes.createBusiness`, `formOutcomes.importEInvoice`, `formOutcomes.registerCustomer`, `formOutcomes.payWages`, `outlines.orgChart`, `lineLoads.emptyCart`, `lineLoads.journalStart`, `lineLoads.blankInvoiceLine`, `lineLoads.restockSuggestions`, `pickLists.employeeOtherLocations`, `pickLists.invoices`, `sectionLoads.orgMoveFrom`, `sectionLoads.orgManagerFrom`, `sectionLoads.itemMoveFrom`, `sectionLoads.orgLocation`, `sectionLoads.orgEmployee`, `sectionLoads.otherSchedule`, `sectionLoads.moveFrom`, `sectionLoads.itemDetails`, `sectionLoads.locationDetails`, `sectionLoads.accountName`, `sectionLoads.contactDetails`, `paramLoads.loginLanguage`, `paramLoads.sessionChoice`, `paramLoads.defaultLanguage`, `states.orgPicked`, `states.itemPicked`, `states.locationKind`, `states.posSale`, `states.newBusiness`, `states.journalEntry`, `states.restock`, `states.contactKind`, `states.invoiceState`, `states.accountChosen`, `states.businessesExist`, `states.stockTake`, `states.employeePay`, `states.projectClock`, `statuses.periodStatus`, `lineTotals.journal`, `lineScans.posItem`, `groupTrees.itemValues`, `groupTrees.allHierarchies`, `groupTrees.itemCatalog`, `orgCharts.businessOrgChart`, `menus.serverMenu`
+- `frontend/src/lib/screen-runtime.ts`: `sources.locationHierarchies`, `sources.locationPrototypes`, `sources.employeeNewLocations`, `sources.locationTypes`, `sources.itemPrototypes`, `sources.orgMoveTargets`, `sources.orgManagers`, `sources.locationEntries`, `sources.timezones`, `sources.hierarchies`, `sources.hierarchyValues`, `sources.retailStores`, `sources.posTerminals`, `sources.parentableEntities`, `sources.businessTypes`, `sources.journalAccounts`, `sources.numberFormats`, `sources.dateFormats`, `sources.stockGroupings`, `sources.ledgers`, `sources.reportingPeriods`, `sources.bankAccountCandidates`, `sources.bankScopes`, `sources.employees`, `sources.expenseAccounts`, `sources.expenseHeads`, `sources.assetHeads`, `sources.ledgersOf`, `sources.profitCentersOf`, `sources.warehouses`, `sources.outletsNear`, `sources.currencies`, `sources.roles`, `sources.businesses`, `sources.languages`, `sources.hierarchyPrototypes`, `sources.equityAccounts`, `sources.itemHierarchies`, `sources.locations`, `sources.items`, `sources.providers`, `sources.customers`, `sources.postedInvoices`, `sources.manufacturers`, `sources.postableAccounts`, `filters.otherThanLedgerA`, `filters.otherThanReference`, `filters.againstInner`, `filters.againstOuter`, `filters.sameCityAsFrom`, `reactions.invoiceTypeChosen`, `reactions.invoiceSourceChosen`, `reactions.warehouseChosen`, `reactions.outletChosen`, `reactions.displayLanguage`, `reactions.businessChosen`, `reactions.periodChosen`, `reactions.ledgerAChanged`, `reactions.outerAxisChanged`, `reactions.innerAxisChanged`, `reactions.orderStatus`, `reactions.onHand`, `reactions.fromLocationChanged`, `reactions.itemSources`, `reactions.providerPrice`, `totals.lineTax`, `totals.quantityTimesPrice`, `totals.valueTaxRate`, `totals.salePriceTaxRate`, `totals.taxRate`, `actions.purchase`, `actions.sale`, `actions.transfer`, `actions.orderReceipt`, `actions.orderDispatch`, `actions.salesOrder`, `actions.quotation`, `actions.purchaseOrder`, `records.hierarchies`, `records.vocabularyWords`, `records.languages`, `records.hierarchyValues`, `records.bankAccounts`, `records.quotations`, `commands.deleteVocabularyWord`, `commands.removeLanguage`, `commands.deleteHierarchy`, `commands.deleteHierarchyValue`, `commands.unregisterBankAccount`, `commands.sendReminder`, `commands.resetReminder`, `commands.markSent`, `commands.accept`, `commands.reject`, `reports.aged`, `reports.businessConfiguration`, `reports.cashFlow`, `reports.sales`, `reports.statement`, `reports.reminders`, `reports.belowReorder`, `reports.stockMovement`, `reports.inventoryListing`, `reports.compareLedgers`, `reports.profitAndLossByAxis`, `reports.journalEntry`, `reports.journalEntries`, `reports.stockOutRisk`, `reports.storageSpace`, `reports.trialBalance`, `reports.balanceSheet`, `formInitials.newLocation`, `formInitials.newBusiness`, `formInitials.structureLocation`, `formInitials.settlement`, `formInitials.closeThrough`, `formInitials.pageSize`, `formInitials.formats`, `formActions.deleteOrgBox`, `formActions.moveOrgBox`, `formActions.setPickedManager`, `formActions.createStructureLocation`, `formActions.addDepartment`, `formActions.addStructureItemHierarchy`, `formActions.addItemValue`, `formActions.deleteItemValue`, `formActions.moveItemValue`, `formActions.addAnyHierarchy`, `formActions.addHierarchyValueTo`, `formActions.deleteHierarchyNode`, `formActions.recordPayment`, `formActions.recordReceipt`, `formActions.addOrgGroup`, `formActions.addOrgLocation`, `formActions.addEmployeeAt`, `formActions.deleteOrgPicked`, `formActions.startMoving`, `formActions.moveOrgPicked`, `formActions.addLocationHierarchy`, `formActions.saveOrgLocation`, `formActions.saveLocationTag`, `formActions.saveOrgEmployee`, `formActions.saveOtherSchedule`, `formActions.addItem`, `formActions.addItemGroup`, `formActions.deletePicked`, `formActions.addItemHierarchy`, `formActions.saveItemDetails`, `formActions.addItemSource`, `formActions.removeItemSource`, `formActions.receiveIntoStorage`, `formActions.addBomComponent`, `formActions.removeBomComponent`, `formActions.createLocationNamed`, `formActions.addLocationType`, `formActions.saveLocationDetails`, `formActions.deleteLocation`, `formActions.nominateLocationCurrency`, `formActions.openContainer`, `formActions.convertStorage`, `formActions.completePosSale`, `formActions.addPosTerminal`, `formActions.setExchangeRate`, `formActions.buyCurrency`, `formActions.sellCurrency`, `formActions.approveCustomer`, `formActions.rejectCustomer`, `formActions.saveEntity`, `formActions.saveEntityContact`, `formActions.createEntityNamed`, `formActions.nominateBank`, `formActions.buildCashAtBank`, `formActions.postJournal`, `formActions.closePeriod`, `formActions.reopenPeriod`, `formActions.saveVocabulary`, `formActions.createUser`, `formActions.clockIn`, `formActions.clockOut`, `formActions.generatePickingList`, `formActions.tickPicked`, `formActions.dispatchRestock`, `formActions.addChildAccount`, `formActions.renameAccount`, `formActions.deleteAccount`, `formActions.openNewInvoice`, `formActions.openCreditNote`, `formActions.openImport`, `formActions.closeInvoiceForm`, `formActions.createInvoice`, `formActions.postInvoice`, `formActions.allocatePayment`, `formActions.exportEInvoice`, `formActions.saveContact`, `formActions.showAllContacts`, `formActions.reverseJournal`, `formActions.logIn`, `formActions.chooseSession`, `formActions.openNewBusiness`, `formActions.saveDefaultLanguage`, `formActions.startStockTake`, `formActions.recordCount`, `formActions.finishStockTake`, `formActions.leaveStockTake`, `formActions.writeOff`, `formActions.receiveLot`, `formActions.addVocabularyWord`, `formActions.addLanguage`, `formActions.setTranslation`, `formActions.createHierarchy`, `formActions.createHierarchyValue`, `formActions.saveHierarchyPrototype`, `formActions.createHierarchyFromPrototype`, `formActions.registerBankAccount`, `formActions.savePageSize`, `formActions.saveFormats`, `formActions.changePassword`, `grids.entities`, `grids.users`, `grids.businessRoles`, `gridToggles.userRole`, `gridToggles.businessRole`, `rowLoads.entityEdit`, `rowLoads.entityContact`, `rowActions.deleteEntity`, `rowActions.reactivateUser`, `rowActions.deactivateUser`, `rowActions.resetPassword`, `cards.productShapes`, `lineActions.defineProductShape`, `tables.locationCurrencies`, `tables.prototypeAccounts`, `tables.invoiceLines`, `tables.counterpartyHistory`, `tables.expiringStock`, `tables.cashPosition`, `formRecords.outstandingPurchases`, `formRecords.outstandingSales`, `formRecords.locationOtherTags`, `formRecords.itemSources`, `formRecords.bomComponents`, `formRecords.pendingCustomers`, `formRecords.businessTypeQuestions`, `formRecords.bankCurrencyPairs`, `formRecords.restockPicking`, `formRecords.stockTakeLines`, `formRecords.stockTakeVariances`, `formRecords.wordTranslations`, `formRecords.wordsToTranslate`, `formRecords.vocabularyConcepts`, `downloads.dispatchInvoice`, `trees.chartOfAccounts`, `trees.entityTree`, `previews.formats`, `proposals.closeBooks`, `proposals.translate`, `proposals.rollover`, `accepts.closeBooks`, `accepts.translate`, `accepts.rollover`, `formOutcomes.createBusiness`, `formOutcomes.importEInvoice`, `formOutcomes.registerCustomer`, `formOutcomes.payWages`, `outlines.orgChart`, `lineLoads.emptyCart`, `lineLoads.journalStart`, `lineLoads.blankInvoiceLine`, `lineLoads.restockSuggestions`, `pickLists.employeeOtherLocations`, `pickLists.invoices`, `sectionLoads.orgMoveFrom`, `sectionLoads.orgManagerFrom`, `sectionLoads.itemMoveFrom`, `sectionLoads.orgLocation`, `sectionLoads.orgEmployee`, `sectionLoads.otherSchedule`, `sectionLoads.moveFrom`, `sectionLoads.itemDetails`, `sectionLoads.locationDetails`, `sectionLoads.accountName`, `sectionLoads.contactDetails`, `paramLoads.loginLanguage`, `paramLoads.sessionChoice`, `paramLoads.defaultLanguage`, `states.orgPicked`, `states.itemPicked`, `states.locationKind`, `states.posSale`, `states.newBusiness`, `states.journalEntry`, `states.restock`, `states.contactKind`, `states.invoiceState`, `states.accountChosen`, `states.businessesExist`, `states.stockTake`, `states.employeePay`, `states.projectClock`, `statuses.periodStatus`, `lineTotals.journal`, `lineScans.posItem`, `groupTrees.itemValues`, `groupTrees.allHierarchies`, `groupTrees.itemCatalog`, `orgCharts.businessOrgChart`, `menus.serverMenu`
 - `frontend/src/lib/state.svelte.ts`: `auth.set`, `hasUnsavedEdit.set`, `menuTree.set`, `screenTitle`, `session.set`, `session.clear`, `translations.set`
 - `frontend/src/lib/treeAdapter.ts`: `toTreePaths`
 
@@ -431,7 +431,7 @@ Called from: production: call-dispatch/hierarchy.ts (hierarchyFunctions.definePr
 encodeRecordList<T>(fields: (keyof T & string)[], records: T[]): string
 ```
 
-Called from: production: call-dispatch.ts (encodeNumberMap ×1); call-dispatch/auth.ts (authFunctions.getUserRoleMatrix ×1); call-dispatch/businesses.ts (businessesFunctions.getBusinessConfigurationReport ×6); call-dispatch/invoices.ts (encodeInvoice ×1, invoicesFunctions.getCustomerStatement ×1, invoicesFunctions.importEInvoice ×1); call-dispatch/journal.ts (journalFunctions.closeBooks ×2, journalFunctions.getJournalEntry ×1, journalFunctions.previewCloseBooks ×3, journalFunctions.resolveRolloverLines ×1); call-dispatch/locations.ts (locationsFunctions.getInventoryListing ×1, locationsFunctions.getStockMovementReport ×3, locationsFunctions.getStockTake ×1); call-dispatch/reports.ts (encodeProfitAndLoss ×4, reportsFunctions.getBalanceSheet ×3, reportsFunctions.getCashFlowForecast ×1, reportsFunctions.getProfitAndLossComparison ×2, reportsFunctions.getSalesReport ×2, reportsFunctions.getTrialBalance ×2, and 1 more) · tests: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch.ts (encodeNumberMap ×1); call-dispatch/auth.ts (authFunctions.getUserRoleMatrix ×1); call-dispatch/businesses.ts (businessesFunctions.getBusinessConfigurationReport ×6); call-dispatch/invoices.ts (encodeInvoice ×1, invoicesFunctions.getCustomerStatement ×1, invoicesFunctions.importEInvoice ×1); call-dispatch/journal.ts (journalFunctions.closeBooks ×2, journalFunctions.getJournalEntry ×1, journalFunctions.previewCloseBooks ×3, journalFunctions.previewTranslation ×2, journalFunctions.resolveRolloverLines ×1); call-dispatch/locations.ts (locationsFunctions.getInventoryListing ×1, locationsFunctions.getStockMovementReport ×3, locationsFunctions.getStockTake ×1); call-dispatch/reports.ts (encodeProfitAndLoss ×4, reportsFunctions.getBalanceSheet ×3, reportsFunctions.getCashFlowForecast ×1, reportsFunctions.getProfitAndLossComparison ×2, reportsFunctions.getSalesReport ×2, reportsFunctions.getTrialBalance ×2, and 1 more) · tests: 1 call(s) in 1 file(s)
 
 **`decodeRecordList`** *(exported)*
 
@@ -1709,6 +1709,46 @@ Called from: nowhere the compiler could find.
 
 ```
 journalFunctions.previewCloseBooks(v: string[], user: AuthenticatedUser): CallResult
+```
+
+Called from: nowhere the compiler could find.
+
+**`journalFunctions.setCurrencyExchangeRate`** *(exported)*
+
+```
+journalFunctions.setCurrencyExchangeRate(v: string[], user: AuthenticatedUser): CallResult
+```
+
+Called from: nowhere the compiler could find.
+
+**`journalFunctions.buyCurrency`** *(exported)*
+
+```
+journalFunctions.buyCurrency(v: string[], user: AuthenticatedUser): CallResult
+```
+
+Called from: nowhere the compiler could find.
+
+**`journalFunctions.sellCurrency`** *(exported)*
+
+```
+journalFunctions.sellCurrency(v: string[], user: AuthenticatedUser): CallResult
+```
+
+Called from: nowhere the compiler could find.
+
+**`journalFunctions.previewTranslation`** *(exported)*
+
+```
+journalFunctions.previewTranslation(v: string[], user: AuthenticatedUser): CallResult
+```
+
+Called from: nowhere the compiler could find.
+
+**`journalFunctions.translateToReportingCurrency`** *(exported)*
+
+```
+journalFunctions.translateToReportingCurrency(v: string[], user: AuthenticatedUser): CallResult
 ```
 
 Called from: nowhere the compiler could find.
@@ -4549,7 +4589,7 @@ Called from: production: db-currency.ts (buyCurrency ×1, sellCurrency ×1)
 buyCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string, userId: UserId): { reference: string; }
 ```
 
-Called from: tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.buyCurrency ×1) · tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 **`sellCurrency`** *(exported)*
 
@@ -4557,7 +4597,7 @@ Called from: tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 sellCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string, userId: UserId): { reference: string; costMinor: number; gainMinor: number; }
 ```
 
-Called from: tests: 3 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.sellCurrency ×1) · tests: 3 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 ### `backend/src/db-hierarchy-prototypes.ts`
 
@@ -4633,7 +4673,7 @@ Called from: production: db-journal.ts (countJournalEntries ×1, createRecurring
 stageLine(line: StagedLine): void
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-currency.ts (line ×2); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1, translateToReportingCurrency ×3); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 172 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-currency.ts (line ×2); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1, translateToReportingCurrency ×1); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 172 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
 
 **`getStagedLines`** *(exported)*
 
@@ -5547,7 +5587,7 @@ Called from: production: db-reports.ts (computeCloseLines ×1, getProfitAndLossB
 getLedgerBalances(businessName: BusinessName, ledgerName: LedgerName, fromDate?: string, toDate?: string, excludeCloseEntries?: boolean): Map<number, number>
 ```
 
-Called from: production: db-matrix-reports.ts (foreignStockValue ×1, getAxisValues ×1, getProfitAndLossByAxis ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLoss ×1, getReportCurrencies ×1, getTrialBalance ×1, getTrialBalanceComparison ×2, translateToReportingCurrency ×1); db.ts (getBankAccounts ×1)
+Called from: production: db-matrix-reports.ts (foreignStockValue ×1, getAxisValues ×1, getProfitAndLossByAxis ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLoss ×1, getReportCurrencies ×1, getTrialBalance ×1, getTrialBalanceComparison ×2, previewTranslation ×1); db.ts (getBankAccounts ×1)
 
 **`getTrialBalance`** *(exported)*
 
@@ -5587,7 +5627,7 @@ Called from: production: db-matrix-reports.ts (getCube ×1, getProfitAndLossByAx
 getReportCurrencies(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string): string[]
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCurrencies ×1); db-reports.ts (translateToReportingCurrency ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCurrencies ×1); db-reports.ts (previewTranslation ×1) · tests: 1 call(s) in 1 file(s)
 
 **`getBalanceSheet`** *(exported)*
 
@@ -5595,7 +5635,7 @@ Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCur
 getBalanceSheet(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string, currency?: string): BalanceSheet
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (resolveRolloverLines ×1, translateToReportingCurrency ×1) · tests: 22 call(s) in 1 file(s) · tooling: 5 call(s) in 3 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (previewTranslation ×1, resolveRolloverLines ×1) · tests: 22 call(s) in 1 file(s) · tooling: 5 call(s) in 3 file(s)
 
 **`buildCategoryTree`** *(exported)*
 
@@ -5661,13 +5701,21 @@ computeCloseLines(businessName: BusinessName, ledger: LedgerName, asOfDate: stri
 
 Called from: production: db-reports.ts (closeBooks ×1, previewCloseBooks ×1)
 
+**`previewTranslation`** *(exported)*
+
+```
+previewTranslation(business: BusinessName, ledger: LedgerName, date: string): { lines: TranslationLine[]; clearing_moved_minor: number; postings: { account: string; amount_minor: number; }[]; }
+```
+
+Called from: production: call-dispatch/journal.ts (journalFunctions.previewTranslation ×1); db-reports.ts (translateToReportingCurrency ×1)
+
 **`translateToReportingCurrency`** *(exported)*
 
 ```
 translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string, userId: UserId): { reference: string | null; lines: TranslationLine[]; clearing_moved_minor: number; }
 ```
 
-Called from: tests: 5 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.translateToReportingCurrency ×1) · tests: 5 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 **`previewCloseBooks`** *(exported)*
 
@@ -6297,7 +6345,7 @@ Called from: production: auth-middleware.ts (requireRole ×1); call-dispatch.ts 
 asLedgerName(name: string): LedgerName
 ```
 
-Called from: production: call-dispatch/arap.ts (arapFunctions.postAPPayment ×1, arapFunctions.postARReceipt ×1, arapFunctions.stageAPPayment ×1, arapFunctions.stageARReceipt ×1); call-dispatch/invoices.ts (invoicesFunctions.confirmPickedLine ×1, invoicesFunctions.getAgedInvoices ×1, invoicesFunctions.getAgedSummary ×1, invoicesFunctions.getCounterpartyHistory ×1, invoicesFunctions.getCustomerStatement ×1, invoicesFunctions.getReminderCandidates ×1, and 3 more); call-dispatch/journal.ts (journalFunctions.closeBooks ×1, journalFunctions.createLedger ×1, journalFunctions.createRecurringJournal ×1, journalFunctions.getJournalEntry ×1, journalFunctions.getStagedLines ×1, journalFunctions.listJournalEntries ×2, and 8 more); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1, locationsFunctions.confirmRestockPickedLine ×1, locationsFunctions.convertStorageSpace ×1, locationsFunctions.dispatchItems ×1, locationsFunctions.dispatchRestockRun ×1, locationsFunctions.openStorageContainer ×1, and 4 more); call-dispatch/matrix-reports.ts (matrixReportsFunctions.getAxisValues ×1, matrixReportsFunctions.getCube ×1, matrixReportsFunctions.getProfitAndLossByAxis ×1); call-dispatch/period.ts (periodFunctions.closePeriod ×1, periodFunctions.getPeriodStatus ×1, periodFunctions.reopenPeriod ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1, plantFunctions.clockPlantOut ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×1); and 12 more file(s) · tests: 20 call(s) in 1 file(s) · tooling: 44 call(s) in 8 file(s)
+Called from: production: call-dispatch/arap.ts (arapFunctions.postAPPayment ×1, arapFunctions.postARReceipt ×1, arapFunctions.stageAPPayment ×1, arapFunctions.stageARReceipt ×1); call-dispatch/invoices.ts (invoicesFunctions.confirmPickedLine ×1, invoicesFunctions.getAgedInvoices ×1, invoicesFunctions.getAgedSummary ×1, invoicesFunctions.getCounterpartyHistory ×1, invoicesFunctions.getCustomerStatement ×1, invoicesFunctions.getReminderCandidates ×1, and 3 more); call-dispatch/journal.ts (journalFunctions.buyCurrency ×1, journalFunctions.closeBooks ×1, journalFunctions.createLedger ×1, journalFunctions.createRecurringJournal ×1, journalFunctions.getJournalEntry ×1, journalFunctions.getStagedLines ×1, and 12 more); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1, locationsFunctions.confirmRestockPickedLine ×1, locationsFunctions.convertStorageSpace ×1, locationsFunctions.dispatchItems ×1, locationsFunctions.dispatchRestockRun ×1, locationsFunctions.openStorageContainer ×1, and 4 more); call-dispatch/matrix-reports.ts (matrixReportsFunctions.getAxisValues ×1, matrixReportsFunctions.getCube ×1, matrixReportsFunctions.getProfitAndLossByAxis ×1); call-dispatch/period.ts (periodFunctions.closePeriod ×1, periodFunctions.getPeriodStatus ×1, periodFunctions.reopenPeriod ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1, plantFunctions.clockPlantOut ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×1); and 12 more file(s) · tests: 20 call(s) in 1 file(s) · tooling: 44 call(s) in 8 file(s)
 
 **`asAccountName`** *(exported)*
 
@@ -7065,7 +7113,7 @@ Called from: production: call-dispatch/pos.ts (posFunctions.lookupByUpc ×1) · 
 resolveBusinessCoaAccountId(businessName: BusinessName, accountName: string): number
 ```
 
-Called from: production: db-currency.ts (accountIn ×1); db-journal.ts (createRecurringJournal ×1); db-matrix-reports.ts (foreignStockValue ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, resolveCashAtBankAccount ×1, resolveRolloverLines ×1, translateToReportingCurrency ×2); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 25 call(s) in 1 file(s)
+Called from: production: db-currency.ts (accountIn ×1); db-journal.ts (createRecurringJournal ×1); db-matrix-reports.ts (foreignStockValue ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, previewTranslation ×1, resolveCashAtBankAccount ×1, resolveRolloverLines ×1, translateToReportingCurrency ×2); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 25 call(s) in 1 file(s)
 
 **`ensureCombinationAccountLeaf`** *(exported)*
 
@@ -8057,7 +8105,7 @@ Called from: production: db.ts (buildBankCurrencyStructure ×1) · tests: 4 call
 getBusinessHomeCurrency(businessName: string): string | null
 ```
 
-Called from: production: db-currency.ts (homeCurrencyOf ×1); db-matrix-reports.ts (getCube ×1); db-reports.ts (getBalanceSheet ×1, getReportCurrencies ×1, inReportCurrency ×1, reportCurrencyOf ×1, resolveCashAtBankAccount ×1, translateToReportingCurrency ×1); db.ts (getBusinessConfigurationReport ×1) · tests: 3 call(s) in 1 file(s)
+Called from: production: db-currency.ts (homeCurrencyOf ×1); db-matrix-reports.ts (getCube ×1); db-reports.ts (getBalanceSheet ×1, getReportCurrencies ×1, inReportCurrency ×1, previewTranslation ×1, reportCurrencyOf ×1, resolveCashAtBankAccount ×1, and 1 more); db.ts (getBusinessConfigurationReport ×1) · tests: 3 call(s) in 1 file(s)
 
 **`setBusinessReportingPeriod`** *(exported)*
 
@@ -8105,7 +8153,7 @@ Called from: production: db.ts (getReportingPeriods ×1)
 nominateLocationCurrency(locationName: string, currencyCode: string, userId: UserId, business?: BusinessName): void
 ```
 
-Called from: production: call-dispatch/locations.ts (locationsFunctions.nominateLocationCurrency ×1) · tests: 6 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
+Called from: production: call-dispatch/locations.ts (locationsFunctions.nominateLocationCurrency ×1); call-dispatch/pos.ts (posFunctions.createPosTerminal ×1) · tests: 6 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
 
 **`getLocationCurrencies`** *(exported)*
 
@@ -8145,7 +8193,7 @@ Called from: production: db.ts (setCurrencyExchangeRate ×1) · tests: 2 call(s)
 setCurrencyExchangeRate(businessName: BusinessName, fromCurrency: string, toCurrency: string, userId: UserId, buyRateMinor?: number, sellRateMinor?: number): void
 ```
 
-Called from: tests: 11 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.setCurrencyExchangeRate ×1) · tests: 11 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
 
 **`getCurrencyExchangeRate`** *(exported)*
 
@@ -8153,7 +8201,7 @@ Called from: tests: 11 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
 getCurrencyExchangeRate(businessName: BusinessName, fromCurrency: string, toCurrency: string, side: "buy" | "sell"): number | null
 ```
 
-Called from: production: db-reports.ts (translateToReportingCurrency ×2); db.ts (convertStorageSpace ×1) · tests: 11 call(s) in 1 file(s)
+Called from: production: db-reports.ts (previewTranslation ×2); db.ts (convertStorageSpace ×1) · tests: 11 call(s) in 1 file(s)
 
 **`deleteItemSource`** *(exported)*
 
@@ -9615,7 +9663,7 @@ Called from: production: auth.ts (changeOwnPassword ×1, login ×1); core/api.ts
 Entity.create(name: string, parent: string | number, userId: UserId): EntityNode
 ```
 
-Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); db-currency.ts (accountIn ×1); db-hierarchy-prototypes.ts (copy ×1, prototypesRoot ×1, saveHierarchyPrototype ×2); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×1, ensurePeriodLockEntity ×1); db-quotations.ts (draftQuotation ×1); db-reports.ts (ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, resolveCashAtBankAccount ×2, resolveRolloverLines ×1, translateToReportingCurrency ×2); db-stock.ts (createLocationType ×1, createPosTerminal ×2, createStockTake ×2, createSystemEntity ×1, ensureLocationCapacityAccount ×3, receiveLot ×1, and 2 more); db.ts (addOrUpdateItemSource ×1, allocatePayment ×1, confirmPicked ×1, create ×1, createInvoice ×2, createProfitCenter ×1, and 24 more); and 1 more file(s)
+Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); db-currency.ts (accountIn ×1); db-hierarchy-prototypes.ts (copy ×1, prototypesRoot ×1, saveHierarchyPrototype ×2); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×1, ensurePeriodLockEntity ×1); db-quotations.ts (draftQuotation ×1); db-reports.ts (ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, resolveCashAtBankAccount ×2, resolveRolloverLines ×1, translateToReportingCurrency ×1); db-stock.ts (createLocationType ×1, createPosTerminal ×2, createStockTake ×2, createSystemEntity ×1, ensureLocationCapacityAccount ×3, receiveLot ×1, and 2 more); db.ts (addOrUpdateItemSource ×1, allocatePayment ×1, confirmPicked ×1, create ×1, createInvoice ×2, createProfitCenter ×1, and 24 more); and 1 more file(s)
 
 **`Entity.get`** *(exported)*
 
@@ -10187,7 +10235,7 @@ Called from: production: api.ts (callRaw ×1, callRawWithLines ×1)
 callRow<T>(name: string, values: (string | undefined)[], parseResult: (fields: string[]) => T): Promise<T>
 ```
 
-Called from: production: api.ts (acceptQuotation ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, apiLogout ×1, buildBankCurrencyStructure ×1, and 145 more)
+Called from: production: api.ts (acceptQuotation ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, apiLogout ×1, buildBankCurrencyStructure ×1, and 150 more)
 
 **`callTable`**
 
@@ -11800,7 +11848,7 @@ Called from: nowhere the compiler could find.
 **`createPosTerminal`** *(exported)*
 
 ```
-createPosTerminal(locationName: string, terminalName: string, currency?: string): Promise<any>
+createPosTerminal(locationName: string, terminalName: string, currency?: string, business?: BusinessName): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -11995,7 +12043,7 @@ Called from: production: api.ts (completePosSale ×1, convertStorageSpace ×1, d
 decodeRecordList(fields: string[], encoded: string): Record<string, string>[]
 ```
 
-Called from: production: api.ts (decodeInvoiceLines ×1, decodeStatementLines ×1, getBusinessConfigurationReport ×6, getCashFlowForecast ×1, getCustomerStatement ×1, getJournalEntry ×1, and 12 more)
+Called from: production: api.ts (decodeInvoiceLines ×1, decodeStatementLines ×1, getBusinessConfigurationReport ×6, getCashFlowForecast ×1, getCustomerStatement ×1, getJournalEntry ×1, and 13 more)
 
 **`encodeRecordList`**
 
@@ -12073,6 +12121,46 @@ Called from: production: api.ts (closeBooks ×1, previewCloseBooks ×1)
 
 ```
 closeBooks(input: { business: BusinessName; ledger: LedgerName; asOfDate: string; retainedEarningsAccount: string; hierarchyPath?: string[]; }): Promise<CloseBooksResult>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setCurrencyExchangeRate`** *(exported)*
+
+```
+setCurrencyExchangeRate(business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`buyCurrency`** *(exported)*
+
+```
+buyCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`sellCurrency`** *(exported)*
+
+```
+sellCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; costMinor: number; gainMinor: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`previewTranslation`** *(exported)*
+
+```
+previewTranslation(business: BusinessName, ledger: LedgerName, date: string): Promise<TranslationPreview>
+```
+
+Called from: nowhere the compiler could find.
+
+**`translateToReportingCurrency`** *(exported)*
+
+```
+translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string): Promise<string>
 ```
 
 Called from: nowhere the compiler could find.
@@ -12233,7 +12321,7 @@ Called from: tests: 2 call(s) in 1 file(s)
 todayIsoDate(): string
 ```
 
-Called from: Svelte pages (by name in the file's imports): routes ×0, routes/account/password ×0, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/contacts ×0, routes/customer-terminal ×0, routes/hr ×1, routes/invoices ×0, and 38 more
+Called from: Svelte pages (by name in the file's imports): routes ×0, routes/account/password ×0, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/contacts ×0, routes/customer-terminal ×0, routes/exchange-rates ×0, routes/hr ×1, and 39 more
 
 **`scaleFor`**
 
@@ -12611,7 +12699,7 @@ Called from: nowhere the compiler could find.
 pageSize(): number
 ```
 
-Called from: production: pagination.ts (movePage ×1, pageCount ×1, pageRows ×1) · Svelte pages (by name in the file's imports): routes ×0, routes/account/password ×1, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/arap/quotations ×1, routes/arap/rfq ×1, routes/contacts ×0, routes/customer-terminal ×0, and 30 more
+Called from: production: pagination.ts (movePage ×1, pageCount ×1, pageRows ×1) · Svelte pages (by name in the file's imports): routes ×0, routes/account/password ×1, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/arap/quotations ×1, routes/arap/rfq ×1, routes/contacts ×0, routes/customer-terminal ×0, and 31 more
 
 **`pageCount`** *(exported)*
 
@@ -12685,7 +12773,7 @@ Called from: production: screen-runtime.ts (formActions.saveLocationDetails ×1,
 t(word: string): any
 ```
 
-Called from: production: screen-runtime.ts ((module level) ×6, accepts.closeBooks ×5, accepts.rollover ×3, actions.purchase ×1, actions.sale ×1, actions.transfer ×1, and 131 more)
+Called from: production: screen-runtime.ts ((module level) ×6, accepts.closeBooks ×5, accepts.rollover ×3, accepts.translate ×2, actions.purchase ×1, actions.sale ×1, and 136 more)
 
 **`named`**
 
@@ -13573,7 +13661,7 @@ Called from: nowhere the compiler could find.
 money(minor: number): any
 ```
 
-Called from: production: screen-runtime.ts (amount ×3, cellOf ×4, cost ×1, net ×2, plLine ×2, reports.aged ×2, and 19 more)
+Called from: production: screen-runtime.ts (amount ×3, cellOf ×4, cost ×1, net ×2, plLine ×2, proposals.translate ×1, and 20 more)
 
 **`treeRows`**
 
@@ -14234,7 +14322,31 @@ Called from: nowhere the compiler could find.
 **`formActions.addPosTerminal`** *(exported)*
 
 ```
-formActions.addPosTerminal(_c: Context, v: Values): Promise<{ terminal: string; }>
+formActions.addPosTerminal(c: Context, v: Values): Promise<{ terminal: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`formActions.setExchangeRate`** *(exported)*
+
+```
+formActions.setExchangeRate(c: Context, v: Values): Promise<void>
+```
+
+Called from: nowhere the compiler could find.
+
+**`formActions.buyCurrency`** *(exported)*
+
+```
+formActions.buyCurrency(c: Context, v: Values): Promise<void>
+```
+
+Called from: nowhere the compiler could find.
+
+**`formActions.sellCurrency`** *(exported)*
+
+```
+formActions.sellCurrency(c: Context, v: Values): Promise<void>
 ```
 
 Called from: nowhere the compiler could find.
@@ -14957,7 +15069,7 @@ Called from: nowhere the compiler could find.
 amount(minor: number): any
 ```
 
-Called from: production: screen-runtime.ts (accepts.closeBooks ×1, breakdown ×1, formActions.completePosSale ×2, formOutcomes.payWages ×4, formRecords.itemSources ×1, lineTotals.journal ×2, and 7 more)
+Called from: production: screen-runtime.ts (accepts.closeBooks ×1, breakdown ×1, formActions.completePosSale ×2, formOutcomes.payWages ×4, formRecords.itemSources ×1, lineTotals.journal ×2, and 8 more)
 
 **`proposalRows`**
 
@@ -14965,7 +15077,7 @@ Called from: production: screen-runtime.ts (accepts.closeBooks ×1, breakdown ×
 proposalRows(lines: { account: string; amount_minor: number; }[]): ProposalRow[]
 ```
 
-Called from: production: screen-runtime.ts (proposals.closeBooks ×1, proposals.rollover ×1)
+Called from: production: screen-runtime.ts (proposals.closeBooks ×1, proposals.rollover ×1, proposals.translate ×1)
 
 **`breakdown`**
 
@@ -14991,6 +15103,14 @@ proposals.closeBooks(c: Context, v: Values): Promise<{ rows: ProposalRow[]; summ
 
 Called from: nowhere the compiler could find.
 
+**`proposals.translate`** *(exported)*
+
+```
+proposals.translate(c: Context, v: Values): Promise<{ rows: ProposalRow[]; summary: any; data: any; }>
+```
+
+Called from: nowhere the compiler could find.
+
 **`proposals.rollover`** *(exported)*
 
 ```
@@ -15003,6 +15123,14 @@ Called from: nowhere the compiler could find.
 
 ```
 accepts.closeBooks(c: Context, v: Values, p: Proposal): Promise<{ title: string; lines: { label: any; value: any; }[]; lists: Listing[]; note: any; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`accepts.translate`** *(exported)*
+
+```
+accepts.translate(c: Context, v: Values): Promise<{ title: string; lines: any[]; note: any; }>
 ```
 
 Called from: nowhere the compiler could find.
@@ -15463,7 +15591,7 @@ Called from: production: api.ts (callRaw ×1, callRawWithLines ×1, request ×1)
 hasRole(state: AuthState | null, ...roles: string[]): boolean
 ```
 
-Called from: Svelte pages (by name in the file's imports): routes ×0, routes/+layout.svelte ×1, routes/account/password ×0, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/contacts ×0, routes/customer-terminal ×0, routes/editor ×0, and 24 more
+Called from: Svelte pages (by name in the file's imports): routes ×0, routes/+layout.svelte ×1, routes/account/password ×0, routes/arap/ap-payment ×0, routes/arap/ar-receipt ×0, routes/contacts ×0, routes/customer-terminal ×0, routes/editor ×0, and 25 more
 
 **`hasUnsavedEdit.set`** *(exported)*
 

@@ -16,6 +16,11 @@ import {
   rolloverToNewPeriod,
   resolveRolloverLines,
   previewCloseBooks,
+  setCurrencyExchangeRate,
+  buyCurrency,
+  sellCurrency,
+  previewTranslation,
+  translateToReportingCurrency,
   listJournalEntries,
   countJournalEntries,
   getJournalEntry,
@@ -244,6 +249,79 @@ export const journalFunctions: Record<string, BackendCall> = {
   },
   // Positional args: same as previewCloseBooks. Row: reference,
   // netIncomeMinor, accountsZeroed, groupBreakdown, profitCenterBreakdown.
+  // Positional args: [0] business, [1] fromCurrency, [2] toCurrency, [3]
+  // buyRate, [4] sellRate (each to four decimal places as an integer,
+  // 13600 for 1.3600; blank leaves that side as it is).
+  setCurrencyExchangeRate: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, from, to, buy, sell] = v;
+    if (!business || !from || !to) throw new CallError(400, 'business, fromCurrency and toCurrency are all required.');
+    try {
+      setCurrencyExchangeRate(asBusinessName(business), from, to, asUserId(u.id), buy ? Number(buy) : undefined, sell ? Number(sell) : undefined);
+      return row();
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] currency, [3]
+  // quantityMinor, [4] totalMinor, [5] date. Row: reference.
+  buyCurrency: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, currency, quantity, total, date] = v;
+    if (!business || !ledger || !currency || !quantity || !total || !date) throw new CallError(400, 'business, ledger, currency, quantity, total and date are all required.');
+    try {
+      return row(buyCurrency(asBusinessName(business), asLedgerName(ledger), currency, Number(quantity), Number(total), date, asUserId(u.id)).reference);
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: as buyCurrency. Row: reference, costMinor, gainMinor.
+  sellCurrency: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, currency, quantity, total, date] = v;
+    if (!business || !ledger || !currency || !quantity || !total || !date) throw new CallError(400, 'business, ledger, currency, quantity, total and date are all required.');
+    try {
+      const sold = sellCurrency(asBusinessName(business), asLedgerName(ledger), currency, Number(quantity), Number(total), date, asUserId(u.id));
+      return row(sold.reference, sold.costMinor, sold.gainMinor);
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] date. Row: postings
+  // (account, amount_minor), lines (currency, net_assets_minor, rate,
+  // translated_minor, posted_minor), clearing_moved_minor.
+  previewTranslation: (v, user) => {
+    requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, date] = v;
+    if (!business || !ledger || !date) throw new CallError(400, 'business, ledger and date are all required.');
+    try {
+      const p = previewTranslation(asBusinessName(business), asLedgerName(ledger), date);
+      return row(
+        encodeRecordList(['account', 'amount_minor'], p.postings),
+        encodeRecordList(['currency', 'net_assets_minor', 'rate', 'translated_minor', 'posted_minor'], p.lines),
+        p.clearing_moved_minor
+      );
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: as previewTranslation. Row: reference (blank when
+  // nothing changed).
+  translateToReportingCurrency: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, date] = v;
+    if (!business || !ledger || !date) throw new CallError(400, 'business, ledger and date are all required.');
+    try {
+      return row(translateToReportingCurrency(asBusinessName(business), asLedgerName(ledger), date, asUserId(u.id)).reference ?? '');
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
   closeBooks: (v, user) => {
     const u = requireRole(user, 'Administrator', 'Bookkeeper');
     const [business, ledger, asOfDate, retainedEarningsAccount, hierarchyPathEncoded] = v;

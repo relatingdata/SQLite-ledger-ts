@@ -75,6 +75,13 @@ Root
     - :Parameter Name=bankAccountName Type=text
     - :Parameter Name=currency Type=text
     - :Parameter Name=confirmCombination Type=check
+   buyCurrency :Call Client=buyCurrency
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=currency
+    - :Parameter Name="String(quantityMinor)"
+    - :Parameter Name="String(totalMinor)"
+    - :Parameter Name=date
    buyCurrencySimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
@@ -297,6 +304,7 @@ Root
     - :Parameter Name=locationName
     - :Parameter Name=terminalName
     - :Parameter Name=currency
+    - :Parameter Name=business
    createPosTerminalSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=locationName Type=text
@@ -604,6 +612,10 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
     - :Parameter Name=asOfDate
+   getReportCurrencies :Call Client=getReportCurrencies
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=asOfDate
    getReportingPeriods :Call Client=getReportingPeriods
     - :Parameter Name=businessName
     - :Parameter Name=asOf
@@ -823,6 +835,10 @@ Root
     - :Parameter Name=input.asOfDate
     - :Parameter Name=input.retainedEarningsAccount
     - :Parameter Name="input.hierarchyPath?.length ? encodeStringList(input.hierarchyPath) : undefined"
+   previewTranslation :Call Client=previewTranslation
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=date
    receiveIntoStorageStock :Call Client=receiveIntoStorageStock
     - :Parameter Name=locationName
     - :Parameter Name=input.business
@@ -951,6 +967,13 @@ Root
     - :Parameter Name="input.bottle_capacity == null ? '' : String(input.bottle_capacity)"
     - :Parameter Name="input.carton_capacity == null ? '' : String(input.carton_capacity)"
     - :Parameter Name=input.timezone
+   sellCurrency :Call Client=sellCurrency
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=currency
+    - :Parameter Name="String(quantityMinor)"
+    - :Parameter Name="String(totalMinor)"
+    - :Parameter Name=date
    sellCurrencySimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
@@ -975,6 +998,12 @@ Root
    setContact :Call Client=setContact
     - :Parameter Name=name
     - :Parameter Name="...CONTACT_FIELD_ORDER.map((field) => (contact[field] == null ? undefined : String(contact[field])))"
+   setCurrencyExchangeRate :Call Client=setCurrencyExchangeRate
+    - :Parameter Name=business
+    - :Parameter Name=fromCurrency
+    - :Parameter Name=toCurrency
+    - :Parameter Name="buyRate === undefined ? undefined : String(buyRate)"
+    - :Parameter Name="sellRate === undefined ? undefined : String(sellRate)"
    setDefaultLanguage :Call Client=setDefaultLanguage
     - :Parameter Name=language
    setEmployeeDepartment :Call Client=setEmployeeDepartment
@@ -1233,6 +1262,10 @@ Root
     - :Parameter Name=quantity Type=text
     - :Parameter Name=reference Type=text
     - :Parameter Name=ledger Type=text
+   translateToReportingCurrency :Call Client=translateToReportingCurrency
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=date
    translateToReportingCurrencySimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
@@ -1487,7 +1520,22 @@ Root
      a1 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Parent Name=parent
      a2 :Field Choices=parentableEntities Control=select Empty="\u2014 none \u2014" Label=Relation Name=relation
      a3 :Field Label="Account Number" Name=accountNumber Placeholder=optional
-   "/exchange-rates" :Screen Description="Recording and looking up historical exchange rates for the real, working multi-currency mechanism already built \u2014 the rates themselves currently have to be known and entered directly on each transaction." Template=not-implemented Title="Exchange Rates"
+   "/exchange-rates" :Screen Intro="A foreign currency is bought and sold like any other item: its exchange rates are its buy and sell prices in another currency, to four decimal places, and each trade has a quantity and a total." Template=forms Title="Exchange Rates"
+    - :Section Action=setExchangeRate Card=form-card Name=rate "Submit Label"="Save rates" Title="A currency's rates"
+     a0 :Field Label=Currency Name=fromCurrency Placeholder="Currency, e.g. USD"
+     a1 :Field Label="Priced in" Name=toCurrency Placeholder="Priced in, e.g. CAD"
+     a2 :Field Label="Buy rate" Name=buyRate Placeholder="Buy rate, e.g. 1.3500"
+     a3 :Field Label="Sell rate" Name=sellRate Placeholder="Sell rate, e.g. 1.3600"
+    - :Section Action=buyCurrency Card=form-card Name=buy "Submit Label"="Buy currency" Title="Buy a currency"
+     a0 :Field Label=Currency Name=buyCurrency Placeholder="Currency bought, e.g. USD"
+     a1 :Field Control=amount Label=Amount Name=buyQuantity Placeholder="Amount bought"
+     a2 :Field Control=amount Label="Total paid" Name=buyTotal Placeholder="Total paid, in the home currency"
+     a3 :Field Control=date Default=today Label=Date Name=buyDate
+    - :Section Action=sellCurrency Card=form-card Name=sell "Submit Label"="Sell currency" Title="Sell a currency"
+     a0 :Field Label=Currency Name=sellCurrency Placeholder="Currency sold, e.g. USD"
+     a1 :Field Control=amount Label=Amount Name=sellQuantity Placeholder="Amount sold"
+     a2 :Field Control=amount Label="Total received" Name=sellTotal Placeholder="Total received, in the home currency"
+     a3 :Field Control=date Default=today Label=Date Name=sellDate
    "/gl/fx-adjustment" :Screen Description="A period-end revaluation of foreign-currency balances against a current exchange rate. Related to the real, working multi-currency validator already built, but this specific adjustment posting is not yet implemented." Template=not-implemented Title="FX Adjustment"
    "/goods-services" :Screen Description="A dedicated product/service catalog \u2014 pricing, categories, barcodes \u2014 distinct from creating a stock item through the general Structured Editor." Template=not-implemented Title="Goods &amp; Services"
    "/hr" :Screen Intro="A real employee is treated as a real Accounts Payable counterparty \u2014 the same mechanism a provider invoice already uses. Paying wages debits Wages (or the employee's own monthly salary), withholds a real Medicare levy from their own pay, and accrues real superannuation as a separate, additional employer cost." State=employeePay "State Class"=pay-rate Tabs="pay=Pay_Wages directory=Org_Chart" Template=forms Title="HR / Payroll"
@@ -1648,7 +1696,7 @@ Root
      a2 :Field Class=price-input Control=amount Label="Unit price" Name=unitPrice
      a3 :Field Class=price-input Control=amount Label=Tax Name=tax
     - :Section Action=addPosTerminal Name=newTerminal "Submit Label"=Add Title="Add a foreign-currency terminal"
-     a0 :Field Label="Terminal name" Name=terminalName Reset=yes
+     a0 :Field Label="Terminal name" Name=terminalName Placeholder="e.g. USD Till" Reset=yes
      a1 :Field Label=Currency Name=terminalCurrency Placeholder="e.g. USD" Reset=yes
     - :Section Action=approveCustomer Columns="name=Name email=Email phone=Phone card=Card_on_file" Each=pendingCustomers "Empty Text"="No customer registrations await verification." Intro="Check the customer's actual card/ID against what's shown here before approving." Name=pending "Other Action"=rejectCustomer "Other Label"=Reject "Submit Label"=Approve Title="Customer registrations awaiting verification"
    "/post" :Screen Intro="A direct, multi-line entry into the ledger \u2014 debits and credits across any accounts, balanced to zero. Fill in the header fields, add lines until the entry balances, then Save." State=journalEntry Template=forms Title="General Journal"
@@ -1690,7 +1738,7 @@ Root
     - :Entry Label=Bucket Name=bucket Table=detail
    "/reports/balance-sheet" :Screen "Clear Label"="Clear (show all time)" Intro="For {NAME} only." "Intro Name"=ledger Paged=no Report=balanceSheet Template=report Title="Balance Sheet"
     - :Field Control=date Default=today Label="As of date" Name=asOfDate
-    - :Field Choices=currencies Control=select Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Label=Currency Name=currency
     - :Entry Control=tree Label="" Name=name
     - :Entry Control=amount Label=Debit Name=debit
     - :Entry Control=amount Label=Credit Name=credit
@@ -1730,7 +1778,7 @@ Root
     - :Entry Control=amount Name=bDebit Table=tb
     - :Entry Control=amount Name=bCredit Table=tb
    "/reports/new-stock-on-hand" :Screen "Axis Chooser"=drag "Column Axis"=Location "Empty Text"="No stock on hand for this combination." Highlight=quantity Intro="Current stock on hand, broken down by any two of Item, Category, Location and the business's own hierarchies \u2014 quantity, what it cost (first in, first out, as the books hold it), and realizable value at current retail price. Drag a field into Rows or Columns; the shading shows, in each row, where stock is lowest (red) and highest (green)." "Row Axis"=Item Template=pivot Title="Stock on Hand"
-    - :Field Choices=currencies Control=select Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Label=Currency Name=currency
     - :Entry Control=quantity Label=Qty Name=quantity Source=onHand
     - :Entry Control=amount Formula="cost / quantity" Label=Cost Name=unitCost
     - :Entry Control=amount Label=Value Name=cost Source=stockValue Summary=yes
@@ -1740,7 +1788,7 @@ Root
     - :Field Choices=axes Control=choose Default=Item Filter=againstOuter Grouped=yes Label="Inner hierarchy" Name=innerAxis Reacts=innerAxisChanged
     - :Field Control=date Label=From Name=fromDate
     - :Field Control=date Label=To Name=toDate
-    - :Field Choices=currencies Control=select Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Label=Currency Name=currency
    "/reports/reminders" :Screen "Command Fail Text"="Could not send." "Empty Text"="No overdue customers." Intro="Customers with an overdue balance right now. Sending a reminder advances their level (up to 3, the firmest) \u2014 the next one for the same customer is already pre-set to the following level." Report=reminders Template=report Title=Reminders
     - :Field Control=date Default=today Label="As of date" Name=asOfDate
     - :Entry Label=Customer Name=party
@@ -2019,6 +2067,7 @@ Root
     - :Field Control=date Default=today Label="As of date" Name=asOfDate
     - :Field Choices=equityAccounts Control=select Label="Retained earnings account" Name=retainedEarnings
     - :Section Accept=closeBooks "Accept Label"="Accept and close" Hint="Nothing posts yet \u2014 the next step shows the real, proposed general journal entry for you to review, before anything is actually closed." Name=close "Proposal Title"="Proposed general journal entry" Propose=closeBooks "Propose Label"="Preview the close" Title="Close the books"
+    - :Section Accept=translate "Accept Label"="Accept and translate" Hint="Each foreign currency's net assets as at this date, at its sell rate, into the home currency, against the translation reserve. Nothing posts until you accept; translating the same date again posts only the difference." Name=translate "Proposal Title"="Proposed translation entry" Propose=translate "Propose Label"="Preview the translation" Title="State the year in the home currency"
     - :Section Accept=rollover "Accept Label"="Accept and roll over" Intro="Carries every real, non-zero Balance Sheet account \u2014 Cash, Inventory, Accounts Receivable/Payable, and every other real asset/liability/equity \u2014 forward into a new ledger as that ledger's own opening balance, as of the date above. Run this after closing the books above, since a real rollover should only ever carry forward real Balance Sheet accounts once Income/Expense have already been closed into Retained Earnings." Name=rollover "Proposal Title"="Proposed opening-balance entry" Propose=rollover "Propose Label"="Resolve opening balances" Title="Roll over to a new period"
      a0 :Field Choices=ledgers Control=select Empty="+ New ledger\u2026" Label="New ledger" Name=newLedger
      a1 :Field Control=text Label="New ledger name" Name=newLedgerName Placeholder="New ledger name" "When Empty"=newLedger

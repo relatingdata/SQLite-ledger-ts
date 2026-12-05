@@ -170,7 +170,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## Year-end translation (`translateToReportingCurrency`)
 
-`translateToReportingCurrency(business, ledger, date, userId)` states the
+`previewTranslation(business, ledger, date)` works out what it would post, posting nothing: each currency's line, the home clearing balance to move, and the entry's lines (the Year-end page's proposal); `translateToReportingCurrency(business, ledger, date, userId)` posts it, and states the
 whole financial position as at `date` (the last day of the financial year
 being reported) in the business's home currency
 (`docs/multicurrency-design.md`, "The year-end translation"). For each

@@ -2130,7 +2130,8 @@ export interface PosTerminalRecord {
   currency: string | null;
 }
 export const getPosTerminals = (locationName: string) => callTable('getPosTerminals', [locationName], (f) => ({ name: f.name, currency: f.currency || null }));
-export const createPosTerminal = (locationName: string, terminalName: string, currency?: string) => callRow('createPosTerminal', [locationName, terminalName, currency], () => undefined);
+export const createPosTerminal = (locationName: string, terminalName: string, currency?: string, business?: BusinessName) =>
+  callRow('createPosTerminal', [locationName, terminalName, currency, business], () => undefined);
 
 export interface OpenHoursLine {
   day: string;
@@ -2601,6 +2602,42 @@ export interface CloseBooksPreview {
   groupBreakdown: { group: HierarchyGroupName | null; netIncomeMinor: number }[];
   profitCenterBreakdown: { profitCenter: string | null; netIncomeMinor: number }[];
 }
+/** Sets a currency pair's buy and/or sell rate, each to four decimal
+ * places as an integer (13600 for 1.3600). */
+export const setCurrencyExchangeRate = (business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number) =>
+  callRow('setCurrencyExchangeRate', [business, fromCurrency, toCurrency, buyRate === undefined ? undefined : String(buyRate), sellRate === undefined ? undefined : String(sellRate)], () => undefined);
+
+/** Buys a quantity of a currency (its minor units) for a total in the home currency. */
+export const buyCurrency = (business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string) =>
+  callRow('buyCurrency', [business, ledger, currency, String(quantityMinor), String(totalMinor), date], (f) => ({ reference: f[0] }));
+
+/** Sells a quantity of a currency for a total in the home currency: what it cost, and the gain. */
+export const sellCurrency = (business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string) =>
+  callRow('sellCurrency', [business, ledger, currency, String(quantityMinor), String(totalMinor), date], (f) => ({ reference: f[0], costMinor: Number(f[1]), gainMinor: Number(f[2]) }));
+
+export interface TranslationPreview {
+  postings: { account: AccountName; amount_minor: number }[];
+  lines: { currency: string; net_assets_minor: number; rate: number; translated_minor: number; posted_minor: number }[];
+  clearing_moved_minor: number;
+}
+/** What the year-end translation would post as at a date. */
+export const previewTranslation = (business: BusinessName, ledger: LedgerName, date: string) =>
+  callRow('previewTranslation', [business, ledger, date], (f): TranslationPreview => ({
+    postings: decodeRecordList(['account', 'amount_minor'], f[0]).map((p) => ({ account: p.account as AccountName, amount_minor: Number(p.amount_minor) })),
+    lines: decodeRecordList(['currency', 'net_assets_minor', 'rate', 'translated_minor', 'posted_minor'], f[1]).map((l) => ({
+      currency: l.currency,
+      net_assets_minor: Number(l.net_assets_minor),
+      rate: Number(l.rate),
+      translated_minor: Number(l.translated_minor),
+      posted_minor: Number(l.posted_minor),
+    })),
+    clearing_moved_minor: Number(f[2]),
+  }));
+
+/** Posts the year-end translation; its reference, or '' when nothing changed. */
+export const translateToReportingCurrency = (business: BusinessName, ledger: LedgerName, date: string) =>
+  callRow('translateToReportingCurrency', [business, ledger, date], (f) => f[0] ?? '');
+
 export const previewCloseBooks = (input: { business: BusinessName; ledger: LedgerName; asOfDate: string; retainedEarningsAccount: string; hierarchyPath?: string[] }) =>
   callRow(
     'previewCloseBooks',

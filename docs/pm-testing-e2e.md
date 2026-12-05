@@ -214,6 +214,7 @@ per-screen special case:
 | `check` | checks or unchecks a checkbox, from `value === 'true'` |
 | `check_by_text` | for a generic multiselect-by-checkbox widget with no stable per-option selector: checks each comma-separated name within the container by its own visible `<label>` text |
 | `money` | converts a minor-units value (matching the API exactly, e.g. `350`) to the UI's whole-currency decimal display (`"3.50"`) before filling |
+| `rate` | an exchange rate kept to four decimal places as an integer (matching the API, e.g. `13600`), filled as the UI's decimal (`"1.3600"`) |
 | `signed_money` | for a debit/credit grid: `field_selector` carries both locators as `"<debit>|<credit>"`; a positive value fills the debit input, negative fills credit, zero is skipped |
 | `search_and_select` | fills a search input, then clicks the one visible list item whose text is an exact (anchored-regex) match — not Playwright's own substring `hasText`, which was found to silently select the wrong row (e.g. "Account" matching "Bank Account") |
 | `text_enter` | fills the field, then presses Enter — for a field that only commits on Enter, not on a separate submit click |
@@ -785,11 +786,19 @@ backend/scripts/simulate-project-builder-cycles.ts`.
 
 "Tutorial Border Trading", a Canadian business on the US border: its
 home (reporting) currency CAD, trading in USD as well
-(`docs/multicurrency-design.md`). It runs on the API path only so far;
-the browser and terminal paths and its User Manual chapter come next.
+(`docs/multicurrency-design.md`). Its screens: the POS Terminal's tills
+(a till added with a currency nominates it for its store), Exchange Rates
+(`/exchange-rates`: a currency's buy and sell rates, typed to four
+decimal places, and buying and selling a currency), the Year-end
+translation section of `/setup/yearend` (proposed, reviewed, accepted),
+and each report's Currency field. A POS sale on the screen is dated
+today (the screen has no date), so its `transdate` is the API path's
+only.
 
 ```
-make test-e2e-border-tutorial   # API path, the original middleware
+make test-e2e-border-tutorial          # API path, the original middleware
+make test-e2e-border-tutorial-browser  # the same fixture through a real browser
+make test-e2e-border-tutorial-text     # and through the terminal front end
 ```
 
 The core middleware does not yet serve tills in a currency, currency

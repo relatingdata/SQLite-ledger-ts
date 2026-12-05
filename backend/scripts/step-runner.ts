@@ -1228,6 +1228,7 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
         else if (field.field_type === 'select_value') await locator.selectOption({ value });
         else if (field.field_type === 'check') await (value === 'true' ? locator.check() : locator.uncheck());
         else if (field.field_type === 'money') await locator.fill((Number(value) / 100).toFixed(2));
+        else if (field.field_type === 'rate') await locator.fill(value === '' ? '' : (Number(value) / 10000).toFixed(4));
         else if (field.field_type === 'text_enter') {
           await locator.fill(value);
           await locator.press('Enter');

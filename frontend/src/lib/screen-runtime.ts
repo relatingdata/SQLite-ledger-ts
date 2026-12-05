@@ -112,6 +112,11 @@ import {
   asItemName,
   type EntityNode,
   previewCloseBooks,
+  setCurrencyExchangeRate,
+  buyCurrency,
+  sellCurrency,
+  previewTranslation,
+  translateToReportingCurrency,
   resolveRolloverLines,
   stageLine,
   postJournalEntry,
@@ -2232,10 +2237,31 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   },
   /** Adds a POS terminal (terminalName, its currency terminalCurrency)
    * to the store chosen (location), and chooses it. */
-  addPosTerminal: async (_c, v) => {
+  addPosTerminal: async (c, v) => {
     if (!v.location || !v.terminalName?.trim()) throw new Error(t('Terminal name') + ': ' + t('Enter a name.'));
-    await createPosTerminal(v.location, v.terminalName.trim(), v.terminalCurrency?.trim() || undefined);
+    await createPosTerminal(v.location, v.terminalName.trim(), v.terminalCurrency?.trim() || undefined, asBusinessName(c.business));
     return { terminal: v.terminalName.trim() };
+  },
+  /** A currency's buy and sell rates in another, typed to four decimal
+   * places (1.3600); a blank rate leaves that side as it is. */
+  setExchangeRate: async (c, v) => {
+    const from = (v.fromCurrency ?? '').trim().toUpperCase();
+    const to = (v.toCurrency ?? '').trim().toUpperCase();
+    if (!from || !to) throw new Error(t('Name both currencies.'));
+    const rate = (x?: string) => (x && x.trim() ? Math.round(Number(x) * 10000) : undefined);
+    await setCurrencyExchangeRate(asBusinessName(c.business), from, to, rate(v.buyRate), rate(v.sellRate));
+  },
+  /** A currency bought like any item: how much of it, and its total in the home currency. */
+  buyCurrency: async (c, v) => {
+    const currency = (v.buyCurrency ?? '').trim().toUpperCase();
+    if (!currency) throw new Error(t('Name the currency.'));
+    await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? ''), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
+  },
+  /** A currency sold like any item, from what was bought first. */
+  sellCurrency: async (c, v) => {
+    const currency = (v.sellCurrency ?? '').trim().toUpperCase();
+    if (!currency) throw new Error(t('Name the currency.'));
+    await sellCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.sellQuantity ?? ''), parseMinorUnits(v.sellTotal ?? ''), v.sellDate);
   },
   /** Approves a customer's self-registration (key: the customer). */
   approveCustomer: async (_c, v) => {
@@ -3249,6 +3275,18 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
       data: preview,
     };
   },
+  /** The whole position as at the year end stated in the home currency:
+   * each foreign currency's net assets at its rate, against the
+   * translation reserve (docs/pm-reports-reference.md). */
+  translate: async (c, v) => {
+    const p = await previewTranslation(asBusinessName(c.business), asLedgerName(c.ledger), v.asOfDate);
+    if (p.postings.length === 0) throw new Error(t('Nothing to translate: the position in the home currency is already as at this date.'));
+    return {
+      rows: proposalRows(p.postings),
+      summary: p.lines.map((l) => ({ label: `${l.currency} ${t('net assets')}`, value: `${money(l.net_assets_minor)} \u00d7 ${(l.rate / 10000).toFixed(4)} = ${amount(l.translated_minor)}` })),
+      data: p,
+    };
+  },
   /** Rolling the balance-sheet accounts over into a ledger (created when
    * new) as its opening balances, as of a date. */
   rollover: async (c, v) => {
@@ -3294,6 +3332,15 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
       ],
       lists: breakdown(`${t('By division/location profit center')}:`, preview.groupBreakdown),
       note: t("Every real balance-sheet account — Inventory, Cash, Accounts Receivable/Payable — is unchanged and needs no further action: its real, current balance is already the new period's opening balance."),
+    };
+  },
+  /** Posts the year-end translation, TRANSLATE-<ledger>-<date>-<n>. */
+  translate: async (c, v) => {
+    const reference = await translateToReportingCurrency(asBusinessName(c.business), asLedgerName(c.ledger), v.asOfDate);
+    return {
+      title: `${t('Translated')}: ${reference}`,
+      lines: [],
+      note: t('Subject to revision: translating this date again (revised rates, late entries) posts only the difference.'),
     };
   },
   /** Posts the opening balances into the new ledger. */

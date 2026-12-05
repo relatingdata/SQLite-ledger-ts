@@ -23,6 +23,7 @@ import {
   type CashPurchaseLineInput,
 } from '../db.js';
 import { createPosTerminal, listPosTerminals, setTerminalCurrency } from '../db-stock.js';
+import { nominateLocationCurrency } from '../db.js';
 import { CallError, encodeStringList, decodeStringList, encodeShape, decodeShape, requireAuth, requireRole, row, table, type BackendCall } from '../call-dispatch.js';
 
 export const posFunctions: Record<string, BackendCall> = {
@@ -189,14 +190,19 @@ export const posFunctions: Record<string, BackendCall> = {
     if (!locationName) throw new CallError(400, 'locationName is required.');
     return table(['name', 'currency'], listPosTerminals(locationName).map((t) => ({ name: t.name, currency: t.currency ?? '' })));
   },
-  // Positional args: [0] locationName, [1] terminalName, [2] currency.
+  // Positional args: [0] locationName, [1] terminalName, [2] currency,
+  // [3] business (whose location it is: a name may be used elsewhere too).
   createPosTerminal: (v, user) => {
     const admin = requireRole(user, 'Administrator', 'Bookkeeper');
-    const [locationName, terminalName, currency] = v;
+    const [locationName, terminalName, currency, business] = v;
     if (!locationName || !terminalName) throw new CallError(400, 'locationName and terminalName are both required.');
     try {
       createPosTerminal(terminalName, asLocationName(locationName), asUserId(admin.id));
-      if (currency) setTerminalCurrency(terminalName, currency);
+      if (currency) {
+        // A till in a currency: its store trades in it
+        nominateLocationCurrency(locationName, currency, asUserId(admin.id), business ? asBusinessName(business) : undefined);
+        setTerminalCurrency(terminalName, currency);
+      }
       return row();
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);

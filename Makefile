@@ -367,6 +367,18 @@ test-e2e-border-tutorial: reset-db ensure-storage-engine
 	@echo "Running the border trading tutorial fixture via the API path (legacy middleware)..."
 	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
 
+# The same border fixture through a real browser, and through the
+# terminal front end.
+test-e2e-border-tutorial-browser: reset-db ensure-servers
+	@echo "Running the border trading tutorial fixture via the real, driven UI path..."
+	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+
+test-e2e-border-tutorial-text: generate reset-db tui-renderer
+	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
+	@$(MAKE) --no-print-directory ensure-servers
+	cd tui && $(RUN_NPM_SCRIPT) build
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path text --non-interactive
+
 test-e2e-manufacturing-tutorial: $(TUTORIAL_API_PREREQS)
 	@echo "Running the real Manufacturing tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
 	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path api --non-interactive

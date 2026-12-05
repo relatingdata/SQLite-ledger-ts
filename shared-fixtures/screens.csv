@@ -385,38 +385,38 @@ Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.su
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),1,businessName,,text
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),2,prototypeName,.prototype-form select,select_value
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),3,hierarchyName,.prototype-form input,text
-Create POS Terminal,data,,,createPosTerminalSimple,,1,businessName,,text
-Create POS Terminal,data,,,createPosTerminalSimple,,2,locationName,,text
-Create POS Terminal,data,,,createPosTerminalSimple,,3,terminalName,,text
-Create POS Terminal,data,,,createPosTerminalSimple,,4,currency,,text
-Set Exchange Rate,data,,,setExchangeRateSimple,,1,businessName,,text
-Set Exchange Rate,data,,,setExchangeRateSimple,,2,fromCurrency,,text
-Set Exchange Rate,data,,,setExchangeRateSimple,,3,toCurrency,,text
-Set Exchange Rate,data,,,setExchangeRateSimple,,4,buyRate,,text
-Set Exchange Rate,data,,,setExchangeRateSimple,,5,sellRate,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,1,businessName,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,2,locationName,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,3,terminalName,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,4,itemName,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,5,quantity,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,6,unitPriceMinor,,text
-POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,7,transdate,,text
-Buy Currency,data,,,buyCurrencySimple,,1,businessName,,text
-Buy Currency,data,,,buyCurrencySimple,,2,ledger,,text
-Buy Currency,data,,,buyCurrencySimple,,3,currency,,text
-Buy Currency,data,,,buyCurrencySimple,,4,quantityMinor,,text
-Buy Currency,data,,,buyCurrencySimple,,5,totalMinor,,text
-Buy Currency,data,,,buyCurrencySimple,,6,transdate,,text
-Sell Currency,data,,,sellCurrencySimple,,1,businessName,,text
-Sell Currency,data,,,sellCurrencySimple,,2,ledger,,text
-Sell Currency,data,,,sellCurrencySimple,,3,currency,,text
-Sell Currency,data,,,sellCurrencySimple,,4,quantityMinor,,text
-Sell Currency,data,,,sellCurrencySimple,,5,totalMinor,,text
-Sell Currency,data,,,sellCurrencySimple,,6,transdate,,text
-Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,1,businessName,,text
-Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,2,ledger,,text
-Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,3,asOfDate,,text
-Check Balance Sheet Balanced In Currency,data,,,,,1,businessName,,text
-Check Balance Sheet Balanced In Currency,data,,,,,2,ledger,,text
-Check Balance Sheet Balanced In Currency,data,,,,,3,asOfDate,,text
-Check Balance Sheet Balanced In Currency,data,,,,,4,currency,,text
+Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),1,businessName,,text
+Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),2,locationName,select >> nth=0,select_value
+Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),3,terminalName,input[placeholder='e.g. USD Till'],text
+Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),4,currency,input[placeholder='e.g. USD'],text
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),1,businessName,,text
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),2,locationName,select >> nth=0,select_value
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),3,terminalName,select >> nth=1,select_value
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),4,itemName,input[placeholder='Scan barcode or type a name…'],text_enter
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),5,quantity,.qty-input,text
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),6,unitPriceMinor,.price-input >> nth=0,money
+POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),7,transdate,,text
+Set Exchange Rate,data,/exchange-rates,,setExchangeRateSimple,button:has-text('Save rates'),1,businessName,,text
+Set Exchange Rate,data,/exchange-rates,,setExchangeRateSimple,button:has-text('Save rates'),2,fromCurrency,"input[placeholder='Currency, e.g. USD']",text
+Set Exchange Rate,data,/exchange-rates,,setExchangeRateSimple,button:has-text('Save rates'),3,toCurrency,"input[placeholder='Priced in, e.g. CAD']",text
+Set Exchange Rate,data,/exchange-rates,,setExchangeRateSimple,button:has-text('Save rates'),4,buyRate,"input[placeholder='Buy rate, e.g. 1.3500']",rate
+Set Exchange Rate,data,/exchange-rates,,setExchangeRateSimple,button:has-text('Save rates'),5,sellRate,"input[placeholder='Sell rate, e.g. 1.3600']",rate
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),1,businessName,,text
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),2,ledger,,text
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),3,currency,"input[placeholder='Currency bought, e.g. USD']",text
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),4,quantityMinor,input[placeholder='Amount bought'],money
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),5,totalMinor,"input[placeholder='Total paid, in the home currency']",money
+Buy Currency,data,/exchange-rates,,buyCurrencySimple,button:has-text('Buy currency'),6,transdate,input[type=date] >> nth=0,text
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),1,businessName,,text
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),2,ledger,,text
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),3,currency,"input[placeholder='Currency sold, e.g. USD']",text
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),4,quantityMinor,input[placeholder='Amount sold'],money
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),5,totalMinor,"input[placeholder='Total received, in the home currency']",money
+Sell Currency,data,/exchange-rates,,sellCurrencySimple,button:has-text('Sell currency'),6,transdate,input[type=date] >> nth=1,text
+Translate To Reporting Currency,data,/setup/yearend,,translateToReportingCurrencySimple,button:has-text('Preview the translation');;button:has-text('Accept and translate'),1,businessName,,text
+Translate To Reporting Currency,data,/setup/yearend,,translateToReportingCurrencySimple,button:has-text('Preview the translation');;button:has-text('Accept and translate'),2,ledger,,text
+Translate To Reporting Currency,data,/setup/yearend,,translateToReportingCurrencySimple,button:has-text('Preview the translation');;button:has-text('Accept and translate'),3,asOfDate,input[type=date],text
+Check Balance Sheet Balanced In Currency,data,/reports/balance-sheet,,,,1,businessName,,text
+Check Balance Sheet Balanced In Currency,data,/reports/balance-sheet,,,,2,ledger,,text
+Check Balance Sheet Balanced In Currency,data,/reports/balance-sheet,,,,3,asOfDate,input[type=date],text
+Check Balance Sheet Balanced In Currency,data,/reports/balance-sheet,,,,4,currency,main select,select_value
