@@ -27,6 +27,12 @@ const PARTS: [string, string[]][] = [
   ['Stock and the Financial Year', [
     'user-manual-ch6-stock-and-year-end.md',
   ]],
+  ['The Terminal', [
+    'user-manual-ch7-terminal.md',
+    'user-manual-ch3b-tutorial-tui.md',
+    'user-manual-ch4b-manufacturing-tutorial-tui.md',
+    'user-manual-ch5b-project-builder-tutorial-tui.md',
+  ]],
   ['Appendix --- Every Screen in the Application', [
     'user-manual-appendix-screens.md',
     'user-manual-appendix-step-runner.md',
