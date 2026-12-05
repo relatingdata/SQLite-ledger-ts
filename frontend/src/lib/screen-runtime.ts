@@ -118,6 +118,7 @@ import {
   sellCurrency,
   previewTranslation,
   getReconcilableAccounts,
+  listRecurringJournals,
   importStatement,
   previewReconciliation,
   postBankItems,
@@ -1345,6 +1346,20 @@ export const reports: Record<string, (c: Context, v: Values) => Promise<Report>>
   }),
   /** Every item at every location at or below its reorder level; critical
    * when at or below its minimum. */
+  /** Every recurring journal entry: how often, how many times, and when next. */
+  recurringJournals: async (c) => {
+    const rows = await listRecurringJournals(asBusinessName(c.business), asLedgerName(c.ledger));
+    return { columns: [{
+      groups: rows.length === 0 ? [] : [{
+        title: '',
+        rows: rows.map((r) => line(String(r.journal_id), {
+          id: String(r.journal_id), date: r.start_date, reference: r.reference, description: r.description,
+          repeats: t(r.recurrence.charAt(0).toUpperCase() + r.recurrence.slice(1)), times: r.occurrences == null ? t('Until ended') : String(r.occurrences),
+          next: r.next_date || t('Finished'), amount: amount(r.amount_minor),
+        })),
+      }],
+    }] };
+  },
   belowReorder: async () => {
     const rows = await getBelowReorderStock();
     return { columns: [{

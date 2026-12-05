@@ -454,6 +454,10 @@ as components:
   to its best, green: an item's under-performing and excellent locations,
   or the reverse after a swap. Clicking a measure's heading shades by it.
 
+A pivot's own `Field`s (a period's dates, the `Currency`) are its
+parameters above the grid; a field with `Choices` (`Control=choose`) has
+them loaded when the page opens, `Default=first` starting on the first.
+
 Its tests (`backend/test/cube.test.ts`), on a business with two items
 bought at a cost and sold unevenly at two locations:
 

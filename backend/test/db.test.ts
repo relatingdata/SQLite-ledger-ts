@@ -935,6 +935,24 @@ test('createRecurringJournal vivifies any account with no BALANCE yet, same guar
   assert.ok(fx.getAccountBalance(rentId), 'Rent should still have its account row');
 });
 
+test('listRecurringJournals: each recurring entry, how often and how many times, its next occurrence and its amount; an ordinary entry is not one', () => {
+  const biz = fx.freshBusiness('RecurringListTest Co');
+  db.createRecurringJournal(biz.business, biz.actualLedger, 'REC-RENT', '2027-01-01', 'monthly', [
+    { account: 'Rent', amount_minor: 50000 },
+    { account: 'Cash and Bank', amount_minor: -50000 },
+  ], fx.userId, 'Monthly rent', 6);
+  db.stageLine({ reference: 'ONE-OFF', business: biz.business, ledger: biz.actualLedger, transdate: '2027-01-01', account: db.asAccountName('Rent'), amount_minor: 100 });
+  db.stageLine({ reference: 'ONE-OFF', business: biz.business, ledger: biz.actualLedger, transdate: '2027-01-01', account: db.asAccountName('Cash and Bank'), amount_minor: -100 });
+  db.postJournalEntry('ONE-OFF', biz.business, biz.actualLedger, fx.userId);
+  const list = db.listRecurringJournals(biz.business, biz.actualLedger, '2027-03-15');
+  assert.equal(list.length, 1, 'the one-off entry is not recurring');
+  assert.deepEqual(
+    { reference: list[0].reference, recurrence: list[0].recurrence, occurrences: list[0].occurrences, next: list[0].next_date, amount: list[0].amount_minor },
+    { reference: 'REC-RENT', recurrence: 'monthly', occurrences: 6, next: '2027-04-01', amount: 50000 }
+  );
+  assert.equal(db.listRecurringJournals(biz.business, biz.actualLedger, '2027-07-01')[0].next_date, '', 'after its sixth month, nothing is left');
+});
+
 test('a recurring journal expands into the correct number of occurrences, each showing in listJournalEntries', () => {
   const biz = fx.freshBusiness('RecurringOccurrencesTest Co');
   db.createRecurringJournal(biz.business, biz.actualLedger, 'REC-RENT', '2027-01-01', 'monthly', [

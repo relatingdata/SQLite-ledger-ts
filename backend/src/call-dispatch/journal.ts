@@ -27,6 +27,7 @@ import {
   closeReconciliation,
   translateToReportingCurrency,
   listJournalEntries,
+  listRecurringJournals,
   countJournalEntries,
   getJournalEntry,
   PostingError,
@@ -326,6 +327,17 @@ export const journalFunctions: Record<string, BackendCall> = {
       if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
       throw err;
     }
+  },
+  // Positional args: [0] business, [1] ledger, [2] from (optional). One
+  // row per recurring journal entry.
+  listRecurringJournals: (v, user) => {
+    requireAuth(user);
+    const [business, ledger, from] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(
+      ['journal_id', 'reference', 'description', 'start_date', 'recurrence', 'occurrences', 'next_date', 'amount_minor'],
+      listRecurringJournals(asBusinessName(business), asLedgerName(ledger), from || undefined).map((r) => ({ ...r, occurrences: r.occurrences ?? '' }))
+    );
   },
   // Positional args: [0] business. One row per account a statement can
   // be reconciled against.

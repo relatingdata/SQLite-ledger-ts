@@ -1767,7 +1767,14 @@ Root
     - :Field Control=textarea Hint="A header row (Date, Description, Amount or Debit and Credit, Reference), then a line per transaction. A line already imported is not imported again." Label=Statement Name=statement Placeholder="Date,Description,Amount,Reference"
     - :Section Accept=postBankItems "Accept Label"="Post the bank's own items" Hint="Imports the statement and matches each line to a posting of the same amount within seven days. What the bank did that the books do not have yet is proposed for posting, each to its account." Name=match "Proposal Title"="The bank's own items, to post" Propose=reconcile "Propose Label"="Import and match" Title="Match the statement"
     - :Section Accept=reconcileClose "Accept Label"="Close the reconciliation" Hint="The statement balance must equal the ledger balance less what is outstanding." Name=close "Proposal Title"="The reconciliation" Propose=reconcileClose "Propose Label"="Check the balance" Title="Close the reconciliation"
-   "/recurring" :Screen Description="Scheduling a journal entry (a lease payment, a subscription) to post automatically on a repeating basis. The underlying self-healing migration infrastructure already treats &quot;recurring journals&quot; as a real concept; no user-facing screen exists yet." Template=not-implemented Title="Recurring Transactions"
+   "/recurring" :Screen "Empty Href"="/post" "Empty Link"="Set one up in the General Journal" "Empty Text"="No recurring transactions yet." Intro="Journal entries that post again on a schedule \u2014 a lease, a subscription, a standing order \u2014 each set up in the General Journal with how often it repeats and how many times. Each occurrence counts in the reports from its own date." Paged=no Report=recurringJournals Template=report Title="Recurring Transactions"
+    - :Entry Control=link Href="/journal/{id}/{date}" Label=Reference Name=reference
+    - :Entry Label=Description Name=description
+    - :Entry Label=Starts Name=date
+    - :Entry Label=Repeats Name=repeats
+    - :Entry Label=Times Name=times
+    - :Entry Label=Next Name=next
+    - :Entry Control=amount Label=Amount Name=amount
    "/reports" :Screen Template=tiles Title=Reports
     - :Tile Description="Every posted account, split into debit or credit." Href="/reports/trial-balance" Title="Trial Balance"
     - :Tile Description="Assets, Liabilities, and Equity \u2014 including unclosed net income." Href="/reports/balance-sheet" Title="Balance Sheet"

@@ -1019,6 +1019,7 @@ function migrateForMenuEntities() {
       links: [
         { label: 'General Journal', href: '/post' },
         { label: 'Journal Entries', href: '/journal' },
+        { label: 'Recurring Transactions', href: '/recurring' },
         { label: 'Reconciliation', href: '/reconciliation' },
         { label: 'FX Adjustment', href: '/gl/fx-adjustment' },
         { label: 'Trial Balance', href: '/reports/trial-balance' },

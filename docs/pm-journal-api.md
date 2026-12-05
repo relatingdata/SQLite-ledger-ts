@@ -153,6 +153,18 @@ currency is one bucket), and writes nothing if any currency does not
 come to zero. `journal_occurrences` checks nothing: it only expands
 lines that passed this check.
 
+`listRecurringJournals(business, ledger, from?)` lists every recurring
+entry of a ledger (its `recurrence` not `'once'`): reference,
+description, start date, recurrence, how many times it posts in all
+(`recurrence_count`; none: until ended), its next occurrence on or after
+`from` (today when not given; `''` when none is left, from
+`journal_occurrences`) and one occurrence's debits. The Recurring
+Transactions screen (`/recurring`, report `recurringJournals`) shows it;
+entries are set up in the General Journal (its Recurrence field).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "listRecurringJournals: each recurring entry, how often and how many times, its next occurrence and its amount; an ordinary entry is not one" (`backend/test/db.test.ts`)
+
 **Planned fix, not yet implemented**: the recurrence *schedule*
 (recurrence type, count, start date, template lines) should be a
 real, entity-based definition, not special columns on `journal` or a

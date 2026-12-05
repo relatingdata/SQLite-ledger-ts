@@ -146,7 +146,7 @@ A real, complete reference of every real screen this application has a route for
 
 | Screen | Status |
 |---|---|
-| Recurring Transactions | Not yet implemented |
+| Recurring Transactions | Implemented |
 
 ## Configuration
 

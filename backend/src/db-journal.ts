@@ -880,6 +880,40 @@ function resolvePostedBy(userId: number, usersRoot: ReturnType<typeof Entity.get
   return (userNode && usersRoot && userNode.parent_id === usersRoot.id ? userNode.name : null) ?? (userId === 1 ? 'admin' : null);
 }
 
+export interface RecurringJournal {
+  journal_id: number;
+  reference: string;
+  description: string;
+  start_date: string;
+  recurrence: string;
+  /** How many times it posts in all; null: until it is ended. */
+  occurrences: number | null;
+  /** Its next posting on or after the date asked for, or '' when none is left. */
+  next_date: string;
+  /** The entry's debits, one occurrence's worth. */
+  amount_minor: number;
+}
+
+/** Every recurring journal entry of a ledger (its recurrence not 'once'):
+ * what it is, how often and how many times it posts, and its next
+ * occurrence on or after a date (today when not given). */
+export function listRecurringJournals(business: BusinessName, ledger: LedgerName, from: string = new Date().toISOString().slice(0, 10)): RecurringJournal[] {
+  const businessEntity = resolveBusinessEntity(business);
+  const ledgerEntity = resolveLedgerEntity(business, ledger);
+  if (!businessEntity || !ledgerEntity) return [];
+  return db
+    .prepare(
+      `SELECT j.id AS journal_id, j.reference, COALESCE(j.description, '') AS description, j.transdate AS start_date, j.recurrence,
+              j.recurrence_count AS occurrences,
+              COALESCE((SELECT MIN(jo.transdate) FROM journal_occurrences jo WHERE jo.journal_id = j.id AND jo.transdate >= ?), '') AS next_date,
+              COALESCE((SELECT SUM(jl.amount_minor) FROM journal_line jl WHERE jl.journal_id = j.id AND jl.amount_minor > 0), 0) AS amount_minor
+       FROM journal j
+       WHERE j.business_id = ? AND j.ledger_id = ? AND j.recurrence <> 'once'
+       ORDER BY j.transdate, j.reference`
+    )
+    .all(from, businessEntity.id, ledgerEntity.id) as RecurringJournal[];
+}
+
 export function listJournalEntries(business: BusinessName, ledger: LedgerName, limit = 100, offset = 0): JournalSummary[] {
   const businessEntity = resolveBusinessEntity(business);
   const ledgerEntity = resolveLedgerEntity(business, ledger);

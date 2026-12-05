@@ -2638,6 +2638,19 @@ export const previewTranslation = (business: BusinessName, ledger: LedgerName, d
 export const translateToReportingCurrency = (business: BusinessName, ledger: LedgerName, date: string) =>
   callRow('translateToReportingCurrency', [business, ledger, date], (f) => f[0] ?? '');
 
+/** Every recurring journal entry of a ledger, with its next occurrence. */
+export const listRecurringJournals = (business: BusinessName, ledger: LedgerName) =>
+  callTable('listRecurringJournals', [business, ledger], (f) => ({
+    journal_id: Number(f.journal_id),
+    reference: f.reference,
+    description: f.description,
+    start_date: f.start_date,
+    recurrence: f.recurrence,
+    occurrences: f.occurrences ? Number(f.occurrences) : null,
+    next_date: f.next_date,
+    amount_minor: Number(f.amount_minor),
+  }));
+
 /** The accounts a bank statement can be reconciled against. */
 export const getReconcilableAccounts = (business: BusinessName) => callTable('getReconcilableAccounts', [business], (f) => f.account);
 

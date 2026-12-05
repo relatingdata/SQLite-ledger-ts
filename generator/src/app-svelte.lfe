@@ -660,6 +660,8 @@
   (let* ((parts (app-view:things s id))
          (fields (lists:filter (lambda (p) (== (kind s p) #"Field")) parts))
          (dates (lists:filter (lambda (f) (== (val s f #"Control") #"date")) fields))
+         ;; Fields with choices (a report's Currency): loaded when the page opens.
+         (chosen (lists:filter (lambda (f) (=/= (val s f #"Choices") 'undefined)) fields))
          (entries (lists:filter (lambda (p) (== (kind s p) #"Entry")) parts)))
     (list
       #"<script lang='ts'>\n" (header s id)
@@ -671,7 +673,10 @@
       #"  import { todayIsoDate } from '$lib/format';\n"
       #"  import AxisChooser from '$lib/components/AxisChooser.svelte';\n"
       #"  import PivotGrid from '$lib/components/PivotGrid.svelte';\n"
-      #"  import { cube, loadAxes, measureValues, type Axes, type MeasureDef, type Measure, type PivotCell } from '$lib/screen-runtime';\n\n"
+      #"  import { cube, loadAxes, measureValues, sources, type Axes, type MeasureDef, type Measure, type PivotCell, type Choice } from '$lib/screen-runtime';\n\n"
+      #"  let choices: Record<string, Choice[]> = $state({});\n"
+      #"  let narrowed: Record<string, Choice[] | undefined> = $state({});\n"
+      #"  let showAll: Record<string, boolean> = $state({});\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       #"  const defs: MeasureDef[] = [\n"
       (lists:map (lambda (e)
@@ -697,6 +702,7 @@
       (lists:join #", " (lists:map (lambda (f) (list (val s f #"Name") #": "
                                                      (case (val s f #"Default")
                                                        (#"today" #"todayIsoDate()")
+                                                       (#"first" #"''")
                                                        ('undefined #"''")
                                                        (d (js d)))))
                                    fields))
@@ -715,6 +721,7 @@
       #"  onMount(async () => {\n    if (!session.current) return;\n"
       #"    business = session.current.businessName;\n    ledger = session.current.ledgerName;\n"
       #"    axes = await loadAxes({ business, ledger, party: '' });\n"
+      (lists:map (lambda (f) (load-choices s f)) chosen)
       #"    ready = true;\n  });\n"
       #"</script>\n\n"
       #"<svelte:head><title>" (t (val s id #"Title")) #"</title></svelte:head>\n\n"
