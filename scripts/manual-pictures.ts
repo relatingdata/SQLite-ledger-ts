@@ -7,7 +7,9 @@
 //   manual-pictures.ts check         every picture a chapter of docs/
 //                                    shows (manual-images*/x.png) is taken
 //                                    by some test or tutorial, or made by
-//                                    a Makefile rule from one that is
+//                                    a Makefile rule from one that is,
+//                                    or (manual-images-*-tui/) drawn
+//                                    from the terminal by its capture
 //   manual-pictures.ts take <file>   takes that one picture: runs the
 //                                    standalone test (or the tutorial's
 //                                    browser target) that takes it
@@ -27,6 +29,14 @@ const TUTORIAL_TARGETS: Record<string, string> = {
   'shared-fixtures/tutorial-steps.csv': 'test-e2e-tutorial-browser',
   'shared-fixtures/manufacturing-tutorial-steps.csv': 'test-e2e-manufacturing-tutorial-browser',
   'shared-fixtures/project-builder-tutorial-steps.csv': 'test-e2e-project-builder-tutorial-browser',
+};
+
+// The terminal chapters' pictures are drawn from the terminal program's
+// own screens by these targets' capture scripts (capture-tui.ts, drawScreen).
+const TERMINAL_TARGETS: Record<string, string> = {
+  'docs/manual-images-tutorial-tui': 'tutorial-section-user-manual-tui',
+  'docs/manual-images-manufacturing-tutorial-tui': 'tutorial-section-user-manual-manufacturing-tui',
+  'docs/manual-images-project-builder-tutorial-tui': 'tutorial-section-user-manual-project-builder-tui',
 };
 
 function run(cmd: string, args: string[], cwd = root): { status: number | null; stdout: string } {
@@ -69,7 +79,7 @@ if (command === 'check') {
   for (const f of readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md'))) {
     for (const m of readFileSync(path.join(root, 'docs', f), 'utf-8').matchAll(/\((manual-images[^/\s)]*\/[\w.-]+\.png)\)/g)) shown.set(`docs/${m[1]}`, `docs/${f}`);
   }
-  const missing = [...shown].filter(([p]) => !taken.has(p) && !(derived.has(p) && taken.has(derived.get(p)!)));
+  const missing = [...shown].filter(([p]) => !taken.has(p) && !(derived.has(p) && taken.has(derived.get(p)!)) && !(path.dirname(p) in TERMINAL_TARGETS));
   console.log(`${shown.size} picture(s) shown in docs/, ${taken.size} taken by tests and tutorials.`);
   for (const [p, chapter] of missing) console.error(`  ${chapter} shows ${p}, which no test takes.`);
   if (missing.length > 0) {
@@ -77,6 +87,8 @@ if (command === 'check') {
     process.exit(1);
   }
   console.log('✅ PASS: every picture the manuals show is taken by a test.');
+} else if (command === 'take' && target && path.dirname(target) in TERMINAL_TARGETS) {
+  process.exit(spawnSync('make', [TERMINAL_TARGETS[path.dirname(target)]], { cwd: root, stdio: 'inherit' }).status ?? 1);
 } else if (command === 'take' && target) {
   const file = takenBy().get(target);
   if (!file) {

@@ -934,7 +934,13 @@ steps build what it shows. `user-manual-pictures` takes the everyday
 screens; a picture of one feature at work (`m_contact_persons`,
 `m_po_supplier_matching`, `m_multi_location_schedule`,
 `storage_origin_verified`) is taken by that feature's own test; the
-tutorials take the tutorial chapter's.
+tutorials take the tutorial chapter's. The terminal chapters' pictures
+(`manual-images-tutorial-tui/…png` and the manufacturing and project
+builder ones) are drawn from the terminal program's own screens, by the
+capture scripts their `tutorial-section-user-manual-*-tui` targets run
+(`capture-tui.ts`): each screen's text is written beside its picture
+(`x.txt`), and `drawScreen` draws it, a character to a cell, the
+line-drawing characters as solid lines with rounded corners.
 
 `scripts/manual-pictures.ts` reads them all through the step runner's
 `--list-screenshots`:
@@ -946,7 +952,8 @@ make docs/manual-images/m_login.png         # takes one: runs the test that take
 
 `make docs/manual-images/x.png` runs `manual-pictures.ts take`, which
 runs that test through `run-step-tests.ts ui` (a tutorial's picture,
-through the tutorial's browser target). The pictures are not tracked;
+through the tutorial's browser target; a terminal picture, through its
+chapter's capture target). The pictures are not tracked;
 `make manual` takes any that are missing.
 
 ## Running everything, in CI or before delivering a change

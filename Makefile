@@ -1,4 +1,4 @@
-.PHONY: manual-terminal all install clean seed seed-pivot-demo print-screen dev dev-verbose backend load-translations-api load-translations-ui backend-verbose frontend web-frontend text-frontend tui-renderer test test-unit test-unit-frontend test-unit-store test-unit-core test-unit-backend test-unit-calls check-unit-levels check-translations check-hierarchy-names check-screens-described test-e2e test-e2e-tutorial test-e2e-tutorials test-e2e-tutorials-http test-storage-engine storage-engine-deps generator generate format-application-config test-e2e-tutorial-browser test-e2e-tutorial-text test-e2e-tutorial-docs test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-manufacturing-full test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-project-builder-full reset-db manual programmer-manual historical-manual entity-tree-svg entity-tree-sample-svg check-db-consistency check-node-refs verify-fresh checkpoint untrack search list-menu-labels add-menu-translations add-journal-translations check-frontend add-journal-remaining-translations add-header-translations check-backend-types check-unused add-brand-translation branch proof-year-end check-docs-coverage call-graph svelte-call-trace source-reference manual-diagrams servers-status ensure-servers stop-servers check-schema-table-count screens-inventory role-routes-matrix check-no-python analyze-classification measure-comments show-comments find-symbols find-uses function-inventory check-function-inventory explain-function comment-out-functions rename-identifiers sim-golden check-sim-unchanged knip check-cycles analyze-vocabulary strip-comments check-test-docs check-manual test-steps test-steps-browser test-one release check-manual-pictures check-step-tests
+.PHONY: manual-terminal terminal-pictures all install clean seed seed-pivot-demo print-screen dev dev-verbose backend load-translations-api load-translations-ui backend-verbose frontend web-frontend text-frontend tui-renderer test test-unit test-unit-frontend test-unit-store test-unit-core test-unit-backend test-unit-calls check-unit-levels check-translations check-hierarchy-names check-screens-described test-e2e test-e2e-tutorial test-e2e-tutorials test-e2e-tutorials-http test-storage-engine storage-engine-deps generator generate format-application-config test-e2e-tutorial-browser test-e2e-tutorial-text test-e2e-tutorial-docs test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-manufacturing-full test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-project-builder-full reset-db manual programmer-manual historical-manual entity-tree-svg entity-tree-sample-svg check-db-consistency check-node-refs verify-fresh checkpoint untrack search list-menu-labels add-menu-translations add-journal-translations check-frontend add-journal-remaining-translations add-header-translations check-backend-types check-unused add-brand-translation branch proof-year-end check-docs-coverage call-graph svelte-call-trace source-reference manual-diagrams servers-status ensure-servers stop-servers check-schema-table-count screens-inventory role-routes-matrix check-no-python analyze-classification measure-comments show-comments find-symbols find-uses function-inventory check-function-inventory explain-function comment-out-functions rename-identifiers sim-golden check-sim-unchanged knip check-cycles analyze-vocabulary strip-comments check-test-docs check-manual test-steps test-steps-browser test-one release check-manual-pictures check-step-tests
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -1003,6 +1003,20 @@ docs/manual-images/%.png: | ensure-servers
 docs/manual-images-tutorial/%.png:
 	$(RUN_SCRIPT) scripts/manual-pictures.ts take $@
 
+# The terminal chapters' pictures, drawn from the terminal's own screens
+# by their chapter's capture target.
+docs/manual-images-tutorial-tui/%.png docs/manual-images-manufacturing-tutorial-tui/%.png docs/manual-images-project-builder-tutorial-tui/%.png:
+	$(RUN_SCRIPT) scripts/manual-pictures.ts take $@
+
+# Every terminal picture the chapters show: for each tutorial with one
+# missing, its capture target is run once, which draws all of its.
+terminal-pictures:
+	@for d in tutorial manufacturing-tutorial project-builder-tutorial; do \
+	  for p in $$(grep -oh "manual-images-$$d-tui/[A-Za-z0-9_.-]*\.png" docs/user-manual-ch*.md | sort -u); do \
+	    if [ ! -f docs/$$p ]; then $(MAKE) --no-print-directory docs/$$p || exit 1; break; fi; \
+	  done; \
+	done
+
 check-manual-pictures:
 	$(RUN_SCRIPT) scripts/manual-pictures.ts check
 
@@ -1011,7 +1025,7 @@ check-manual-pictures:
 check-step-tests: generate
 	$(RUN_SCRIPT) scripts/check-step-tests.ts
 
-manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_SCREENSHOTS)
+manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_SCREENSHOTS) terminal-pictures
 	$(RUN_SCRIPT) scripts/build-user-manual.ts
 	cd docs && pandoc user-manual.md -o ../sql-ledger-ts_User_Manual.pdf \
 	  --pdf-engine=xelatex -V documentclass=book -V geometry:margin=1in \
@@ -1019,9 +1033,10 @@ manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_SCREE
 	@echo "Built sql-ledger-ts_User_Manual.pdf"
 
 # The User Manual's part on the terminal UI on its own (Chapter 7 and
-# the three tutorials in the terminal, 3b, 4b and 5b), from the
-# transcripts the chapters already hold: no pictures to take.
-manual-terminal: docs/user-manual-ch7-terminal.md docs/user-manual-ch3b-tutorial-tui.md docs/user-manual-ch4b-manufacturing-tutorial-tui.md docs/user-manual-ch5b-project-builder-tutorial-tui.md
+# the three tutorials in the terminal, 3b, 4b and 5b), from the pictures
+# the tutorial-section-user-manual-*-tui targets draw (terminal-pictures).
+TERMINAL_CHAPTERS = docs/user-manual-ch7-terminal.md docs/user-manual-ch3b-tutorial-tui.md docs/user-manual-ch4b-manufacturing-tutorial-tui.md docs/user-manual-ch5b-project-builder-tutorial-tui.md
+manual-terminal: $(TERMINAL_CHAPTERS) terminal-pictures
 	cd docs && pandoc user-manual-ch7-terminal.md user-manual-ch3b-tutorial-tui.md \
 	  user-manual-ch4b-manufacturing-tutorial-tui.md user-manual-ch5b-project-builder-tutorial-tui.md \
 	  -o ../sql-ledger-ts_The_Terminal.pdf \
@@ -1260,8 +1275,9 @@ tutorial-section-user-manual: test-e2e-tutorial-browser
 
 # The TUI edition of the same tutorial chapter
 # (docs/user-manual-ch3b-tutorial-tui.md) - this one's own, real
-# "screenshots" are terminal-text transcripts (docs/manual-images-
-# tutorial-tui/*.txt), captured fresh on every real run by
+# "screenshots" are the terminal's own screens, their text
+# (docs/manual-images-tutorial-tui/*.txt) and that text drawn as the
+# terminal shows it (*.png), captured fresh on every real run by
 # backend/scripts/capture-tui-transcripts.ts, the exact, real,
 # terminal-emulator equivalent of the web chapter's own Playwright
 # screenshot capture above. Builds the real "Tutorial Wine Retail
