@@ -270,13 +270,14 @@ test-steps: generate
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))
 
-# All three tutorial fixtures, one after another, via the API path.
+# All four tutorial fixtures, one after another, via the API path.
 test-e2e-tutorials:
 	$(MAKE) test-e2e-tutorial
 	$(MAKE) test-e2e-manufacturing-tutorial
 	$(MAKE) test-e2e-project-builder-tutorial
+	$(MAKE) test-e2e-border-tutorial
 
-# The same three fixtures through the core middleware's frontend API over
+# The same four fixtures through the core middleware's frontend API over
 # real HTTP: starts a backend of its own on CORE_HTTP_PORT with a fresh
 # database, sends every step as a POST to /api/core/call, and stops the
 # backend again whatever the outcome. The targets above send the same
@@ -288,7 +289,7 @@ test-e2e-tutorials-http: reset-db
 	@echo "starting a backend for the core frontend API on port $(CORE_HTTP_PORT)..."
 	@( cd backend && PORT=$(CORE_HTTP_PORT) MIDDLEWARE=core setsid nohup $(RUN_SCRIPT) src/server.ts > /tmp/sql-ledger-ts-core-http.log 2>&1 < /dev/null & echo $$! > $(CORE_HTTP_PID) )
 	@for i in $$(seq 1 40); do curl -sf http://localhost:$(CORE_HTTP_PORT)/api/health > /dev/null 2>&1 && break; sleep 1; done
-	@status=0; for f in tutorial manufacturing-tutorial project-builder-tutorial; do \
+	@status=0; for f in tutorial manufacturing-tutorial project-builder-tutorial border-tutorial; do \
 	  ( cd backend && STEP_RUNNER_API_URL=http://localhost:$(CORE_HTTP_PORT) MIDDLEWARE=core $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/$$f-steps.csv --path api --non-interactive ) || status=1; \
 	done; \
 	kill -- -$$(cat $(CORE_HTTP_PID)) 2>/dev/null || true; rm -f $(CORE_HTTP_PID); exit $$status

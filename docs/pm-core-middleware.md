@@ -247,10 +247,11 @@ values; every verify (`CORE_API_VERIFY`) is answered by API reads. By
 default the calls go to `callCore` in-process; with `STEP_RUNNER_API_URL`
 set they go over HTTP to a running server.
 
-- `make test-e2e-tutorials` runs the Retail, Manufacturing and Project
-  Builder fixtures on the core through the in-process API. This is the
-  default for `test-e2e-tutorial`, `test-e2e-manufacturing-tutorial` and
-  `test-e2e-project-builder-tutorial`.
+- `make test-e2e-tutorials` runs the Retail, Manufacturing, Project
+  Builder and Border Trading fixtures on the core through the in-process
+  API. This is the default for `test-e2e-tutorial`,
+  `test-e2e-manufacturing-tutorial`, `test-e2e-project-builder-tutorial`
+  and `test-e2e-border-tutorial`.
 - `make test-e2e-tutorials-http` starts the backend with `MIDDLEWARE=core`
   on `CORE_HTTP_PORT` (default 3101), runs the same fixtures over HTTP, and
   stops the server.
