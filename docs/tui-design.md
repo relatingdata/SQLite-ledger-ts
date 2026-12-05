@@ -63,7 +63,12 @@ characters (rounded where the CSS has a `border-radius`), and a
 lay out what the web's pages use as a browser does: flex basis, grow
 and shrink (an item stretched across a row keeps the width it grew to
 when it is laid out again at its stretched height), definite and
-minimum sizes, auto margins, grids with
+minimum sizes, auto margins (told apart from a margin of -1 cell,
+which is an ordinary margin), negative margins (a flex item pulled up
+one row, as each page's titled box is so its title sits on the bar
+above, grows by that row, so it still ends where the menu beside it
+does: a flex item's box is its flexed size less its margins along the
+axis), grids with
 `repeat(auto-fit, minmax(…))`, tables sized to their content and to
 `width: 100%`, shrink-to-fit boxes, `text-align` (`start`, `end`),
 bold from `font-weight: 600`, inline elements, inputs 20 characters

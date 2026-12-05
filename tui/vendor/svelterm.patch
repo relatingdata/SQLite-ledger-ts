@@ -1,8 +1,8 @@
 diff --git a/src/css/compute.ts b/src/css/compute.ts
-index 6edeffa..a972e5c 100644
+index 6edeffa..f9c13e3 100644
 --- a/src/css/compute.ts
 +++ b/src/css/compute.ts
-@@ -7,7 +7,7 @@ export type StyleMap = NodeMap<ResolvedStyle>
+@@ -7,12 +7,16 @@ export type StyleMap = NodeMap<ResolvedStyle>
  import { CSSStyleSheet } from './parser.js'
  import { matchesSelector } from './selector.js'
  import { resolveColor, expandLightDark } from './color.js'
@@ -11,7 +11,16 @@ index 6edeffa..a972e5c 100644
  import { collectVariables, resolveVar } from './variables.js'
  import { computeSpecificity, compareSpecificity } from './specificity.js'
  import { evaluateMediaQuery, type MediaContext } from './media.js'
-@@ -40,6 +40,10 @@ export interface ResolvedStyle {
+ import { computeLayout, type LayoutBox } from '../layout/engine.js'
+ 
++/** A margin of `auto`, apart from any number of cells (a margin of -1 cell is a real margin). */
++export const AUTO_MARGIN = -99999
++
++
+ const DEFAULT_MEDIA: MediaContext = {
+     colorScheme: 'dark',
+     displayMode: 'terminal',
+@@ -40,6 +44,10 @@ export interface ResolvedStyle {
      alignItems: 'start' | 'end' | 'center' | 'stretch'
      alignSelf: 'auto' | 'start' | 'end' | 'center' | 'stretch'
      gap: number
@@ -22,7 +31,7 @@ index 6edeffa..a972e5c 100644
      paddingTop: number | string
      paddingRight: number | string
      paddingBottom: number | string
-@@ -118,7 +122,10 @@ export interface ResolvedStyle {
+@@ -118,7 +126,10 @@ export interface ResolvedStyle {
      emptyCells: 'show' | 'hide'
  }
  
@@ -34,7 +43,7 @@ index 6edeffa..a972e5c 100644
  const TABLE_ELEMENTS: Record<string, ResolvedStyle['display']> = {
      table: 'table',
      tr: 'table-row',
-@@ -134,6 +141,7 @@ const TABLE_ELEMENTS: Record<string, ResolvedStyle['display']> = {
+@@ -134,6 +145,7 @@ const TABLE_ELEMENTS: Record<string, ResolvedStyle['display']> = {
  function defaultDisplay(tag?: string): ResolvedStyle['display'] {
      if (!tag) return 'block'
      if (INLINE_ELEMENTS.has(tag)) return 'inline'
@@ -42,7 +51,7 @@ index 6edeffa..a972e5c 100644
      if (tag in TABLE_ELEMENTS) return TABLE_ELEMENTS[tag]!
      return 'block'
  }
-@@ -146,7 +154,7 @@ export function defaultStyle(tag?: string): ResolvedStyle {
+@@ -146,7 +158,7 @@ export function defaultStyle(tag?: string): ResolvedStyle {
          display: defaultDisplay(tag),
          flexDirection: 'row',
          justifyContent: 'start', alignItems: 'stretch', alignSelf: 'auto',
@@ -51,7 +60,7 @@ index 6edeffa..a972e5c 100644
          paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: defaultPaddingLeft,
          width: null, height: null,
          minWidth: null, minHeight: null, maxWidth: null, maxHeight: null,
-@@ -258,7 +266,7 @@ export function filterByMedia(stylesheet: CSSStyleSheet, context: MediaContext):
+@@ -258,7 +270,7 @@ export function filterByMedia(stylesheet: CSSStyleSheet, context: MediaContext):
  
  const SUPPORTED_PROPERTIES = new Set([
      'display', 'flex-direction', 'justify-content', 'align-items', 'align-self',
@@ -60,7 +69,7 @@ index 6edeffa..a972e5c 100644
      'grid-template-columns', 'grid-column',
      'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
      'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
-@@ -484,9 +492,11 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -484,9 +496,11 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
          case 'color': style.fg = resolveColor(v); break
          case 'background-color':
          case 'background': style.bg = resolveColor(v); break
@@ -73,7 +82,7 @@ index 6edeffa..a972e5c 100644
              if (value.includes('underline')) style.underline = true
              if (value.includes('line-through')) style.strikethrough = true
              break
-@@ -514,12 +524,20 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -514,12 +528,20 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
                  style.alignSelf = value === 'flex-start' ? 'start' : value === 'flex-end' ? 'end' : value as ResolvedStyle['alignSelf']
              }
              break
@@ -97,7 +106,7 @@ index 6edeffa..a972e5c 100644
              } else if (parsed.length === 2) {
                  style.paddingTop = style.paddingBottom = parsed[0]
                  style.paddingRight = style.paddingLeft = parsed[1]
-@@ -533,21 +551,22 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -533,21 +555,22 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
              }
              break
          }
@@ -121,24 +130,26 @@ index 6edeffa..a972e5c 100644
          case 'margin': {
              const parts = value.split(/\s+/)
 -            const parsed = parts.map(p => p === 'auto' ? -1 as number | string : parseSizeOrCell(p))
-+            const parsed = parts.map((p, i) => p === 'auto' ? -1 as number | string : parseSizeOrCell(p, shorthandAxis(parts.length, i)))
++            const parsed = parts.map((p, i) => p === 'auto' ? AUTO_MARGIN as number | string : parseSizeOrCell(p, shorthandAxis(parts.length, i)))
              if (parsed.length === 1) {
 -                style.marginTop = style.marginRight = style.marginBottom = style.marginLeft = parsed[0]
 +                style.marginTop = style.marginBottom = parsed[0]
-+                style.marginRight = style.marginLeft = parts[0] === 'auto' ? -1 : parseSizeOrCell(parts[0], 'x')
++                style.marginRight = style.marginLeft = parts[0] === 'auto' ? AUTO_MARGIN : parseSizeOrCell(parts[0], 'x')
              } else if (parsed.length === 2) {
                  style.marginTop = style.marginBottom = parsed[0]
                  style.marginRight = style.marginLeft = parsed[1]
-@@ -564,23 +583,28 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -564,23 +587,28 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
          case 'box-sizing':
              if (value === 'border-box' || value === 'content-box') style.boxSizing = value
              break
 -        case 'margin-top': style.marginTop = value === 'auto' ? -1 : parseSizeOrCell(value); break
-+        case 'margin-top': style.marginTop = value === 'auto' ? -1 : parseSizeOrCell(value, 'y'); break
-         case 'margin-right': style.marginRight = value === 'auto' ? -1 : parseSizeOrCell(value); break
+-        case 'margin-right': style.marginRight = value === 'auto' ? -1 : parseSizeOrCell(value); break
 -        case 'margin-bottom': style.marginBottom = value === 'auto' ? -1 : parseSizeOrCell(value); break
-+        case 'margin-bottom': style.marginBottom = value === 'auto' ? -1 : parseSizeOrCell(value, 'y'); break
-         case 'margin-left': style.marginLeft = value === 'auto' ? -1 : parseSizeOrCell(value); break
+-        case 'margin-left': style.marginLeft = value === 'auto' ? -1 : parseSizeOrCell(value); break
++        case 'margin-top': style.marginTop = value === 'auto' ? AUTO_MARGIN : parseSizeOrCell(value, 'y'); break
++        case 'margin-right': style.marginRight = value === 'auto' ? AUTO_MARGIN : parseSizeOrCell(value); break
++        case 'margin-bottom': style.marginBottom = value === 'auto' ? AUTO_MARGIN : parseSizeOrCell(value, 'y'); break
++        case 'margin-left': style.marginLeft = value === 'auto' ? AUTO_MARGIN : parseSizeOrCell(value); break
          case 'flex': {
              // flex shorthand: flex: <grow> [<shrink> [<basis>]]
 +            // (as in CSS: a lone number is <grow> 1 0; none is 0 0 auto; auto is 1 1 auto)
@@ -164,7 +175,7 @@ index 6edeffa..a972e5c 100644
          case 'flex-wrap': style.flexWrap = value === 'wrap' ? 'wrap' : 'nowrap'; break
          case 'order': style.order = parseInt(value) || 0; break
          case 'grid-template-columns': style.gridTemplateColumns = value; break
-@@ -633,9 +657,24 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -633,9 +661,24 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
              break
          case 'border':
              if (BORDER_STYLES.has(value)) style.borderStyle = value as ResolvedStyle['borderStyle']
@@ -189,7 +200,7 @@ index 6edeffa..a972e5c 100644
              break
          case 'border-color':
              style.borderColor = value === 'currentColor' ? style.fg : resolveColor(v)
-@@ -643,10 +682,10 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -643,10 +686,10 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
          case 'border-corner':
              if (value === 'h' || value === 'v' || value === 'none') style.borderCorner = value
              break
@@ -204,7 +215,7 @@ index 6edeffa..a972e5c 100644
          case 'overflow':
              if (value === 'hidden' || value === 'scroll' || value === 'auto') style.overflow = value
              else style.overflow = 'visible'
-@@ -663,7 +702,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -663,7 +706,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
              style.wordBreak = value === 'break-all' ? 'break-all' : 'normal'
              break
          case 'text-align':
@@ -214,7 +225,7 @@ index 6edeffa..a972e5c 100644
              else style.textAlign = 'left'
              break
          case 'text-transform':
-@@ -674,9 +715,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -674,9 +719,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
              if (value === 'relative' || value === 'absolute' || value === 'fixed' || value === 'sticky') style.position = value
              else style.position = 'static'
              break
@@ -226,7 +237,7 @@ index 6edeffa..a972e5c 100644
          case 'left': style.left = parseCellValue(value); break
          case 'z-index': style.zIndex = parseInt(value) || 0; break
          case 'visibility': style.visibility = value === 'hidden' ? 'hidden' : 'visible'; break
-@@ -686,9 +727,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
+@@ -686,9 +731,9 @@ export function applyDeclaration(style: ResolvedStyle, property: string, value:
          case 'empty-cells': style.emptyCells = value === 'hide' ? 'hide' : 'show'; break
          case 'border-spacing': {
              // One value applies to both axes; two values are horizontal then vertical.
@@ -239,7 +250,7 @@ index 6edeffa..a972e5c 100644
              break
          }
          case 'vertical-align':
-@@ -713,6 +754,59 @@ const BORDER_STYLES = new Set([
+@@ -713,6 +758,59 @@ const BORDER_STYLES = new Set([
      'full-cell',
  ])
  
@@ -299,7 +310,7 @@ index 6edeffa..a972e5c 100644
  function setIndividualBorderSide(style: ResolvedStyle, side: 'borderTop' | 'borderRight' | 'borderBottom' | 'borderLeft', value: string): void {
      const enabled = value === 'true' || value === '1'
      // When setting individual sides, disable all others first (if this is the first individual side set)
-@@ -731,10 +825,17 @@ function parseFlexBasis(value: string): number | 'auto' {
+@@ -731,10 +829,17 @@ function parseFlexBasis(value: string): number | 'auto' {
      return num
  }
  
@@ -1788,9 +1799,16 @@ index 2e43dfb..7f118ca 100644
 +    dispatchEvent(select, 'input', { value })
 +}
 diff --git a/src/layout/engine.ts b/src/layout/engine.ts
-index 8489ba4..81a5c4c 100644
+index 8489ba4..92d5ca0 100644
 --- a/src/layout/engine.ts
 +++ b/src/layout/engine.ts
+@@ -1,5 +1,5 @@
+ import { TermNode, SvtRegionNode, childrenWithPseudos } from '../renderer/node.js'
+-import { ResolvedStyle, type StyleMap } from '../css/compute.js'
++import { ResolvedStyle, type StyleMap, AUTO_MARGIN } from '../css/compute.js'
+ import { NodeMap } from '../utils/node-map.js'
+ 
+ export type LayoutMap = NodeMap<LayoutBox>
 @@ -130,7 +130,9 @@ export function computeLayout(
      availHeight: number,
  ): Map<number, LayoutBox> {
@@ -1840,7 +1858,26 @@ index 8489ba4..81a5c4c 100644
  }
  
  function layoutText(
-@@ -274,14 +306,19 @@ function layoutElement(
+@@ -256,12 +288,15 @@ function layoutElement(
+ 
+     // Resolve auto margins for centering
+     const nodeWidthForAutoMargin = resolveSize(style?.width, availWidth)
+-    if (margin.left === -1 && margin.right === -1 && nodeWidthForAutoMargin !== null) {
++    // a block's auto margin above or below is nothing
++    if (margin.top === AUTO_MARGIN) margin = { ...margin, top: 0 }
++    if (margin.bottom === AUTO_MARGIN) margin = { ...margin, bottom: 0 }
++    if (margin.left === AUTO_MARGIN && margin.right === AUTO_MARGIN && nodeWidthForAutoMargin !== null) {
+         const remaining = availWidth - nodeWidthForAutoMargin
+         margin = { ...margin, left: Math.floor(remaining / 2), right: Math.ceil(remaining / 2) }
+     } else {
+-        if (margin.left === -1) margin = { ...margin, left: 0 }
+-        if (margin.right === -1) margin = { ...margin, right: 0 }
++        if (margin.left === AUTO_MARGIN) margin = { ...margin, left: 0 }
++        if (margin.right === AUTO_MARGIN) margin = { ...margin, right: 0 }
+     }
+ 
+     const boxX = x + margin.left
+@@ -274,14 +309,19 @@ function layoutElement(
      const parentDisplay = layoutParent ? styles.get(layoutParent.id)?.display : undefined
      const isFlexOrGridChild = parentDisplay === 'flex' || parentDisplay === 'grid'
      const isContentBox = style?.boxSizing === 'content-box'
@@ -1864,7 +1901,7 @@ index 8489ba4..81a5c4c 100644
  
      // Apply max-width/max-height to available space so children (e.g. flex-wrap) respect constraints
      let effectiveW = nodeWidth ?? (availWidth - margin.left - margin.right)
-@@ -294,27 +331,45 @@ function layoutElement(
+@@ -294,27 +334,45 @@ function layoutElement(
      const display = style?.display ?? 'block'
      let content: { width: number; height: number }
  
@@ -1893,7 +1930,7 @@ index 8489ba4..81a5c4c 100644
 +        legendWidth = legendSize.width + legendX - boxX
 +        // A legend of several lines straddles the border on its first: the content starts below its last
 +        if (legendSize.height > 1) inset.top += legendSize.height - 1
-     }
++    }
 +    const flowChildren = legend ? childrenWithPseudos(node).filter(c => c !== legend) : null
 +
 +    const layContent = (w: number): { width: number; height: number } => {
@@ -1915,7 +1952,7 @@ index 8489ba4..81a5c4c 100644
 +            return layoutBlockFlow(flowChildren ?? childrenWithPseudos(node), styles, boxes, boxX + inset.left, boxY + inset.top, w, innerH)
 +        }
 +        return { width: 0, height: 0 }
-+    }
+     }
 +    content = layContent(innerW)
  
      // Block elements fill parent width; inline/inline-block shrink-wrap to content.
@@ -1926,7 +1963,7 @@ index 8489ba4..81a5c4c 100644
      // Paint primitives (svt-region) have no meaningful content size — they
      // exist to fill an allocated cell area. Default to the parent's available
      // box on both axes when no explicit dimension was given, like an
-@@ -330,6 +385,16 @@ function layoutElement(
+@@ -330,6 +388,16 @@ function layoutElement(
          autoWidth = Math.min(intrinsicImage.width + inset.left + inset.right,
              availWidth - margin.left - margin.right)
      }
@@ -1943,7 +1980,7 @@ index 8489ba4..81a5c4c 100644
      // A select shrink-wraps to its longest option label plus the " ▾" indicator
      if (node.tag === 'select') {
          autoWidth = Math.max(autoWidth, longestOptionLength(node) + 2 + inset.left + inset.right)
-@@ -344,13 +409,62 @@ function layoutElement(
+@@ -344,13 +412,62 @@ function layoutElement(
              ? intrinsicImage.height + inset.top + inset.bottom
              : intrinsicHeight + inset.top + inset.bottom
      const finalWidth = constrain(nodeWidth ?? autoWidth, style?.minWidth, style?.maxWidth)
@@ -2007,7 +2044,7 @@ index 8489ba4..81a5c4c 100644
  function longestOptionLength(select: TermNode): number {
      let longest = 0
      const walk = (node: TermNode) => {
-@@ -385,8 +499,9 @@ function layoutAbsolute(
+@@ -385,8 +502,9 @@ function layoutAbsolute(
      const content = positionChildren(
          childrenWithPseudos(node), styles, boxes,
          x + inset.left, y + inset.top, innerW, innerH,
@@ -2018,7 +2055,37 @@ index 8489ba4..81a5c4c 100644
      )
  
      const finalWidth = constrain(nodeWidth ?? (content.width + inset.left + inset.right), style.minWidth, style.maxWidth)
-@@ -795,7 +910,16 @@ function measureColumnWidths(
+@@ -398,6 +516,11 @@ function layoutAbsolute(
+ }
+ 
+ /** Resolve a padding/margin value that may be a number or a % string */
++/** A margin in cells, an `auto` one being none. */
++function marginCells(value: number | string | undefined, availWidth: number): number {
++    return value === AUTO_MARGIN ? 0 : resolvePadding(value, availWidth)
++}
++
+ function resolvePadding(value: number | string | undefined, availWidth: number): number {
+     if (value === undefined) return 0
+     if (typeof value === 'number') return value
+@@ -515,7 +638,7 @@ function layoutBlockFlow(
+         // Block-level child (includes text excluded from inline flow,
+         // e.g. white-space: pre)
+         // Margin collapsing: adjacent vertical margins collapse to the larger
+-        const childMarginTop = resolvePadding(s?.marginTop, availW)
++        const childMarginTop = s?.marginTop === AUTO_MARGIN ? 0 : resolvePadding(s?.marginTop, availW)
+         if (prevBlockMarginBottom > 0 && childMarginTop > 0) {
+             const collapsed = Math.max(prevBlockMarginBottom, childMarginTop)
+             const overlap = prevBlockMarginBottom + childMarginTop - collapsed
+@@ -530,7 +653,7 @@ function layoutBlockFlow(
+         const size = layoutNode(child, styles, boxes, x, cursorY, availW, availH - (cursorY - y))
+         cursorY += size.height
+         maxWidth = Math.max(maxWidth, size.width)
+-        prevBlockMarginBottom = resolvePadding(s?.marginBottom, availW)
++        prevBlockMarginBottom = s?.marginBottom === AUTO_MARGIN ? 0 : resolvePadding(s?.marginBottom, availW)
+         prevBlockStyle = s
+     }
+ 
+@@ -795,7 +918,16 @@ function measureColumnWidths(
              while (grid.occupied[r][col]) col++
              const span = cellColspan(grid, cell)
              if (span === 1) {
@@ -2036,7 +2103,7 @@ index 8489ba4..81a5c4c 100644
                  colWidths[col] = Math.max(colWidths[col], size.width)
              }
              col += span
-@@ -929,8 +1053,22 @@ function layoutTableChildren(
+@@ -929,8 +1061,22 @@ function layoutTableChildren(
      for (let i = 0; i < colWidths.length; i++) {
          if (colHints[i] !== undefined) colWidths[i] = Math.max(colWidths[i], colHints[i])
      }
@@ -2060,7 +2127,7 @@ index 8489ba4..81a5c4c 100644
  
      // Measure caption against availW so the table can grow to fit it.
      let captionWidth = 0
-@@ -962,22 +1100,23 @@ function layoutGrid(
+@@ -962,22 +1108,23 @@ function layoutGrid(
      if (children.length === 0) return { width: 0, height: 0 }
  
      const areas = style.gridTemplateAreas ? parseTemplateAreas(style.gridTemplateAreas) : null
@@ -2087,7 +2154,7 @@ index 8489ba4..81a5c4c 100644
      if (children.length >= 2) {
          // Check first two adjacent children for horizontal collapse
          if (numCols >= 2 && shouldAdjustBorderGap(styles.get(children[0].id), styles.get(children[1].id), 'horizontal')) {
-@@ -985,7 +1124,7 @@ function layoutGrid(
+@@ -985,7 +1132,7 @@ function layoutGrid(
          }
          // Check first child and first child of second row for vertical collapse
          if (children.length > numCols && shouldAdjustBorderGap(styles.get(children[0].id), styles.get(children[numCols].id), 'vertical')) {
@@ -2096,7 +2163,7 @@ index 8489ba4..81a5c4c 100644
          }
      }
  
-@@ -1030,12 +1169,32 @@ function layoutGrid(
+@@ -1030,12 +1177,32 @@ function layoutGrid(
          const rowY = y + trackOffset(trackHeights, row, vGap)
          const rh = trackSpanSize(trackHeights, row, rowSpan, vGap)
  
@@ -2135,7 +2202,7 @@ index 8489ba4..81a5c4c 100644
          }
  
          maxWidth = Math.max(maxWidth, colX - x + colW)
-@@ -1169,12 +1328,30 @@ function trackSpanSize(trackSizes: number[], startTrack: number, span: number, g
+@@ -1169,12 +1336,30 @@ function trackSpanSize(trackSizes: number[], startTrack: number, span: number, g
      return size
  }
  
@@ -2169,7 +2236,7 @@ index 8489ba4..81a5c4c 100644
  }
  
  /** Split a track list on whitespace, keeping function arguments (minmax(a, b)) together */
-@@ -1288,6 +1465,9 @@ function positionChildren(
+@@ -1288,6 +1473,9 @@ function positionChildren(
      dir: ResolvedStyle['flexDirection'], gap: number,
      justify: ResolvedStyle['justifyContent'], align: ResolvedStyle['alignItems'],
      wrap: 'nowrap' | 'wrap' = 'nowrap',
@@ -2179,7 +2246,7 @@ index 8489ba4..81a5c4c 100644
  ): { width: number; height: number } {
      // Layout absolute children first (they don't affect flow)
      for (const child of children) {
-@@ -1313,10 +1493,16 @@ function positionChildren(
+@@ -1313,10 +1501,16 @@ function positionChildren(
      const baseDir = (dir === 'row' || dir === 'row-reverse') ? 'row' : 'column'
  
      // Pre-measure to filter out zero-size items (e.g. whitespace text nodes)
@@ -2200,7 +2267,28 @@ index 8489ba4..81a5c4c 100644
      const nonEmpty = measured.filter(({ size }) => size.width > 0 || size.height > 0)
      if (nonEmpty.length === 0) return { width: 0, height: 0 }
  
-@@ -1341,6 +1527,17 @@ function positionChildren(
+@@ -1330,17 +1524,37 @@ function positionChildren(
+     const ordered = orderedItems.map(item => item.child)
+ 
+     // Use pre-measured sizes, overridden by flex-basis when set
++    // Each item's margins along the main axis (an auto one counts as none here)
++    const mainMargins = orderedItems.map(item => {
++        const s = styles.get(item.child.id)
++        return baseDir === 'row'
++            ? marginCells(s?.marginLeft, innerW) + marginCells(s?.marginRight, innerW)
++            : marginCells(s?.marginTop, innerW) + marginCells(s?.marginBottom, innerW)
++    })
+     const sizes = orderedItems.map(item => {
+         const s = styles.get(item.child.id)
+         const basis = s?.flexBasis
+         if (basis !== undefined && basis !== 'auto') {
+-            const basisValue = typeof basis === 'number' ? basis : 0
++            // the basis sizes the box; the item's margins along the axis stay
++            // outside it (a negative one makes the item that much smaller)
++            const basisValue = (typeof basis === 'number' ? basis : 0) + mainMargins[orderedItems.indexOf(item)]
+             return baseDir === 'row'
+                 ? { width: basisValue, height: item.size.height }
+                 : { width: item.size.width, height: basisValue }
          }
          return item.size
      })
@@ -2218,7 +2306,7 @@ index 8489ba4..81a5c4c 100644
      const growValues = ordered.map(child => styles.get(child.id)?.flexGrow ?? 0)
      const shrinkValues = ordered.map(child => styles.get(child.id)?.flexShrink ?? 1)
      const totalGrow = growValues.reduce((a, b) => a + b, 0)
-@@ -1359,7 +1556,9 @@ function positionChildren(
+@@ -1359,7 +1573,9 @@ function positionChildren(
          return sum + (baseDir === 'row' ? s.width : s.height) + pairGaps[i]
      }, 0)
  
@@ -2229,7 +2317,43 @@ index 8489ba4..81a5c4c 100644
      const rawFreeSpace = availMain - totalMain
      const freeSpace = Math.max(0, rawFreeSpace)
      // With wrapping enabled, items wrap instead of shrinking
-@@ -1519,6 +1718,7 @@ function positionChildren(
+@@ -1485,19 +1701,19 @@ function positionChildren(
+         let autoCount = 0
+         for (let i = 0; i < ordered.length; i++) {
+             const s = styles.get(ordered[i].id)
+-            if (s && s[marginProp.before] === -1) autoCount++
+-            if (s && s[marginProp.after] === -1) autoCount++
++            if (s && s[marginProp.before] === AUTO_MARGIN) autoCount++
++            if (s && s[marginProp.after] === AUTO_MARGIN) autoCount++
+         }
+         if (autoCount > 0) {
+             const perAuto = Math.floor(freeSpace / autoCount)
+             let distributed = 0
+             for (let i = 0; i < ordered.length; i++) {
+                 const s = styles.get(ordered[i].id)
+-                if (s && s[marginProp.before] === -1) {
++                if (s && s[marginProp.before] === AUTO_MARGIN) {
+                     autoMargins[i].before = perAuto
+                     distributed += perAuto
+                 }
+-                if (s && s[marginProp.after] === -1) {
++                if (s && s[marginProp.after] === AUTO_MARGIN) {
+                     autoMargins[i].after = perAuto
+                     distributed += perAuto
+                 }
+@@ -1506,9 +1722,9 @@ function positionChildren(
+             let remainder = freeSpace - distributed
+             for (let i = ordered.length - 1; i >= 0 && remainder > 0; i--) {
+                 const s = styles.get(ordered[i].id)
+-                if (s && s[marginProp.after] === -1) {
++                if (s && s[marginProp.after] === AUTO_MARGIN) {
+                     autoMargins[i].after += remainder; remainder = 0
+-                } else if (s && s[marginProp.before] === -1) {
++                } else if (s && s[marginProp.before] === AUTO_MARGIN) {
+                     autoMargins[i].before += remainder; remainder = 0
+                 }
+             }
+@@ -1519,6 +1735,7 @@ function positionChildren(
      // For wrapping, first determine line breaks and per-line cross sizes
      const itemLine: number[] = []  // which line each item is on
      const lineHeights: number[] = []  // cross size per line
@@ -2237,7 +2361,7 @@ index 8489ba4..81a5c4c 100644
      if (wrap === 'wrap') {
          let lineMainPos = 0
          let currentLine = 0
-@@ -1527,6 +1727,7 @@ function positionChildren(
+@@ -1527,6 +1744,7 @@ function positionChildren(
              const contentMainSize = baseDir === 'row' ? sizes[i].width : sizes[i].height
              if (lineMainPos + contentMainSize > availMain && i > 0) {
                  lineHeights.push(currentLineHeight)
@@ -2245,7 +2369,7 @@ index 8489ba4..81a5c4c 100644
                  currentLine++
                  lineMainPos = 0
                  currentLineHeight = 0
-@@ -1537,10 +1738,23 @@ function positionChildren(
+@@ -1537,10 +1755,23 @@ function positionChildren(
              lineMainPos += contentMainSize + (i < ordered.length - 1 ? pairGaps[i + 1] : 0)
          }
          lineHeights.push(currentLineHeight)
@@ -2270,12 +2394,14 @@ index 8489ba4..81a5c4c 100644
      const baseItemGap = hasAutoMargins ? gap : computeItemGap(justify, gap, freeSpace, ordered.length, hasGrow)
  
      let contentWidth = 0
-@@ -1554,11 +1768,11 @@ function positionChildren(
+@@ -1554,11 +1785,13 @@ function positionChildren(
          mainPos += autoMargins[i].before
  
          let mainSize = (baseDir === 'row' ? sizes[i].width : sizes[i].height) + mainAdjust[i]
 -        mainSize = Math.max(0, mainSize)
 +        mainSize = Math.max(0, mainSize, basisMinimum[i])
++        // mainSize is the item's outer size; its box is that less its margins along the axis
++        const boxMain = mainSize - mainMargins[i]
  
          // Wrap check
          const contentMainSize = baseDir === 'row' ? sizes[i].width : sizes[i].height
@@ -2284,7 +2410,7 @@ index 8489ba4..81a5c4c 100644
              // Border collapse between wrap lines: reduce gap when adjacent
              // items have borders on the shared edge
              const crossDir = baseDir === 'row' ? 'vertical' as const : 'horizontal' as const
-@@ -1566,8 +1780,8 @@ function positionChildren(
+@@ -1566,8 +1799,8 @@ function positionChildren(
              const prevStyle = styles.get(prevLineItem.id)
              const curStyle = styles.get(ordered[i].id)
              const collapseGap = shouldAdjustBorderGap(prevStyle, curStyle, crossDir) ? 1 : 0
@@ -2295,7 +2421,7 @@ index 8489ba4..81a5c4c 100644
              lineHeight = 0
              currentLine++
          }
-@@ -1575,7 +1789,10 @@ function positionChildren(
+@@ -1575,7 +1808,10 @@ function positionChildren(
          const crossSize = baseDir === 'row' ? sizes[i].height : sizes[i].width
          // In wrap mode, cross available is the line height; otherwise full container
          const lineCrossSize = wrap === 'wrap' ? lineHeights[currentLine] : 0
@@ -2307,7 +2433,7 @@ index 8489ba4..81a5c4c 100644
  
          const childStyle = styles.get(ordered[i].id)
          const selfAlign: ResolvedStyle['alignItems'] = childStyle?.alignSelf !== 'auto'
-@@ -1586,15 +1803,32 @@ function positionChildren(
+@@ -1586,34 +1822,66 @@ function positionChildren(
          const crossSizeIsAuto = baseDir === 'row'
              ? childStyle?.height == null
              : childStyle?.width == null
@@ -2317,7 +2443,7 @@ index 8489ba4..81a5c4c 100644
 +        // Flexbox §8.1): both centre the item, one pushes it to the far side.
 +        const crossMarginBefore = baseDir === 'column' ? childStyle?.marginLeft : childStyle?.marginTop
 +        const crossMarginAfter = baseDir === 'column' ? childStyle?.marginRight : childStyle?.marginBottom
-+        const autoBefore = crossMarginBefore === -1, autoAfter = crossMarginAfter === -1
++        const autoBefore = crossMarginBefore === AUTO_MARGIN, autoAfter = crossMarginAfter === AUTO_MARGIN
 +        const isStretch = selfAlign === 'stretch' && crossSizeIsAuto && !autoBefore && !autoAfter
 +        const crossOffset = autoBefore || autoAfter
 +            ? (autoBefore && autoAfter ? Math.floor(Math.max(0, crossAvail - crossSize) / 2) : autoBefore ? Math.max(0, crossAvail - crossSize) : 0)
@@ -2332,8 +2458,8 @@ index 8489ba4..81a5c4c 100644
 +        // The item's main size is definite for its own layout, as Flexbox
 +        // §9.8 makes it, even when it came out at the size it measured
 +        // (else it shrink-wraps again and its content is laid out narrower)
-+        if (baseDir === 'column' && mainSize !== sizes[i].height) forcedHeights.set(ordered[i].id, mainSize)
-+        if (baseDir === 'row') forcedWidths.set(ordered[i].id, mainSize)
++        if (baseDir === 'column' && boxMain !== sizes[i].height - mainMargins[i]) forcedHeights.set(ordered[i].id, boxMain)
++        if (baseDir === 'row') forcedWidths.set(ordered[i].id, boxMain)
 +        try {
 +            layoutNode(ordered[i], styles, boxes, finalCx, finalCy, childAvailW, childAvailH)
 +        } finally {
@@ -2343,14 +2469,18 @@ index 8489ba4..81a5c4c 100644
  
          const box = boxes.get(ordered[i].id)
          if (box) {
-@@ -1604,14 +1838,29 @@ function positionChildren(
+-            if (baseDir === 'row' && box.width !== mainSize) box.width = mainSize
+-            if (baseDir === 'column' && box.height !== mainSize) box.height = mainSize
++            if (baseDir === 'row' && box.width !== boxMain) box.width = boxMain
++            if (baseDir === 'column' && box.height !== boxMain) box.height = boxMain
+             if (isStretch) {
                  if (baseDir === 'row' && box.height < crossAvail) {
                      const stretchH = constrain(crossAvail, childStyle?.minHeight, childStyle?.maxHeight)
                      box.height = stretchH
 -                    layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
 +                    // laid out again at its stretched height and its flexed width
 +                    forcedHeights.set(ordered[i].id, stretchH)
-+                    forcedWidths.set(ordered[i].id, mainSize)
++                    forcedWidths.set(ordered[i].id, boxMain)
 +                    try {
 +                        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
 +                    } finally {
@@ -2358,14 +2488,15 @@ index 8489ba4..81a5c4c 100644
 +                        forcedWidths.delete(ordered[i].id)
 +                    }
                      const rebox = boxes.get(ordered[i].id)
-                     if (rebox) { rebox.width = mainSize; rebox.height = stretchH }
+-                    if (rebox) { rebox.width = mainSize; rebox.height = stretchH }
++                    if (rebox) { rebox.width = boxMain; rebox.height = stretchH }
                  }
                  if (baseDir === 'column' && box.width < crossAvail) {
                      const stretchW = constrain(crossAvail, childStyle?.minWidth, childStyle?.maxWidth)
                      box.width = stretchW
 -                    layoutNode(ordered[i], styles, boxes, finalCx, finalCy, stretchW, mainSize)
 +                    forcedWidths.set(ordered[i].id, stretchW)
-+                    forcedHeights.set(ordered[i].id, mainSize)
++                    forcedHeights.set(ordered[i].id, boxMain)
 +                    try {
 +                        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, stretchW, mainSize)
 +                    } finally {
@@ -2373,8 +2504,11 @@ index 8489ba4..81a5c4c 100644
 +                        forcedHeights.delete(ordered[i].id)
 +                    }
                      const rebox = boxes.get(ordered[i].id)
-                     if (rebox) { rebox.width = stretchW; rebox.height = mainSize }
+-                    if (rebox) { rebox.width = stretchW; rebox.height = mainSize }
++                    if (rebox) { rebox.width = stretchW; rebox.height = boxMain }
                  }
+             }
+         }
 diff --git a/src/layout/text.ts b/src/layout/text.ts
 index 4ad6ad0..6d14392 100644
 --- a/src/layout/text.ts
