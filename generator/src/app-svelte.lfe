@@ -1760,7 +1760,7 @@
       #"  const message = (e: unknown) => (e instanceof Error ? e.message : t('Could not complete.'));\n\n"
       #"  // The choices, again after anything is posted; a select with no empty\n"
       #"  // choice always holds one of its choices.\n"
-      #"  const optional = new Set([" (lists:join #", " (lists:map (lambda (f) (js (val s f #"Name"))) (lists:filter (lambda (f) (=/= (val s f #"Empty") 'undefined)) chosen))) #"]);\n"
+      #"  const optional = new Set<string>([" (lists:join #", " (lists:map (lambda (f) (js (val s f #"Name"))) (lists:filter (lambda (f) (=/= (val s f #"Empty") 'undefined)) chosen))) #"]);\n"
       #"  async function load() {\n"
       #"    const { business, ledger } = context();\n"
       #"    const named: [string, (b: string, l: string) => Promise<Choice[]>][] = ["

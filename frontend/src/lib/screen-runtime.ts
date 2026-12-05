@@ -2280,13 +2280,13 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   buyCurrency: async (c, v) => {
     const currency = (v.buyCurrency ?? '').trim().toUpperCase();
     if (!currency) throw new Error(t('Name the currency.'));
-    await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? ''), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
+    await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? '', currency), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
   },
   /** A currency sold like any item, from what was bought first. */
   sellCurrency: async (c, v) => {
     const currency = (v.sellCurrency ?? '').trim().toUpperCase();
     if (!currency) throw new Error(t('Name the currency.'));
-    await sellCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.sellQuantity ?? ''), parseMinorUnits(v.sellTotal ?? ''), v.sellDate);
+    await sellCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.sellQuantity ?? '', currency), parseMinorUnits(v.sellTotal ?? ''), v.sellDate);
   },
   /** Approves a staged entry (key: its reference): posts it. */
   postStagedEntry: async (c, v) => {

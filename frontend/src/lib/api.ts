@@ -2691,11 +2691,23 @@ export interface ReconciliationPreview {
   difference_minor: number;
 }
 const reconciliationLines = (text: string): ReconciliationLine[] =>
-  decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'age_days'], text).map((l) => ({ ...l, amount_minor: Number(l.amount_minor), age_days: Number(l.age_days) }));
+  decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'age_days'], text).map((l) => ({
+    date: l.date,
+    reference: l.reference,
+    description: l.description,
+    amount_minor: Number(l.amount_minor),
+    age_days: Number(l.age_days),
+  }));
 /** Matches the statement to the ledger and works out what is left. */
 export const previewReconciliation = (business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number) =>
   callRow('previewReconciliation', [business, ledger, account, statementDate, String(statementBalanceMinor)], (f): ReconciliationPreview => ({
-    bankItems: decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'account'], f[0]).map((b) => ({ ...b, amount_minor: Number(b.amount_minor) })),
+    bankItems: decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'account'], f[0]).map((b) => ({
+      date: b.date,
+      reference: b.reference,
+      description: b.description,
+      amount_minor: Number(b.amount_minor),
+      account: b.account,
+    })),
     postings: decodeRecordList(['account', 'amount_minor'], f[1]).map((p) => ({ account: p.account as AccountName, amount_minor: Number(p.amount_minor) })),
     unpresented: reconciliationLines(f[2]),
     uncredited: reconciliationLines(f[3]),

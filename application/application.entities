@@ -1585,13 +1585,13 @@ Root
      a3 :Field Label="Sell rate" Name=sellRate Placeholder="Sell rate, e.g. 1.3600"
     - :Section Action=buyCurrency Card=form-card Name=buy "Submit Label"="Buy currency" Title="Buy a currency"
      a0 :Field Label=Currency Name=buyCurrency Placeholder="Currency bought, e.g. USD"
-     a1 :Field Control=amount Label=Amount Name=buyQuantity Placeholder="Amount bought"
-     a2 :Field Control=amount Label="Total paid" Name=buyTotal Placeholder="Total paid, in the home currency"
+     a1 :Field Label=Amount Name=buyQuantity Placeholder="Amount bought"
+     a2 :Field Label="Total paid" Name=buyTotal Placeholder="Total paid, in the home currency"
      a3 :Field Control=date Default=today Label=Date Name=buyDate
     - :Section Action=sellCurrency Card=form-card Name=sell "Submit Label"="Sell currency" Title="Sell a currency"
      a0 :Field Label=Currency Name=sellCurrency Placeholder="Currency sold, e.g. USD"
-     a1 :Field Control=amount Label=Amount Name=sellQuantity Placeholder="Amount sold"
-     a2 :Field Control=amount Label="Total received" Name=sellTotal Placeholder="Total received, in the home currency"
+     a1 :Field Label=Amount Name=sellQuantity Placeholder="Amount sold"
+     a2 :Field Label="Total received" Name=sellTotal Placeholder="Total received, in the home currency"
      a3 :Field Control=date Default=today Label=Date Name=sellDate
    "/gl/fx-adjustment" :Screen Intro="Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. Translating a date again posts only the difference." Template=review Title="FX Adjustment"
     - :Field Control=date Default=today Label="As of date" Name=asOfDate

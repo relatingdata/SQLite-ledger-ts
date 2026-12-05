@@ -60,7 +60,7 @@ rename (this file simply hadn't been included in the first pass yet),
 not a real, independent defect — fixed by completing the rename
 properly across the file, not by reverting anything.
 
-### A known, honest, and deliberately unfixed gap
+### A gap since closed
 
 `parseMinorUnits` (in `money.ts`, what a person's typed input in a
 form field gets converted into before posting) still hardcodes
@@ -71,4 +71,5 @@ in `format.ts` already has the real, correct per-currency scale;
 genuine, separate functional gap from the naming fix — renaming
 `_cents` to `_minor` made the columns honestly *named* for what they
 really are, but didn't by itself make every conversion function
-currency-aware. Tracked honestly in `docs/TODO.md`, not fixed here.
+currency-aware. Closed (2026-12-06): `parseMinorUnits(text, unitCode?)`
+now applies `decimalPlacesFor(unitCode)`.

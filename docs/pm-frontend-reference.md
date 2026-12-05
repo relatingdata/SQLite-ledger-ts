@@ -569,10 +569,14 @@ direction (debit or credit, receipt or payment) comes from the field
 or screen, never from a typed minus sign. Empty or invalid input is 0,
 as in `journalGrid`'s `toMinorUnits`.
 
-`parseMinorUnits` always multiplies by 100, so it is right only for
-two-decimal currencies (`docs/TODO.md`; *Core Domain Reference*,
-"Money"). `decimalPlacesFor(unitCode)` (`format.ts`) has each
-currency's scale but is not used here yet.
+`parseMinorUnits(text, unitCode?)` scales by the currency's own
+precision (`decimalPlacesFor`, `format.ts`): two decimals when no
+currency is given, none for JPY or KRW, three for BHD or KWD. A screen
+whose amount is in a known currency passes it (the Exchange Rates
+screen's amount bought or sold, in the currency traded).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "parseMinorUnits reads a typed amount at its currency's own precision - two decimals by default, none for JPY, three for KWD" (`frontend/test/format.test.ts`)
 
 ## `frontend/src/routes/stock/listing/+page.svelte` — the Stock Listing report
 

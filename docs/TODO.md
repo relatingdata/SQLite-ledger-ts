@@ -30,7 +30,7 @@ history.
 - ❌ **Item Inventory is not per currency** — stock valuation carries no currency.
 - ❌ **Profit and Loss / profit center reports have no per-currency split.**
 - ❌ **No screen anywhere actually passes a currency code into `formatAmount` yet** — the precision mechanism is real and tested, but every current call site displays home-currency amounts, which were already correct under the old 2-decimal-only behavior. This becomes visibly necessary once `setupCurrency`/`convertCurrency` above are real and a screen actually needs to show a JPY or BHD amount.
-- ❌ **`parseMinorUnits` (money.ts) still hardcodes `* 100`** — correct for 2-decimal currencies, wrong for JPY/KRW (should be `* 1`) or BHD/KWD (should be `* 1000`). `decimalPlacesFor(unitCode)` in `format.ts` already has the real, correct per-currency scale; the parse side doesn't yet take a unit code and apply it symmetrically with the format side. See docs/money-model.md.
+- ✅ **`parseMinorUnits(text, unitCode?)` reads at the currency's own precision** (`decimalPlacesFor`): none for JPY/KRW, three for BHD/KWD.
 
 ## Packaging tiers, pricing, and margin (designed this session, not built)
 

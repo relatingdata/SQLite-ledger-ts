@@ -44,3 +44,12 @@ test('formatDate handles null/undefined/empty gracefully, and a datetime string 
   assert.equal(formatDate('', 'dd/mm/yyyy'), '');
   assert.equal(formatDate('2027-08-03T14:30:00Z', 'dd/mm/yyyy'), '03/08/2027', 'a full timestamp must still format correctly, using only its date portion');
 });
+
+test('parseMinorUnits reads a typed amount at its currency\'s own precision - two decimals by default, none for JPY, three for KWD', async () => {
+  const { parseMinorUnits } = await import('../src/lib/money.ts');
+  assert.equal(parseMinorUnits('12.34'), 1234);
+  assert.equal(parseMinorUnits('1234', 'JPY'), 1234, 'yen have no minor unit');
+  assert.equal(parseMinorUnits('12.345', 'KWD'), 12345, 'dinars have three');
+  assert.equal(parseMinorUnits('-5.00'), 500, 'the sign comes from the field, never the text');
+  assert.equal(parseMinorUnits('abc'), 0);
+});
