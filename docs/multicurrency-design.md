@@ -100,6 +100,45 @@ concept:
   wired into a real, production purchase/sale posting function end to
   end (see the Status line above).
 
+## A currency is bought and sold like any other item; every report is per currency
+
+Restated directly by the owner (2026-12-05), as the rule everything
+below serves:
+
+- **A foreign currency is an item**, bought and sold like any other:
+  buying it is a purchase, at a cost; selling it (or spending it) is a
+  sale, at a price. **Exchange rates are its cost and sell prices**:
+  each currency pair's buy rate is what the business pays for the
+  currency, its sell rate what it charges (`setCurrencyExchangeRate`,
+  above). The difference between what a lot cost and what it is sold
+  for is its realized gain or loss, as for any item.
+- **Every account has a currency** (`account.currency`; none means the
+  business's home currency).
+- **The Trial Balance balances per currency**: each currency's debits
+  equal its credits, on their own (`post_journal_entry_insert` refuses
+  an entry that does not; `getTrialBalance` gives each currency's
+  totals, `by_currency`).
+- **The Balance Sheet accounts per currency**: assets, liabilities and
+  equity in each currency, each currency's sheet balancing on its own;
+  amounts in different currencies are never added together as if they
+  were one.
+- **Item Inventory accounts per currency**: stock bought in a currency
+  is valued in that currency (its lots' cost), and a currency held is
+  itself inventory of that currency.
+- **Profit center reports may report per currency**: a business
+  trading on a border (the US/Canadian border, say), with a location
+  or a till selling in each currency, sees each profit center's profit
+  in each currency it trades in.
+
+What this asks of the code that is not there yet (2026-12-05):
+`getBalanceSheet` adds every currency's balances into one set of totals;
+stock valuation has no currency; the Profit and Loss reports have no
+per-currency split (the year-end close already nets by currency and
+profit center); and buying or selling a currency is not yet a posting
+function, a route or a screen (the `cost_basis_minor` lot machinery
+below is built, but nothing posts a currency purchase or sale end to
+end).
+
 ## Where currency lives, and precedence
 
 *Corrected against the real, current schema: this section originally described `division`/`business`/`contact` as separate extension tables, following what was, at the time, an established pattern. That pattern no longer exists --- every 1:1 extension (`contact`, `item_source`, `stock_lot`, and others) lives in `entities.detail_json`, read through a compatibility view. Anything below following the old "separate extension table" language needs the same treatment.*
