@@ -56,7 +56,8 @@ export function buyCurrency(business: BusinessName, ledger: LedgerName, currency
   line(resolveCashAtBankAccount(business, currency, userId).name, quantityMinor);
   line(clearing(business, currency, home, userId), -quantityMinor);
   postJournalEntry(reference, business, ledger, userId);
-  receiveLot(business, ledger, `${reference}-LOT`, asItemName(item), reference, date, null, quantityMinor, userId, totalMinor);
+  // Its quantity is tracked, not money (a -QTY reference: docs/pm-reports-reference.md)
+  receiveLot(business, ledger, `${reference}-QTY`, asItemName(item), reference, date, null, quantityMinor, userId, totalMinor);
   return { reference };
 }
 

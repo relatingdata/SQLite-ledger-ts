@@ -385,3 +385,38 @@ Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.su
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),1,businessName,,text
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),2,prototypeName,.prototype-form select,select_value
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),3,hierarchyName,.prototype-form input,text
+Create POS Terminal,data,,,createPosTerminalSimple,,1,businessName,,text
+Create POS Terminal,data,,,createPosTerminalSimple,,2,locationName,,text
+Create POS Terminal,data,,,createPosTerminalSimple,,3,terminalName,,text
+Create POS Terminal,data,,,createPosTerminalSimple,,4,currency,,text
+Set Exchange Rate,data,,,setExchangeRateSimple,,1,businessName,,text
+Set Exchange Rate,data,,,setExchangeRateSimple,,2,fromCurrency,,text
+Set Exchange Rate,data,,,setExchangeRateSimple,,3,toCurrency,,text
+Set Exchange Rate,data,,,setExchangeRateSimple,,4,buyRate,,text
+Set Exchange Rate,data,,,setExchangeRateSimple,,5,sellRate,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,1,businessName,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,2,locationName,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,3,terminalName,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,4,itemName,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,5,quantity,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,6,unitPriceMinor,,text
+POS Sale At Terminal,data,,,posSaleAtTerminalSimple,,7,transdate,,text
+Buy Currency,data,,,buyCurrencySimple,,1,businessName,,text
+Buy Currency,data,,,buyCurrencySimple,,2,ledger,,text
+Buy Currency,data,,,buyCurrencySimple,,3,currency,,text
+Buy Currency,data,,,buyCurrencySimple,,4,quantityMinor,,text
+Buy Currency,data,,,buyCurrencySimple,,5,totalMinor,,text
+Buy Currency,data,,,buyCurrencySimple,,6,transdate,,text
+Sell Currency,data,,,sellCurrencySimple,,1,businessName,,text
+Sell Currency,data,,,sellCurrencySimple,,2,ledger,,text
+Sell Currency,data,,,sellCurrencySimple,,3,currency,,text
+Sell Currency,data,,,sellCurrencySimple,,4,quantityMinor,,text
+Sell Currency,data,,,sellCurrencySimple,,5,totalMinor,,text
+Sell Currency,data,,,sellCurrencySimple,,6,transdate,,text
+Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,1,businessName,,text
+Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,2,ledger,,text
+Translate To Reporting Currency,data,,,translateToReportingCurrencySimple,,3,asOfDate,,text
+Check Balance Sheet Balanced In Currency,data,,,,,1,businessName,,text
+Check Balance Sheet Balanced In Currency,data,,,,,2,ledger,,text
+Check Balance Sheet Balanced In Currency,data,,,,,3,asOfDate,,text
+Check Balance Sheet Balanced In Currency,data,,,,,4,currency,,text

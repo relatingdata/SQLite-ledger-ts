@@ -781,6 +781,47 @@ test-e2e-project-builder-full` (which resets the database first) or
 directly via `node --import tsx
 backend/scripts/simulate-project-builder-cycles.ts`.
 
+## Border trading tutorial — a fourth business, in two currencies
+
+"Tutorial Border Trading", a Canadian business on the US border: its
+home (reporting) currency CAD, trading in USD as well
+(`docs/multicurrency-design.md`). It runs on the API path only so far;
+the browser and terminal paths and its User Manual chapter come next.
+
+```
+make test-e2e-border-tutorial   # API path, the original middleware
+```
+
+The core middleware does not yet serve tills in a currency, currency
+trades or the year-end translation (*The Core Middleware*, "What is not
+yet served by the core"), so the target runs on the original middleware
+whatever `MIDDLEWARE` says.
+
+Fixture: `shared-fixtures/border-tutorial-steps.csv` and its control file
+(27 steps). It creates the business in CAD with a USD bank account,
+puts the owner's capital in, buys one item in CAD, opens two tills at
+one store (`Create POS Terminal`: a CAD till and a USD till), sets USD's
+buy and sell rates against CAD (`Set Exchange Rate`, to four decimal
+places), sells the item at each till in its own currency (`POS Sale At
+Terminal`), buys USD and sells part of it at a gain (`Buy Currency`,
+`Sell Currency`: a quantity and a total), checks each currency balances
+on its own, translates the whole position into CAD at the year end
+(`Translate To Reporting Currency`), revises the rate and translates
+again, and checks the Balance Sheet once more.
+
+Its `API_REGISTRY` entries: `createPosTerminalSimple` (a till, with the
+currency it takes: none for the home currency; the location nominates
+it), `setExchangeRateSimple`, `posSaleAtTerminalSimple`,
+`buyCurrencySimple`, `sellCurrencySimple` and
+`translateToReportingCurrencySimple`. Its `VERIFY_REGISTRY` entries:
+`trial_balance_balanced_each_currency` (more than one currency, each
+subtotal balanced), `balance_sheet_balanced_in_currency` (the Balance
+Sheet in the row's `currency`, from `Check Balance Sheet Balanced In
+Currency`), `fx_gain_realized` (an `FX Gain/Loss` credit in the P&L) and
+`foreign_net_assets_translated` (a `Foreign Net Assets (<currency>)`
+debit and a `Foreign Currency Translation Reserve` on a balanced Balance
+Sheet).
+
 ## Standalone tests (`shared-fixtures/tests/`)
 
 Every test of the running app is a data file the step runner runs.

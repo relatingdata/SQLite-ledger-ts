@@ -1,0 +1,53 @@
+# The border trading tutorial: a Canadian business on the US border,
+# its home (reporting) currency CAD, trading in USD as well.
+# docs/multicurrency-design.md; docs/pm-testing-e2e.md.
+"Set","business","Tutorial Border Trading"
+"Set","currency","CAD"
+"Set","secondaryCurrencies","USD"
+"Set","bank","Border Credit Union"
+"Set","bsb","815-001"
+"Set","accountNumber","7654321"
+# Logs in, creates the business (CAD, with a USD bank account) and
+# nominates its bank.
+"Include","common/business.csv"
+"Include","common/bank-account.csv"
+# The owner's capital, in CAD.
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","1000000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-1000000"
+"Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
+# One store on the border, one item, bought in CAD.
+"Create Location","${business}","Border Store","Stanstead","Retail","120","10"
+"Create Item No Category","${business}","Maple Syrup 500ml"
+"Ensure Item Inventory Account","${business}","Maple Syrup 500ml"
+"Cash Purchase","${business}","Border Store","Maple Syrup 500ml","100","650","Actual"
+# Two tills at the one store: one takes CAD (the home currency), the
+# other USD.
+"Create POS Terminal","${business}","Border Store","CAD Till",""
+"Create POS Terminal","${business}","Border Store","USD Till","USD"
+# USD's prices in CAD, to four decimal places: the business buys USD
+# at 1.3500 and sells it at 1.3600.
+"Set Exchange Rate","${business}","USD","CAD","13500","13600"
+# The same syrup sold at each till, each in its own currency.
+"POS Sale At Terminal","${business}","Border Store","CAD Till","Maple Syrup 500ml","10","1299","2027-02-01"
+"POS Sale At Terminal","${business}","Border Store","USD Till","Maple Syrup 500ml","8","999","2027-02-01"
+# USD bought like any item: a quantity (USD 1,000.00) and a total
+# (CAD 1,372.00).
+"Buy Currency","${business}","Actual","USD","100000","137200","2027-02-10"
+# Some of it sold when the rate suits: USD 400.00 for CAD 552.00, which
+# cost CAD 548.80: a realized gain of CAD 3.20.
+"Sell Currency","${business}","Actual","USD","40000","55200","2027-04-15"
+"Check Profit And Loss Positive","${business}","Actual","",""
+# Each currency balances on its own: the Trial Balance per currency, and
+# a Balance Sheet in each.
+"Check Trial Balance Balanced","${business}","Actual","2027-06-30"
+"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","CAD"
+"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","USD"
+# The year end: the whole position stated in CAD. Each foreign
+# currency's net assets at the closing rate, the other side to the
+# translation reserve.
+"Translate To Reporting Currency","${business}","Actual","2027-06-30"
+# The final reports revise the rate: translating again posts only the
+# difference.
+"Set Exchange Rate","${business}","USD","CAD","","13650"
+"Translate To Reporting Currency","${business}","Actual","2027-06-30"
+"Check Balance Sheet Balanced","${business}","Actual","2027-06-30"

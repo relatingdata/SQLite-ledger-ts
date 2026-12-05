@@ -534,6 +534,33 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
       `STORAGE-OPEN-${a.locationName}`
     );
   },
+  // The border tutorial (docs/pm-testing-e2e.md): tills in a currency,
+  // exchange rates, currency trades and the year-end translation.
+  createPosTerminalSimple: (a) => {
+    const userId = db.asUserId(1);
+    db.createPosTerminal(a.terminalName, a.locationName as any, userId);
+    if (a.currency) {
+      db.nominateLocationCurrency(a.locationName, a.currency, userId, a.businessName as any);
+      db.setTerminalCurrency(a.terminalName, a.currency);
+    }
+  },
+  setExchangeRateSimple: (a) =>
+    db.setCurrencyExchangeRate(a.businessName as any, a.fromCurrency, a.toCurrency, db.asUserId(1), a.buyRate ? Number(a.buyRate) : undefined, a.sellRate ? Number(a.sellRate) : undefined),
+  posSaleAtTerminalSimple: (a) =>
+    db.completePosSale({
+      business: a.businessName as any,
+      ledger: db.asLedgerName(a.ledger || 'Actual'),
+      locationName: a.locationName as any,
+      customerName: 'Cash' as any,
+      lines: [{ itemName: a.itemName, quantity: Number(a.quantity), unitPriceMinor: Number(a.unitPriceMinor), taxMinor: 0 }],
+      taxAccount: 'Sales Tax Payable' as any,
+      paymentMethod: 'cash',
+      terminalName: a.terminalName,
+      transdate: a.transdate || undefined,
+    }, db.asUserId(1)),
+  buyCurrencySimple: (a) => db.buyCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate, db.asUserId(1)),
+  sellCurrencySimple: (a) => db.sellCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate, db.asUserId(1)),
+  translateToReportingCurrencySimple: (a) => db.translateToReportingCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.asOfDate, db.asUserId(1)),
   closeBooksSimple: (a) => {
     const userId = db.asUserId(1);
     return db.closeBooks(a.businessName as any, a.ledger as any, a.asOfDate, a.retainedEarningsAccount as any, userId);
@@ -680,6 +707,26 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   },
   // Pairs with /reports/balance-sheet's own screenshot steps below — the real, missing report
   // screenshot the user flagged. See docs/pm-testing-e2e.md.
+  // Each currency's own Trial Balance subtotal balances (the border tutorial).
+  trial_balance_balanced_each_currency: (a) => {
+    const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
+    return tb.by_currency.length > 1 && tb.by_currency.every((c) => c.balanced);
+  },
+  // The Balance Sheet in one currency (its Currency field) balances on its own.
+  balance_sheet_balanced_in_currency: (a) => {
+    const bs = getBalanceSheet(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined, a.currency || undefined);
+    return bs.balanced && bs.total_assets_minor > 0;
+  },
+  // A currency sold for more than it cost: a realized gain in the home currency.
+  fx_gain_realized: (a) => {
+    const pl = db.getProfitAndLoss(a.businessName as any, db.asLedgerName(a.ledger), undefined, undefined, true, a.currency || undefined);
+    return pl.income.some((l) => l.name === 'FX Gain/Loss' && l.credit_minor > 0);
+  },
+  // The year-end translation holds each foreign currency's net assets in the home currency.
+  foreign_net_assets_translated: (a) => {
+    const bs = getBalanceSheet(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
+    return bs.balanced && bs.assets.some((l) => l.name.startsWith('Foreign Net Assets (') && l.debit_minor > 0) && bs.equity.some((l) => l.name === 'Foreign Currency Translation Reserve');
+  },
   balance_sheet_balanced: (a) => {
     const bs = getBalanceSheet(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
     return bs.balanced && bs.total_assets_minor > 0;

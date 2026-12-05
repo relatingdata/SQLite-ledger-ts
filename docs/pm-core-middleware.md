@@ -341,6 +341,11 @@ through the engine as well. Neither is done yet.
   storage engine.
 - Menu access by role, recurring entries, and translations beyond a single
   relation per language.
+- Foreign currency beyond a bank account in it: tills in a currency,
+  prices in a currency, currency trades (`buyCurrency`, `sellCurrency`),
+  reports by currency and the year-end translation. The border trading
+  tutorial (`make test-e2e-border-tutorial`) therefore runs on the
+  original middleware.
 
 ## Tests
 

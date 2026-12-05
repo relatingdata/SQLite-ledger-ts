@@ -86,7 +86,8 @@ function nonMoneyAccountIds(): Set<number> {
   const byReference = db
     .prepare(
       `SELECT DISTINCT jl.account_id AS id FROM journal_line jl JOIN journal j ON j.id = jl.journal_id
-       WHERE j.reference LIKE '%-QTY' OR j.reference LIKE 'LEVEL-%' OR j.reference LIKE '%-PLACE-VALUE' OR j.reference LIKE '%-PLACE-ONORDER' OR j.reference LIKE '%-FULFILL-%'`
+       WHERE j.reference LIKE '%-QTY' OR j.reference LIKE 'LEVEL-%' OR j.reference LIKE '%-PLACE-VALUE' OR j.reference LIKE '%-PLACE-ONORDER' OR j.reference LIKE '%-FULFILL-%'
+          OR j.reference LIKE '%-LOT-QTY%' OR j.reference LIKE '%-LOT-VALUE%'`
     )
     .all() as { id: number }[];
   return new Set([...byReference.map((r) => r.id), ...nonMoneyCurrencyAccountIds()]);
@@ -143,7 +144,8 @@ function allAccountIds(): Set<number> {
     .prepare(
       `SELECT DISTINCT jl.account_id AS id FROM journal_line jl JOIN journal j ON j.id = jl.journal_id
        WHERE j.reference NOT LIKE '%-QTY' AND j.reference NOT LIKE 'LEVEL-%'
-         AND j.reference NOT LIKE '%-PLACE-VALUE' AND j.reference NOT LIKE '%-PLACE-ONORDER' AND j.reference NOT LIKE '%-FULFILL-%'`
+         AND j.reference NOT LIKE '%-PLACE-VALUE' AND j.reference NOT LIKE '%-PLACE-ONORDER' AND j.reference NOT LIKE '%-FULFILL-%'
+         AND j.reference NOT LIKE '%-LOT-QTY%' AND j.reference NOT LIKE '%-LOT-VALUE%'`
     )
     .all() as { id: number }[];
   const nonMoneyCurrency = nonMoneyCurrencyAccountIds();

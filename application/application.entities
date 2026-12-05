@@ -75,6 +75,13 @@ Root
     - :Parameter Name=bankAccountName Type=text
     - :Parameter Name=currency Type=text
     - :Parameter Name=confirmCombination Type=check
+   buyCurrencySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=currency Type=text
+    - :Parameter Name=quantityMinor Type=text
+    - :Parameter Name=totalMinor Type=text
+    - :Parameter Name=transdate Type=text
    cashPurchaseSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=locationName Type=select
@@ -290,6 +297,11 @@ Root
     - :Parameter Name=locationName
     - :Parameter Name=terminalName
     - :Parameter Name=currency
+   createPosTerminalSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=locationName Type=text
+    - :Parameter Name=terminalName Type=text
+    - :Parameter Name=currency Type=text
    createProfitCenter :Call Client=createProfitCenter
     - :Parameter Name=businessName
     - :Parameter Name=profitCenterName
@@ -728,6 +740,14 @@ Root
     - :Parameter Name=input.wagesExpenseAccount
     - :Parameter Name=input.paymentMethod
     - :Parameter Name=input.transdate
+   posSaleAtTerminalSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=locationName Type=text
+    - :Parameter Name=terminalName Type=text
+    - :Parameter Name=itemName Type=text
+    - :Parameter Name=quantity Type=text
+    - :Parameter Name=unitPriceMinor Type=text
+    - :Parameter Name=transdate Type=text
    posSaleInLedgerSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=locationName Type=text
@@ -931,6 +951,13 @@ Root
     - :Parameter Name="input.bottle_capacity == null ? '' : String(input.bottle_capacity)"
     - :Parameter Name="input.carton_capacity == null ? '' : String(input.carton_capacity)"
     - :Parameter Name=input.timezone
+   sellCurrencySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=currency Type=text
+    - :Parameter Name=quantityMinor Type=text
+    - :Parameter Name=totalMinor Type=text
+    - :Parameter Name=transdate Type=text
    sendReminder :Call Client=sendReminder
     - :Parameter Name=counterparty
    setBomComponent :Call Client=setBomComponent
@@ -973,6 +1000,12 @@ Root
     - :Parameter Name=entityName
     - :Parameter Name=relationshipType
     - :Parameter Name=targetName
+   setExchangeRateSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=fromCurrency Type=text
+    - :Parameter Name=toCurrency Type=text
+    - :Parameter Name=buyRate Type=text
+    - :Parameter Name=sellRate Type=text
    setHierarchyParentSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=entityName Type=text
@@ -1200,6 +1233,10 @@ Root
     - :Parameter Name=quantity Type=text
     - :Parameter Name=reference Type=text
     - :Parameter Name=ledger Type=text
+   translateToReportingCurrencySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=asOfDate Type=text
    unregisterBankAccount :Call Client=unregisterBankAccount
     - :Parameter Name=accountName
    unsetUserRoleInBusiness :Call Client=unsetUserRoleInBusiness
