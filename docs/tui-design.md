@@ -65,7 +65,9 @@ and shrink, definite and minimum sizes, auto margins, grids with
 `repeat(auto-fit, minmax(…))`, tables sized to their content and to
 `width: 100%`, shrink-to-fit boxes, `text-align` (`start`, `end`),
 bold from `font-weight: 600`, inline elements, inputs 20 characters
-wide by default, placeholders. Content that overflows a box which does
+wide by default, placeholders. A box that clips what overflows it
+(`overflow: auto`, as the org chart's canvas) clips its children's
+borders as well as their text. Content that overflows a box which does
 not clip it (the layout's `min-height: 100vh` shell, for one) is
 painted and can be clicked, as in a browser. An element laid out
 again in the space it had before (as measuring flex items, a table's

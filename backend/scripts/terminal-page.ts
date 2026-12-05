@@ -245,7 +245,7 @@ export class TerminalLocator {
   /** An option chosen the way the terminal chooses one: ↓ through a focused select until it is selected. */
   async selectOption(want: { label?: string; value?: string } | string): Promise<void> {
     const target = typeof want === 'string' ? { value: want } : want;
-    const el = await this.element();
+    let el = await this.element();
     const end = Date.now() + 10_000;
     let options = el.options ?? [];
     const matches = (o: { label: string; value: string }) => (target.label !== undefined ? o.label.trim() === target.label : o.value === target.value);
@@ -258,8 +258,14 @@ export class TerminalLocator {
     // The element found once, as Playwright resolves a locator once per
     // action (a grid's `tr:last-child` is another row once a line is added).
     // the first option that matches, the one Playwright's selectOption chooses
+    // (found again if the page drew the select anew)
     const chosen = async () => {
-      const now = (await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId })).options ?? [];
+      const current = await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId }).catch(async () => {
+        el = await this.element();
+        await this.focus();
+        return el;
+      });
+      const now = current.options ?? [];
       const selected = Math.max(0, now.findIndex((o) => o.selected));
       return now.length > 0 && selected === now.findIndex(matches);
     };

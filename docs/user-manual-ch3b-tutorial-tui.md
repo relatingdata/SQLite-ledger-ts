@@ -1,413 +1,797 @@
 # Chapter 3b --- The Tutorial, in the Terminal
 
-The previous chapter walked through building Tutorial Wine Retail Business through the web app, screenshot by screenshot. This application also has a second client of the same backend: a terminal (text) user interface, in `tui/`. Its screens are made from the same descriptions as the web app's, so each asks for the same things in the same order, with the same words, against the same data. This chapter is its companion --- not a second walk through the whole story, but a look at the same business through the terminal.
+The previous chapter walked through building Tutorial Wine Retail Business through the web app, screenshot by screenshot. The same app also runs in a terminal: the terminal (text) user interface, in `tui/`, is the web app's own pages --- the same code --- drawn in characters instead of pixels. Every page has the same words in the same places as in the browser: the brand box and the clock at the top, the menu's sections across the top bar and their links down the side, each page's boxes, with a field's label set into the top edge of its box, and its tables and reports laid out as the web page lays them out. This chapter is its companion --- not a second walk through the whole story, but a look at the same business in the terminal.
 
-**Every screen on the Menu opens in the terminal**: the transaction forms, the reports and pivots, Year End Close, Setup's lists, the Entity Tree and the Structured Editor, and a contact's addresses, phones and contact people. Where the web app draws a picture --- the org chart's boxes and lines, a pivot's table --- the terminal lists the same things as text.
-
-Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Wine Retail Business** the web chapter builds (created fresh by the same `shared-fixtures/tutorial-steps.csv` fixture, run through the backend directly rather than screen by screen, so the figures are those the web chapter shows by the end of its story). A terminal's own "screenshot" is its text, captured with `@microsoft/tui-test` by `backend/scripts/capture-tui-transcripts.ts`, run by `make tutorial-section-user-manual-tui`.
+Every transcript below is real text, captured from the running terminal program --- never hand-typed --- against the same **Tutorial Wine Retail Business** the web chapter builds (created fresh by the same `shared-fixtures/tutorial-steps.csv` fixture, run through the backend directly rather than screen by screen, so the figures are those the web chapter shows by the end of its story). A terminal's own "screenshot" is its text, captured by `backend/scripts/capture-tui-transcripts.ts`, run by `make tutorial-section-user-manual-tui`, in a terminal 160 characters wide.
 
 ## Moving around
 
-Each screen is a column of places to stop: a field to type in, a list to choose from, a button, a list of lines. **Enter** (or ↓) moves to the next and, on a list or a button, chooses or presses it; **↑** goes back one; **I** adds (a line, a value in a tree, a new location); **Delete** removes what is selected; **Escape** goes back to the Menu, and **Ctrl+C** quits. A field that already holds a value is cleared when reached, so what is typed replaces it; left blank, it keeps its value ("blank keeps …").
+The terminal is used as the browser is. **Tab** and **Shift+Tab** move from one field, button or link to the next; typing fills the field the cursor is in; **Enter** presses the button or follows the link that has the focus, or, in a field, submits its form; **Space** ticks a checkbox; **↑** and **↓** change a list's choice. The mouse works as in the browser: a click on a link, a button, a field or a list does what a click does there, and the wheel, **PageUp** and **PageDown** scroll a page longer than the terminal. When a page asks before it does something ("Delete this? It cannot be undone."), the question is shown over the page: **Enter** is OK, **Escape** is Cancel. **Ctrl+C** quits.
 
 ## Logging in
 
-The same account, the same backend --- a different client of it.
+The same account, the same backend --- and the same login page, with its language list:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Log in                                                                                           │
-│ Welcome to Better Brighter Multi-Ledger — please log in.                                         │
-│                                                                                                  │
-│ Language                    English                                                              │
-│ Username                                                                                         │
-│ Password                                                                                         │
-│   Log in                                                                                         │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Better Brighter Multi-Ledger
+ ╭ Log in ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                                                                                                    │   │
+ │   │   Welcome to Better Brighter Multi‑Ledger — please log in.                                                                                         │   │
+ │   │                                                                                                                                                    │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ │                                                                       ╭ Language ─╮                                                                        │
+ │                                                                       │ English ▾ │                                                                        │
+ │                                                                       ╰───────────╯                                                                        │
+ │                                                                                                                                                            │
+ │   ╭ Username ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                                                                                                    │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ │   ╭ Password ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                                                                                                    │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                       Log in                                                                       │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Choosing a business, ledger and language
 
-As on the web app's session page: the business, its ledger, and the language the screens are shown in. **Continue** opens the Menu. This tutorial's business is working in **Actual 2027-28**, the ledger rollover created for its second year:
+As on the web app's session page: the business, its ledger, and the language the screens are shown in. **Continue** opens the home page. This tutorial's business is working in **Actual 2027-28**, the ledger rollover created for its second year:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Choose a business, ledger, and language                                                          │
-│ Pick which business you're working in, which ledger — “Actual” is the real books; anything else  │
-│ is a separate, isolated scenario — and which language the interface displays in.                 │
-│                                                                                                  │
-│ Business                    ❯ Tutorial Wine Retail Business                                      │
-│ Ledger                      Actual 2027-28                                                       │
-│ Language                    English                                                              │
-│   Continue                                                                                       │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Better Brighter Multi-Ledger
+ ╭ Choose a business, ledger, and language ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                                                                                                    │   │
+ │   │   Pick which business you're working in, which ledger — “Actual” is the real books; anything else is a separate, isolated scenario — and which     │   │
+ │   │   language the interface displays in.                                                                                                              │   │
+ │   │                                                                                                                                                    │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ │                                          ╭ Business ───────────────────────╮  ╭ Ledger ──────────╮  ╭ Language ─╮                                          │
+ │                                          │ Tutorial Wine Retail Business ▾ │  │ Actual 2027-28 ▾ │  │ English ▾ │                                          │
+ │                                          ╰─────────────────────────────────╯  ╰──────────────────╯  ╰───────────╯                                          │
+ │                                                                                                                                                            │
+ │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │   │                                                                      Continue                                                                      │   │
+ │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                                                                                                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-## The Menu
+## The home page
 
-The same live menu the web app shows in its sidebar, the same sections and labels, made from the same description as the web app's Menu page. Enter on a section lists its links, Escape goes back to the sections; a link whose screen the terminal does not have says so under the menu. Below the sections, **Switch business, ledger or language** returns to the session page.
+The menu's sections are across the top bar; the one chosen lists its links down the side, as in the browser:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Menu — Tutorial Wine Retail Business                                                             │
-│ Every screen of this business, by section.                                                       │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ ❯ General Ledger                                                                                 │
-│   Accounts Receivable (Debtors / Sales)                                                          │
-│   Accounts Payable (Creditors / Purchasing)                                                      │
-│   Inventory                                                                                      │
-│   Cash                                                                                           │
-│   Vouchers                                                                                       │
-│   HR                                                                                             │
-│   Logistics                                                                                      │
-│   Shipping                                                                                       │
-│   Projects & Jobs                                                                                │
-│   Configuration                                                                                  │
-│   Switch business, ledger or language                                                            │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Welcome, admin ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                                   ╭───────────────────────────────────────────────────╮                                    │
+ │                               │                                   │                                                   │                                    │
+ │  GENERAL LEDGER               │                                   │   Choose where to go from the menu on the left.   │                                    │
+ │     General Journal           │                                   │                                                   │                                    │
+ │     Journal Entries           │                                   ╰───────────────────────────────────────────────────╯                                    │
+ │     ⚠️Reconciliation           │                                                                                                                            │
+ │     ⚠️FX Adjustment            │                                                                                                                            │
+ │     Trial Balance             │                                                                                                                            │
+ │     Balance Sheet             │                                                                                                                            │
+ │     Profit and Loss           │                                                                                                                            │
+ │     New Stock on Hand         │                                                                                                                            │
+ │     Compare Ledgers           │                                                                                                                            │
+ │     Accounting Periods        │                                                                                                                            │
+ │     Year End Close            │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## General Journal
 
-The same journal the web chapter's owner's capital, rent and year-end entries post through. **I** adds a line, asking for the reference (blank keeps the entry's), then the line's memo, account, debit and credit; Enter on the credit adds it. Leaving the screen and coming back keeps the lines. Once debits and credits match, **Save** posts the entry. Reached fresh:
+The same journal the web chapter's owner's capital, rent and year-end entries post through, reached fresh:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ General Journal                                                                                  │
-│ A direct, multi-line entry into the ledger — debits and credits across any accounts, balanced to │
-│ zero. Fill in the header fields, add lines until the entry balances, then Save.                  │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Date                        2026-11-29                                                           │
-│ Reference                                                     e.g. GJ-1001                       │
-│ Description                                                   optional                           │
-│ Recurrence                  Once                                                                 │
-│ Period: Period open                                                                              │
-│ Balance: Add at least two lines to begin.                                                        │
-│   No lines yet — press I to add one.                                                             │
-│ Debit: 0.00   Credit: 0.00                                                                       │
-│ ❯ Save                                                                                           │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ General Journal ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  GENERAL LEDGER               │                           │      A direct, multi-line entry into the ledger — debits and      │                            │
+ ││    General Journal           │                           │    credits across any accounts, balanced to zero. Fill in the     │                            │
+ │     Journal Entries           │                           │   header fields, add lines until the entry balances, then Save.   │                            │
+ │     ⚠️Reconciliation           │                           │                                                                   │                            │
+ │     ⚠️FX Adjustment            │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ │     Trial Balance             │   ╭ Date ────────────────╮  ╭ Reference ───────────╮  ╭ Description ──────────────────────────────────╮  ╭ Recurrence ─╮   │
+ │     Balance Sheet             │   │ 2026-12-05           │  │ e.g. GJ-1001         │  │ optional                                      │  │ Once ▾      │   │
+ │     Profit and Loss           │   ╰──────────────────────╯  ╰──────────────────────╯  ╰───────────────────────────────────────────────╯  ╰─────────────╯   │
+ │     New Stock on Hand         │                                                                                                                            │
+ │     Compare Ledgers           │                                                                                                                            │
+ │     Accounting Periods        │   Period: Period open                                                                                                      │
+ │     Year End Close            │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   Balance: Add at least two lines to begin.                                                                                │
+ │                               │                                                                                                                            │
+ │                               │    Memo                  Account                                  Debit                 Credit                             │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    optional              — ▾                                      0.00                  0.00                  ╭───╮        │
+ │                               │                                                                                                               │ ✕ │        │
+ │                               │                                                                                                               ╰───╯        │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │                                                                   0.00                  0.00                               │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │   Press Insert to add a line; Delete on an empty field or the account picker to remove one.                                │
+ │                               │   ╭────────────────╮ ╭──────────╮ ╭────────────╮                                                                           │
+ │                               │   │   + Add line   │ │   Save   │ │   Cancel   │                                                                           │
+ │                               │   ╰────────────────╯ ╰──────────╯ ╰────────────╯                                                                           │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Balance Sheet
 
-The same report as the web app's Balance Sheet: its as-of date is a field (blank keeps today), the report below it. As of today, in Actual 2027-28:
+The same report as the web app's Balance Sheet, as of today, in Actual 2027-28:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Balance Sheet                                                                                    │
-│ For Actual 2027-28 only.                                                                         │
-│ As of date                                  blank keeps 2026-11-29                               │
-│ Assets                                                                                           │
-│                                               Debit  Credit                                      │
-│ Cash and Bank                             19 744.00                                              │
-│ Inventory                                    280.00                                              │
-│   Amber Ale 330ml                            280.00                                              │
-│     Amber Ale 330ml — Head Office            252.00                                              │
-│     Amber Ale 330ml — Main Street Cellar      28.00                                              │
-│ Total Assets                              20 024.00                                              │
-│                                                                                                  │
-│ Liabilities                                                                                      │
-│                    Debit  Credit                                                                 │
-│ None                                                                                             │
-│ Total Liabilities                                                                                │
-│                                                                                                  │
-│ Equity                                                                                           │
-│                        Debit     Credit                                                          │
-│ Owner's Equity                20 000.00                                                          │
-│ Current Year Earnings             24.00                                                          │
-│ Total Equity                  20 024.00                                                          │
-│                                                                                                  │
-│ Total Liabilities + Equity  20 024.00                                                            │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ ✓ Assets = Liabilities + Equity                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Balance Sheet ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                                              ╭──────────────────────────────╮                                              │
+ │                               │                                              │                              │                                              │
+ │  GENERAL LEDGER               │                                              │   For Actual 2027-28 only.   │                                              │
+ │     General Journal           │                                              │                              │                                              │
+ │     Journal Entries           │                                              ╰──────────────────────────────╯                                              │
+ │     ⚠️Reconciliation           │                                      ╭ As of date ──────────╮                                                              │
+ │     ⚠️FX Adjustment            │                                      │ 2026-12-05           │                                                              │
+ │     Trial Balance             │                                      ╰──────────────────────╯  Clear (show all time)                                       │
+ ││    Balance Sheet             │                                                                                                                            │
+ │     Profit and Loss           │                                                               ╭ Liabilities ──────────────────────────────────────────╮    │
+ │     New Stock on Hand         │                                                               │                                                       │    │
+ │     Compare Ledgers           │                                                               │                               Debit     Credit        │    │
+ │     Accounting Periods        │                                                               │   ─────────────────────────────────────────────────   │    │
+ │     Year End Close            │                                                               │    None                                               │    │
+ │                               │                                                               │   ─────────────────────────────────────────────────   │    │
+ │                               │                                                               │   ─────────────────────────────────────────────────   │    │
+ │                               │                                                               │    Total Liabilities                                  │    │
+ │                               │                                                               │                                                       │    │
+ │                               │                                                               ╰───────────────────────────────────────────────────────╯    │
+ │                               │                                                                                                                            │
+ │                               │                                                               ╭ Equity ───────────────────────────────────────────────╮    │
+ │                               │                                                               │                                                       │    │
+ │                               │   ╭ Assets ───────────────────────────────────────────────╮   │                               Debit   Credit          │    │
+ │                               │   │                                                       │   │   ─────────────────────────────────────────────────   │    │
+ │                               │   │                         Debit          Credit         │   │    Owner's Equity                     20 000.00       │    │
+ │                               │   │   ─────────────────────────────────────────────────   │   │   ─────────────────────────────────────────────────   │    │
+ │                               │   │    Cash and Bank        19 744.00                     │   │    Current Year Earnings              24.00           │    │
+ │                               │   │   ─────────────────────────────────────────────────   │   │   ─────────────────────────────────────────────────   │    │
+ │                               │   │    ▸ Inventory          280.00                        │   │   ─────────────────────────────────────────────────   │    │
+ │                               │   │   ─────────────────────────────────────────────────   │   │    Total Equity                       20 024.00       │    │
+ │                               │   │   ─────────────────────────────────────────────────   │   │                                                       │    │
+ │                               │   │    Total Assets         20 024.00                     │   ╰───────────────────────────────────────────────────────╯    │
+ │                               │   │                                                       │                                                                │
+ │                               │   ╰───────────────────────────────────────────────────────╯      Total Liabilities + Equity                20 024.00       │
+ │                               │                                                                                                                            │
+ │                               │                                              ✓ Assets = Liabilities + Equity                                               │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## New Business
 
-The same form as the web app's New Business page, in the same order: the business type's questions and the accounts its Chart of Accounts prototype uses, then the name, financial year and its start date, partners, other currencies, the business type, the prototype and the reporting period, then **Create Business**. It is shown here only as it opens; this chapter creates no second business.
+The same form as the web app's New Business page: the business type's questions and the accounts its Chart of Accounts prototype uses, then the name, financial year and its start date, partners, other currencies, the business type, the prototype and the reporting period, then **Create Business**. It is shown here only as it opens; this chapter creates no second business.
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ New Business                                                                                     │
-│ Creates a brand-new business and its first real ledger, ready to actually transact in            │
-│ immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense)   │
-│ are genuinely shared across every business here — the real, named accounts underneath are        │
-│ country-specific prototypes that already exist. Choose which existing prototype's real accounts  │
-│ most closely match this business's own country/jurisdiction below, so you know exactly which     │
-│ real accounts to post to — this doesn't create anything new, it just shows you what already      │
-│ exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set    │
-│ for a country not yet represented here.                                                          │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ This only changes the Balance Sheet's own equity section — Sole Trader needs nothing extra (the  │
-│ real, shared Owner's Equity account already exists); the others get their own real, additional   │
-│ equity accounts.                                                                                 │
-│ Owner name                                                     · Answer                          │
-│ Real accounts this prototype actually uses:                                                      │
-│   0                                                                                              │
-│   Accounts Receivable                                                                            │
-│   Bank Account (DKK)                                                                             │
-│   Bank Account (EUR)                                                                             │
-│   Cash and Bank                                                                                  │
-│   … 23 more                                                                                      │
-│ Business Name                                                 e.g. Corner Store Pty Ltd          │
-│ Financial Year              2026-27                           e.g. 2026-27                       │
-│ Financial Year Start Date   2026-07-01                                                           │
-│ Partners                                                      e.g. Alice Nguyen, Bob Lee         │
-│ Additional currencies                                         e.g. EUR                           │
-│ accepted as cash                                                                                 │
-│ Business type               Sole Trader                                                          │
-│ Chart of Accounts prototype English / generic                                                    │
-│ to reuse                                                                                         │
-│ Reporting Period            Annual                                                               │
-│   Create Business                                                                                │
-│   General Journal                                                                                │
-│   Compare Ledgers                                                                                │
-│   Business Structure                                                                             │
-│   Entity Tree                                                                                    │
-│   Locations                                                                                      │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ New Business ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  CONFIGURATION                │                           │   Creates a brand-new business and its first real ledger, ready    │                           │
+ │     Entity Tree               │                           │    to actually transact in immediately. Only the five top-level    │                           │
+ │     Structured Editor         │                           │   report categories (Asset/Liability/Equity/Income/Expense) are    │                           │
+ │     ⚠️Chart of Accounts        │                           │   genuinely shared across every business here — the real, named    │                           │
+ ││    New Business              │                           │      accounts underneath are country-specific prototypes that      │                           │
+ │     Business Setup            │                           │   already exist. Choose which existing prototype's real accounts   │                           │
+ │     Business Structure        │                           │    most closely match this business's own country/jurisdiction     │                           │
+ │     Business Configuration    │                           │    below, so you know exactly which real accounts to post to —     │                           │
+ │     Report                    │                           │      this doesn't create anything new, it just shows you what      │                           │
+ │     Users                     │                           │    already exists to reuse. If none of these match, the Entity     │                           │
+ │     Warehouses                │                           │    Tree Editor can build a genuinely new set for a country not     │                           │
+ │     ⚠️Bank Accounts            │                           │                       yet represented here.                        │                           │
+ │     ⚠️Taxes                    │                           │                                                                    │                           │
+ │     ⚠️Currencies               │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │     ⚠️Exchange Rates           │                                                                                                                            │
+ │─────────────────────────────  │                                                                                                                            │
+ │     HIERARCHIES               │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │     Hierarchies & Products    │                           │                                                                    │                           │
+ │     Vocabulary                │                           │     This only changes the Balance Sheet's own equity section —     │                           │
+ │     Translations              │                           │     Sole Trader needs nothing extra (the real, shared Owner's      │                           │
+ │                               │                           │   Equity account already exists); the others get their own real,   │                           │
+ │                               │                           │                    additional equity accounts.                     │                           │
+ │                               │                           │                                                                    │                           │
+ │                               │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │                               │    Question                                          Answer                                                                │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Owner name                                                                                                              │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │   Real accounts this prototype actually uses:                                                                              │
+ │                               │    Account                                                                                                                 │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    0                                                                                                                       │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Accounts Receivable                                                                                                     │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Bank Account (DKK)                                                                                                      │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Bank Account (EUR)                                                                                                      │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Cash and Bank                                                                                                           │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Fixed Assets                                                                                                            │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Gas                                                                                                                     │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Internet                                                                                                                │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    Inventory                                                                                                               │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ ╰────────────────────────────── │    Lighting & General                                                                                                      │
 ```
 
 ## Business Structure
 
-The same three tabs as the web app --- **Org Chart**, **Item Hierarchies** and **Other Hierarchies** --- chosen from the list at the top of the screen. The web app draws the org chart as boxes and lines; the terminal lists the same boxes, each under the one it is in, with its kind, and an employee's manager after an arrow. By the end of the web chapter, South Australia holds Adelaide Metro, with Head Office and Main Street Cellar in it, and Mount Barker Depot beside it; Jordan Lee is in Warehouse Ops and reports to Sam Carter. Selecting a box with Enter shows its **Move…** (and, for an employee, **Reports to…**) under the chart:
+The same three tabs as the web app --- **Org Chart**, **Item Hierarchies** and **Other Hierarchies**. The org chart's boxes are drawn as on the web page; the lines joining them are not, the terminal having no way to draw them. By the end of the web chapter, South Australia holds Adelaide Metro, with Head Office and Main Street Cellar in it, and Mount Barker Depot beside it; Jordan Lee is in Warehouse Ops and reports to Sam Carter:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Business Structure                                                                               │
-│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
-│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
-│ Catalog, in one graphical view.                                                                  │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Org Chart                                                                                        │
-│ Hierarchy                   Division                                                             │
-│ Where this business physically operates, and who works there — locations and their groups,       │
-│ departments, and employees, all in one chart. Add as many as you like, or skip this entirely and │
-│ come back to it later from the Locations and Employees screens.                                  │
-│ New Hierarchy                                                 Name of the hierarchy              │
-│ Start from                  Empty                                                                │
-│   + New Hierarchy                                                                                │
-│   South Australia  (Division)                                                                    │
-│     Adelaide Metro  (Division)                                                                   │
-│       Head Office  (Location)                                                                    │
-│       Main Street Cellar  (Location)                                                             │
-│     Mount Barker Depot  (Location)                                                               │
-│   Unassigned                                                                                     │
-│   Warehouse Ops  (Department)                                                                    │
-│     Jordan Lee  (Employee → Sam Carter)                                                          │
-│   Unassigned (no department)                                                                     │
-│     Sam Carter  (Employee)                                                                       │
-│ New Location                                                                                     │
-│ Location name                                                                                    │
-│ City                                                                                             │
-│ Location type               Retail                                                               │
-│ Bottle capacity (optional)                                                                       │
-│ Carton capacity (optional)                                                                       │
-│   Create Location                                                                                │
-│ New value — Division                                                                             │
-│ New value                                                     New value                          │
-│   Create                                                                                         │
-│ New Department                                                                                   │
-│ New Department                                                Department name, e.g. Sales        │
-│   Create                                                                                         │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Business Structure ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  CONFIGURATION                │                           │        Add locations, divisions, item categories and other        │                            │
+ │     Entity Tree               │                           │   hierarchies to your current business, and move things between   │                            │
+ │     Structured Editor         │                           │   them — the same screens as Locations, Hierarchies & Products    │                            │
+ │     ⚠️Chart of Accounts        │                           │           and Inventory Catalog, in one graphical view.           │                            │
+ │     New Business              │                           │                                                                   │                            │
+ │     Business Setup            │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ ││    Business Structure        │                                    Org Chart     Item Hierarchies     Other Hierarchies                                    │
+ │     Business Configuration    │                                  ───────────── ──────────────────── ─────────────────────                                  │
+ │     Report                    │                                                                                                                            │
+ │     Users                     │                                  ────────────────────────────────────────────────────────                                  │
+ │     Warehouses                │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │     ⚠️Bank Accounts            │          │                                                                                                     │           │
+ │     ⚠️Taxes                    │          │                                                  ╭──────────╮                                       │           │
+ │     ⚠️Currencies               │          │                                       Hierarchy: │ Division │                                       │           │
+ │     ⚠️Exchange Rates           │          │                                                  ╰──────────╯                                       │           │
+ │─────────────────────────────  │          │                                                                                                     │           │
+ │     HIERARCHIES               │          │                                                                                                     │           │
+ │     Hierarchies & Products    │          │   ╭────────────────────────────────────────────────────────────────────╮                            │           │
+ │     Vocabulary                │          │   │                                                                    │                            │           │
+ │     Translations              │          │   │   Where this business physically operates, and who works there —   │                            │           │
+ │                               │          │   │   locations and their groups, departments, and employees, all in   │                            │           │
+ │                               │          │   │   one chart. Add as many as you like, or skip this entirely and    │                            │           │
+ │                               │          │   │       come back to it later from the Locations and Employees       │                            │           │
+ │                               │          │   │                              screens.                              │                            │           │
+ │                               │          │   │                                                                    │                            │           │
+ │                               │          │   ╰────────────────────────────────────────────────────────────────────╯                            │           │
+ │                               │          │   ╭ New Hierarchy ──────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Name of the hierarchy                                                                       │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭ Start from ─────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Empty ▾                                                                                     │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭─────────────────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │                                       + New Hierarchy                                       │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │   ╭─────────────────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                                      ╭──────────────────────╮                         ╭──   │   │           │
+ │                               │          │   │                                      │ DIVISION             │                         │ U   │   │           │
+ │                               │          │   │                                      │ South Australia      │                         │ U   │   │           │
+ │                               │          │   │                                      ╰──────────────────────╯                         ╰──   │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                 ╭──────────────────────╮                  ╭──────────────────────╮          │   │           │
+ │                               │          │   │                 │ DIVISION             │                  │ LOCATION             │          │   │           │
+ │                               │          │   │                 │ Adelaide Metro       │                  │ Mount Barker Depot   │          │   │           │
+ ╰────────────────────────────── │          │   │                 ╰──────────────────────╯                  ╰──────────────────────╯          │   │           │
 ```
 
 Item Hierarchies shows the values of the business's **Category** hierarchy, **Beer** and **Whiskey**:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Business Structure                                                                               │
-│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
-│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
-│ Catalog, in one graphical view.                                                                  │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│   Org Chart                                                                                      │
-│ ❯ Item Hierarchies                                                                               │
-│   Other Hierarchies                                                                              │
-│ Hierarchy                   Category                                                             │
-│ An optional reporting hierarchy of what this business sells or stocks, under a name of its own.  │
-│ Plenty of businesses never need one — items can always stay unassigned.                          │
-│ New Hierarchy                                                 Name of the hierarchy              │
-│ Start from                  Empty                                                                │
-│   + New Hierarchy                                                                                │
-│   [Beer]                                                                                         │
-│   [Whiskey]                                                                                      │
-│ New top-level value                                                                              │
-│ New value                                                     New value                          │
-│   Create                                                                                         │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Business Structure ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  CONFIGURATION                │                           │        Add locations, divisions, item categories and other        │                            │
+ │     Entity Tree               │                           │   hierarchies to your current business, and move things between   │                            │
+ │     Structured Editor         │                           │   them — the same screens as Locations, Hierarchies & Products    │                            │
+ │     ⚠️Chart of Accounts        │                           │           and Inventory Catalog, in one graphical view.           │                            │
+ │     New Business              │                           │                                                                   │                            │
+ │     Business Setup            │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ ││    Business Structure        │                                    Org Chart     Item Hierarchies     Other Hierarchies                                    │
+ │     Business Configuration    │                                  ───────────── ──────────────────── ─────────────────────                                  │
+ │     Report                    │                                                                                                                            │
+ │     Users                     │                                  ────────────────────────────────────────────────────────                                  │
+ │     Warehouses                │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │     ⚠️Bank Accounts            │          │                                                                                                     │           │
+ │     ⚠️Taxes                    │          │                         ╭──────────╮ ╭──────╮ ╭───────────╮ ╭─────────╮ ╭───────────╮               │           │
+ │     ⚠️Currencies               │          │              Hierarchy: │ Category │ │ Size │ │ Packaging │ │ Storage │ │ Container │               │           │
+ │     ⚠️Exchange Rates           │          │                         ╰──────────╯ ╰──────╯ ╰───────────╯ ╰─────────╯ ╰───────────╯               │           │
+ │─────────────────────────────  │          │                                                                                                     │           │
+ │     HIERARCHIES               │          │                                                                                                     │           │
+ │     Hierarchies & Products    │          │   ╭────────────────────────────────────────────────────────────────────╮                            │           │
+ │     Vocabulary                │          │   │                                                                    │                            │           │
+ │     Translations              │          │   │   An optional reporting hierarchy of what this business sells or   │                            │           │
+ │                               │          │   │    stocks, under a name of its own. Plenty of businesses never     │                            │           │
+ │                               │          │   │            need one — items can always stay unassigned.            │                            │           │
+ │                               │          │   │                                                                    │                            │           │
+ │                               │          │   ╰────────────────────────────────────────────────────────────────────╯                            │           │
+ │                               │          │   ╭ New Hierarchy ──────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Name of the hierarchy                                                                       │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭ Start from ─────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Empty ▾                                                                                     │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭─────────────────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │                                       + New Hierarchy                                       │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │   ╭ Category ───────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │    Beer                                                                                     │   │           │
+ │                               │          │   │    Whiskey                                                                                  │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │   Select a group, then press Delete to remove it.                                           │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   New top-level value                                                                               │           │
+ │                               │          │   ╭ New value ──────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ New value                                                                                   │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ ╰────────────────────────────── │          │   ╭─────────────────────────────────────────────────────────────────────────────────────────────╮   │           │
 ```
 
 And Other Hierarchies lists every hierarchy, of items or of locations, with its values:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Business Structure                                                                               │
-│ Add locations, divisions, item categories and other hierarchies to your current business, and    │
-│ move things between them — the same screens as Locations, Hierarchies & Products and Inventory   │
-│ Catalog, in one graphical view.                                                                  │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│   Org Chart                                                                                      │
-│   Item Hierarchies                                                                               │
-│ ❯ Other Hierarchies                                                                              │
-│ Every reporting hierarchy of your business, of its items or of its locations — region, bottle    │
-│ size, storage.                                                                                   │
-│ Hierarchies                                                                                      │
-│   [Category (Items)]                                                                             │
-│     Beer                                                                                         │
-│     Whiskey                                                                                      │
-│   [Container (Items)]                                                                            │
-│     Bottle                                                                                       │
-│     Carton                                                                                       │
-│   [Division (Locations)]                                                                         │
-│     Adelaide Metro                                                                               │
-│     South Australia                                                                              │
-│   [Packaging (Items)]                                                                            │
-│     Glass Bottle                                                                                 │
-│   [Size (Items)]                                                                                 │
-│   … 4 more                                                                                       │
-│ New Hierarchy                                                                                    │
-│ New Hierarchy                                                 Hierarchy name, e.g. Storage       │
-│ Type                                                                                             │
-│   Create                                                                                         │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Business Structure ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  CONFIGURATION                │                           │        Add locations, divisions, item categories and other        │                            │
+ │     Entity Tree               │                           │   hierarchies to your current business, and move things between   │                            │
+ │     Structured Editor         │                           │   them — the same screens as Locations, Hierarchies & Products    │                            │
+ │     ⚠️Chart of Accounts        │                           │           and Inventory Catalog, in one graphical view.           │                            │
+ │     New Business              │                           │                                                                   │                            │
+ │     Business Setup            │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ ││    Business Structure        │                                    Org Chart     Item Hierarchies     Other Hierarchies                                    │
+ │     Business Configuration    │                                  ───────────── ──────────────────── ─────────────────────                                  │
+ │     Report                    │                                                                                                                            │
+ │     Users                     │                                  ────────────────────────────────────────────────────────                                  │
+ │     Warehouses                │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │     ⚠️Bank Accounts            │          │                                                                                                     │           │
+ │     ⚠️Taxes                    │          │   ╭────────────────────────────────────────────────────────────────────╮                            │           │
+ │     ⚠️Currencies               │          │   │                                                                    │                            │           │
+ │     ⚠️Exchange Rates           │          │   │   Every reporting hierarchy of your business, of its items or of   │                            │           │
+ │─────────────────────────────  │          │   │           its locations — region, bottle size, storage.            │                            │           │
+ │     HIERARCHIES               │          │   │                                                                    │                            │           │
+ │     Hierarchies & Products    │          │   ╰────────────────────────────────────────────────────────────────────╯                            │           │
+ │     Vocabulary                │          │   ╭ Hierarchies ────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │     Translations              │          │   │    Category (Items)                                                                         │   │           │
+ │                               │          │   │      Beer                                                                                   │   │           │
+ │                               │          │   │      Whiskey                                                                                │   │           │
+ │                               │          │   │    Container (Items)                                                                        │   │           │
+ │                               │          │   │      Bottle                                                                                 │   │           │
+ │                               │          │   │      Carton                                                                                 │   │           │
+ │                               │          │   │    Division (Locations)                                                                     │   │           │
+ │                               │          │   │      Adelaide Metro                                                                         │   │           │
+ │                               │          │   │      South Australia                                                                        │   │           │
+ │                               │          │   │    Packaging (Items)                                                                        │   │           │
+ │                               │          │   │      Glass Bottle                                                                           │   │           │
+ │                               │          │   │    Size (Items)                                                                             │   │           │
+ │                               │          │   │      330ml                                                                                  │   │           │
+ │                               │          │   │      700ml                                                                                  │   │           │
+ │                               │          │   │    Storage (Items)                                                                          │   │           │
+ │                               │          │   │      Secure                                                                                 │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │   Select a hierarchy or value, then press Delete to remove it.                              │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   │                                                                                             │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   New Hierarchy                                                                                     │           │
+ │                               │          │   ╭ New Hierarchy ──────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Hierarchy name, e.g. Storage                                                                │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭ Type ───────────────────────────────────────────────────────────────────────────────────────╮   │           │
+ │                               │          │   │ Of items ▾                                                                                  │   │           │
+ │                               │          │   ╰─────────────────────────────────────────────────────────────────────────────────────────────╯   │           │
+ ╰────────────────────────────── │          │                                                                                                     │           │
 ```
 
 ## Purchasing
 
-Each screen is shown as it first opens --- this chapter posts nothing, so the figures above and in the web chapter stay as they are. Each asks for the same fields as the web app's screen of the same name, in the same order; the screen's action is the first of the choices at the bottom.
+Each screen is shown as it first opens --- this chapter posts nothing, so the figures above and in the web chapter stay as they are.
 
 **Purchase** (on account, from a provider):
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ AP Purchase                                                                                      │
-│ A purchase from a provider on credit — debits an expense or asset account, credits their         │
-│ Accounts Payable balance.                                                                        │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Date                                                                                             │
-│ Reference                                               e.g. PO-1001                             │
-│ Provider                  Select provider…                                                       │
-│ Account (what this        Select account…                                                        │
-│ purchase was for)                                                                                │
-│ Tax %                                                                                            │
-│ Location                  Not yet known                                                          │
-│ Description                                             optional                                 │
-│                                                                                                  │
-│                                                                                                  │
-│ Item                                                    e.g. Golden Lager 330ml                  │
-│ Quantity                                                blank keeps 1                            │
-│ Unit price                                                                                       │
-│                                                                                                  │
-│   Save                                                                                           │
-│   Add another line                                                                               │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ AP Purchase ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                            ╭─────────────────────────────────────────────────────────────────╮                             │
+ │                               │                            │                                                                 │                             │
+ │  ACCOUNTS PAYABLE             │                            │   A purchase from a provider on credit — debits an expense or   │                             │
+ │  (CREDITORS / PURCHASING)     │                            │     asset account, credits their Accounts Payable balance.      │                             │
+ ││    Purchase                  │                            │                                                                 │                             │
+ │     Cash Purchase             │                            ╰─────────────────────────────────────────────────────────────────╯                             │
+ │     Payment                   │                                                                                                                            │
+ │     Purchase Invoices         │                                                          Loading…                                                          │
+ │     Purchase Order            │                                                                                                                            │
+ │     RFQ (Request for          │                                                                                                                            │
+ │     Quotation)                │                                                                                                                            │
+ │     Stock Receipt             │                                                                                                                            │
+ │     ⚠️Generate Purchase        │                                                                                                                            │
+ │     Orders                    │                                                                                                                            │
+ │     Locations                 │                                                                                                                            │
+ │     Aged Payables             │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 **Cash Purchase** (from the 'Cash' provider, posted and paid off in full the same instant):
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Cash Purchase                                                                                    │
-│ A purchase from the 'Cash' provider — posted exactly like any on-account purchase, then paid off │
-│ in full the same instant, so the balance is real even if only for a moment. Choose any real      │
-│ location to receive stock at, including a warehouse — possibly the start of a real wholesale     │
-│ channel.                                                                                         │
-│ Tutorial Wine Retail Business — Actual 2027-28 — Provider: Cash                                  │
-│ Date                                                                                             │
-│ Receive at location       Head Office                                                            │
-│                                                                                                  │
-│                                                                                                  │
-│ Item                                                    e.g. Golden Lager 330ml                  │
-│ Quantity                                                blank keeps 1                            │
-│ Unit price                                                                                       │
-│ Tax                                                                                              │
-│ Payment method            Cash                                                                   │
-│                                                                                                  │
-│   Complete purchase                                                                              │
-│   Add another line                                                                               │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Cash Purchase ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  ACCOUNTS PAYABLE             │                           │   A purchase from the 'Cash' provider — posted exactly like any   │                            │
+ │  (CREDITORS / PURCHASING)     │                           │   on-account purchase, then paid off in full the same instant,    │                            │
+ │     Purchase                  │                           │   so the balance is real even if only for a moment. Choose any    │                            │
+ ││    Cash Purchase             │                           │    real location to receive stock at, including a warehouse —     │                            │
+ │     Payment                   │                           │          possibly the start of a real wholesale channel.          │                            │
+ │     Purchase Invoices         │                           │                                                                   │                            │
+ │     Purchase Order            │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ │     RFQ (Request for          │   Tutorial Wine Retail Business — Actual 2027-28 — Provider: Cash                                                          │
+ │     Quotation)                │                                                                                                                            │
+ │     Stock Receipt             │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │     ⚠️Generate Purchase        │   ╭ Date ────────────────╮  ╭ Receive at location ─╮                                                                       │
+ │     Orders                    │   │ 2026-12-05           │  │ Head Office ▾        │                                                                       │
+ │     Locations                 │   ╰──────────────────────╯  ╰──────────────────────╯                                                                       │
+ │     Aged Payables             │    Item                            Quantity               Unit price             Tax                    Storage            │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    e.g. Golden Lager 330ml                      1                   0.00                   0.00                            │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │                                                                                                                            │
+ │                               │   ╭ Payment method ─╮                                                                                                      │
+ │                               │   │    (•)  Cash    │                                                                                                      │
+ │                               │   │                 │                                                                                                      │
+ │                               │   │    ( )  EFT     │                                                                                                      │
+ │                               │   ╰─────────────────╯                                                                                                      │
+ │                               │                                                                                                                            │
+ │                               │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                 Complete purchase                                                  │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 **Purchase Order** (a commitment to buy --- no ledger effect until a Stock Receipt fulfills it):
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Purchase Order                                                                                   │
-│ Commits to buying from a provider — memo only, no real ledger effect until a Stock Receipt       │
-│ fulfills it (all or item).                                                                       │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Date                                                                                             │
-│ Reference                                               e.g. PO-1001                             │
-│ Item                      Select item…                                                           │
-│ Provider                  Select provider…                                                       │
-│ Quantity                                                                                         │
-│ Price per unit                                                                                   │
-│ Delivery location         Not yet known                                                          │
-│ Description                                             optional                                 │
-│                                                                                                  │
-│                                                                                                  │
-│   Save                                                                                           │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Purchase Order ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭───────────────────────────────────────────────────────────────────╮                            │
+ │                               │                           │                                                                   │                            │
+ │  ACCOUNTS PAYABLE             │                           │   Commits to buying from a provider — memo only, no real ledger   │                            │
+ │  (CREDITORS / PURCHASING)     │                           │      effect until a Stock Receipt fulfills it (all or item).      │                            │
+ │     Purchase                  │                           │                                                                   │                            │
+ │     Cash Purchase             │                           ╰───────────────────────────────────────────────────────────────────╯                            │
+ │     Payment                   │                                                                                                                            │
+ │     Purchase Invoices         │                                                          Loading…                                                          │
+ ││    Purchase Order            │                                                                                                                            │
+ │     RFQ (Request for          │                                                                                                                            │
+ │     Quotation)                │                                                                                                                            │
+ │     Stock Receipt             │                                                                                                                            │
+ │     ⚠️Generate Purchase        │                                                                                                                            │
+ │     Orders                    │                                                                                                                            │
+ │     Locations                 │                                                                                                                            │
+ │     Aged Payables             │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 **Payment** (to a provider --- debits their Accounts Payable balance, credits Cash and Bank). Once a provider is chosen, their posted invoices with something outstanding are listed under the payment, each with an amount to allocate to it:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ AP Payment                                                                                       │
-│ A payment to a provider — debits their Accounts Payable balance, credits Cash and Bank.          │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Provider                    Select provider…                                                     │
-│ Date                                                          blank keeps 2026-11-29             │
-│ Reference                                                     e.g. PMT-1001                      │
-│ Amount                                                        0.00                               │
-│ Description                                                   optional                           │
-│   Save                                                                                           │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ AP Payment ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                              ╭─────────────────────────────────────────────────────────────╮                               │
+ │                               │                              │                                                             │                               │
+ │  ACCOUNTS PAYABLE             │                              │   A payment to a provider — debits their Accounts Payable   │                               │
+ │  (CREDITORS / PURCHASING)     │                              │               balance, credits Cash and Bank.               │                               │
+ │     Purchase                  │                              │                                                             │                               │
+ │     Cash Purchase             │                              ╰─────────────────────────────────────────────────────────────╯                               │
+ ││    Payment                   │                                                 ╭ Provider ─────────────╮                                                  │
+ │     Purchase Invoices         │                                                 │ Select provider… ▾    │                                                  │
+ │     Purchase Order            │                                                 ╰───────────────────────╯                                                  │
+ │     RFQ (Request for          │                                                                                                                            │
+ │     Quotation)                │   ╭ Date ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │     Stock Receipt             │   │ 2026-12-05                                                                                                         │   │
+ │     ⚠️Generate Purchase        │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │     Orders                    │                                                                                                                            │
+ │     Locations                 │   ╭ Reference ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │     Aged Payables             │   │ e.g. PMT-1001                                                                                                      │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   ╭ Amount ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │ 0.00                                                                                                               │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   ╭ Description ───────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │ optional                                                                                                           │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                        Save                                                        │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Sales
@@ -415,246 +799,597 @@ sql-ledger-ts — text user interface
 **AR Sale** (the menu's **Sale** link --- a sale to a customer on credit):
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ AR Sale                                                                                          │
-│ A sale to a customer on credit — debits their Accounts Receivable balance, credits Sales         │
-│ Revenue.                                                                                         │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Date                                                                                             │
-│ Reference                                               e.g. INV-1001                            │
-│ Customer                  Select customer…                                                       │
-│ Tax %                                                                                            │
-│ Location                  Not yet known                                                          │
-│ Description                                             optional                                 │
-│                                                                                                  │
-│                                                                                                  │
-│ Item                                                    e.g. Golden Lager 330ml                  │
-│ Quantity                                                blank keeps 1                            │
-│ Unit price                                                                                       │
-│                                                                                                  │
-│   Save                                                                                           │
-│   Add another line                                                                               │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ AR Sale ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                               ╭────────────────────────────────────────────────────────────╮                               │
+ │                               │                               │                                                            │                               │
+ │  ACCOUNTS RECEIVABLE          │                               │   A sale to a customer on credit — debits their Accounts   │                               │
+ │  (DEBTORS / SALES)            │                               │         Receivable balance, credits Sales Revenue.         │                               │
+ ││    Sale                      │                               │                                                            │                               │
+ │     Cash Sale                 │                               ╰────────────────────────────────────────────────────────────╯                               │
+ │     Receipt                   │                                                                                                                            │
+ │     Sales Invoices            │                                                          Loading…                                                          │
+ │     Sales Order               │                                                                                                                            │
+ │     Quotation                 │                                                                                                                            │
+ │     Stock Dispatch            │                                                                                                                            │
+ │     ⚠️Generate Sales           │                                                                                                                            │
+ │     Invoices                  │                                                                                                                            │
+ │     Reminders                 │                                                                                                                            │
+ │     Customers                 │                                                                                                                            │
+ │     Sales Report              │                                                                                                                            │
+ │     Sales and Margin          │                                                                                                                            │
+ │     Aged Receivables          │                                                                                                                            │
+ │     Customer Statement        │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 **Cash Sale** (to the 'Cash' customer, posted and paid off in full the same instant):
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Cash Sale                                                                                        │
-│ A sale to the 'Cash' customer — posted exactly like any on-account sale, then paid off in full   │
-│ the same instant, so the balance is real even if only for a moment. Choose any real location to  │
-│ dispatch from, including a warehouse — possibly the start of a real wholesale channel. The       │
-│ everyday retail register is the real POS Terminal; this is the same real mechanism for a larger, │
-│ non-register sale.                                                                               │
-│ Tutorial Wine Retail Business — Actual 2027-28 — Customer: Cash                                  │
-│ Date                                                                                             │
-│ Dispatch from location    Head Office                                                            │
-│                                                                                                  │
-│                                                                                                  │
-│ Item                                                    e.g. Golden Lager 330ml                  │
-│ Quantity                                                blank keeps 1                            │
-│ Unit price                                                                                       │
-│ Tax                                                                                              │
-│ Payment method            Cash                                                                   │
-│                                                                                                  │
-│   Complete sale                                                                                  │
-│   Add another line                                                                               │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Cash Sale ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  ACCOUNTS RECEIVABLE          │                           │      A sale to the 'Cash' customer — posted exactly like any       │                           │
+ │  (DEBTORS / SALES)            │                           │    on-account sale, then paid off in full the same instant, so     │                           │
+ │     Sale                      │                           │   the balance is real even if only for a moment. Choose any real   │                           │
+ ││    Cash Sale                 │                           │    location to dispatch from, including a warehouse — possibly     │                           │
+ │     Receipt                   │                           │     the start of a real wholesale channel. The everyday retail     │                           │
+ │     Sales Invoices            │                           │      register is the real POS Terminal; this is the same real      │                           │
+ │     Sales Order               │                           │             mechanism for a larger, non-register sale.             │                           │
+ │     Quotation                 │                           │                                                                    │                           │
+ │     Stock Dispatch            │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │     ⚠️Generate Sales           │   Tutorial Wine Retail Business — Actual 2027-28 — Customer: Cash                                                          │
+ │     Invoices                  │                                                                                                                            │
+ │     Reminders                 │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │     Customers                 │   ╭ Date ────────────────╮  ╭ Dispatch from location ─╮                                                                    │
+ │     Sales Report              │   │ 2026-12-05           │  │ Head Office ▾           │                                                                    │
+ │     Sales and Margin          │   ╰──────────────────────╯  ╰─────────────────────────╯                                                                    │
+ │     Aged Receivables          │    Item                            Quantity               Unit price             Tax                    Storage            │
+ │     Customer Statement        │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    e.g. Golden Lager 330ml                      1                   0.00                   0.00                            │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │                                                                                                                            │
+ │                               │   ╭ Payment method ─╮                                                                                                      │
+ │                               │   │    (•)  Cash    │                                                                                                      │
+ │                               │   │                 │                                                                                                      │
+ │                               │   │    ( )  EFT     │                                                                                                      │
+ │                               │   ╰─────────────────╯                                                                                                      │
+ │                               │                                                                                                                            │
+ │                               │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                   Complete sale                                                    │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
-**Customers** --- the business's account-based customers; **Show everything** lists employees, providers and manufacturers too. Choosing one shows their email, payment terms, credit limit, invoice language and history, and below them their addresses, phones and contact people: ↓ past **Save** reaches those lists, **I** adds an entry (Enter on its type steps through the types not used yet, then its fields; **Save** saves it), **Delete** removes the one highlighted:
+**Customers** --- the business's account-based customers. Choosing one shows their details, and their addresses, phones and contact people, as in the browser:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Customers                                                                                        │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Real, account-based customers — created automatically the first time one is used on an AR Sale.  │
-│ A walk-in POS sale never creates one of these.                                                   │
-│ ❯ Show everything (employees, customers, providers, manufacturers)                               │
-│ Customers                                                                                        │
-│ None yet.                                                                                        │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Customers ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  ACCOUNTS RECEIVABLE          │                           │     Real, account-based customers — created automatically the      │                           │
+ │  (DEBTORS / SALES)            │                           │   first time one is used on an AR Sale. A walk-in POS sale never   │                           │
+ │     Sale                      │                           │                       creates one of these.                        │                           │
+ │     Cash Sale                 │                           │                                                                    │                           │
+ │     Receipt                   │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │     Sales Invoices            │                              Show everything (employees, customers, providers, manufacturers)                              │
+ │     Sales Order               │   ╭ Customers ────────────────╮                                                                                            │
+ │     Quotation                 │   │                           │                                                                                            │
+ │     Stock Dispatch            │   │                           │                                                                                            │
+ │     ⚠️Generate Sales           │   │  None yet.                │                                                                                            │
+ │     Invoices                  │   │                           │                                                                                            │
+ │     Reminders                 │   │                           │                                                                                            │
+ ││    Customers                 │   ╰───────────────────────────╯                                                                                            │
+ │     Sales Report              │                                                                                                                            │
+ │     Sales and Margin          │                                                                                                                            │
+ │     Aged Receivables          │                                                                                                                            │
+ │     Customer Statement        │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## POS Terminal
 
-The everyday retail register, at one of the business's retail locations --- here **Main Street Cellar**. **I** adds a line (or a product is scanned or searched for by name), and **Complete sale** sells the cart:
+The everyday retail register, at one of the business's retail locations:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ POS Terminal                                                                                     │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Store                       Main Street Cellar (Adelaide)                                        │
-│ Sale                        Cash Sale                                                            │
-│ Payment method              Cash                                                                 │
-│ Cash tendered                                                 0.00                               │
-│ Scan or search a product                                      Scan barcode or type a name…       │
-│ Subtotal: 0.00                                                                                   │
-│ Tax: 0.00                                                                                        │
-│ Total: 0.00                                                                                      │
-│ Change due: 0.00                                                                                 │
-│   No lines yet — press I to add one.                                                             │
-│ ❯ Complete sale                                                                                  │
-│ Add a foreign-currency terminal                                                                  │
-│ Terminal name                                                                                    │
-│ Currency                                                      e.g. USD                           │
-│   Add                                                                                            │
-│ Customer registrations awaiting verification                                                     │
-│ Check the customer's actual card/ID against what's shown here before approving.                  │
-│ No customer registrations await verification.                                                    │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ POS Terminal ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭──────────────────╭ Store ──────────────────────────╮  ╭───────────────╮ ╭────────────────╮  ╭ Payment method ─╮  ╭ Cash tendered ───────╮                  │
+ │                  │ Main Street Cellar (Adelaide) ▾ │  │   Cash Sale   │ │   On account   │  │ Cash ▾          │  │ 0.00                 │                  │
+ │  CASH            ╰─────────────────────────────────╯  ╰───────────────╯ ╰────────────────╯  ╰─────────────────╯  ╰──────────────────────╯                  │
+ ││    POS Terminal (retail      │                                                                                                                            │
+ ││    register)                 │   ╭ Scan or search a product ─╮                                                                                            │
+ │     Cash Flow Forecast        │   │ Scan barcode or type a na │                                                                                            │
+ │                               │   ╰───────────────────────────╯                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   Subtotal: 0.00                                                                                                           │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   Tax: 0.00                                                                                                                │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   Total: 0.00                                                                                                              │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   Change due: 0.00                                                                                                         │
+ │                               │                                                                                                                            │
+ │                               │    Item                   Qty                Unit price                                     Tax                            │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │   ╭───────────────────╮                                                                                                    │
+ │                               │   │   Complete sale   │                                                                                                    │
+ │                               │   ╰───────────────────╯                                                                                                    │
+ │                               │   Add a foreign-currency terminal                                                                                          │
+ │                               │   ╭ Terminal name ─────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                                                                                    │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   ╭ Currency ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │ e.g. USD                                                                                                           │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                        Add                                                         │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │   Customer registrations awaiting verification                                                                             │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │   No customer registrations await verification.                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Locations
 
-The business's locations, as the web app's Locations screen lists them. **I** opens the **New Location** form (name, city, type and time zone); choosing a location shows its type, time zone, city and capacities to edit, its currencies, and its containers:
+The business's locations, as the web app's Locations screen lists them:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Locations                                                                                        │
-│ Retail outlets and warehouses — each has a real street address and phone number (the exact same  │
-│ mechanism already used for customers and providers), a city (locations in the same city can      │
-│ transfer stock between each other), and the real physical capacity of the space. Retail outlets  │
-│ track both shelving (bottles) and floor area (cartons), and, separately, real cold storage       │
-│ (sparkling wine, some beer) — genuinely smaller, distinct real estate, not a subdivision of the  │
-│ same shelf space, with its own real total. A warehouse deals in full cartons only.               │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ ❯ Head Office                                                                                    │
-│   Main Street Cellar                                                                             │
-│   Mount Barker Depot                                                                             │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Locations ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  ACCOUNTS PAYABLE             │                           │   Retail outlets and warehouses — each has a real street address   │                           │
+ │  (CREDITORS / PURCHASING)     │                           │    and phone number (the exact same mechanism already used for     │                           │
+ │     Purchase                  │                           │    customers and providers), a city (locations in the same city    │                           │
+ │     Cash Purchase             │                           │   can transfer stock between each other), and the real physical    │                           │
+ │     Payment                   │                           │     capacity of the space. Retail outlets track both shelving      │                           │
+ │     Purchase Invoices         │                           │   (bottles) and floor area (cartons), and, separately, real cold   │                           │
+ │     Purchase Order            │                           │      storage (sparkling wine, some beer) — genuinely smaller,      │                           │
+ │     RFQ (Request for          │                           │     distinct real estate, not a subdivision of the same shelf      │                           │
+ │     Quotation)                │                           │     space, with its own real total. A warehouse deals in full      │                           │
+ │     Stock Receipt             │                           │                           cartons only.                            │                           │
+ │     ⚠️Generate Purchase        │                           │                                                                    │                           │
+ │     Orders                    │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ ││    Locations                 │   ╭────────────────────────────────────────────────────────────────╮                                                       │
+ │     Aged Payables             │   │                                                                │                                                       │
+ │                               │   │   Head Office Adelaide · Warehouse                             │                                                       │
+ │                               │   │   Main Street Cellar Adelaide · Retail                         │                                                       │
+ │                               │   │   Mount Barker Depot Mount Barker · Warehouse                  │                                                       │
+ │                               │   │  Insert adds a new location. Delete removes the selected one.  │                                                       │
+ │                               │   │                                                                │                                                       │
+ │                               │   │                                                                │                                                       │
+ │                               │   ╰────────────────────────────────────────────────────────────────╯                                                       │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Quotations
 
-A quotation is a Sales Order staged but not yet posted. Below the form, each quotation is listed with what can be done to it now --- **Mark sent**, **Accept → Order**, **Reject**, by its status; Enter on one does it:
+A quotation is a Sales Order staged but not yet posted. Each is listed with what can be done to it now --- **Mark sent**, **Accept → Order**, **Reject**, by its status:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Quotations                                                                                       │
-│ A quote to a customer — a real Sales Order, staged but not yet posted. Accepting it posts the    │
-│ exact same order a Sales Order screen would create.                                              │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Date                                                                                             │
-│ Reference                                               e.g. QUOTE-1001                          │
-│ Expires                                                                                          │
-│ Customer                  Select customer…                                                       │
-│ Item                      Select item…                                                           │
-│ Quantity                                                                                         │
-│ Price per unit                                                                                   │
-│ Dispatch location         Not yet known                                                          │
-│ Description                                             optional                                 │
-│                                                                                                  │
-│                                                                                                  │
-│   Save draft                                                                                     │
-│ No quotations yet.                                                                               │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Quotations ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  ACCOUNTS RECEIVABLE          │                           │   A quote to a customer — a real Sales Order, staged but not yet   │                           │
+ │  (DEBTORS / SALES)            │                           │   posted. Accepting it posts the exact same order a Sales Order    │                           │
+ │     Sale                      │                           │                        screen would create.                        │                           │
+ │     Cash Sale                 │                           │                                                                    │                           │
+ │     Receipt                   │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │     Sales Invoices            │   Tutorial Wine Retail Business — Actual 2027-28                                                                           │
+ │     Sales Order               │                                                                                                                            │
+ ││    Quotation                 │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │     Stock Dispatch            │   ╭ Date ────────────────╮  ╭ Reference ───────────╮  ╭ Expires ─────────────╮  ╭ Customer ──────────────╮  ╭ Item ──────────
+ │     ⚠️Generate Sales           │   │ 2026-12-05           │  │ e.g. QUOTE-1001      │  │                      │  │ Select customer… ▾     │  │ Select item… ▾
+ │     Invoices                  │   ╰──────────────────────╯  ╰──────────────────────╯  ╰──────────────────────╯  ╰────────────────────────╯  ╰────────────────
+ │     Reminders                 │
+ │     Customers                 │   ╭ Quantity ────────────╮  ╭ Price per unit ──────╮  ╭ Dispatch location ─────╮  ╭ Description ───────────╮
+ │     Sales Report              │   │ 0                    │  │ 0.00                 │  │ Not yet known ▾        │  │ optional               │
+ │     Sales and Margin          │   ╰──────────────────────╯  ╰──────────────────────╯  ╰────────────────────────╯  ╰────────────────────────╯
+ │     Aged Receivables          │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │     Customer Statement        │   │                                                     Save draft                                                     │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │    Reference                   Customer                 Item           Status              Expires                         │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │    No quotations yet.                                                                                                      │
+ │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Sales and Margin
 
-The pivot of sales by any two of the business's axes. **Rows** and **Columns** are lists (Enter chooses); the pivot is drawn as text, each row's value with each column's under it and the row's total, the grand total first:
+The pivot of sales by any two of the business's axes, chosen above it:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Sales and Margin                                                                                 │
-│ Sales against their cost of goods sold, broken down by any two of Item, Category, Location and   │
-│ the business's own hierarchies. Drag a field into Rows or Columns (⇄ swaps them); in each row    │
-│ the margin is shaded from the weakest (red) to the strongest (green) — click a heading, such as  │
-│ Sales, to shade by it instead — an item's under-performing and excellent locations, or a         │
-│ location's best and worst items.                                                                 │
-│ From                                        blank: all time                                      │
-│ To                                          blank: all time                                      │
-│ Rows                ❯ Item                                                                       │
-│                       Category                                                                   │
-│                       Size                                                                       │
-│                       Packaging                                                                  │
-│                       Division                                                                   │
-│ Columns             Location                                                                     │
-│ Total   Sales 80.00   COGS 56.00   Margin 24.00                                                  │
-│                                                                                                  │
-│ Amber Ale 330ml                                                                                  │
-│                            Sales 80.00   COGS 56.00   Margin 24.00   Margin % 30.0%              │
-│                                                                                                  │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Sales and Margin ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │                               │                           │                                                                    │                           │
+ │  ACCOUNTS RECEIVABLE          │                           │   Sales against their cost of goods sold, broken down by any two   │                           │
+ │  (DEBTORS / SALES)            │                           │         of Item, Category, Location and the business's own         │                           │
+ │     Sale                      │                           │   hierarchies. Drag a field into Rows or Columns (⇄ swaps them);   │                           │
+ │     Cash Sale                 │                           │   in each row the margin is shaded from the weakest (red) to the   │                           │
+ │     Receipt                   │                           │    strongest (green) — click a heading, such as Sales, to shade    │                           │
+ │     Sales Invoices            │                           │      by it instead — an item's under-performing and excellent      │                           │
+ │     Sales Order               │                           │          locations, or a location's best and worst items.          │                           │
+ │     Quotation                 │                           │                                                                    │                           │
+ │     Stock Dispatch            │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │     ⚠️Generate Sales           │                                     ╭ From ────────────────╮  ╭ To ──────────────────╮                                     │
+ │     Invoices                  │                                     │                      │  │                      │                                     │
+ │     Reminders                 │                                     ╰──────────────────────╯  ╰──────────────────────╯                                     │
+ │     Customers                 │                                                                                                                            │
+ │     Sales Report              │     AVAILABLE FIELDS                                              ROWS                        COLUMNS                      │
+ ││    Sales and Margin          │     ╭──────────────────────────────────────────────────────────╮  ╭─────────────────────╮     ╭─────────────────────╮      │
+ │     Aged Receivables          │     │ ╭────────────╮ ╭────────╮ ╭─────────────╮ ╭────────────╮ │  │ ╭────────╮          │     │ ╭────────────╮      │      │
+ │     Customer Statement        │     │ │  Category  │ │  Size  │ │  Packaging  │ │  Division  │ │  │ │  Item  │          │  ⇄  │ │  Location  │      │      │
+ │                               │     │ ╰────────────╯ ╰────────╯ ╰─────────────╯ ╰────────────╯ │  │ ╰────────╯          │     │ ╰────────────╯      │      │
+ │                               │     ╰──────────────────────────────────────────────────────────╯  ╰─────────────────────╯     ╰─────────────────────╯      │
+ │                               │                                                                   Every Item ▾                Every Location ▾             │
+ │                               │                                                                                                                            │
+ │                               │                                          Total Sales   Total COGS   Total Margin                                           │
+ │                               │                                             80.00        56.00         24.00                                               │
+ │                               │                                                                                                                            │
+ │                               │    Item \ Location        Main Street Cellar                    Total                                                      │
+ │                               │   ─────────────────────────────────────────────────────────────────────────────────                                        │
+ │                               │                     Sales   COGS  Margin  Margin %  Sales   COGS  Margin  Margin %                                         │
+ │                               │   ─────────────────────────────────────────────────────────────────────────────────                                        │
+ │                               │    Amber Ale 330ml  80.00  56.00   24.00     30.0%  80.00  56.00   24.00     30.0%                                         │
+ │                               │   ─────────────────────────────────────────────────────────────────────────────────                                        │
+ │                               │   ─────────────────────────────────────────────────────────────────────────────────                                        │
+ │                               │    Total            80.00  56.00   24.00     30.0%  80.00  56.00   24.00     30.0%                                         │
+ │                               │   ─────────────────────────────────────────────────────────────────────────────────                                        │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 
 ## Year End Close
 
-Closing the books and rolling over to the next financial year, on one screen. **Preview the close** shows the journal the close would post; **Reject** drops it, **Accept and close** posts it. The rollover's **Resolve opening balances** and **Accept and roll over** work the same way. Shown here only as it opens: this chapter posts nothing:
+Closing the books and rolling over to the next financial year, on one page. Shown here only as it opens: this chapter posts nothing:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Year End Close                                                                                   │
-│ A real, one-time close: zeros every real income and expense account, posting the real, net       │
-│ difference into a real equity account as one, single, balanced entry.                            │
-│ Real balance-sheet accounts — Cash, Inventory, Accounts Receivable/Payable, and every other real │
-│ asset/liability — are never touched by this process at all. Their real, ending balance simply    │
-│ carries forward as-is, automatically becoming the new period's own opening balance, since a real │
-│ balance-sheet account is a genuine, persistent running total, not something that resets each     │
-│ period the way income and expense do.                                                            │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ Reporting Period            ❯ Pick a period…                                                     │
-│ As of date                                          blank keeps 2026-11-29                       │
-│ Retained earnings account   Owner's Equity                                                       │
-│ Close the books                                                                                  │
-│ Nothing posts yet — the next step shows the real, proposed general journal entry for you to      │
-│ review, before anything is actually closed.                                                      │
-│   Preview the close                                                                              │
-│ Roll over to a new period                                                                        │
-│ Carries every real, non-zero Balance Sheet account — Cash, Inventory, Accounts                   │
-│ Receivable/Payable, and every other real asset/liability/equity — forward into a new ledger as   │
-│ that ledger's own opening balance, as of the date above. Run this after closing the books above, │
-│ since a real rollover should only ever carry forward real Balance Sheet accounts once            │
-│ Income/Expense have already been closed into Retained Earnings.                                  │
-│ New ledger                  + New ledger…                                                        │
-│ New ledger name                                     New ledger name                              │
-│   Resolve opening balances                                                                       │
-│ Enter next / choose · ↑ previous · a blank field keeps its default · Escape back to menu         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Year End Close ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │                            ╭──────────────────────────────────────────────────────────────────╮                            │
+ │                               │                            │                                                                  │                            │
+ │  GENERAL LEDGER               │                            │   A real, one-time close: zeros every real income and expense    │                            │
+ │     General Journal           │                            │   account, posting the real, net difference into a real equity   │                            │
+ │     Journal Entries           │                            │             account as one, single, balanced entry.              │                            │
+ │     ⚠️Reconciliation           │                            │                                                                  │                            │
+ │     ⚠️FX Adjustment            │                            ╰──────────────────────────────────────────────────────────────────╯                            │
+ │     Trial Balance             │                           ╭────────────────────────────────────────────────────────────────────╮                           │
+ │     Balance Sheet             │                           │                                                                    │                           │
+ │     Profit and Loss           │                           │      Real balance-sheet accounts — Cash, Inventory, Accounts       │                           │
+ │     New Stock on Hand         │                           │   Receivable/Payable, and every other real asset/liability — are   │                           │
+ │     Compare Ledgers           │                           │      never touched by this process at all. Their real, ending      │                           │
+ │     Accounting Periods        │                           │    balance simply carries forward as-is, automatically becoming    │                           │
+ ││    Year End Close            │                           │         the new period's own opening balance, since a real         │                           │
+ │                               │                           │   balance-sheet account is a genuine, persistent running total,    │                           │
+ │                               │                           │      not something that resets each period the way income and      │                           │
+ │                               │                           │                            expense do.                             │                           │
+ │                               │                           │                                                                    │                           │
+ │                               │                           ╰────────────────────────────────────────────────────────────────────╯                           │
+ │                               │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   Tutorial Wine Retail Business — Actual 2027-28                                                    │           │
+ │                               │          │   ───────────────────────────────────────────────────────────────────────────────────────────────   │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   ╭ Reporting Period ───────────╮  ╭ As of date ────────────────╮  ╭ Retained earnings account ─╮   │           │
+ │                               │          │   │ Pick a period… ▾            │  │ 2026-12-05                 │  │ Owner's Equity ▾           │   │           │
+ │                               │          │   │ Computed from this          │  │                            │  │                            │   │           │
+ │                               │          │   │ business's own              │  │                            │  │                            │   │           │
+ │                               │          │   │ financial-year start date   │  │                            │  │                            │   │           │
+ │                               │          │   │ and reporting frequency —   │  ╰────────────────────────────╯  ╰────────────────────────────╯   │           │
+ │                               │          │   │ pick one to fill in the     │                                                                   │           │
+ │                               │          │   │ as-of date (and, below, a   │                                                                   │           │
+ │                               │          ╰───│ suggested new ledger name)  │───────────────────────────────────────────────────────────────────╯           │
+ │                               │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   Close the books                                                                                   │           │
+ │                               │          │   Nothing posts yet — the next step shows the real, proposed general journal entry for you to       │           │
+ │                               │          │   review, before anything is actually closed.                                                       │           │
+ │                               │          │   ╭───────────────────────╮                                                                         │           │
+ │                               │          │   │   Preview the close   │                                                                         │           │
+ │                               │          │   ╰───────────────────────╯                                                                         │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │                                                                                                     │           │
+ │                               │          ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯           │
+ │                               │          ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮           │
+ │                               │          │                                                                                                     │           │
+ │                               │          │   Roll over to a new period                                                                         │           │
+ │                               │          │   ╭────────────────────────────────────────────────────────────────────╮                            │           │
+ │                               │          │   │                                                                    │                            │           │
+ │                               │          │   │     Carries every real, non-zero Balance Sheet account — Cash,     │                            │           │
+ │                               │          │   │    Inventory, Accounts Receivable/Payable, and every other real    │                            │           │
+ ╰────────────────────────────── │          │   │     asset/liability/equity — forward into a new ledger as that     │                            │           │
 ```
 
 ## Users
 
-Setup's lists open as the web app's do: the records, then the chosen one's fields. Here the users, and under them the roles each holds in a business: Enter on a user's row there shows its roles as checks, and **Reset password**:
+The users, and the roles each holds in a business:
 
 ```
-sql-ledger-ts — text user interface
-╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Users                                                                                            │
-│ Tutorial Wine Retail Business — Actual 2027-28                                                   │
-│ ❯ admin  Active                                                                                  │
-│   multirole1  Active                                                                             │
-│ Insert adds a new user. Delete deactivates the selected, active user.                            │
-│ Roles per business                                                                               │
-│ Which roles a user holds in one specific business — a separate fact from the global role above,  │
-│ additive and independent of it.                                                                  │
-│ Business                    Tutorial Wine Retail Business                                        │
-│   admin                                                                                          │
-│   multirole1                                                                                     │
-│ Enter next / choose · ↑ previous · I add · Delete remove · Escape back                           │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 10:20:49 AM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out─
+ │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
+ │           Better            │ │
+ │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
+ │        Multi-Ledger         │ │
+ │                             │ │
+ │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
+ ╰─────────────────────────────╯ ╭ Users ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ ╭────────────────────────────── │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │                               │   │                                                                                                                    │   │
+ │  CONFIGURATION                │   │     Username      Active    Administrator    Bookkeeper    Read-Only    Developer    Business Admin    Accountant
+ │     Entity Tree               │   │   ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ │     Structured Editor         │   │     admin         Active    [x]              [ ]           [ ]          [ ]          [ ]               [ ]           Rese
+ │     ⚠️Chart of Accounts        │   │   ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ │     New Business              │   │     multirole1    Active    [x]              [x]           [ ]          [ ]          [ ]               [ ]           Rese
+ │     Business Setup            │   │   ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ │     Business Structure        │   │   Insert adds a new user. Delete deactivates the selected, active user.                                            │   │
+ │     Business Configuration    │   │                                                                                                                    │   │
+ │     Report                    │   │                                                                                                                    │   │
+ ││    Users                     │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │     Warehouses                │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
+ │     ⚠️Bank Accounts            │   │                                                                                                                    │   │
+ │     ⚠️Taxes                    │   │   Roles per business                                                                                               │   │
+ │     ⚠️Currencies               │   │   Which roles a user holds in one specific business — a separate fact from the global role above, additive and     │   │
+ │     ⚠️Exchange Rates           │   │   independent of it.                                                                                               │   │
+ │─────────────────────────────  │   │   ╭ Business ──────────────────────────────────────────────────────────────────────────────────────────────────╮   │   │
+ │     HIERARCHIES               │   │   │ Tutorial Wine Retail Business ▾                                                                            │   │   │
+ │     Hierarchies & Products    │   │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │   │
+ │     Vocabulary                │   │     Username      Administrator     Bookkeeper    Read-Only    Developer    Business Admin     Accountant          │   │
+ │     Translations              │   │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────   │   │
+ │                               │   │     admin         [ ]               [ ]           [ ]          [ ]          [ ]                [ ]                 │   │
+ │                               │   │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────   │   │
+ │                               │   │     multirole1    [ ]               [ ]           [ ]          [ ]          [ ]                [ ]                 │   │
+ │                               │   │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────   │   │
+ │                               │   │                                                                                                                    │   │
+ │                               │   │                                                                                                                    │   │
+ │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               │                                                                                                                            │
+ │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ╰──────────────────────────────
 ```
 

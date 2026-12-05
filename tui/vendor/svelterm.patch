@@ -2387,7 +2387,7 @@ index e3c945e..b26c265 100644
      onSetText(node: TermNode, newText: string): void {
          node.text = newText
 diff --git a/src/render/paint.ts b/src/render/paint.ts
-index 2403b7e..676f15d 100644
+index 2403b7e..73ad551 100644
 --- a/src/render/paint.ts
 +++ b/src/render/paint.ts
 @@ -86,14 +86,19 @@ function paintNode(
@@ -2414,7 +2414,18 @@ index 2403b7e..676f15d 100644
  
      // Check display:none — element and all descendants are invisible and take no space
      const ownStyle = node.nodeType === 'element' ? styles?.get(node.id) : undefined
-@@ -489,11 +494,25 @@ function paintInput(
+@@ -120,7 +125,9 @@ function paintNode(
+         if (!hideEmptyCell && !box.union) {
+             fillBackground(buffer, box, visuals, clip, ownStyle)
+             if (ownStyle && ownStyle.borderStyle !== 'none') {
+-                renderBorder(buffer, box, ownStyle)
++                // a border is clipped as the rest of the box is (a box in
++                // an overflow: auto canvas shows only inside it)
++                renderBorder(clip ? clippedBuffer(buffer, clip) : buffer, box, ownStyle)
+             }
+         }
+         if (node.tag === 'img') {
+@@ -489,11 +496,25 @@ function paintInput(
      const visibleEnd = Math.min(scrollOffset + contentW, value.length)
      const hasOverflowRight = visibleEnd < value.length
  
@@ -2441,7 +2452,7 @@ index 2403b7e..676f15d 100644
          if (clip && !inClip(cx, contentY, clip)) continue
          buffer.setCell(cx, contentY, { char: value[charIdx], fg: visuals.fg })
      }
-@@ -534,7 +553,7 @@ function paintInput(
+@@ -534,7 +555,7 @@ function paintInput(
          // Cursor cell offset = cell width of the text before it (wide
          // glyphs take two columns), not its code-unit index.
          const cursorCells = stringWidth(value.substring(0, cursor))
@@ -2450,6 +2461,23 @@ index 2403b7e..676f15d 100644
          const inViewport = cursorScreenX >= contentX
              && cursorScreenX <= contentX + contentW
              && (!clip || inClip(cursorScreenX, contentY, clip))
+@@ -625,6 +646,16 @@ function inClip(col: number, row: number, clip: ClipRect): boolean {
+         && row >= clip.y && row < clip.y + clip.height
+ }
+ 
++/** The buffer as seen through a clip: cells outside it are not written. */
++function clippedBuffer(buffer: CellBuffer, clip: ClipRect): CellBuffer {
++    const view = Object.create(buffer) as CellBuffer
++    view.setCell = (x: number, y: number, cell: any) => {
++        if (x < clip.x || y < clip.y || x >= clip.x + clip.width || y >= clip.y + clip.height) return
++        buffer.setCell(x, y, cell)
++    }
++    return view
++}
++
+ function intersectClip(existing: ClipRect | null, box: LayoutBox): ClipRect {
+     if (!existing) return { x: box.x, y: box.y, width: box.width, height: box.height }
+     const x = Math.max(existing.x, box.x)
 diff --git a/src/renderer/index.ts b/src/renderer/index.ts
 index 7f7194e..4460dcd 100644
 --- a/src/renderer/index.ts

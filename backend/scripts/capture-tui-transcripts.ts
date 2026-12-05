@@ -21,7 +21,7 @@ await captureTutorialScreens('Tutorial Wine Retail Business', '../docs/manual-im
   { label: 'Sale', name: '15-ar-sale' },
   { label: 'Cash Sale', name: '16-cash-sale' },
   { label: 'Customers', name: '17-customers' },
-  { label: 'POS Terminal', name: '18-pos-terminal' },
+  { label: 'POS Terminal (retail register)', name: '18-pos-terminal' },
   { label: 'Locations', name: '19-locations' },
   { label: 'Quotation', name: '20-quotation' },
   { label: 'Sales and Margin', name: '21-sales-and-margin' },
