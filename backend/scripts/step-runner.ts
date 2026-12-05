@@ -563,6 +563,7 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   translateToReportingCurrencySimple: (a) => db.translateToReportingCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.asOfDate, db.asUserId(1)),
   // Bank reconciliation: the statement imported and matched, the bank's
   // own items posted; then the reconciliation closed.
+  approveStagedEntrySimple: (a) => db.postJournalEntry(a.reference, a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), db.asUserId(1)),
   reconcileBankAccountSimple: (a) => {
     const userId = db.asUserId(1);
     if (a.statement) db.importStatement(a.businessName as any, a.account, a.statement, userId);

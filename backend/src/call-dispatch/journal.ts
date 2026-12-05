@@ -28,6 +28,8 @@ import {
   translateToReportingCurrency,
   listJournalEntries,
   listRecurringJournals,
+  listStagedEntries,
+  discardStagedEntry,
   countJournalEntries,
   getJournalEntry,
   PostingError,
@@ -327,6 +329,21 @@ export const journalFunctions: Record<string, BackendCall> = {
       if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
       throw err;
     }
+  },
+  // Positional args: [0] business, [1] ledger. One row per staged entry.
+  listStagedEntries: (v, user) => {
+    requireAuth(user);
+    const [business, ledger] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(['reference', 'transdate', 'description', 'lines', 'debit_minor', 'credit_minor', 'balanced'], listStagedEntries(asBusinessName(business), asLedgerName(ledger)));
+  },
+  // Positional args: [0] reference, [1] business, [2] ledger.
+  discardStagedEntry: (v, user) => {
+    requireRole(user, 'Administrator', 'Bookkeeper');
+    const [reference, business, ledger] = v;
+    if (!reference || !business || !ledger) throw new CallError(400, 'reference, business and ledger are all required.');
+    discardStagedEntry(reference, asBusinessName(business), asLedgerName(ledger));
+    return row();
   },
   // Positional args: [0] business, [1] ledger, [2] from (optional). One
   // row per recurring journal entry.

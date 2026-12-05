@@ -622,6 +622,37 @@ export function postOrderDispatch(reference: string, business: BusinessName, led
   dropStagedForm('stock dispatch', business, ledger, reference);
 }
 
+export interface StagedEntry {
+  reference: string;
+  transdate: string;
+  description: string;
+  lines: number;
+  debit_minor: number;
+  credit_minor: number;
+  balanced: boolean;
+}
+
+/** Every entry staged in a ledger and not yet posted (a batch awaiting
+ * approval): its date, description, how many lines, its debits and
+ * credits and whether they balance. */
+export function listStagedEntries(business: BusinessName, ledger: LedgerName): StagedEntry[] {
+  const rows = db
+    .prepare(
+      `SELECT reference, COALESCE(MIN(transdate), '') AS transdate, COALESCE(MAX(description), '') AS description, COUNT(*) AS lines,
+              SUM(CASE WHEN amount_minor > 0 THEN amount_minor ELSE 0 END) AS debit_minor,
+              SUM(CASE WHEN amount_minor < 0 THEN -amount_minor ELSE 0 END) AS credit_minor
+       FROM journal_entry_staging WHERE business = ? AND ledger = ?
+       GROUP BY reference ORDER BY transdate, reference`
+    )
+    .all(business, ledger) as Omit<StagedEntry, 'balanced'>[];
+  return rows.map((r) => ({ ...r, balanced: r.debit_minor === r.credit_minor }));
+}
+
+/** Throws away a staged entry, every line of it, posting nothing. */
+export function discardStagedEntry(reference: string, business: BusinessName, ledger: LedgerName): void {
+  db.prepare(`DELETE FROM journal_entry_staging WHERE reference = ? AND business = ? AND ledger = ?`).run(reference, business, ledger);
+}
+
 export function removeStagedLine(reference: string, business: BusinessName, ledger: LedgerName, account: string): void {
   db.prepare(
     `DELETE FROM journal_entry_staging WHERE reference = ? AND business = ? AND ledger = ? AND account = ?`

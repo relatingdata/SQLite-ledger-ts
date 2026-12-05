@@ -104,7 +104,7 @@ A real, complete reference of every real screen this application has a route for
 |---|---|
 | Payment Batch | Not yet implemented |
 | Payable Batch | Not yet implemented |
-| General Ledger Batch | Not yet implemented |
+| General Ledger Batch | Implemented |
 
 ## HR
 

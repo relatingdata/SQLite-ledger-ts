@@ -1,0 +1,8 @@
+# The General Ledger Batch: an entry staged (through the API: a second
+# person's batch) awaits approval, and approving it on the batch screen
+# posts it.
+"Include","../common/business.csv"
+"Stage Journal Line","JE-BATCH-1","${business}","Actual","Rent","120000"
+"Stage Journal Line","JE-BATCH-1","${business}","Actual","Cash and Bank","-120000"
+"Approve Staged Entry","${business}","Actual","JE-BATCH-1"
+"Check Trial Balance Balanced","${business}","Actual",""

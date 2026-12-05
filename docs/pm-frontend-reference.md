@@ -146,6 +146,7 @@ down.
 | Recurring transactions (`/post`, recurring; listed on `/recurring`, `listRecurringJournals`) | `createRecurringJournal` | written directly (*The Journal API*, "The three posting paths") |
 | Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` | `postJournalEntry` |
 | Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
+| General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` | `postJournalEntry` |
 
 The Cash screen (`/cash`) is an index of tiles: the cash sale and
@@ -158,7 +159,7 @@ Screens not built yet are stub pages (template `not-implemented`,
 marked ⚠️ in the menu): `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
 `/order-entry/generate-invoices`, `/order-entry/generate-po`,
 `/setup/currencies`, `/setup/taxes`,
-`/shipping`, `/vouchers/general-ledger`, `/vouchers/payable` and
+`/shipping`, `/vouchers/payable` and
 `/vouchers/payment`. The Screens Inventory below marks them "Not
 implemented".
 

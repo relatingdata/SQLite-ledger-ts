@@ -119,6 +119,8 @@ import {
   previewTranslation,
   getReconcilableAccounts,
   listRecurringJournals,
+  listStagedEntries,
+  discardStagedEntry,
   importStatement,
   previewReconciliation,
   postBankItems,
@@ -2286,6 +2288,14 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     if (!currency) throw new Error(t('Name the currency.'));
     await sellCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.sellQuantity ?? ''), parseMinorUnits(v.sellTotal ?? ''), v.sellDate);
   },
+  /** Approves a staged entry (key: its reference): posts it. */
+  postStagedEntry: async (c, v) => {
+    await postJournalEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger));
+  },
+  /** Discards a staged entry (key: its reference), posting nothing. */
+  discardStagedEntry: async (c, v) => {
+    await discardStagedEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger));
+  },
   /** Approves a customer's self-registration (key: the customer). */
   approveCustomer: async (_c, v) => {
     await verifyCustomer(v.key, true);
@@ -3058,6 +3068,12 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       : (await getBomComponents(v.picked)).components.map((x) => ({ key: x.component, title: x.component, values: {}, options: {}, cells: { component: t(x.component), quantity: `${x.quantity}${x.unit}` } })),
   /** The customer registrations awaiting verification: name, email,
    * phone and the card on file. */
+  /** The entries staged in the session's ledger, awaiting approval. */
+  stagedEntries: async (c) =>
+    (await listStagedEntries(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => ({
+      key: e.reference, title: e.reference, values: {}, options: {}, readonly: false,
+      cells: { reference: e.reference, date: e.transdate, description: e.description, lines: String(e.lines), debit: amount(e.debit_minor), credit: amount(e.credit_minor), balanced: e.balanced ? t('Yes') : t('No') },
+    })),
   pendingCustomers: async () =>
     (await listPendingCustomers()).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: false, cells: { name: t(p.name), email: p.email ?? '', phone: p.phone ?? '', card: p.card_label ?? t('(none given)') } })),
   /** The questions the business type chosen (businessType) asks, each

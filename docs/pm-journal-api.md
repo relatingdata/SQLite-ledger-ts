@@ -153,6 +153,19 @@ currency is one bucket), and writes nothing if any currency does not
 come to zero. `journal_occurrences` checks nothing: it only expands
 lines that passed this check.
 
+`listStagedEntries(business, ledger)` lists the entries staged in a
+ledger and not yet posted, a batch awaiting approval: reference, date,
+description, how many lines, debits, credits and whether they balance.
+`discardStagedEntry(reference, business, ledger)` throws one away,
+posting nothing. The General Ledger Batch screen (`/vouchers/general-ledger`,
+records `stagedEntries`) shows the batch; Approve posts an entry
+(`postJournalEntry`, which refuses one that does not balance), Discard
+discards it.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "listStagedEntries/discardStagedEntry: a batch of staged entries awaiting approval, each with its totals; one discarded posts nothing" (`backend/test/db.test.ts`)
+- "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
+
 `listRecurringJournals(business, ledger, from?)` lists every recurring
 entry of a ledger (its `recurrence` not `'once'`): reference,
 description, start date, recurrence, how many times it posts in all

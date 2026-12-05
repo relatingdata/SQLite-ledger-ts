@@ -60,6 +60,10 @@ Root
     - :Parameter Name="String(allocatedMinor)"
     - :Parameter Name=allocationDate
     - :Parameter Name=paymentAccount
+   approveStagedEntrySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=reference Type=text
    assignEmployeeDepartmentViaStructurePopup :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=employeeName Type=text
@@ -442,6 +446,10 @@ Root
     - :Parameter Name="String(scopeId)"
    deleteVocabularyWord :Call Client=deleteVocabularyWord
     - :Parameter Name=word
+   discardStagedEntry :Call Client=discardStagedEntry
+    - :Parameter Name=reference
+    - :Parameter Name=business
+    - :Parameter Name=ledger
    dispatchRestockRun :Call Client=dispatchRestockRun
     - :Parameter Name=runReference
     - :Parameter Name=business
@@ -721,6 +729,12 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
     - :Parameter Name=direction
+   listRecurringJournals :Call Client=listRecurringJournals
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+   listStagedEntries :Call Client=listStagedEntries
+    - :Parameter Name=business
+    - :Parameter Name=ledger
    login :Call Client=apiLogin
     - :Parameter Name=username
     - :Parameter Name=password
@@ -2223,7 +2237,8 @@ Root
      a5 :Field Label=Quantity Name=quantity Placeholder="e.g. 100" Reset=yes
     - :Section Card=expiring-card Name=expiring Table=expiringStock Title="Expiring Stock"
      a0 :Field Control=number Default=30 Label="Within (days)" Name=withinDays
-   "/vouchers/general-ledger" :Screen Description="Batch approval for general journal entries \u2014 the same staged-then-approved workflow already used for journal_entry_staging, exposed as its own reviewable batch rather than one entry at a time." Template=not-implemented Title="General Ledger Batch"
+   "/vouchers/general-ledger" :Screen Intro="Journal entries staged in this ledger and not yet posted: a batch for a second person to review. Approve posts an entry (one that does not balance is refused); Discard throws it away, posting nothing." Template=forms Title="General Ledger Batch"
+    - :Section Action=postStagedEntry Columns="reference=Reference date=Date description=Description lines=Lines debit=Debit credit=Credit balanced=Balanced" Each=stagedEntries "Empty Text"="No entries await approval." Name=batch "Other Action"=discardStagedEntry "Other Label"=Discard "Submit Label"=Approve Title="Entries awaiting approval"
    "/vouchers/payable" :Screen Description="Batch approval of accounts payable \u2014 stage several provider bills for a second person to review and approve together, rather than one at a time. A documented, confirmed gap (docs/TODO.md)." Template=not-implemented Title="Payable Batch"
    "/vouchers/payment" :Screen Description="Batch approval of a group of provider payments together, mirroring Payable Batch on the payment side." Template=not-implemented Title="Payment Batch"
   Styles Ordered>/Root/Active

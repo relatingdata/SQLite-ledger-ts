@@ -949,6 +949,7 @@ row's verify, `entity_named_exists`.
 Tests (*Testing: Unit*, "Running the tests"):
 - "ar-receipt-allocated-to-invoice" (`shared-fixtures/tests/ar-receipt-allocated-to-invoice.csv`)
 - "bank-reconciliation" (`shared-fixtures/tests/bank-reconciliation.csv`)
+- "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)
 - "chart-of-accounts-edit" (`shared-fixtures/tests/chart-of-accounts-edit.csv`)
 - "hierarchy-prototype" (`shared-fixtures/tests/hierarchy-prototype.csv`)

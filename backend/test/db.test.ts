@@ -935,6 +935,21 @@ test('createRecurringJournal vivifies any account with no BALANCE yet, same guar
   assert.ok(fx.getAccountBalance(rentId), 'Rent should still have its account row');
 });
 
+test('listStagedEntries/discardStagedEntry: a batch of staged entries awaiting approval, each with its totals; one discarded posts nothing', () => {
+  const biz = fx.freshBusiness('BatchTest Co');
+  const stage = (reference: string, lines: [string, number][]) => {
+    for (const [account, amount] of lines) db.stageLine({ reference, business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName(account), amount_minor: amount });
+  };
+  stage('BATCH-1', [['Rent', 1000], ['Cash and Bank', -1000]]);
+  stage('BATCH-2', [['Rent', 500]]);
+  const batch = db.listStagedEntries(biz.business, biz.actualLedger);
+  assert.deepEqual(batch.map((e) => [e.reference, e.lines, e.debit_minor, e.credit_minor, e.balanced]), [['BATCH-1', 2, 1000, 1000, true], ['BATCH-2', 1, 500, 0, false]]);
+  db.postJournalEntry('BATCH-1', biz.business, biz.actualLedger, fx.userId);
+  db.discardStagedEntry('BATCH-2', biz.business, biz.actualLedger);
+  assert.deepEqual(db.listStagedEntries(biz.business, biz.actualLedger), [], 'one approved (posted), one discarded');
+  assert.equal(db.getTrialBalance(biz.business, biz.actualLedger).total_debit_minor, 1000, 'only the approved entry is in the books');
+});
+
 test('listRecurringJournals: each recurring entry, how often and how many times, its next occurrence and its amount; an ordinary entry is not one', () => {
   const biz = fx.freshBusiness('RecurringListTest Co');
   db.createRecurringJournal(biz.business, biz.actualLedger, 'REC-RENT', '2027-01-01', 'monthly', [

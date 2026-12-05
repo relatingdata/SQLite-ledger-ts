@@ -432,3 +432,6 @@ Close Reconciliation,data,/reconciliation,,closeReconciliationSimple,"button:has
 Close Reconciliation,data,/reconciliation,,closeReconciliationSimple,"button:has-text('Check the balance');;button:has-text('Close the reconciliation')",4,statementDate,input[type=date],text
 Close Reconciliation,data,/reconciliation,,closeReconciliationSimple,"button:has-text('Check the balance');;button:has-text('Close the reconciliation')",5,statementBalance,"input[placeholder='Closing balance, e.g. 4990.60']",money
 Close Reconciliation,data,/reconciliation,,closeReconciliationSimple,"button:has-text('Check the balance');;button:has-text('Close the reconciliation')",6,unpresented,,text
+Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),1,businessName,,text
+Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),2,ledger,,text
+Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),3,reference,,text

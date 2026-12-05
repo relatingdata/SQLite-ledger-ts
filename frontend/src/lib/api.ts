@@ -2638,6 +2638,21 @@ export const previewTranslation = (business: BusinessName, ledger: LedgerName, d
 export const translateToReportingCurrency = (business: BusinessName, ledger: LedgerName, date: string) =>
   callRow('translateToReportingCurrency', [business, ledger, date], (f) => f[0] ?? '');
 
+/** Every entry staged in a ledger and not yet posted. */
+export const listStagedEntries = (business: BusinessName, ledger: LedgerName) =>
+  callTable('listStagedEntries', [business, ledger], (f) => ({
+    reference: f.reference,
+    transdate: f.transdate,
+    description: f.description,
+    lines: Number(f.lines),
+    debit_minor: Number(f.debit_minor),
+    credit_minor: Number(f.credit_minor),
+    balanced: f.balanced === 'true',
+  }));
+/** Throws away a staged entry, posting nothing. */
+export const discardStagedEntry = (reference: string, business: BusinessName, ledger: LedgerName) =>
+  callRow('discardStagedEntry', [reference, business, ledger], () => undefined);
+
 /** Every recurring journal entry of a ledger, with its next occurrence. */
 export const listRecurringJournals = (business: BusinessName, ledger: LedgerName) =>
   callTable('listRecurringJournals', [business, ledger], (f) => ({
