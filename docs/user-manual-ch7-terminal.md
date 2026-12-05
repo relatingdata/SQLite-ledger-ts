@@ -2,6 +2,8 @@
 
 Everything this manual shows in the browser can also be done in a terminal, with no browser at all: over an SSH connection to a server, on a machine with no desktop, or simply in the terminal window a bookkeeper already has open. This chapter says what the terminal version is, how to start it, and how it is used. Chapters 3b, 4b and 5b, which follow, show the three tutorial businesses in it.
 
+\clearpage
+
 ## The same application, in characters
 
 The terminal version is not a second application with screens of its own. It is the web application's own pages --- the same program, the same menus, forms, reports and checks --- drawn in a terminal's character cells instead of a browser's pixels. Whatever a page does in the browser, it does in the terminal, because it is the same page:
@@ -11,71 +13,9 @@ The terminal version is not a second application with screens of its own. It is 
 - the menu's sections run across the top bar, and the chosen section's links run down the side;
 - a box is as wide as it is in the browser: the login and the session page are small boxes in the middle of the window, and a field fills the width of its form.
 
-The transcripts in these chapters are real text, captured from the running program, every box drawn with the line-drawing characters (`─` `│` `╭` `╮` `╰` `╯`) as the terminal draws it. This is the login page, a small box in the middle of the window, as in the browser:
+The pictures in these chapters are drawn from real text, captured from the running program: each character in its cell, and every box in the line-drawing characters (`─` `│` `╭` `╮` `╰` `╯`) the terminal draws it with, drawn as solid lines with rounded corners. This is the login page, a small box in the middle of the window, as in the browser:
 
-\begingroup\fontsize{4.8}{5.6}\selectfont
-
-```
-  ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-  │                                                                                                                                                            │
-  │   Better Brighter Multi-Ledger                                                                                                                             │
-  │                                                                                                                                                            │
-  │                                                       ╭ Log in ────────────────────────────────────╮                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │    ╭──────────────────────────────────╮    │                                                       │
-  │                                                       │    │                                  │    │                                                       │
-  │                                                       │    │   Welcome to                     │    │                                                       │
-  │                                                       │    │   Better Brighter Multi‑Ledger   │    │                                                       │
-  │                                                       │    │   — please log in.               │    │                                                       │
-  │                                                       │    │                                  │    │                                                       │
-  │                                                       │    │                                  │    │                                                       │
-  │                                                       │    ╰──────────────────────────────────╯    │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │               ╭ Language ─╮                │                                                       │
-  │                                                       │               │ English ▾ │                │                                                       │
-  │                                                       │               ╰───────────╯                │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │    ╭ Username ────────────────────────╮    │                                                       │
-  │                                                       │    │                                  │    │                                                       │
-  │                                                       │    ╰──────────────────────────────────╯    │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │    ╭ Password ────────────────────────╮    │                                                       │
-  │                                                       │    │                                  │    │                                                       │
-  │                                                       │    ╰──────────────────────────────────╯    │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       │    ╭──────────────────────────────────╮    │                                                       │
-  │                                                       │    │              Log in              │    │                                                       │
-  │                                                       │    ╰──────────────────────────────────╯    │                                                       │
-  │                                                       │                                            │                                                       │
-  │                                                       ╰────────────────────────────────────────────╯                                                       │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  │                                                                                                                                                            │
-  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
-
-\endgroup
+![The same application, in characters](manual-images-tutorial-tui/01-login.png){height=70%}
 
 ## Starting it
 
@@ -100,147 +40,21 @@ The terminal is used as the browser is:
 
 When a page asks before it does something ("Delete this? It cannot be undone."), the question is shown in a box over the page, headed "localhost says", as a browser shows it: **Enter** is OK, **Escape** is Cancel.
 
+\clearpage
+
 ## The home page
 
 After logging in and choosing a business, its ledger and the language (the session page, as in the browser), the home page shows the menu: its sections across the top bar, the chosen section's links down the side.
 
-\begingroup\fontsize{4.8}{5.6}\selectfont
+![The home page](manual-images-tutorial-tui/03-home.png){height=70%}
 
-```
- ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 7:10:53 PM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out──
- │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
- │           Better            │ │
- │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
- │        Multi-Ledger         │ │
- │                             │ │
- │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
- ╰─────────────────────────────╯ ╭ Welcome, admin ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
- ╭────────────────────────────── │                                   ╭───────────────────────────────────────────────────╮                                    │
- │                               │                                   │                                                   │                                    │
- │  GENERAL LEDGER               │                                   │   Choose where to go from the menu on the left.   │                                    │
- │     General Journal           │                                   │                                                   │                                    │
- │     Journal Entries           │                                   ╰───────────────────────────────────────────────────╯                                    │
- │     ⚠Reconciliation           │                                                                                                                            │
- │     ⚠FX Adjustment            │                                                                                                                            │
- │     Trial Balance             │                                                                                                                            │
- │     Balance Sheet             │                                                                                                                            │
- │     Profit and Loss           │                                                                                                                            │
- │     New Stock on Hand         │                                                                                                                            │
- │     Compare Ledgers           │                                                                                                                            │
- │     Accounting Periods        │                                                                                                                            │
- │     Year End Close            │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ╰──────────────────────────────
-```
-
-\endgroup
+\clearpage
 
 ## A form
 
 A form looks as it does in the browser. This is the Cash Sale, from Chapter 3b: the date and the location to dispatch from in their boxes, the lines of the sale as a table, the payment method, and the button that completes the sale.
 
-\begingroup\fontsize{4.8}{5.6}\selectfont
-
-```
- ╭─────────────────────────────╮ ╭─ Saturday, December 5, 2026 at 7:10:53 PM GMT+10 (en-US) -  User:  admin (English)Recording: off -Change password - Log out──
- │                             │ │   -  Business:  Tutorial Wine Retail Business -  Ledger:  Actual 2027-28
- │           Better            │ │
- │          Brighter           │ │     General Ledger    Accounts Receivable (Debtors / Sales)    Accounts Payable (Creditors / Purchasing)    Inventory
- │        Multi-Ledger         │ │
- │                             │ │
- │                             │ │     Cash    Vouchers    HR    Logistics    Shipping    Projects & Jobs    Configuration
- ╰─────────────────────────────╯ ╭ Cash Sale ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
- ╭────────────────────────────── │                           ╭────────────────────────────────────────────────────────────────────╮                           │
- │                               │                           │                                                                    │                           │
- │  ACCOUNTS RECEIVABLE          │                           │      A sale to the 'Cash' customer — posted exactly like any       │                           │
- │  (DEBTORS / SALES)            │                           │    on-account sale, then paid off in full the same instant, so     │                           │
- │     Sale                      │                           │   the balance is real even if only for a moment. Choose any real   │                           │
- ││    Cash Sale                 │                           │    location to dispatch from, including a warehouse — possibly     │                           │
- │     Receipt                   │                           │     the start of a real wholesale channel. The everyday retail     │                           │
- │     Sales Invoices            │                           │      register is the real POS Terminal; this is the same real      │                           │
- │     Sales Order               │                           │             mechanism for a larger, non-register sale.             │                           │
- │     Quotation                 │                           │                                                                    │                           │
- │     Stock Dispatch            │                           ╰────────────────────────────────────────────────────────────────────╯                           │
- │     ⚠Generate Sales           │   Tutorial Wine Retail Business — Actual 2027-28 — Customer: Cash                                                          │
- │     Invoices                  │                                                                                                                            │
- │     Reminders                 │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
- │     Customers                 │   ╭ Date ────────────────╮  ╭ Dispatch from location ─╮                                                                    │
- │     Sales Report              │   │ 2026-12-05           │  │ Head Office ▾           │                                                                    │
- │     Sales and Margin          │   ╰──────────────────────╯  ╰─────────────────────────╯                                                                    │
- │     Aged Receivables          │    Item                            Quantity               Unit price             Tax                    Storage            │
- │     Customer Statement        │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
- │                               │    e.g. Golden Lager 330ml                      1                   0.00                   0.00                            │
- │                               │   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────   │
- │                               │                                                                                                                            │
- │                               │   ╭ Payment method ─╮                                                                                                      │
- │                               │   │    (•)  Cash    │                                                                                                      │
- │                               │   │                 │                                                                                                      │
- │                               │   │    ( )  EFT     │                                                                                                      │
- │                               │   ╰─────────────────╯                                                                                                      │
- │                               │                                                                                                                            │
- │                               │   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮   │
- │                               │   │                                                   Complete sale                                                    │   │
- │                               │   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               │                                                                                                                            │
- │                               ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ╰──────────────────────────────
-```
-
-\endgroup
+![A form](manual-images-tutorial-tui/16-cash-sale.png){height=70%}
 
 ## What it keeps
 
