@@ -6383,7 +6383,7 @@ test('a location nominates a real SET of currencies it trades in, not a single v
   assert.deepEqual(db.getLocationCurrencies(outlet.name, biz.business), ['USD', 'EUR'], 'a real location can nominate more than one real, further currency, each independently');
 });
 
-test('the fully worked example from multicurrency-design.md: a real sale through a real, nominated-currency location posts every real leg (Revenue, Tax, COGS, Cash) to its own, real, currency-tagged sibling, never converted, genuinely balancing entirely within its own real currency group', () => {
+test('the fully worked example from multicurrency-design.md: a real sale through a real, nominated-currency location posts its sale legs (Revenue, Tax, Cash) to their own, real, currency-tagged siblings, its cost in the currency the stock was bought in, never converted, genuinely balancing entirely within its own real currency group', () => {
   const biz = fx.freshBusiness('WorkedEx Co');
   db.setBusinessHomeCurrency(biz.business, 'AUD', fx.userId);
   const outlet = fx.freshLocation(biz.business, 'WorkedEx Outlet', { city: 'Border Town', bottle_capacity: 500, carton_capacity: 50 });
@@ -6436,6 +6436,8 @@ test('the fully worked example from multicurrency-design.md: a real sale through
   assert.ok(cashRow, 'a real, USD-tagged Cash account must exist');
   assert.equal(cashRow!.currency, 'USD');
   assert.equal(cashRow!.balance_minor, 550, 'the real, full USD amount (500 + 50 tax) genuinely landed in the USD-tagged cash account, a fresh business\'s own, newly-created account starting from a real, genuine zero balance');
+  const usdInventory = db.db.prepare(`SELECT COUNT(*) AS n FROM account a JOIN current_entities e ON e.id = a.entity_id WHERE e.name LIKE ? AND e.name LIKE '%Inventory%' AND a.currency = 'USD'`).get(`${aleName}%`) as { n: number };
+  assert.equal(usdInventory.n, 0, 'the cost leg is not booked in USD: the stock was bought in the home currency, so its cost leaves the home-currency Inventory');
 
   // The home-currency AUD accounts for this same item stay genuinely
   // untouched by this one, real, foreign-currency sale.

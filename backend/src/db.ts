@@ -2860,13 +2860,10 @@ export function completePosSale(input: PosSaleInput, userId: UserId): PosSaleRes
           : ensureItemInventoryAccount(asItemName(line.itemName), userId, undefined, input.business);
         inv = resolved;
       }
-      if (effectiveCurrency) {
-        const taggedCogs = ensureCurrencyAccount(cogsAccountId, effectiveCurrency, userId);
-        cogsAccount = taggedCogs.name;
-        cogsAccountId = taggedCogs.id;
-        const taggedInv = ensureCurrencyAccount(inv!.inventoryAccountId, effectiveCurrency, userId);
-        inv = { inventoryAccount: taggedInv.name, inventoryAccountId: taggedInv.id };
-      }
+      // The cost leg stays in the currency the stock was bought in (its
+      // cost layers'), whatever currency the sale itself is in: stock is
+      // valued in the currency it was bought in (docs/multicurrency-design.md,
+      // "A currency is bought and sold like any other item"; docs/pm-reports-reference.md).
       stageLine({ reference: cogsRef, business: asBusinessName(input.business), ledger: asLedgerName(input.ledger), transdate: today, account: asAccountName(cogsAccount), accountId: cogsAccountId, amount_minor: lineCogsMinor });
       stageLine({ reference: cogsRef, business: asBusinessName(input.business), ledger: asLedgerName(input.ledger), transdate: today, account: asAccountName(inv!.inventoryAccount), accountId: inv!.inventoryAccountId, amount_minor: -lineCogsMinor });
       cogsTotal += lineCogsMinor;

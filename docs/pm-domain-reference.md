@@ -977,7 +977,7 @@ Currency` attribute, or `null` when none was set.
 Tests (*Testing: Unit*, "Running the tests"):
 - "a business nominates one real home currency, stored as an attribute of the business - per multicurrency-design.md, "Where currency lives, and precedence"" (`backend/test/db.test.ts`)
 - "a location nominates a real SET of currencies it trades in, not a single value - per multicurrency-design.md, "Where currency lives, and precedence"" (`backend/test/db.test.ts`)
-- "the fully worked example from multicurrency-design.md: a real sale through a real, nominated-currency location posts every real leg (Revenue, Tax, COGS, Cash) to its own, real, currency-tagged sibling, never converted, genuinely balancing entirely within its own real currency group" (`backend/test/db.test.ts`)
+- "the fully worked example from multicurrency-design.md: a real sale through a real, nominated-currency location posts its sale legs (Revenue, Tax, Cash) to their own, real, currency-tagged siblings, its cost in the currency the stock was bought in, never converted, genuinely balancing entirely within its own real currency group" (`backend/test/db.test.ts`)
 
 ## Currency exchange is a cartesian product, not one rate per currency
 

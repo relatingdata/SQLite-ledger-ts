@@ -5443,7 +5443,7 @@ Called from: production: db-currency.ts (accountIn ×1); db-reports.ts (ensureCu
 ensureCurrencyAccount(baseAccountId: number, currency: string, userId: UserId): { name: string; id: number; }
 ```
 
-Called from: production: db-reports.ts (computeCloseLines ×1, resolveCashAtBankAccount ×1); db.ts (completePosSale ×3, tagCurrency ×1)
+Called from: production: db-reports.ts (computeCloseLines ×1, resolveCashAtBankAccount ×1); db.ts (completePosSale ×1, tagCurrency ×1)
 
 **`ensureProfitCenterRetainedEarningsAccount`** *(exported)*
 

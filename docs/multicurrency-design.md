@@ -393,11 +393,19 @@ Debit  Cash at Bank (USD)                              $5.50
 Credit Amber Ale 330ml (Bottle) — Riverside Cellars (USD)      $5.00   [Sales Revenue]
 Credit Sales Tax Payable (USD)                                 $0.50
 
-Debit  Amber Ale 330ml — Riverside Cellars (USD)        $2.00        [Cost of Goods Sold]
-Credit Amber Ale 330ml — Riverside Cellars Inventory (USD)      $2.00
+Debit  Amber Ale 330ml — Riverside Cellars           A$2.00        [Cost of Goods Sold]
+Credit Amber Ale 330ml — Riverside Cellars Inventory           A$2.00
 ```
 
-Both real legs — the sale itself, and its own COGS/Inventory counterpart — are separate, real journal entries (matching this codebase's own, existing, established two-entry pattern for a POS sale), and each one, independently, balances entirely within its own real `USD` group: $5.50 = $5.00 + $0.50 in the first; $2.00 = $2.00 in the second. Nothing here touches, mixes with, or converts to the plain, home-currency `AUD` accounts for this same item at this same location — those stay exactly as they were, genuinely untouched by this one, real, foreign-currency sale.
+*Corrected (2026-12-05), by the owner's rule that stock is valued in the
+currency it was bought in: the bottle was bought in AUD, so its cost
+leaves the AUD Inventory at its AUD cost, in AUD. Booking that A$2.00 as
+"$2.00 USD" (as this example first had it) put an AUD figure in USD
+accounts, left the AUD Inventory never reduced and drove the USD
+Inventory negative. Only the sale (revenue, tax, cash) is in USD; its
+cost is in AUD.*
+
+Both real legs — the sale itself, and its own COGS/Inventory counterpart — are separate, real journal entries (matching this codebase's own, existing, established two-entry pattern for a POS sale), and each one, independently, balances entirely within its own currency: $5.50 = $5.00 + $0.50 USD in the first; A$2.00 = A$2.00 in the second. Nothing here touches, mixes with, or converts to the plain, home-currency `AUD` accounts for this same item at this same location — those stay exactly as they were, genuinely untouched by this one, real, foreign-currency sale.
 
 **On the Trial Balance**, as of the date of this sale, `Riverside Cellars`'s own real accounts show two, separate, genuinely unconverted currency groups, each independently balanced — `AUD` (everything else this location has ever done) and `USD` (this sale, and any other real USD activity), never combined, never converted, exactly per "the Trial Balance never converts anything" above.
 
