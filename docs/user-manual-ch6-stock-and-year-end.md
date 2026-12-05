@@ -247,6 +247,45 @@ corrected**:
 Count as at the year-end date. If the count is taken a few days later,
 allow for what was sold or received in between before confirming it.
 
+## Reconciling the bank
+
+Each month, the bank's statement is checked against the books
+(Reconciliation, under General Ledger). Choose the bank account, give
+the statement's date and closing balance, and paste the statement in as
+the bank exports it: a CSV file with a header row (Date, Description,
+Amount, or Debit and Credit, and a Reference).
+
+**Import and match** pairs each statement line with a posting of the
+same amount within a week of it, preferring one whose reference the
+statement quotes. What is left over falls into three kinds:
+
+- **The bank's own items** are on the statement but not in the books:
+  fees, interest, a direct debit, a customer's transfer not yet
+  entered. They are proposed for posting, each to its account (a fee
+  to Bank Charges, interest to Interest Received or Paid, anything else
+  to Bank Suspense, to be moved to its proper account later), and
+  **Post the bank's own items** posts them.
+- **Unpresented cheques and payments** are in the books but not yet on
+  the statement: the bank has not paid them yet.
+- **Deposits not yet credited** are in the books but not yet on the
+  statement either.
+
+Each outstanding item shows how many days old it is: one still
+outstanding after a month or two deserves a phone call.
+
+In the example, the owner's capital of 5,000.00 is matched, a fee of
+12.50 and interest of 3.10 are posted, and a cheque for the rent,
+1,200.00, has not been presented yet:
+
+![The statement matched, the bank's own items posted](manual-images/reconciliation_matched.png)
+
+**Check the balance** shows the statement balance against the ledger
+balance and what is outstanding; when they agree, **Close the
+reconciliation** records it. The cheque is carried forward to the next
+statement, and the lines already reconciled are never matched again.
+
+![The reconciliation closed](manual-images/reconciliation_closed.png)
+
 ## Which middleware runs
 
 The middleware is the set of business rules that turns what you enter on

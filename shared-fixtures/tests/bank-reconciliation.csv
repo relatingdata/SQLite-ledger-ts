@@ -1,0 +1,17 @@
+# Bank reconciliation: the owner's capital and a cheque for rent are in
+# the books; the bank's statement has the capital, a fee and interest,
+# and not the cheque. The statement is imported and matched, the fee and
+# interest posted, and the reconciliation closed with the cheque
+# unpresented (docs/pm-reports-reference.md, "Bank reconciliation").
+"Include","../common/business.csv"
+"Include","../common/bank-account.csv"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","500000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-500000"
+"Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
+"Stage Journal Line","CHQ-1001","${business}","Actual","Rent","120000"
+"Stage Journal Line","CHQ-1001","${business}","Actual","Cash and Bank","-120000"
+"Post Journal Entry","CHQ-1001","${business}","Actual"
+# The statement, as the bank exports it: 5,000.00 in, a 12.50 fee, 3.10
+# interest; closing balance 4,990.60.
+"Reconcile Bank Account","${business}","Actual","Cash and Bank","${today}","499060","Date,Description,Amount,Reference\u{a}${today},Deposit,5000.00,JE-OWNER-CAPITAL\u{a}${today},Account service fee,-12.50,\u{a}${today},Interest,3.10,"
+"Close Reconciliation","${business}","Actual","Cash and Bank","${today}","499060","1"

@@ -55,7 +55,10 @@ Three directives are not steps; they shape the steps around them:
   overrides them.
 
 `${name}` in any value, and in any control row, is the variable's
-value; a variable never set is an error naming the file and line. A
+value; a variable never set is an error naming the file and line.
+`${today}` is always set: the date of the run (`YYYY-MM-DD`, UTC), so a
+fixture can name the day its postings are made (a bank statement's
+lines, say). A
 directive's own control row is ignored. Steps are numbered 1 to n in
 the order they run, includes expanded.
 
@@ -946,6 +949,7 @@ row's verify, `entity_named_exists`.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "ar-receipt-allocated-to-invoice" (`shared-fixtures/tests/ar-receipt-allocated-to-invoice.csv`)
+- "bank-reconciliation" (`shared-fixtures/tests/bank-reconciliation.csv`)
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)
 - "chart-of-accounts-edit" (`shared-fixtures/tests/chart-of-accounts-edit.csv`)
 - "hierarchy-prototype" (`shared-fixtures/tests/hierarchy-prototype.csv`)

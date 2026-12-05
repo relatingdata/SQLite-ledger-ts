@@ -1,0 +1,11 @@
+path,verify,screenshot,skip
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,manual-images/reconciliation_matched,false
+,reconciliation_closed,manual-images/reconciliation_closed,false

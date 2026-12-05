@@ -1019,7 +1019,7 @@ function migrateForMenuEntities() {
       links: [
         { label: 'General Journal', href: '/post' },
         { label: 'Journal Entries', href: '/journal' },
-        { label: 'Reconciliation', href: '/reconciliation', notImplemented: true },
+        { label: 'Reconciliation', href: '/reconciliation' },
         { label: 'FX Adjustment', href: '/gl/fx-adjustment', notImplemented: true },
         { label: 'Trial Balance', href: '/reports/trial-balance' },
         { label: 'Balance Sheet', href: '/reports/balance-sheet' },

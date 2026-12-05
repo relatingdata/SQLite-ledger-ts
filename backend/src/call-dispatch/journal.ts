@@ -20,6 +20,11 @@ import {
   buyCurrency,
   sellCurrency,
   previewTranslation,
+  getReconcilableAccounts,
+  importStatement,
+  previewReconciliation,
+  postBankItems,
+  closeReconciliation,
   translateToReportingCurrency,
   listJournalEntries,
   countJournalEntries,
@@ -319,6 +324,82 @@ export const journalFunctions: Record<string, BackendCall> = {
       return row(translateToReportingCurrency(asBusinessName(business), asLedgerName(ledger), date, asUserId(u.id)).reference ?? '');
     } catch (err) {
       if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business. One row per account a statement can
+  // be reconciled against.
+  getReconcilableAccounts: (v, user) => {
+    requireAuth(user);
+    const [business] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table(['account'], getReconcilableAccounts(asBusinessName(business)).map((account) => ({ account })));
+  },
+  // Positional args: [0] business, [1] account, [2] the statement as CSV.
+  // Row: imported, skipped.
+  importStatement: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, account, csv] = v;
+    if (!business || !account || !csv) throw new CallError(400, 'business, account and the statement are all required.');
+    try {
+      const r = importStatement(asBusinessName(business), account, csv, asUserId(u.id));
+      return row(r.imported, r.skipped);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] account, [3]
+  // statementDate, [4] statementBalanceMinor. Row: bankItems, postings,
+  // unpresented, uncredited (record lists), matched, ledger balance,
+  // statement balance, difference.
+  previewReconciliation: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, account, date, balance] = v;
+    if (!business || !ledger || !account || !date) throw new CallError(400, 'business, ledger, account and statementDate are all required.');
+    try {
+      const p = previewReconciliation(asBusinessName(business), asLedgerName(ledger), account, date, Number(balance || 0), asUserId(u.id));
+      const lineFields: ('date' | 'reference' | 'description' | 'amount_minor' | 'age_days')[] = ['date', 'reference', 'description', 'amount_minor', 'age_days'];
+      return row(
+        encodeRecordList(['date', 'reference', 'description', 'amount_minor', 'account'], p.bankItems),
+        encodeRecordList(['account', 'amount_minor'], p.postings),
+        encodeRecordList(lineFields, p.unpresented),
+        encodeRecordList(lineFields, p.uncredited),
+        p.matched,
+        p.ledger_balance_minor,
+        p.statement_balance_minor,
+        p.difference_minor
+      );
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] account, [3]
+  // statementDate. Row: reference (blank when nothing to post), posted.
+  postBankItems: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, account, date] = v;
+    if (!business || !ledger || !account || !date) throw new CallError(400, 'business, ledger, account and statementDate are all required.');
+    try {
+      const r = postBankItems(asBusinessName(business), asLedgerName(ledger), account, date, asUserId(u.id));
+      return row(r.reference ?? '', r.posted);
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: as previewReconciliation. Row: ledger balance,
+  // unpresented count, uncredited count.
+  closeReconciliation: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, account, date, balance] = v;
+    if (!business || !ledger || !account || !date) throw new CallError(400, 'business, ledger, account and statementDate are all required.');
+    try {
+      const r = closeReconciliation(asBusinessName(business), asLedgerName(ledger), account, date, Number(balance || 0), asUserId(u.id));
+      return row(r.ledger_balance_minor, r.unpresented.length, r.uncredited.length);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
       throw err;
     }
   },

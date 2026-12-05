@@ -19,7 +19,7 @@ A real, complete reference of every real screen this application has a route for
 |---|---|
 | Journal Entries | Implemented |
 | General Journal | Implemented |
-| Reconciliation | Not yet implemented |
+| Reconciliation | Implemented |
 | FX Adjustment | Not yet implemented |
 | Trial Balance | Implemented |
 | Balance Sheet | Implemented |

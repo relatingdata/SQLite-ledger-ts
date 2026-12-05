@@ -4013,6 +4013,37 @@ test('buyCurrency/sellCurrency: a currency bought and sold like any item - quant
   assert.equal(sheet.total_equity_minor, 999600, 'capital, the realized gain of CAD 3.20, and a translation reserve of CAD -7.20 (USD 600.00 now worth CAD 816.00, having cost CAD 823.20)');
 });
 
+test('Bank reconciliation: a statement matched to the ledger, the bank\'s own items posted, an unpresented cheque carried, the reconciliation closed when it agrees', () => {
+  const biz = fx.freshBusiness('BankRecTest Co');
+  const bank = db.resolveCashAtBankAccount(biz.business, undefined, fx.userId).name;
+  const rent = fx.uniqueName('BankRec Rent');
+  db.create(fx.coaCategoryRoot(biz.business, 'Expense'), db.typeRootName, rent, fx.userId);
+  const post = (reference: string, lines: [string, number][]) => {
+    for (const [account, amount] of lines) db.stageLine({ reference, business: biz.business, ledger: biz.actualLedger, transdate: '2027-03-02', account: db.asAccountName(account), amount_minor: amount });
+    db.postJournalEntry(reference, biz.business, biz.actualLedger, fx.userId);
+  };
+  post('BANKREC-CAPITAL', [[bank, 500000], ["Owner's Equity", -500000]]);
+  post('CHQ-1001', [[rent, 120000], [bank, -120000]]);
+  const csv = 'Date,Description,Amount,Reference\n03/03/2027,Deposit,"5,000.00",BANKREC-CAPITAL\n2027-03-31,Account service fee,(12.50),\n2027-03-31,Interest,3.10,\n';
+  assert.deepEqual(db.importStatement(biz.business, bank, csv, fx.userId), { imported: 3, skipped: 0 });
+  assert.deepEqual(db.importStatement(biz.business, bank, csv, fx.userId), { imported: 0, skipped: 3 }, 'a line already imported is not imported again');
+
+  const preview = db.previewReconciliation(biz.business, biz.actualLedger, bank, '2027-03-31', 499060, fx.userId);
+  assert.equal(preview.matched, 1, 'the deposit matches the capital, a day apart, by its reference');
+  assert.deepEqual(preview.bankItems.map((b) => [b.account, b.amount_minor]), [['Bank Charges', -1250], ['Interest Received', 310]], "the bank's own items, each with the account it goes to");
+  assert.deepEqual(preview.unpresented.map((l) => [l.reference, l.amount_minor, l.age_days]), [['CHQ-1001', -120000, 29]], 'the cheque the bank has not paid yet');
+  assert.equal(preview.ledger_balance_minor, 380000);
+  assert.equal(preview.difference_minor, 0, 'statement 4,990.60 = ledger 3,800.00 + unpresented 1,200.00 - fee 12.50 + interest 3.10');
+  assert.throws(() => db.closeReconciliation(biz.business, biz.actualLedger, bank, '2027-03-31', 499060, fx.userId), /not posted yet/);
+
+  const posted = db.postBankItems(biz.business, biz.actualLedger, bank, '2027-03-31', fx.userId);
+  assert.equal(posted.reference, 'BANK-2027-03-31-1');
+  const closed = db.closeReconciliation(biz.business, biz.actualLedger, bank, '2027-03-31', 499060, fx.userId);
+  assert.equal(closed.ledger_balance_minor, 379060, 'the fee and interest are in the books');
+  assert.equal(closed.unpresented.length, 1, 'the cheque is carried forward');
+  assert.throws(() => db.closeReconciliation(biz.business, biz.actualLedger, bank, '2027-03-31', 500000, fx.userId), /out by 9.40/, 'a wrong statement balance is refused');
+});
+
 test('getTrialBalance: by_currency genuinely separates each real currency\'s own debit/credit totals - a combined, cross-currency sum can look balanced or unbalanced for entirely the wrong reason', () => {
   const biz = fx.freshBusiness('CcyTBTest Co');
   const cashEur = fx.uniqueName('CcyTBTest Cash (EUR)');

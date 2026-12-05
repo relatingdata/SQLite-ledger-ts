@@ -96,6 +96,7 @@ import {
   type CategoryTreeNode,
   type ProfitAndLoss,
   type ProfitAndLossComparisonLine,
+  type ReconciliationPreview,
   postSalesOrder,
   createQuotation,
   createRfq,
@@ -116,6 +117,11 @@ import {
   buyCurrency,
   sellCurrency,
   previewTranslation,
+  getReconcilableAccounts,
+  importStatement,
+  previewReconciliation,
+  postBankItems,
+  closeReconciliation,
   translateToReportingCurrency,
   resolveRolloverLines,
   stageLine,
@@ -575,6 +581,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   hierarchyPrototypes: async () =>
     (await listHierarchyPrototypes()).map((p) => ({ value: p.prototype, label: `${t(p.prototype)} (${t(p.of === 'Items' ? 'Of items' : 'Of locations')}, ${p.values})` })),
   /** The postable accounts under Equity, Owner's Equity first. */
+  /** The accounts a bank statement can be reconciled against. */
+  reconcilableAccounts: async (business) => (await getReconcilableAccounts(asBusinessName(business))).map((a) => ({ value: a, label: a })),
   equityAccounts: async () => {
     const entities = await getEntityTree();
     const byId = new Map(entities.map((e) => [e.id, e]));
@@ -3253,6 +3261,26 @@ const breakdown = (heading: string, groups: { group: string | null; netIncomeMin
 // The ledger a rollover goes into: the one chosen, or the new one named.
 const rolloverTarget = (v: Values) => v.newLedger || (v.newLedgerName ?? '').trim();
 
+// A reconciliation's figures, and its outstanding items, for its proposals.
+const parseSignedMinor = (text?: string) => {
+  const s = (text ?? '').trim();
+  return s.startsWith('-') ? -parseMinorUnits(s.slice(1)) : parseMinorUnits(s);
+};
+const reconciliationSummary = (p: ReconciliationPreview) => [
+  { label: t('Matched'), value: String(p.matched) },
+  { label: t('Ledger balance'), value: amount(p.ledger_balance_minor) },
+  { label: t('Statement balance'), value: amount(p.statement_balance_minor) },
+  { label: t('Difference'), value: amount(p.difference_minor) },
+];
+const reconciliationLists = (p: ReconciliationPreview): Listing[] => {
+  const item = (l: { date: string; reference: string; description: string; amount_minor: number }) => `${l.date} ${l.reference || l.description}: ${amount(l.amount_minor)}`;
+  return [
+    ...(p.bankItems.length > 0 ? [{ heading: `${t("The bank's own items")}:`, items: p.bankItems.map((b) => `${item(b)} \u2192 ${t(b.account)}`) }] : []),
+    ...(p.unpresented.length > 0 ? [{ heading: `${t('Unpresented cheques and payments')}:`, items: p.unpresented.map((l) => `${item(l)} (${l.age_days} ${t('Days').toLowerCase()})`) }] : []),
+    ...(p.uncredited.length > 0 ? [{ heading: `${t('Deposits not yet credited')}:`, items: p.uncredited.map((l) => `${item(l)} (${l.age_days} ${t('Days').toLowerCase()})`) }] : []),
+  ];
+};
+
 /** An entry to review before it is posted. */
 export const proposals: Record<string, (c: Context, v: Values) => Promise<Proposal>> = {
   /** Closing the books as of a date: every income and expense account
@@ -3274,6 +3302,20 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
       lists: breakdown(`${t('Summary by division/location (informational — every division rolls into the one, combined Retained Earnings line above)')}:`, preview.groupBreakdown),
       data: preview,
     };
+  },
+  /** A bank statement imported (pasted in, CSV) and matched to the
+   * ledger: the bank's own items, to post, and what is outstanding. */
+  reconcile: async (c, v) => {
+    if (!v.account) throw new Error(t('Choose the bank account.'));
+    if ((v.statement ?? '').trim()) await importStatement(asBusinessName(c.business), v.account, v.statement);
+    const p = await previewReconciliation(asBusinessName(c.business), asLedgerName(c.ledger), v.account, v.statementDate, parseSignedMinor(v.statementBalance));
+    return { rows: proposalRows(p.postings), summary: reconciliationSummary(p), lists: reconciliationLists(p), data: p };
+  },
+  /** Whether the reconciliation agrees, before it is closed. */
+  reconcileClose: async (c, v) => {
+    if (!v.account) throw new Error(t('Choose the bank account.'));
+    const p = await previewReconciliation(asBusinessName(c.business), asLedgerName(c.ledger), v.account, v.statementDate, parseSignedMinor(v.statementBalance));
+    return { rows: [], summary: reconciliationSummary(p), lists: reconciliationLists(p), data: p };
   },
   /** The whole position as at the year end stated in the home currency:
    * each foreign currency's net assets at its rate, against the
@@ -3332,6 +3374,24 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
       ],
       lists: breakdown(`${t('By division/location profit center')}:`, preview.groupBreakdown),
       note: t("Every real balance-sheet account — Inventory, Cash, Accounts Receivable/Payable — is unchanged and needs no further action: its real, current balance is already the new period's opening balance."),
+    };
+  },
+  /** Posts the bank's own items from the statement, BANK-<date>-<n>. */
+  postBankItems: async (c, v) => {
+    const r = await postBankItems(asBusinessName(c.business), asLedgerName(c.ledger), v.account, v.statementDate);
+    return { title: r.reference ? `${t('Posted')}: ${r.reference}` : t("Nothing to post: every statement line is matched."), lines: [{ label: t("The bank's own items"), value: String(r.posted) }] };
+  },
+  /** Closes the reconciliation; what is outstanding is carried forward. */
+  reconcileClose: async (c, v) => {
+    const r = await closeReconciliation(asBusinessName(c.business), asLedgerName(c.ledger), v.account, v.statementDate, parseSignedMinor(v.statementBalance));
+    return {
+      title: `${t('Reconciled')}: ${v.account}, ${v.statementDate}`,
+      lines: [
+        { label: t('Ledger balance'), value: amount(r.ledgerBalanceMinor) },
+        { label: t('Unpresented'), value: String(r.unpresented) },
+        { label: t('Not yet credited'), value: String(r.uncredited) },
+      ],
+      note: t('What is outstanding is carried forward to the next statement.'),
     };
   },
   /** Posts the year-end translation, TRANSLATE-<ledger>-<date>-<n>. */

@@ -152,7 +152,7 @@ Screens not built yet are stub pages (template `not-implemented`,
 marked ⚠️ in the menu): `/cash`, `/gl/fx-adjustment`,
 `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
 `/order-entry/generate-invoices`, `/order-entry/generate-po`,
-`/reconciliation`, `/recurring`, `/setup/currencies`, `/setup/taxes`,
+`/recurring`, `/setup/currencies`, `/setup/taxes`,
 `/shipping`, `/vouchers/general-ledger`, `/vouchers/payable` and
 `/vouchers/payment`. The Screens Inventory below marks them "Not
 implemented".

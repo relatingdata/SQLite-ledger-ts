@@ -1809,6 +1809,11 @@
               (list pad #"  <select bind:value={" bound #"} onchange={" on #"}>"
                     (case (val s f #"Empty") ('undefined #"") (e (list #"<option value=''>" (t e) #"</option>")))
                     #"{#each choices." name #" ?? [] as c}<option value={c.value}>{t(c.label)}</option>{/each}</select>\n"))
+             ;; Several lines of text (a statement pasted in).
+             (#"textarea"
+              (list pad #"  <textarea rows='6' bind:value={" bound #"} oninput={" on #"}"
+                    (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))
+                    #"></textarea>\n"))
              (control
               (list pad #"  <input type=" (js control) #" bind:value={" bound #"} oninput={" on #"}"
                     (case (val s f #"Placeholder") ('undefined #"") (ph (list #" placeholder={t(" (js ph) #")}")))

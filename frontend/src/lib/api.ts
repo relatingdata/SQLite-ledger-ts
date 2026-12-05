@@ -2638,6 +2638,51 @@ export const previewTranslation = (business: BusinessName, ledger: LedgerName, d
 export const translateToReportingCurrency = (business: BusinessName, ledger: LedgerName, date: string) =>
   callRow('translateToReportingCurrency', [business, ledger, date], (f) => f[0] ?? '');
 
+/** The accounts a bank statement can be reconciled against. */
+export const getReconcilableAccounts = (business: BusinessName) => callTable('getReconcilableAccounts', [business], (f) => f.account);
+
+/** Keeps a bank statement (CSV with a header row) for an account. */
+export const importStatement = (business: BusinessName, account: string, csv: string) =>
+  callRow('importStatement', [business, account, csv], (f) => ({ imported: Number(f[0]), skipped: Number(f[1]) }));
+
+export interface ReconciliationLine {
+  date: string;
+  reference: string;
+  description: string;
+  amount_minor: number;
+  age_days: number;
+}
+export interface ReconciliationPreview {
+  bankItems: { date: string; reference: string; description: string; amount_minor: number; account: string }[];
+  postings: { account: AccountName; amount_minor: number }[];
+  unpresented: ReconciliationLine[];
+  uncredited: ReconciliationLine[];
+  matched: number;
+  ledger_balance_minor: number;
+  statement_balance_minor: number;
+  difference_minor: number;
+}
+const reconciliationLines = (text: string): ReconciliationLine[] =>
+  decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'age_days'], text).map((l) => ({ ...l, amount_minor: Number(l.amount_minor), age_days: Number(l.age_days) }));
+/** Matches the statement to the ledger and works out what is left. */
+export const previewReconciliation = (business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number) =>
+  callRow('previewReconciliation', [business, ledger, account, statementDate, String(statementBalanceMinor)], (f): ReconciliationPreview => ({
+    bankItems: decodeRecordList(['date', 'reference', 'description', 'amount_minor', 'account'], f[0]).map((b) => ({ ...b, amount_minor: Number(b.amount_minor) })),
+    postings: decodeRecordList(['account', 'amount_minor'], f[1]).map((p) => ({ account: p.account as AccountName, amount_minor: Number(p.amount_minor) })),
+    unpresented: reconciliationLines(f[2]),
+    uncredited: reconciliationLines(f[3]),
+    matched: Number(f[4]),
+    ledger_balance_minor: Number(f[5]),
+    statement_balance_minor: Number(f[6]),
+    difference_minor: Number(f[7]),
+  }));
+/** Posts the bank's own items; the reference, or '' when there were none. */
+export const postBankItems = (business: BusinessName, ledger: LedgerName, account: string, statementDate: string) =>
+  callRow('postBankItems', [business, ledger, account, statementDate], (f) => ({ reference: f[0] ?? '', posted: Number(f[1]) }));
+/** Closes the reconciliation, when it agrees. */
+export const closeReconciliation = (business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number) =>
+  callRow('closeReconciliation', [business, ledger, account, statementDate, String(statementBalanceMinor)], (f) => ({ ledgerBalanceMinor: Number(f[0]), unpresented: Number(f[1]), uncredited: Number(f[2]) }));
+
 export const previewCloseBooks = (input: { business: BusinessName; ledger: LedgerName; asOfDate: string; retainedEarningsAccount: string; hierarchyPath?: string[] }) =>
   callRow(
     'previewCloseBooks',

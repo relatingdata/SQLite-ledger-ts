@@ -210,6 +210,76 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "translateToReportingCurrency: each foreign currency's net assets valued into the home currency at its sell rate, against a translation reserve; translating again posts only the revision" (`backend/test/db.test.ts`)
 - "buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate" (`backend/test/db.test.ts`)
 
+## Bank reconciliation (`db-reconciliation.ts`)
+
+A reconciliation compares, for one bank account (in its own currency) up
+to a statement date, the bank's statement with the ledger's postings to
+that account.
+
+- `importStatement(business, account, csv, userId)` reads a statement
+  exported as CSV: a header row naming its columns (any case, in any
+  order): `Date` (`YYYY-MM-DD` or `DD/MM/YYYY`), a description
+  (`Description`, `Narrative`, `Details` or `Memo`), the amount, either
+  one signed `Amount` (money in positive) or `Debit` and `Credit`
+  (money out and in), and optionally `Reference` (or `Cheque`, `Ref`).
+  Amounts are decimals in the account's currency (`1,234.56`, `-12.50`
+  or `(12.50)`). Each line is kept under the business's `Bank
+  Statements` › the account (`statementLines`); a line already imported
+  (same date, amount, description and reference) is not imported again.
+  It returns how many were imported and how many skipped.
+- `previewReconciliation(business, ledger, account, statementDate,
+  statementBalanceMinor)` first matches (`autoMatch`): each unmatched
+  statement line dated on or before the statement date is matched to an
+  unmatched ledger line (a posting to the account, `journal_occurrences`,
+  on or before the statement date) of the same amount within seven days
+  of it, preferring one whose reference or description contains the
+  statement line's reference, then the nearest in date, then the
+  earliest. A match is kept on the statement line (`Matched`: the
+  journal and its date). It then returns: the bank's own items, the
+  statement lines matched to nothing (bank charges, interest, direct
+  debits, receipts not yet entered), each with the account it would be
+  posted to (`classifyStatementLine`: a description with fee, charge or
+  commission → `Bank Charges`, an expense; interest → `Interest
+  Received` (income) when money in, `Interest Paid` (expense) when out;
+  anything else → `Bank Suspense`, a liability to reclassify later by a
+  General Journal entry); the entry that would post them (the bank
+  account against each account, summed per account); the ledger lines
+  matched to nothing, money out (unpresented cheques and payments) and
+  money in (deposits not yet credited), each with its age in days; the
+  ledger balance and the statement balance as at the statement date;
+  and the difference: the statement balance less (the ledger balance,
+  less the unmatched ledger lines, plus the bank's own items not yet
+  posted). It is nothing when everything is accounted for.
+- `postBankItems(business, ledger, account, statementDate, userId)`
+  posts that entry (`BANK-<statement date>-<n>`), creating the accounts
+  when first needed, and matches the bank's own items to it.
+- `closeReconciliation(business, ledger, account, statementDate,
+  statementBalanceMinor, userId)` refuses while the bank's own items are
+  not posted or the difference is not nothing; otherwise it records the
+  reconciliation (`Reconciled <date>` under the account's statements,
+  with its statement balance). Statement lines dated on or before a
+  closed reconciliation are locked: matching never changes them again.
+  The ledger lines left unmatched are carried forward: they are the
+  next reconciliation's outstanding items until a later statement
+  clears them.
+- `getReconcilableAccounts(business)`: the registered bank accounts
+  (`getBankAccounts`) and the postable accounts under the business's
+  `Cash at Bank` or `Cash and Bank`, the Reconciliation screen's choices.
+
+The Reconciliation screen (`/reconciliation`, template `review`) takes
+the account, the statement date, its closing balance and the statement
+pasted in (a `textarea`). **Import and match** imports the statement
+and proposes the bank's own items (`proposals.reconcile`), listing what
+is outstanding; accepting posts them (`postBankItems`). **Check the
+balance** shows the figures (`proposals.reconcileClose`); accepting
+closes it (`closeReconciliation`). The steps `Reconcile Bank Account`
+and `Close Reconciliation` (check `reconciliation_closed`, with how many
+unpresented items it expects) drive it on every path.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "Bank reconciliation: a statement matched to the ledger, the bank's own items posted, an unpresented cheque carried, the reconciliation closed when it agrees" (`backend/test/db.test.ts`)
+- "bank-reconciliation" (`shared-fixtures/tests/bank-reconciliation.csv`)
+
 ## Year-end close (`closeBooks`, `previewCloseBooks`, `computeCloseLines`)
 
 Zeroes every Income and Expense account and transfers the net difference to Retained Earnings as one single balanced journal entry — not a special rule, just an ordinary posting that happens to touch every P&L account at once. `computeCloseLines` is the one shared computation both `previewCloseBooks` and `closeBooks` use, so a preview can never drift from what actually posts.

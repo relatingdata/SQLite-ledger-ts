@@ -151,6 +151,19 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
     - :Parameter Name=throughDate
+   closeReconciliation :Call Client=closeReconciliation
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=account
+    - :Parameter Name=statementDate
+    - :Parameter Name="String(statementBalanceMinor)"
+   closeReconciliationSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=account Type=select_value
+    - :Parameter Name=statementDate Type=text
+    - :Parameter Name=statementBalance Type=money
+    - :Parameter Name=unpresented Type=text
    completeCashPurchase :Call Client=completeCashPurchase
     - :Parameter Name=input.business
     - :Parameter Name=input.ledger
@@ -608,6 +621,8 @@ Root
     - :Parameter Name=businessName
    getQuotation :Call Client=getQuotation
     - :Parameter Name=reference
+   getReconcilableAccounts :Call Client=getReconcilableAccounts
+    - :Parameter Name=business
    getReminderCandidates :Call Client=getReminderCandidates
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -662,6 +677,10 @@ Root
     - :Parameter Name=ledger
     - :Parameter Name=vendorName
     - :Parameter Name=poReference
+   importStatement :Call Client=importStatement
+    - :Parameter Name=business
+    - :Parameter Name=account
+    - :Parameter Name=csv
    instantiateProjectProposalSimple :Call
     - :Parameter Name=prototypeName Type=text
     - :Parameter Name=reference Type=text
@@ -782,6 +801,11 @@ Root
     - :Parameter Name=reference
     - :Parameter Name=business
     - :Parameter Name=ledger
+   postBankItems :Call Client=postBankItems
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=account
+    - :Parameter Name=statementDate
    postInvoiceById :Call Client=postInvoiceById
     - :Parameter Name="String(id)"
     - :Parameter Name=revenueOrExpenseAccount
@@ -835,6 +859,12 @@ Root
     - :Parameter Name=input.asOfDate
     - :Parameter Name=input.retainedEarningsAccount
     - :Parameter Name="input.hierarchyPath?.length ? encodeStringList(input.hierarchyPath) : undefined"
+   previewReconciliation :Call Client=previewReconciliation
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+    - :Parameter Name=account
+    - :Parameter Name=statementDate
+    - :Parameter Name="String(statementBalanceMinor)"
    previewTranslation :Call Client=previewTranslation
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -883,6 +913,13 @@ Root
     - :Parameter Name=hierarchyName Type=select
     - :Parameter Name=storageValue Type=select
     - :Parameter Name=ledger Type=text
+   reconcileBankAccountSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=account Type=select_value
+    - :Parameter Name=statementDate Type=text
+    - :Parameter Name=statementBalance Type=money
+    - :Parameter Name=statement Type=text
    recordStockTakeCount :Call Client=recordStockTakeCount
     - :Parameter Name="String(id)"
     - :Parameter Name=itemName
@@ -1715,7 +1752,13 @@ Root
     - :Section Action=clockIn Name=clockIn "Submit Label"="Clock in" "When State"=out
      a0 :Field Choices=expenseAccounts Control=select Empty="Select project..." Label="Project (expense account)" Name=project
     - :Section Action=clockOut Name=clockOut "Submit Label"="Clock out" "When State"=in
-   "/reconciliation" :Screen Description="Matching posted bank-account transactions against a real bank statement \u2014 a documented, confirmed gap (docs/TODO.md). Bank reconciliation itself, not the currency-conversion clearing accounts already built." Template=not-implemented Title=Reconciliation
+   "/reconciliation" :Screen Intro="A bank account's statement matched against the ledger: paste the statement in (CSV, exported by the bank), import and match it, post the bank's own items (fees, interest, anything not yet entered), and close the reconciliation when it agrees. Unpresented cheques and deposits not yet credited are carried forward." Template=review Title=Reconciliation
+    - :Field Choices=reconcilableAccounts Control=select Label="Bank Account" Name=account
+    - :Field Control=date Default=today Label="Statement date" Name=statementDate
+    - :Field Control=text Label="Statement balance" Name=statementBalance Placeholder="Closing balance, e.g. 4990.60"
+    - :Field Control=textarea Hint="A header row (Date, Description, Amount or Debit and Credit, Reference), then a line per transaction. A line already imported is not imported again." Label=Statement Name=statement Placeholder="Date,Description,Amount,Reference"
+    - :Section Accept=postBankItems "Accept Label"="Post the bank's own items" Hint="Imports the statement and matches each line to a posting of the same amount within seven days. What the bank did that the books do not have yet is proposed for posting, each to its account." Name=match "Proposal Title"="The bank's own items, to post" Propose=reconcile "Propose Label"="Import and match" Title="Match the statement"
+    - :Section Accept=reconcileClose "Accept Label"="Close the reconciliation" Hint="The statement balance must equal the ledger balance less what is outstanding." Name=close "Proposal Title"="The reconciliation" Propose=reconcileClose "Propose Label"="Check the balance" Title="Close the reconciliation"
    "/recurring" :Screen Description="Scheduling a journal entry (a lease payment, a subscription) to post automatically on a repeating basis. The underlying self-healing migration infrastructure already treats &quot;recurring journals&quot; as a real concept; no user-facing screen exists yet." Template=not-implemented Title="Recurring Transactions"
    "/reports" :Screen Template=tiles Title=Reports
     - :Tile Description="Every posted account, split into debit or credit." Href="/reports/trial-balance" Title="Trial Balance"

@@ -1055,6 +1055,648 @@ ready for a terminal or phone screen; those screens are still to be built.
 
 \clearpage
 
+# Chapter 7 --- The Terminal
+
+Everything this manual shows in the browser can also be done in a terminal, with no browser at all: over an SSH connection to a server, on a machine with no desktop, or simply in the terminal window a bookkeeper already has open. This chapter says what the terminal version is, how to start it, and how it is used. Chapters 3b, 4b and 5b, which follow, show the three tutorial businesses in it.
+
+\clearpage
+
+## The same application, in characters
+
+The terminal version is not a second application with screens of its own. It is the web application's own pages --- the same program, the same menus, forms, reports and checks --- drawn in a terminal's character cells instead of a browser's pixels. Whatever a page does in the browser, it does in the terminal, because it is the same page:
+
+- every page has the same words in the same places as in the browser, a terminal's 264 characters across being a browser window 1,848 pixels wide;
+- each box is drawn with lines and corners, a field's label set into the top edge of its box and a group's title into its border, as the browser draws them;
+- the menu's sections run across the top bar, and the chosen section's links run down the side;
+- a box is as wide as it is in the browser: the login and the session page are small boxes in the middle of the window, and a field fills the width of its form.
+
+The pictures in these chapters are drawn from real text, captured from the running program: each character in its cell, and every box in the line-drawing characters (`─` `│` `╭` `╮` `╰` `╯`) the terminal draws it with, drawn as solid lines with rounded corners. This is the login page, a small box in the middle of the window, as in the browser:
+
+![The same application, in characters](manual-images-tutorial-tui/01-login.png){height=70%}
+
+## The terminal's size
+
+The terminal version is laid out to the size of the terminal it runs in, as a page in a browser is laid out to its window: each page fills the terminal's width, and a page longer than the terminal scrolls. If the terminal is resized while the program runs, the page is laid out again at once at the new size.
+
+When it starts, it asks the terminal to be **264 columns by 72 lines**, and when it ends, asks it back to the size it was. A terminal window that can change size does; a terminal of a fixed size (a text console, say, of 132 by 66) stays as it is, and the pages are laid out to that size instead. To ask for another size, start it with `--size`, giving columns and lines:
+
+```
+make text-frontend SIZE=132x66
+```
+
+It never maximises the window or changes its size in any other way. Every picture in Chapters 3b, 4b and 5b shows a terminal of 264 by 72, the size the terminal version's tests run it at.
+
+## Starting it
+
+The terminal version talks to the same server as the browser does, so the server runs as usual (`make backend`, or `make dev` for the server and the web app together). Then, in the terminal to use it in:
+
+```
+make text-frontend
+```
+
+builds it and starts it in that terminal. It opens on the login page, as the browser does. **Ctrl+C** leaves it.
+
+## Moving around
+
+The terminal is used as the browser is:
+
+- **Tab** and **Shift+Tab** move from one field, button or link to the next, in the order the page has them;
+- typing goes into the field that has the cursor; **Enter** in a field submits its form, and on a button or link presses or follows it;
+- **Space** ticks a checkbox;
+- in a list, **↑** and **↓** choose the next and previous item, **Home** and **End** the first and last, and typing the start of an item's name chooses it, as in a browser's list;
+- the mouse works as in the browser: a click on a link, button, field or list does what a click does there, and the wheel, **PageUp** and **PageDown** scroll a page longer than the terminal;
+- a paste (the terminal's own paste) goes into the field as one piece, replacing any text selected in it (**Shift** with the arrows, **Home** or **End** selects).
+
+When a page asks before it does something ("Delete this? It cannot be undone."), the question is shown in a box over the page, headed "localhost says", as a browser shows it: **Enter** is OK, **Escape** is Cancel.
+
+\clearpage
+
+## The home page
+
+After logging in and choosing a business, its ledger and the language (the session page, as in the browser), the home page shows the menu: its sections across the top bar, the chosen section's links down the side.
+
+![The home page](manual-images-tutorial-tui/03-home.png){height=70%}
+
+\clearpage
+
+## A form
+
+A form looks as it does in the browser. This is the Cash Sale, from Chapter 3b: the date and the location to dispatch from in their boxes, the lines of the sale as a table, the payment method, and the button that completes the sale.
+
+![A form](manual-images-tutorial-tui/16-cash-sale.png){height=70%}
+
+## What it keeps
+
+- **The login** lasts as long as the terminal version runs, as a browser tab's does; starting it again starts at the login page.
+- **The language, and the business chosen,** are kept for the next time, in `~/.sql-ledger-ts-tui/local-storage.json`, as a browser keeps them.
+- **What a page reports to its console**, and any error, goes to `~/.sql-ledger-ts-tui/console.log`, where a browser would show it in its developer tools.
+- **A download** (an export, a report saved as a file) is saved in the folder the terminal version was started in, under the name the browser would give it.
+
+## What the terminal cannot show
+
+- Lines drawn as pictures (the org chart's connecting lines) and images are not drawn; the boxes they join are.
+- A date field shows and takes its date as `YYYY-MM-DD`; there is no calendar to pick from.
+- Hebrew and Arabic read left to right.
+- Nothing is animated; each page is shown as it ends up.
+- `Print` prints nothing: a terminal has no printer dialog.
+# Chapter 3b --- The Tutorial, in the Terminal
+
+The previous chapter walked through building Tutorial Wine Retail Business through the web app, screenshot by screenshot. The same app also runs in a terminal: the terminal (text) user interface, in `tui/`, is the web app's own pages --- the same code --- drawn in characters instead of pixels. Every page has the same words in the same places as in the browser: the brand box and the clock at the top, the menu's sections across the top bar and their links down the side, each page's boxes, with a field's label set into the top edge of its box, and its tables and reports laid out as the web page lays them out. This chapter is its companion --- not a second walk through the whole story, but a look at the same business in the terminal.
+
+Every picture below is drawn from real text, captured from the running terminal program --- never hand-typed --- each character in its cell and every border as the terminal draws it, in solid lines with rounded corners, against the same **Tutorial Wine Retail Business** the web chapter builds (created fresh by the same `shared-fixtures/tutorial-steps.csv` fixture, run through the backend directly rather than screen by screen, so the figures are those the web chapter shows by the end of its story). A terminal's own "screenshot" is its text, captured by `backend/scripts/capture-tui-transcripts.ts`, run by `make tutorial-section-user-manual-tui`, in a terminal 160 characters wide. Every box is drawn with the line-drawing characters (`─` `│` `╭` `╮` `╰` `╯`), as the terminal draws it.
+
+## Moving around
+
+The terminal is used as the browser is. **Tab** and **Shift+Tab** move from one field, button or link to the next; typing fills the field the cursor is in; **Enter** presses the button or follows the link that has the focus, or, in a field, submits its form; **Space** ticks a checkbox; **↑** and **↓** change a list's choice. The mouse works as in the browser: a click on a link, a button, a field or a list does what a click does there, and the wheel, **PageUp** and **PageDown** scroll a page longer than the terminal. When a page asks before it does something ("Delete this? It cannot be undone."), the question is shown over the page: **Enter** is OK, **Escape** is Cancel. **Ctrl+C** quits.
+
+\clearpage
+
+## Logging in
+
+The same account, the same backend --- and the same login page, with its language list:
+
+![Logging in](manual-images-tutorial-tui/01-login.png){height=70%}
+
+\clearpage
+
+## Choosing a business, ledger and language
+
+As on the web app's session page: the business, its ledger, and the language the screens are shown in. **Continue** opens the home page. This tutorial's business is working in **Actual 2027-28**, the ledger rollover created for its second year:
+
+![Choosing a business, ledger and language](manual-images-tutorial-tui/02-session.png){height=70%}
+
+\clearpage
+
+## The home page
+
+The menu's sections are across the top bar; the one chosen lists its links down the side, as in the browser:
+
+![The home page](manual-images-tutorial-tui/03-home.png){height=70%}
+
+\clearpage
+
+## General Journal
+
+The same journal the web chapter's owner's capital, rent and year-end entries post through, reached fresh:
+
+![General Journal](manual-images-tutorial-tui/05-general-journal.png){height=70%}
+
+\clearpage
+
+## Balance Sheet
+
+The same report as the web app's Balance Sheet, as of today, in Actual 2027-28:
+
+![Balance Sheet](manual-images-tutorial-tui/06-balance-sheet.png){height=70%}
+
+\clearpage
+
+## New Business
+
+The same form as the web app's New Business page: the business type's questions and the accounts its Chart of Accounts prototype uses, then the name, financial year and its start date, partners, other currencies, the business type, the prototype and the reporting period, then **Create Business**. It is shown here only as it opens; this chapter creates no second business.
+
+![New Business](manual-images-tutorial-tui/07-new-business.png){height=70%}
+
+\clearpage
+
+## Business Structure
+
+The same three tabs as the web app --- **Org Chart**, **Item Hierarchies** and **Other Hierarchies**. The org chart's boxes are drawn as on the web page; the lines joining them are not, the terminal having no way to draw them. By the end of the web chapter, South Australia holds Adelaide Metro, with Head Office and Main Street Cellar in it, and Mount Barker Depot beside it; Jordan Lee is in Warehouse Ops and reports to Sam Carter:
+
+![Business Structure](manual-images-tutorial-tui/08-business-structure.png){height=70%}
+
+\clearpage
+
+Item Hierarchies shows the values of the business's **Category** hierarchy, **Beer** and **Whiskey**:
+
+![Business Structure](manual-images-tutorial-tui/08-business-structure-item-hierarchies.png){height=70%}
+
+\clearpage
+
+And Other Hierarchies lists every hierarchy, of items or of locations, with its values:
+
+![Business Structure](manual-images-tutorial-tui/08-business-structure-other-hierarchies.png){height=70%}
+
+\clearpage
+
+## Purchasing
+
+Each screen is shown as it first opens --- this chapter posts nothing, so the figures above and in the web chapter stay as they are.
+
+**Purchase** (on account, from a provider):
+
+![Purchasing — Purchase](manual-images-tutorial-tui/11-purchase.png){height=70%}
+
+\clearpage
+
+**Cash Purchase** (from the 'Cash' provider, posted and paid off in full the same instant):
+
+![Purchasing — Cash Purchase](manual-images-tutorial-tui/12-cash-purchase.png){height=70%}
+
+\clearpage
+
+**Purchase Order** (a commitment to buy --- no ledger effect until a Stock Receipt fulfills it):
+
+![Purchasing — Purchase Order](manual-images-tutorial-tui/13-purchase-order.png){height=70%}
+
+\clearpage
+
+**Payment** (to a provider --- debits their Accounts Payable balance, credits Cash and Bank). Once a provider is chosen, their posted invoices with something outstanding are listed under the payment, each with an amount to allocate to it:
+
+![Purchasing — Payment](manual-images-tutorial-tui/14-payment.png){height=70%}
+
+\clearpage
+
+## Sales
+
+**AR Sale** (the menu's **Sale** link --- a sale to a customer on credit):
+
+![Sales — AR Sale](manual-images-tutorial-tui/15-ar-sale.png){height=70%}
+
+\clearpage
+
+**Cash Sale** (to the 'Cash' customer, posted and paid off in full the same instant):
+
+![Sales — Cash Sale](manual-images-tutorial-tui/16-cash-sale.png){height=70%}
+
+\clearpage
+
+**Customers** --- the business's account-based customers. Choosing one shows their details, and their addresses, phones and contact people, as in the browser:
+
+![Sales — Customers](manual-images-tutorial-tui/17-customers.png){height=70%}
+
+\clearpage
+
+## POS Terminal
+
+The everyday retail register, at one of the business's retail locations:
+
+![POS Terminal](manual-images-tutorial-tui/18-pos-terminal.png){height=70%}
+
+\clearpage
+
+## Locations
+
+The business's locations, as the web app's Locations screen lists them:
+
+![Locations](manual-images-tutorial-tui/19-locations.png){height=70%}
+
+\clearpage
+
+## Quotations
+
+A quotation is a Sales Order staged but not yet posted. Each is listed with what can be done to it now --- **Mark sent**, **Accept → Order**, **Reject**, by its status:
+
+![Quotations](manual-images-tutorial-tui/20-quotation.png){height=70%}
+
+\clearpage
+
+## Sales and Margin
+
+The pivot of sales by any two of the business's axes, chosen above it:
+
+![Sales and Margin](manual-images-tutorial-tui/21-sales-and-margin.png){height=70%}
+
+\clearpage
+
+## Year End Close
+
+Closing the books and rolling over to the next financial year, on one page. Shown here only as it opens: this chapter posts nothing:
+
+![Year End Close](manual-images-tutorial-tui/22-year-end-close.png){height=70%}
+
+\clearpage
+
+## Users
+
+The users, and the roles each holds in a business:
+
+![Users](manual-images-tutorial-tui/23-users.png){height=70%}
+
+# Chapter 4b --- The Manufacturing Tutorial, in the Terminal
+
+Chapter 3b showed the terminal (text) user interface --- the web app's own pages, drawn in a terminal --- against the wine retailer. This chapter shows the same pages for the **Tutorial Window & Door Manufacturing** business instead --- the same terminal client and backend, a different kind of business behind it: three locations that are a factory floor and two stores, eight workshops as departments, and items built from bills of materials. The pages are used as Chapter 3b describes, as in the browser.
+
+Every picture below is drawn from real text, captured from the running terminal program --- never hand-typed --- each character in its cell and every border as the terminal draws it, in solid lines with rounded corners, against the same **Tutorial Window & Door Manufacturing** business this manual's Chapter 4 builds (created fresh by the same `shared-fixtures/manufacturing-tutorial-steps.csv` fixture, run through the backend directly, so the figures are those the web chapter shows by the end of its story), by `backend/scripts/capture-manufacturing-tui-transcripts.ts`, run by `make tutorial-section-user-manual-manufacturing-tui`.
+
+\clearpage
+
+## Logging in
+
+![Logging in](manual-images-manufacturing-tutorial-tui/01-login.png){height=70%}
+
+\clearpage
+
+## Choosing a business, ledger and language
+
+**Tutorial Window & Door Manufacturing** in its **Actual** ledger:
+
+![Choosing a business, ledger and language — Tutorial Window & Door Manufacturing](manual-images-manufacturing-tutorial-tui/02-session.png){height=70%}
+
+\clearpage
+
+## The home page
+
+![The home page](manual-images-manufacturing-tutorial-tui/03-home.png){height=70%}
+
+\clearpage
+
+## General Journal
+
+The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages and overhead against the eight departments, and the sales. Reached fresh:
+
+![General Journal](manual-images-manufacturing-tutorial-tui/05-general-journal.png){height=70%}
+
+\clearpage
+
+## Balance Sheet
+
+As of today, after every purchase, every bulk length cut, both rounds of assembly, a week's wages and overhead, and every sale. Cash and Bank is negative: this business has paid for everything in cash this early in its story, with no loan. The inventory is mostly the cut timber and aluminium the cutting shops made beyond what the orders used:
+
+![Balance Sheet](manual-images-manufacturing-tutorial-tui/06-balance-sheet.png){height=70%}
+
+\clearpage
+
+## New Business
+
+Shown only as it opens; this chapter creates no second business:
+
+![New Business](manual-images-manufacturing-tutorial-tui/07-new-business.png){height=70%}
+
+\clearpage
+
+## Business Structure
+
+**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and the eight departments, one per workshop, each with its employees and whom they report to.:
+
+![Business Structure — Org Chart](manual-images-manufacturing-tutorial-tui/08-business-structure.png){height=70%}
+
+\clearpage
+
+**Item Hierarchies** --- the five values of the **Category** hierarchy every item is tagged with:
+
+![Business Structure — Item Hierarchies](manual-images-manufacturing-tutorial-tui/08-business-structure-item-hierarchies.png){height=70%}
+
+\clearpage
+
+**Other Hierarchies** --- every hierarchy, among them **Process**, the production stage of each item:
+
+![Business Structure — Other Hierarchies](manual-images-manufacturing-tutorial-tui/08-business-structure-other-hierarchies.png){height=70%}
+
+\clearpage
+
+## Purchasing
+
+Each screen is shown as it first opens; this chapter posts nothing.
+
+**Purchase** (on account, from one of this business's providers):
+
+![Purchasing — Purchase](manual-images-manufacturing-tutorial-tui/11-purchase.png){height=70%}
+
+\clearpage
+
+**Cash Purchase** --- its location is one of this manufacturer's three:
+
+![Purchasing — Cash Purchase](manual-images-manufacturing-tutorial-tui/12-cash-purchase.png){height=70%}
+
+\clearpage
+
+**Purchase Order**:
+
+![Purchasing — Purchase Order](manual-images-manufacturing-tutorial-tui/13-purchase-order.png){height=70%}
+
+\clearpage
+
+**Payment** (to a provider; once one is chosen, their invoices with something outstanding are listed to allocate the payment to):
+
+![Purchasing — Payment](manual-images-manufacturing-tutorial-tui/14-payment.png){height=70%}
+
+\clearpage
+
+## Sales
+
+**AR Sale** (the menu's **Sale** link):
+
+![Sales — AR Sale](manual-images-manufacturing-tutorial-tui/15-ar-sale.png){height=70%}
+
+\clearpage
+
+**Cash Sale** --- the same three locations to dispatch from:
+
+![Sales — Cash Sale](manual-images-manufacturing-tutorial-tui/16-cash-sale.png){height=70%}
+
+\clearpage
+
+**Customers**:
+
+![Sales — Customers](manual-images-manufacturing-tutorial-tui/17-customers.png){height=70%}
+
+\clearpage
+
+## POS Terminal
+
+This manufacturer has no retail location --- its three locations are a factory floor and two stores --- so the register has no store to choose:
+
+![POS Terminal](manual-images-manufacturing-tutorial-tui/18-pos-terminal.png){height=70%}
+
+\clearpage
+
+## Sales and Margin
+
+This manufacturer's sales, by the axes it has:
+
+![Sales and Margin](manual-images-manufacturing-tutorial-tui/21-sales-and-margin.png){height=70%}
+
+\clearpage
+
+## Year End Close
+
+As it opens, before anything is proposed:
+
+![Year End Close](manual-images-manufacturing-tutorial-tui/22-year-end-close.png){height=70%}
+
+# Chapter 5b --- The Project Builder, in the Terminal
+
+Chapter 5 told the story of a third kind of business, **Tutorial Dwelling Construction**: a builder that sells a whole project, built from labour and hired equipment as well as materials, each project costed against a Profit Center of its own. This chapter shows that same business in the terminal (text) user interface, `tui/`, which is the web app's own pages drawn in a terminal, used as in the browser (Chapter 3b).
+
+Every picture below is drawn from real text, captured from the running terminal program --- never hand-typed --- each character in its cell and every border as the terminal draws it, in solid lines with rounded corners, against the business the Chapter 5 tutorial builds (created fresh by `shared-fixtures/project-builder-tutorial-steps.csv`, run through the backend directly), by `backend/scripts/capture-project-builder-tui-transcripts.ts`, run by `make tutorial-section-user-manual-project-builder-tui`. Each screen is shown as it first opens; nothing is posted, so the figures are those the tutorial leaves.
+
+By the end of the tutorial the business has:
+
+- one storage location, **Site Store**, holding the materials bought in for the jobs (concrete footings and a timber frame kit);
+- three employees, **Jordan Smith** (site management), **Casey Brown** (licensed electrician) and **Morgan Lee** (framing and general labour), each with their own hourly wage;
+- two accepted projects, **123 Oak St** for Oak St Family Trust and **456 River Road** for Riverside Developments, quoted from the same Medium Dwelling prototype at 36 300.00 each and starting in January 2027;
+- the labour and plant each project has cost so far, posted to that project's own Profit Center: 32 000.00 for 123 Oak St, 37 000.00 for 456 River Road.
+
+\clearpage
+
+## Logging in, and choosing a Profit Center
+
+![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/01-login.png){height=70%}
+
+\clearpage
+
+This business has Profit Centers --- one per accepted project --- so the session page asks for one as well as the business, ledger and language. **(none)** works across the whole business, as every screen below does:
+
+![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/02-session.png){height=70%}
+
+\clearpage
+
+## The home page
+
+The same menu as the web app's, its sections across the top bar:
+
+![The home page](manual-images-project-builder-tutorial-tui/03-home.png){height=70%}
+
+\clearpage
+
+## Business Structure
+
+Site Store, and the three employees, not yet in any department --- this builder keeps its structure simple:
+
+![Business Structure](manual-images-project-builder-tutorial-tui/08-business-structure.png){height=70%}
+
+\clearpage
+
+## The crew
+
+**Employee Directory** lists the employees, customers and providers (Statewide Building Supplies is the builder's supplier). Choosing one (shown here before any is chosen) shows their contact details and their pay: Jordan Smith, the site manager, is paid 60.00 an hour, the rate their clocked hours on a project are costed at (Casey Brown, the licensed electrician, 90.00; Morgan Lee, framing and general labour, 50.00). Their addresses, phones and contact people are below them:
+
+![The crew — Employee Directory](manual-images-project-builder-tutorial-tui/09-employees.png){height=70%}
+
+\clearpage
+
+## Clocking in to a project
+
+**Projects** (under Projects & Jobs) is where an employee clocks in to a project and out again: choose the employee and the project (each project's own expense account), then **Clock in**; once an employee is clocked in, the screen offers **Clock out**, which posts the hours worked, at the employee's own rate, to that project. (The tutorial clocks its plant --- the excavator, the tower crane, the scaffolding --- in and out the same way, at each one's own hourly rate, through the backend: this screen clocks employees only.)
+
+![Clocking in to a project — Projects](manual-images-project-builder-tutorial-tui/10-projects.png){height=70%}
+
+\clearpage
+
+## The materials
+
+**Inventory Listing**: what Site Store holds. with its min, max and reorder levels:
+
+![The materials — Inventory Listing](manual-images-project-builder-tutorial-tui/11-inventory-listing.png){height=70%}
+
+\clearpage
+
+## The books
+
+**Trial Balance** as of today: the owner's capital, the materials bought, and each project's labour and plant, in balance. The two projects' quoted prices are not here yet: each is recorded on its project's start date, in January 2027:
+
+![The books — Trial Balance](manual-images-project-builder-tutorial-tui/12-trial-balance.png){height=70%}
+
+\clearpage
+
+**Balance Sheet** as of today --- the builder has spent more than the owner put in, so Cash and Bank is overdrawn, and this year's earnings so far are the projects' costs:
+
+![The books — Balance Sheet](manual-images-project-builder-tutorial-tui/13-balance-sheet.png){height=70%}
+
+\clearpage
+
+The same Balance Sheet as of **2027-06-30**, typed into its as-of date: by then both projects have started, and what the two clients owe, 72 600.00, is under Accounts Receivable:
+
+![The books](manual-images-project-builder-tutorial-tui/13-balance-sheet-year-end.png){height=70%}
+
+\clearpage
+
+## Quoted price versus cost
+
+**Profit and Loss**, over all time: the whole business first, then each project's own Profit Center, then the sales. The two quotes together come to 72 600.00; the projects have cost 69 000.00 so far --- 123 Oak St 32 000.00, 456 River Road, the one whose crew and excavator were pushed back by the double-booking, 37 000.00:
+
+![Quoted price versus cost — Profit and Loss](manual-images-project-builder-tutorial-tui/14-profit-and-loss.png){height=70%}
+
+## What this chapter does not show
+
+Chapter 5's Plant, Skills and Project Proposal Prototypes --- and instantiating and accepting a proposal from one --- are set up by the tutorial through the backend directly; no screen, on the web or in the terminal, edits them yet. The figures above are what that setup leaves.
+# Chapter 8 — A Fourth Business: Trading Across a Border
+
+The businesses in Chapters 3 to 5 each kept their books in one
+currency. This chapter's business does not. "Tutorial Border Trading"
+is a Canadian shop on the United States border: its books are kept in
+Canadian dollars (CAD), its home or reporting currency, but half its
+customers pay in US dollars (USD), and it holds US dollars of its own.
+
+Three ideas carry the whole chapter:
+
+- **Every account has a currency.** An account in USD holds US dollars
+  and nothing else. Amounts in different currencies are never added
+  together: the Trial Balance shows each currency in its own group, and
+  every journal entry must balance in each currency on its own.
+- **A foreign currency is bought and sold like any other item.** Buying
+  US dollars is a purchase, with a quantity (how many US dollars) and a
+  total (what they cost in Canadian dollars), exactly as buying a carton
+  of syrup is. Its exchange rates are simply its buy and sell prices.
+- **At the year end, the whole position is stated in the home
+  currency.** Once the year's final reports are prepared, one entry
+  values everything held in US dollars at that day's rate, so the
+  Balance Sheet in Canadian dollars shows the business as a whole. The
+  entry can be revised if the rates or the figures change.
+
+Every picture in this chapter was taken by the tutorial's own test, run
+through a real browser (`make test-e2e-border-tutorial-browser`); the
+same steps also run through the API and the terminal.
+
+## Setting up the business
+
+The business is created as in Chapter 3, with two differences on the
+New Business screen: its home currency is **CAD**, and it has one
+further currency, **USD**. The second currency gets its own bank
+account straight away, `Cash at Bank (USD)`, beside the Canadian one.
+The owner puts CAD 10,000.00 into the business, and one item, Maple
+Syrup 500ml, is bought in: 100 bottles at CAD 6.50 each, from the
+Canadian bank account.
+
+## Two tills, two currencies
+
+The shop, "Border Store", has two tills side by side. On the POS
+Terminal screen, **Add a foreign-currency terminal** adds a till with a
+name and a currency: "CAD Till" with no currency (it takes the home
+currency), and "USD Till" with USD. Adding a till in USD also records
+that the store trades in US dollars.
+
+![The POS Terminal with its two tills](manual-images-border-tutorial/pos_tills.png)
+
+A sale is made at whichever till the customer pays at. The same syrup
+sells for CAD 12.99 at the CAD till and USD 9.99 at the USD till:
+ten bottles at one, eight at the other.
+
+![A sale at the USD till](manual-images-border-tutorial/pos_usd_sale.png)
+
+The sale at the USD till is in US dollars from end to end: the US
+dollars go into `Cash at Bank (USD)` and the revenue into the USD
+version of the sales account. Its cost is a different matter. The
+bottles were bought in Canadian dollars, so they leave the stock at
+what they cost in Canadian dollars, and that cost is recorded in
+Canadian dollars. Stock is always valued in the currency it was bought
+in.
+
+## Exchange rates
+
+Exchange Rates (under Configuration) holds each currency's prices in
+another, to four decimal places. Here the business buys US dollars at
+1.3500 Canadian dollars each and sells them at 1.3600.
+
+![Exchange Rates: USD's buy and sell rates in CAD](manual-images-border-tutorial/exchange_rates.png)
+
+## Buying and selling US dollars
+
+The same screen buys and sells a currency. The business buys USD
+1,000.00 for CAD 1,372.00 (a quantity and a total, as for any item),
+and some weeks later, when the rate suits, sells USD 400.00 for CAD
+552.00.
+
+![Exchange Rates after a sale of US dollars](manual-images-border-tutorial/currency_sold.png)
+
+What was sold cost the business CAD 548.80: four tenths of the
+CAD 1,372.00 paid for the thousand. The difference, CAD 3.20, is a
+realized gain, and appears in the Profit and Loss in Canadian dollars
+as `FX Gain/Loss`. As with any stock, the dollars bought first are the
+first sold.
+
+## Each currency balances on its own
+
+The Trial Balance shows each currency in its own group, with its own
+debit and credit totals, each balancing.
+
+![The Trial Balance, one group per currency](manual-images-border-tutorial/trial_balance_by_currency.png)
+
+The Balance Sheet, the Profit and Loss and Stock on Hand each have a
+**Currency** choice. It starts on the home currency and lists every
+currency the books hold amounts in. In Canadian dollars, the Balance
+Sheet shows the Canadian accounts only:
+
+![The Balance Sheet in CAD](manual-images-border-tutorial/balance_sheet_cad.png)
+
+In US dollars, it shows the US accounts only, and balances on its own:
+
+![The Balance Sheet in USD](manual-images-border-tutorial/balance_sheet_usd.png)
+
+`FX Conversion Clearing (USD)` is the other half of the US dollars that
+were bought: the dollars are in the bank, and what they cost is held in
+`FX Conversion Clearing (CAD)` on the Canadian side, as an item's cost
+is held in its inventory.
+
+## The year end, in the home currency
+
+When the year's final reports are prepared, the Year End Close screen's
+**State the year in the home currency** section works out, as at the
+last day of the year, what everything held in US dollars is worth in
+Canadian dollars at that day's sell rate. **Preview the translation**
+shows the entry, account by account, before anything is posted, with
+the US dollar net assets and the rate used; **Accept and translate**
+posts it, dated the last day of the year.
+
+The entry is in Canadian dollars only. It records the US dollar
+position as `Foreign Net Assets (USD)`, and the difference from what
+those dollars cost, or were earned as, goes to the `Foreign Currency
+Translation Reserve` in equity: the gain or loss on holding US dollars
+that has not been realized by selling them. The US dollar accounts
+themselves are not touched.
+
+The rates are often revised before the reports are final. Here the sell
+rate is revised to 1.3650 and the translation run again: only the
+difference is posted, as a second entry of the same date.
+
+![The translation, accepted](manual-images-border-tutorial/translated.png)
+
+The Balance Sheet in Canadian dollars now states the whole business:
+
+![The Balance Sheet in CAD after the translation](manual-images-border-tutorial/balance_sheet_translated.png)
+
+Cash in the Canadian bank is CAD 8,659.90: the owner's CAD 10,000.00,
+less CAD 650.00 for the syrup, plus CAD 129.90 from the CAD till, less
+CAD 1,372.00 for the US dollars, plus CAD 552.00 for those sold. The
+USD 679.92 held (USD 79.92 from the USD till, and USD 600.00 of the
+dollars bought) is worth CAD 928.09 at 1.3650.
+
+## What this chapter does not cover yet
+
+Invoicing a customer, or paying a supplier, in US dollars on account
+(rather than at the till), and a till with two cash drawers that takes
+either currency for the same sale, are designed but not yet built.
 # Appendix --- Every Screen in the Application
 
 A real, complete reference of every real screen this application has a route for, grouped by the same, real top-level section the menu itself uses --- whether that screen is genuinely working today, or still a real, honestly-labeled gap. A screen marked "Not yet implemented" shows a real, direct placeholder in the running application (with its own description of what it would do), rather than being hidden from the menu entirely --- so the full, real shape of the application is always visible, not just the parts already built.
@@ -1219,7 +1861,7 @@ A real, complete reference of every real screen this application has a route for
 | Bank Accounts | Implemented |
 | Taxes | Not yet implemented |
 | Currencies | Not yet implemented |
-| Exchange Rates | Not yet implemented |
+| Exchange Rates | Implemented |
 | Goods & Services (dedicated catalog) | Not yet implemented |
 | Vocabulary | Implemented |
 | Translations | Implemented |

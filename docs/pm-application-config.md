@@ -399,7 +399,7 @@ only its `Needs Role Text` to a user without that role.
 Everything is reloaded after each change.
 
 In `review`, the screen's `Field`s are parameters in a card at the top
-(`Control` `select`, `date` or `text`; `Label`, `Hint`, `Placeholder`,
+(`Control` `select`, `date`, `text` or `textarea`, several lines; `Label`, `Hint`, `Placeholder`,
 `Default`). Each `Section` is a card with its own fields and a button
 (`Propose Label`) that asks `proposals` for an entry (its `Propose`),
 shown under its `Proposal Title` account by account (debit, credit),

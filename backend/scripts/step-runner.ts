@@ -561,6 +561,15 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   buyCurrencySimple: (a) => db.buyCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate, db.asUserId(1)),
   sellCurrencySimple: (a) => db.sellCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate, db.asUserId(1)),
   translateToReportingCurrencySimple: (a) => db.translateToReportingCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.asOfDate, db.asUserId(1)),
+  // Bank reconciliation: the statement imported and matched, the bank's
+  // own items posted; then the reconciliation closed.
+  reconcileBankAccountSimple: (a) => {
+    const userId = db.asUserId(1);
+    if (a.statement) db.importStatement(a.businessName as any, a.account, a.statement, userId);
+    return db.postBankItems(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.account, a.statementDate, userId);
+  },
+  closeReconciliationSimple: (a) =>
+    db.closeReconciliation(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.account, a.statementDate, Number(a.statementBalance), db.asUserId(1)),
   closeBooksSimple: (a) => {
     const userId = db.asUserId(1);
     return db.closeBooks(a.businessName as any, a.ledger as any, a.asOfDate, a.retainedEarningsAccount as any, userId);
@@ -726,6 +735,11 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   foreign_net_assets_translated: (a) => {
     const bs = getBalanceSheet(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
     return bs.balanced && bs.assets.some((l) => l.name.startsWith('Foreign Net Assets (') && l.debit_minor > 0) && bs.equity.some((l) => l.name === 'Foreign Currency Translation Reserve');
+  },
+  // The reconciliation was closed, with what the row expects outstanding.
+  reconciliation_closed: (a) => {
+    const p = db.previewReconciliation(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.account, a.statementDate, Number(a.statementBalance), db.asUserId(1));
+    return p.difference_minor === 0 && p.bankItems.length === 0 && p.unpresented.length === Number(a.unpresented ?? 0);
   },
   balance_sheet_balanced: (a) => {
     const bs = getBalanceSheet(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
@@ -908,6 +922,8 @@ export function loadSteps(dataPath: string, vars: Record<string, string> = {}, i
   const controlRows = controlLines.length > 0 ? controlLines.slice(1).map(parseCsvLine) : [];
   const substitute = (value: string, fileLine: number) =>
     value.replace(/\$\{(\w+)\}/g, (_m, name: string) => {
+      // ${today}: the date the run is made (YYYY-MM-DD), unless a file sets it
+      if (name === 'today' && !(name in vars)) return new Date().toISOString().slice(0, 10);
       if (!(name in vars)) throw new Error(`${dataPath}:${fileLine}: \${${name}} is not set.`);
       return vars[name];
     });
