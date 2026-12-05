@@ -359,13 +359,11 @@ test-e2e-tutorial-browser: reset-db ensure-servers
 # underneath it work identically for a genuinely different kind of
 # business. Same real step-runner.ts/screens.csv mechanism as
 # test-e2e-tutorial, a wholly separate fixture file.
-# The border trading tutorial (a CAD business trading in USD): its tills,
-# currency trades and year-end translation are served only by the
-# original middleware so far (docs/pm-core-middleware.md), so it runs
-# there, whatever MIDDLEWARE says.
-test-e2e-border-tutorial: reset-db ensure-storage-engine
-	@echo "Running the border trading tutorial fixture via the API path (legacy middleware)..."
-	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
+# The border trading tutorial (a CAD business trading in USD), through
+# the API path on either middleware (MIDDLEWARE, as the other tutorials).
+test-e2e-border-tutorial: $(TUTORIAL_API_PREREQS)
+	@echo "Running the border trading tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
+	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
 
 # The same border fixture through a real browser, and through the
 # terminal front end.

@@ -60,7 +60,7 @@ const ENGLISH_CHART: Record<string, (string | [string, string[]])[]> = {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];

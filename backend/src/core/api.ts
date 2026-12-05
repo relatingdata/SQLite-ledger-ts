@@ -27,6 +27,7 @@ import { splitCsvLine, csvField, unescapeAscii, writeCsv } from '../../../shared
 import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS, HIERARCHY_KINDS, type HierarchyKind } from './core.js';
 import * as ops from './ops.js';
 import * as reports from './reports.js';
+import * as currency from './currency.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -458,6 +459,63 @@ export const CORE_CALLS: Record<string, CoreCall> = {
       });
     },
   },
+  // Foreign currency (currency.ts): tills, rates, trades, the translation.
+  createPosTerminalSimple: {
+    params: ['businessName', 'locationName', 'terminalName', 'currency'],
+    run: (a, s) => void currency.createPosTerminal(inst(a, s), a.locationName, a.terminalName, a.currency || undefined),
+  },
+  setExchangeRateSimple: {
+    params: ['businessName', 'fromCurrency', 'toCurrency', 'buyRate', 'sellRate'],
+    run: (a, s) => currency.setExchangeRate(inst(a, s), a.fromCurrency, a.toCurrency, a.buyRate ? Number(a.buyRate) : undefined, a.sellRate ? Number(a.sellRate) : undefined),
+  },
+  posSaleAtTerminalSimple: {
+    params: ['businessName', 'locationName', 'terminalName', 'itemName', 'quantity', 'unitPriceMinor', 'transdate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      void ops.sell(i, { item: a.itemName, location: a.locationName, quantity: Number(a.quantity), unitMinor: Number(a.unitPriceMinor), date: a.transdate || undefined, currency: currency.terminalCurrency(i, a.locationName, a.terminalName) });
+    },
+  },
+  buyCurrencySimple: {
+    params: ['businessName', 'ledger', 'currency', 'quantityMinor', 'totalMinor', 'transdate'],
+    run: (a, s) => void currency.buyCurrency(inst(a, s), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate || undefined),
+  },
+  sellCurrencySimple: {
+    params: ['businessName', 'ledger', 'currency', 'quantityMinor', 'totalMinor', 'transdate'],
+    run: (a, s) => void currency.sellCurrency(inst(a, s), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate || undefined),
+  },
+  translateToReportingCurrencySimple: {
+    params: ['businessName', 'ledger', 'asOfDate'],
+    run: (a, s) => void currency.translate(inst(a, s), a.asOfDate),
+  },
+  // The currencies a ledger reports in: the home currency first.
+  getReportCurrencies: {
+    params: ['businessName', 'ledger'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      return { header: ['currency'], rows: [[currency.homeCurrency(i)], ...currency.currencies(i).map((c) => [c])] };
+    },
+  },
+  // Each currency's Trial Balance totals: one row per currency.
+  getTrialBalanceByCurrency: {
+    params: ['businessName', 'ledger', 'asOfDate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const rows = [currency.homeCurrency(i), ...currency.currencies(i)].map((c) => {
+        const t = reports.trialBalance(i, optionalDate(a.asOfDate), c);
+        return [c, t.total_debit_minor, t.total_credit_minor, t.total_debit_minor === t.total_credit_minor];
+      });
+      return { header: ['currency', 'total_debit_minor', 'total_credit_minor', 'balanced'], rows };
+    },
+  },
+  // An account's balance (by name, anywhere in the chart) as at a date.
+  getAccountBalance: {
+    params: ['businessName', 'ledger', 'account', 'asOfDate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const account = i.statementAccounts().find((x) => x.node.name === a.account);
+      return { row: [account ? (i.sums({ to: optionalDate(a.asOfDate) }).get(account.node.id) ?? 0) : 0] };
+    },
+  },
   closeBooksSimple: {
     params: ['businessName', 'ledger', 'asOfDate', 'retainedEarningsAccount'],
     run: (a, s) => void ops.closeBooks(inst(a, s), a.asOfDate, a.retainedEarningsAccount),
@@ -506,9 +564,9 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     },
   },
   getBalanceSheet: {
-    params: ['businessName', 'ledger', 'asOfDate'],
+    params: ['businessName', 'ledger', 'asOfDate', 'currency'],
     run: (a, s) => {
-      const b = reports.balanceSheet(inst(a, s), optionalDate(a.asOfDate));
+      const b = reports.balanceSheet(inst(a, s), optionalDate(a.asOfDate), a.currency || undefined);
       return { row: [b.total_assets_minor, b.total_liabilities_minor, b.total_equity_minor, b.current_earnings_minor, b.balanced] };
     },
   },

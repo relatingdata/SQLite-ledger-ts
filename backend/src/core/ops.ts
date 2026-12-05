@@ -12,6 +12,7 @@
 import { Instance, Refused, NotFound, GLOBAL_BUSINESS, today, type Product, type Target } from './core.js';
 import type { Node, Line } from './store.js';
 import { hashPassword } from '../password.js';
+import { inCurrency, cashIn } from './currency.js';
 
 let sequence = 0;
 /** A reference for an event the user did not name. */
@@ -961,6 +962,9 @@ export interface Trade {
   order?: string;
   reference?: string;
   date?: string;
+  /** A sale's currency (a till's): its cash, revenue and tax are in it;
+   * its cost stays in the currency the stock was bought in. */
+  currency?: string;
 }
 
 /** The lines releasing the delivered part of an order, and the relation
@@ -1008,11 +1012,12 @@ export function sell(inst: Instance, trade: Trade): Node {
     const revenue = trade.quantity * trade.unitMinor;
     const tax = trade.taxMinor ?? 0;
     const payer = optional(trade.counterparty) ? inst.contact(trade.counterparty!) : undefined;
+    const inSale = (account: Node) => inCurrency(inst, account, trade.currency);
     const lines: Line[] = [
-      { account: (payer ? inst.contactAccount(payer) : inst.accountNamed('Cash and Bank')).id, amount: revenue + tax },
-      { account: inst.productAccount('Sales Revenue', of).id, amount: -revenue },
+      { account: (payer ? inSale(inst.contactAccount(payer)) : cashIn(inst, trade.currency)).id, amount: revenue + tax },
+      { account: inSale(inst.productAccount('Sales Revenue', of)).id, amount: -revenue },
     ];
-    if (tax !== 0) lines.push({ account: inst.accountNamed('Sales Tax Payable').id, amount: -tax });
+    if (tax !== 0) lines.push({ account: inSale(inst.accountNamed('Sales Tax Payable')).id, amount: -tax });
     if (isStorable(inst, of.item)) {
       requireOnHand(inst, of, trade.quantity, 'sell');
       const cost = costOf(inst, of, trade.quantity);

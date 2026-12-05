@@ -138,6 +138,22 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const row = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? ''])).row;
     return row[4] === 'true' && Number(row[0]) > 0;
   },
+  // The border tutorial: each currency on its own (docs/pm-testing-e2e.md).
+  trial_balance_balanced_each_currency: async (a, api) => {
+    const rows = (await api.must('getTrialBalanceByCurrency', [a.businessName, a.ledger, a.asOfDate ?? ''])).table;
+    return rows.length > 1 && rows.every((r) => r.balanced === 'true');
+  },
+  balance_sheet_balanced_in_currency: async (a, api) => {
+    const row = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? '', a.currency ?? ''])).row;
+    return row[4] === 'true' && Number(row[0]) > 0;
+  },
+  fx_gain_realized: async (a, api) => Number((await api.must('getAccountBalance', [a.businessName, a.ledger, 'FX Gain/Loss', ''])).row[0]) < 0,
+  foreign_net_assets_translated: async (a, api) => {
+    const sheet = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? '', ''])).row;
+    const foreign = (await api.must('getReportCurrencies', [a.businessName, a.ledger])).table.slice(1).map((r) => r.currency);
+    const held = await Promise.all(foreign.map(async (c) => Number((await api.must('getAccountBalance', [a.businessName, a.ledger, `Foreign Net Assets (${c})`, a.asOfDate ?? ''])).row[0])));
+    return sheet[4] === 'true' && held.length > 0 && held.every((h) => h > 0);
+  },
   record_trial_balance_total: async (a, api) => {
     recordedTrialBalanceTotals.set(tbKey(a), (await trialBalance(a, api)).debit);
     return true;

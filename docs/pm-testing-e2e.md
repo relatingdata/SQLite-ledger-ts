@@ -799,15 +799,14 @@ today (the screen has no date), so its `transdate` is the API path's
 only.
 
 ```
-make test-e2e-border-tutorial          # API path, the original middleware
+make test-e2e-border-tutorial          # API path (MIDDLEWARE: core, or legacy)
 make test-e2e-border-tutorial-browser  # the same fixture through a real browser
 make test-e2e-border-tutorial-text     # and through the terminal front end
 ```
 
-The core middleware does not yet serve tills in a currency, currency
-trades or the year-end translation (*The Core Middleware*, "What is not
-yet served by the core"), so the target runs on the original middleware
-whatever `MIDDLEWARE` says.
+On the core middleware the steps and checks are served by `currency.ts`
+(*The Core Middleware*, "Foreign currency"); the figures are the same
+on both.
 
 Fixture: `shared-fixtures/border-tutorial-steps.csv` and its control file
 (27 steps). It creates the business in CAD with a USD bank account,

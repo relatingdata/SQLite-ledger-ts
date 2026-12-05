@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS } from '../src/core/core.js';
 import * as ops from '../src/core/ops.js';
 import * as reports from '../src/core/reports.js';
+import * as currency from '../src/core/currency.js';
 
 let n = 0;
 function fresh(): Core {
@@ -487,4 +488,34 @@ test('reopening the store rebuilds the same state from the two tables', () => {
   assert.equal(reports.trialBalance(ice).total_debit_minor, 500);
   ops.sell(ice, { item: 'Ice', quantity: 5, unitMinor: 200 });
   assert.equal(reports.profitAndLoss(ice).net_income_minor, 500);
+});
+
+test('foreign currency: a USD till, USD bought and sold like an item, each currency on its own, the year end translated into the home currency', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Border', homeCurrency: 'CAD', secondaryCurrencies: 'USD' });
+  const b = core.open('admin', 'Border');
+  ops.createLocation(b, { name: 'Store', city: 'Stanstead', locationType: 'Retail' });
+  ops.createItem(b, 'Syrup');
+  ops.purchase(b, { item: 'Syrup', location: 'Store', quantity: 10, unitMinor: 650 });
+  currency.createPosTerminal(b, 'Store', 'USD Till', 'USD');
+  assert.equal(currency.terminalCurrency(b, 'Store', 'USD Till'), 'USD');
+  ops.sell(b, { item: 'Syrup', location: 'Store', quantity: 2, unitMinor: 999, currency: 'USD' });
+  assert.equal(reports.balanceSheet(b, undefined, 'USD').total_assets_minor, 1998, 'the USD sale is in the USD books');
+  assert.equal(reports.profitAndLoss(b).net_income_minor, -1300, 'its cost stays in CAD, the currency the syrup was bought in');
+
+  assert.throws(() => currency.sellCurrency(b, 'USD', 100, 100), Refused, 'nothing bought, nothing to sell');
+  currency.buyCurrency(b, 'USD', 100000, 137200, '2027-02-10');
+  const sold = currency.sellCurrency(b, 'USD', 40000, 55200, '2027-04-15');
+  assert.equal(sold.costMinor, 54880);
+  assert.equal(sold.gainMinor, 320);
+  for (const c of ['CAD', 'USD']) assert.ok(reports.balanceSheet(b, '2027-06-30', c).balanced, `${c} balances on its own`);
+
+  assert.throws(() => currency.translate(b, '2027-06-30'), Refused, 'no rate, no translation');
+  currency.setExchangeRate(b, 'USD', 'CAD', 13500, 13600);
+  const preview = currency.previewTranslation(b, '2027-06-30');
+  assert.equal(preview.lines[0].net_assets_minor, 61998, 'USD 19.98 from the till and USD 600.00 held, the clearing half left out');
+  assert.equal(preview.lines[0].translated_minor, 84317);
+  assert.ok(currency.translate(b, '2027-06-30'));
+  assert.equal(currency.translate(b, '2027-06-30'), undefined, 'nothing changed, nothing posted');
+  assert.ok(reports.balanceSheet(b, '2027-06-30').balanced, 'the home sheet balances with the translation');
 });

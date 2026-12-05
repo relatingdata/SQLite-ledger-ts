@@ -40,21 +40,30 @@ interface MoneyBalance {
   amount: number;
 }
 
-/** Balances of the ledger's money accounts of the five statement types. */
-function moneyBalances(inst: Instance, range: DateRange, excludeEntries: number[] = []): MoneyBalance[] {
+/** The unit a report in a currency reads: '' (money) for the home
+ * currency or none given, the currency's code for a foreign one (an
+ * account in a foreign currency has it as its Unit). */
+export function unitFor(inst: Instance, currency?: string): string {
+  return !currency || currency === (inst.core.value(inst.business.id, 'Home Currency') ?? '') ? '' : currency;
+}
+
+/** Balances of the ledger's accounts of the five statement types in one
+ * currency (money, the home currency, unless another is given). */
+function moneyBalances(inst: Instance, range: DateRange, excludeEntries: number[] = [], currency?: string): MoneyBalance[] {
   const sums = inst.sums(range, excludeEntries);
+  const unit = unitFor(inst, currency);
   const out: MoneyBalance[] = [];
   for (const { node, type } of inst.statementAccounts()) {
     const amount = sums.get(node.id);
     if (amount === undefined || amount === 0) continue;
-    if (inst.unitOf(node.id) !== '') continue;
+    if (inst.unitOf(node.id) !== unit) continue;
     out.push({ node, type, amount });
   }
   return out;
 }
 
-export function trialBalance(inst: Instance, asOf?: string): TrialBalance {
-  const balances = moneyBalances(inst, { to: asOf });
+export function trialBalance(inst: Instance, asOf?: string, currency?: string): TrialBalance {
+  const balances = moneyBalances(inst, { to: asOf }, [], currency);
   let debit = 0;
   let credit = 0;
   for (const b of balances) {
@@ -80,12 +89,12 @@ function summarise(balances: MoneyBalance[]): ProfitAndLoss {
 
 /** Income less expenses over a period. Closing entries are left out, so the
  * figure for a year is the same before and after its books are closed. */
-export function profitAndLoss(inst: Instance, from?: string, to?: string): ProfitAndLoss {
-  return summarise(moneyBalances(inst, { from, to }, inst.entriesMarked('Closing')));
+export function profitAndLoss(inst: Instance, from?: string, to?: string, currency?: string): ProfitAndLoss {
+  return summarise(moneyBalances(inst, { from, to }, inst.entriesMarked('Closing'), currency));
 }
 
-export function balanceSheet(inst: Instance, asOf?: string): BalanceSheet {
-  const balances = moneyBalances(inst, { to: asOf });
+export function balanceSheet(inst: Instance, asOf?: string, currency?: string): BalanceSheet {
+  const balances = moneyBalances(inst, { to: asOf }, [], currency);
   let assets = 0;
   let liabilities = 0;
   let equity = 0;

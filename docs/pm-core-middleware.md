@@ -75,10 +75,58 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `store.ts` | `CORE_SCHEMA`, `Store`, `Node`, `Line`, `DateRange`: the two stores and the in-memory index. |
 | `core.ts` | `Core` (installation, entity helpers, `open`), `Instance` (the globals, the four calls, lookups, accounts), `Refused`, `NotFound`, `Target`, `Product`, `PostOptions`, `today`. |
 | `ops.ts` | What the business does, written only in terms of the four calls. |
-| `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet`, `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
+| `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
+| `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
 | `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out), token sessions, `openCore`, `resetCore`, `CORE_DB_PATH`. |
 
 Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCore` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
+
+## Foreign currency (`currency.ts`)
+
+The same rules as the original middleware's (*Reports API*, "Reports by
+currency", "Currency trading", "Year-end translation";
+`docs/multicurrency-design.md`), in the core's own terms: an account in a
+foreign currency is one whose `Unit` is the currency, so `post` already
+requires each entry to add up to zero in it, as for any quantity, and a
+report reads one unit: `''` (money) for the home currency, the
+currency's code for another (`reports.unitFor`; `trialBalance`,
+`profitAndLoss` and `balanceSheet` take a `currency`).
+
+- `inCurrency(inst, account, currency)` is an account's sibling in a
+  currency, `<name> (<currency>)`, with its item and location;
+  `cashIn(inst, currency)` the bank account for it (`Cash and Bank` for
+  the home currency, the account under `Cash at Bank` in the currency,
+  `Cash at Bank (<currency>)` when there is none). `currencies(inst)`:
+  the business's secondary currencies, those of its exchange rates and
+  the units of its accounts under `Cash at Bank`.
+- A till (`createPosTerminal`, kind `Terminal`, under the location's
+  `Terminals`) may take a currency (its `Unit`). `sell` with a `Trade`'s
+  `currency` puts the cash, revenue and tax in it; the cost of what is
+  sold stays in the currency the stock was bought in.
+- Rates (`setExchangeRate`, kind `Exchange Rate`, `<from> in <to>` under
+  the business's `Exchange Rates`) hold `Buy Rate` and `Sell Rate` to four
+  decimal places as integers.
+- `buyCurrency` posts the home bank against `FX Conversion Clearing`
+  (the cost) and the currency's bank against its clearing (the
+  quantity), the entry marked `Currency Traded`, `Trade Side` `Bought`,
+  `Trade Quantity` and `Trade Cost`. `sellCurrency` takes from what was
+  bought first, replaying those marks (no more than is held), posting the
+  difference from its cost to `FX Gain/Loss`.
+- `previewTranslation` and `translate` (`TRANSLATE-<ledger>-<date>-<n>`)
+  state each foreign currency's net assets, its clearing half left out,
+  at its sell rate in `Foreign Net Assets (<currency>)`, the home
+  clearing balance and the other side in `Foreign Currency Translation
+  Reserve`, posting only what changed.
+
+Over the frontend API: the border tutorial's steps
+(`createPosTerminalSimple`, `setExchangeRateSimple`,
+`posSaleAtTerminalSimple`, `buyCurrencySimple`, `sellCurrencySimple`,
+`translateToReportingCurrencySimple`), `getBalanceSheet` with a
+`currency`, and for its checks `getReportCurrencies`,
+`getTrialBalanceByCurrency` and `getAccountBalance`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "foreign currency: a USD till, USD bought and sold like an item, each currency on its own, the year end translated into the home currency" (`backend/test/core.test.ts`)
 
 ## Operations (`ops.ts`)
 
@@ -341,11 +389,8 @@ through the engine as well. Neither is done yet.
   storage engine.
 - Menu access by role, recurring entries, and translations beyond a single
   relation per language.
-- Foreign currency beyond a bank account in it: tills in a currency,
-  prices in a currency, currency trades (`buyCurrency`, `sellCurrency`),
-  reports by currency and the year-end translation. The border trading
-  tutorial (`make test-e2e-border-tutorial`) therefore runs on the
-  original middleware.
+- Bank reconciliation (*Reports API*, "Bank reconciliation"): its
+  standalone test runs on the original middleware.
 
 ## Tests
 
