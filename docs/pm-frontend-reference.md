@@ -144,13 +144,18 @@ down.
 | Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems` | both |
 | HR wage payment (`/hr`) | `payEmployeeWages` | `postJournalEntry` |
 | Recurring transactions (`/post`, recurring) | `createRecurringJournal` | written directly (*The Journal API*, "The three posting paths") |
+| Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` | `postJournalEntry` |
+| Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
+| Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` | `postJournalEntry` |
+
+The Cash screen (`/cash`) is an index of tiles: the cash sale and
+purchase, receipt and payment, Reconciliation and Exchange Rates.
 
 Every one of these stages into the one `journal_entry_staging` table
 (*The Journal API*, "Staging").
 
 Screens not built yet are stub pages (template `not-implemented`,
-marked ⚠️ in the menu): `/cash`, `/gl/fx-adjustment`,
-`/goods-services`, `/jobs`, `/logistics/assembly-bom`,
+marked ⚠️ in the menu): `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
 `/order-entry/generate-invoices`, `/order-entry/generate-po`,
 `/recurring`, `/setup/currencies`, `/setup/taxes`,
 `/shipping`, `/vouchers/general-ledger`, `/vouchers/payable` and

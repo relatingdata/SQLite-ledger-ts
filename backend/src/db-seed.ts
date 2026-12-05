@@ -1020,7 +1020,7 @@ function migrateForMenuEntities() {
         { label: 'General Journal', href: '/post' },
         { label: 'Journal Entries', href: '/journal' },
         { label: 'Reconciliation', href: '/reconciliation' },
-        { label: 'FX Adjustment', href: '/gl/fx-adjustment', notImplemented: true },
+        { label: 'FX Adjustment', href: '/gl/fx-adjustment' },
         { label: 'Trial Balance', href: '/reports/trial-balance' },
         { label: 'Balance Sheet', href: '/reports/balance-sheet' },
         { label: 'Profit and Loss', href: '/reports/profit-and-loss' },

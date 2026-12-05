@@ -1507,7 +1507,13 @@ Root
     - :Field Choices=providers Empty="Select provider\u2026" Label=Provider Name=party
     - :Field Label="Delivery location" Name=location
     - :Entry Label=Provider Name=party
-   "/cash" :Screen Description="Cash Sale and Cash Receipt \u2014 settling straight to Cash and Bank with no receivable ever created, unlike AR Sale/Receipt. Discussed alongside the tax and service work, not yet built." Template=not-implemented Title=Cash
+   "/cash" :Screen Intro="Money in and out straight through the bank, with no receivable or payable, and the bank itself: its statements and its currencies." Template=tiles Title=Cash
+    - :Tile Description="A sale paid for on the spot \u2014 straight into Cash and Bank." Href="/arap/cash-sale" Title="Cash Sale"
+    - :Tile Description="A purchase paid for on the spot \u2014 straight out of Cash and Bank." Href="/arap/cash-purchase" Title="Cash Purchase"
+    - :Tile Description="Money received from a customer against what they owe." Href="/arap/ar-receipt" Title=Receipt
+    - :Tile Description="Money paid to a provider against what is owed to them." Href="/arap/ap-payment" Title=Payment
+    - :Tile Description="A bank statement matched against the books, the bank's own items posted, and what is outstanding carried forward." Href="/reconciliation" Title=Reconciliation
+    - :Tile Description="A currency's buy and sell rates, and buying and selling a currency." Href="/exchange-rates" Title="Exchange Rates"
    "/contacts" :Screen State=contactKind Template=forms Title=Contacts "Title Param"=focus Titles="customers=Customers providers=Providers"
     - :Field Control=hidden Name=focus Query=focus
     - :Field Control=hidden Name=contact
@@ -1573,7 +1579,9 @@ Root
      a1 :Field Control=amount Label=Amount Name=sellQuantity Placeholder="Amount sold"
      a2 :Field Control=amount Label="Total received" Name=sellTotal Placeholder="Total received, in the home currency"
      a3 :Field Control=date Default=today Label=Date Name=sellDate
-   "/gl/fx-adjustment" :Screen Description="A period-end revaluation of foreign-currency balances against a current exchange rate. Related to the real, working multi-currency validator already built, but this specific adjustment posting is not yet implemented." Template=not-implemented Title="FX Adjustment"
+   "/gl/fx-adjustment" :Screen Intro="Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. Translating a date again posts only the difference." Template=review Title="FX Adjustment"
+    - :Field Control=date Default=today Label="As of date" Name=asOfDate
+    - :Section Accept=translate "Accept Label"="Accept and translate" Hint="Each foreign currency's net assets as at this date, at its sell rate, into the home currency, against the translation reserve. Nothing posts until you accept; translating the same date again posts only the difference." Name=translate "Proposal Title"="Proposed translation entry" Propose=translate "Propose Label"="Preview the translation" Title="State the year in the home currency"
    "/goods-services" :Screen Description="A dedicated product/service catalog \u2014 pricing, categories, barcodes \u2014 distinct from creating a stock item through the general Structured Editor." Template=not-implemented Title="Goods &amp; Services"
    "/hr" :Screen Intro="A real employee is treated as a real Accounts Payable counterparty \u2014 the same mechanism a provider invoice already uses. Paying wages debits Wages (or the employee's own monthly salary), withholds a real Medicare levy from their own pay, and accrues real superannuation as a separate, additional employer cost." State=employeePay "State Class"=pay-rate Tabs="pay=Pay_Wages directory=Org_Chart" Template=forms Title="HR / Payroll"
     - :Field Choices=employees Empty="Select employee\u2026" Label=Employee Name=employee Tab=pay
