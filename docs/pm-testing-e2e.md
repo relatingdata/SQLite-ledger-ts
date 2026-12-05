@@ -357,9 +357,14 @@ debug protocol on (`SVELTERM_DEBUG_PORT`).
   of it on the screen), scrolled onto the screen first; a container
   (a toolbar, a box) whose middle is drawn on one of its own controls
   is clicked on the nearest cell of its own instead, the space a
-  browser's middle usually lands on; `fill` focuses the field, empties it and types the
-  value; `selectOption` presses ↓ on the focused select until the option
-  is chosen; `check`/`uncheck` press Space; `press` and
+  browser's middle usually lands on; `fill` focuses the field, selects its text
+  (Home, Shift+End) and pastes the value over it (the terminal's
+  bracketed paste), so the page sees the whole value in one input
+  event as Playwright's fill gives it, and waits until the field has
+  it; `selectOption`
+  presses Home on the focused select and types the option's text
+  (which chooses the first option it starts), then presses ↓ until the
+  first option that matches is chosen, the one Playwright chooses; `check`/`uncheck` press Space; `press` and
   `keyboard.press` send the key. After each, a dialog the page opened
   (`confirm`, `alert`) is answered OK, as the ui path accepts every
   dialog, and the runner waits until the screen stops changing.

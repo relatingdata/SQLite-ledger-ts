@@ -72,14 +72,17 @@ again in the space it had before (as measuring flex items, a table's
 columns and shrink-to-fit boxes does, one level inside another) is
 not laid out again: the boxes its first layout made are put back where
 it now is, so a page of thousands of elements (the Structured Editor's
-tree) is laid out in a moment, not in minutes.
+tree) is laid out in a moment, not in minutes; restyling a few
+elements finds the CSS custom properties of those elements only, not
+of the whole page.
 
 And it gives the pages the browser they were written for:
 
 - **Elements**: `querySelector`/`querySelectorAll`, `matches`,
   `closest`, `contains`, `tagName`, `dataset`, attributes,
   `focus`/`blur`/`click`, `addEventListener`, `getBoundingClientRect`
-  (in browser pixels, on the screen), `scrollIntoView`.
+  (in browser pixels, on the screen), `scrollIntoView` (down and
+  across).
 - **Events**: `currentTarget`, `key` and its modifiers, `detail`,
   `stopImmediatePropagation`; `focusin`/`focusout`.
 - **document and window**: `document.activeElement`, `body`,
@@ -93,9 +96,16 @@ And it gives the pages the browser they were written for:
   action: Tab and Shift+Tab move the focus in document order (an
   element with a negative `tabindex` is never a stop), Enter submits a
   form from one of its fields or activates a button or link, Space
-  toggles a checkbox, ↑/↓ change a focused select, and typed text goes
-  into the focused field. Several keys arriving in one read (typed
-  quickly, or pasted) are taken one at a time; a character outside
+  toggles a checkbox, ↑/↓ change a focused select (Home and End choose
+  its first and last option), and typed text goes
+  into the focused field; typing in a focused select chooses the option
+  whose text starts with what was typed. Several keys arriving in one
+  read (typed quickly) are taken one at a time, each in a task of its
+  own, as a browser dispatches each key event, so what one key changed
+  on the page settles before the next; mouse events and pastes take
+  their turn in the same order. A paste (the terminal's bracketed
+  paste) goes into the focused field as one input, replacing the text
+  selected (Shift with the arrows, Home or End selects); a character outside
   ASCII (é, א) is a key like any other; the arrows are read in either
   of the terminal's encodings (`ESC [ B` and `ESC O B`).
 - **The mouse**: a click focuses what it lands on and clicks it (a

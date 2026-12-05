@@ -878,7 +878,7 @@ index 63460d0..73f2cb7 100644
 +    return false
 +}
 diff --git a/src/index.ts b/src/index.ts
-index 97ce931..6e33e10 100644
+index 97ce931..5c3dd5b 100644
 --- a/src/index.ts
 +++ b/src/index.ts
 @@ -1,3 +1,4 @@
@@ -897,7 +897,7 @@ index 97ce931..6e33e10 100644
  import { applyScrollInput } from './input/scroll.js'
  import { toggleDetails } from './input/details.js'
 -import { cycleSelect } from './input/select.js'
-+import { cycleSelect, selectByTyping } from './input/select.js'
++import { cycleSelect, selectByTyping, selectAt } from './input/select.js'
  import { labelledControl } from './input/label.js'
  import { TextBuffer } from './components/text-buffer.js'
  import { syncEditConstraints } from './input/edit-constraints.js'
@@ -979,7 +979,7 @@ index 97ce931..6e33e10 100644
              scrollIntoView(focused, lastLayout, lastStyles, ctx)
          }
      }
-@@ -529,45 +544,69 @@ export function run<Props extends Record<string, any>>(
+@@ -529,45 +544,71 @@ export function run<Props extends Record<string, any>>(
              focusManager.focusNext() // pull focus into the modal
          }
  
@@ -1049,6 +1049,8 @@ index 97ce931..6e33e10 100644
 -            if (key.key === 'ArrowDown' || key.key === ' ') { cycleSelect(focusManager.focused, 1); scheduleRender(); return }
 +        if (focused?.tag === 'select') {
 +            if (key.key === 'ArrowUp') { cycleSelect(focused, -1); scheduleRender(); return }
++            // Home and End choose the first and last option, as in a browser
++            if (key.key === 'Home' || key.key === 'End') { selectAt(focused, key.key === 'Home' ? 0 : -1); scheduleRender(); return }
 +            // a space in the middle of typing a choice is part of it
 +            const typing = Date.now() - typedAt < 1000 && typed !== ''
 +            if (key.key === 'ArrowDown' || (key.key === ' ' && !typing)) { cycleSelect(focused, 1); scheduleRender(); return }
@@ -1070,7 +1072,7 @@ index 97ce931..6e33e10 100644
          if (focused && (focused.tag === 'input' || focused.tag === 'textarea') && !isCheckableInput(focused)) {
              if (!focused.textBuffer) focused.textBuffer = new TextBuffer(focused.attributes.get('value') ?? focused.collectText())
              syncEditConstraints(focused)
-@@ -594,23 +633,64 @@ export function run<Props extends Record<string, any>>(
+@@ -594,24 +635,65 @@ export function run<Props extends Record<string, any>>(
              }
          }
  
@@ -1098,7 +1100,7 @@ index 97ce931..6e33e10 100644
 +            const wanted = PAGE_SCROLL_KEYS.has(key.key)
 +                || (!inTextField && ARROW_SCROLL_KEYS.has(key.key))
 +            if (wanted) scrollByKey(keyTarget, key.key)
-         }
++        }
 +        scheduleRender()
 +    }
 +
@@ -1124,9 +1126,9 @@ index 97ce931..6e33e10 100644
 +        if (button && (button.attributes.get('type') ?? 'submit') === 'submit') {
 +            const form = button.closest('form')
 +            if (form) submitForm(form, button)
-+        }
-+    }
-+
+         }
+     }
+ 
 +    /** Submit a form: a submit event its listeners handle (a terminal has no page to post to). */
 +    const submitForm = (form: TermNode, submitter: TermNode | null) => {
 +        const event = dispatchEvent(form, 'submit', { submitter })
@@ -1137,7 +1139,7 @@ index 97ce931..6e33e10 100644
 +        if (!focusManager.has(node) && node.nodeType === 'element') focusManager.register(node)
 +        focusManager.focusByNode(node)
 +        scheduleRender()
-     }
++    }
 +    ctx.blur = (node: TermNode) => {
 +        if (focusManager.focused === node) focusManager.clearFocus()
 +        scheduleRender()
@@ -1147,10 +1149,11 @@ index 97ce931..6e33e10 100644
 +        scheduleRender()
 +    }
 +    installDocument(root, focusManager)
- 
++
      /** Scroll the pane a navigation key addresses: the scrollable around
       *  `from`, else the first scroll pane in the document, else the root. */
-@@ -693,6 +773,7 @@ export function run<Props extends Record<string, any>>(
+     const scrollByKey = (from: TermNode, keyName: string) => {
+@@ -693,6 +775,7 @@ export function run<Props extends Record<string, any>>(
                  styles: () => lastStyles,
                  layout: () => lastLayout,
                  requestRender: () => { ctx.queue.setFullRecompute(); scheduleRender() },
@@ -1158,7 +1161,7 @@ index 97ce931..6e33e10 100644
              }
              debugServer.registerDomain('Console', consoleDomain)
              debugServer.registerDomain('DOM', new DomDomain(debugCtx))
-@@ -707,6 +788,7 @@ export function run<Props extends Record<string, any>>(
+@@ -707,6 +790,7 @@ export function run<Props extends Record<string, any>>(
                  renderPending: () => renderScheduled || !ctx.queue.isEmpty(),
              }))
              debugServer.registerDomain('Runtime', new RuntimeDomain())
@@ -1166,7 +1169,7 @@ index 97ce931..6e33e10 100644
              consoleDomain.start()
              consoleDomain.replay(pendingConsole.splice(0))
              debugServer.start().then(() => {
-@@ -762,6 +844,50 @@ export function run<Props extends Record<string, any>>(
+@@ -762,6 +846,50 @@ export function run<Props extends Record<string, any>>(
          if (inline && io instanceof ProcessIO) queryInlineOrigin()
      })
  
@@ -1217,7 +1220,7 @@ index 97ce931..6e33e10 100644
      // Detect color scheme in background and re-render if different.
      // Skipped when the host pinned a scheme via options.colorScheme.
      let pollRunning = true
-@@ -950,7 +1076,7 @@ function handleMouse(
+@@ -950,7 +1078,7 @@ function handleMouse(
          if (mouse.button === 'left' && selection.onMotion(mouse.col, mouse.row)) {
              redrawSelection()
          }
@@ -1226,7 +1229,7 @@ index 97ce931..6e33e10 100644
          const hoveredId = target?.id ?? -1
          if (hoveredId !== lastHoveredId) {
              updateHover(root, hoveredId, ctx)
-@@ -969,7 +1095,7 @@ function handleMouse(
+@@ -969,7 +1097,7 @@ function handleMouse(
      if (mouse.type !== 'press' && mouse.type !== 'scroll') return
  
      if (mouse.button === 'left') {
@@ -1235,7 +1238,7 @@ index 97ce931..6e33e10 100644
          const fieldBox = target && isEditableField(target) ? layout.get(target.id) : undefined
          if (target && fieldBox) {
              // Clicks in an editable field drive the field caret/selection;
-@@ -982,19 +1108,20 @@ function handleMouse(
+@@ -982,19 +1110,20 @@ function handleMouse(
              if (hadSelection || selection.range() !== null) redrawSelection()
          }
          if (target) {
@@ -1268,7 +1271,7 @@ index 97ce931..6e33e10 100644
              // Clicking a label activates its control, as in browsers
              if (!event.defaultPrevented) {
                  const control = labelledControl(target)
-@@ -1006,7 +1133,7 @@ function handleMouse(
+@@ -1006,7 +1135,7 @@ function handleMouse(
              scheduleRender()
          }
      } else if (mouse.button === 'scrollLeft' || mouse.button === 'scrollRight') {
@@ -1277,7 +1280,7 @@ index 97ce931..6e33e10 100644
          if (target) {
              const scrollTarget = findScrollableAncestor(target, lastStyles)
              if (scrollTarget) {
-@@ -1028,7 +1155,7 @@ function handleMouse(
+@@ -1028,7 +1157,7 @@ function handleMouse(
              scheduleRender()
          }
      } else if (mouse.button === 'scrollUp' || mouse.button === 'scrollDown') {
@@ -1286,7 +1289,7 @@ index 97ce931..6e33e10 100644
          if (target) {
              const scrollTarget = findScrollableAncestor(target, lastStyles)
              if (scrollTarget) {
-@@ -1053,10 +1180,100 @@ function handleMouse(
+@@ -1053,10 +1182,100 @@ function handleMouse(
  }
  
  
@@ -1388,7 +1391,7 @@ index 97ce931..6e33e10 100644
          focusManager.register(node)
      }
      for (const child of node.children) {
-@@ -1065,7 +1282,7 @@ function registerFocusableNodes(node: TermNode, focusManager: FocusManager): voi
+@@ -1065,7 +1284,7 @@ function registerFocusableNodes(node: TermNode, focusManager: FocusManager): voi
  }
  
  function unregisterFocusableNodes(node: TermNode, focusManager: FocusManager): void {
@@ -1397,25 +1400,55 @@ index 97ce931..6e33e10 100644
          focusManager.unregister(node)
      }
      for (const child of node.children) {
-@@ -1181,14 +1398,16 @@ function scrollIntoView(
-     const borderInset = (styles?.get(scroller.id)?.borderStyle !== 'none' &&
-         styles?.get(scroller.id)?.borderStyle !== undefined) ? 1 : 0
-     const viewTop = scrollerBox.y + borderInset + scroller.scrollTop
--    const viewBottom = viewTop + scrollerBox.height - borderInset * 2
-+    // the root's view is the terminal, however tall its content
-+    const viewHeight = scroller.tag === 'root' ? viewport.height : scrollerBox.height
-+    const viewBottom = viewTop + viewHeight - borderInset * 2
+@@ -1172,24 +1391,30 @@ function scrollIntoView(
+     const nodeBox = layout.get(node.id)
+     if (!nodeBox) return
  
-     // Node position relative to scroller content
-     if (nodeBox.y < viewTop) {
-         scroller.scrollTop = nodeBox.y - scrollerBox.y - borderInset
-         ctx.onScroll(scroller)
-     } else if (nodeBox.y + nodeBox.height > viewBottom) {
+-    const scroller = findScrollableAncestor(node, styles)
+-    if (!scroller) return
+-
+-    const scrollerBox = layout.get(scroller.id)
+-    if (!scrollerBox) return
+-
+-    const borderInset = (styles?.get(scroller.id)?.borderStyle !== 'none' &&
+-        styles?.get(scroller.id)?.borderStyle !== undefined) ? 1 : 0
+-    const viewTop = scrollerBox.y + borderInset + scroller.scrollTop
+-    const viewBottom = viewTop + scrollerBox.height - borderInset * 2
+-
+-    // Node position relative to scroller content
+-    if (nodeBox.y < viewTop) {
+-        scroller.scrollTop = nodeBox.y - scrollerBox.y - borderInset
+-        ctx.onScroll(scroller)
+-    } else if (nodeBox.y + nodeBox.height > viewBottom) {
 -        scroller.scrollTop = nodeBox.y + nodeBox.height - scrollerBox.y - scrollerBox.height + borderInset
-+        scroller.scrollTop = Math.min(nodeBox.y - scrollerBox.y - borderInset, nodeBox.y + nodeBox.height - scrollerBox.y - viewHeight + borderInset)
-         ctx.onScroll(scroller)
+-        ctx.onScroll(scroller)
++    // Every box that scrolls, from the nearest out to the page, is scrolled
++    // to show the node (down and across), as a browser's scrollIntoView
++    // does: the node's place as each outer box sees it is where the inner
++    // scrolling left it.
++    let rect = { x: nodeBox.x, y: nodeBox.y, width: nodeBox.width, height: nodeBox.height }
++    let scroller = node.parent ? findScrollableAncestor(node.parent, styles) : null
++    while (scroller) {
++        const scrollerBox = layout.get(scroller.id)
++        if (!scrollerBox) return
++        const borderInset = (styles?.get(scroller.id)?.borderStyle !== 'none' &&
++            styles?.get(scroller.id)?.borderStyle !== undefined) ? 1 : 0
++        // the root's view is the terminal, however large its content
++        const viewHeight = (scroller.tag === 'root' ? viewport.height : scrollerBox.height) - borderInset * 2
++        const viewWidth = (scroller.tag === 'root' ? viewport.width : scrollerBox.width) - borderInset * 2
++        const top = scrollerBox.y + borderInset, left = scrollerBox.x + borderInset
++        const beforeTop = scroller.scrollTop, beforeLeft = scroller.scrollLeft
++        if (rect.y < top + scroller.scrollTop) scroller.scrollTop = Math.max(0, rect.y - top)
++        else if (rect.y + rect.height > top + scroller.scrollTop + viewHeight) scroller.scrollTop = Math.max(0, Math.min(rect.y - top, rect.y + rect.height - top - viewHeight))
++        if (rect.x < left + scroller.scrollLeft) scroller.scrollLeft = Math.max(0, rect.x - left)
++        else if (rect.x + rect.width > left + scroller.scrollLeft + viewWidth) scroller.scrollLeft = Math.max(0, Math.min(rect.x - left, rect.x + rect.width - left - viewWidth))
++        if (scroller.scrollTop !== beforeTop || scroller.scrollLeft !== beforeLeft) ctx.onScroll(scroller)
++        if (scroller.tag === 'root' || !scroller.parent) return
++        rect = { ...rect, x: rect.x - scroller.scrollLeft, y: rect.y - scroller.scrollTop }
++        scroller = findScrollableAncestor(scroller.parent, styles)
      }
  }
+ 
 diff --git a/src/input/dispatch.ts b/src/input/dispatch.ts
 index 05509bb..d6477fc 100644
 --- a/src/input/dispatch.ts
@@ -1671,7 +1704,7 @@ index 74887c9..47b2144 100644
      const second = data[1]
      if (second === 0x7f) {
 diff --git a/src/input/select.ts b/src/input/select.ts
-index 2e43dfb..938c837 100644
+index 2e43dfb..7f118ca 100644
 --- a/src/input/select.ts
 +++ b/src/input/select.ts
 @@ -42,7 +42,8 @@ export function cycleSelect(select: TermNode, delta: 1 | -1): void {
@@ -1684,7 +1717,7 @@ index 2e43dfb..938c837 100644
          if (child.tag === 'option') out.push(child)
          else if (child.tag === 'optgroup') collectOptions(child, out)
      }
-@@ -57,3 +58,55 @@ function setSelected(option: TermNode, selected: boolean): void {
+@@ -57,3 +58,69 @@ function setSelected(option: TermNode, selected: boolean): void {
          else option.attributes.delete('selected')
      }
  }
@@ -1734,6 +1767,20 @@ index 2e43dfb..938c837 100644
 +        if (label(options[j]).startsWith(prefix)) { next = j; break }
 +    }
 +    if (next === -1 || next === current) return
++    setSelected(options[current], false)
++    setSelected(options[next], true)
++    const value = selectValue(select)
++    dispatchEvent(select, 'change', { value })
++    dispatchEvent(select, 'input', { value })
++}
++
++/** The option at an index chosen (negative counts from the end), firing change and input if it changes. */
++export function selectAt(select: TermNode, index: number): void {
++    const options = selectOptions(select)
++    if (options.length === 0) return
++    const next = index < 0 ? options.length + index : Math.min(index, options.length - 1)
++    const current = selectedIndex(select)
++    if (next === current) return
 +    setSelected(options[current], false)
 +    setSelected(options[next], true)
 +    const value = selectValue(select)
@@ -2613,15 +2660,54 @@ index 38a1f2a..b770cd3 100644
          if (this.attributes.get('id') === id) return this
          for (const child of this.children) {
 diff --git a/src/terminal/stdin-router.ts b/src/terminal/stdin-router.ts
-index ba810b5..87b9b4b 100644
+index ba810b5..a78c746 100644
 --- a/src/terminal/stdin-router.ts
 +++ b/src/terminal/stdin-router.ts
-@@ -155,16 +155,51 @@ export class StdinRouter {
+@@ -121,7 +121,7 @@ export class StdinRouter {
+             const endIdx = str.indexOf(PASTE_END)
+             if (endIdx !== -1) {
+                 this.pasteBuffer += str.substring(0, endIdx)
+-                this.handlers?.onPaste(this.pasteBuffer)
++                this.queue({ paste: this.pasteBuffer })
+                 this.pasteBuffer = null
+             } else {
+                 this.pasteBuffer += str
+@@ -129,10 +129,18 @@ export class StdinRouter {
+             return
+         }
+ 
++        // A paste after keys in the same read: the keys first, then the paste
++        const pasteAt = str.indexOf(PASTE_START)
++        if (pasteAt > 0) {
++            this.onData(toBytes(str.substring(0, pasteAt)))
++            this.onData(toBytes(str.substring(pasteAt)))
++            return
++        }
++
+         if (str.startsWith(PASTE_START)) {
+             const endIdx = str.indexOf(PASTE_END)
+             if (endIdx !== -1) {
+-                this.handlers?.onPaste(str.substring(PASTE_START.length, endIdx))
++                this.queue({ paste: str.substring(PASTE_START.length, endIdx) })
+             } else {
+                 this.pasteBuffer = str.substring(PASTE_START.length)
+             }
+@@ -146,23 +154,79 @@ export class StdinRouter {
+         SGR_MOUSE_RE.lastIndex = 0
+         const mouseMatches = [...str.matchAll(SGR_MOUSE_RE)]
+         if (mouseMatches.length > 0) {
+-            for (const match of mouseMatches) {
+-                this.handlers?.onMouse(toBytes(match[0]))
+-            }
++            for (const match of mouseMatches) this.queue({ mouse: match[0] })
+             // Check if there's non-mouse data remaining
+             let remaining = str
+             for (const match of mouseMatches) {
                  remaining = remaining.replace(match[0], '')
              }
              if (remaining.length > 0 && remaining.trim().length > 0) {
 -                this.handlers?.onKey(toBytes(remaining))
-+                for (const key of splitKeys(remaining)) this.handlers?.onKey(toBytes(key))
++                this.keys(splitKeys(remaining))
              }
              return
          }
@@ -2630,10 +2716,33 @@ index ba810b5..87b9b4b 100644
 -        this.handlers?.onKey(data)
 +        // Everything else is keyboard input: each key on its own, as a
 +        // terminal hands several keys typed quickly over in one read.
-+        for (const key of splitKeys(str)) this.handlers?.onKey(toBytes(key))
-     }
- }
- 
++        this.keys(splitKeys(str))
++    }
++
++    /** Keys (and pastes) handed on one at a time, in the order they
++     *  came, each in a task of its own after the one before, as a browser
++     *  dispatches each event (mouse events among them, in order): what one changed (the page's reactions
++     *  to it) settles before the next. */
++    private pending: Array<{ key?: string; paste?: string; mouse?: string }> = []
++    private keys(keys: string[]): void {
++        for (const key of keys) this.queue({ key })
++    }
++    private queue(input: { key?: string; paste?: string; mouse?: string }): void {
++        const idle = this.pending.length === 0
++        this.pending.push(input)
++        if (idle) this.nextKey()
++    }
++    private nextKey(): void {
++        const input = this.pending[0]
++        if (input === undefined) return
++        if (input.paste !== undefined) this.handlers?.onPaste(input.paste)
++        else if (input.mouse !== undefined) this.handlers?.onMouse(toBytes(input.mouse))
++        else if (input.key !== undefined) this.handlers?.onKey(toBytes(input.key))
++        this.pending.shift()
++        if (this.pending.length > 0) setImmediate(() => this.nextKey())
++    }
++}
++
 +/** One read of keyboard input cut into its keys: each escape sequence
 + * (CSI to its final byte, SS3 and its letter, Alt and its key) and each
 + * character (a whole code point, so é or א is one key). */
@@ -2664,10 +2773,8 @@ index ba810b5..87b9b4b 100644
 +        const len = cp > 0xffff ? 2 : 1
 +        keys.push(str.slice(i, i + len))
 +        i += len
-+    }
+     }
 +    return keys
-+}
-+
+ }
+ 
  /** Match an OSC 11 response and extract the RGB values */
- export function matchOSC11(data: string): string | null {
-     const match = data.match(/\x1b\]11;rgb:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)/i)

@@ -212,15 +212,28 @@ export class TerminalLocator {
     await this.page.settle();
   }
 
-  /** The field emptied and the value typed into it, key by key. */
+  /** The field's text replaced by the value in one go, as Playwright's
+   * fill sets it with one input event: its text selected (Home, then
+   * Shift+End) and the value pasted over it (a terminal's bracketed
+   * paste), or the selection deleted when the value is empty. A field
+   * that rewrites itself as it changes (a price shown as 0.00) is then
+   * given the whole value, not a character at a time. */
   async fill(value: string): Promise<void> {
     const el = await this.element();
     await this.focus();
     if (el.value.length > 0) {
-      await this.page.terminal.keyboard.press('End');
-      for (let i = 0; i < el.value.length; i++) await this.page.terminal.keyboard.press('Backspace');
+      await this.page.terminal.keyboard.press('Home');
+      await this.page.terminal.keyboard.press('Shift+End');
+      if (value === '') await this.page.terminal.keyboard.press('Backspace');
     }
-    for (const ch of value) await this.page.terminal.keyboard.press(terminalKey(ch));
+    if (value !== '') await this.page.terminal.write(`\x1b[200~${value}\x1b[201~`);
+    // until the terminal has taken it
+    const end = Date.now() + 5_000;
+    while (Date.now() < end) {
+      const now = await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId }).catch(() => null);
+      if (!now || now.value === value || !now.focused) break;
+      await sleep(50);
+    }
     await this.page.settle();
   }
 
@@ -244,18 +257,24 @@ export class TerminalLocator {
     await this.focus();
     // The element found once, as Playwright resolves a locator once per
     // action (a grid's `tr:last-child` is another row once a line is added).
+    // the first option that matches, the one Playwright's selectOption chooses
     const chosen = async () => {
       const now = (await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId })).options ?? [];
-      const selected = now.findIndex((o) => o.selected);
-      return selected >= 0 ? matches(now[selected]) : now.length > 0 && matches(now[0]);
+      const selected = Math.max(0, now.findIndex((o) => o.selected));
+      return now.length > 0 && selected === now.findIndex(matches);
     };
     // As a person chooses in a long list: the option's text typed (a
     // select chooses the option starting with what is typed), then ↓ on
     // to it when another starts the same way
     if (!(await chosen())) {
+      // from the top (Home), the text typed finds the first option it starts
+      await this.page.terminal.keyboard.press('Home');
       const label = options.find(matches)!.label.trim();
       if (label !== '') {
         for (const ch of label) await this.page.terminal.keyboard.press(terminalKey(ch));
+        // the terminal takes the keys one at a time: until it has chosen, or a few seconds
+        const end = Date.now() + 3_000;
+        while (Date.now() < end && !(await chosen())) await sleep(100);
         await this.page.settle();
       }
     }

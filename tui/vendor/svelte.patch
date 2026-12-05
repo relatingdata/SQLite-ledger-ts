@@ -217,10 +217,10 @@ index 13d305765..65fd41879 100644
  	if (node.expression) {
 diff --git a/packages/svelte/src/internal/client/dom/elements/bindings/custom.js b/packages/svelte/src/internal/client/dom/elements/bindings/custom.js
 new file mode 100644
-index 000000000..29b95c222
+index 000000000..4c9e7fe5f
 --- /dev/null
 +++ b/packages/svelte/src/internal/client/dom/elements/bindings/custom.js
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,167 @@
 +/** @import { Renderer } from '../../../custom-renderer/types.js' */
 +import { render_effect, teardown } from '../../../reactivity/effects.js';
 +import { untrack } from '../../../runtime.js';
@@ -292,6 +292,9 @@ index 000000000..29b95c222
 +		untrack(() => {
 +			if (kind === 'value') {
 +				var text = v == null ? '' : String(v);
++				// a number field keeps what is typed while it means the same
++				// number ("1." while typing 1.5), as Svelte's bind_value does
++				if (numeric() && node.value != null && node.value !== '' && Number(node.value) === v) return;
 +				if (String(node.value ?? '') !== text) node.value = text;
 +			} else if (kind === 'select') {
 +				// kept on the select, so the renderer can keep it selected
