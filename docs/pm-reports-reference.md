@@ -130,6 +130,86 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "getProfitAndLossByHierarchyTree: "Consolidated per Division per Location" — real groups nested under their own real parent, a genuinely empty node synthesized for a real, top-level group with no direct activity of its own" (`backend/test/db.test.ts`)
 - "getLedgerBalancesByHierarchyStructural: correctly derives division by walking location, per real, live sale, at multiple real outlets" (`backend/test/db.test.ts`)
 
+## Currency trading (`buyCurrency`, `sellCurrency`)
+
+`backend/src/db-currency.ts`. A foreign currency is bought and sold like
+any other item (`docs/multicurrency-design.md`, "A currency is bought and
+sold like any other item"): each trade has a quantity, the amount of the
+foreign currency in its minor units, and a total, what it cost or fetched
+in the home currency's minor units.
+
+- `buyCurrency(business, ledger, currency, quantityMinor, totalMinor,
+  date, userId)`: in the home currency, the home bank account
+  (`resolveCashAtBankAccount`) is credited the total and `FX Conversion
+  Clearing (<home>)` debited it, the currency's cost, as an item's
+  Inventory value holds its cost; in the foreign currency, `Cash at Bank
+  (<currency>)` is debited the quantity and `FX Conversion Clearing
+  (<currency>)` credited it. One entry, each currency balancing on its
+  own, reference `FX-BUY-<currency>-<date>-<n>`. The quantity is received
+  as a lot of the item `Currency — <currency>` (`currencyItemName`) at that cost (`receiveLot`
+  with `costBasisMinor`).
+- `sellCurrency(...)`, the same arguments, the total what it fetched:
+  the quantity is taken from the currency's lots, first in, first out
+  (`consumeFromLots`), their cost being what they cost; in the foreign
+  currency the bank is credited the quantity and its clearing debited
+  it; in the home currency the bank is debited the total, the home
+  clearing credited the cost, and the difference is `FX Gain/Loss`,
+  income in the home currency (a gain a credit, a loss a debit).
+  Reference `FX-SELL-<currency>-<date>-<n>`. Selling more than the lots
+  hold is refused: what is sold is what was bought (currency received
+  from customers is the foreign currency's own, in its own books, and is
+  stated in the home currency by the year-end translation).
+
+Both return the reference; `sellCurrency` also the cost and the gain.
+`FX Conversion Clearing (<currency>)` accounts are assets, created when
+first needed, each in its own currency; `FX Gain/Loss` is created under
+Income.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate" (`backend/test/db.test.ts`)
+
+## Year-end translation (`translateToReportingCurrency`)
+
+`translateToReportingCurrency(business, ledger, date, userId)` states the
+whole financial position as at `date` (the last day of the financial year
+being reported) in the business's home currency
+(`docs/multicurrency-design.md`, "The year-end translation"). For each
+other currency the ledger has amounts in (`getReportCurrencies`), that
+currency's net assets as at `date` (its Balance Sheet's assets less its
+liabilities, leaving out its `FX Conversion Clearing` account: the
+currency it holds from trades is in its bank account, and what that cost
+is in the home currency's clearing account, the two halves of one
+position) are valued at the currency pair's rate into the home
+currency: its sell rate (`getCurrencyExchangeRate(business, currency,
+home, 'sell')`, what the business would get for it), or its buy rate
+when it has no sell rate. Rates are kept to four decimal places (13600 is
+1.3600), so the translated amount is `round(net × rate ÷ 10000)`. A
+currency with no rate either way is refused (`ValidationError`), naming
+it.
+
+Each currency's translated amount is held in `Foreign Net Assets
+(<currency>)`, an asset account in the home currency, the other side in
+`Foreign Currency Translation Reserve`, equity in the home currency, both
+created when first needed. The home currency's `FX Conversion Clearing`
+balance (what the currency held cost) is moved into the reserve too,
+since the currency it paid for is now in the translated net assets; the
+reserve is then the unrealized gain or loss on holding the foreign
+currencies, and on what was earned in them. The entry is in the home currency only, so it
+balances, and the foreign currencies' own accounts are untouched. It is
+subject to revision: the entry posted is the difference between each
+currency's translated amount now and what its `Foreign Net Assets`
+account already holds as at `date`, so translating the same date again
+(revised rates, late entries) brings it to the new figure, and
+translating a later year end moves it on from the year before. Each
+posting is `TRANSLATE-<ledger>-<date>-<n>`, `n` counting the translations
+of that date from 1; when nothing has changed nothing is posted. It
+returns each currency's net assets, the rate used, the translated amount
+and the amount posted, and the clearing balance moved.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "translateToReportingCurrency: each foreign currency's net assets valued into the home currency at its sell rate, against a translation reserve; translating again posts only the revision" (`backend/test/db.test.ts`)
+- "buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate" (`backend/test/db.test.ts`)
+
 ## Year-end close (`closeBooks`, `previewCloseBooks`, `computeCloseLines`)
 
 Zeroes every Income and Expense account and transfers the net difference to Retained Earnings as one single balanced journal entry — not a special rule, just an ordinary posting that happens to touch every P&L account at once. `computeCloseLines` is the one shared computation both `previewCloseBooks` and `closeBooks` use, so a preview can never drift from what actually posts.

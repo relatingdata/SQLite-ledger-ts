@@ -3945,6 +3945,74 @@ test('Reports by currency: the Balance Sheet, the P&L, the profit-center P&L and
   assert.equal(sales('USD'), 20000, 'and in USD');
 });
 
+test('translateToReportingCurrency: each foreign currency\'s net assets valued into the home currency at its sell rate, against a translation reserve; translating again posts only the revision', () => {
+  const biz = fx.freshBusiness('CcyTranslateTest Co');
+  const home = fx.uniqueName('CAD');
+  const usd = fx.uniqueName('USD');
+  db.setBusinessHomeCurrency(biz.business, home, fx.userId);
+  const cashUsd = fx.uniqueName('CcyTranslate Cash (USD)');
+  const salesUsd = fx.uniqueName('CcyTranslate Sales (USD)');
+  db.create(fx.coaCategoryRoot(biz.business, 'Asset'), db.typeRootName, cashUsd, fx.userId);
+  db.create(fx.coaCategoryRoot(biz.business, 'Income'), db.typeRootName, salesUsd, fx.userId);
+  db.setAccountCurrency(cashUsd, usd);
+  db.setAccountCurrency(salesUsd, usd);
+  db.stageLine({ reference: 'CCYTR-USD-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-03-01', account: db.asAccountName(cashUsd), amount_minor: 100000 });
+  db.stageLine({ reference: 'CCYTR-USD-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-03-01', account: db.asAccountName(salesUsd), amount_minor: -100000 });
+  db.postJournalEntry('CCYTR-USD-1', biz.business, biz.actualLedger, fx.userId);
+
+  assert.throws(() => db.translateToReportingCurrency(biz.business, biz.actualLedger, '2027-06-30', fx.userId), /no exchange rate/, 'a currency with no rate is refused');
+  db.setCurrencyExchangeRate(biz.business, usd, home, fx.userId, 13500, 13600);
+
+  const first = db.translateToReportingCurrency(biz.business, biz.actualLedger, '2027-06-30', fx.userId);
+  assert.equal(first.clearing_moved_minor, 0, 'no currency was bought, so no clearing to move');
+  assert.equal(first.reference, `TRANSLATE-${biz.actualLedger}-2027-06-30-1`);
+  assert.deepEqual(first.lines, [{ currency: usd, net_assets_minor: 100000, rate: 13600, translated_minor: 136000, posted_minor: 136000 }], 'USD 1,000.00 at the sell rate 1.3600 is CAD 1,360.00');
+  const sheet = db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30');
+  assert.equal(sheet.total_assets_minor, 136000, 'the home sheet now states the USD position in the home currency');
+  assert.equal(sheet.balanced, true, 'against the translation reserve');
+  assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30', usd).total_assets_minor, 100000, "the USD accounts themselves are untouched");
+
+  assert.equal(db.translateToReportingCurrency(biz.business, biz.actualLedger, '2027-06-30', fx.userId).reference, null, 'nothing changed: nothing posted');
+  db.setCurrencyExchangeRate(biz.business, usd, home, fx.userId, undefined, 13700);
+  const revised = db.translateToReportingCurrency(biz.business, biz.actualLedger, '2027-06-30', fx.userId);
+  assert.equal(revised.reference, `TRANSLATE-${biz.actualLedger}-2027-06-30-2`, 'a revision is the next translation of that date');
+  assert.equal(revised.lines[0].posted_minor, 1000, 'only the difference is posted');
+  assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30').total_assets_minor, 137000);
+});
+
+test('buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate', () => {
+  const biz = fx.freshBusiness('CcyTradeTest Co');
+  const home = fx.uniqueName('CAD');
+  const usd = fx.uniqueName('USD');
+  db.setBusinessHomeCurrency(biz.business, home, fx.userId);
+  const homeCash = db.resolveCashAtBankAccount(biz.business, undefined, fx.userId).name;
+  db.stageLine({ reference: 'CCYTRADE-CAPITAL', business: biz.business, ledger: biz.actualLedger, transdate: '2027-01-01', account: db.asAccountName(homeCash), amount_minor: 1000000 });
+  db.stageLine({ reference: 'CCYTRADE-CAPITAL', business: biz.business, ledger: biz.actualLedger, transdate: '2027-01-01', account: db.asAccountName("Owner's Equity"), amount_minor: -1000000 });
+  db.postJournalEntry('CCYTRADE-CAPITAL', biz.business, biz.actualLedger, fx.userId);
+
+  assert.throws(() => db.sellCurrency(biz.business, biz.actualLedger, usd, 100, 100, '2027-01-05', fx.userId), /has been bought/, 'nothing bought, nothing to sell');
+  const bought = db.buyCurrency(biz.business, biz.actualLedger, usd, 100000, 137200, '2027-01-10', fx.userId);
+  assert.equal(bought.reference, `FX-BUY-${usd}-2027-01-10-1`);
+  assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger, undefined, usd).balanced, true, 'the USD half balances on its own');
+  assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger).balanced, true, 'and the CAD half');
+
+  const sold = db.sellCurrency(biz.business, biz.actualLedger, usd, 40000, 55200, '2027-03-10', fx.userId);
+  assert.equal(sold.costMinor, 54880, 'USD 400.00 of a USD 1,000.00 lot that cost CAD 1,372.00 cost CAD 548.80');
+  assert.equal(sold.gainMinor, 320, 'sold for CAD 552.00: a realized gain of CAD 3.20');
+  assert.equal(db.getProfitAndLoss(biz.business, biz.actualLedger).net_income_minor, 320, 'the gain is income in the home currency');
+  assert.throws(() => db.sellCurrency(biz.business, biz.actualLedger, usd, 70000, 90000, '2027-03-11', fx.userId), /available/, 'no more can be sold than is held');
+
+  db.setCurrencyExchangeRate(biz.business, usd, home, fx.userId, 13500, 13600);
+  const t = db.translateToReportingCurrency(biz.business, biz.actualLedger, '2027-06-30', fx.userId);
+  assert.equal(t.lines[0].net_assets_minor, 60000, 'the USD held, its clearing half left out');
+  assert.equal(t.lines[0].translated_minor, 81600, 'USD 600.00 at 1.3600');
+  assert.equal(t.clearing_moved_minor, -82320, 'what the USD still held cost (CAD 823.20) moves into the reserve');
+  const sheet = db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30');
+  assert.equal(sheet.balanced, true);
+  assert.equal(sheet.total_assets_minor, 999600, 'CAD 9,180.00 in the bank and the USD at CAD 816.00');
+  assert.equal(sheet.total_equity_minor, 999600, 'capital, the realized gain of CAD 3.20, and a translation reserve of CAD -7.20 (USD 600.00 now worth CAD 816.00, having cost CAD 823.20)');
+});
+
 test('getTrialBalance: by_currency genuinely separates each real currency\'s own debit/credit totals - a combined, cross-currency sum can look balanced or unbalanced for entirely the wrong reason', () => {
   const biz = fx.freshBusiness('CcyTBTest Co');
   const cashEur = fx.uniqueName('CcyTBTest Cash (EUR)');

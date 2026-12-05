@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1223 functions (1036 exported); 856 are called from production code; 46 only from tests or tooling; 321 from nowhere the compiler could find.
+- **Backend:** 1232 functions (1040 exported); 862 are called from production code; 49 only from tests or tooling; 321 from nowhere the compiler could find.
 - **Frontend library:** 682 functions (584 exported); 138 are called from production code; 8 only from tests or tooling; 536 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -4493,6 +4493,72 @@ Store.sums(range?: DateRange, excludeEntries?: number[]): Map<number, number>
 
 Called from: production: core/core.ts (Instance.sums ×1)
 
+### `backend/src/db-currency.ts`
+
+**`currencyItemName`** *(exported)*
+
+```
+currencyItemName(currency: string): string
+```
+
+Called from: production: db-currency.ts (buyCurrency ×1, sellCurrency ×1)
+
+**`homeCurrencyOf`**
+
+```
+homeCurrencyOf(business: BusinessName): string
+```
+
+Called from: production: db-currency.ts (buyCurrency ×1, sellCurrency ×1)
+
+**`accountIn`**
+
+```
+accountIn(business: BusinessName, category: string, name: string, currency: string | null, userId: UserId): string
+```
+
+Called from: production: db-currency.ts (clearing ×1, sellCurrency ×1)
+
+**`clearing`**
+
+```
+clearing(business: BusinessName, currency: string, home: string, userId: UserId): string
+```
+
+Called from: production: db-currency.ts (buyCurrency ×2, sellCurrency ×2)
+
+**`nextReference`**
+
+```
+nextReference(prefix: string): string
+```
+
+Called from: production: db-currency.ts (buyCurrency ×1, sellCurrency ×1)
+
+**`check`**
+
+```
+check(currency: string, home: string, quantityMinor: number, totalMinor: number): void
+```
+
+Called from: production: db-currency.ts (buyCurrency ×1, sellCurrency ×1)
+
+**`buyCurrency`** *(exported)*
+
+```
+buyCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string, userId: UserId): { reference: string; }
+```
+
+Called from: tests: 1 call(s) in 1 file(s)
+
+**`sellCurrency`** *(exported)*
+
+```
+sellCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string, userId: UserId): { reference: string; costMinor: number; gainMinor: number; }
+```
+
+Called from: tests: 3 call(s) in 1 file(s)
+
 ### `backend/src/db-hierarchy-prototypes.ts`
 
 **`prototypesRoot`**
@@ -4567,7 +4633,7 @@ Called from: production: db-journal.ts (countJournalEntries ×1, createRecurring
 stageLine(line: StagedLine): void
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 168 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.stageLine ×1); db-currency.ts (line ×2); db-journal.ts (postOrderDispatch ×5, postOrderReceipt ×3, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1, translateToReportingCurrency ×3); db-stock.ts (adjustLocationCapacity ×2, completeStockTake ×2, dispatchItems ×4, ensureLocationCapacityAccount ×2, receiveItems ×4, receiveStockPhysical ×2, and 2 more); db.ts (allocatePayment ×2, completePosSale ×2, convertStorageSpace ×4, openStorageContainer ×6, payEmployeeWages ×4, postInvoice ×4); primitives.ts (Balance.post ×1) · tests: 172 call(s) in 1 file(s) · tooling: 11 call(s) in 5 file(s)
 
 **`getStagedLines`** *(exported)*
 
@@ -4815,7 +4881,7 @@ Called from: production: db-journal.ts (commitStagedQuantityMovement ×1, postJo
 postJournalEntry(reference: string, business: BusinessName, ledger: LedgerName, userId: UserId): void
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.postJournalEntry ×1); db-journal.ts (postAPPayment ×1, postARReceipt ×1, postOrderDispatch ×2, postOrderReceipt ×1, reverseJournalEntry ×1); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1); db-stock.ts (adjustLocationCapacity ×1, completeStockTake ×1, dispatchItems ×2, ensureLocationCapacityAccount ×1, receiveItems ×2, receiveStockPhysical ×1, and 2 more); db.ts (allocatePayment ×1, completePosSale ×1, convertStorageSpace ×1, openStorageContainer ×2, payEmployeeWages ×2, postInvoice ×1) · tests: 82 call(s) in 1 file(s) · tooling: 7 call(s) in 5 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.postJournalEntry ×1); db-currency.ts (buyCurrency ×1, sellCurrency ×1); db-journal.ts (postAPPayment ×1, postARReceipt ×1, postOrderDispatch ×2, postOrderReceipt ×1, reverseJournalEntry ×1); db-reports.ts (closeBooks ×1, rolloverToNewPeriod ×1, translateToReportingCurrency ×1); db-stock.ts (adjustLocationCapacity ×1, completeStockTake ×1, dispatchItems ×2, ensureLocationCapacityAccount ×1, receiveItems ×2, receiveStockPhysical ×1, and 2 more); db.ts (allocatePayment ×1, completePosSale ×1, convertStorageSpace ×1, openStorageContainer ×2, payEmployeeWages ×2, postInvoice ×1) · tests: 84 call(s) in 1 file(s) · tooling: 7 call(s) in 5 file(s)
 
 **`commitStagedQuantityMovement`** *(exported)*
 
@@ -5369,7 +5435,7 @@ Called from: production: call-dispatch/reports.ts (reportsFunctions.getBusinessR
 setAccountCurrency(accountName: string, currency: string | null, entityId?: number): void
 ```
 
-Called from: production: db-reports.ts (ensureCurrencyAccount ×1); db-stock.ts (dispatchItems ×2, ensureLocationCapacityAccount ×3, receiveItems ×2, receiveStockPhysical ×2, setTerminalCurrency ×1, transferItems ×2, and 1 more); db.ts (buildBankCurrencyStructure ×1, convertStorageSpace ×4, ensureChild ×1, ensureItemLocationQuantityAccount ×1, openStorageContainer ×4, resolveOpenContainerAccounts ×4) · tests: 15 call(s) in 1 file(s)
+Called from: production: db-currency.ts (accountIn ×1); db-reports.ts (ensureCurrencyAccount ×1); db-stock.ts (dispatchItems ×2, ensureLocationCapacityAccount ×3, receiveItems ×2, receiveStockPhysical ×2, setTerminalCurrency ×1, transferItems ×2, and 1 more); db.ts (buildBankCurrencyStructure ×1, convertStorageSpace ×4, ensureChild ×1, ensureItemLocationQuantityAccount ×1, openStorageContainer ×4, resolveOpenContainerAccounts ×4) · tests: 17 call(s) in 1 file(s)
 
 **`ensureCurrencyAccount`** *(exported)*
 
@@ -5393,7 +5459,7 @@ Called from: production: db-reports.ts (computeCloseLines ×1)
 resolveCashAtBankAccount(business: BusinessName, currency: string | undefined, userId: UserId): { name: string; id: number; }
 ```
 
-Called from: production: db.ts (completeCashPurchase ×1, completePosSale ×1, createBusiness ×1, payEmployeeWages ×1)
+Called from: production: db-currency.ts (buyCurrency ×2, sellCurrency ×2); db.ts (completeCashPurchase ×1, completePosSale ×1, createBusiness ×1, payEmployeeWages ×1) · tests: 1 call(s) in 1 file(s)
 
 **`isStructuralWiringName`**
 
@@ -5441,7 +5507,7 @@ Called from: production: db-reports.ts (getSalesReport ×1, resolveLedgerEntityI
 resolveLedgerEntityId(business: string, ledger: string): number | undefined
 ```
 
-Called from: production: db-reports.ts (getBalanceSheet ×1, getLedgerBalances ×1, getLedgerBalancesByHierarchyStructural ×1, getSalesReport ×1)
+Called from: production: db-reports.ts (getBalanceSheet ×1, getLedgerBalances ×1, getLedgerBalancesByHierarchyStructural ×1, getSalesReport ×1, translateToReportingCurrency ×1)
 
 **`resolveAccountHierarchyGroup`**
 
@@ -5481,7 +5547,7 @@ Called from: production: db-reports.ts (computeCloseLines ×1, getProfitAndLossB
 getLedgerBalances(businessName: BusinessName, ledgerName: LedgerName, fromDate?: string, toDate?: string, excludeCloseEntries?: boolean): Map<number, number>
 ```
 
-Called from: production: db-matrix-reports.ts (foreignStockValue ×1, getAxisValues ×1, getProfitAndLossByAxis ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLoss ×1, getReportCurrencies ×1, getTrialBalance ×1, getTrialBalanceComparison ×2); db.ts (getBankAccounts ×1)
+Called from: production: db-matrix-reports.ts (foreignStockValue ×1, getAxisValues ×1, getProfitAndLossByAxis ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLoss ×1, getReportCurrencies ×1, getTrialBalance ×1, getTrialBalanceComparison ×2, translateToReportingCurrency ×1); db.ts (getBankAccounts ×1)
 
 **`getTrialBalance`** *(exported)*
 
@@ -5521,7 +5587,7 @@ Called from: production: db-matrix-reports.ts (getCube ×1, getProfitAndLossByAx
 getReportCurrencies(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string): string[]
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCurrencies ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCurrencies ×1); db-reports.ts (translateToReportingCurrency ×1) · tests: 1 call(s) in 1 file(s)
 
 **`getBalanceSheet`** *(exported)*
 
@@ -5529,7 +5595,7 @@ Called from: production: call-dispatch/reports.ts (reportsFunctions.getReportCur
 getBalanceSheet(businessName: BusinessName, ledgerName: LedgerName, asOfDate?: string, currency?: string): BalanceSheet
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (resolveRolloverLines ×1) · tests: 16 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getBalanceSheet ×1); db-reports.ts (resolveRolloverLines ×1, translateToReportingCurrency ×1) · tests: 22 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
 
 **`buildCategoryTree`** *(exported)*
 
@@ -5545,7 +5611,7 @@ Called from: production: db-reports.ts (buildProfitAndLossFromBalances ×3, getB
 getProfitAndLoss(businessName: BusinessName, ledgerName: LedgerName, fromDate?: string, toDate?: string, excludeCloseEntries?: boolean, currency?: string): ProfitAndLoss
 ```
 
-Called from: production: call-dispatch/reports.ts (reportsFunctions.getProfitAndLoss ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLossComparison ×2) · tests: 14 call(s) in 1 file(s) · tooling: 9 call(s) in 4 file(s)
+Called from: production: call-dispatch/reports.ts (reportsFunctions.getProfitAndLoss ×1); db-reports.ts (getBalanceSheet ×1, getProfitAndLossComparison ×2) · tests: 15 call(s) in 1 file(s) · tooling: 9 call(s) in 4 file(s)
 
 **`buildProfitAndLossFromBalances`** *(exported)*
 
@@ -5594,6 +5660,14 @@ computeCloseLines(businessName: BusinessName, ledger: LedgerName, asOfDate: stri
 ```
 
 Called from: production: db-reports.ts (closeBooks ×1, previewCloseBooks ×1)
+
+**`translateToReportingCurrency`** *(exported)*
+
+```
+translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string, userId: UserId): { reference: string | null; lines: TranslationLine[]; clearing_moved_minor: number; }
+```
+
+Called from: tests: 5 call(s) in 1 file(s)
 
 **`previewCloseBooks`** *(exported)*
 
@@ -6061,7 +6135,7 @@ Called from: production: db-stock.ts (consumeFromLots ×2, getExpiringStock ×1)
 receiveLot(business: BusinessName, ledger: LedgerName, reference: string, itemName: ItemName, lotNumber: string, receivedDate: string, expirationDate: string | null, quantity: number, userId: UserId, costBasisMinor?: number): void
 ```
 
-Called from: production: call-dispatch/stock-lots.ts (stockLotsFunctions.receiveLot ×1) · tests: 3 call(s) in 1 file(s)
+Called from: production: call-dispatch/stock-lots.ts (stockLotsFunctions.receiveLot ×1); db-currency.ts (buyCurrency ×1) · tests: 3 call(s) in 1 file(s)
 
 **`consumeFromLots`** *(exported)*
 
@@ -6069,7 +6143,7 @@ Called from: production: call-dispatch/stock-lots.ts (stockLotsFunctions.receive
 consumeFromLots(business: BusinessName, ledger: LedgerName, reference: string, itemName: ItemName, quantity: number, userId: UserId, transdate?: string): { lot_number: string; consumed: number; expiration_date: string | null; cost_basis_minor: number | null; }[]
 ```
 
-Called from: production: call-dispatch/stock-lots.ts (stockLotsFunctions.consumeFromLots ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: call-dispatch/stock-lots.ts (stockLotsFunctions.consumeFromLots ×1); db-currency.ts (sellCurrency ×1) · tests: 2 call(s) in 1 file(s)
 
 **`getExpiringStock`** *(exported)*
 
@@ -6231,7 +6305,7 @@ Called from: production: call-dispatch/arap.ts (arapFunctions.postAPPayment ×1,
 asAccountName(name: string): AccountName
 ```
 
-Called from: production: call-dispatch/journal.ts (journalFunctions.removeStagedLine ×1, journalFunctions.stageLine ×1); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×2); call-dispatch/projects.ts (projectsFunctions.clockInToProject ×1); call-dispatch/stock-lots.ts (stockLotsFunctions.writeOffItems ×1); db-journal.ts (postOrderDispatch ×6, postOrderReceipt ×4, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); and 4 more file(s) · tests: 247 call(s) in 2 file(s) · tooling: 16 call(s) in 4 file(s)
+Called from: production: call-dispatch/journal.ts (journalFunctions.removeStagedLine ×1, journalFunctions.stageLine ×1); call-dispatch/locations.ts (locationsFunctions.completeStockTake ×1); call-dispatch/plant.ts (plantFunctions.clockPlantIn ×1); call-dispatch/pos.ts (posFunctions.completeCashPurchase ×1, posFunctions.completePosSale ×2); call-dispatch/projects.ts (projectsFunctions.clockInToProject ×1); call-dispatch/stock-lots.ts (stockLotsFunctions.writeOffItems ×1); db-currency.ts (line ×2); db-journal.ts (postOrderDispatch ×6, postOrderReceipt ×4, reverseJournalEntry ×1, stageAPPayment ×2, stageARReceipt ×2); and 5 more file(s) · tests: 251 call(s) in 2 file(s) · tooling: 16 call(s) in 4 file(s)
 
 **`asLocationName`** *(exported)*
 
@@ -6271,7 +6345,7 @@ Called from: production: call-dispatch/arap.ts (arapFunctions.stageAPPayment ×1
 asItemName(name: string): ItemName
 ```
 
-Called from: production: call-dispatch/items.ts (itemsFunctions.getItemStorageOrigin ×1, itemsFunctions.setItemStorageOrigin ×1); call-dispatch/locations.ts (locationsFunctions.convertStorageSpace ×1, locationsFunctions.dispatchItems ×1, locationsFunctions.getItemLocation ×1, locationsFunctions.openStorageContainer ×1, locationsFunctions.receiveIntoStorageStock ×1, locationsFunctions.receiveItems ×1, and 6 more); call-dispatch/stock-lots.ts (stockLotsFunctions.consumeFromLots ×1, stockLotsFunctions.receiveLot ×1, stockLotsFunctions.writeOffItems ×1); db-journal.ts (postPurchaseOrder ×1, postSalesOrder ×1); db-matrix-reports.ts (getCube ×1); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); db-stock.ts (completeStockTake ×5, createStockTake ×2, getInventoryListingByLocation ×1, getLocationCapacityStatus ×1, getStockOutRiskReport ×2); db.ts (completeCashPurchase ×2, completePosSale ×18, createInvoice ×1, dispatchOrderFromPickingList ×1, dispatchRestockFromPickingList ×1, ensureServiceItem ×1, and 4 more) · tests: 163 call(s) in 3 file(s) · tooling: 29 call(s) in 4 file(s)
+Called from: production: call-dispatch/items.ts (itemsFunctions.getItemStorageOrigin ×1, itemsFunctions.setItemStorageOrigin ×1); call-dispatch/locations.ts (locationsFunctions.convertStorageSpace ×1, locationsFunctions.dispatchItems ×1, locationsFunctions.getItemLocation ×1, locationsFunctions.openStorageContainer ×1, locationsFunctions.receiveIntoStorageStock ×1, locationsFunctions.receiveItems ×1, and 6 more); call-dispatch/stock-lots.ts (stockLotsFunctions.consumeFromLots ×1, stockLotsFunctions.receiveLot ×1, stockLotsFunctions.writeOffItems ×1); db-currency.ts (buyCurrency ×1, sellCurrency ×1); db-journal.ts (postPurchaseOrder ×1, postSalesOrder ×1); db-matrix-reports.ts (getCube ×1); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); db-stock.ts (completeStockTake ×5, createStockTake ×2, getInventoryListingByLocation ×1, getLocationCapacityStatus ×1, getStockOutRiskReport ×2); and 1 more file(s) · tests: 163 call(s) in 3 file(s) · tooling: 29 call(s) in 4 file(s)
 
 **`getEntityTree`** *(exported)*
 
@@ -6351,7 +6425,7 @@ Called from: production: db-seed.ts (migrateForBusinessTypes ×1, migrateForMenu
 create<TParentBrand extends string, TChildBrand extends string>(parent: TypedNode<TParentBrand>, type: TypeDescriptor<TChildBrand>, name: string, userId: UserId): TypedNode<TChildBrand>
 ```
 
-Called from: production: db-projects.ts (createLiveProject ×1, createMilestone ×1); db-prototypes.ts (createPrototype ×1); db-seed.ts (ensureSection ×1, migrateForBusinessTypes ×7, migrateForCashCustomerAndProvider ×2, migrateForCogsTag ×1, migrateForContactTypesAndPerBusinessContacts ×4, migrateForEnglishStringAuditGap ×3, and 6 more); db-stock.ts (ensureUnitsTrackingBaseAccounts ×2, setLocation ×2); db.ts (addFinancialStatementNote ×2, addTyped ×1, copyChildren ×3, createBusiness ×5, createContact ×1, createItem ×2, and 20 more) · tests: 188 call(s) in 1 file(s) · tooling: 22 call(s) in 7 file(s)
+Called from: production: db-projects.ts (createLiveProject ×1, createMilestone ×1); db-prototypes.ts (createPrototype ×1); db-seed.ts (ensureSection ×1, migrateForBusinessTypes ×7, migrateForCashCustomerAndProvider ×2, migrateForCogsTag ×1, migrateForContactTypesAndPerBusinessContacts ×4, migrateForEnglishStringAuditGap ×3, and 6 more); db-stock.ts (ensureUnitsTrackingBaseAccounts ×2, setLocation ×2); db.ts (addFinancialStatementNote ×2, addTyped ×1, copyChildren ×3, createBusiness ×5, createContact ×1, createItem ×2, and 20 more) · tests: 190 call(s) in 1 file(s) · tooling: 22 call(s) in 7 file(s)
 
 **`isGenuineCategoryOrItemsRoot`** *(exported)*
 
@@ -6991,7 +7065,7 @@ Called from: production: call-dispatch/pos.ts (posFunctions.lookupByUpc ×1) · 
 resolveBusinessCoaAccountId(businessName: BusinessName, accountName: string): number
 ```
 
-Called from: production: db-journal.ts (createRecurringJournal ×1); db-matrix-reports.ts (foreignStockValue ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, resolveCashAtBankAccount ×1, resolveRolloverLines ×1); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 25 call(s) in 1 file(s)
+Called from: production: db-currency.ts (accountIn ×1); db-journal.ts (createRecurringJournal ×1); db-matrix-reports.ts (foreignStockValue ×1); db-reports.ts (buildProfitAndLossFromBalances ×2, getBalanceSheet ×2, resolveCashAtBankAccount ×1, resolveRolloverLines ×1, translateToReportingCurrency ×2); db-stock.ts (dispatchItems ×2, receiveItems ×2, resolveReceiveAccounts ×1, stockCostLayers ×1, transferItems ×1); db.ts (completePosSale ×3, ensureDepartmentsRoot ×1, ensureItemInventoryAccount ×1, resolvePostingRoot ×1) · tests: 25 call(s) in 1 file(s)
 
 **`ensureCombinationAccountLeaf`** *(exported)*
 
@@ -7919,7 +7993,7 @@ Called from: production: call-dispatch/items.ts (itemsFunctions.listItems ×1)
 createItem(name: string, parentCategoryOrItemsRoot: string, userId: UserId, businessName?: BusinessName, isStorable?: boolean): void
 ```
 
-Called from: production: db.ts (ensureCurrencyExchangeItem ×1, ensureServiceItem ×1) · tests: 89 call(s) in 3 file(s) · tooling: 11 call(s) in 5 file(s)
+Called from: production: db-currency.ts (buyCurrency ×1); db.ts (ensureCurrencyExchangeItem ×1, ensureServiceItem ×1) · tests: 89 call(s) in 3 file(s) · tooling: 11 call(s) in 5 file(s)
 
 **`ensureServiceItem`** *(exported)*
 
@@ -7975,7 +8049,7 @@ Called from: production: db.ts (setBusinessHomeCurrency ×1, setBusinessReportin
 setBusinessHomeCurrency(businessName: string, currencyCode: string, userId: UserId): void
 ```
 
-Called from: production: db.ts (buildBankCurrencyStructure ×1) · tests: 2 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: db.ts (buildBankCurrencyStructure ×1) · tests: 4 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 **`getBusinessHomeCurrency`** *(exported)*
 
@@ -7983,7 +8057,7 @@ Called from: production: db.ts (buildBankCurrencyStructure ×1) · tests: 2 call
 getBusinessHomeCurrency(businessName: string): string | null
 ```
 
-Called from: production: db-matrix-reports.ts (getCube ×1); db-reports.ts (getBalanceSheet ×1, getReportCurrencies ×1, inReportCurrency ×1, reportCurrencyOf ×1, resolveCashAtBankAccount ×1); db.ts (getBusinessConfigurationReport ×1) · tests: 3 call(s) in 1 file(s)
+Called from: production: db-currency.ts (homeCurrencyOf ×1); db-matrix-reports.ts (getCube ×1); db-reports.ts (getBalanceSheet ×1, getReportCurrencies ×1, inReportCurrency ×1, reportCurrencyOf ×1, resolveCashAtBankAccount ×1, translateToReportingCurrency ×1); db.ts (getBusinessConfigurationReport ×1) · tests: 3 call(s) in 1 file(s)
 
 **`setBusinessReportingPeriod`** *(exported)*
 
@@ -8071,7 +8145,7 @@ Called from: production: db.ts (setCurrencyExchangeRate ×1) · tests: 2 call(s)
 setCurrencyExchangeRate(businessName: BusinessName, fromCurrency: string, toCurrency: string, userId: UserId, buyRateMinor?: number, sellRateMinor?: number): void
 ```
 
-Called from: tests: 8 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: tests: 11 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 **`getCurrencyExchangeRate`** *(exported)*
 
@@ -8079,7 +8153,7 @@ Called from: tests: 8 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 getCurrencyExchangeRate(businessName: BusinessName, fromCurrency: string, toCurrency: string, side: "buy" | "sell"): number | null
 ```
 
-Called from: production: db.ts (convertStorageSpace ×1) · tests: 11 call(s) in 1 file(s)
+Called from: production: db-reports.ts (translateToReportingCurrency ×2); db.ts (convertStorageSpace ×1) · tests: 11 call(s) in 1 file(s)
 
 **`deleteItemSource`** *(exported)*
 
@@ -9541,7 +9615,7 @@ Called from: production: auth.ts (changeOwnPassword ×1, login ×1); core/api.ts
 Entity.create(name: string, parent: string | number, userId: UserId): EntityNode
 ```
 
-Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); db-hierarchy-prototypes.ts (copy ×1, prototypesRoot ×1, saveHierarchyPrototype ×2); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×1, ensurePeriodLockEntity ×1); db-quotations.ts (draftQuotation ×1); db-reports.ts (ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, resolveCashAtBankAccount ×2, resolveRolloverLines ×1); db-stock.ts (createLocationType ×1, createPosTerminal ×2, createStockTake ×2, createSystemEntity ×1, ensureLocationCapacityAccount ×3, receiveLot ×1, and 2 more); db.ts (addOrUpdateItemSource ×1, allocatePayment ×1, confirmPicked ×1, create ×1, createInvoice ×2, createProfitCenter ×1, and 24 more); primitives.ts (Detail.set ×1, Entity.ensureUnder ×1, Link.mark ×1)
+Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); db-currency.ts (accountIn ×1); db-hierarchy-prototypes.ts (copy ×1, prototypesRoot ×1, saveHierarchyPrototype ×2); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×1, ensurePeriodLockEntity ×1); db-quotations.ts (draftQuotation ×1); db-reports.ts (ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, resolveCashAtBankAccount ×2, resolveRolloverLines ×1, translateToReportingCurrency ×2); db-stock.ts (createLocationType ×1, createPosTerminal ×2, createStockTake ×2, createSystemEntity ×1, ensureLocationCapacityAccount ×3, receiveLot ×1, and 2 more); db.ts (addOrUpdateItemSource ×1, allocatePayment ×1, confirmPicked ×1, create ×1, createInvoice ×2, createProfitCenter ×1, and 24 more); and 1 more file(s)
 
 **`Entity.get`** *(exported)*
 
@@ -9549,7 +9623,7 @@ Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); 
 Entity.get(idOrName: number | string, parent?: string): EntityNode | undefined
 ```
 
-Called from: production: auth.ts (createUser ×1, findSessionByToken ×1, getSessionUser ×1, getUserDetail ×2, getUserRoleMatrix ×1, getUserRoleNames ×1, and 6 more); call-dispatch/i18n.ts (i18nFunctions.setVocabularyPreference ×2); db-hierarchy-prototypes.ts (kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×2, findLedgerScopedAccount ×1, getJournalEntry ×1, getOpenProjectClockEntity ×1, and 5 more); db-matrix-reports.ts (foreignUnitCost ×1, getCube ×1, locationForAccount ×2, resolveLedgerEntityId ×1); db-projects.ts (checkMilestoneAchievability ×2, getLiveProject ×1, getMilestones ×1); db-quotations.ts (ensureQuotationsRoot ×1, findJournal ×2, getQuotationEntityId ×1, listQuotations ×1); db-reports.ts (buildProfitAndLossFromBalances ×1, computeCloseLines ×1, ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, getBusinessReports ×2, getChartOfAccounts ×1, and 5 more); and 4 more file(s) · tooling: 3 call(s) in 2 file(s)
+Called from: production: auth.ts (createUser ×1, findSessionByToken ×1, getSessionUser ×1, getUserDetail ×2, getUserRoleMatrix ×1, getUserRoleNames ×1, and 6 more); call-dispatch/i18n.ts (i18nFunctions.setVocabularyPreference ×2); db-currency.ts (buyCurrency ×1, sellCurrency ×1); db-hierarchy-prototypes.ts (kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, ensureLocationScopedAccount ×2, findLedgerScopedAccount ×1, getJournalEntry ×1, getOpenProjectClockEntity ×1, and 5 more); db-matrix-reports.ts (foreignUnitCost ×1, getCube ×1, locationForAccount ×2, resolveLedgerEntityId ×1); db-projects.ts (checkMilestoneAchievability ×2, getLiveProject ×1, getMilestones ×1); db-quotations.ts (ensureQuotationsRoot ×1, findJournal ×2, getQuotationEntityId ×1, listQuotations ×1); and 5 more file(s) · tooling: 3 call(s) in 2 file(s)
 
 **`Entity.getUnder`** *(exported)*
 
@@ -9557,7 +9631,7 @@ Called from: production: auth.ts (createUser ×1, findSessionByToken ×1, getSes
 Entity.getUnder(name: string, parentId: number): EntityNode | undefined
 ```
 
-Called from: production: auth.ts (createUser ×1, getUserRoleMatrix ×1, unsetUserRoleInBusiness ×6); db-hierarchy-prototypes.ts (createHierarchyFromPrototype ×1, kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-journal.ts (findLedgerScopedAccount ×1, resolveLedgerEntity ×2, resolveStagedAccountId ×1, resolveStagingBusinessId ×1, resolveStagingLedgerId ×2); db-matrix-reports.ts (foreignStockValue ×2, ours ×1, resolveLedgerEntityId ×2); db-projects.ts (createLiveProject ×1); db-prototypes.ts (createPrototype ×1); db-quotations.ts (draftQuotation ×1, ensureQuotationsRoot ×1, getQuotationEntityId ×1); db-reports.ts (ensureCurrencyAccount ×1, ensureProfitCenterRetainedEarningsAccount ×1, resolveBusinessReportsCoaRootId ×1, resolveCashAtBankAccount ×2, resolveLedgerEntityId ×2, resolveRolloverLines ×3); and 4 more file(s) · tests: 2 call(s) in 1 file(s)
+Called from: production: auth.ts (createUser ×1, getUserRoleMatrix ×1, unsetUserRoleInBusiness ×6); db-currency.ts (accountIn ×1); db-hierarchy-prototypes.ts (createHierarchyFromPrototype ×1, kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-journal.ts (findLedgerScopedAccount ×1, resolveLedgerEntity ×2, resolveStagedAccountId ×1, resolveStagingBusinessId ×1, resolveStagingLedgerId ×2); db-matrix-reports.ts (foreignStockValue ×2, ours ×1, resolveLedgerEntityId ×2); db-projects.ts (createLiveProject ×1); db-prototypes.ts (createPrototype ×1); db-quotations.ts (draftQuotation ×1, ensureQuotationsRoot ×1, getQuotationEntityId ×1); and 5 more file(s) · tests: 2 call(s) in 1 file(s)
 
 **`Entity.ensureUnder`** *(exported)*
 

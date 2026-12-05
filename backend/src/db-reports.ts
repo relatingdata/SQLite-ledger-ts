@@ -2,7 +2,7 @@
 // this file carries no further multiline comments.
 import { db, getQualifiedDisplayName, getCombinationDisplayName, resolveBusinessCoaAccountId } from './db.js';
 import { Hierarchy, Currency, type HierarchyTreeNode } from './primitives.js';
-import { ValidationError, stageLine, postJournalEntry, getHierarchyGroups, getHierarchyParent, getHierarchyChildren, getBusinessHierarchy, asAccountName, requireEntity, typeBusinessName, typeRootName, getBusinessHomeCurrency, getAccountProfitCenter, setActiveLedger, type BusinessName, type LedgerName, type UserId } from './db.js';
+import { ValidationError, stageLine, postJournalEntry, getHierarchyGroups, getHierarchyParent, getHierarchyChildren, getBusinessHierarchy, asAccountName, requireEntity, typeBusinessName, typeRootName, getBusinessHomeCurrency, getCurrencyExchangeRate, getAccountProfitCenter, setActiveLedger, type BusinessName, type LedgerName, type UserId } from './db.js';
 import { Entity } from './primitives.js';
 import type { EntityNode } from './entity-driver.js';
 
@@ -1199,6 +1199,67 @@ export interface CloseBooksPreview {
   profitCenterBreakdown: { profitCenter: string | null; netIncomeMinor: number }[];
 }
 
+
+// --- Year-end translation (docs/pm-reports-reference.md, "Year-end translation") ---
+
+export interface TranslationLine {
+  currency: string;
+  net_assets_minor: number;
+  /** The rate used, to four decimal places (13600 is 1.3600). */
+  rate: number;
+  translated_minor: number;
+  posted_minor: number;
+}
+
+/** Every foreign currency's net assets as at `date`, valued into the home
+ * currency at its pair's sell rate (its buy rate when it has none): held in
+ * Foreign Net Assets (<currency>), the other side in Foreign Currency
+ * Translation Reserve, only the difference from what is already held being
+ * posted (TRANSLATE-<ledger>-<date>-<n>). */
+export function translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string, userId: UserId): { reference: string | null; lines: TranslationLine[]; clearing_moved_minor: number } {
+  const home = getBusinessHomeCurrency(business);
+  if (!home) throw new ValidationError(`"${business}" has no home currency to translate into.`);
+  const foreign = getReportCurrencies(business, ledger, date).filter((c) => c !== home && c !== '');
+  const assetRoot = resolveBusinessCoaAccountId(business, 'Asset');
+  const equityRoot = resolveBusinessCoaAccountId(business, 'Equity');
+  const reserveName = 'Foreign Currency Translation Reserve';
+  const held = getLedgerBalances(business, ledger, undefined, date);
+  const lines: TranslationLine[] = [];
+  for (const currency of foreign) {
+    const rate = getCurrencyExchangeRate(business, currency, home, 'sell') ?? getCurrencyExchangeRate(business, currency, home, 'buy');
+    if (rate === null) throw new ValidationError(`There is no exchange rate from ${currency} to ${home} to translate ${currency} at.`);
+    const sheet = getBalanceSheet(business, ledger, date, currency);
+    // Its clearing account is the other half of the home currency's: left out (docs/pm-reports-reference.md)
+    const clearingId = Entity.getUnder(`FX Conversion Clearing (${currency})`, assetRoot)?.id;
+    const net = sheet.total_assets_minor - sheet.total_liabilities_minor - (clearingId !== undefined ? (held.get(clearingId) ?? 0) : 0);
+    const translated = Math.round((net * rate) / 10000);
+    const accountName = `Foreign Net Assets (${currency})`;
+    const account = Entity.getUnder(accountName, assetRoot) ?? Entity.create(accountName, assetRoot, userId);
+    lines.push({ currency, net_assets_minor: net, rate, translated_minor: translated, posted_minor: translated - (held.get(account.id) ?? 0) });
+  }
+  const toPost = lines.filter((l) => l.posted_minor !== 0);
+  // What the foreign currency held cost, now in the translated net assets: into the reserve
+  const homeClearing = Entity.getUnder(`FX Conversion Clearing (${home})`, assetRoot);
+  const clearingMoved = homeClearing ? -(held.get(homeClearing.id) ?? 0) : 0;
+  if (toPost.length === 0 && clearingMoved === 0) return { reference: null, lines, clearing_moved_minor: 0 };
+  if (!Entity.getUnder(reserveName, equityRoot)) Entity.create(reserveName, equityRoot, userId);
+  const ledgerId = resolveLedgerEntityId(business, ledger) ?? -1;
+  const prefix = `TRANSLATE-${ledger}-${date}-`;
+  const earlier = db.prepare(`SELECT COUNT(DISTINCT reference) AS n FROM journal WHERE ledger_id = ? AND reference LIKE ?`).get(ledgerId, `${prefix}%`) as { n: number };
+  const reference = `${prefix}${earlier.n + 1}`;
+  const description = `Foreign net assets translated into ${home}`;
+  for (const l of toPost) {
+    stageLine({ reference, business, ledger, description, transdate: date, account: asAccountName(`Foreign Net Assets (${l.currency})`), amount_minor: l.posted_minor });
+  }
+  if (clearingMoved !== 0) {
+    stageLine({ reference, business, ledger, description, transdate: date, account: asAccountName(homeClearing!.name), amount_minor: clearingMoved });
+  }
+  // One line to the reserve: the other side of them all
+  const reserveMinor = toPost.reduce((t, l) => t + l.posted_minor, 0) + clearingMoved;
+  if (reserveMinor !== 0) stageLine({ reference, business, ledger, description, transdate: date, account: asAccountName(reserveName), amount_minor: -reserveMinor });
+  postJournalEntry(reference, business, ledger, userId);
+  return { reference, lines, clearing_moved_minor: clearingMoved };
+}
 export function previewCloseBooks(businessName: BusinessName, ledger: LedgerName, asOfDate: string, retainedEarningsAccount: string, hierarchyPath: string[] = []): CloseBooksPreview {
   const computed = computeCloseLines(businessName, ledger, asOfDate, retainedEarningsAccount, hierarchyPath);
   if (computed.accountsZeroed === 0) {

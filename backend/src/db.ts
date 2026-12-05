@@ -6098,6 +6098,7 @@ import { stageLine, postJournalEntry } from './db-journal.js';
 export * from './db-stock.js';
 import { getLocation, setLocation, fifoCostMinor, getItemLocation, dispatchItems, receiveItems, transferItems, postQuantityMovement, getOrderStatus, todayAtLocation, getEffectiveSaleCurrency, ensureLocationCapacityAccount, createSystemEntity, type Location as StockLocation } from './db-stock.js';
 export * from './db-quotations.js';
+export * from './db-currency.js';
 export * from './db-projects.js';
 export * from './db-prototypes.js';
 export * from './db-hierarchy-prototypes.js';
