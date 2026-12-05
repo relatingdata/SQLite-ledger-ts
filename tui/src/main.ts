@@ -45,6 +45,32 @@ const g = globalThis as Record<string, unknown>;
 g.localStorage = storage(path.join(dir, 'local-storage.json'));
 g.sessionStorage = storage(null);
 
+// --size COLSxROWS (default 264x72): the size the terminal is asked to
+// be, with xterm's "resize the window" escape (CSI 8 ; rows ; cols t),
+// and asked back to its own size on the way out. A terminal that can is
+// resized; one of a fixed size ignores it. Either way each page is laid
+// out to the size the terminal really has, and again whenever that
+// changes (docs/tui-design.md, "The terminal's size").
+const DEFAULT_SIZE = '264x72';
+function sizeArgument(argv: string[]): { cols: number; rows: number } {
+  const at = argv.findIndex((a) => a === '--size' || a.startsWith('--size='));
+  const value = at < 0 ? DEFAULT_SIZE : argv[at].startsWith('--size=') ? argv[at].slice(7) : argv[at + 1];
+  const m = /^(\d+)x(\d+)$/.exec(value ?? '');
+  if (!m) {
+    process.stderr.write(`--size wants COLUMNSxLINES, as ${DEFAULT_SIZE}; it was given "${value ?? ''}".\n`);
+    process.exit(2);
+  }
+  return { cols: Number(m[1]), rows: Number(m[2]) };
+}
+const wanted = sizeArgument(process.argv.slice(2));
+if (process.stdout.isTTY) {
+  const own = { cols: process.stdout.columns, rows: process.stdout.rows };
+  if (own.cols !== wanted.cols || own.rows !== wanted.rows) {
+    process.stdout.write(`\x1b[8;${wanted.rows};${wanted.cols}t`);
+    process.on('exit', () => process.stdout.write(`\x1b[8;${own.rows};${own.cols}t`));
+  }
+}
+
 const { run } = await import('@svelterm/core/app');
 const { default: App } = await import('./App.svelte');
 const { location } = await import('./router.svelte.ts');

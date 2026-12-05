@@ -6,7 +6,7 @@
 // How each is captured: capture-tui.ts.
 import { captureTutorialScreens, clickButton } from './capture-tui.js';
 
-await captureTutorialScreens('Tutorial Wine Retail Business', '../docs/manual-images-tutorial-tui', 60, [
+await captureTutorialScreens('Tutorial Wine Retail Business', '../docs/manual-images-tutorial-tui', [
   { label: 'General Journal', name: '05-general-journal' },
   { label: 'Balance Sheet', name: '06-balance-sheet' },
   { label: 'New Business', name: '07-new-business' },

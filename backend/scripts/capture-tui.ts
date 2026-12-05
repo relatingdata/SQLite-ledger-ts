@@ -13,7 +13,7 @@
 import { writeFileSync, mkdirSync } from 'fs';
 import { chromium, type Browser } from 'playwright';
 import * as db from '../src/db.js';
-import { TerminalPage } from './terminal-page.js';
+import { TERMINAL_SIZE, TerminalPage } from './terminal-page.js';
 
 /** A screen to capture: its menu label and the transcript's name; with
  * `then`, that is done once it opens (a record chosen to show it, a tab,
@@ -32,14 +32,17 @@ function routeOf(label: string): string {
   return link.href;
 }
 
-export async function captureTutorialScreens(business: string, outDir: string, rows: number, screens: Capture[], ledger = 'Actual'): Promise<void> {
+export async function captureTutorialScreens(business: string, outDir: string, screens: Capture[], ledger = 'Actual'): Promise<void> {
   mkdirSync(outDir, { recursive: true });
-  const page = await TerminalPage.open(160, rows);
+  const page = await TerminalPage.open();
   const browser = await chromium.launch();
 
   const dump = async (name: string) => {
     await page.waitForLoadState();
-    const text = transcriptText(await page.text()).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '') + '\n';
+    // The whole screen, every line of it, so every picture is the same size.
+    const lines = transcriptText(await page.text()).split('\n').map((l) => l.replace(/[ \t]+$/, '')).slice(0, TERMINAL_SIZE.rows);
+    while (lines.length < TERMINAL_SIZE.rows) lines.push('');
+    const text = lines.join('\n') + '\n';
     writeFileSync(`${outDir}/${name}.txt`, text);
     await drawScreen(browser, text, `${outDir}/${name}.png`);
     console.log(`captured ${name}`);
@@ -84,7 +87,7 @@ export function transcriptText(text: string): string {
 }
 
 /** A screen's text drawn as the terminal shows it, a character to a
- * cell of a 160-column grid: the text in a monospaced font (DejaVu Sans
+ * cell of the terminal's grid (TERMINAL_SIZE): the text in a monospaced font (DejaVu Sans
  * Mono), and the line drawing (─ │ ╭ ╮ ╰ ╯ ┌ ┬ ├ ┼ …) as lines from the
  * middle of its cell to the cell's edges, so a border is one solid line
  * and its rounded corners are arcs; a wide character (an emoji, CJK)
@@ -113,7 +116,7 @@ export async function drawScreen(browser: Browser, text: string, png: string): P
         }
         return row;
       });
-      const cols = Math.max(160, ...cells.map((r) => (r.length ? r[r.length - 1].col + 1 : 0)));
+      const cols = ${TERMINAL_SIZE.cols};
       const dpr = window.devicePixelRatio;
       canvas.width = Math.ceil((cols * cw + 2 * pad) * dpr);
       canvas.height = Math.ceil((lines.length * ch + 2 * pad) * dpr);

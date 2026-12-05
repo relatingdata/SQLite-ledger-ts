@@ -127,9 +127,11 @@ frontend: web-frontend
 
 # The terminal UI (tui/): the web front end's own Svelte, rendered in this
 # terminal by svelterm, built and run here; it needs the backend running
-# (`make backend` in another terminal). See docs/tui-design.md.
+# (`make backend` in another terminal). SIZE=COLSxLINES is the size it
+# asks the terminal to be (its --size; 264x72 when not given). See
+# docs/tui-design.md.
 text-frontend: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) dev
+	cd tui && $(RUN_NPM_SCRIPT) build && $(RUN_NPM_SCRIPT) start -- $(if $(SIZE),--size $(SIZE))
 
 # The renderer the terminal UI is built with, in tui/.vendor/: Svelte's
 # custom-renderer branch and svelterm, each at a fixed commit with this

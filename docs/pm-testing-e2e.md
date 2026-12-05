@@ -345,7 +345,10 @@ Playwright's `Page` and `Locator` that `runStepViaUi` and `UI_ACTIONS`
 use. `ensureTextTerminal` starts one for the whole run, as `--path ui`
 keeps one browser page: the built TUI (`tui/dist/app.mjs`) in a
 terminal of its own, through `@microsoft/tui-test`, with svelterm's
-debug protocol on (`SVELTERM_DEBUG_PORT`).
+debug protocol on (`SVELTERM_DEBUG_PORT`). That terminal is 264 columns
+by 72 lines (`TERMINAL_SIZE` in `terminal-page.ts`), the size the
+program asks its terminal to be by default (`--size`), and the size the
+terminal chapters' pictures are captured at.
 
 - A locator is resolved by the debug protocol (`DOM.locate`), which
   takes Playwright's selectors: CSS with `:has()`, `:has-text()`,

@@ -53,6 +53,21 @@ the patch again (`git diff > ../../vendor/svelterm.patch` there).
   accepted and do nothing: a terminal has no document head, no
   animation between frames, and no DOM for an action to work on.
 
+### The terminal's size
+
+`tui/src/main.ts` takes `--size COLSxLINES` (264x72 when not given;
+`make text-frontend SIZE=…`). At start, if the terminal is another
+size, it asks the terminal to be that size with xterm's window escape
+(`CSI 8 ; lines ; columns t`), and on the way out asks it back to the
+size it had. A terminal that can resize does; one of a fixed size (a
+text console, a terminal with window operations turned off) ignores the
+escape. Either way the pages are laid out to the size the terminal
+really has (`process.stdout.columns` and `rows`), and again at once
+whenever it changes (`SIGWINCH`, stdout's `resize` event); a page longer
+than the terminal scrolls. Nothing else changes the window: the program
+does not maximise it. The tests and the manual's pictures use a
+terminal of 264 by 72 (`TERMINAL_SIZE`).
+
 ### What the svelterm patch adds
 
 The page's CSS is in browser units, so the patch maps them to cells: a
@@ -169,8 +184,8 @@ the TUI instead of a browser (*Testing: The Test-Runner*, "`--path
 text`"). `backend/scripts/terminal-page.ts` gives `runStepViaUi` the
 part of Playwright's `Page` and `Locator` it uses:
 
-- It starts the built TUI in a terminal of its own
-  (`@microsoft/tui-test`, a real terminal emulator) with
+- It starts the built TUI in a terminal of its own, 264 columns by 72
+  lines (`TERMINAL_SIZE`) (`@microsoft/tui-test`, a real terminal emulator) with
   `SVELTERM_DEBUG_PORT` set, so svelterm serves its debug protocol, as a
   browser serves its debugging protocol to Playwright.
 - It finds elements with that protocol: `DOM.locate` takes a

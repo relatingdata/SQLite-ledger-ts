@@ -7,7 +7,7 @@
 // project. How each is captured: capture-tui.ts.
 import { captureTutorialScreens, clickButton } from './capture-tui.js';
 
-await captureTutorialScreens('Tutorial Dwelling Construction', '../docs/manual-images-project-builder-tutorial-tui', 110, [
+await captureTutorialScreens('Tutorial Dwelling Construction', '../docs/manual-images-project-builder-tutorial-tui', [
   { label: 'Business Structure', name: '08-business-structure', then: [
     { after: 'item-hierarchies', act: clickButton('Item Hierarchies') },
     { after: 'other-hierarchies', act: clickButton('Other Hierarchies') },

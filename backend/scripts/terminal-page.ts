@@ -315,6 +315,12 @@ export class TerminalLocator {
   }
 }
 
+/** The terminal the tests and the manual's pictures use: 264 columns by
+ * 72 lines, the size the program asks its terminal to be by default
+ * (--size). It lays its pages out to whatever size its terminal has, and
+ * again when that changes. */
+export const TERMINAL_SIZE = { cols: 264, rows: 72 };
+
 export class TerminalPage {
   #downloads: string[] = [];
   private constructor(
@@ -324,8 +330,8 @@ export class TerminalPage {
     this.#downloads = readdirSync(TUI_DIR);
   }
 
-  /** The terminal front end started (built tui/dist/app.mjs) with its debug protocol on, in a terminal of its own. */
-  static async open(cols = 160, rows = 50): Promise<TerminalPage> {
+  /** The terminal front end started (built tui/dist/app.mjs) with its debug protocol on, in a terminal of its own, by default 264 columns by 72 lines (TERMINAL_SIZE). */
+  static async open(cols = TERMINAL_SIZE.cols, rows = TERMINAL_SIZE.rows): Promise<TerminalPage> {
     if (!existsSync(path.join(TUI_DIR, 'dist/app.mjs'))) throw new Error('tui/dist/app.mjs is not built (make text-frontend builds it)');
     const portFile = path.join(mkdtempSync(path.join(tmpdir(), 'tui-debug-')), 'port');
     const terminal = TuiTest.ephemeral('terminal-page');
