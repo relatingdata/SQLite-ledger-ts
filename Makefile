@@ -996,23 +996,6 @@ USER_MANUAL_SCREENSHOTS := \
 	docs/manual-images/stock_take.png \
 	docs/manual-images/stock_transfer.png \
 	docs/manual-images/storage_origin_verified.png \
-	docs/manual-images/t01_login_landing.png \
-	docs/manual-images/t02_new_business_form.png \
-	docs/manual-images/t03_new_business_created.png \
-	docs/manual-images/t04_locations_empty.png \
-	docs/manual-images/t05_locations_new_form.png \
-	docs/manual-images/t06_locations_created.png \
-	docs/manual-images/t07_business_setup_landing.png \
-	docs/manual-images/t08_first_division_created.png \
-	docs/manual-images/t09_first_warehouse_created.png \
-	docs/manual-images/t10_first_employee_created.png \
-	docs/manual-images/t11_items_empty.png \
-	docs/manual-images/t12_new_category_and_product_form.png \
-	docs/manual-images/t13_first_product_created.png \
-	docs/manual-images/t14_general_journal_empty.png \
-	docs/manual-images/t15_general_journal_filled.png \
-	docs/manual-images/t16_general_journal_posted.png \
-	docs/manual-images/t17_trial_balance_after_first_transaction.png \
 	docs/manual-images/write_offs.png
 
 # A picture the manual shows is taken by the test whose control file

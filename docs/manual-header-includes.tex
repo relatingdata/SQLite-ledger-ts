@@ -14,6 +14,15 @@
 % plain ASCII just to dodge the gap.
 \usepackage{fontspec}
 \setmonofont{DejaVu Sans Mono}
+% Symbols the body font has no glyph for (the appendix's warning sign,
+% arrows), set in DejaVu Sans; the emoji presentation selector after a
+% sign prints nothing.
+\usepackage{newunicodechar}
+\newfontfamily\symbolsfont{DejaVu Sans}
+\newunicodechar{^^^^26a0}{{\symbolsfont ^^^^26a0}}
+\newunicodechar{^^^^2194}{{\symbolsfont ^^^^2194}}
+\newunicodechar{^^^^21c4}{{\symbolsfont ^^^^21c4}}
+\newunicodechar{^^^^fe0f}{}
 
 % Pandoc wraps any image WITH a caption (alt text) in a real LaTeX
 % figure float, whose default [htbp] placement lets LaTeX drift it
