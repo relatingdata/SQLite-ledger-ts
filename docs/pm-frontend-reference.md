@@ -149,7 +149,7 @@ Every one of these stages into the one `journal_entry_staging` table
 (*The Journal API*, "Staging").
 
 Screens not built yet are stub pages (template `not-implemented`,
-marked ⚠️ in the menu): `/cash`, `/exchange-rates`, `/gl/fx-adjustment`,
+marked ⚠️ in the menu): `/cash`, `/gl/fx-adjustment`,
 `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
 `/order-entry/generate-invoices`, `/order-entry/generate-po`,
 `/reconciliation`, `/recurring`, `/setup/currencies`, `/setup/taxes`,

@@ -1738,7 +1738,7 @@ Root
     - :Entry Label=Bucket Name=bucket Table=detail
    "/reports/balance-sheet" :Screen "Clear Label"="Clear (show all time)" Intro="For {NAME} only." "Intro Name"=ledger Paged=no Report=balanceSheet Template=report Title="Balance Sheet"
     - :Field Control=date Default=today Label="As of date" Name=asOfDate
-    - :Field Choices=currencies Control=choose Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Default=first Label=Currency Name=currency
     - :Entry Control=tree Label="" Name=name
     - :Entry Control=amount Label=Debit Name=debit
     - :Entry Control=amount Label=Credit Name=credit
@@ -1778,7 +1778,7 @@ Root
     - :Entry Control=amount Name=bDebit Table=tb
     - :Entry Control=amount Name=bCredit Table=tb
    "/reports/new-stock-on-hand" :Screen "Axis Chooser"=drag "Column Axis"=Location "Empty Text"="No stock on hand for this combination." Highlight=quantity Intro="Current stock on hand, broken down by any two of Item, Category, Location and the business's own hierarchies \u2014 quantity, what it cost (first in, first out, as the books hold it), and realizable value at current retail price. Drag a field into Rows or Columns; the shading shows, in each row, where stock is lowest (red) and highest (green)." "Row Axis"=Item Template=pivot Title="Stock on Hand"
-    - :Field Choices=currencies Control=choose Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Default=first Label=Currency Name=currency
     - :Entry Control=quantity Label=Qty Name=quantity Source=onHand
     - :Entry Control=amount Formula="cost / quantity" Label=Cost Name=unitCost
     - :Entry Control=amount Label=Value Name=cost Source=stockValue Summary=yes
@@ -1788,7 +1788,7 @@ Root
     - :Field Choices=axes Control=choose Default=Item Filter=againstOuter Grouped=yes Label="Inner hierarchy" Name=innerAxis Reacts=innerAxisChanged
     - :Field Control=date Label=From Name=fromDate
     - :Field Control=date Label=To Name=toDate
-    - :Field Choices=currencies Control=choose Label=Currency Name=currency
+    - :Field Choices=currencies Control=choose Default=first Label=Currency Name=currency
    "/reports/reminders" :Screen "Command Fail Text"="Could not send." "Empty Text"="No overdue customers." Intro="Customers with an overdue balance right now. Sending a reminder advances their level (up to 3, the firmest) \u2014 the next one for the same customer is already pre-set to the following level." Report=reminders Template=report Title=Reminders
     - :Field Control=date Default=today Label="As of date" Name=asOfDate
     - :Entry Label=Customer Name=party

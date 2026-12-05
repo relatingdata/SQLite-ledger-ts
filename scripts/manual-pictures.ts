@@ -29,6 +29,7 @@ const TUTORIAL_TARGETS: Record<string, string> = {
   'shared-fixtures/tutorial-steps.csv': 'test-e2e-tutorial-browser',
   'shared-fixtures/manufacturing-tutorial-steps.csv': 'test-e2e-manufacturing-tutorial-browser',
   'shared-fixtures/project-builder-tutorial-steps.csv': 'test-e2e-project-builder-tutorial-browser',
+  'shared-fixtures/border-tutorial-steps.csv': 'test-e2e-border-tutorial-browser',
 };
 
 // The terminal chapters' pictures are drawn from the terminal program's

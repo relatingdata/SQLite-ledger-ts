@@ -33,6 +33,9 @@ const PARTS: [string, string[]][] = [
     'user-manual-ch4b-manufacturing-tutorial-tui.md',
     'user-manual-ch5b-project-builder-tutorial-tui.md',
   ]],
+  ['Trading Across a Border', [
+    'user-manual-ch8-border-tutorial.md',
+  ]],
   ['Appendix --- Every Screen in the Application', [
     'user-manual-appendix-screens.md',
     'user-manual-appendix-step-runner.md',

@@ -931,6 +931,7 @@ USER_MANUAL_CHAPTERS := \
 	docs/user-manual-ch7-terminal.md \
 	docs/user-manual-ch4b-manufacturing-tutorial-tui.md \
 	docs/user-manual-ch5b-project-builder-tutorial-tui.md \
+	docs/user-manual-ch8-border-tutorial.md \
 	docs/user-manual-appendix-screens.md \
 	docs/user-manual-appendix-step-runner.md \
 	docs/user-manual-glossary.md \
