@@ -170,6 +170,19 @@ export class TerminalLocator {
 
   /** A mouse click in the middle of the element, as a person clicks it. */
   async click(): Promise<void> {
+    // An element drawn again between being found and being clicked (the
+    // page redrew it) is found again, as Playwright retries a click.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.clickOnce();
+      } catch (e) {
+        if (attempt >= 3 || !/No node with id/.test(String(e))) throw e;
+        await this.page.settle();
+      }
+    }
+  }
+
+  private async clickOnce(): Promise<void> {
     const el = await this.element();
     if (!el.box) throw new Error(`${this.describe()} is not on the screen`);
     await this.page.scrollIntoView(el);
@@ -425,9 +438,9 @@ export class TerminalPage {
 
   /** An element brought onto the screen, as a browser scrolls to what is clicked: its scroll container scrolled (element.scrollIntoView). */
   async scrollIntoView(el: ElementInfo): Promise<void> {
-    const { rows, cols } = (await this.terminal.getSize()) as unknown as { rows: number; cols: number };
-    const box = (await this.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId })).box;
-    if (box && box.y >= 0 && box.y + box.height <= rows && box.x >= 0 && box.x < cols) return;
+    // Every box that scrolls, out to the page, is scrolled only as far as
+    // it needs to be to show it: one on the screen but outside the part of
+    // a scrolling box shown (a chart's canvas) is scrolled to as well.
     await this.debug.call('DOM.scrollIntoView', { nodeId: el.nodeId });
     await this.settle();
   }

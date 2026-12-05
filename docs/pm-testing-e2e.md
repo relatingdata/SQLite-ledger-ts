@@ -357,7 +357,11 @@ terminal chapters' pictures are captured at.
   locator inside another narrow it as in Playwright. An action waits up
   to ten seconds for its element, as Playwright does.
 - `click` is a mouse click in the middle of the element (of the part
-  of it on the screen), scrolled onto the screen first; a container
+  of it on the screen), scrolled into view first (every box that
+  scrolls, the page and a chart's canvas alike, as far as it needs to
+  be: an element on the screen but outside the part of its canvas shown
+  is scrolled to too), and found again and clicked again when the page
+  drew it anew in between (up to three times, as Playwright retries); a container
   (a toolbar, a box) whose middle is drawn on one of its own controls
   is clicked on the nearest cell of its own instead, the space a
   browser's middle usually lands on; `fill` focuses the field, selects its text

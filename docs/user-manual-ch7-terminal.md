@@ -8,7 +8,7 @@ Everything this manual shows in the browser can also be done in a terminal, with
 
 The terminal version is not a second application with screens of its own. It is the web application's own pages --- the same program, the same menus, forms, reports and checks --- drawn in a terminal's character cells instead of a browser's pixels. Whatever a page does in the browser, it does in the terminal, because it is the same page:
 
-- every page has the same words in the same places as in the browser, at a terminal 160 characters wide (a browser window 1,120 pixels wide);
+- every page has the same words in the same places as in the browser, a terminal's 264 characters across being a browser window 1,848 pixels wide;
 - each box is drawn with lines and corners, a field's label set into the top edge of its box and a group's title into its border, as the browser draws them;
 - the menu's sections run across the top bar, and the chosen section's links run down the side;
 - a box is as wide as it is in the browser: the login and the session page are small boxes in the middle of the window, and a field fills the width of its form.
@@ -16,6 +16,18 @@ The terminal version is not a second application with screens of its own. It is 
 The pictures in these chapters are drawn from real text, captured from the running program: each character in its cell, and every box in the line-drawing characters (`─` `│` `╭` `╮` `╰` `╯`) the terminal draws it with, drawn as solid lines with rounded corners. This is the login page, a small box in the middle of the window, as in the browser:
 
 ![The same application, in characters](manual-images-tutorial-tui/01-login.png){height=70%}
+
+## The terminal's size
+
+The terminal version is laid out to the size of the terminal it runs in, as a page in a browser is laid out to its window: each page fills the terminal's width, and a page longer than the terminal scrolls. If the terminal is resized while the program runs, the page is laid out again at once at the new size.
+
+When it starts, it asks the terminal to be **264 columns by 72 lines**, and when it ends, asks it back to the size it was. A terminal window that can change size does; a terminal of a fixed size (a text console, say, of 132 by 66) stays as it is, and the pages are laid out to that size instead. To ask for another size, start it with `--size`, giving columns and lines:
+
+```
+make text-frontend SIZE=132x66
+```
+
+It never maximises the window or changes its size in any other way. Every picture in Chapters 3b, 4b and 5b shows a terminal of 264 by 72, the size the terminal version's tests run it at.
 
 ## Starting it
 
