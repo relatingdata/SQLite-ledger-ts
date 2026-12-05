@@ -61,7 +61,9 @@ cell is 7 pixels across and 16 down, `rem` and `em` are 16 pixels, and
 characters (rounded where the CSS has a `border-radius`), and a
 `<legend>` in its fieldset's top border. Beyond that it makes svelterm
 lay out what the web's pages use as a browser does: flex basis, grow
-and shrink, definite and minimum sizes, auto margins, grids with
+and shrink (an item stretched across a row keeps the width it grew to
+when it is laid out again at its stretched height), definite and
+minimum sizes, auto margins, grids with
 `repeat(auto-fit, minmax(…))`, tables sized to their content and to
 `width: 100%`, shrink-to-fit boxes, `text-align` (`start`, `end`),
 bold from `font-weight: 600`, inline elements, inputs 20 characters

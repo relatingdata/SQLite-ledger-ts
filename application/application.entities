@@ -1586,7 +1586,7 @@ Root
      a1 :Field Choices=hierarchyValues "Choices From"=convertHierarchy Control=select Empty="From\u2026" Label=From Name=convertFrom
      a2 :Field Choices=hierarchyValues "Choices From"=convertHierarchy Control=select Empty="To\u2026" Label=To Name=convertTo
      a3 :Field Label=Quantity Name=convertQuantity Reset=yes
-   "/login" :Screen "Fieldset Class"="card-legend form" Frame=app-frame "Frame Title"="Better Brighter Multi-Ledger" Intro="Welcome to Better Brighter Multi-Ledger \u2014 please log in." "Keep Together"="Better Brighter Multi-Ledger" Load=loginLanguage Template=forms Title="Log in"
+   "/login" :Screen "Fieldset Class"="card-legend form login-form" Frame=app-frame "Frame Title"="Better Brighter Multi-Ledger" Intro="Welcome to Better Brighter Multi-Ledger \u2014 please log in." "Keep Together"="Better Brighter Multi-Ledger" Load=loginLanguage Template=forms Title="Log in"
     - :Field Choices=languages Label=Language Name=language Reacts=displayLanguage "When Choices"=yes
     - :Section Action=logIn Name=login "Saving Label"="Logging in\u2026" "Submit Label"="Log in"
      a0 :Field Autocomplete=username Label=Username Name=username
@@ -2265,3 +2265,9 @@ Root
    - :Rule Selector=.chip-accepted background="var(--credit)" color=white
    - :Rule Selector=".chip-rejected, .chip-expired" background="var(--debit)" color=white
    - :Rule Selector=.reject color="var(--debit)"
+   - :Rule Selector=&.app-frame align-items=center border="1px solid var(--rule)" border-radius=12px display=flex justify-content=center margin=0.5rem min-height=95vh position=relative
+   - :Rule Selector=.app-frame-title color="var(--ink)" font-family="var(--font-display)" font-size="var(--font-size-large)" font-weight=700 left=1.2rem position=absolute top=1rem
+   - :Rule Selector="&.app-frame[dir=rtl] .app-frame-title" left=auto right=1.2rem
+   - :Rule Selector=.wrap align-items=center display=flex justify-content=center min-height=80vh
+   - :Rule Selector=".wrap > .form" display=flex flex-direction=column gap=0.9rem max-width=420px padding="1.6rem 1.4rem 1.5rem"
+   - :Rule Selector=".wrap > .form.login-form" gap=1rem padding="1.6rem 1.8rem" width=320px

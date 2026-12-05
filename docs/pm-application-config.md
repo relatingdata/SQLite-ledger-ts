@@ -590,7 +590,10 @@ Styling is configuration too: one `Rule` entity per CSS rule under
 `Application/Styles`, its `Selector` and one relation per property. The
 generator writes them to `frontend/src/lib/generated.css`, every selector
 scoped under `.generated` (the class every generated page carries), so no
-hand-written page is affected. Templates emit class names only.
+hand-written page is affected; a selector starting `&` is the page's own
+element (`&.app-frame` is `.generated.app-frame`, the framed login and
+session pages, whose form is a small box in the middle). Templates emit
+class names only.
 
 ### Checking the generated screens
 

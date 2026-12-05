@@ -1788,7 +1788,7 @@ index 2e43dfb..7f118ca 100644
 +    dispatchEvent(select, 'input', { value })
 +}
 diff --git a/src/layout/engine.ts b/src/layout/engine.ts
-index 8489ba4..b762c2a 100644
+index 8489ba4..81a5c4c 100644
 --- a/src/layout/engine.ts
 +++ b/src/layout/engine.ts
 @@ -130,7 +130,9 @@ export function computeLayout(
@@ -2229,16 +2229,48 @@ index 8489ba4..b762c2a 100644
      const rawFreeSpace = availMain - totalMain
      const freeSpace = Math.max(0, rawFreeSpace)
      // With wrapping enabled, items wrap instead of shrinking
-@@ -1539,6 +1738,8 @@ function positionChildren(
+@@ -1519,6 +1718,7 @@ function positionChildren(
+     // For wrapping, first determine line breaks and per-line cross sizes
+     const itemLine: number[] = []  // which line each item is on
+     const lineHeights: number[] = []  // cross size per line
++    const lineUsed: number[] = []  // main size each line's items and gaps take
+     if (wrap === 'wrap') {
+         let lineMainPos = 0
+         let currentLine = 0
+@@ -1527,6 +1727,7 @@ function positionChildren(
+             const contentMainSize = baseDir === 'row' ? sizes[i].width : sizes[i].height
+             if (lineMainPos + contentMainSize > availMain && i > 0) {
+                 lineHeights.push(currentLineHeight)
++                lineUsed.push(lineMainPos - pairGaps[i])
+                 currentLine++
+                 lineMainPos = 0
+                 currentLineHeight = 0
+@@ -1537,10 +1738,23 @@ function positionChildren(
+             lineMainPos += contentMainSize + (i < ordered.length - 1 ? pairGaps[i + 1] : 0)
+         }
          lineHeights.push(currentLineHeight)
++        lineUsed.push(lineMainPos)
++    }
++    // Where a wrapped line starts: each line is justified on its own (a
++    // centred line is centred in the container), as a browser does
++    const lineStart = (line: number): number => {
++        const free = Math.max(0, availMain - (lineUsed[line] ?? 0))
++        if (justify === 'center') return Math.floor(free / 2)
++        if (justify === 'end') return free
++        return 0
      }
  
 +    const rowLineHeight = Math.max(0, ...sizes.map(size => size.height))
 +
      // Position
-     let mainPos = hasAutoMargins ? 0 : computeMainStart(justify, rawFreeSpace, ordered.length, hasGrow)
+-    let mainPos = hasAutoMargins ? 0 : computeMainStart(justify, rawFreeSpace, ordered.length, hasGrow)
++    let mainPos = hasAutoMargins ? 0
++        : wrap === 'wrap' && !hasGrow ? lineStart(0)
++        : computeMainStart(justify, rawFreeSpace, ordered.length, hasGrow)
      const baseItemGap = hasAutoMargins ? gap : computeItemGap(justify, gap, freeSpace, ordered.length, hasGrow)
-@@ -1554,7 +1755,7 @@ function positionChildren(
+ 
+     let contentWidth = 0
+@@ -1554,11 +1768,11 @@ function positionChildren(
          mainPos += autoMargins[i].before
  
          let mainSize = (baseDir === 'row' ? sizes[i].width : sizes[i].height) + mainAdjust[i]
@@ -2247,16 +2279,23 @@ index 8489ba4..b762c2a 100644
  
          // Wrap check
          const contentMainSize = baseDir === 'row' ? sizes[i].width : sizes[i].height
-@@ -1566,7 +1767,7 @@ function positionChildren(
+-        if (wrap === 'wrap' && mainPos + contentMainSize > availMain && i > 0) {
++        if (wrap === 'wrap' && i > 0 && itemLine[i] !== itemLine[i - 1]) {
+             // Border collapse between wrap lines: reduce gap when adjacent
+             // items have borders on the shared edge
+             const crossDir = baseDir === 'row' ? 'vertical' as const : 'horizontal' as const
+@@ -1566,8 +1780,8 @@ function positionChildren(
              const prevStyle = styles.get(prevLineItem.id)
              const curStyle = styles.get(ordered[i].id)
              const collapseGap = shouldAdjustBorderGap(prevStyle, curStyle, crossDir) ? 1 : 0
 -            crossPos += lineHeight + Math.max(-1, gap - collapseGap)
+-            mainPos = 0
 +            crossPos += lineHeight + Math.max(-1, lineGap - collapseGap)
-             mainPos = 0
++            mainPos = hasAutoMargins || hasGrow ? 0 : lineStart(itemLine[i])
              lineHeight = 0
              currentLine++
-@@ -1575,7 +1776,10 @@ function positionChildren(
+         }
+@@ -1575,7 +1789,10 @@ function positionChildren(
          const crossSize = baseDir === 'row' ? sizes[i].height : sizes[i].width
          // In wrap mode, cross available is the line height; otherwise full container
          const lineCrossSize = wrap === 'wrap' ? lineHeights[currentLine] : 0
@@ -2268,7 +2307,7 @@ index 8489ba4..b762c2a 100644
  
          const childStyle = styles.get(ordered[i].id)
          const selfAlign: ResolvedStyle['alignItems'] = childStyle?.alignSelf !== 'auto'
-@@ -1586,15 +1790,29 @@ function positionChildren(
+@@ -1586,15 +1803,32 @@ function positionChildren(
          const crossSizeIsAuto = baseDir === 'row'
              ? childStyle?.height == null
              : childStyle?.width == null
@@ -2290,8 +2329,11 @@ index 8489ba4..b762c2a 100644
          const childAvailW = baseDir === 'row' ? mainSize : innerW
          const childAvailH = baseDir === 'row' ? (isStretch ? crossAvail : innerH) : mainSize
 -        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, childAvailW, childAvailH)
++        // The item's main size is definite for its own layout, as Flexbox
++        // §9.8 makes it, even when it came out at the size it measured
++        // (else it shrink-wraps again and its content is laid out narrower)
 +        if (baseDir === 'column' && mainSize !== sizes[i].height) forcedHeights.set(ordered[i].id, mainSize)
-+        if (baseDir === 'row' && mainSize !== sizes[i].width) forcedWidths.set(ordered[i].id, mainSize)
++        if (baseDir === 'row') forcedWidths.set(ordered[i].id, mainSize)
 +        try {
 +            layoutNode(ordered[i], styles, boxes, finalCx, finalCy, childAvailW, childAvailH)
 +        } finally {
@@ -2301,16 +2343,19 @@ index 8489ba4..b762c2a 100644
  
          const box = boxes.get(ordered[i].id)
          if (box) {
-@@ -1604,14 +1822,26 @@ function positionChildren(
+@@ -1604,14 +1838,29 @@ function positionChildren(
                  if (baseDir === 'row' && box.height < crossAvail) {
                      const stretchH = constrain(crossAvail, childStyle?.minHeight, childStyle?.maxHeight)
                      box.height = stretchH
 -                    layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
++                    // laid out again at its stretched height and its flexed width
 +                    forcedHeights.set(ordered[i].id, stretchH)
++                    forcedWidths.set(ordered[i].id, mainSize)
 +                    try {
 +                        layoutNode(ordered[i], styles, boxes, finalCx, finalCy, mainSize, stretchH)
 +                    } finally {
 +                        forcedHeights.delete(ordered[i].id)
++                        forcedWidths.delete(ordered[i].id)
 +                    }
                      const rebox = boxes.get(ordered[i].id)
                      if (rebox) { rebox.width = mainSize; rebox.height = stretchH }

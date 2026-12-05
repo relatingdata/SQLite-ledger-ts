@@ -5,8 +5,8 @@
 // step runner's text path drives it (terminal-page.ts) against a
 // tutorial's business, each screen's text written to <outDir>/<name>.txt,
 // which the chapter embeds verbatim as a fenced code block: a
-// terminal's "screenshot" is its text, with its line drawing written in
-// ASCII (asciiTranscript), so it lines up in any font in the PDF. Every screen is captured as it
+// terminal's "screenshot" is its text, its own line drawing
+// (transcriptText). Every screen is captured as it
 // first opens; nothing is posted, so the tutorial's figures stay as the
 // web chapter shows them (a capture's `then` only chooses what is shown).
 import { writeFileSync, mkdirSync } from 'fs';
@@ -36,7 +36,7 @@ export async function captureTutorialScreens(business: string, outDir: string, r
 
   const dump = async (name: string) => {
     await page.waitForLoadState();
-    writeFileSync(`${outDir}/${name}.txt`, asciiTranscript(await page.text()).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '') + '\n');
+    writeFileSync(`${outDir}/${name}.txt`, transcriptText(await page.text()).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '') + '\n');
     console.log(`captured ${name}`);
   };
 
@@ -70,18 +70,9 @@ export async function captureTutorialScreens(business: string, outDir: string, r
 /** A tab or other button chosen by its text. */
 export const clickButton = (text: string) => async (page: TerminalPage) => page.locator(`button:text-is('${text}')`).first().click();
 
-/** Each character the terminal draws outside ASCII, as the ASCII one
- * that takes its place, one for one so the columns stay as they are:
- * lines - and |, every corner +, a list's ▾ v. */
-const ASCII: Record<string, string> = {
-  '─': '-', '━': '-', '═': '-', '│': '|', '┃': '|', '║': '|',
-  '╭': '+', '╮': '+', '╰': '+', '╯': '+', '┌': '+', '┐': '+', '└': '+', '┘': '+',
-  '├': '+', '┤': '+', '┬': '+', '┴': '+', '┼': '+',
-  '▾': 'v', '▼': 'v', '▸': '>', '▶': '>', '•': '*', '✓': '*', '✕': 'x', '⇄': '~',
-  '…': '.', '—': '-', '–': '-', '‑': '-', '“': '"', '”': '"', '‘': "'", '’': "'", '·': '.', '\u00a0': ' ',
-};
-
-/** A transcript with its drawing in ASCII (a warning sign ⚠️, one column, is !). */
-export function asciiTranscript(text: string): string {
-  return text.replace(/⚠\ufe0f?/g, '!').replace(/[^\x00-\x7e]/g, (ch) => ASCII[ch] ?? ch);
+/** A transcript as the PDF sets it: the terminal's own line drawing
+ * (─ │ ╭ ╮ ╰ ╯), with the emoji selector after ⚠ dropped (it takes no
+ * column). */
+export function transcriptText(text: string): string {
+  return text.replace(/\ufe0f/g, '');
 }

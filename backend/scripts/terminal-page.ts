@@ -329,7 +329,7 @@ export class TerminalPage {
     if (!existsSync(path.join(TUI_DIR, 'dist/app.mjs'))) throw new Error('tui/dist/app.mjs is not built (make text-frontend builds it)');
     const portFile = path.join(mkdtempSync(path.join(tmpdir(), 'tui-debug-')), 'port');
     const terminal = TuiTest.ephemeral('terminal-page');
-    await terminal.run('env', [`SVELTERM_DEBUG_PORT=0`, `SVELTERM_DEBUG_PORT_FILE=${portFile}`, 'COLORTERM=truecolor', ...(process.env.SVELTERM_PERF_LOG ? [`SVELTERM_PERF_LOG=${process.env.SVELTERM_PERF_LOG}`] : []), ...(process.env.SVELTERM_LAYOUT_LOG ? [`SVELTERM_LAYOUT_LOG=${process.env.SVELTERM_LAYOUT_LOG}`] : []), 'node', ...(process.env.TUI_NODE_ARGS ? process.env.TUI_NODE_ARGS.split(' ') : []), 'dist/app.mjs'], {
+    await terminal.run('env', [`SVELTERM_DEBUG_PORT=0`, `SVELTERM_DEBUG_PORT_FILE=${portFile}`, 'COLORTERM=truecolor', 'node', 'dist/app.mjs'], {
       cwd: TUI_DIR,
       cols,
       rows,
