@@ -8,7 +8,7 @@ import { orderDeliveries } from './invoices.js';
 import { NotFound, Refused, today, type Instance } from './core.js';
 import * as ops from './ops.js';
 import * as currency from './currency.js';
-import { type CoreCall, inst } from './context.js';
+import { type Args, type CoreCall, type Session, inst } from './context.js';
 import type { Node } from './store.js';
 import { encodeList } from './calls-session.js';
 
@@ -117,10 +117,11 @@ function orderLeft(i: Instance, reference: string): { quantity: number; value: n
   const order = i.entry(reference);
   if (!order) throw new NotFound(`No order named "${reference}".`);
   const accounts = i.store.entryLines(order.id).filter((l) => l.amount > 0).map((l) => l.account);
+  const reversal = i.core.related(order.id, 'Reversed By')?.id;
   let quantity = 0;
   let value = 0;
   for (const l of i.store.accountLines(accounts)) {
-    if (l.entry !== order.id && i.core.related(l.entry, 'Order')?.id !== order.id) continue;
+    if (l.entry !== order.id && l.entry !== reversal && i.core.related(l.entry, 'Order')?.id !== order.id) continue;
     if (i.unitOf(l.account) === '') value += l.amount;
     else quantity += l.amount;
   }
@@ -253,4 +254,90 @@ export const RESTOCK_CALLS: Record<string, CoreCall> = {
       return { row: [encodeList(receipts), encodeList(transfers), encodeList(sales)] };
     },
   },
+};
+
+// --- quotations and requests for quotation, clocking on and off ------------------------
+
+const QUOTE_FIELDS = ['Direction', 'Quotation Status', 'Unit Price', 'Quantity Quoted', 'Location', 'Description', 'Expiry Date'] as const;
+
+/** A quotation (AR) or request for quotation (AP) is an order placed in
+ * draft: the entry commits the quantity and value as any order does. */
+function quote(direction: 'AR' | 'AP') {
+  return {
+    params: ['reference', 'businessName', 'ledger', direction === 'AR' ? 'customer' : 'vendor', 'item', 'quantity', 'priceMinor', 'location', 'transdate', 'description', 'expiryDate'],
+    run: (a: Args, s: Session) => {
+      const i = inst(a, s);
+      const party = direction === 'AR' ? a.customer : a.vendor;
+      const quantity = Number(a.quantity);
+      const value = Math.round(quantity * Number(a.priceMinor));
+      i.store.tx(() => {
+        const entry = (direction === 'AR' ? ops.placeSalesOrder : ops.placePurchaseOrder)(i, a.reference, party, a.item, quantity, value, a.transdate || undefined);
+        const values: Record<(typeof QUOTE_FIELDS)[number], string> = { Direction: direction, 'Quotation Status': 'draft', 'Unit Price': a.priceMinor, 'Quantity Quoted': a.quantity, Location: a.location ?? '', Description: a.description ?? '', 'Expiry Date': a.expiryDate ?? '' };
+        for (const f of QUOTE_FIELDS) i.core.relate(entry.id, f, values[f] || null, i.id);
+        i.core.relate(entry.id, 'Quotation', true, i.id);
+      });
+    },
+  };
+}
+
+function quotation(i: Instance, reference: string): Node {
+  const entry = i.entry(reference);
+  if (!entry || !i.core.is(entry.id, 'Quotation')) throw new NotFound(`No quotation or request for quotation "${reference}".`);
+  return entry;
+}
+
+function setQuoteStatus(i: Instance, reference: string, to: string): void {
+  const entry = quotation(i, reference);
+  const now = i.core.value(entry.id, 'Quotation Status');
+  if (now === 'accepted') throw new Refused(`"${reference}" has already been accepted.`);
+  if (now === 'rejected') throw new Refused(`"${reference}" is already rejected.`);
+  i.store.tx(() => {
+    if (to === 'rejected') ops.reverseEntry(i, reference);
+    i.core.relate(entry.id, 'Quotation Status', to, i.id);
+  });
+}
+
+function clockRow(i: Instance, employee: string): (string | number)[] {
+  const order = i.core.related(i.contact(employee).id, 'Open Clock');
+  if (!order) return [''];
+  return [employee, order.name, i.core.related(order.id, 'Project Expense Account')?.name ?? '', i.core.value(order.id, 'Clocked On At') ?? ''];
+}
+
+export const QUOTATION_CALLS: Record<string, CoreCall> = {
+  createQuotation: quote('AR'),
+  createRfq: quote('AP'),
+  listQuotations: {
+    params: ['businessName', 'ledger', 'direction'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const header = ['reference', 'direction', 'status', 'business', 'ledger', 'customer', 'vendor', 'item', 'quantity', 'price_minor', 'location', 'transdate', 'description', 'expiryDate'];
+      const rows = i
+        .entriesMarked('Quotation')
+        .map((id) => i.store.get(id))
+        .filter((e) => !a.direction || i.core.value(e.id, 'Direction') === a.direction)
+        .map((e) => {
+          const v = (r: string) => i.core.value(e.id, r) ?? '';
+          const party = i.core.related(e.id, 'Counterparty')?.name ?? '';
+          const ar = v('Direction') === 'AR';
+          return [e.name, v('Direction'), v('Quotation Status'), i.business.name, i.ledger.name, ar ? party : '', ar ? '' : party, i.core.related(e.id, 'Item')?.name ?? '', v('Quantity Quoted'), v('Unit Price'), v('Location'), i.store.entryDate(e.id) ?? '', v('Description'), v('Expiry Date')];
+        });
+      return { header, rows };
+    },
+  },
+  markQuotationSent: { params: ['reference'], run: (a, s) => setQuoteStatus(inst({}, s), a.reference, 'sent') },
+  acceptQuotation: { params: ['reference'], run: (a, s) => setQuoteStatus(inst({}, s), a.reference, 'accepted') },
+  // A rejected quotation's commitment is reversed.
+  rejectQuotation: { params: ['reference'], run: (a, s) => setQuoteStatus(inst({}, s), a.reference, 'rejected') },
+
+  // An employee clocked on to a project: an order for an hour of Labour at their wage, charged to the project's expense account when they clock off.
+  clockInToProject: {
+    params: ['employeeName', 'projectExpenseAccount', 'businessName', 'ledger'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      ops.clockInToProject(i, a.employeeName, a.projectExpenseAccount);
+      return { row: clockRow(i, a.employeeName) };
+    },
+  },
+  clockOutOfProject: { params: ['employeeName', 'businessName', 'ledger'], run: (a, s) => ops.clockOutOfProject(inst(a, s), a.employeeName) },
+  getOpenProjectClock: { params: ['employeeName'], run: (a, s) => ({ row: clockRow(inst({}, s), a.employeeName) }) },
 };
