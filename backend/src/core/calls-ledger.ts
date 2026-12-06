@@ -9,6 +9,7 @@ import type { Node } from './store.js';
 import { encodeList } from './calls-session.js';
 import * as ops from './ops.js';
 import * as staging from './staging.js';
+import * as recurring from './recurring.js';
 import { accounts } from './accounts.js';
 import { type CoreCall, type Args, inst } from './context.js';
 import type { Instance } from './core.js';
@@ -42,7 +43,7 @@ function summary(i: Instance, entry: Node): (string | number)[] {
   const lines = i.store.entryLines(entry.id);
   const debit = lines.filter((l) => l.amount > 0).reduce((t, l) => t + l.amount, 0);
   const credit = -lines.filter((l) => l.amount < 0).reduce((t, l) => t + l.amount, 0);
-  return [entry.id, i.store.entryDate(entry.id) ?? '', entry.name, i.core.value(entry.id, 'Description') ?? '', i.business.name, i.ledger.name, 'once', '', debit, credit, ''];
+  return [entry.id, i.store.entryDate(entry.id) ?? '', entry.name, i.core.value(entry.id, 'Description') ?? '', i.business.name, i.ledger.name, recurring.templateOf(i, entry)?.recurrence ?? 'once', '', debit, credit, ''];
 }
 
 function entryById(i: Instance, id: string): Node {
@@ -83,11 +84,38 @@ export const LEDGER_CALLS: Record<string, CoreCall> = {
   },
   discardStagedEntry: { params: ['reference', 'businessName', 'ledger'], run: (a, s) => staging.discardStaged(inst(a, s), a.reference) },
 
+  // --- recurring entries -------------------------------------------------------
+  listRecurringJournals: {
+    params: ledgerParams(),
+    run: (a, s) => {
+      const i = inst(a, s);
+      recurring.postDue(i);
+      return {
+        header: ['journal_id', 'reference', 'description', 'start_date', 'recurrence', 'occurrences', 'next_date', 'amount_minor'],
+        rows: recurring.recurringJournals(i).map((r) => [r.id, r.reference, r.description, r.start, r.recurrence, r.occurrences ?? '', recurring.nextOccurrence(r) ?? '', r.lines.filter((l) => l.amount > 0).reduce((t, l) => t + l.amount, 0)]),
+      };
+    },
+  },
+  // Lines are the request's line items: account, amount, memo.
+  createRecurringJournal: {
+    params: ledgerParams('reference', 'startDate', 'recurrence', 'description', 'occurrences'),
+    run: (a, s, _t, lines) =>
+      void recurring.createRecurring(inst(a, s), {
+        reference: a.reference,
+        start: a.startDate,
+        recurrence: a.recurrence,
+        description: a.description || undefined,
+        occurrences: a.occurrences ? Number(a.occurrences) : undefined,
+        lines: lines.map(([account, amountMinor, memo]) => ({ account, amount: Number(amountMinor), memo: memo ?? '' })),
+      }),
+  },
+
   // --- posted entries ----------------------------------------------------------
   listJournalEntries: {
     params: ledgerParams('limit', 'offset'),
     run: (a, s) => {
       const i = inst(a, s);
+      recurring.postDue(i);
       const all = entries(i);
       const offset = Number(a.offset) || 0;
       const page = all.slice(offset, offset + (Number(a.limit) || 100));

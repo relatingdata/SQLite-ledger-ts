@@ -10,6 +10,7 @@ import * as currency from './currency.js';
 import * as reconcile from './reconcile.js';
 import * as invoices from './invoices.js';
 import * as ops from './ops.js';
+import * as recurring from './recurring.js';
 import { encodeList } from './calls-session.js';
 import { dueDate, outstandingOn } from './calls-invoices.js';
 import { type CoreCall, inst, instance } from './context.js';
@@ -210,6 +211,13 @@ export const BANK_CALLS: Record<string, CoreCall> = {
           if (date > end) continue;
           lines.push({ date, description: `${inv.reference} — ${inv.counterparty}`, amount: type === 'AR' ? owed : -owed, source: type });
         }
+      }
+      // Recurring entries' future occurrences, for what they move in the registered accounts.
+      const banks = new Set(registered(i).filter((acc) => currencyOf(i, acc) === currency.homeCurrency(i)).map((acc) => acc.id));
+      for (const r of recurring.recurringJournals(i)) {
+        const moved = r.lines.filter((l) => banks.has(i.accountNamed(l.account).id)).reduce((t, l) => t + l.amount, 0);
+        if (moved === 0) continue;
+        for (const date of recurring.occurrencesBetween(r, addDays(asOf, 1), end)) lines.push({ date, description: r.description || r.reference, amount: moved, source: 'recurring' });
       }
       lines.sort((x, y) => x.date.localeCompare(y.date));
       let running = start;
