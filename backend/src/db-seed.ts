@@ -1060,7 +1060,7 @@ function migrateForMenuEntities() {
         { label: 'Purchase Order', href: '/stock/po' },
         { label: 'RFQ (Request for Quotation)', href: '/arap/rfq' },
         { label: 'Stock Receipt', href: '/stock/stock-receipt' },
-        { label: 'Generate Purchase Orders', href: '/order-entry/generate-po', notImplemented: true },
+        { label: 'Generate Purchase Orders', href: '/order-entry/generate-po' },
         { label: 'Locations', href: '/locations' },
         { label: 'Aged Payables', href: '/reports/aged?type=AP' },
       ],

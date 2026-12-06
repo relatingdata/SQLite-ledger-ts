@@ -247,6 +247,25 @@ corrected**:
 Count as at the year-end date. If the count is taken a few days later,
 allow for what was sold or received in between before confirming it.
 
+## Ordering what is running low
+
+Generate Purchase Orders (under Accounts Payable) looks at every item at
+every location and proposes a purchase order for each one at or below
+its reorder level. It orders enough to bring the item up to its maximum
+level, or twice its reorder level when no maximum is set. It buys in
+whole packages from the item's preferred supplier, and it leaves out
+whatever is already on order and not yet received.
+
+**Propose the orders** lists them. Nothing is ordered until **Place the
+orders** is pressed. Each order is then an ordinary purchase order, and
+a Stock Receipt fulfils it. Because the placed quantities are now on
+order, running the screen again does not order them twice.
+
+In the example, the cellar holds 2 of an item whose reorder level is 5
+and whose maximum is 12, so 10 are ordered:
+
+![The purchase order placed](manual-images/generate_purchase_orders.png)
+
 ## Reconciling the bank
 
 Each month, the bank's statement is checked against the books

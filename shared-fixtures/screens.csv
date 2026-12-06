@@ -435,3 +435,7 @@ Close Reconciliation,data,/reconciliation,,closeReconciliationSimple,"button:has
 Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),1,businessName,,text
 Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),2,ledger,,text
 Approve Staged Entry,data,/vouchers/general-ledger,,approveStagedEntrySimple,button:has-text('Approve'),3,reference,,text
+Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",1,businessName,,text
+Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",2,ledger,,text
+Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",3,orderDate,input[type=date],text
+Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",4,expected,,text

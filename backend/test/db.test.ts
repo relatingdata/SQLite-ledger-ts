@@ -935,6 +935,30 @@ test('createRecurringJournal vivifies any account with no BALANCE yet, same guar
   assert.ok(fx.getAccountBalance(rentId), 'Rent should still have its account row');
 });
 
+test('proposePurchaseOrders/generatePurchaseOrders: stock at or below its reorder level ordered up to its maximum, in whole packages of its preferred source, less what is already on order', () => {
+  const biz = fx.freshBusiness('ReorderTest Co');
+  const store = fx.freshLocation(biz.business, 'ReorderTest Store', { bottle_capacity: 500, carton_capacity: 50 });
+  const item = fx.uniqueName('ReorderTest Syrup');
+  db.createItem(item, 'Items', fx.userId, biz.business);
+  const vendor = fx.uniqueName('ReorderTest Supplier');
+  db.create(db.requireEntity('Accounts Payable', db.typeRootName), db.typeRootName, vendor, fx.userId);
+  db.addOrUpdateItemSource({ itemName: item, vendorName: vendor, priceMinor: 2400, isPreferred: true, packageQuantity: 12 });
+  db.receiveItems(biz.business, biz.actualLedger, fx.uniqueName('REORDER-REC'), db.asItemName(item), store.name, 5, fx.userId, '2027-01-01');
+  db.setItemLocationLevels(db.asItemName(item), store.name, { reorderLevel: 10, maxLevel: 30 }, biz.business, biz.actualLedger, fx.userId);
+
+  fx.withBusinessSession(biz, () => {
+    const proposed = db.proposePurchaseOrders(biz.business);
+    assert.deepEqual(
+      proposed.map((p) => [p.item, p.location, p.provider, p.quantity, p.unit_price_minor, p.on_order]),
+      [[item, store.name, vendor, 36, 200, 0]],
+      '5 on hand, 30 wanted: 25, in three packs of 12 at 2.00 each'
+    );
+    const placed = db.generatePurchaseOrders(biz.business, biz.actualLedger, '2027-01-02', fx.userId);
+    assert.equal(placed.length, 1);
+    assert.deepEqual(db.proposePurchaseOrders(biz.business), [], 'what is on order is not ordered again');
+  });
+});
+
 test('listStagedEntries/discardStagedEntry: a batch of staged entries awaiting approval, each with its totals; one discarded posts nothing', () => {
   const biz = fx.freshBusiness('BatchTest Co');
   const stage = (reference: string, lines: [string, number][]) => {

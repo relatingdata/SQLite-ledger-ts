@@ -146,6 +146,7 @@ down.
 | Recurring transactions (`/post`, recurring; listed on `/recurring`, `listRecurringJournals`) | `createRecurringJournal` | written directly (*The Journal API*, "The three posting paths") |
 | Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` | `postJournalEntry` |
 | Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
+| Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` | `postJournalEntry` |
 
@@ -157,7 +158,7 @@ Every one of these stages into the one `journal_entry_staging` table
 
 Screens not built yet are stub pages (template `not-implemented`,
 marked ⚠️ in the menu): `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
-`/order-entry/generate-invoices`, `/order-entry/generate-po`,
+`/order-entry/generate-invoices`,
 `/setup/currencies`, `/setup/taxes`,
 `/shipping`, `/vouchers/payable` and
 `/vouchers/payment`. The Screens Inventory below marks them "Not

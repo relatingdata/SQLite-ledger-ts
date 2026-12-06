@@ -65,7 +65,7 @@ A real, complete reference of every real screen this application has a route for
 | Purchase Order | Implemented |
 | RFQ (Request for Quotation) | Implemented |
 | Stock Receipt | Implemented |
-| Generate Purchase Orders | Not yet implemented |
+| Generate Purchase Orders | Implemented |
 | Vendors | Implemented |
 | Manufacturers | Implemented |
 | Parts Catalog | Implemented |

@@ -120,6 +120,8 @@ import {
   getReconcilableAccounts,
   listRecurringJournals,
   listStagedEntries,
+  proposePurchaseOrders,
+  generatePurchaseOrders,
   discardStagedEntry,
   importStatement,
   previewReconciliation,
@@ -3334,6 +3336,18 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
       data: preview,
     };
   },
+  /** A purchase order for each item at or below its reorder level, up
+   * to its maximum, from its preferred source. */
+  generatePo: async (c) => {
+    const orders = await proposePurchaseOrders(asBusinessName(c.business));
+    if (orders.length === 0) throw new Error(t('Nothing to order: no stock is at or below its reorder level.'));
+    return {
+      rows: [],
+      summary: [{ label: t('Purchase orders'), value: String(orders.length) }, { label: t('Total'), value: amount(orders.reduce((s, o) => s + o.quantity * o.unit_price_minor, 0)) }],
+      lists: [{ heading: `${t('Proposed purchase orders')}:`, items: orders.map((o) => `${o.quantity} \u00d7 ${o.item} \u2014 ${o.location} \u2014 ${o.provider} \u2014 ${amount(o.unit_price_minor)}`) }],
+      data: orders,
+    };
+  },
   /** A bank statement imported (pasted in, CSV) and matched to the
    * ledger: the bank's own items, to post, and what is outstanding. */
   reconcile: async (c, v) => {
@@ -3406,6 +3420,11 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
       lists: breakdown(`${t('By division/location profit center')}:`, preview.groupBreakdown),
       note: t("Every real balance-sheet account — Inventory, Cash, Accounts Receivable/Payable — is unchanged and needs no further action: its real, current balance is already the new period's opening balance."),
     };
+  },
+  /** Places the proposed purchase orders, PO-AUTO-<date>-<n>. */
+  generatePo: async (c, v) => {
+    const placed = await generatePurchaseOrders(asBusinessName(c.business), asLedgerName(c.ledger), v.orderDate);
+    return { title: `${t('Purchase orders')}: ${placed.length}`, lines: placed.map((r) => ({ label: t('Purchase Order'), value: r })), note: t('Each is an ordinary purchase order: a Stock Receipt fulfils it.') };
   },
   /** Posts the bank's own items from the statement, BANK-<date>-<n>. */
   postBankItems: async (c, v) => {

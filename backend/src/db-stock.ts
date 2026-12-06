@@ -2,7 +2,7 @@
 
 import { DateTime } from 'luxon';
 import { db } from './db.js';
-import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId } from './db.js';
+import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId, listItemSources, stagePurchaseOrder, postPurchaseOrder } from './db.js';
 import { Entity, Link, Balance } from './primitives.js';
 import type { EntityNode } from './entity-driver.js';
 import { Session } from './session-context.js';
@@ -1205,8 +1205,81 @@ export interface BelowReorderRow {
   max_level: number | null;
 }
 
-export function getBelowReorderStock(): BelowReorderRow[] {
-  return getInventoryListingByLocation()
+export interface ProposedPurchaseOrder {
+  item: string;
+  location: string;
+  provider: string;
+  quantity: number;
+  unit_price_minor: number;
+  on_hand: number;
+  /** Already on order for the item and still to arrive, counted against
+   * what is needed. */
+  on_order: number;
+  reorder_level: number;
+  target: number;
+}
+
+/** A purchase order for each item at each of the business's locations at
+ * or below its reorder level: enough to bring it to its maximum level
+ * (twice its reorder level when it has none), in whole packages of its
+ * preferred source, from that source at its price per unit, less what
+ * is already on order for the item (its On Order, shared out across its
+ * locations in turn). An item with no source is left out (its supplier
+ * is not known). */
+export function proposePurchaseOrders(business: BusinessName): ProposedPurchaseOrder[] {
+  const root = resolveBusinessLocationsRootId(business);
+  if (root === undefined) return [];
+  const out: ProposedPurchaseOrder[] = [];
+  const onOrderLeft = new Map<string, number>();
+  const onOrderOf = (item: string): number => {
+    if (!onOrderLeft.has(item)) {
+      const itemId = Entity.get(item)?.id;
+      const account = itemId !== undefined ? Entity.getUnder('On Order', itemId) : undefined;
+      // What the item's purchase orders still await: each order's own
+      // On Order lines (placed, less fulfilled). The account's balance
+      // also carries receipts with no order, so it is not used.
+      const orders = account
+        ? (db.prepare(`SELECT DISTINCT j.reference FROM journal j JOIN journal_line jl ON jl.journal_id = j.id WHERE jl.account_id = ? AND j.reference LIKE '%-PLACE-ONORDER'`).all(account.id) as { reference: string }[])
+        : [];
+      const held = orders.reduce((sum, o) => sum + Math.max(0, getOrderStatus(o.reference.slice(0, -'-PLACE-ONORDER'.length)).quantity), 0);
+      onOrderLeft.set(item, held);
+    }
+    return onOrderLeft.get(item)!;
+  };
+  for (const r of getBelowReorderStock(business)) {
+    if (!Entity.getUnder(r.location, root)) continue;
+    const source = listItemSources(r.item).filter((s) => !s.currency).sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred) || a.id - b.id)[0];
+    if (!source || !source.price_minor) continue;
+    const target = r.max_level ?? r.reorder_level * 2;
+    const pack = source.package_quantity && source.package_quantity > 0 ? source.package_quantity : 1;
+    const onOrder = onOrderOf(r.item);
+    const short = Math.max(0, target - r.quantity_on_hand);
+    const covered = Math.min(short, onOrder);
+    onOrderLeft.set(r.item, onOrder - covered);
+    const quantity = Math.ceil((short - covered) / pack) * pack;
+    if (quantity === 0) continue;
+    out.push({ item: r.item, location: r.location, provider: source.vendor_name, quantity, unit_price_minor: Math.round(source.price_minor / pack), on_hand: r.quantity_on_hand, on_order: covered, reorder_level: r.reorder_level, target });
+  }
+  return out;
+}
+
+/** Places the proposed purchase orders (PO-AUTO-<date>-<n>), each as an
+ * ordinary purchase order: memo only until a Stock Receipt fulfils it. */
+export function generatePurchaseOrders(business: BusinessName, ledger: LedgerName, date: string, userId: UserId): string[] {
+  const placed: string[] = [];
+  for (const p of proposePurchaseOrders(business)) {
+    let n = 1;
+    while (db.prepare(`SELECT 1 FROM journal WHERE reference = ?`).get(`PO-AUTO-${date}-${n}`)) n++;
+    const reference = `PO-AUTO-${date}-${n}`;
+    stagePurchaseOrder({ reference, business, ledger, vendor: p.provider, item: p.item, quantity: p.quantity, price_minor: p.unit_price_minor, location: p.location, transdate: date, description: `Below reorder level at ${p.location}` });
+    postPurchaseOrder(reference, business, ledger, userId);
+    placed.push(reference);
+  }
+  return placed;
+}
+
+export function getBelowReorderStock(business?: BusinessName): BelowReorderRow[] {
+  return getInventoryListingByLocation(business)
     .flatMap((g) => g.rows.map((r) => ({ ...r, location: g.location })))
     .filter((r): r is BelowReorderRow => r.reorder_level != null && r.quantity_on_hand <= r.reorder_level)
     .sort((a, b) => a.quantity_on_hand - a.reorder_level! - (b.quantity_on_hand - b.reorder_level!));

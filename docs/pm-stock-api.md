@@ -482,7 +482,28 @@ Lead Time: {vendor} (14 days)`.
 placed today could arrive? Recent consumption, over a short trailing
 window, against the shortest lead time among the item's vendors.
 
+**`proposePurchaseOrders(business)`** proposes a purchase order
+(`ProposedPurchaseOrder`) for each item at or below its reorder level
+at any of the business's locations: enough to bring it to its maximum
+level (twice its reorder level when it has none), less what is already
+on order for the item (what its purchase orders still await, each
+order's `-PLACE-ONORDER` quantity less what has fulfilled it, shared
+across locations; the `On Order` account's balance is not used, since
+receipts with no order post to it too), rounded up to whole packages of its preferred
+supplier in the home currency; the unit price is the package price
+over the package size. `getBelowReorderStock` takes the business too,
+optionally; without it, the session's.
+
+**`generatePurchaseOrders(business, ledger, date, userId)`** stages and
+posts each proposal as an ordinary purchase order (`stagePurchaseOrder`,
+`postPurchaseOrder`), referenced `PO-AUTO-<date>-<n>`, and returns the
+references. Once placed, the quantities are on order, so a second
+proposal does not order them again. The Generate Purchase Orders screen
+(`/order-entry/generate-po`) proposes and places them.
+
 Tests (*Testing: Unit*, "Running the tests"):
+- "proposePurchaseOrders/generatePurchaseOrders: stock at or below its reorder level ordered up to its maximum, in whole packages of its preferred source, less what is already on order" (`backend/test/db.test.ts`)
+- "generate-purchase-orders" (`shared-fixtures/tests/generate-purchase-orders.csv`)
 - "setItemSourceLeadTime/getItemLeadTimes/getStockOutRiskReport: will this genuinely run out before a fresh order could arrive?" (`backend/test/db.test.ts`)
 - "restock-retail-outlet" (`shared-fixtures/tests/restock-retail-outlet.csv`)
 

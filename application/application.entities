@@ -478,6 +478,14 @@ Root
     - :Parameter Name=input.business
     - :Parameter Name=input.ledger
     - :Parameter Name="encodeStringList(input.lineReferences)"
+   generatePurchaseOrders :Call Client=generatePurchaseOrders
+    - :Parameter Name=business
+    - :Parameter Name=ledger
+   generatePurchaseOrdersSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=orderDate Type=text
+    - :Parameter Name=expected Type=text
    getActiveLedger :Call Client=getActiveLedger
     - :Parameter Name=businessName
    getAgedInvoices :Call Client=getAgedInvoices
@@ -733,8 +741,6 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
    listStagedEntries :Call Client=listStagedEntries
-    - :Parameter Name=business
-    - :Parameter Name=ledger
    login :Call Client=apiLogin
     - :Parameter Name=username
     - :Parameter Name=password
@@ -883,6 +889,7 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
     - :Parameter Name=date
+   proposePurchaseOrders :Call Client=proposePurchaseOrders
    receiveIntoStorageStock :Call Client=receiveIntoStorageStock
     - :Parameter Name=locationName
     - :Parameter Name=input.business
@@ -1740,7 +1747,9 @@ Root
     - :Section Menu=serverMenu Name=menu
     - :Tile Description="Another business, another of its ledgers, or another language." Href="/session" Title="Switch business, ledger or language"
    "/order-entry/generate-invoices" :Screen Description="Consolidating open Sales Orders into real invoices automatically, mirroring Generate Purchase Orders on the sales side." Template=not-implemented Title="Generate Sales Invoices"
-   "/order-entry/generate-po" :Screen Description="Automatically proposing purchase orders from real reorder levels and stock on hand, staged for a human to actually approve, not auto-posted. Discussed at length but not yet built." Template=not-implemented Title="Generate Purchase Orders"
+   "/order-entry/generate-po" :Screen Intro="A purchase order for each item at or below its reorder level at any of the business's locations: enough to bring it to its maximum level (twice its reorder level when it has none), in whole packages from its preferred supplier, less what is already on order. Each is an ordinary purchase order until a Stock Receipt fulfils it." Template=review Title="Generate Purchase Orders"
+    - :Field Control=date Default=today Label="Order date" Name=orderDate
+    - :Section Accept=generatePo "Accept Label"="Place the orders" Hint="Nothing is ordered until you accept." Name=generate "Proposal Title"="Proposed purchase orders" Propose=generatePo "Propose Label"="Propose the orders" Title="Stock at or below its reorder level"
    "/pos" :Screen State=posSale Template=forms Title="POS Terminal"
     - :Field Choices=retailStores Default=first Label=Store Name=location
     - :Field Choices=posTerminals "Choices From"=location Empty="(home currency)" Label=Terminal Name=terminal "When Choices"=yes

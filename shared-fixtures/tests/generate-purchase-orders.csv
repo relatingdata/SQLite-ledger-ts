@@ -1,0 +1,14 @@
+# Generate Purchase Orders: stock at or below its reorder level is
+# ordered up to its maximum from its preferred supplier; once placed,
+# nothing more is proposed.
+"Include","../common/business.csv"
+"Set","location","Main Street Cellar"
+"Set","locationType","Retail"
+"Include","../common/location.csv"
+"Include","../common/item.csv"
+"Set","provider","Harbour Beverage Wholesale"
+"Include","../common/provider.csv"
+"Add Item Source","${item}","Harbour Beverage Wholesale","300","true"
+"Cash Purchase","${business}","Main Street Cellar","${item}","2","300","Actual"
+"Set Item Location Levels","${business}","${item}","Main Street Cellar","","12","5"
+"Generate Purchase Orders","${business}","Actual","${today}","1"

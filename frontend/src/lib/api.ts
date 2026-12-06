@@ -2638,6 +2638,23 @@ export const previewTranslation = (business: BusinessName, ledger: LedgerName, d
 export const translateToReportingCurrency = (business: BusinessName, ledger: LedgerName, date: string) =>
   callRow('translateToReportingCurrency', [business, ledger, date], (f) => f[0] ?? '');
 
+/** A purchase order for each item at or below its reorder level. */
+export const proposePurchaseOrders = (business: BusinessName) =>
+  callTable('proposePurchaseOrders', [business], (f) => ({
+    item: f.item,
+    location: f.location,
+    provider: f.provider,
+    quantity: Number(f.quantity),
+    unit_price_minor: Number(f.unit_price_minor),
+    on_hand: Number(f.on_hand),
+    on_order: Number(f.on_order),
+    reorder_level: Number(f.reorder_level),
+    target: Number(f.target),
+  }));
+/** Places the proposed purchase orders; their references. */
+export const generatePurchaseOrders = (business: BusinessName, ledger: LedgerName, date: string) =>
+  callTable('generatePurchaseOrders', [business, ledger, date], (f) => f.reference);
+
 /** Every entry staged in a ledger and not yet posted. */
 export const listStagedEntries = (business: BusinessName, ledger: LedgerName) =>
   callTable('listStagedEntries', [business, ledger], (f) => ({

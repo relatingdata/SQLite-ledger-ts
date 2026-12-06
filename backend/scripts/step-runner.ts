@@ -563,6 +563,8 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   translateToReportingCurrencySimple: (a) => db.translateToReportingCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.asOfDate, db.asUserId(1)),
   // Bank reconciliation: the statement imported and matched, the bank's
   // own items posted; then the reconciliation closed.
+  // Purchase orders for the stock at or below its reorder level.
+  generatePurchaseOrdersSimple: (a) => db.generatePurchaseOrders(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.orderDate, db.asUserId(1)),
   approveStagedEntrySimple: (a) => db.postJournalEntry(a.reference, a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), db.asUserId(1)),
   reconcileBankAccountSimple: (a) => {
     const userId = db.asUserId(1);
@@ -738,6 +740,12 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     return bs.balanced && bs.assets.some((l) => l.name.startsWith('Foreign Net Assets (') && l.debit_minor > 0) && bs.equity.some((l) => l.name === 'Foreign Currency Translation Reserve');
   },
   // The reconciliation was closed, with what the row expects outstanding.
+  // The orders were placed: nothing more is proposed, and the row's
+  // number of PO-AUTO orders were placed (their -PLACE-ONORDER legs).
+  purchase_orders_placed: (a) => {
+    const placed = (db.listJournalEntries(a.businessName as any, db.asLedgerName(a.ledger || 'Actual')) as { reference: string }[]).filter((j) => new RegExp(`^PO-AUTO-${a.orderDate}-\\d+-PLACE-ONORDER$`).test(j.reference));
+    return db.proposePurchaseOrders(a.businessName as any).length === 0 && placed.length === Number(a.expected ?? 1);
+  },
   reconciliation_closed: (a) => {
     const p = db.previewReconciliation(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.account, a.statementDate, Number(a.statementBalance), db.asUserId(1));
     return p.difference_minor === 0 && p.bankItems.length === 0 && p.unpresented.length === Number(a.unpresented ?? 0);

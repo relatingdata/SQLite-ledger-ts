@@ -29,6 +29,8 @@ import {
   listJournalEntries,
   listRecurringJournals,
   listStagedEntries,
+  proposePurchaseOrders,
+  generatePurchaseOrders,
   discardStagedEntry,
   countJournalEntries,
   getJournalEntry,
@@ -325,6 +327,27 @@ export const journalFunctions: Record<string, BackendCall> = {
     if (!business || !ledger || !date) throw new CallError(400, 'business, ledger and date are all required.');
     try {
       return row(translateToReportingCurrency(asBusinessName(business), asLedgerName(ledger), date, asUserId(u.id)).reference ?? '');
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business. One row per purchase order proposed
+  // for stock at or below its reorder level.
+  proposePurchaseOrders: (v, user) => {
+    requireAuth(user);
+    const [business] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table(['item', 'location', 'provider', 'quantity', 'unit_price_minor', 'on_hand', 'on_order', 'reorder_level', 'target'], proposePurchaseOrders(asBusinessName(business)));
+  },
+  // Positional args: [0] business, [1] ledger, [2] date. One row per
+  // purchase order placed.
+  generatePurchaseOrders: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, date] = v;
+    if (!business || !ledger || !date) throw new CallError(400, 'business, ledger and date are all required.');
+    try {
+      return table(['reference'], generatePurchaseOrders(asBusinessName(business), asLedgerName(ledger), date, asUserId(u.id)).map((reference) => ({ reference })));
     } catch (err) {
       if (err instanceof ValidationError || err instanceof PostingError) throw new CallError(409, err.message);
       throw err;
