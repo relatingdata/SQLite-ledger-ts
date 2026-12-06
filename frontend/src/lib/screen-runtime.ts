@@ -14,6 +14,7 @@ import { formatAmount, formatDate, todayIsoDate } from '$lib/format';
 import {
   getEntityTree,
   getAccounts,
+  listContacts,
   listItems,
   listLocations,
   postOnAccountInvoice,
@@ -550,11 +551,7 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     return [business, ...groups].map((name) => ({ value: name, label: name }));
   },
   /** The employees, by name. */
-  employees: async () => {
-    const entities = await getEntityTree();
-    const root = entities.find((e) => e.name === 'Employees');
-    return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name })).sort((a, b) => a.value.localeCompare(b.value));
-  },
+  employees: async (business) => (await listContacts(asBusinessName(business), 'Employee')).map((n) => ({ value: n, label: n })),
   /** The postable accounts under Expense: what a project is charged to. */
   expenseAccounts: async (business, ledger) =>
     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Expense').map((a) => ({ value: a.name, label: a.name })),
@@ -612,18 +609,13 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   assemblyItems: async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x })),
   locations: async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name, city: l.city ?? undefined })),
   items: async (business) => named((await listItems(business)).rows),
-  providers: async () => named(under(await getEntityTree(), 'Accounts Payable')),
-  /** The customers: those under Customers (where createCustomer puts
-   * them) and under Accounts Receivable, by name. */
-  customers: async () => {
-    const tree = await getEntityTree();
-    return named([...new Set([...under(tree, 'Customers'), ...under(tree, 'Accounts Receivable')].map((e) => e.name))].sort().map((name) => ({ name })));
-  },
+  providers: async (business) => named((await listContacts(asBusinessName(business), 'Provider')).map((name) => ({ name }))),
+  /** The customers, by name. */
+  customers: async (business) => named((await listContacts(asBusinessName(business), 'Customer')).map((name) => ({ name }))),
   /** Every customer and provider, by name. */
-  tradingContacts: async () => {
-    const tree = await getEntityTree();
-    const names = [...new Set([...under(tree, 'Accounts Receivable'), ...under(tree, 'Customers'), ...under(tree, 'Accounts Payable')].map((e) => e.name))].sort();
-    return names.map((n) => ({ value: n, label: n }));
+  tradingContacts: async (business) => {
+    const [customers, providers] = await Promise.all([listContacts(asBusinessName(business), 'Customer'), listContacts(asBusinessName(business), 'Provider')]);
+    return [...new Set([...customers, ...providers])].sort().map((n) => ({ value: n, label: n }));
   },
   /** The posted invoices (sales and purchases) a credit note or debit memo
    * can reference: reference and counterparty. */
@@ -632,7 +624,7 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
       .filter((i) => i.status === 'posted' && i.document_type === 'invoice')
       .map((i) => ({ value: String(i.id), label: `${i.reference} \u2014 ${i.counterparty}` })),
   /** The manufacturers, by name. */
-  manufacturers: async () => named(under(await getEntityTree(), 'Manufacturers')),
+  manufacturers: async (business) => named((await listContacts(asBusinessName(business), 'Manufacturer')).map((name) => ({ name }))),
   postableAccounts: async () => {
     const es = await getEntityTree();
     return es

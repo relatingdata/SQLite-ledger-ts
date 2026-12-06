@@ -52,7 +52,7 @@ const INSTALL_USER = 0;
 export const DEFAULT_BUSINESS_TYPE = 'Sole Trader';
 
 /** What the core takes from the application data. */
-const APPLICATION_BRANCHES = ['Business Types', 'Languages', 'Menu'];
+const APPLICATION_BRANCHES = ['Business Types', 'Languages', 'Menu', 'Contact Types', 'Location Types', 'Address Types', 'Phone Types', 'Contact Person Types'];
 
 const APPLICATION_DATA = fileURLToPath(new URL('../../../application/application.entities', import.meta.url));
 
@@ -64,7 +64,7 @@ function applicationData(): { store: Store; application: Node } {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question', 'Staged Entry', 'Staged Line',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question', 'Staged Entry', 'Staged Line', 'Address Type', 'Phone Type', 'Contact Person Type',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];
@@ -227,18 +227,11 @@ export class Core {
 
       const roles = this.ensure('Roles', application.id, by);
       for (const role of ROLES) this.thing(role, roles.id, 'Role', by);
-      const contactTypes = this.ensure('Contact Types', application.id, by);
-      const control: Record<string, string> = { Customer: 'Accounts Receivable', Provider: 'Accounts Payable', Employee: 'Accounts Payable' };
-      for (const [type, account] of Object.entries(control)) {
-        const node = this.thing(type, contactTypes.id, 'Contact Type', by);
-        this.relate(node.id, 'Header Account', account, by);
-      }
-      const locationTypes = this.ensure('Location Types', application.id, by);
-      for (const type of ['Retail', 'Warehouse']) this.thing(type, locationTypes.id, 'Location Type', by);
 
       // The application data: the business types (each its own chart of
-      // accounts), the languages and the menu, copied as they are written
-      // in application/application.entities.
+      // accounts), the languages, the menu, and the types of contacts,
+      // locations, addresses, phones and contact people, copied as they
+      // are written in application/application.entities.
       const data = applicationData();
       const copy = (from: Node, under: number) => {
         for (const child of data.store.children(from.id)) {

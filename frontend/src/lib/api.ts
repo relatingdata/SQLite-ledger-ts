@@ -309,6 +309,9 @@ export const setEntityRelationship = (entityName: string, relationshipType: stri
   callRow('setEntityRelationship', [entityName, relationshipType, targetName], () => undefined);
 
 // See docs/pm-frontend-reference.md.
+/** The business's contacts of a type (Customer, Provider, Employee,
+ * Manufacturer), or all of them, by name. */
+export const listContacts = (business: BusinessName, contactType = '') => callTable('listContacts', [business, contactType], (f) => f.name);
 export const createProvider = (name: string) => callRow('createProvider', [name], (f) => ({ id: Number(f[0]) }));
 export const createCustomer = (name: string) => callRow('createCustomer', [name], (f) => ({ id: Number(f[0]) }));
 export const createEmployeeContact = (name: string, placeOfEmployment: string) =>

@@ -106,6 +106,7 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `calls-ledger.ts` | `LEDGER_CALLS`: `getAccounts`, the journal typed by hand (`stageLine`, `postJournalEntry`), the batches (`listStagedEntries`, `listStagedPayments` — those paying a provider — and `discardStagedEntry`), posted entries (`listJournalEntries`, `getJournalEntry`, `reverseJournalEntry`) and the period lock (`getPeriodStatus`, `closePeriod`, `reopenPeriod`). |
 | `calls-reports.ts` | `REPORT_CALLS`: the Trial Balance (`getTrialBalance`: its rows in every currency, the home currency's totals, each currency's totals), `getProfitAndLoss` and `getBalanceSheet` (each statement's lines and its accounts as a tree, totals rolled up; cost of goods sold apart in the Profit and Loss), and the year end: `getReportingPeriods` (from the business's financial-year start and reporting frequency), `previewCloseBooks`, `closeBooks` (a closing entry, which the Profit and Loss leaves out), `createLedger`, `resolveRolloverLines` (the rollover worked out and not kept, `ops.previewRollover`) and `rolloverToNewPeriod`. |
 | `calls-structure.ts` | `STRUCTURE_CALLS`: locations (`listLocations`, `createLocation`, `saveLocation`, `deleteLocation` — refused for a location with stock or postings — and `getLocationOpenHours`, `setLocationOpenHours` from line items), location types (`getLocationTypes`: the application's and the business's own; `createLocationType`) and `getHierarchy` (each hierarchy's values and what it is of). |
+| `calls-contacts.ts` | `CONTACT_CALLS`: creating customers, providers, manufacturers and employees, `listContacts` (of a type), a contact's details (`getContact`, `setContact`, each a relation of the contact) and its typed addresses, phones and contact people (`getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`), one record per type, the types from the application data (`listAddressTypes`, `listPhoneTypes`, `listContactPersonTypes`). |
 | `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
 Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCore` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
@@ -587,8 +588,9 @@ The way out is to restructure each such function so its entity writes
 happen before its transaction opens, or to route the backend's posting
 through the engine as well. Neither is done yet.
 
-The languages and the menu are application data
-(`application/application.entities`, `Languages` and `Menu`), loaded at
+The languages, the menu and the types of contacts (with each type's
+header account), locations, addresses, phones and contact people are
+application data (`application/application.entities`), loaded at
 installation with the business types (`APPLICATION_BRANCHES`); the
 translations are the vocabulary's `Translation: <language>` relations.
 
@@ -596,7 +598,8 @@ translations are the vocabulary's `Translation: <language>` relations.
 
 - The screens are being moved onto the core: the calls in
   `calls-session.ts`, `calls-businesses.ts`, `calls-ledger.ts`,
-  `calls-reports.ts` and `calls-structure.ts` serve them, and every page opens on the core; the rest of the
+  `calls-reports.ts`, `calls-structure.ts` and `calls-contacts.ts` serve
+  them, and every page opens on the core; the rest of the
   screens' calls are still the original middleware's, so the server serves
   `/api/call` from the original unless started with `MIDDLEWARE=core`
   (`make test-steps-browser-core` runs the browser tests that way).

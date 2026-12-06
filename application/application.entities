@@ -1,6 +1,11 @@
 Root
  Active
  Application
+  "Address Types"
+   Billing :"Address Type"
+   Delivery :"Address Type"
+   "Registered Office" :"Address Type"
+   Shipping :"Address Type"
   "Business Types"
    "Incorporated Company" :"Business Type"
     Asset :Account
@@ -1717,21 +1722,38 @@ Root
     - :Field Bind=d.on Control=input Type=checkbox
     - :Field Bind=d.from_time Control=input Type=time
     - :Field Bind=d.to_time Control=input Type=time
+  "Contact Person Types"
+   "Credit Manager" :"Contact Person Type"
+   Dispatch :"Contact Person Type"
+   "Emergency Contact" :"Contact Person Type"
+   "Primary Contact" :"Contact Person Type"
+   "Sales Clerk" :"Contact Person Type"
+   "Store Man" :"Contact Person Type"
+  "Contact Types"
+   Customer :"Contact Type" "Header Account"="Accounts Receivable"
+   Employee :"Contact Type" "Header Account"="Accounts Payable"
+   Manufacturer :"Contact Type" "Header Account"="Accounts Payable"
+   Provider :"Contact Type" "Header Account"="Accounts Payable"
   Kinds
    Account
    Action
+   "Address Type"
    "Business Type"
    Call Ordered>/Root/Active
    Column
    Command
    Component Ordered>/Root/Active
+   "Contact Person Type"
+   "Contact Type"
    Entry
    Field
    Heading
    Language
+   "Location Type"
    "Menu Link"
    "Menu Section" Ordered>/Root/Active
    Parameter
+   "Phone Type"
    Question Ordered>/Root/Active
    Rule
    Screen Ordered>/Root/Active
@@ -1746,6 +1768,9 @@ Root
    German :Language
    Hebrew :Language Direction=RTL
    Italian :Language
+  "Location Types"
+   Retail :"Location Type"
+   Warehouse :"Location Type"
   Menu Ordered>/Root/Active
    - :"Menu Section" Label="General Ledger"
     - :"Menu Link" Href="/post" Label="General Journal"
@@ -1835,6 +1860,12 @@ Root
     - :"Menu Link" Href="/setup/hierarchy" Label="Hierarchies & Products" "Required Roles"=Administrator
     - :"Menu Link" Href="/setup/vocabulary" Label=Vocabulary "Required Roles"=Administrator
     - :"Menu Link" Href="/setup/translations" Label=Translations "Required Roles"=Administrator
+  "Phone Types"
+   Fax :"Phone Type"
+   Home :"Phone Type"
+   Landline :"Phone Type"
+   Mobile :"Phone Type"
+   Toll-Free :"Phone Type"
   Screens
    "/" :Screen "Fieldset Class"="page-title welcome" Greet=yes Intro="Choose where to go from the menu on the left." "Needs Session"="/session" Template=forms Title=Welcome
    "/account/password" :Screen "No Session"=yes Template=forms Title="Account Settings"

@@ -38,6 +38,7 @@ import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
 import { REPORT_CALLS } from './calls-reports.js';
 import { STRUCTURE_CALLS } from './calls-structure.js';
+import { CONTACT_CALLS } from './calls-contacts.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -111,6 +112,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...LEDGER_CALLS,
   ...REPORT_CALLS,
   ...STRUCTURE_CALLS,
+  ...CONTACT_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
