@@ -64,7 +64,7 @@ function applicationData(): { store: Store; application: Node } {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question', 'Staged Entry', 'Staged Line',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];
@@ -530,7 +530,7 @@ export class Instance {
 
   /** The business's chart of accounts: its business type, from the
    * application data, Sole Trader when it has none. */
-  private chartRoot(): Node {
+  chartRoot(): Node {
     return this.core.at(['Application', 'Business Types', this.core.value(this.business.id, 'Business Type') ?? DEFAULT_BUSINESS_TYPE]);
   }
 

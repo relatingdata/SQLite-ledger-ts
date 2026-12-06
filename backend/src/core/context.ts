@@ -36,9 +36,6 @@ export const CORE_DB_PATH = process.env.CORE_DB_PATH ?? join(here, '..', '..', '
 let core: Core | undefined;
 export const sessions = new Map<string, Session>();
 const instances = new Map<string, Instance>();
-/** Journal lines typed one at a time, held until their entry is posted:
- * working memory, not a record. */
-export const staged = new Map<string, { account: string; amount: number }[]>();
 
 export function openCore(path = CORE_DB_PATH): Core {
   if (!core) {
@@ -55,7 +52,6 @@ export function resetCore(remove = false, path = CORE_DB_PATH): void {
   core = undefined;
   sessions.clear();
   instances.clear();
-  staged.clear();
   if (remove) for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
 }
 

@@ -265,6 +265,22 @@ function parseEntityNode(f: Record<string, string>): EntityNode {
 // full tree, still needed by admin-style screens (Entity Tree, CoA prototype pickers).
 export const getEntityTree = (business?: string) => callTable('getEntityTree', [business], parseEntityNode);
 
+/** One of the business's accounts: its type (Asset, Liability, Equity,
+ * Income, Expense), the account it is under, whether it can be posted
+ * to, what it counts in ('' for money) and its balance in the ledger. */
+export interface Account {
+  name: string;
+  type: string;
+  parent: string;
+  header: boolean;
+  postable: boolean;
+  unit: string;
+  balance_minor: number;
+}
+/** The business's accounts: its chart and what it has opened below it. */
+export const getAccounts = (business: BusinessName, ledger: LedgerName) =>
+  callTable('getAccounts', [business, ledger], (f): Account => ({ name: f.name, type: f.type, parent: f.parent, header: f.header === 'true', postable: f.postable === 'true', unit: f.unit, balance_minor: Number(f.balance_minor) }));
+
 export interface HierarchyLinkPointingAt {
   entityName: string;
   hierarchyName: string;

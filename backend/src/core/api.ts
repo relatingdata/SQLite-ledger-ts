@@ -31,11 +31,13 @@ import * as tax from './tax.js';
 import * as shipping from './shipping.js';
 import * as jobs from './jobs.js';
 import * as catalog from './catalog.js';
+import * as staging from './staging.js';
 import { SESSION_CALLS } from './calls-session.js';
 import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
+import { LEDGER_CALLS } from './calls-ledger.js';
 
-import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, staged, openCore, instance, inst } from './context.js';
+import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
 export { CORE_DB_PATH, openCore, resetCore } from './context.js';
 
@@ -46,28 +48,15 @@ export interface CoreReply {
 
 // --- journal entries typed by hand --------------------------------------------
 //
-// Lines typed one at a time are held here until the entry is posted. This
-// is working memory, not a record: an entry exists only once it is posted.
-
-
-function stageKey(i: Instance, reference: string): string {
-  return `${i.ledger.id}\u0000${reference}`;
-}
+// Lines typed one at a time are staged in the ledger (staging.ts) until
+// the entry is posted or discarded.
 
 function stageLine(a: Args, s: Session): void {
-  const i = inst(a, s);
-  i.store.tx(() => i.accountNamed(a.account));
-  const key = stageKey(i, a.reference);
-  staged.set(key, [...(staged.get(key) ?? []).filter((l) => l.account !== a.account), { account: a.account, amount: Number(a.amountMinor) }]);
+  staging.stageLine(inst(a, s), a.reference, { account: a.account, amount: Number(a.amountMinor), memo: '' }, { date: a.transdate || undefined });
 }
 
 function postStaged(a: Args, s: Session): void {
-  const i = inst(a, s);
-  const key = stageKey(i, a.reference);
-  const lines = staged.get(key);
-  if (!lines || lines.length === 0) throw new NotFound(`Nothing staged for "${a.reference}".`);
-  i.store.tx(() => i.post(a.reference, lines.map((l) => ({ account: i.accountNamed(l.account).id, amount: l.amount }))));
-  staged.delete(key);
+  staging.postStaged(inst(a, s), a.reference);
 }
 
 function list(text: string | undefined): string[] {
@@ -117,6 +106,7 @@ function exists(a: Args, s: Session): boolean {
 export const CORE_CALLS: Record<string, CoreCall> = {
   ...SESSION_CALLS,
   ...BUSINESS_CALLS,
+  ...LEDGER_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {

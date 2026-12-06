@@ -13,6 +13,7 @@ import { auth, hasRole, session, translations } from '$lib/state.svelte';
 import { formatAmount, formatDate, todayIsoDate } from '$lib/format';
 import {
   getEntityTree,
+  getAccounts,
   listItems,
   listLocations,
   postOnAccountInvoice,
@@ -494,25 +495,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
    * and accounts with no prototype at all; a rollover's ledger node is
    * not a child, and is not offered. Each names its number and, when it
    * has one, its currency. */
-  journalAccounts: async (business) => {
-    const accounts = await getEntityTree();
-    const nameOf = (id: number | null) => (id == null ? null : accounts.find((a) => a.id === id)?.name ?? null);
-    const own = nameOf(accounts.find((a) => a.name === business)?.relation_id ?? null);
-    const prototypes = new Set(['English CoA', 'German CoA', 'French CoA', 'Italian CoA', 'Swiss CoA']);
-    const ledgerIds = new Set(accounts.filter((a) => accounts.find((p) => p.id === a.parent_id)?.name === 'Ledgers').map((a) => a.id));
-    const isLedgerNode = (a: (typeof accounts)[number]) => a.relation_id != null && ledgerIds.has(a.relation_id);
-    return accounts
-      .filter((a) => {
-        if (isLedgerNode(a)) return false;
-        if (!a.is_postable_account || accounts.some((ch) => ch.parent_id === a.id && !isLedgerNode(ch))) return false;
-        const prototype = nameOf(a.relation_id);
-        return prototype == null || !prototypes.has(prototype) || prototype === own;
-      })
-      .map((a) => ({
-        value: t(a.name),
-        label: `${a.accountnumber ? `${a.accountnumber} \u2014 ${t(a.name)}` : a.name}${a.currency ? ` (${a.currency})` : ''}`,
-      }));
-  },
+  journalAccounts: async (business, ledger) =>
+    (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable).map((a) => ({ value: a.name, label: `${t(a.name)}${a.unit ? ` (${a.unit})` : ''}` })),
   /** Report axes (axisChoices). */
   axes: axisChoices,
   /** How a user's amounts can be written. */
@@ -548,11 +532,9 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The postable asset accounts not yet registered as bank accounts. */
   bankAccountCandidates: async (business, ledger) => {
-    const [entities, registered] = await Promise.all([getEntityTree(), getBankAccounts(asBusinessName(business), asLedgerName(ledger))]);
-    const byId = new Map(entities.map((e) => [e.id, e]));
-    const underAsset = (e: EntityNode | undefined): boolean => !!e && (e.name === 'Asset' || underAsset(e.parent_id !== null ? byId.get(e.parent_id) : undefined));
+    const [accounts, registered] = await Promise.all([getAccounts(asBusinessName(business), asLedgerName(ledger)), getBankAccounts(asBusinessName(business), asLedgerName(ledger))]);
     const taken = new Set(registered.map((a) => a.name));
-    return entities.filter((e) => e.is_postable_account && underAsset(e) && !taken.has(e.name)).map((e) => ({ value: e.name, label: e.name }));
+    return accounts.filter((a) => a.postable && a.type === 'Asset' && !taken.has(a.name)).map((a) => ({ value: a.name, label: a.name }));
   },
   /** What a bank account can belong to: the business, or any group of its
    * locations. */
@@ -572,24 +554,14 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name })).sort((a, b) => a.value.localeCompare(b.value));
   },
   /** The postable accounts under Expense: what a project is charged to. */
-  expenseAccounts: async () => {
-    const entities = await getEntityTree();
-    const byId = new Map(entities.map((e) => [e.id, e]));
-    const underExpense = (e: EntityNode | undefined): boolean => !!e && (e.name === 'Expense' || underExpense(e.parent_id !== null ? byId.get(e.parent_id) : undefined));
-    return entities.filter((e) => e.is_postable_account && underExpense(e.parent_id !== null ? byId.get(e.parent_id) : undefined)).map((e) => ({ value: e.name, label: e.name }));
-  },
+  expenseAccounts: async (business, ledger) =>
+    (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Expense').map((a) => ({ value: a.name, label: a.name })),
   /** The accounts directly under Expense. */
-  expenseHeads: async () => {
-    const entities = await getEntityTree();
-    const root = entities.find((e) => e.name === 'Expense');
-    return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name }));
-  },
+  expenseHeads: async (business, ledger) =>
+    (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.parent === 'Expense').map((a) => ({ value: a.name, label: a.name })),
   /** The accounts directly under Asset. */
-  assetHeads: async () => {
-    const entities = await getEntityTree();
-    const root = entities.find((e) => e.name === 'Asset');
-    return entities.filter((e) => e.parent_id === root?.id).map((e) => ({ value: e.name, label: e.name }));
-  },
+  assetHeads: async (business, ledger) =>
+    (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.parent === 'Asset').map((a) => ({ value: a.name, label: a.name })),
   /** The ledgers of a business (given as the first argument). */
   ledgersOf: async (business) => (business ? (await getLedgers(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name })) : []),
   /** The profit centers of a business (given as the first argument). */
@@ -619,18 +591,11 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   /** The saved hierarchy prototypes: what each groups and how many values. */
   hierarchyPrototypes: async () =>
     (await listHierarchyPrototypes()).map((p) => ({ value: p.prototype, label: `${t(p.prototype)} (${t(p.of === 'Items' ? 'Of items' : 'Of locations')}, ${p.values})` })),
-  /** The postable accounts under Equity, Owner's Equity first. */
   /** The accounts a bank statement can be reconciled against. */
   reconcilableAccounts: async (business) => (await getReconcilableAccounts(asBusinessName(business))).map((a) => ({ value: a, label: a })),
-  equityAccounts: async () => {
-    const entities = await getEntityTree();
-    const byId = new Map(entities.map((e) => [e.id, e]));
-    const underEquity = (e: EntityNode | undefined): boolean => !!e && (e.name === 'Equity' || underEquity(e.parent_id !== null ? byId.get(e.parent_id) : undefined));
-    return entities
-      .filter((e) => e.is_postable_account && underEquity(e))
-      .sort((a, b) => (a.name === "Owner's Equity" ? -1 : b.name === "Owner's Equity" ? 1 : 0))
-      .map((e) => ({ value: e.name, label: e.name }));
-  },
+  /** The postable accounts under Equity. */
+  equityAccounts: async (business, ledger) =>
+    (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Equity').map((a) => ({ value: a.name, label: a.name })),
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
   /** The business's open jobs. */
