@@ -70,14 +70,27 @@ const recordedNetIncome = new Map<string, number>();
 const tbKey = (a: Args) => `${a.businessName}::${a.ledger}::${a.asOfDate ?? ''}`;
 const plKey = (a: Args) => `${a.businessName}::${a.ledger}::${a.fromDate ?? ''}::${a.toDate ?? ''}`;
 
+/** The business's sales invoices, as the screens read them: reference,
+ * status, tax and tax code. */
+async function invoiceList(api: CoreApiClient, business: string, ledger: string): Promise<{ reference: string; status: string; tax_minor: string; tax_code: string }[]> {
+  const row = (await api.must('listInvoices', [business, ledger, 'AR', 'all', '500', '0'])).row;
+  const list = (field: string) => (field === '' ? [] : splitCsvLine(field).map(unescapeAscii));
+  return list(row[1]).map((encoded) => {
+    const f = list(encoded);
+    return { reference: f[6], status: f[11], tax_minor: f[16], tax_code: f[17] ?? '' };
+  });
+}
+
 async function trialBalance(a: Args, api: CoreApiClient): Promise<{ debit: number; credit: number }> {
-  const [debit, credit] = (await api.must('getTrialBalance', [a.businessName, a.ledger, a.asOfDate ?? ''])).row.map(Number);
-  return { debit, credit };
+  const row = (await api.must('getTrialBalance', [a.businessName, a.ledger, a.asOfDate ?? ''])).row;
+  return { debit: Number(row[1]), credit: Number(row[2]) };
 }
 
 async function profitAndLoss(a: Args, api: CoreApiClient): Promise<{ income: number; expense: number; net: number }> {
-  const [income, expense, net] = (await api.must('getProfitAndLoss', [a.businessName, a.ledger, a.fromDate ?? '', a.toDate ?? ''])).row.map(Number);
-  return { income, expense, net };
+  // The statement comes as one field: its lines and trees, then the
+  // totals (income, expenses, gross profit, net).
+  const f = splitCsvLine((await api.must('getProfitAndLoss', [a.businessName, a.ledger, a.fromDate ?? '', a.toDate ?? ''])).row[0]).map(unescapeAscii);
+  return { income: Number(f[7]), expense: Number(f[8]), net: Number(f[10]) };
 }
 
 /** The outer groups of a breakdown, each with the keys of its inner groups. */
@@ -125,7 +138,7 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   },
   sales_invoices_generated: async (a, api) => {
     const proposed = (await api.must('proposeSalesInvoices', [a.businessName, a.ledger || 'Actual'])).table;
-    const written = (await api.must('listInvoices', [a.businessName, a.ledger || 'Actual', 'AR', 'all'])).table.filter((r) => r.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && r.status === 'posted');
+    const written = (await invoiceList(api, a.businessName, a.ledger || 'Actual')).filter((r) => r.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && r.status === 'posted');
     return proposed.length === 0 && written.length === Number(a.expected ?? 1);
   },
   assembled: async (a, api) => {
@@ -171,7 +184,7 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     return s.carrier === a.carrier && s.status === 'shipped' && freight === Number(a.freightMinor || 0);
   },
   invoice_tax_to_its_rate: async (a, api) => {
-    const inv = (await api.must('listInvoices', [a.businessName, 'Actual', 'AR', 'all'])).table.find((r) => r.reference === a.reference);
+    const inv = (await invoiceList(api, a.businessName, 'Actual')).find((r) => r.reference === a.reference);
     if (!inv || !inv.tax_code || inv.status !== 'posted') return false;
     const owed = Number((await api.must('getAccountBalance', [a.businessName, 'Actual', `${inv.tax_code} Payable`, ''])).row[0]);
     return Number(inv.tax_minor) > 0 && owed === -Number(inv.tax_minor);
@@ -208,7 +221,7 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   },
   balance_sheet_balanced: async (a, api) => {
     const row = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? ''])).row;
-    return row[4] === 'true' && Number(row[0]) > 0;
+    return row[9] === 'true' && Number(row[6]) > 0;
   },
   // The border tutorial: each currency on its own (docs/pm-testing-e2e.md).
   trial_balance_balanced_each_currency: async (a, api) => {
@@ -217,14 +230,14 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   },
   balance_sheet_balanced_in_currency: async (a, api) => {
     const row = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? '', a.currency ?? ''])).row;
-    return row[4] === 'true' && Number(row[0]) > 0;
+    return row[9] === 'true' && Number(row[6]) > 0;
   },
   fx_gain_realized: async (a, api) => Number((await api.must('getAccountBalance', [a.businessName, a.ledger, 'FX Gain/Loss', ''])).row[0]) < 0,
   foreign_net_assets_translated: async (a, api) => {
     const sheet = (await api.must('getBalanceSheet', [a.businessName, a.ledger, a.asOfDate ?? '', ''])).row;
     const foreign = (await api.must('getReportCurrencies', [a.businessName, a.ledger])).table.slice(1).map((r) => r.currency);
     const held = await Promise.all(foreign.map(async (c) => Number((await api.must('getAccountBalance', [a.businessName, a.ledger, `Foreign Net Assets (${c})`, a.asOfDate ?? ''])).row[0])));
-    return sheet[4] === 'true' && held.length > 0 && held.every((h) => h > 0);
+    return sheet[9] === 'true' && held.length > 0 && held.every((h) => h > 0);
   },
   record_trial_balance_total: async (a, api) => {
     recordedTrialBalanceTotals.set(tbKey(a), (await trialBalance(a, api)).debit);

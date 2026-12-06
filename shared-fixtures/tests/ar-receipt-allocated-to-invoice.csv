@@ -2,7 +2,7 @@
 # still outstanding; a receipt allocated to one leaves only the rest of
 # it outstanding.
 "Include","../common/business.csv"
-"Create Customer","${business}","Receipt Customer","Accounts Receivable"
+"Create Customer","${business}","Receipt Customer","Customer"
 "Set","customer","Receipt Customer"
 "Create Sales Invoice","${business}","${customer}","INV-100","12500","manual"
 "Post Sales Invoice","${business}","INV-100"

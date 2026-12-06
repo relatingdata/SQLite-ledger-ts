@@ -251,7 +251,7 @@
 "Tag Item Hierarchy","${business}","Highland Single Malt 700ml","Size","700ml"
 "Tag Item Hierarchy","${business}","Highland Single Malt 700ml","Packaging","Glass Bottle"
 # Chapter 3's first supplier, name only.
-"Create Provider","${business}","Highland Brewing Co","Accounts Payable"
+"Create Provider","${business}","Highland Brewing Co","Provider"
 # Amber Ale's real cost, registered as the per-carton price ($84.00 =
 # 8400 minor units, matching the Purchase Order below) and real pack
 # size (24 bottles/carton), against this specific provider - no
@@ -294,7 +294,7 @@
 # pm-domain-reference.md. A sale actually invoiced to Riverside
 # Restaurant's own account would be an AR Sale instead, not currently
 # exercised by this tutorial.
-"Create Customer","${business}","Riverside Restaurant","Customers"
+"Create Customer","${business}","Riverside Restaurant","Customer"
 "Cash Sale","${business}","Main Street Cellar","Amber Ale 330ml","12","500","Actual 2027-28"
 # Highland Single Malt, received sealed directly at retail (as in the
 # chapter 3 e2e review mid-session), then opened: 1 carton -> 24

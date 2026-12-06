@@ -118,6 +118,9 @@ function locationGroup(i: Instance, location: Node): string {
 }
 
 export const CONTACT_CALLS: Record<string, CoreCall> = {
+  // A contact of any of the application data's contact types.
+  createContact: { params: ['name', 'contactType'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), a.contactType)) },
+  listContactTypes: { params: [], run: () => ({ header: ['name'], rows: typeNames('Contact Types', 'Contact Type').map((n) => [n]) }) },
   createCustomer: { params: ['name'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), 'Customer')) },
   createProvider: { params: ['name'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), 'Provider')) },
   createManufacturer: { params: ['name'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), 'Manufacturer')) },

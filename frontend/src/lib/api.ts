@@ -312,6 +312,10 @@ export const setEntityRelationship = (entityName: string, relationshipType: stri
 /** The business's contacts of a type (Customer, Provider, Employee,
  * Manufacturer), or all of them, by name. */
 export const listContacts = (business: BusinessName, contactType = '') => callTable('listContacts', [business, contactType], (f) => f.name);
+/** The contact types (Customer, Provider, Employee, Manufacturer). */
+export const listContactTypes = () => callTable('listContactTypes', [], (f) => f.name);
+/** A new contact of a type. */
+export const createContact = (name: string, contactType: string) => callRow('createContact', [name, contactType], (f) => ({ id: Number(f[0]) }));
 export const createProvider = (name: string) => callRow('createProvider', [name], (f) => ({ id: Number(f[0]) }));
 export const createCustomer = (name: string) => callRow('createCustomer', [name], (f) => ({ id: Number(f[0]) }));
 export const createEmployeeContact = (name: string, placeOfEmployment: string) =>

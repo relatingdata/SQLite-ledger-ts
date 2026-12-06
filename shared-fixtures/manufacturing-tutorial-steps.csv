@@ -19,8 +19,8 @@
 "Create Location","${business}","Finished Goods Store","Adelaide","Warehouse","",""
 # One real supplier of raw aluminum/glass/timber/hardware, one real
 # trade customer buying finished assemblies.
-"Create Provider","${business}","Statewide Timber & Glass Supplies","Accounts Payable"
-"Create Customer","${business}","BuildRight Constructions Pty Ltd","Customers"
+"Create Provider","${business}","Statewide Timber & Glass Supplies","Provider"
+"Create Customer","${business}","BuildRight Constructions Pty Ltd","Customer"
 # Six real raw material items, no category - the inputs to every
 # assembly's own Recipe/BOM below. Each is immediately provisioned with
 # a real, properly classified Inventory (Asset) account - db.ts's own
@@ -445,7 +445,7 @@
 # A second, real trade customer - a different builder, so "a few
 # builders' orders" below is genuinely plural, not the same one
 # customer buying three times.
-"Create Customer","${business}","Coastal Home Builders Pty Ltd","Customers"
+"Create Customer","${business}","Coastal Home Builders Pty Ltd","Customer"
 # Order A - BuildRight Constructions, 14 Henley Beach Road: a full
 # house package - one front door, one rear door, four internal doors,
 # one aluminum/glass sliding patio door - each a complete, packaged
@@ -594,16 +594,16 @@
 # ~10 more real suppliers, each mapped to the specific raw materials
 # they'd realistically sell - purely additive (no existing posting
 # names a provider), so this carries zero risk to any figure above.
-"Create Provider","${business}","Southern Cross Aluminum Extrusions","Accounts Payable"
-"Create Provider","${business}","Adelaide Hills Timber Mill","Accounts Payable"
-"Create Provider","${business}","Barossa Glass & Glazing Supplies","Accounts Payable"
-"Create Provider","${business}","Precision Hardware Wholesale","Accounts Payable"
-"Create Provider","${business}","Coastal Sealants & Weatherproofing","Accounts Payable"
-"Create Provider","${business}","TrackMaster Sliding Systems","Accounts Payable"
-"Create Provider","${business}","Hinge & Latch Co","Accounts Payable"
-"Create Provider","${business}","SA Door Slab Manufacturing","Accounts Payable"
-"Create Provider","${business}","PackRight Industrial Packaging","Accounts Payable"
-"Create Provider","${business}","Metro Fasteners & Fixings","Accounts Payable"
+"Create Provider","${business}","Southern Cross Aluminum Extrusions","Provider"
+"Create Provider","${business}","Adelaide Hills Timber Mill","Provider"
+"Create Provider","${business}","Barossa Glass & Glazing Supplies","Provider"
+"Create Provider","${business}","Precision Hardware Wholesale","Provider"
+"Create Provider","${business}","Coastal Sealants & Weatherproofing","Provider"
+"Create Provider","${business}","TrackMaster Sliding Systems","Provider"
+"Create Provider","${business}","Hinge & Latch Co","Provider"
+"Create Provider","${business}","SA Door Slab Manufacturing","Provider"
+"Create Provider","${business}","PackRight Industrial Packaging","Provider"
+"Create Provider","${business}","Metro Fasteners & Fixings","Provider"
 # Two real bulk raw materials - the 6.1 metre lengths the factory
 # actually buys timber and aluminum extrusion in - each immediately
 # provisioned with a real Inventory account, same as every other item.

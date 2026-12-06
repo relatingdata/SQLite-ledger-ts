@@ -40,6 +40,7 @@ import { REPORT_CALLS } from './calls-reports.js';
 import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS } from './calls-structure.js';
 import { CONTACT_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
+import { INVOICE_CALLS } from './calls-invoices.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -117,6 +118,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...STOCK_CALLS,
   ...CONTACT_CALLS,
   ...ENTITY_CALLS,
+  ...INVOICE_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
@@ -287,13 +289,6 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   },
   // One row per invoice of a type (AR, AP or both) and source: reference,
   // counterparty, date, status, total and tax.
-  listInvoices: {
-    params: ['businessName', 'ledger', 'invoiceType', 'source'],
-    run: (a, s) => ({
-      header: ['reference', 'counterparty', 'date', 'status', 'total_minor', 'tax_minor', 'tax_code'],
-      rows: invoices.invoices(inst(a, s), (a.invoiceType || undefined) as invoices.InvoiceType | undefined, a.source || 'manual').map((i) => [i.reference, i.counterparty, i.date, i.status, i.total, i.tax, i.taxCode]),
-    }),
-  },
   discardDraftInvoice: {
     params: ['businessName', 'reference'],
     run: (a, s) => void invoices.discardDraftInvoice(inst(a, s), a.reference),

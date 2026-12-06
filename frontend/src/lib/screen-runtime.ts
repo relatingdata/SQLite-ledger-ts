@@ -15,6 +15,8 @@ import {
   getEntityTree,
   getAccounts,
   listContacts,
+  listContactTypes,
+  createContact,
   createItem,
   deleteItem,
   listItems,
@@ -196,8 +198,6 @@ import {
   createEntity,
   revokeEntity,
   supersedeEntity,
-  createProvider,
-  createCustomer,
   getHierarchyLinksPointingAt,
   deleteVocabularyWord,
   type VocabularyWord,
@@ -2458,8 +2458,8 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const es = await getEntityTree();
     const twin = es.find((e) => same(e.name) === same(name));
     if (twin && !confirmed(`${t('An entity of much the same name already exists \u2014 did you mean to link to it via Relation instead? Create a new, separate entity anyway?')}\n\n${t(twin.name)}`)) return;
-    if (v.parent === 'Accounts Payable' && !v.relation) await createProvider(name);
-    else if (v.parent === 'Customers' && !v.relation) await createCustomer(name);
+    // Under a contact type, the new entity is a contact of that type.
+    if (!v.relation && (await listContactTypes()).includes(v.parent ?? '')) await createContact(name, v.parent!);
     else await createEntity({ name, parent: v.parent || null, relation: v.relation || null, accountnumber: v.accountNumber || null });
   },
   /** Nominates a bank account (bankName, routingDetail, accountNumber)

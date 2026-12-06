@@ -14,9 +14,9 @@
 # actually receives - the real contention story below is about Labour/
 # Plant, not materials, so materials stay deliberately minimal.
 "Create Location","${business}","Site Store","Adelaide","Warehouse","",""
-"Create Provider","${business}","Statewide Building Supplies","Accounts Payable"
-"Create Customer","${business}","Oak St Family Trust","Customers"
-"Create Customer","${business}","Riverside Developments","Customers"
+"Create Provider","${business}","Statewide Building Supplies","Provider"
+"Create Customer","${business}","Oak St Family Trust","Customer"
+"Create Customer","${business}","Riverside Developments","Customer"
 # The real Item every Project Proposal in this business quotes under -
 # the construction job itself, never priced by $/unit the way a bottle
 # of wine is - the real detail is in its own Recipe lines, below.
