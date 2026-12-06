@@ -305,8 +305,6 @@ function parseEntityNodeRow(f: string[]): EntityNode {
 }
 export const createEntity = (data: { name: string; parent?: string | null; parentId?: number | null; relation?: string | null; accountnumber?: string | null }) =>
   callRow('createEntity', [data.name, data.parent ?? undefined, data.parentId != null ? String(data.parentId) : undefined, data.relation ?? undefined, data.accountnumber ?? undefined], parseEntityNodeRow);
-export const setEntityRelationship = (entityName: string, relationshipType: string, targetName: string) =>
-  callRow('setEntityRelationship', [entityName, relationshipType, targetName], () => undefined);
 
 // See docs/pm-frontend-reference.md.
 /** The business's contacts of a type (Customer, Provider, Employee,
@@ -672,11 +670,6 @@ export interface ProfitAndLossByGroup {
   group: HierarchyGroupName | null;
   profitAndLoss: ProfitAndLoss;
 }
-export const getProfitAndLossByHierarchy = (business: BusinessName, ledger: LedgerName, hierarchyPath: string[], fromDate?: string, toDate?: string) =>
-  callTable('getProfitAndLossByHierarchy', [business, ledger, hierarchyPath.join(','), fromDate, toDate], (f): ProfitAndLossByGroup => ({
-    group: (f.group || null) as HierarchyGroupName | null,
-    profitAndLoss: decodeProfitAndLoss(f.profitAndLoss),
-  }));
 
 export interface ProfitAndLossByGroupNode extends ProfitAndLossByGroup {
   children: ProfitAndLossByGroupNode[];
@@ -692,15 +685,11 @@ function decodeProfitAndLossByGroupTree(encoded: string): ProfitAndLossByGroupNo
     return { group: (f[0] || null) as HierarchyGroupName | null, profitAndLoss: decodeProfitAndLoss(f[1]), children: decodeProfitAndLossByGroupTree(f[2]) };
   });
 }
-export const getProfitAndLossByHierarchyTree = (business: BusinessName, ledger: LedgerName, hierarchyPath: string[], hierarchyName?: string, fromDate?: string, toDate?: string) =>
-  callRow('getProfitAndLossByHierarchyTree', [business, ledger, hierarchyPath.join(','), hierarchyName, fromDate, toDate], (f): ProfitAndLossByGroupNode[] => decodeProfitAndLossByGroupTree(f[0]));
 
 export interface LedgerDateRange {
   earliest: string | null;
   latest: string | null;
 }
-export const getLedgerDateRange = (business: BusinessName, ledger: LedgerName) =>
-  callRow('getLedgerDateRange', [business, ledger], (f): LedgerDateRange => ({ earliest: f[0] || null, latest: f[1] || null }));
 
 export const getLanguages = () => callTable('getLanguages', [], (f) => ({ id: Number(f.id), name: f.name }));
 export const getLanguageDirection = (language: string) => callRow('getLanguageDirection', [language], (f): { direction: 'LTR' | 'RTL' } => ({ direction: f[0] as 'LTR' | 'RTL' }));
@@ -842,8 +831,6 @@ export const getLedgers = (businessName: string) => callTable('getLedgers', [bus
 export const getActiveLedger = (businessName: string) =>
   callRow('getActiveLedger', [businessName], (f): { activeLedger: string | null } => ({ activeLedger: f[0] || null }));
 export const getProfitCenters = (businessName: string) => callTable('getProfitCenters', [businessName], (f) => ({ id: Number(f.id), name: f.name }));
-export const createProfitCenter = (businessName: string, profitCenterName: string) =>
-  callRow('createProfitCenter', [businessName, profitCenterName], (f) => ({ id: Number(f[0]), name: f[1] }));
 /** Tells the backend which business this login is working in: reports
  * that read the session's business (Inventory and Storage, Below Reorder,
  * the stock listings) need it. */
@@ -1316,10 +1303,6 @@ export interface PurchaseOrderInput {
   transdate?: string;
   description?: string;
 }
-export const stagePurchaseOrder = (input: PurchaseOrderInput) =>
-  callRow('stagePurchaseOrder', [input.reference, input.business, input.ledger, input.vendor, input.item, String(input.quantity), String(input.price_minor), input.location, input.transdate, input.description], () => undefined);
-export const postPurchaseOrder = (reference: string, business: BusinessName, ledger: LedgerName) =>
-  callRow('postPurchaseOrder', [reference, business, ledger], () => undefined);
 
 export interface OrderReceiptInput {
   reference: string;
@@ -1335,14 +1318,6 @@ export interface OrderReceiptInput {
   transdate?: string;
   description?: string;
 }
-export const stageOrderReceipt = (input: OrderReceiptInput) =>
-  callRow(
-    'stageOrderReceipt',
-    [input.reference, input.business, input.ledger, input.po_reference, input.item, input.item_qty, input.vendor, String(input.quantity), String(input.value_minor), input.tax_minor === undefined ? undefined : String(input.tax_minor), input.transdate, input.description],
-    () => undefined
-  );
-export const postOrderReceipt = (reference: string, business: BusinessName, ledger: LedgerName) =>
-  callRow('postOrderReceipt', [reference, business, ledger], () => undefined);
 
 export interface SalesOrderInput {
   reference: string;
@@ -1356,10 +1331,6 @@ export interface SalesOrderInput {
   transdate?: string;
   description?: string;
 }
-export const stageSalesOrder = (input: SalesOrderInput) =>
-  callRow('stageSalesOrder', [input.reference, input.business, input.ledger, input.customer, input.item, String(input.quantity), String(input.price_minor), input.location, input.transdate, input.description], () => undefined);
-export const postSalesOrder = (reference: string, business: BusinessName, ledger: LedgerName) =>
-  callRow('postSalesOrder', [reference, business, ledger], () => undefined);
 
 // Quotations (AR, to a customer) and RFQs (AP, to a provider) — each is
 // a real Sales/Purchase Order staged exactly as one would be, just not
@@ -1401,10 +1372,6 @@ function parseQuotationRecord(f: Record<string, string>): QuotationRecord {
   };
 }
 export const listQuotations = (business: BusinessName, ledger: LedgerName, direction?: QuotationDirection) => callTable('listQuotations', [business, ledger, direction], parseQuotationRecord);
-export const getQuotation = async (reference: string): Promise<QuotationRecord> => {
-  const rows = await callTable('getQuotation', [reference], parseQuotationRecord);
-  return rows[0];
-};
 export const createQuotation = (input: SalesOrderInput & { expiryDate?: string }) =>
   callRow('createQuotation', [input.reference, input.business, input.ledger, input.customer, input.item, String(input.quantity), String(input.price_minor), input.location, input.transdate, input.description, input.expiryDate], () => undefined);
 export const createRfq = (input: PurchaseOrderInput & { expiryDate?: string }) =>
@@ -1428,28 +1395,6 @@ export interface OrderDispatchInput {
   transdate?: string;
   description?: string;
 }
-export const stageOrderDispatch = (input: OrderDispatchInput) =>
-  callRow(
-    'stageOrderDispatch',
-    [
-      input.reference,
-      input.business,
-      input.ledger,
-      input.so_reference,
-      input.item,
-      input.item_qty,
-      input.customer,
-      String(input.quantity),
-      input.unit_cost_minor === undefined ? undefined : String(input.unit_cost_minor),
-      String(input.sale_price_minor),
-      input.tax_minor === undefined ? undefined : String(input.tax_minor),
-      input.transdate,
-      input.description,
-    ],
-    () => undefined
-  );
-export const postOrderDispatch = (reference: string, business: BusinessName, ledger: LedgerName) =>
-  callRow('postOrderDispatch', [reference, business, ledger], () => undefined);
 
 /** An order with a provider or a customer: committed, posted to no
  * account the business reports until a receipt or dispatch delivers it. */

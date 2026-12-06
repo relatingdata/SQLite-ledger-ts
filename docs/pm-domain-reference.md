@@ -876,7 +876,7 @@ failure leaves nothing half done.
 
 **Purchase Order / Sales Order** are memo-only when placed — no
 financial or stock effect at all (`stagePurchaseOrder`/
-`stageSalesOrder` in `backend/src/db-journal.ts`). **Stock Receipt**
+`stageSalesOrder`, posted by `postPurchaseOrder`/`postSalesOrder`, in `backend/src/db-journal.ts`). **Stock Receipt**
 and **Stock Dispatch** are where an order actually becomes real:
 `stageOrderReceipt`/`postOrderReceipt` and `stageOrderDispatch`/
 `postOrderDispatch` each combine the physical quantity movement with

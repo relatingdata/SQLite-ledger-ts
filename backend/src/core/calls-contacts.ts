@@ -290,3 +290,48 @@ export const CUSTOMER_TERMINAL_CALLS: Record<string, CoreCall> = {
     },
   },
 };
+
+// --- employees' weekly schedules -------------------------------------------------------
+// An employee works a weekly schedule at each location they work at:
+// under the employee's `Schedules`, a node per location holding a node
+// per day with its `Starts` and `Ends`.
+
+export const SCHEDULE_CALLS: Record<string, CoreCall> = {
+  getEmployeeSchedule: {
+    params: ['employeeName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const schedules = i.store.child(i.contact(a.employeeName).id, 'Schedules');
+      const rows: string[][] = [];
+      for (const at of schedules ? i.store.children(schedules.id) : []) {
+        for (const day of i.store.children(at.id)) {
+          const starts = i.core.value(day.id, 'Starts');
+          if (starts) rows.push([at.name, day.name, starts, i.core.value(day.id, 'Ends') ?? '']);
+        }
+      }
+      return { header: ['location', 'day', 'starts_at', 'ends_at'], rows };
+    },
+  },
+  // Each line: day, starts, ends. The lines replace the schedule held at the location.
+  setEmployeeSchedule: {
+    params: ['employeeName', 'locationName'],
+    run: (a, s, _t, lines) => {
+      const i = inst({}, s);
+      i.store.tx(() => {
+        const employee = i.contact(a.employeeName);
+        const location = i.location(a.locationName);
+        const at = i.core.ensure(location.name, i.core.ensure('Schedules', employee.id, i.id).id, i.id);
+        for (const day of i.store.children(at.id)) {
+          i.core.relate(day.id, 'Starts', null, i.id);
+          i.core.relate(day.id, 'Ends', null, i.id);
+        }
+        for (const [day, starts, ends] of lines) {
+          if (!day || !starts) continue;
+          const node = i.core.ensure(day, at.id, i.id);
+          i.core.relate(node.id, 'Starts', starts, i.id);
+          i.core.relate(node.id, 'Ends', ends || null, i.id);
+        }
+      });
+    },
+  },
+};

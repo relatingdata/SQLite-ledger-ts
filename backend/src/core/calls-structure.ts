@@ -690,3 +690,103 @@ export const STORAGE_CALLS: Record<string, CoreCall> = {
     },
   },
 };
+
+// --- setting a business up ------------------------------------------------------------
+
+/** A location as the setup screens read it. */
+function locationRow(i: Instance, l: Node): string[] {
+  const value = (r: string) => i.core.value(l.id, r) ?? '';
+  return [l.name, value('City'), i.core.related(l.id, 'Location Type')?.name ?? '', String(i.core.value(i.business.id, 'Billing Location') === l.name), value('Bottle Capacity'), value('Carton Capacity'), value('Timezone')];
+}
+
+/** Every node, walked from the root. */
+function everyNode(i: Instance): Node[] {
+  const out: Node[] = [];
+  const walk = (n: Node) => {
+    out.push(n);
+    for (const c of i.store.children(n.id)) walk(c);
+  };
+  for (const top of i.store.children(i.core.at([]).id)) walk(top);
+  return out;
+}
+
+export const SETUP_CALLS: Record<string, CoreCall> = {
+  getLocationByName: {
+    params: ['name'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      return { row: locationRow(i, i.location(a.name)) };
+    },
+  },
+  saveHierarchyPrototype: {
+    params: ['businessName', 'hierarchyName', 'prototypeName'],
+    run: (a, s) => {
+      ops.saveHierarchyPrototype(inst(a, s), a.hierarchyName, a.prototypeName);
+      return { row: [a.prototypeName] };
+    },
+  },
+  createHierarchyFromPrototype: {
+    params: ['businessName', 'prototypeName', 'hierarchyName'],
+    run: (a, s) => {
+      ops.createHierarchyFromPrototype(inst(a, s), a.prototypeName, a.hierarchyName);
+      return { row: [a.hierarchyName] };
+    },
+  },
+  // The things whose hierarchy relation points at a value: each thing and the hierarchy.
+  getHierarchyLinksPointingAt: {
+    params: ['entityId'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const target = Number(a.entityId);
+      const rows = everyNode(i)
+        .filter((n) => n.relation === target && n.parent !== null && i.core.kindOf(target) === 'Value')
+        .map((n) => [i.store.get(n.parent!).name, n.name]);
+      return { header: ['entityName', 'hierarchyName'], rows };
+    },
+  },
+  // The answers to the business type's questions, each an `Answer: <question>` of the business.
+  saveBusinessTypeAnswers: {
+    params: ['businessName', 'answers'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const records = fieldList(a.answers).map((r) => fieldList(r));
+      i.store.tx(() => {
+        for (const [question, answer] of records) if (question) i.core.relate(i.business.id, `Answer: ${question}`, answer || null, i.id);
+      });
+    },
+  },
+  // Everything a business's setup captured.
+  getBusinessConfigurationReport: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const b = i.business;
+      const own = i.existing('Contacts', b.name);
+      const typed = (folder: string, fields: string[]) => {
+        const f = own && i.store.child(own.id, folder);
+        return (f ? i.store.children(f.id) : []).filter((r) => !i.core.is(r.id, 'Retired')).map((r) => encodeList([r.name, ...fields.map((x) => i.core.value(r.id, x) ?? '')]));
+      };
+      const banks = i.existingBranch('Bank Accounts');
+      const hierarchies = i.existingBranch('Hierarchy');
+      const locations = i.existingBranch('Locations');
+      const items = i.existingBranch('Items');
+      const answers = i.store.children(b.id).filter((c) => c.name.startsWith('Answer: ') && c.relation !== null).map((c) => encodeList([c.name.slice('Answer: '.length), i.core.value(b.id, c.name) ?? '']));
+      return {
+        row: [
+          b.name,
+          encodeList(typed('Addresses', ['address_line1', 'city'])),
+          encodeList(typed('Phones', ['phone'])),
+          encodeList((i.core.value(b.id, 'Partners') ?? '').split(/[|,]/).map((p) => p.trim()).filter(Boolean)),
+          encodeList((banks ? i.core.things(banks.id, 'Bank Account') : []).map((k) => encodeList([k.name, i.core.value(k.id, 'Routing Detail') ?? '', i.core.value(k.id, 'Account Number') ?? '']))),
+          i.core.value(b.id, 'Home Currency') ?? '',
+          encodeList((i.core.value(b.id, 'Secondary Currencies') ?? '').split(/[\s|,]+/).filter(Boolean)),
+          encodeList((hierarchies ? i.core.things(hierarchies.id, 'Hierarchy') : []).map((h) => encodeList([h.name, i.hierarchyKind(h.name) ?? '', encodeList(i.core.all(h.id, 'Value').map((v) => v.name))]))),
+          encodeList((locations ? i.core.things(locations.id, 'Location') : []).map((l) => encodeList([l.name, i.core.value(l.id, 'City') ?? '', i.core.related(l.id, 'Location Type')?.name ?? '']))),
+          encodeList((items ? i.core.things(items.id, 'Item') : []).map((it) => it.name)),
+          encodeList(answers),
+          i.core.value(b.id, 'Business Type') ?? '',
+        ],
+      };
+    },
+  },
+};

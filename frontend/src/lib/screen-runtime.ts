@@ -216,7 +216,6 @@ import {
   payEmployeeWages,
   getOrganizationChart,
   getHierarchyTree,
-  setEntityRelationship,
   createEmployeeContact,
   getLocationByName,
   getLocationOpenHours,
@@ -1952,7 +1951,6 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const name = v.name?.trim() ?? '';
     if (!name) throw new Error(t('Enter a name.'));
     await createHierarchyValue(c.business, v.hierarchy, name, v.parent || undefined);
-    await setEntityRelationship(name, 'Belongs To Business', c.business);
   },
   /** Adds a location (name, its city extra) in a value (group) of a
    * location hierarchy (hierarchy): Retail, in the browser's time zone. */
@@ -1962,10 +1960,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     if (!name || !city) throw new Error(t('Location name and city are both required.'));
     await createEntity({ name, parentId: await locationsRootId(c.business) });
     await saveLocation(name, { city, location_type: 'Retail', is_billing_address: false, bottle_capacity: null, carton_capacity: null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
-    if (v.group) {
-      await setEntityRelationship(name, 'Belongs To Group', v.group);
-      if (v.hierarchy) await setHierarchyTag(name, v.hierarchy, v.group);
-    }
+    if (v.group && v.hierarchy) await setHierarchyTag(name, v.hierarchy, v.group);
   },
   /** Adds an employee (name) filed under a location (member). */
   addEmployeeAt: async (_c, v) => {
@@ -1989,7 +1984,6 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     if (v.moveTarget === v.picked) throw new Error(t('A value cannot be within itself.'));
     if (v.moveTarget) await setHierarchyTag(v.picked, v.hierarchy, v.moveTarget);
     else await deleteHierarchyTag(v.picked, v.hierarchy);
-    if (v.pickedKind === 'member') await setEntityRelationship(v.picked, 'Belongs To Group', v.moveTarget || v.picked);
     return { moving: '', pickedGroup: v.moveTarget ?? '' };
   },
   /** Adds a location hierarchy (hierarchyName), empty or from a

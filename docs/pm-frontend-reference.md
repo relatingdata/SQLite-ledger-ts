@@ -135,10 +135,10 @@ down.
 | Cash Purchase (`/arap/cash-purchase`) | `completeCashPurchase` | `postJournalEntry` |
 | POS Terminal (`/pos`) | `completePosSale` | `postJournalEntry` |
 | General Journal (`/post`) | `stageLine`, `postJournalEntry` | `postJournalEntry` |
-| Purchase Order (`/stock/po`) | `stagePurchaseOrder`, `postPurchaseOrder` | `postJournalEntry` (On Order) |
-| Sales Order (`/stock/so`) | `stageSalesOrder`, `postSalesOrder` | `postJournalEntry` (On Order) |
-| Stock Receipt (`/stock/stock-receipt`) | `stageOrderReceipt`, `postOrderReceipt` | `postJournalEntry` and `commitStagedQuantityMovement` |
-| Stock Dispatch (`/stock/stock-dispatch`) | `stageOrderDispatch`, `postOrderDispatch` | `postJournalEntry` and `commitStagedQuantityMovement` |
+| Purchase Order (`/stock/po`) | `placePurchaseOrder` | one entry (On Order) |
+| Sales Order (`/stock/so`) | `placeSalesOrder` | one entry (On Order) |
+| Stock Receipt (`/stock/stock-receipt`) | `receiveOrder` | one entry: the stock, its value and the order released |
+| Stock Dispatch (`/stock/stock-dispatch`) | `dispatchOrder` | one entry: the sale, its cost and the order released |
 | Stock Transfer (`/stock/transfer`) | `transferItems` | `commitStagedQuantityMovement`, then `postJournalEntry` (the value, when it has a cost) |
 | Stock Take (`/stock/stock-take`) | `completeStockTake` | both |
 | Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems` | both |
@@ -238,7 +238,7 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
   backend finds the location under that business, not its same-named
   Storage node (*Core Domain Reference*, "Locations are found under
   their business").
-- `getActiveLedger`, `getProfitCenters`, `createProfitCenter` and
+- `getActiveLedger`, `getProfitCenters` and
   `setSessionProfitCenter` back the Session screen's ledger and Profit
   Center pickers.
 - `getUserRoleMatrix`/`setUserRoleInBusiness` are the per-business

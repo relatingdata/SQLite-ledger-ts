@@ -37,8 +37,8 @@ import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
 import { REPORT_CALLS, COMPARISON_CALLS } from './calls-reports.js';
-import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, STORAGE_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
-import { CONTACT_CALLS, CUSTOMER_TERMINAL_CALLS } from './calls-contacts.js';
+import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, STORAGE_CALLS, SETUP_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
+import { CONTACT_CALLS, CUSTOMER_TERMINAL_CALLS, SCHEDULE_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS, RECEIVABLE_CALLS, EINVOICE_CALLS } from './calls-invoices.js';
 import { BANK_CALLS } from './calls-banking.js';
@@ -122,9 +122,11 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...ITEM_CALLS,
   ...STOCK_CALLS,
   ...STORAGE_CALLS,
+  ...SETUP_CALLS,
   ...MOVEMENT_CALLS,
   ...CONTACT_CALLS,
   ...CUSTOMER_TERMINAL_CALLS,
+  ...SCHEDULE_CALLS,
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,
   ...RECEIVABLE_CALLS,
@@ -240,6 +242,11 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     run: (a, s) => shipping.markDelivered(inst(a, s), a.dispatch, today()),
   },
   saveCatalogItemSimple: {
+    params: ['businessName', 'hierarchy', 'name', 'kind', 'group', 'unit', 'barcode', 'price'],
+    run: (a, s) => void catalog.saveCatalogItem(inst(a, s), { name: a.name, kind: a.kind === 'service' ? 'service' : 'goods', group: a.group || undefined, unit: a.unit || undefined, barcode: a.barcode || undefined, price: a.price ? Number(a.price) : undefined }, a.hierarchy || undefined),
+  },
+  // A catalog entry added or changed; a blank field is left as it is.
+  saveCatalogItem: {
     params: ['businessName', 'hierarchy', 'name', 'kind', 'group', 'unit', 'barcode', 'price'],
     run: (a, s) => void catalog.saveCatalogItem(inst(a, s), { name: a.name, kind: a.kind === 'service' ? 'service' : 'goods', group: a.group || undefined, unit: a.unit || undefined, barcode: a.barcode || undefined, price: a.price ? Number(a.price) : undefined }, a.hierarchy || undefined),
   },
