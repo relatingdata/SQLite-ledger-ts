@@ -557,14 +557,7 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   },
   // The border tutorial (docs/pm-testing-e2e.md): tills in a currency,
   // exchange rates, currency trades and the year-end translation.
-  createPosTerminalSimple: (a) => {
-    const userId = db.asUserId(1);
-    db.createPosTerminal(a.terminalName, a.locationName as any, userId);
-    if (a.currency) {
-      db.nominateLocationCurrency(a.locationName, a.currency, userId, a.businessName as any);
-      db.setTerminalCurrency(a.terminalName, a.currency);
-    }
-  },
+  createPosTerminalSimple: (a) => db.setUpPosTerminal(a.businessName as any, a.locationName, a.terminalName, a.currency || undefined, db.asUserId(1)),
   setExchangeRateSimple: (a) =>
     db.setCurrencyExchangeRate(a.businessName as any, a.fromCurrency, a.toCurrency, db.asUserId(1), a.buyRate ? Number(a.buyRate) : undefined, a.sellRate ? Number(a.sellRate) : undefined),
   posSaleAtTerminalSimple: (a) =>
@@ -577,6 +570,20 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
       taxAccount: 'Sales Tax Payable' as any,
       paymentMethod: 'cash',
       terminalName: a.terminalName,
+      transdate: a.transdate || undefined,
+    }, db.asUserId(1)),
+  // A sale at a terminal with a drawer for each currency, paid into one.
+  posSalePaidInSimple: (a) =>
+    db.completePosSale({
+      business: a.businessName as any,
+      ledger: db.asLedgerName('Actual'),
+      locationName: a.locationName as any,
+      customerName: 'Cash' as any,
+      lines: [{ itemName: a.itemName, quantity: Number(a.quantity), unitPriceMinor: Number(a.unitPriceMinor), taxMinor: 0 }],
+      taxAccount: 'Sales Tax Payable' as any,
+      paymentMethod: 'cash',
+      terminalName: a.terminalName,
+      paidIn: a.paidIn,
       transdate: a.transdate || undefined,
     }, db.asUserId(1)),
   buyCurrencySimple: (a) => db.buyCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate, db.asUserId(1)),
@@ -813,6 +820,15 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     const currency = db.contactCurrency(a.customerName);
     const sold = row(`Sales Revenue (${currency})`)?.credit_minor ?? 0;
     return currency !== null && owed === 0 && sold > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
+  },
+  // Every currency balances on its own, and the row's currency (paidIn)
+  // carries postings.
+  currencies_balance_with_sales_in: (a) => {
+    const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName('Actual'));
+    const home = db.getBusinessHomeCurrency(a.businessName);
+    const code = a.paidIn === home ? '' : a.paidIn;
+    const own = tb.by_currency.find((c) => (c.currency ?? '') === code || (code === '' && (c.currency === home)));
+    return !!own && own.total_debit_minor > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
   currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home),

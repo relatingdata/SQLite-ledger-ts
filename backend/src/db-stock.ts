@@ -2,7 +2,7 @@
 
 import { DateTime } from 'luxon';
 import { db } from './db.js';
-import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId, listItemSources, stagePurchaseOrder, postPurchaseOrder, getBomComponents } from './db.js';
+import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId, listItemSources, stagePurchaseOrder, postPurchaseOrder, getBomComponents, getBusinessHomeCurrency, nominateLocationCurrency } from './db.js';
 import { Entity, Link, Balance } from './primitives.js';
 import type { EntityNode } from './entity-driver.js';
 import { Session } from './session-context.js';
@@ -468,13 +468,47 @@ export function createPosTerminal(terminalName: string, locationName: LocationNa
   if (!Entity.get(terminalName)) Entity.create(terminalName, parentName, userId);
 }
 
-export function listPosTerminals(locationName: string): { name: string; currency: string | null }[] {
+export function listPosTerminals(locationName: string): { name: string; currency: string | null; drawers: string[] }[] {
   const parentName = `${locationName} Terminals`;
   const parent = Entity.get(parentName);
   if (!parent) return [];
-  return db
+  const rows = db
     .prepare(`SELECT e.name, a.currency FROM current_entities e LEFT JOIN account a ON a.entity_id = e.id WHERE e.parent_id = ?`)
     .all(parent.id) as { name: string; currency: string | null }[];
+  return rows.map((r) => ({ ...r, drawers: getTerminalDrawers(r.name) }));
+}
+
+/** A terminal at a location in a currency, or several (space- or
+ * comma-separated) for a cash drawer in each, the first its default: the
+ * store is nominated to trade in each foreign one. */
+export function setUpPosTerminal(business: BusinessName | undefined, locationName: string, terminalName: string, currencies: string | undefined, userId: UserId): void {
+  createPosTerminal(terminalName, asLocationName(locationName), userId);
+  const codes = [...new Set((currencies ?? '').split(/[\s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean))];
+  const home = business ? getBusinessHomeCurrency(business) : null;
+  for (const code of codes) if (code !== home) nominateLocationCurrency(locationName, code, userId, business);
+  if (codes.length > 0 && codes[0] !== home) setTerminalCurrency(terminalName, codes[0]);
+  if (codes.length > 1) setTerminalDrawers(terminalName, codes, userId);
+}
+
+/** A terminal's cash drawers, one per currency (`Drawers`): a till on a
+ * border may hold one for each, so a sale is paid into the drawer of the
+ * currency it is paid in. None recorded: the terminal has one drawer, in
+ * its currency (the home currency when it has none), and this is empty. */
+export function getTerminalDrawers(terminalName: string): string[] {
+  const id = Entity.get(terminalName)?.id;
+  if (id === undefined) return [];
+  return (Entity.getAttr(id, 'Drawers') ?? '').split(/[\s,]+/).filter(Boolean);
+}
+
+/** Gives a terminal a drawer for each currency listed (at least two;
+ * the first is the default, as setTerminalCurrency). */
+export function setTerminalDrawers(terminalName: string, currencies: string[], userId: UserId): void {
+  const id = Entity.get(terminalName)?.id;
+  if (id === undefined) throw new NotFoundError(`No terminal named "${terminalName}".`);
+  const codes = [...new Set(currencies.map((c) => c.trim().toUpperCase()).filter(Boolean))];
+  for (const c of codes) if (!/^[A-Z]{3}$/.test(c)) throw new ValidationError(`"${c}" is not a currency code (three letters, such as USD).`);
+  if (codes.length < 2) throw new ValidationError('A terminal with drawers has one for each of at least two currencies.');
+  Entity.setAttr(id, 'Drawers', codes.join(' '), userId);
 }
 
 export function setTerminalCurrency(terminalName: string, currency: string | null): void {

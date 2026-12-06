@@ -1,0 +1,10 @@
+path,verify,screenshot,skip
+,,,false
+,,,false
+,location_exists,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,currencies_balance_with_sales_in,,false
+,currencies_balance_with_sales_in,manual-images/pos_two_drawers,false

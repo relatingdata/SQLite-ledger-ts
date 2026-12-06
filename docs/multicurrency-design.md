@@ -165,7 +165,8 @@ below serves:
   price in that currency (`getItemPriceForCurrency`), and the sale's
   lines are in that currency. A terminal with one drawer is the case
   already built (`setTerminalCurrency`); one with two takes the currency
-  per sale. (Designed here, to be built after the year-end translation.)
+  per sale. (Built: `setTerminalDrawers`, `completePosSale`'s `paidIn`;
+  *Stock API*, "Two cash drawers".)
 
 What this asks of the code that is not there yet (2026-12-05):
 `getBalanceSheet` adds every currency's balances into one set of totals;

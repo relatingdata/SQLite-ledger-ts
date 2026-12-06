@@ -1994,6 +1994,8 @@ export interface PosSaleInput {
   cashTenderedMinor?: number;
     transdate?: string;
     terminalName?: string;
+  /** The currency paid in, at a terminal with a drawer for each. */
+  paidIn?: string;
 }
 
 export interface PosSaleResult {
@@ -2791,14 +2793,27 @@ export function resolveDispatchLocation(itemName: ItemName, logicalLocationName:
 export function completePosSale(input: PosSaleInput, userId: UserId): PosSaleResult {
   if (input.lines.length === 0) throw new ValidationError('A sale needs at least one line.');
 
-  const effectiveCurrency = getEffectiveSaleCurrency(input.terminalName);
+  let effectiveCurrency = getEffectiveSaleCurrency(input.terminalName);
+  let priceCurrency: string | null = effectiveCurrency;
+  // A terminal with a drawer for each currency takes the currency a sale
+  // is paid in: its cash goes into that drawer, at the items' prices in
+  // that currency, and its lines are in it.
+  if (input.paidIn) {
+    const code = input.paidIn.trim().toUpperCase();
+    const drawers = input.terminalName ? getTerminalDrawers(input.terminalName) : [];
+    if (!drawers.includes(code)) throw new ValidationError(`${input.terminalName ?? 'This sale'} has no ${code} drawer.`);
+    effectiveCurrency = code === getBusinessHomeCurrency(input.business) ? null : code;
+    priceCurrency = code;
+  }
   if (effectiveCurrency && !getLocationCurrencies(input.locationName, input.business).includes(effectiveCurrency)) {
     throw new ValidationError(`"${input.locationName}" has not nominated ${effectiveCurrency} as a real, trading currency - see nominateLocationCurrency.`);
   }
   for (const line of input.lines) {
     if (line.unitPriceMinor === undefined) {
       const instanceId = line.combinationValues && line.combinationShape ? ensureProductInstance(input.business, line.combinationShape, line.combinationValues, userId).id : undefined;
-      const resolved = getItemPriceForCurrency(line.itemName, effectiveCurrency, instanceId);
+      // Its price in the currency paid in; in the home currency, a price
+      // with no currency of its own will do.
+      const resolved = getItemPriceForCurrency(line.itemName, priceCurrency, instanceId) ?? (priceCurrency !== effectiveCurrency ? getItemPriceForCurrency(line.itemName, null, instanceId) : null);
       if (resolved === null) throw new ValidationError(`No real price found for "${line.itemName}" in ${effectiveCurrency ?? 'the home currency'}, and none was given directly.`);
       line.unitPriceMinor = resolved;
     }
@@ -6237,7 +6252,7 @@ export function getChartOfAccountsPrototype(language: string): string[] {
 export * from './db-journal.js';
 import { stageLine, postJournalEntry } from './db-journal.js';
 export * from './db-stock.js';
-import { getLocation, setLocation, fifoCostMinor, getItemLocation, dispatchItems, receiveItems, transferItems, postQuantityMovement, getOrderStatus, todayAtLocation, getEffectiveSaleCurrency, ensureLocationCapacityAccount, createSystemEntity, type Location as StockLocation } from './db-stock.js';
+import { getLocation, setLocation, fifoCostMinor, getItemLocation, dispatchItems, receiveItems, transferItems, postQuantityMovement, getOrderStatus, todayAtLocation, getEffectiveSaleCurrency, getTerminalDrawers, ensureLocationCapacityAccount, createSystemEntity, type Location as StockLocation } from './db-stock.js';
 export * from './db-quotations.js';
 export * from './db-currency.js';
 export * from './db-reconciliation.js';

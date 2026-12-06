@@ -954,6 +954,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 - "foreign-currency-customer" (`shared-fixtures/tests/foreign-currency-customer.csv`)
+- "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
 - "assembly-from-bom" (`shared-fixtures/tests/assembly-from-bom.csv`)
 - "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
 - "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)

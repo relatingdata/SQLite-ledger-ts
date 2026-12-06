@@ -3078,6 +3078,39 @@ test('completePosSale: the real, live, end-to-end border scenario - two real ter
   assert.equal(cadInvoice?.lines[0]?.unitPriceMinor, 200, 'the real, second sale, same product, same real, shared location, seconds later, at the CAD till, was genuinely, automatically priced at the real, correct, different $2.00 CAD');
 });
 
+test('setTerminalDrawers/getTerminalDrawers: one terminal with a drawer for each currency; each sale paid into the drawer of its currency, at its price there, its lines in that currency', () => {
+  const biz = fx.freshBusiness('TwoDrawerTest Co');
+  db.setBusinessHomeCurrency(biz.business, 'CAD', fx.userId);
+  const outlet = fx.freshLocation(biz.business, 'TwoDrawer Outlet', { bottle_capacity: 200, carton_capacity: 20 });
+  db.nominateLocationCurrency(outlet.name, 'USD', fx.userId, biz.business);
+  db.nominateLocationCurrency(outlet.name, 'CAD', fx.userId, biz.business);
+  const till = fx.uniqueName('TwoDrawer Till');
+  db.createPosTerminal(till, outlet.name, fx.userId);
+  assert.throws(() => db.setTerminalDrawers(till, ['CAD'], fx.userId), db.ValidationError, 'drawers are for two or more currencies');
+  db.setTerminalDrawers(till, ['cad', 'usd'], fx.userId);
+  assert.deepEqual(db.getTerminalDrawers(till), ['CAD', 'USD']);
+  assert.deepEqual(db.listPosTerminals(outlet.name).find((t) => t.name === till)?.drawers, ['CAD', 'USD']);
+
+  const water = fx.uniqueName('TwoDrawer Water');
+  db.createItem(water, 'Items', fx.userId, biz.business);
+  const vendor = fx.uniqueName('TwoDrawer Vendor');
+  db.create(db.requireEntity('Accounts Payable', db.typeRootName), db.typeRootName, vendor, fx.userId);
+  db.addOrUpdateItemSource({ itemName: water, vendorName: vendor, priceMinor: 150, isPreferred: true, currency: 'USD' });
+  db.addOrUpdateItemSource({ itemName: water, vendorName: vendor, priceMinor: 200, isPreferred: true, currency: 'CAD' });
+  db.receiveItems(biz.business, biz.actualLedger, fx.uniqueName('TWODRAWER-REC'), db.asItemName(water), outlet.name, 20, fx.userId, '2027-01-01');
+  const sale = (paidIn: string) =>
+    db.completePosSale({ business: biz.business, ledger: biz.actualLedger, locationName: outlet.name, customerName: db.asCustomerName('Cash'), lines: [{ itemName: water, quantity: 2, taxMinor: 0 } as any], taxAccount: db.asAccountName('Sales Tax Payable'), paymentMethod: 'cash', terminalName: till, paidIn, transdate: '2027-01-02' }, fx.userId);
+  const usd = sale('USD');
+  const cad = sale('cad');
+  assert.equal(db.getInvoice(usd.invoiceId)?.lines[0]?.unitPriceMinor, 150, 'paid in US dollars: the US dollar price');
+  assert.equal(db.getInvoice(cad.invoiceId)?.lines[0]?.unitPriceMinor, 200, 'paid in Canadian dollars: the Canadian dollar price');
+  assert.throws(() => sale('EUR'), db.ValidationError, 'no euro drawer');
+  const tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  const usdTotals = tb.by_currency.find((c) => c.currency === 'USD');
+  assert.ok(usdTotals && usdTotals.total_debit_minor >= 300, 'the US dollar sale is in US dollars');
+  for (const c of tb.by_currency) assert.equal(c.total_debit_minor, c.total_credit_minor, `${c.currency || 'home'} balances on its own`);
+});
+
 test('createStockTake resolves an item by its real, scoped item identity, never a same-named entity of a different kind elsewhere in the tree', () => {
   const biz = fx.freshBusiness('STTest2 Co');
   const outlet = fx.freshLocation(biz.business, 'STTest Outlet 2', { bottle_capacity: 500, carton_capacity: 50 });

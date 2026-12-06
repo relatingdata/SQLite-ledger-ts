@@ -267,7 +267,10 @@ on the one picked. A section's `Into` names forms its action's returned
 values go into, instead of its own. A form field with `Choices From`
 another field of its form takes its choices from that field's value;
 the forms' choices load again after each save, and the parameters'
-(a select's or a toggle's) with each refresh of the screen. A form field with `Sets`
+(a select's or a toggle's) with each refresh of the screen. A parameter
+with `Choices From` another parameter takes its choices from that
+parameter's value, loaded again when it changes and after each save
+(`choicesVersion`), so a till just added is offered at once. A form field with `Sets`
 sets that parameter to its value as it changes. A toggle parameter with `Choices` has a
 button per choice, of its `Button Class`.
 

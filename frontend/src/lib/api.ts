@@ -2147,7 +2147,9 @@ export interface PosTerminalRecord {
   name: string;
   currency: string | null;
 }
-export const getPosTerminals = (locationName: string) => callTable('getPosTerminals', [locationName], (f) => ({ name: f.name, currency: f.currency || null }));
+export const getPosTerminals = (locationName: string) => callTable('getPosTerminals', [locationName], (f) => ({ name: f.name, currency: f.currency || null, drawers: f.drawers ? f.drawers.split(' ') : [] }));
+/** A terminal's cash drawers, one per currency; none for one drawer. */
+export const getTerminalDrawers = (terminalName: string) => callTable('getTerminalDrawers', [terminalName], (f) => f.currency);
 export const createPosTerminal = (locationName: string, terminalName: string, currency?: string, business?: BusinessName) =>
   callRow('createPosTerminal', [locationName, terminalName, currency, business], () => undefined);
 
@@ -2497,10 +2499,11 @@ export const completePosSale = (input: {
   cashTenderedMinor?: number;
   transdate?: string;
   terminalName?: string;
+  paidIn?: string;
 }) =>
   callRowWithLines(
     'completePosSale',
-    [input.business, input.ledger, input.locationName, input.customerName, input.revenueAccount, input.taxAccount, input.paymentMethod, input.cashTenderedMinor === undefined ? undefined : String(input.cashTenderedMinor), input.transdate, input.terminalName],
+    [input.business, input.ledger, input.locationName, input.customerName, input.revenueAccount, input.taxAccount, input.paymentMethod, input.cashTenderedMinor === undefined ? undefined : String(input.cashTenderedMinor), input.transdate, input.terminalName, input.paidIn],
     input.lines.map((l) => [l.itemName, String(l.quantity), l.unitPriceMinor === undefined ? undefined : String(l.unitPriceMinor), String(l.taxMinor), l.tier, encodeStringList(l.combinationValues), encodeShape(l.combinationShape)]),
     (f): PosSaleResult => ({ invoiceId: Number(f[0]), reference: f[1], totalMinor: Number(f[2]), changeDueMinor: Number(f[3]) })
   );

@@ -388,7 +388,7 @@ Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a pr
 Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),1,businessName,,text
 Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),2,locationName,select >> nth=0,select_value
 Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),3,terminalName,input[placeholder='e.g. USD Till'],text
-Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),4,currency,input[placeholder='e.g. USD'],text
+Create POS Terminal,data,/pos,maybe-click:button:has-text('New sale'),createPosTerminalSimple,button:text-is('Add'),4,currency,"input[placeholder='e.g. USD, or CAD USD']",text
 POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),1,businessName,,text
 POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),2,locationName,select >> nth=0,select_value
 POS Sale At Terminal,data,/pos,maybe-click:button:has-text('New sale'),posSaleAtTerminalSimple,button:has-text('Complete Sale'),3,terminalName,select >> nth=1,select_value
@@ -487,3 +487,11 @@ Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic
 Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",2,customerName,"fieldset:has(> legend:text-is('Customer')) select",select
 Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",3,reference,".generic-form fieldset:has(> legend:text-is('Reference')) input",text
 Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",4,amountMinor,".generic-form fieldset:has(> legend:text-is('Amount')) input",money
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),1,businessName,,text
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),2,locationName,select >> nth=0,select_value
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),3,terminalName,"fieldset:has(> legend:text-is('Terminal')) select",select_value
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),4,paidIn,"fieldset:has(> legend:text-is('Paid in')) select",select
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),5,itemName,input[placeholder='Scan barcode or type a name…'],text_enter
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),6,quantity,.qty-input,text
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),7,unitPriceMinor,.price-input >> nth=0,money
+POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),8,transdate,,text

@@ -188,6 +188,37 @@ all of them.
 Tests (*Testing: Unit*, "Running the tests"):
 - "createPosTerminal/setTerminalCurrency/getEffectiveSaleCurrency: a real, direct, border-business scenario - two real terminals, one location, two different currencies" (`backend/test/db.test.ts`)
 
+### Two cash drawers
+
+A till on a border may hold a cash drawer for each currency.
+`setTerminalDrawers(terminal, currencies, userId)` records them (the
+terminal's `Drawers` attribute; two or more three-letter codes), and
+`getTerminalDrawers(terminal)` reads them back, empty for a terminal
+with one drawer; `listPosTerminals` returns each terminal's `drawers`.
+`setUpPosTerminal(business, location, terminal, currencies, userId)`
+creates a terminal from one currency, or several (space- or
+comma-separated) for a drawer in each: the store is nominated to trade
+in each foreign one, the first is the terminal's currency (its default
+drawer), and several are its drawers. The `createPosTerminal` endpoint
+and the step runner use it.
+
+`completePosSale` takes `paidIn`, the currency a sale at such a terminal
+is paid in: refused when the terminal has no drawer in it. The sale is
+then in that currency throughout (the cash into its drawer, the revenue
+and tax into their siblings in it, the home currency needing none), and
+each line is priced at the item's price in that currency
+(`getItemPriceForCurrency`), in the home currency falling back to a price
+with no currency of its own. The POS Terminal screen shows a **Paid
+in** choice (`terminalDrawers`, from the `getTerminalDrawers` call) when
+the terminal chosen has drawers. The core does the same
+(`currency.terminalDrawers`, `currency.saleCurrency`; its
+`createPosTerminal` takes several currencies).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "setTerminalDrawers/getTerminalDrawers: one terminal with a drawer for each currency; each sale paid into the drawer of its currency, at its price there, its lines in that currency" (`backend/test/db.test.ts`)
+- "two cash drawers: a till with a drawer for each currency takes the currency each sale is paid in" (`backend/test/core.test.ts`)
+- "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
+
 ## Stock listing and the movement report
 
 **`getInventoryListing`/`countInventoryListing`** list every item and

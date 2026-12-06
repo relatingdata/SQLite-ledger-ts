@@ -21,6 +21,7 @@ import {
   listPendingCustomers,
   verifyCustomer,
   getPosTerminals,
+  getTerminalDrawers,
   createPosTerminal,
   lookupItemByUpc,
   transferItems,
@@ -456,7 +457,12 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   /** A store's POS terminals (the store given as the business argument),
    * each with its currency. */
   posTerminals: async (location) =>
-    location ? (await getPosTerminals(location)).map((x) => ({ value: x.name, label: `${x.name}${x.currency ? ` (${x.currency})` : ''}` })) : [],
+    location
+      ? (await getPosTerminals(location)).map((x) => ({ value: x.name, label: `${x.name}${x.drawers.length > 1 ? ` (${x.drawers.join(' / ')})` : x.currency ? ` (${x.currency})` : ''}` }))
+      : [],
+  /** A terminal's cash drawers (the terminal given as the business
+   * argument), one per currency; none for a terminal with one drawer. */
+  terminalDrawers: async (terminal) => (terminal ? (await getTerminalDrawers(terminal)).map((c) => ({ value: c, label: c })) : []),
   /** Every entity a parent or relation can be: all but the Vocabulary's
    * childless children (and Vocabulary itself). */
   parentableEntities: async () => {
@@ -2283,6 +2289,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
       paymentMethod: onAccount ? undefined : method,
       cashTenderedMinor: onAccount || method !== 'cash' ? undefined : v.cashTendered ? parseMinorUnits(v.cashTendered) : 0,
       terminalName: v.terminal || undefined,
+      paidIn: v.paidIn || undefined,
     });
     return {
       message: `${t('Sale complete')} \u2014 ${result.reference}: ${t('Total')} ${amount(result.totalMinor)}${result.changeDueMinor > 0 ? `, ${t('Change due:')} ${amount(result.changeDueMinor)}` : ''}`,

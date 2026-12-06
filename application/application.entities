@@ -713,6 +713,7 @@ Root
    getStockTake :Call Client=getStockTake
     - :Parameter Name="String(id)"
    getStorageSpaceReport :Call Client=getStorageSpaceReport
+   getTerminalDrawers :Call Client=getTerminalDrawers
    getTrialBalance :Call Client=getTrialBalance
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -854,6 +855,15 @@ Root
     - :Parameter Name=itemName Type=text
     - :Parameter Name=quantity Type=text
     - :Parameter Name=unitPriceMinor Type=text
+   posSalePaidInSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=locationName Type=select_value
+    - :Parameter Name=terminalName Type=select_value
+    - :Parameter Name=paidIn Type=select
+    - :Parameter Name=itemName Type=text_enter
+    - :Parameter Name=quantity Type=text
+    - :Parameter Name=unitPriceMinor Type=money
+    - :Parameter Name=transdate Type=text
    posSaleSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=locationName Type=select_value
@@ -1829,6 +1839,7 @@ Root
    "/pos" :Screen State=posSale Template=forms Title="POS Terminal"
     - :Field Choices=retailStores Default=first Label=Store Name=location
     - :Field Choices=posTerminals "Choices From"=location Empty="(home currency)" Label=Terminal Name=terminal "When Choices"=yes
+    - :Field Choices=terminalDrawers "Choices From"=terminal Default=first Label="Paid in" Name=paidIn "When Choices"=yes
     - :Field Control=toggle Default=cash Label=Sale Name=sale Options="cash=Cash_Sale account=On_account"
     - :Field Control=text In=account Label=Customer Name=customer Placeholder="Customer name" "When Param"=sale
     - :Field Default=cash In="cash -" Label="Payment method" Name=paymentMethod Options="cash=Cash card=Card" "When Param"=sale
@@ -1841,7 +1852,7 @@ Root
      a3 :Field Class=price-input Control=amount Label=Tax Name=tax
     - :Section Action=addPosTerminal Name=newTerminal "Submit Label"=Add Title="Add a foreign-currency terminal"
      a0 :Field Label="Terminal name" Name=terminalName Placeholder="e.g. USD Till" Reset=yes
-     a1 :Field Label=Currency Name=terminalCurrency Placeholder="e.g. USD" Reset=yes
+     a1 :Field Hint="One currency for one drawer; two or more (CAD USD) for a drawer in each, the first the default." Label=Currency Name=terminalCurrency Placeholder="e.g. USD, or CAD USD" Reset=yes
     - :Section Action=approveCustomer Columns="name=Name email=Email phone=Phone card=Card_on_file" Each=pendingCustomers "Empty Text"="No customer registrations await verification." Intro="Check the customer's actual card/ID against what's shown here before approving." Name=pending "Other Action"=rejectCustomer "Other Label"=Reject "Submit Label"=Approve Title="Customer registrations awaiting verification"
    "/post" :Screen Intro="A direct, multi-line entry into the ledger \u2014 debits and credits across any accounts, balanced to zero. Fill in the header fields, add lines until the entry balances, then Save." State=journalEntry Template=forms Title="General Journal"
     - :Field Control=date Default=today Label=Date Name=date

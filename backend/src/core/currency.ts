@@ -137,20 +137,43 @@ export function bankAccountsIn(inst: Instance, currency: string): string[] {
 
 /** A till at a location, taking a currency (none: the home currency). */
 export function createPosTerminal(inst: Instance, locationName: string, name: string, currency?: string): Node {
+  // Several currencies (space- or comma-separated) give the till a cash
+  // drawer for each (`Drawers`); the first is its default.
+  const codes = (currency ?? '').split(/[\s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean);
   return inst.store.tx(() => {
     const location = inst.location(locationName);
     const terminal = inst.core.thing(name, inst.core.ensure('Terminals', location.id, inst.id).id, 'Terminal', inst.id);
-    if (currency && currency !== homeCurrency(inst)) inst.core.relate(terminal.id, 'Unit', currency, inst.id);
+    if (codes[0] && codes[0] !== homeCurrency(inst)) inst.core.relate(terminal.id, 'Unit', codes[0], inst.id);
+    if (codes.length > 1) inst.core.relate(terminal.id, 'Drawers', [...new Set(codes)].join(' '), inst.id);
     return terminal;
   });
 }
 
-/** The currency a till takes, or undefined for the home currency. */
-export function terminalCurrency(inst: Instance, locationName: string, name: string): string | undefined {
+function terminalNode(inst: Instance, locationName: string, name: string): Node {
   const terminals = inst.store.child(inst.location(locationName).id, 'Terminals');
   const terminal = terminals ? inst.store.child(terminals.id, name) : undefined;
   if (!terminal) throw new Refused(`No till named "${name}" at ${locationName}.`);
-  return inst.core.value(terminal.id, 'Unit');
+  return terminal;
+}
+
+/** A till's cash drawers, one per currency; none for a till with one. */
+export function terminalDrawers(inst: Instance, locationName: string, name: string): string[] {
+  return (inst.core.value(terminalNode(inst, locationName, name).id, 'Drawers') ?? '').split(/\s+/).filter(Boolean);
+}
+
+/** The currency a sale at a till is in: the drawer it is paid into, for a
+ * till with drawers (refused when it has none in that currency), else the
+ * till's own; undefined for the home currency. */
+export function saleCurrency(inst: Instance, locationName: string, name: string, paidIn?: string): string | undefined {
+  if (!paidIn) return terminalCurrency(inst, locationName, name);
+  const code = paidIn.trim().toUpperCase();
+  if (!terminalDrawers(inst, locationName, name).includes(code)) throw new Refused(`${name} has no ${code} drawer.`);
+  return code === homeCurrency(inst) ? undefined : code;
+}
+
+/** The currency a till takes, or undefined for the home currency. */
+export function terminalCurrency(inst: Instance, locationName: string, name: string): string | undefined {
+  return inst.core.value(terminalNode(inst, locationName, name).id, 'Unit');
 }
 
 // --- exchange rates ------------------------------------------------------------

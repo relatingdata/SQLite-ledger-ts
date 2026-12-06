@@ -22,8 +22,7 @@ import {
   type PosSaleLineInput,
   type CashPurchaseLineInput,
 } from '../db.js';
-import { createPosTerminal, listPosTerminals, setTerminalCurrency } from '../db-stock.js';
-import { nominateLocationCurrency } from '../db.js';
+import { listPosTerminals, setUpPosTerminal, getTerminalDrawers } from '../db-stock.js';
 import { CallError, encodeStringList, decodeStringList, encodeShape, decodeShape, requireAuth, requireRole, row, table, type BackendCall } from '../call-dispatch.js';
 
 export const posFunctions: Record<string, BackendCall> = {
@@ -60,7 +59,7 @@ export const posFunctions: Record<string, BackendCall> = {
   // taxMinor,tier,combinationValues(encoded),combinationShape(encoded).
   completePosSale: (v, user, lineItems) => {
     const admin = requireRole(user, 'Administrator', 'Bookkeeper');
-    const [business, ledger, locationName, customerName, revenueAccount, taxAccount, paymentMethod, cashTenderedMinorRaw, transdate, terminalName] = v;
+    const [business, ledger, locationName, customerName, revenueAccount, taxAccount, paymentMethod, cashTenderedMinorRaw, transdate, terminalName, paidIn] = v;
     if (!business || !ledger || !locationName || !customerName || !taxAccount) throw new CallError(400, 'business, ledger, locationName, customerName and taxAccount are all required.');
     if (lineItems.length === 0) throw new CallError(400, 'A sale needs at least one line.');
     const lines: PosSaleLineInput[] = lineItems.map(([itemName, quantityRaw, unitPriceMinorRaw, taxMinorRaw, tier, combinationValuesRaw, combinationShapeRaw]) => ({
@@ -86,6 +85,7 @@ export const posFunctions: Record<string, BackendCall> = {
           cashTenderedMinor: cashTenderedMinorRaw ? Number(cashTenderedMinorRaw) : undefined,
           transdate: transdate || undefined,
           terminalName: terminalName || undefined,
+          paidIn: paidIn || undefined,
         },
         asUserId(admin.id)
       );
@@ -188,21 +188,26 @@ export const posFunctions: Record<string, BackendCall> = {
     requireAuth(user);
     const [locationName] = v;
     if (!locationName) throw new CallError(400, 'locationName is required.');
-    return table(['name', 'currency'], listPosTerminals(locationName).map((t) => ({ name: t.name, currency: t.currency ?? '' })));
+    return table(['name', 'currency', 'drawers'], listPosTerminals(locationName).map((t) => ({ name: t.name, currency: t.currency ?? '', drawers: t.drawers.join(' ') })));
   },
-  // Positional args: [0] locationName, [1] terminalName, [2] currency,
-  // [3] business (whose location it is: a name may be used elsewhere too).
+  // Positional args: [0] terminalName. One row per cash drawer (its
+  // currency); none for a terminal with one drawer.
+  getTerminalDrawers: (v, user) => {
+    requireAuth(user);
+    const [terminalName] = v;
+    if (!terminalName) throw new CallError(400, 'terminalName is required.');
+    return table(['currency'], getTerminalDrawers(terminalName).map((currency) => ({ currency })));
+  },
+  // Positional args: [0] locationName, [1] terminalName, [2] currency, or
+  // several (space- or comma-separated) for a drawer in each, the first
+  // the default, [3] business (whose location it is: a name may be used
+  // elsewhere too).
   createPosTerminal: (v, user) => {
     const admin = requireRole(user, 'Administrator', 'Bookkeeper');
     const [locationName, terminalName, currency, business] = v;
     if (!locationName || !terminalName) throw new CallError(400, 'locationName and terminalName are both required.');
     try {
-      createPosTerminal(terminalName, asLocationName(locationName), asUserId(admin.id));
-      if (currency) {
-        // A till in a currency: its store trades in it
-        nominateLocationCurrency(locationName, currency, asUserId(admin.id), business ? asBusinessName(business) : undefined);
-        setTerminalCurrency(terminalName, currency);
-      }
+      setUpPosTerminal(business ? asBusinessName(business) : undefined, locationName, terminalName, currency, asUserId(admin.id));
       return row();
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);

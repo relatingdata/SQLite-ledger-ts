@@ -1,0 +1,12 @@
+# A till on the border with a cash drawer for each currency: one sale
+# paid in Canadian dollars, one in US dollars, each into its own drawer
+# and in its own currency, each currency balancing on its own.
+"Set","currency","CAD"
+"Include","../common/business.csv"
+"Create Location","${business}","Border Store","Stanstead","Retail","120","10"
+"Create Item No Category","${business}","Maple Syrup 500ml"
+"Ensure Item Inventory Account","${business}","Maple Syrup 500ml"
+"Cash Purchase","${business}","Border Store","Maple Syrup 500ml","100","650","Actual"
+"Create POS Terminal","${business}","Border Store","Border Till","CAD USD"
+"POS Sale Paid In","${business}","Border Store","Border Till","CAD","Maple Syrup 500ml","2","1299","2027-02-01"
+"POS Sale Paid In","${business}","Border Store","Border Till","USD","Maple Syrup 500ml","3","999","2027-02-01"

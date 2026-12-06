@@ -140,6 +140,11 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const totals = (await api.must('getTrialBalanceByCurrency', [a.businessName, 'Actual', ''])).table;
     return owed === 0 && totals.slice(1).some((r) => Number(r.total_debit_minor) > 0) && totals.every((r) => r.balanced === 'true');
   },
+  currencies_balance_with_sales_in: async (a, api) => {
+    const totals = (await api.must('getTrialBalanceByCurrency', [a.businessName, 'Actual', ''])).table;
+    const own = totals.find((r) => r.currency === a.paidIn);
+    return !!own && Number(own.total_debit_minor) > 0 && totals.every((r) => r.balanced === 'true');
+  },
   currency_listed: async (a, api) => (await api.must('listBusinessCurrencies', [a.businessName])).table.some((r) => r.currency === a.currency.trim().toUpperCase() && r.home === 'false'),
   bank_accounts_in_currency: async (a, api) => {
     const r = (await api.must('listBusinessCurrencies', [a.businessName])).table.find((x) => x.currency === a.currency);

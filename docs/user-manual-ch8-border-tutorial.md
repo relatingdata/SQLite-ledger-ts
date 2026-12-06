@@ -52,6 +52,14 @@ ten bottles at one, eight at the other.
 
 ![A sale at the USD till](manual-images-border-tutorial/pos_usd_sale.png)
 
+One till can do the work of both. Give it two currencies when adding
+it, "CAD USD", and it has a cash drawer for each. The POS Terminal then
+shows **Paid in** for that till: choose the currency the customer pays
+in, and the sale is priced, taken and recorded in it, its cash going
+into that drawer. The first currency is the drawer the till starts on.
+
+![One till with a drawer for each currency](manual-images/pos_two_drawers.png)
+
 The sale at the USD till is in US dollars from end to end: the US
 dollars go into `Cash at Bank (USD)` and the revenue into the USD
 version of the sales account. Its cost is a different matter. The

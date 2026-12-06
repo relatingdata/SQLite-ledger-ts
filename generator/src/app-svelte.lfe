@@ -980,9 +980,14 @@
                                (list #"  let last_" n #" = '';\n  $effect(() => {\n    const now = params." n #" ?? '';\n    if (now === last_" n #") return;\n    last_" n #" = now;\n"
                                      #"    untrack(() => reactions." (val s f #"Reacts") #"(context(), { ...params })).then(apply).catch(() => {});\n  });\n")))
                  (lists:filter (lambda (f) (=/= (val s f #"Reacts") 'undefined)) params))
-      (lists:map (lambda (f) (list #"  $effect(() => {\n    const from = params." (val s f #"Choices From") #" ?? '';\n"
-                                   #"    sources." (val s f #"Choices") #"(from, '').then((cs) => (paramChoices." (val s f #"Name") #" = cs)).catch(() => (paramChoices." (val s f #"Name") #" = []));\n  });\n"))
-                 (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) params))
+      ;; A parameter's choices that hang on another's are loaded again when
+      ;; it changes and after each save (a save can add one: a new till).
+      (case (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) params)
+        ('() #"")
+        (chained (list #"  let choicesVersion = $state(0);\n"
+                       (lists:map (lambda (f) (list #"  $effect(() => {\n    const from = params." (val s f #"Choices From") #" ?? '';\n    void choicesVersion;\n"
+                                                    #"    sources." (val s f #"Choices") #"(from, '').then((cs) => (paramChoices." (val s f #"Name") #" = cs)).catch(() => (paramChoices." (val s f #"Name") #" = []));\n  });\n"))
+                                  chained))))
       #"  // The forms' fields' choices, loaded again after each save.\n"
       #"  async function loadFieldChoices() {\n"
       (lists:map (lambda (f) (list #"    try {\n      const cs = await sources." (val s f #"Choices") #"(context().business, context().ledger);\n"
@@ -1010,6 +1015,7 @@
                                    (if (== (val s f #"Default") #"first") (list #"      if (!params." (val s f #"Name") #") params." (val s f #"Name") #" = paramChoices." (val s f #"Name") #"[0]?.value ?? '';\n") #"")
                                    #"    } catch {\n      /* nothing to choose */\n    }\n"))
                  (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (== (val s f #"Choices From") 'undefined))) params))
+      (if (== (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) params) '()) #"" #"    choicesVersion++;\n")
       #"  }\n"
       #"</script>\n\n"
       #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"

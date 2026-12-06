@@ -613,3 +613,24 @@ test('currencies and bank accounts: a currency traded apart from any bank accoun
   assert.deepEqual(currency.bankAccountsIn(b, 'CAD'), ['Cash and Bank', 'Cash at Bank — RBC Everyday (CAD)']);
   assert.deepEqual(currency.currencies(b), ['GBP', 'USD'], 'a bank account in a new currency records it as traded');
 });
+
+test('two cash drawers: a till with a drawer for each currency takes the currency each sale is paid in', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Border Till Co', homeCurrency: 'CAD' });
+  const b = core.open('admin', 'Border Till Co');
+  ops.createLocation(b, { name: 'Border Store', city: 'Stanstead', locationType: 'Retail' });
+  ops.createItem(b, 'Maple Syrup');
+  ops.purchase(b, { item: 'Maple Syrup', location: 'Border Store', quantity: 10, unitMinor: 650 });
+  currency.createPosTerminal(b, 'Border Store', 'Border Till', 'CAD USD');
+  assert.deepEqual(currency.terminalDrawers(b, 'Border Store', 'Border Till'), ['CAD', 'USD']);
+  assert.equal(currency.saleCurrency(b, 'Border Store', 'Border Till', 'usd'), 'USD');
+  assert.equal(currency.saleCurrency(b, 'Border Store', 'Border Till', 'CAD'), undefined, 'the home currency');
+  assert.throws(() => currency.saleCurrency(b, 'Border Store', 'Border Till', 'EUR'), Refused, 'no euro drawer');
+  ops.sell(b, { item: 'Maple Syrup', location: 'Border Store', quantity: 3, unitMinor: 999, currency: currency.saleCurrency(b, 'Border Store', 'Border Till', 'USD') });
+  ops.sell(b, { item: 'Maple Syrup', location: 'Border Store', quantity: 2, unitMinor: 1299, currency: currency.saleCurrency(b, 'Border Store', 'Border Till', 'CAD') });
+  for (const c of ['CAD', 'USD']) {
+    const t = reports.trialBalance(b, undefined, c);
+    assert.equal(t.total_debit_minor, t.total_credit_minor, `${c} balances on its own`);
+  }
+  assert.equal(b.balance(currency.cashIn(b, 'USD').id), 2997, 'the US dollars are in the US dollar drawer');
+});

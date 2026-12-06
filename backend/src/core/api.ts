@@ -604,6 +604,14 @@ export const CORE_CALLS: Record<string, CoreCall> = {
       void ops.sell(i, { item: a.itemName, location: a.locationName, quantity: Number(a.quantity), unitMinor: Number(a.unitPriceMinor), date: a.transdate || undefined, currency: currency.terminalCurrency(i, a.locationName, a.terminalName) });
     },
   },
+  // A sale at a till with a drawer for each currency, paid into one.
+  posSalePaidInSimple: {
+    params: ['businessName', 'locationName', 'terminalName', 'paidIn', 'itemName', 'quantity', 'unitPriceMinor', 'transdate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      void ops.sell(i, { item: a.itemName, location: a.locationName, quantity: Number(a.quantity), unitMinor: Number(a.unitPriceMinor), date: a.transdate || undefined, currency: currency.saleCurrency(i, a.locationName, a.terminalName, a.paidIn) });
+    },
+  },
   buyCurrencySimple: {
     params: ['businessName', 'ledger', 'currency', 'quantityMinor', 'totalMinor', 'transdate'],
     run: (a, s) => void currency.buyCurrency(inst(a, s), a.currency, Number(a.quantityMinor), Number(a.totalMinor), a.transdate || undefined),
