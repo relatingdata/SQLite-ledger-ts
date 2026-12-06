@@ -5,13 +5,13 @@
 // frontend API".
 
 import { randomBytes } from 'crypto';
-import { csvField } from '../../../shared-fixtures/csv.js';
+import { csvField, splitCsvLine, unescapeAscii } from '../../../shared-fixtures/csv.js';
 import { GLOBAL_BUSINESS, NotFound, Refused, type Instance } from './core.js';
 import type { Node } from './store.js';
 import * as ops from './ops.js';
 import { hashPassword, verifyPassword } from '../password.js';
 import { isRecording, startRecording, stopRecording } from '../recording.js';
-import { type CoreCall, type Session, Unauthorised, sessions, openCore, instance } from './context.js';
+import { type Args, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
 /** A list of strings in one field, as the frontend decodes it. */
 export function encodeList(values: string[]): string {
@@ -113,6 +113,7 @@ export const SESSION_CALLS: Record<string, CoreCall> = {
         if (!(err instanceof NotFound)) throw err;
       }
       if (!hash || !verifyPassword(a.password, hash)) throw new Unauthorised('Wrong username or password.');
+      if (openCore().is(openCore().open(a.username, GLOBAL_BUSINESS).user.id, 'Inactive')) throw new Unauthorised('This user is not active.');
       const token = randomBytes(24).toString('hex');
       sessions.set(token, { user: a.username, business: GLOBAL_BUSINESS, ledger: 'Actual' });
       return { row: userRow(token, a.username) };
@@ -242,3 +243,139 @@ export const SESSION_CALLS: Record<string, CoreCall> = {
     }),
   },
 };
+
+// --- users and their roles -----------------------------------------------------------
+// A user signs in as a user of the Global Business and works in a business
+// as one of its users, holding that business's roles.
+
+/** The business a users call is about: the one its form names, else the session's. */
+function usersOf(a: Args, s: Session): Instance {
+  return inst(a, s);
+}
+
+/** A user, by the id the users list gave, in the business and globally. */
+function userById(a: Args, s: Session): { here: Instance; node: Node; global: Instance; globalNode: Node } {
+  const here = usersOf(a, s);
+  const node = businessUsers(here).find((u) => String(u.id) === a.userId);
+  if (!node) throw new NotFound(`No user ${a.userId}.`);
+  const global = instance(s.user, GLOBAL_BUSINESS, 'Actual');
+  const globalNode = businessUsers(global).find((u) => u.name === node.name);
+  if (!globalNode) throw new NotFound(`"${node.name}" cannot sign in.`);
+  return { here, node, global, globalNode };
+}
+
+function applicationRoles(): Node[] {
+  const core = openCore();
+  return core.things(core.at(['Application', 'Roles']).id, 'Role');
+}
+
+/** A business's own users. */
+function businessUsers(inst: Instance): Node[] {
+  const users = inst.existingBranch('Users');
+  return users ? inst.core.things(users.id, 'User') : [];
+}
+
+/** Makes a signed-in user one of a business's users, if not already. */
+function joinBusiness(here: Instance, s: Session, username: string): void {
+  if (businessUsers(here).some((u) => u.name === username)) return;
+  const global = instance(s.user, GLOBAL_BUSINESS, 'Actual');
+  const source = businessUsers(global).find((u) => u.name === username);
+  if (!source) throw new NotFound(`No user named "${username}".`);
+  const made = here.core.thing(username, here.branch('Users').id, 'User', here.id);
+  const hash = here.core.value(source.id, 'Password Hash');
+  if (hash) here.core.relate(made.id, 'Password Hash', hash, here.id);
+}
+
+export const USER_CALLS: Record<string, CoreCall> = {
+  getUsers: {
+    params: [],
+    run: (a, s) => {
+      const here = usersOf(a, s);
+      const global = instance(s.user, GLOBAL_BUSINESS, 'Actual');
+      const inactive = new Set(businessUsers(global).filter((u) => global.core.is(u.id, 'Inactive')).map((u) => u.name));
+      return {
+        header: ['id', 'username', 'active', 'roles'],
+        rows: businessUsers(here).map((u) => [u.id, u.name, String(!inactive.has(u.name)), encodeList(ops.userRoles(here, u.name))]),
+      };
+    },
+  },
+  getRoles: { params: [], run: () => ({ header: ['id', 'name'], rows: applicationRoles().map((r) => [r.id, r.name]) }) },
+  // A new user who can sign in, made a user of the session's business with these roles.
+  createUser: {
+    params: ['username', 'password', 'roles'],
+    run: (a, s) => {
+      const name = a.username.trim();
+      if (a.password.length < 8) throw new Refused('A password has at least 8 characters.');
+      const roles = a.roles ? splitList(a.roles) : [];
+      const global = instance(s.user, GLOBAL_BUSINESS, 'Actual');
+      const here = usersOf(a, s);
+      let user!: Node;
+      global.store.tx(() => {
+        user = ops.createUser(global, name, a.password, here === global ? roles : []);
+        if (here !== global) {
+          joinBusiness(here, s, name);
+          ops.setUserRoles(here, name, roles);
+          user = businessUsers(here).find((u) => u.name === name)!;
+        }
+      });
+      return { row: [user.id, user.name, 'true', encodeList(roles)] };
+    },
+  },
+  setUserRolesApi: {
+    params: ['userId', 'roles'],
+    run: (a, s) => {
+      const { here, node } = userById(a, s);
+      ops.setUserRoles(here, node.name, a.roles ? splitList(a.roles) : []);
+    },
+  },
+  setUserActiveApi: {
+    params: ['userId', 'active'],
+    run: (a, s) => {
+      const { global, globalNode } = userById(a, s);
+      global.store.tx(() => global.core.relate(globalNode.id, 'Inactive', a.active !== 'true', global.id));
+      if (a.active !== 'true') for (const [token, session] of sessions) if (session.user === globalNode.name) sessions.delete(token);
+    },
+  },
+  changeUserPassword: {
+    params: ['userId', 'password'],
+    run: (a, s) => {
+      const { global, globalNode } = userById(a, s);
+      if (a.password.length < 8) throw new Refused('A password has at least 8 characters.');
+      global.store.tx(() => global.core.relate(globalNode.id, 'Password Hash', hashPassword(a.password), global.id));
+    },
+  },
+  // Who holds which role in a business.
+  getUserRoleMatrix: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const here = usersOf(a, s);
+      const users = businessUsers(here);
+      const assignments = users.flatMap((u) => ops.userRoles(here, u.name).map((r) => encodeList([u.name, r])));
+      return { row: [encodeList(users.map((u) => u.name)), encodeList(applicationRoles().map((r) => r.name)), encodeList(assignments)] };
+    },
+  },
+  // A user given a role in a business, made one of its users if need be.
+  setUserRoleInBusiness: {
+    params: ['businessName', 'username', 'roleName'],
+    run: (a, s) => {
+      const here = usersOf(a, s);
+      here.store.tx(() => {
+        joinBusiness(here, s, a.username);
+        const held = ops.userRoles(here, a.username);
+        if (!held.includes(a.roleName)) ops.setUserRoles(here, a.username, [...held, a.roleName]);
+      });
+    },
+  },
+  unsetUserRoleInBusiness: {
+    params: ['businessName', 'username', 'roleName'],
+    run: (a, s) => {
+      const here = usersOf(a, s);
+      ops.setUserRoles(here, a.username, ops.userRoles(here, a.username).filter((r) => r !== a.roleName));
+    },
+  },
+};
+
+/** A list sent in one field, as the frontend encodes it. */
+function splitList(field: string): string[] {
+  return splitCsvLine(field).map(unescapeAscii).filter(Boolean);
+}

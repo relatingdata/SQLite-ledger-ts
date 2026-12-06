@@ -32,7 +32,7 @@ import * as shipping from './shipping.js';
 import * as jobs from './jobs.js';
 import * as catalog from './catalog.js';
 import * as staging from './staging.js';
-import { SESSION_CALLS } from './calls-session.js';
+import { SESSION_CALLS, USER_CALLS } from './calls-session.js';
 import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
@@ -111,6 +111,7 @@ function exists(a: Args, s: Session): boolean {
 
 export const CORE_CALLS: Record<string, CoreCall> = {
   ...SESSION_CALLS,
+  ...USER_CALLS,
   ...BUSINESS_CALLS,
   ...LEDGER_CALLS,
   ...REPORT_CALLS,
