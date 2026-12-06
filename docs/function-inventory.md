@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1493 functions (1208 exported); 1084 are called from production code; 43 only from tests or tooling; 366 from nowhere the compiler could find.
+- **Backend:** 1493 functions (1208 exported); 1085 are called from production code; 42 only from tests or tooling; 366 from nowhere the compiler could find.
 - **Frontend library:** 788 functions (686 exported); 140 are called from production code; 9 only from tests or tooling; 639 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3820,7 +3820,7 @@ Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-busines
 inst(a: Args, s: Session): Instance
 ```
 
-Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×113, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×26); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×9); core/calls-ledger.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×29)
+Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×113, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×27); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×9); core/calls-ledger.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×29)
 
 ### `backend/src/core/core.ts`
 
@@ -5526,7 +5526,7 @@ Called from: production: core/api.ts (run ×1)
 payWages(inst: Instance, employeeName: string, hours?: number, paid?: boolean): Payslip
 ```
 
-Called from: tests: 3 call(s) in 1 file(s)
+Called from: production: core/calls-contacts.ts (run ×1) · tests: 3 call(s) in 1 file(s)
 
 **`reverseEntry`** *(exported)*
 

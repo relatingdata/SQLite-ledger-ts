@@ -147,6 +147,15 @@ export const CONTACT_CALLS: Record<string, CoreCall> = {
       });
     },
   },
+  // An employee paid: by the hour or a month of salary, the levy withheld
+  // and superannuation accrued; paid now unless on account.
+  payEmployeeWages: {
+    params: ['businessName', 'ledger', 'employeeName', 'hours', 'wagesExpenseAccount', 'paymentMethod', 'transdate'],
+    run: (a, s) => {
+      const p = ops.payWages(inst(a, s), a.employeeName, a.hours ? Number(a.hours) : undefined, a.paymentMethod !== 'onaccount');
+      return { row: [0, '', p.grossMinor, p.medicareLevyMinor, p.superannuationMinor, p.netMinor] };
+    },
+  },
   // --- departments and the organisation chart ------------------------------
   listDepartments: { params: ['businessName'], run: (a, s) => ({ header: ['id', 'name'], rows: departments(inst(a, s)).map((n, k) => [k + 1, n]) }) },
   createDepartment: {
