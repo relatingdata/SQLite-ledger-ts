@@ -1020,6 +1020,9 @@ export interface InvoiceInput {
   description?: string;
   lines: InvoiceLineInput[];
     source?: 'manual' | 'pos';
+  /** A tax rate of the business: each line given no tax is taxed at it,
+   * and posting with no tax account given posts the tax to its account. */
+  taxCode?: string;
 }
 
 export interface Invoice {
@@ -1072,6 +1075,10 @@ export function createInvoice(input: InvoiceInput, userId: UserId): number {
   const termDays = terms?.payment_terms_days ?? 30;
   const dueDate = db.prepare(`SELECT date(?, '+' || ? || ' days') AS d`).get(input.invoiceDate, termDays) as { d: string };
 
+  if (input.taxCode) {
+    const rate = getTaxRate(asBusinessName(input.business), input.taxCode);
+    input = { ...input, lines: input.lines.map((l) => (l.taxMinor ? l : { ...l, taxMinor: taxOn(l.amountMinor, rate.rate) })) };
+  }
   return db.transaction((): number => {
   const invoicesRoot = ensureSystemInvoicesRoot(userId);
   const invoiceEntity = Entity.create(`${input.business} — ${input.ledger} — ${input.reference}`, invoicesRoot.id, userId);
@@ -1093,6 +1100,7 @@ export function createInvoice(input: InvoiceInput, userId: UserId): number {
       user_id: userId,
       posted_journal_id: null,
       source: input.source ?? 'manual',
+      tax_code: input.taxCode ?? null,
     })
   );
 
@@ -1689,7 +1697,10 @@ export function postInvoice(
   const resolveAccount = revenueOrExpenseAccount;
   revenueOrExpenseAccount =
     typeof resolveAccount === 'function' ? (line: InvoiceLineInput & { id: number }) => inInvoiceCurrency(resolveAccount(line)) : inInvoiceCurrency(resolveAccount);
-  const tax = inInvoiceCurrency(taxAccount);
+  // No tax account given: the invoice's tax rate's account, if it has one.
+  const detail = db.prepare(`SELECT detail_json FROM current_entities WHERE id = ?`).get(id) as { detail_json: string | null } | undefined;
+  const taxCode = (JSON.parse(detail?.detail_json || '{}') as { tax_code?: string | null }).tax_code;
+  const tax = inInvoiceCurrency(taxAccount || (taxCode ? getTaxRate(asBusinessName(invoice.business), taxCode).account : 'Sales Tax Payable'));
   const baseSign = invoice.invoice_type === 'AR' ? 1 : -1;
   const sign = isCorrection ? -baseSign : baseSign;
 
@@ -6255,6 +6266,8 @@ export * from './db-stock.js';
 import { getLocation, setLocation, fifoCostMinor, getItemLocation, dispatchItems, receiveItems, transferItems, postQuantityMovement, getOrderStatus, todayAtLocation, getEffectiveSaleCurrency, getTerminalDrawers, ensureLocationCapacityAccount, createSystemEntity, type Location as StockLocation } from './db-stock.js';
 export * from './db-quotations.js';
 export * from './db-currency.js';
+import { getTaxRate, taxOn } from './db-tax.js';
+export * from './db-tax.js';
 export * from './db-reconciliation.js';
 export * from './db-projects.js';
 export * from './db-prototypes.js';

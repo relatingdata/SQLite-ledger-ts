@@ -1,0 +1,7 @@
+path,verify,screenshot,skip
+,,,false
+api,,,false
+,,,false
+,,manual-images/tax_rates,false
+api,,,false
+api,invoice_tax_to_its_rate,,false

@@ -160,7 +160,7 @@ A real, complete reference of every real screen this application has a route for
 | Users | Implemented |
 | Warehouses (via Locations) | Implemented |
 | Bank Accounts | Implemented |
-| Taxes | Not yet implemented |
+| Taxes | Implemented |
 | Currencies | Implemented |
 | Exchange Rates | Implemented |
 | Goods & Services (dedicated catalog) | Not yet implemented |

@@ -4176,6 +4176,33 @@ test('setContactCurrency: a customer and a provider in a foreign currency are in
   assert.throws(() => db.setContactCurrency(biz.business, customer, 'CAD', fx.userId), db.ValidationError, 'not once it has postings');
 });
 
+test('setTaxRate/listTaxRates/removeTaxRate/taxOn: a business\'s own tax rates; an invoice taxed at one, its tax posted to that rate\'s account', () => {
+  const biz = fx.freshBusiness('TaxRatesTest Co');
+  assert.deepEqual(db.listTaxRates(biz.business), []);
+  assert.throws(() => db.setTaxRate(biz.business, 'GST', 12000, 'Australia', fx.userId), db.ValidationError, 'not over 100%');
+  db.setTaxRate(biz.business, 'GST', 1000, 'Australia', fx.userId);
+  db.setTaxRate(biz.business, 'Wine Tax', 2900, 'Australia', fx.userId);
+  db.setTaxRate(biz.business, 'GST', 1000, 'Australia (federal)', fx.userId);
+  assert.deepEqual(db.listTaxRates(biz.business), [
+    { name: 'GST', rate: 1000, jurisdiction: 'Australia (federal)', account: 'GST Payable' },
+    { name: 'Wine Tax', rate: 2900, jurisdiction: 'Australia', account: 'Wine Tax Payable' },
+  ]);
+  assert.deepEqual([db.taxOn(12345, 1000), db.taxOn(-12345, 1000), db.taxOn(5, 1000)], [1235, -1235, 1]);
+  const customer = fx.uniqueName('Tax Customer');
+  db.createCustomer(customer, fx.userId);
+  const id = db.createInvoice({ invoiceType: 'AR', business: biz.business, ledger: biz.actualLedger, reference: 'INV-GST-1', counterpartyName: customer, invoiceDate: '2027-07-01', taxCode: 'GST', lines: [
+    { description: 'Taxed', quantity: null, unitPriceMinor: null, amountMinor: 10000, taxMinor: 0 },
+    { description: 'Given its own tax', quantity: null, unitPriceMinor: null, amountMinor: 5000, taxMinor: 250 },
+  ] }, fx.userId);
+  assert.equal(db.getInvoice(id)!.total_tax_minor, 1250, 'the untaxed line taxed at GST; the other keeps its own');
+  db.postInvoice(id, 'Sales Revenue', '', fx.userId);
+  const tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  assert.equal(tb.rows.find((r) => r.name === 'GST Payable')?.credit_minor, 1250, 'the tax to the rate\'s own account');
+  db.removeTaxRate(biz.business, 'Wine Tax', fx.userId);
+  assert.deepEqual(db.listTaxRates(biz.business).map((r) => r.name), ['GST']);
+  assert.throws(() => db.removeTaxRate(biz.business, 'Wine Tax', fx.userId), db.NotFoundError);
+});
+
 test('buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate', () => {
   const biz = fx.freshBusiness('CcyTradeTest Co');
   const home = fx.uniqueName('CAD');

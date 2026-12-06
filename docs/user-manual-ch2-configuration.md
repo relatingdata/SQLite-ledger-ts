@@ -103,6 +103,22 @@ Any real line with a small disclosure triangle next to it --- Accounts Receivabl
 
 ![The Balance Sheet, Assets/Liabilities/Equity each in their own box, Accounts Receivable and Inventory both expanded to show their own real detail underneath.](manual-images/m_balance_sheet.png)
 
+## Taxes
+
+Taxes (under Configuration) keeps the business's own taxes: GST, VAT, a
+state's sales tax. Each has a name, a rate and the jurisdiction that
+levies it. Adding one opens its own account for the tax owed, `GST
+Payable` for GST. Saving a tax of the same name changes its rate;
+**Remove** takes it off the list, and what was posted to its account
+stays.
+
+![Taxes: GST and Wine Equalisation Tax](manual-images/tax_rates.png)
+
+A sales or purchase invoice can name a **Tax rate**. Each of its lines
+with no tax of its own is then taxed at that rate, and when the invoice
+is posted with the tax account left blank, the tax goes to that rate's
+account.
+
 ## Currencies
 
 The home currency is the business's own: it is entered on New Business

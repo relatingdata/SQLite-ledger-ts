@@ -470,3 +470,34 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "callRouter: a call to an unknown function is a 404, never evaluated" (`backend/test/call-dispatch.test.ts`)
 - "the call-dispatch codecs: every decode is the exact inverse of its encode, including commas, quotes and empty values" (`backend/test/call-dispatch.test.ts`)
 - "the wire codec keeps a value with line breaks on one line: an XML document goes out and comes back whole" (`backend/test/call-dispatch.test.ts`)
+
+## Tax rates
+
+`backend/src/db-tax.ts`. A business keeps its own taxes (GST, VAT, a
+state sales tax) as a list (`TaxRate`), under its `Tax Rates`, each with
+its rate in hundredths of a percent (1000 is 10.00%), its jurisdiction,
+and its liability account, `<name> Payable` under Liability, opened when
+the tax is first added.
+
+- `setTaxRate(business, name, rate, jurisdiction, userId)` adds a rate,
+  or changes one of that name (0% to 100%).
+- `listTaxRates(business)` lists them by name; `getTaxRate(business,
+  name)` finds one.
+- `removeTaxRate(business, name, userId)` takes one off the list (it is
+  marked `Removed`; adding it again restores it). Its account, and what
+  was posted to it, stay.
+- `taxOn(amountMinor, rate)` is the tax on an amount, to the nearest
+  minor unit, half away from zero.
+
+An invoice may name a tax rate (`InvoiceInput.taxCode`, recorded as its
+`tax_code`): `createInvoice` taxes each line given no tax at it, and
+`postInvoice` given no tax account posts the tax to the rate's account
+(Sales Tax Payable for an invoice with none). The Taxes screen
+(`/setup/taxes`, records `taxRates`, actions `addTaxRate` and
+`removeTaxRate`) keeps the list; Sales and Purchase Invoices offer a
+**Tax rate** (choices `taxRates`). The core does the same (*Core
+Middleware*, "Tax rates").
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "setTaxRate/listTaxRates/removeTaxRate/taxOn: a business's own tax rates; an invoice taxed at one, its tax posted to that rate's account" (`backend/test/db.test.ts`)
+- "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)

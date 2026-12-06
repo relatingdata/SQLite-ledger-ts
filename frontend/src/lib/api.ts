@@ -1614,6 +1614,9 @@ export interface InvoiceInput {
   invoiceDate: string;
   description?: string;
   lines: InvoiceLine[];
+  /** A tax rate: lines with no tax are taxed at it, and its account
+   * takes the tax when the invoice is posted with no tax account. */
+  taxCode?: string;
 }
 
 export interface Invoice {
@@ -1711,10 +1714,18 @@ export const getInvoiceById = (id: number) =>
 export const createInvoice = (input: InvoiceInput) =>
   callRowWithLines(
     'createInvoice',
-    [input.invoiceType, input.business, input.ledger, input.reference, input.counterpartyName, input.invoiceDate, input.description],
+    [input.invoiceType, input.business, input.ledger, input.reference, input.counterpartyName, input.invoiceDate, input.description, input.taxCode],
     input.lines.map((l) => [l.description, l.quantity != null ? String(l.quantity) : undefined, l.unitPriceMinor != null ? String(l.unitPriceMinor) : undefined, String(l.amountMinor), l.taxMinor != null ? String(l.taxMinor) : undefined, l.itemName ?? undefined, l.dispatchReference ?? undefined]),
     (f): { id: number } => ({ id: Number(f[0]) })
   );
+/** The business's tax rates: name, rate (hundredths of a percent),
+ * jurisdiction and account. */
+export const listTaxRates = (business: BusinessName) =>
+  callTable('listTaxRates', [business], (f) => ({ name: f.name, rate: Number(f.rate), jurisdiction: f.jurisdiction, account: f.account }));
+/** Adds or changes a tax rate; its account. */
+export const setTaxRate = (business: BusinessName, name: string, rate: number, jurisdiction: string) => callRow('setTaxRate', [business, name, String(rate), jurisdiction], (f) => f[0]);
+/** Removes a tax rate from the list. */
+export const removeTaxRate = (business: BusinessName, name: string) => callRow('removeTaxRate', [business, name], () => undefined);
 export const postInvoiceById = (id: number, revenueOrExpenseAccount: string, taxAccount: string, restockInventory = false) =>
   callRow('postInvoiceById', [String(id), revenueOrExpenseAccount, taxAccount, String(restockInventory)], () => undefined);
 /** An on-account sale (AR) or purchase (AP): the invoice, the stock

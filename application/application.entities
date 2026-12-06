@@ -64,6 +64,11 @@ Root
     - :Parameter Name=priceMinor Type=text
     - :Parameter Name=durationHours Type=text
     - :Parameter Name=scheduledStart Type=text
+   addTaxRateSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=taxName Type=text
+    - :Parameter Name=percent Type=text
+    - :Parameter Name=jurisdiction Type=text
    allocatePaymentToInvoice :Call Client=allocatePaymentToInvoice
     - :Parameter Name="String(id)"
     - :Parameter Name=paymentReference
@@ -418,6 +423,12 @@ Root
     - :Parameter Name=locationName
     - :Parameter Name=takeDate
     - :Parameter Name=businessName
+   createTaxedSalesInvoiceSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=customerName Type=text
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=amountMinor Type=text
+    - :Parameter Name=taxCode Type=text
    createUncategorizedItem :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=itemName Type=text
@@ -790,6 +801,7 @@ Root
     - :Parameter Name=ledger
    listStagedEntries :Call Client=listStagedEntries
    listStagedPayments :Call Client=listStagedPayments
+   listTaxRates :Call Client=listTaxRates
    login :Call Client=apiLogin
     - :Parameter Name=username
     - :Parameter Name=password
@@ -1030,6 +1042,7 @@ Root
     - :Parameter Name="input.card_label ?? undefined"
    rejectQuotation :Call Client=rejectQuotation
     - :Parameter Name=reference
+   removeTaxRate :Call Client=removeTaxRate
    renameEntitySimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=oldName Type=text
@@ -1222,6 +1235,7 @@ Root
     - :Parameter Name="String(pageSize)"
    setSessionProfitCenter :Call Client=setSessionProfitCenter
     - :Parameter Name="profitCenterName ?? undefined"
+   setTaxRate :Call Client=setTaxRate
    setTranslation :Call Client=setTranslation
     - :Parameter Name=entity
     - :Parameter Name=language
@@ -1712,6 +1726,7 @@ Root
      a3 :Field Choices=providers Control=select Empty="Select\u2026" In=AP Label=Provider Name=provider "When Param"=type
      a4 :Field Choices=postedInvoices Control=select Empty="(none)" In=credit Label="Referencing which invoice" Name=referencesInvoice "When Param"=mode
      a5 :Field Label=Description Name=description Placeholder=optional
+     a6 :Field Choices=taxRates Control=select Empty="(none)" Hint="Each line given no tax is taxed at it." Label="Tax rate" Name=taxCode
     - :Section Action=createInvoice "Add Label"="+ Add line" In="new credit" Lines=blankInvoiceLine "Lines From"=mode Name=invoiceLines "Submit Label"="Save draft" "Table Class"=line-table "When Param"=mode
      a0 :Field Label=Description Name=description Placeholder=Description
      a1 :Field Label=Qty Name=quantity Placeholder=Qty
@@ -1723,7 +1738,7 @@ Root
     - :Section Action=postInvoice In="-" Name=post "Submit Label"=Post Title="Post to the ledger" "When Param"=mode "When State"="draft draft-note"
      a0 :Field In="- AR" Label="Revenue account" Name=account Placeholder="e.g. Sales Revenue" "When Param"=type
      a1 :Field In=AP Label="Expense account" Name=account Placeholder="e.g. Sales Revenue" "When Param"=type
-     a2 :Field Label="Tax account" Name=taxAccount Placeholder="e.g. Sales Tax Payable"
+     a2 :Field Hint="Blank: the invoice's tax rate's account, or Sales Tax Payable." Label="Tax account" Name=taxAccount Placeholder="e.g. Sales Tax Payable"
      a3 :Field Control=checkbox Hint="Restock inventory (goods were physically returned)" Label=Restock Name=restock "When State"=draft-note
     - :Section Action=exportEInvoice "Button Class"="btn secondary e-invoice-btn" In="-" Name=exportEInvoice "Submit Label"="Export as e-invoice (UBL 2.1)" "When Param"=mode "When State"="posted posted-open"
     - :Section Action=allocatePayment In="-" Name=allocate "Submit Label"=Allocate Title="Allocate a payment" "When Param"=mode "When State"=posted-open
@@ -2207,7 +2222,12 @@ Root
     - :Section Action=closePeriod Initial=closeThrough Name=close "Submit Label"="Close period" Title="Close period"
      a0 :Field Control=date Label="Close through date" Name=throughDate
     - :Section Action=reopenPeriod Name=reopen "Submit Label"="Reopen period" Title="Reopen period"
-   "/setup/taxes" :Screen Description="Configuring real tax rates and jurisdictions as their own maintained list, rather than the current fixed Sales Tax Payable account used throughout the simulation." Template=not-implemented Title=Taxes
+   "/setup/taxes" :Screen Intro="The business's own taxes \u2014 GST, VAT, a state sales tax \u2014 each with its rate, its jurisdiction and the liability account its tax goes to, opened when the tax is added. An invoice given a tax rate taxes each line given no tax at it, and posts the tax to its account." Template=forms Title=Taxes
+    - :Section Action=removeTaxRate Columns="name=Tax rate=Rate jurisdiction=Jurisdiction account=Account" Each=taxRates "Empty Text"="No tax rates yet." Name=rates "Submit Label"=Remove Title="Tax rates"
+    - :Section Action=addTaxRate Card=form-card Name=add "Submit Label"="Save tax rate" Title="Add or change a tax rate"
+     a0 :Field Label=Tax Name=taxName Placeholder="e.g. GST" Reset=yes
+     a1 :Field Label="Rate (%)" Name=taxPercent Placeholder="e.g. 10" Reset=yes
+     a2 :Field Label=Jurisdiction Name=jurisdiction Placeholder="e.g. Australia" Reset=yes
    "/setup/translations" :Screen Intro="Every real word or phrase this application uses, and its own, current translation into each real, existing language \u2014 add a new language below, or edit any word directly." "Lists Class"=layout Modes="single=Edit_one_word translate=Translate_between_languages" Template=list Title=Translations
     - :Section Mode=translate Name=pickers Pickers=yes
      a0 :Field Choices=languages Control=select Default=English Label="Reference language" Name=referenceLanguage

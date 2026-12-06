@@ -130,6 +130,9 @@ import {
   listStagedEntries,
   listStagedPayments,
   listDraftInvoices,
+  listTaxRates,
+  setTaxRate,
+  removeTaxRate,
   proposeSalesInvoices,
   generateSalesInvoices,
   discardDraftInvoice,
@@ -617,6 +620,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
+  /** The business's tax rates, by name. */
+  taxRates: async (business) => (await listTaxRates(asBusinessName(business))).map((r) => ({ value: r.name, label: `${r.name} (${(r.rate / 100).toFixed(2)}%)` })),
   /** The business's currencies, the home currency first. */
   businessCurrencies: async (business) => (await listBusinessCurrencies(asBusinessName(business))).map((x) => ({ value: x.currency, label: x.currency })),
   /** The items that have a bill of materials. */
@@ -2324,6 +2329,19 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
     return { message: `${t('Added.')} ${code}` };
   },
+  /** Adds a tax rate, or changes one of that name (taxName): its rate as
+   * a percentage (taxPercent, e.g. 10 or 7.25) and its jurisdiction. */
+  addTaxRate: async (c, v) => {
+    const name = (v.taxName ?? '').trim();
+    const percent = Number((v.taxPercent ?? '').replace('%', '').trim());
+    if (!name || v.taxPercent === undefined || v.taxPercent.trim() === '' || !Number.isFinite(percent)) throw new Invalid(t('Enter the tax\'s name and its rate as a percentage.'));
+    const account = await setTaxRate(asBusinessName(c.business), name, Math.round(percent * 100), v.jurisdiction ?? '');
+    return { message: `${t('Saved.')} ${name} \u2014 ${account}` };
+  },
+  /** Removes the tax rate chosen (key: its name) from the list. */
+  removeTaxRate: async (c, v) => {
+    await removeTaxRate(asBusinessName(c.business), v.key);
+  },
   /** Puts a customer's or provider's account (contact) in a currency
    * (contactCurrency): its invoices, receipts and payments are then in it. */
   setContactCurrency: async (c, v) => {
@@ -2562,6 +2580,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
       counterpartyName: type === 'AR' ? v.customer : v.provider,
       invoiceDate: v.invoiceDate,
       description: v.description,
+      taxCode: v.taxCode || undefined,
       lines: lines.map((l) => ({
         description: l.description,
         quantity: l.quantity ? Number(l.quantity) : null,
@@ -3155,6 +3174,12 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       const rate = (r: number | null) => (r === null ? '' : (r / 10000).toFixed(4));
       return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_accounts.join(', '), buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
     }),
+  /** The business's tax rates. */
+  taxRates: async (c) =>
+    (await listTaxRates(asBusinessName(c.business))).map((r) => ({
+      key: r.name, title: r.name, values: {}, options: {}, readonly: false,
+      cells: { name: r.name, rate: `${(r.rate / 100).toFixed(2)}%`, jurisdiction: r.jurisdiction, account: r.account },
+    })),
   /** The payments to providers staged in the session's ledger, awaiting
    * approval. */
   stagedPayments: async (c) =>

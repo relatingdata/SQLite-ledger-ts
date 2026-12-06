@@ -23,6 +23,9 @@ import {
   exportInvoiceAsUbl,
   importUblInvoiceAsDraft,
   listDraftInvoices,
+  listTaxRates,
+  setTaxRate,
+  removeTaxRate,
   proposeSalesInvoices,
   generateSalesInvoices,
   discardDraftInvoice,
@@ -137,6 +140,40 @@ export const invoicesFunctions: Record<string, BackendCall> = {
       throw err;
     }
   },
+  // Positional args: [0] business. One row per tax rate: name, rate
+  // (hundredths of a percent), jurisdiction, account.
+  listTaxRates: (v, user) => {
+    requireAuth(user);
+    const [business] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table(['name', 'rate', 'jurisdiction', 'account'], listTaxRates(asBusinessName(business)));
+  },
+  // Positional args: [0] business, [1] name, [2] rate (hundredths of a
+  // percent), [3] jurisdiction. Row: its account.
+  setTaxRate: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, name, rate, jurisdiction] = v;
+    if (!business || !name || rate === undefined || rate === '') throw new CallError(400, 'business, name and rate are all required.');
+    try {
+      return row(setTaxRate(asBusinessName(business), name, Number(rate), jurisdiction ?? '', asUserId(u.id)).account);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] name.
+  removeTaxRate: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, name] = v;
+    if (!business || !name) throw new CallError(400, 'business and name are both required.');
+    try {
+      removeTaxRate(asBusinessName(business), name, asUserId(u.id));
+      return row();
+    } catch (err) {
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
   // Positional args: [0] id. A draft invoice discarded (void).
   discardDraftInvoice: (v, user) => {
     requireRole(user, 'Administrator', 'Bookkeeper');
@@ -162,7 +199,7 @@ export const invoicesFunctions: Record<string, BackendCall> = {
 
   createInvoice: (v, user, lineItems) => {
     const admin = requireRole(user, 'Administrator', 'Bookkeeper');
-    const [invoiceType, business, ledger, reference, counterpartyName, invoiceDate, description] = v;
+    const [invoiceType, business, ledger, reference, counterpartyName, invoiceDate, description, taxCode] = v;
     if (!invoiceType || !business || !ledger || !reference || !counterpartyName || !invoiceDate) {
       throw new CallError(400, 'invoiceType, business, ledger, reference, counterpartyName and invoiceDate are all required.');
     }
@@ -177,10 +214,11 @@ export const invoicesFunctions: Record<string, BackendCall> = {
       dispatchReference: dispatchReference || null,
     }));
     try {
-      const id = createInvoice({ invoiceType: invoiceType as 'AR' | 'AP', business, ledger, reference, counterpartyName, invoiceDate, description, lines }, asUserId(admin.id));
+      const id = createInvoice({ invoiceType: invoiceType as 'AR' | 'AP', business, ledger, reference, counterpartyName, invoiceDate, description, lines, taxCode: taxCode || undefined }, asUserId(admin.id));
       return row(String(id));
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
       console.error(err);
       throw new CallError(500, 'Could not create invoice.');
     }
@@ -189,9 +227,10 @@ export const invoicesFunctions: Record<string, BackendCall> = {
   postInvoiceById: (v, user) => {
     const admin = requireRole(user, 'Administrator', 'Bookkeeper');
     const [id, revenueOrExpenseAccount, taxAccount, restockInventoryRaw] = v;
-    if (!id || !revenueOrExpenseAccount || !taxAccount) throw new CallError(400, 'id, revenueOrExpenseAccount and taxAccount are all required.');
+    // No tax account: the invoice's tax rate's, or Sales Tax Payable.
+    if (!id || !revenueOrExpenseAccount) throw new CallError(400, 'id and revenueOrExpenseAccount are both required.');
     try {
-      postInvoice(Number(id), revenueOrExpenseAccount, taxAccount, asUserId(admin.id), restockInventoryRaw === 'true');
+      postInvoice(Number(id), revenueOrExpenseAccount, taxAccount ?? '', asUserId(admin.id), restockInventoryRaw === 'true');
       return row();
     } catch (err) {
       if (err instanceof NotFoundError) throw new CallError(404, err.message);

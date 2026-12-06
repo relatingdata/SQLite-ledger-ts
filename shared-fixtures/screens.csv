@@ -495,3 +495,12 @@ POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidIn
 POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),6,quantity,.qty-input,text
 POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),7,unitPriceMinor,.price-input >> nth=0,money
 POS Sale Paid In,data,/pos,maybe-click:button:has-text('New sale'),posSalePaidInSimple,button:has-text('Complete Sale'),8,transdate,,text
+Add Tax Rate,data,/setup/taxes,,addTaxRateSimple,button:has-text('Save tax rate'),1,businessName,,text
+Add Tax Rate,data,/setup/taxes,,addTaxRateSimple,button:has-text('Save tax rate'),2,taxName,"input[placeholder='e.g. GST']",text
+Add Tax Rate,data,/setup/taxes,,addTaxRateSimple,button:has-text('Save tax rate'),3,percent,"input[placeholder='e.g. 10']",text
+Add Tax Rate,data,/setup/taxes,,addTaxRateSimple,button:has-text('Save tax rate'),4,jurisdiction,"input[placeholder='e.g. Australia']",text
+Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,1,businessName,,text
+Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,2,customerName,,text
+Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,3,reference,,text
+Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,4,amountMinor,,text
+Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,5,taxCode,,text

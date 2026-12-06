@@ -236,8 +236,14 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   postSalesInvoiceSimple: (a) => {
     const invoice = db.listInvoices(db.asBusinessName(a.businessName), db.asLedgerName('Actual'), { invoiceType: 'AR', source: 'all' }).find((i) => i.reference === a.reference);
     if (!invoice) throw new Error(`No sales invoice "${a.reference}" in ${a.businessName}.`);
-    db.postInvoice(invoice.id, 'Sales Revenue', 'Sales Tax Payable', db.asUserId(1));
+    // No tax account: its tax rate's, or Sales Tax Payable.
+    db.postInvoice(invoice.id, 'Sales Revenue', '', db.asUserId(1));
   },
+  // A tax rate of the business, its rate as a percentage.
+  addTaxRateSimple: (a) => db.setTaxRate(a.businessName as any, a.taxName, Math.round(Number(a.percent) * 100), a.jurisdiction ?? '', db.asUserId(1)),
+  // A draft sales invoice of one line, taxed at a tax rate.
+  createTaxedSalesInvoiceSimple: (a) =>
+    db.createInvoice({ invoiceType: 'AR', business: a.businessName, ledger: 'Actual', reference: a.reference, counterpartyName: a.customerName, invoiceDate: new Date().toISOString().slice(0, 10), taxCode: a.taxCode, lines: [{ description: a.reference, amountMinor: Number(a.amountMinor), taxMinor: 0 }] }, db.asUserId(1)),
   // The stock levels the stock listing's inputs keep for an item at a
   // location; an empty value leaves that level unset.
   setItemLocationLevelsSimple: (a) => {
@@ -831,6 +837,16 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     return !!own && own.total_debit_minor > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
+  // The row's invoice's tax went to its tax rate's account.
+  invoice_tax_to_its_rate: (a) => {
+    const business = a.businessName as any, ledger = db.asLedgerName('Actual');
+    const invoice = db.listInvoices(business, ledger, { invoiceType: 'AR', source: 'all' }).find((i) => i.reference === a.reference);
+    const detail = db.db.prepare(`SELECT detail_json FROM current_entities WHERE id = ?`).get(invoice?.id ?? -1) as { detail_json: string } | undefined;
+    const code = (JSON.parse(detail?.detail_json || '{}') as { tax_code?: string }).tax_code;
+    if (!invoice || !code || invoice.status !== 'posted') return false;
+    const row = db.getTrialBalance(business, ledger).rows.find((r) => r.name === `${code} Payable`);
+    return invoice.total_tax_minor > 0 && row?.credit_minor === invoice.total_tax_minor;
+  },
   currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home),
   // The row's currency is held in the row's expected number of bank
   // accounts under Cash at Bank.

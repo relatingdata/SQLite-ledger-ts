@@ -6,6 +6,7 @@
 import { Instance, NotFound, Refused, today } from './core.js';
 import type { Node } from './store.js';
 import { inCurrency } from './currency.js';
+import { taxRate, taxOn } from './tax.js';
 
 export type InvoiceType = 'AR' | 'AP';
 export type InvoiceStatus = 'draft' | 'posted' | 'void';
@@ -24,6 +25,8 @@ export interface CoreInvoice {
   date: string;
   source: string;
   status: InvoiceStatus;
+  /** Its tax rate, or ''. */
+  taxCode: string;
   lines: CoreInvoiceLine[];
   total: number;
   tax: number;
@@ -37,6 +40,9 @@ export interface NewInvoice {
   /** 'manual' (the default) or 'pos'. */
   source?: string;
   lines: CoreInvoiceLine[];
+  /** A tax rate: each line given no tax is taxed at it, and posting with
+   * no tax account posts the tax to its account. */
+  taxCode?: string;
 }
 
 function read(inst: Instance, node: Node): CoreInvoice {
@@ -53,6 +59,7 @@ function read(inst: Instance, node: Node): CoreInvoice {
     date: inst.core.value(node.id, 'Date') ?? '',
     source: inst.core.value(node.id, 'Source') ?? 'manual',
     status: (inst.core.value(node.id, 'Status') ?? 'draft') as InvoiceStatus,
+    taxCode: inst.core.related(node.id, 'Tax Code')?.name ?? '',
     lines,
     total: lines.reduce((s, l) => s + l.amount, 0),
     tax: lines.reduce((s, l) => s + l.tax, 0),
@@ -72,7 +79,10 @@ export function createInvoice(inst: Instance, input: NewInvoice): CoreInvoice {
     inst.core.relate(node.id, 'Date', input.date || today(), inst.id);
     inst.core.relate(node.id, 'Source', input.source || 'manual', inst.id);
     inst.core.relate(node.id, 'Status', 'draft', inst.id);
-    input.lines.forEach((l, n) => {
+    const rate = input.taxCode ? taxRate(inst, input.taxCode) : undefined;
+    if (rate) inst.core.relate(node.id, 'Tax Code', inst.existing('Tax Rates', rate.name)!.id, inst.id);
+    const lines = rate ? input.lines.map((l) => (l.tax ? l : { ...l, tax: taxOn(l.amount, rate.rate) })) : input.lines;
+    lines.forEach((l, n) => {
       const line = inst.core.thing(`Line ${n + 1}`, node.id, 'Invoice Line', inst.id);
       inst.core.relate(line.id, 'Description', l.description, inst.id);
       inst.core.relate(line.id, 'Amount', String(l.amount), inst.id);
@@ -103,11 +113,13 @@ export function invoices(inst: Instance, type?: InvoiceType, source = 'manual'):
  * account and Sales Tax Payable; a purchase from the provider's account
  * against the expense account and the tax account. The entry is named by
  * the invoice's reference and related to it. */
-export function postInvoice(inst: Instance, reference: string, account: string, taxAccount = 'Sales Tax Payable'): Node {
+export function postInvoice(inst: Instance, reference: string, account: string, taxAccountGiven?: string): Node {
   return inst.store.tx(() => {
     const node = inst.require('Invoices', reference, 'invoice');
     const inv = read(inst, node);
     if (inv.status !== 'draft') throw new Refused(`Invoice ${reference} is ${inv.status}, not a draft.`);
+    // No tax account given: its tax rate's account, or Sales Tax Payable.
+    const taxAccount = taxAccountGiven || (inv.taxCode ? taxRate(inst, inv.taxCode).account : 'Sales Tax Payable');
     const contact = inst.contact(inv.counterparty);
     const sign = inv.type === 'AR' ? 1 : -1;
     // A counterparty in a foreign currency is invoiced in it: the revenue

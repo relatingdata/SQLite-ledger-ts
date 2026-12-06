@@ -31,6 +31,7 @@ import * as currency from './currency.js';
 import * as reconcile from './reconcile.js';
 import * as reorder from './reorder.js';
 import * as invoices from './invoices.js';
+import * as tax from './tax.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -313,6 +314,14 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     params: ['businessName', 'reference'],
     run: (a, s) => void invoices.postInvoice(inst(a, s), a.reference, 'Sales Revenue'),
   },
+  addTaxRateSimple: {
+    params: ['businessName', 'taxName', 'percent', 'jurisdiction'],
+    run: (a, s) => ({ row: [tax.setTaxRate(inst(a, s), a.taxName, Math.round(Number(a.percent) * 100), a.jurisdiction ?? '').account] }),
+  },
+  createTaxedSalesInvoiceSimple: {
+    params: ['businessName', 'customerName', 'reference', 'amountMinor', 'taxCode'],
+    run: (a, s) => void invoices.createInvoice(inst(a, s), { type: 'AR', reference: a.reference, counterparty: a.customerName, taxCode: a.taxCode, lines: [{ description: a.reference, amount: Number(a.amountMinor), tax: 0 }] }),
+  },
   // A draft purchase invoice (a bill) of one line; then approved, posted
   // to the expense account chosen.
   createPurchaseInvoiceSimple: {
@@ -328,8 +337,8 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   listInvoices: {
     params: ['businessName', 'ledger', 'invoiceType', 'source'],
     run: (a, s) => ({
-      header: ['reference', 'counterparty', 'date', 'status', 'total_minor', 'tax_minor'],
-      rows: invoices.invoices(inst(a, s), (a.invoiceType || undefined) as invoices.InvoiceType | undefined, a.source || 'manual').map((i) => [i.reference, i.counterparty, i.date, i.status, i.total, i.tax]),
+      header: ['reference', 'counterparty', 'date', 'status', 'total_minor', 'tax_minor', 'tax_code'],
+      rows: invoices.invoices(inst(a, s), (a.invoiceType || undefined) as invoices.InvoiceType | undefined, a.source || 'manual').map((i) => [i.reference, i.counterparty, i.date, i.status, i.total, i.tax, i.taxCode]),
     }),
   },
   discardDraftInvoice: {

@@ -1138,7 +1138,7 @@ function migrateForMenuEntities() {
         { label: 'Users', href: '/setup/users', requiredRoles: 'Administrator' },
         { label: 'Warehouses', href: '/locations', requiredRoles: 'Administrator' },
         { label: 'Bank Accounts', href: '/setup/bank-accounts', requiredRoles: 'Administrator' },
-        { label: 'Taxes', href: '/setup/taxes', notImplemented: true, requiredRoles: 'Administrator' },
+        { label: 'Taxes', href: '/setup/taxes', requiredRoles: 'Administrator' },
         { label: 'Currencies', href: '/setup/currencies', requiredRoles: 'Administrator' },
         { label: 'Exchange Rates', href: '/exchange-rates', requiredRoles: 'Administrator' },
         { label: 'Hierarchies', href: '', isSubheading: true, requiredRoles: 'Administrator' },

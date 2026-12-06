@@ -79,6 +79,7 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `reconcile.ts` | Bank reconciliation: `importStatement`, `statementLines`, `autoMatch`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`, and the types `CoreStatementLine`, `CoreLedgerLine`, `CoreReconciliation`. |
 | `reorder.ts` | Reorder levels: `setItemLocationLevels`, `itemLevels`, `proposePurchaseOrders`, `generatePurchaseOrders`, and the types `CoreLevels`, `CoreProposedOrder`. |
 | `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
+| `tax.ts` | Tax rates: `setTaxRate`, `taxRates`, `taxRate`, `removeTaxRate`, `taxOn`, and the type `CoreTaxRate`. |
 | `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
 | `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out), token sessions, `openCore`, `resetCore`, `CORE_DB_PATH`. |
 
@@ -238,6 +239,21 @@ Over the frontend API: `createSalesInvoiceSimple`,
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "invoices: a draft posted once or discarded; deliveries against sales orders gathered into one invoice per customer, nothing posted twice" (`backend/test/core.test.ts`)
+
+## Tax rates (`tax.ts`)
+
+A tax rate is a thing (kind `Tax Rate`) under the business's `Tax
+Rates`, with its `Rate` (hundredths of a percent) and `Jurisdiction`;
+its account, `<name> Payable`, is opened under Liability when it is
+added. `removeTaxRate` marks it `Removed`; adding it again restores it.
+An invoice created with a `taxCode` is related to its rate (`Tax
+Code`) and taxes each line given no tax at it; `invoices.postInvoice`
+given no tax account posts the tax to the rate's account. Over the
+frontend API: `addTaxRateSimple`, `createTaxedSalesInvoiceSimple`, and
+`listInvoices` with each invoice's `tax_code`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "tax-rates" (`shared-fixtures/tests/tax-rates.csv`, on the core by `make test-steps-core`)
 
 ## Operations (`ops.ts`)
 

@@ -145,6 +145,12 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const own = totals.find((r) => r.currency === a.paidIn);
     return !!own && Number(own.total_debit_minor) > 0 && totals.every((r) => r.balanced === 'true');
   },
+  invoice_tax_to_its_rate: async (a, api) => {
+    const inv = (await api.must('listInvoices', [a.businessName, 'Actual', 'AR', 'all'])).table.find((r) => r.reference === a.reference);
+    if (!inv || !inv.tax_code || inv.status !== 'posted') return false;
+    const owed = Number((await api.must('getAccountBalance', [a.businessName, 'Actual', `${inv.tax_code} Payable`, ''])).row[0]);
+    return Number(inv.tax_minor) > 0 && owed === -Number(inv.tax_minor);
+  },
   currency_listed: async (a, api) => (await api.must('listBusinessCurrencies', [a.businessName])).table.some((r) => r.currency === a.currency.trim().toUpperCase() && r.home === 'false'),
   bank_accounts_in_currency: async (a, api) => {
     const r = (await api.must('listBusinessCurrencies', [a.businessName])).table.find((x) => x.currency === a.currency);
