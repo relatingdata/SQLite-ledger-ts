@@ -239,6 +239,9 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
     // No tax account: its tax rate's, or Sales Tax Payable.
     db.postInvoice(invoice.id, 'Sales Revenue', '', db.asUserId(1));
   },
+  // Goods & Services: a catalog entry added or changed.
+  saveCatalogItemSimple: (a) =>
+    db.saveCatalogItem(a.businessName as any, { name: a.name, kind: a.kind === 'service' ? 'service' : 'goods', group: a.group || undefined, unit: a.unit || undefined, barcode: a.barcode || undefined, price_minor: a.price ? Number(a.price) : undefined }, db.asUserId(1), a.hierarchy || undefined),
   // Jobs: opened, stores and time cards booked today, then closed.
   openJobSimple: (a) => db.createJob(a.businessName as any, a.jobName, a.customer || undefined, db.asUserId(1)),
   issueToJobSimple: (a) => db.issueToJob({ business: a.businessName as any, ledger: db.asLedgerName('Actual'), job: a.job, reference: a.reference, item: a.item, location: a.location, quantity: Number(a.quantity), date: new Date().toISOString().slice(0, 10) }, db.asUserId(1)),
@@ -846,6 +849,14 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     return !!own && own.total_debit_minor > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
+  // The row's catalog entry holds what the row gave it (a blank field is
+  // not checked), and its barcode finds it.
+  catalog_entry_saved: (a) => {
+    const e = db.listCatalog(a.businessName as any, a.hierarchy || undefined).find((x) => x.name === a.name);
+    if (!e) return false;
+    const want: [string | undefined, string | number | null][] = [[a.group, e.group], [a.unit, e.unit], [a.barcode, e.barcode], [a.price, e.price_minor]];
+    return want.every(([w, got]) => !w || String(got) === w) && (!a.barcode || db.findByBarcode(a.businessName as any, a.barcode)?.name === a.name);
+  },
   // The row's job carries cost (open), or is closed with its cost expensed
   // and nothing left in its account.
   job_costed: (a) => {
@@ -1394,6 +1405,7 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
         const locator = page.locator(resolvedSelector);
         if (field.field_type === 'select') await locator.selectOption({ label: value });
         else if (field.field_type === 'select_value') await locator.selectOption({ value });
+        else if (field.field_type === 'radio') await page.locator(`${resolvedSelector}[value="${value}"]`).check();
         else if (field.field_type === 'check') await (value === 'true' ? locator.check() : locator.uncheck());
         else if (field.field_type === 'money') await locator.fill((Number(value) / 100).toFixed(2));
         else if (field.field_type === 'rate') await locator.fill(value === '' ? '' : (Number(value) / 10000).toFixed(4));

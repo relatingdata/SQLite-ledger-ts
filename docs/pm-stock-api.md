@@ -614,6 +614,38 @@ order fulfilled by several receipts gets a reference for each.
 an order: zero means fully fulfilled; anything else is the open back
 order.
 
+## Goods & Services
+
+`backend/src/db-catalog.ts`. The catalog is the business's items read as
+what it sells: each `CatalogEntry` has its `kind` (goods, a stored item,
+or a service, `is_storable` false), its `group` (its value in an item
+hierarchy the business names, passed in and read by
+`getHierarchyParent`; no hierarchy is named in the code), `unit`,
+`barcode` (the item's UPC) and `price_minor` (its retail price).
+
+- `listCatalog(business, hierarchy?)` lists the business's items
+  (`listItems`) by group in that hierarchy, then name.
+- `findByBarcode(business, barcode)` finds the business's entry with a
+  barcode.
+- `saveCatalogItem(business, input, userId, hierarchy?)` adds an entry
+  (`createItem` under Items, a service not storable) or changes one; a
+  field left out is left as it is (`setItem` with the item's own
+  values). A group makes its value of the hierarchy given
+  (`ensureHierarchyValue`) if need be, then tags the item
+  (`setHierarchyParent`). Refused for no name, a negative price, a name
+  already used by something else, a barcode another entry has, or a
+  group with no hierarchy, an unknown one or one of locations.
+
+The Goods & Services screen (`/goods-services`; the choices
+`itemHierarchies` for `groupedBy`; records `catalog`;
+actions `saveCatalogEntry` and `lookUpBarcode`) lists, adds and changes
+entries and finds one by barcode. The core does the same (*Core
+Middleware*, "Goods & Services").
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "saveCatalogItem/listCatalog/findByBarcode: goods and services with their group in an item hierarchy of the business, unit, barcode and price; a barcode is one entry only, and a blank field is left as it is" (`backend/test/db.test.ts`)
+- "goods-services" (`shared-fixtures/tests/goods-services.csv`)
+
 ## Shipping
 
 `backend/src/db-shipping.ts`. A dispatch against a sales order

@@ -20,6 +20,9 @@ import {
   asUserId,
   asItemName,
   asBusinessName,
+  listCatalog,
+  findByBarcode,
+  saveCatalogItem,
 } from '../db.js';
 import { CallError, requireAuth, requireRole, row, table, type BackendCall } from '../call-dispatch.js';
 
@@ -36,7 +39,51 @@ interface ItemSummaryRow {
 }
 const ITEM_SUMMARY_HEADER: (keyof ItemSummaryRow)[] = ['name', 'description', 'unit_of_measure', 'upc', 'retail_price_minor', 'source_count', 'storage_origin', 'product', 'totalCount'];
 
+const CATALOG_HEADER = ['name', 'kind', 'group', 'unit', 'barcode', 'price_minor'] as const;
+const catalogRow = (e: { name: string; kind: string; group: string; unit: string; barcode: string; price_minor: number | null }) => ({ ...e, price_minor: e.price_minor === null ? '' : e.price_minor });
+
 export const itemsFunctions: Record<string, BackendCall> = {
+  // Positional args: [0] business, [1] the item hierarchy it is grouped
+  // by (optional). One row per catalog entry: name, kind (goods/service),
+  // group, unit, barcode, price (blank for none).
+  listCatalog: (v, user) => {
+    requireAuth(user);
+    const [business, hierarchy] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table([...CATALOG_HEADER], listCatalog(asBusinessName(business), hierarchy || undefined).map(catalogRow));
+  },
+  // Positional args: [0] business, [1] barcode. The entry with it, or 404.
+  findByBarcode: (v, user) => {
+    requireAuth(user);
+    const [business, barcode] = v;
+    if (!business || !barcode) throw new CallError(400, 'business and barcode are both required.');
+    const found = findByBarcode(asBusinessName(business), barcode);
+    if (!found) throw new CallError(404, `No entry with barcode ${barcode}.`);
+    const r = catalogRow(found);
+    return row(r.name, r.kind, r.group, r.unit, r.barcode, String(r.price_minor));
+  },
+  // Positional args: [0] business, [1] the item hierarchy it is grouped
+  // by, [2] name, [3] kind (goods/service, for a new entry), [4] group (a
+  // value of that hierarchy), [5] unit, [6] barcode, [7] price minor.
+  // A blank group, unit, barcode or price leaves it as it is.
+  saveCatalogItem: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, hierarchy, name, kind, group, unit, barcode, price] = v;
+    if (!business || !name) throw new CallError(400, 'business and name are both required.');
+    try {
+      saveCatalogItem(
+        asBusinessName(business),
+        { name, kind: kind === 'service' ? 'service' : 'goods', group: group || undefined, unit: unit || undefined, barcode: barcode || undefined, price_minor: price ? Number(price) : undefined },
+        asUserId(u.id),
+        hierarchy || undefined
+      );
+      return row();
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
   // Positional args: [0] business, [1] limit, [2] offset. The real result
   // (rows + a separate totalCount) is denormalized onto every row (see
   // matrix-reports.ts's own precedent) with one sentinel row (name='',

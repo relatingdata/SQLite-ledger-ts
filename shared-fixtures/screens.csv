@@ -527,3 +527,11 @@ Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),4,
 Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),5,hours,"input[placeholder='e.g. 7.5']",text
 Close Job,data,/jobs,,closeJobSimple,button:has-text('Close job'),1,businessName,,text
 Close Job,data,/jobs,,closeJobSimple,button:has-text('Close job'),2,job,"fieldset:has(> legend:text-is('Job')) select",select
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),1,businessName,,text
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),2,hierarchy,"fieldset:has(> legend:text-is('Grouped by')) select",select
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),3,name,"input[placeholder='e.g. Copper Pipe']",text
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),4,kind,input[name='catalogKind'],radio
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),5,group,"input[placeholder='e.g. Plumbing']",text
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),6,unit,"input[placeholder='e.g. metre']",text
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),7,barcode,"input[placeholder='e.g. 9300000000017']",text
+Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),8,price,".form-card:has-text('Add or change an entry') input[placeholder='0.00']",money

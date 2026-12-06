@@ -77,7 +77,7 @@ takes its base screen's (Variants, below):
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
 | `pivot` | Stock on Hand (`/reports/new-stock-on-hand`), Sales and Margin (`/reports/sales-margin`) | `Title`, `Intro`, `Row Axis`, `Column Axis`, `Axis Chooser` (`drag` or `select`), `Highlight`, `Highlight Across`, `Empty Text`, `Clear Label`; date `Field`s `fromDate`/`toDate`; one `Entry` per measure |
 | `tiles` | AR / AP, Stock, Reports (section index pages) | `Title`, `Intro`; one `Tile` (`Href`, `Title`, `Description`) per link |
-| `not-implemented` | 16 screens not built yet | `Title`, `Description` |
+| `not-implemented` | a screen not built yet (none now) | `Title`, `Description` |
 
 In `transaction`, fields before the first column go above the line grid
 and the rest below it. A `Field` has a `Name`, `Label` and `Control`:

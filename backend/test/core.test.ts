@@ -14,6 +14,7 @@ import * as reconcile from '../src/core/reconcile.js';
 import * as reorder from '../src/core/reorder.js';
 import * as invoices from '../src/core/invoices.js';
 import * as jobs from '../src/core/jobs.js';
+import * as catalog from '../src/core/catalog.js';
 
 let n = 0;
 function fresh(): Core {
@@ -657,4 +658,24 @@ test('jobs: stores cards and time cards gather the cost of a job in its own acco
   assert.equal(b.balance(b.accountNamed('Work in Progress \u2014 Refit').id), 0);
   assert.throws(() => jobs.bookTime(b, 'Refit', 'TC-2', 'Pat', 1, '2027-06-03'), Refused, 'a closed job takes no cards');
   assert.equal(reports.trialBalance(b).total_debit_minor, reports.trialBalance(b).total_credit_minor);
+});
+
+test('catalog: goods and services with their group in an item hierarchy of the business, unit, barcode and price; a barcode is one entry only, and a blank field is left as it is', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Catalogue', homeCurrency: 'AUD' });
+  const b = core.open('admin', 'Catalogue');
+  b.hierarchy('Trade', 'Items');
+  b.hierarchy('Region', 'Locations');
+  assert.throws(() => catalog.saveCatalogItem(b, { name: 'Pipe', group: 'Plumbing' }), Refused, 'a group needs its hierarchy');
+  assert.throws(() => catalog.saveCatalogItem(b, { name: 'Pipe', group: 'North' }, 'Region'), Refused, 'not a hierarchy of locations');
+  catalog.saveCatalogItem(b, { name: 'Pipe', kind: 'goods', group: 'Plumbing', unit: 'metre', barcode: '930', price: 1250 }, 'Trade');
+  catalog.saveCatalogItem(b, { name: 'Call-out', kind: 'service', group: 'Plumbing', unit: 'visit', price: 9500 }, 'Trade');
+  assert.throws(() => catalog.saveCatalogItem(b, { name: 'Call-out', barcode: '930' }), Refused, 'a barcode is one entry only');
+  catalog.saveCatalogItem(b, { name: 'Pipe', price: 1300 });
+  assert.deepEqual(catalog.catalog(b, 'Trade'), [
+    { name: 'Call-out', kind: 'service', group: 'Plumbing', unit: 'visit', barcode: '', price: 9500 },
+    { name: 'Pipe', kind: 'goods', group: 'Plumbing', unit: 'metre', barcode: '930', price: 1300 },
+  ]);
+  assert.equal(catalog.findByBarcode(b, '930')?.name, 'Pipe');
+  assert.throws(() => ops.receiveStock(b, 'R-1', 'Call-out', undefined, 1), Refused, 'a service is not stocked');
 });

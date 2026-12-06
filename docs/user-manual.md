@@ -243,6 +243,24 @@ Whatever real hierarchy exists under a category --- however many real levels dee
 
 A category or item being genuinely multi-currency on the *purchasing* side --- "Imported Beer," say, bought from an overseas brewery and invoiced in EUR --- says nothing about whether it's multi-currency on the *selling* side. The same imported beer might be sold to every domestic customer purely in the home currency, with the EUR fact confined entirely to the vendor relationship and its own real Cost of Goods Sold. Each real vendor source an item has already carries its own real currency (an item can genuinely be sourced from more than one vendor, in more than one currency, at once); a real, independently-set selling price, in a currency a location has actually nominated, is a separate, further fact --- never assumed from, or converted out of, the purchasing side's own currency.
 
+## Goods & Services
+
+Goods & Services (under Inventory) is the business's catalog of what it
+sells, in one table: goods it keeps in stock and services it does not
+(a call-out, an hour of labour), each with its unit, barcode and price.
+**Grouped by** picks one of the business's own item hierarchies (see
+"Making your reports insightful and more useful with Hierarchies"
+below); the table shows each entry's group in it, and an entry saved
+with a **Group** is put in that value, made the first time it is used,
+so the catalog's groups are the ones reports roll up by. **Add or change
+an entry** takes a name; saving a name already in the catalog changes
+that entry, and any field left blank stays as it was. Goods or service
+is chosen once, when the entry is added: a service is never received,
+dispatched or counted. A barcode belongs to one entry only; **Find by
+barcode** shows whose a scanned barcode is and its price.
+
+![Goods & Services: a pipe sold by the metre and a plumber's call-out](manual-images/goods_services.png)
+
 ## Purchase Order --- matching a vendor to what's actually being bought
 
 Choosing which real item to order on a **Purchase Order** narrows the vendor list down to that item's own, real, known suppliers --- the ones already on record in the Parts Catalog --- with the preferred one selected automatically and its own known price filled in. Picking a different, real, known alternate instead follows that source's own price too. If a genuinely new supplier is needed --- one this item has never been bought from before --- "Show all vendors" opens the full list; nothing is ever silently blocked, known suppliers are simply the sensible default.
@@ -259,16 +277,54 @@ Any real line with a small disclosure triangle next to it --- Accounts Receivabl
 
 ![The Balance Sheet, Assets/Liabilities/Equity each in their own box, Accounts Receivable and Inventory both expanded to show their own real detail underneath.](manual-images/m_balance_sheet.png)
 
+## Taxes
+
+Taxes (under Configuration) keeps the business's own taxes: GST, VAT, a
+state's sales tax. Each has a name, a rate and the jurisdiction that
+levies it. Adding one opens its own account for the tax owed, `GST
+Payable` for GST. Saving a tax of the same name changes its rate;
+**Remove** takes it off the list, and what was posted to its account
+stays.
+
+![Taxes: GST and Wine Equalisation Tax](manual-images/tax_rates.png)
+
+A sales or purchase invoice can name a **Tax rate**. Each of its lines
+with no tax of its own is then taxed at that rate, and when the invoice
+is posted with the tax account left blank, the tax goes to that rate's
+account.
+
 ## Currencies
 
-Currencies (under Configuration) lists the currencies the business
-transacts in: its home currency first, recorded when its banking is set
-up, then each foreign currency with its bank account and its buy and
-sell rates against the home currency. **Add currency** opens a foreign
-currency's bank account under Cash at Bank, `Cash at Bank (USD)` for US
-dollars; its rates are set on Exchange Rates.
+The home currency is the business's own: it is entered on New Business
+and recorded with the business, before any bank account. A currency and
+a bank account are separate things. A business may trade a currency it
+holds in no account, and it may open as many bank accounts as it needs,
+several in one currency if it likes.
 
-![Currencies: US dollars added beside the home currency](manual-images/currencies_setup.png)
+Currencies (under Configuration) lists the home currency first, then
+each foreign currency the business trades, with every bank account
+holding it and its buy and sell rates against the home currency.
+**Add currency** records a foreign currency; it opens no account.
+**Open bank account** opens one, under Cash at Bank, in the currency
+chosen: `Cash at Bank — Chase Operating (USD)`. Opening one in a
+currency not traded yet adds that currency too. Rates are set on
+Exchange Rates.
+
+![Currencies: two US dollar accounts and one in the home currency](manual-images/currencies_setup.png)
+
+A customer or provider may deal in a foreign currency: a US diner
+buying from a Canadian business pays in US dollars. Choose them under
+**A customer's or provider's currency**, pick their currency, and press
+**Set currency**. Their invoices, receipts and payments are then in that
+currency. The sale goes to `Sales Revenue (USD)` and its tax to
+`Sales Tax Payable (USD)`, and their money goes into, or is paid from,
+a bank account in that currency, so open one first. US dollars balance
+on their own, and nothing is converted when the customer pays. Holding
+the dollars is holding an item: what they gain or lose against the home
+currency shows when they are sold (Exchange Rates, **Sell currency**). A contact's
+currency cannot change once anything is posted to them.
+
+![Currencies: a customer put in US dollars](manual-images/contact_currency.png)
 
 ## Reporting across more than one currency
 
@@ -1090,6 +1146,35 @@ tax, and 2 at 10.00) become one invoice for 185.00:
 
 ![The invoice written](manual-images/generate_sales_invoices.png)
 
+## Shipping what was dispatched
+
+Shipping (its own menu) follows a Stock Dispatch on its way. **Ship a
+dispatch** takes a dispatch not shipped yet, the carrier, the tracking
+number, the date and any freight paid for it; the freight is booked as
+an expense, Freight Out, paid from Cash and Bank. Each dispatch is
+shipped once. When the carrier confirms delivery, **Delivered** on its
+row in Shipments records it.
+
+![Shipping: a dispatch shipped by StarTrack with its freight](manual-images/shipping.png)
+
+## Jobs
+
+A job is smaller work done for a customer, a repair or a refit, whose
+cost is gathered as it is spent (Jobs, under Projects & Jobs). **Open a
+job** gives it a name and, if you like, its customer. Then, as the work
+goes on:
+
+- a **Stores card** issues materials from a location to the job, at
+  their average cost;
+- a **Time card** books an employee's hours to it, at their hourly
+  wage.
+
+Both go into the job's own account, Work in Progress, and the job's
+cards list each one with its cost. **Close job** moves the whole cost to
+Job Costs, an expense; a closed job takes no more cards.
+
+![Jobs: a kitchen refit with its stores card and time card](manual-images/jobs.png)
+
 ## Approving in batches
 
 Some businesses want a second person to approve what is posted. Three
@@ -1718,6 +1803,14 @@ ten bottles at one, eight at the other.
 
 ![A sale at the USD till](manual-images-border-tutorial/pos_usd_sale.png)
 
+One till can do the work of both. Give it two currencies when adding
+it, "CAD USD", and it has a cash drawer for each. The POS Terminal then
+shows **Paid in** for that till: choose the currency the customer pays
+in, and the sale is priced, taken and recorded in it, its cash going
+into that drawer. The first currency is the drawer the till starts on.
+
+![One till with a drawer for each currency](manual-images/pos_two_drawers.png)
+
 The sale at the USD till is in US dollars from end to end: the US
 dollars go into `Cash at Bank (USD)` and the revenue into the USD
 version of the sales account. Its cost is a different matter. The
@@ -1943,14 +2036,14 @@ A real, complete reference of every real screen this application has a route for
 
 | Screen | Status |
 |---|---|
-| Shipping | Not yet implemented |
+| Shipping | Implemented |
 
 ## Projects & Jobs
 
 | Screen | Status |
 |---|---|
 | Projects (clock-in/clock-out) | Implemented |
-| Jobs | Not yet implemented |
+| Jobs | Implemented |
 
 ![The Projects screen — an employee clocking in and out against a real project.](manual-images/projects.png)
 
@@ -1972,10 +2065,10 @@ A real, complete reference of every real screen this application has a route for
 | Users | Implemented |
 | Warehouses (via Locations) | Implemented |
 | Bank Accounts | Implemented |
-| Taxes | Not yet implemented |
+| Taxes | Implemented |
 | Currencies | Implemented |
 | Exchange Rates | Implemented |
-| Goods & Services (dedicated catalog) | Not yet implemented |
+| Goods & Services (dedicated catalog) | Implemented |
 | Vocabulary | Implemented |
 | Translations | Implemented |
 

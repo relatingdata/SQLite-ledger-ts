@@ -6283,6 +6283,7 @@ export * from './db-currency.js';
 import { getTaxRate, taxOn } from './db-tax.js';
 export * from './db-shipping.js';
 export * from './db-jobs.js';
+export * from './db-catalog.js';
 export * from './db-tax.js';
 export * from './db-reconciliation.js';
 export * from './db-projects.js';

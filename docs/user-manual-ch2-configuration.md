@@ -87,6 +87,24 @@ Whatever real hierarchy exists under a category --- however many real levels dee
 
 A category or item being genuinely multi-currency on the *purchasing* side --- "Imported Beer," say, bought from an overseas brewery and invoiced in EUR --- says nothing about whether it's multi-currency on the *selling* side. The same imported beer might be sold to every domestic customer purely in the home currency, with the EUR fact confined entirely to the vendor relationship and its own real Cost of Goods Sold. Each real vendor source an item has already carries its own real currency (an item can genuinely be sourced from more than one vendor, in more than one currency, at once); a real, independently-set selling price, in a currency a location has actually nominated, is a separate, further fact --- never assumed from, or converted out of, the purchasing side's own currency.
 
+## Goods & Services
+
+Goods & Services (under Inventory) is the business's catalog of what it
+sells, in one table: goods it keeps in stock and services it does not
+(a call-out, an hour of labour), each with its unit, barcode and price.
+**Grouped by** picks one of the business's own item hierarchies (see
+"Making your reports insightful and more useful with Hierarchies"
+below); the table shows each entry's group in it, and an entry saved
+with a **Group** is put in that value, made the first time it is used,
+so the catalog's groups are the ones reports roll up by. **Add or change
+an entry** takes a name; saving a name already in the catalog changes
+that entry, and any field left blank stays as it was. Goods or service
+is chosen once, when the entry is added: a service is never received,
+dispatched or counted. A barcode belongs to one entry only; **Find by
+barcode** shows whose a scanned barcode is and its price.
+
+![Goods & Services: a pipe sold by the metre and a plumber's call-out](manual-images/goods_services.png)
+
 ## Purchase Order --- matching a vendor to what's actually being bought
 
 Choosing which real item to order on a **Purchase Order** narrows the vendor list down to that item's own, real, known suppliers --- the ones already on record in the Parts Catalog --- with the preferred one selected automatically and its own known price filled in. Picking a different, real, known alternate instead follows that source's own price too. If a genuinely new supplier is needed --- one this item has never been bought from before --- "Show all vendors" opens the full list; nothing is ever silently blocked, known suppliers are simply the sensible default.

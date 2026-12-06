@@ -133,6 +133,9 @@ import {
   listTaxRates,
   listShipments,
   listJobs,
+  listCatalog,
+  findByBarcode,
+  saveCatalogItem,
   getJobCards,
   createJob,
   issueToJob,
@@ -2344,6 +2347,24 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     return { message: `${t('Added.')} ${code}` };
   },
   /** Opens a job (jobName) for a customer (jobCustomer), and chooses it. */
+  /** Adds a catalog entry or changes one (catalogName): goods or a
+   * service (catalogKind, for a new one), its group (catalogGroup, a
+   * value of the hierarchy chosen, groupedBy), unit, barcode and price;
+   * a blank field is left as it is. */
+  saveCatalogEntry: async (c, v) => {
+    const name = (v.catalogName ?? '').trim();
+    if (!name) throw new Invalid(t('Enter the name.'));
+    const price = (v.catalogPrice ?? '').trim();
+    await saveCatalogItem(asBusinessName(c.business), v.groupedBy ?? '', name, v.catalogKind === 'service' ? 'service' : 'goods', (v.catalogGroup ?? '').trim(), (v.catalogUnit ?? '').trim(), (v.catalogBarcode ?? '').trim(), price ? parseMinorUnits(price) : null);
+    return { message: `${t('Saved.')} ${name}` };
+  },
+  /** The entry a barcode (lookupBarcode) belongs to. */
+  lookUpBarcode: async (c, v) => {
+    const code = (v.lookupBarcode ?? '').trim();
+    if (!code) throw new Invalid(t('Enter the barcode.'));
+    const e = await findByBarcode(asBusinessName(c.business), code);
+    return { message: `${e.name}${e.price_minor !== null ? ` \u2014 ${amount(e.price_minor)}` : ''}` };
+  },
   openJob: async (c, v) => {
     const name = (v.jobName ?? '').trim();
     if (!name) throw new Invalid(t('Enter the job\'s name.'));
@@ -3229,6 +3250,13 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_accounts.join(', '), buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
     }),
   /** The business's jobs and their cost so far. */
+  /** The business's catalog of goods and services, grouped by the item
+   * hierarchy chosen (groupedBy). */
+  catalog: async (c, _parent, v) =>
+    (await listCatalog(asBusinessName(c.business), v?.groupedBy ?? '')).map((e) => ({
+      key: e.name, title: e.name, values: {}, options: {}, readonly: true,
+      cells: { name: e.name, kind: e.kind === 'service' ? t('Service') : t('Goods'), group: e.group, unit: e.unit, barcode: e.barcode, price: e.price_minor === null ? '' : amount(e.price_minor) },
+    })),
   jobs: async (c) =>
     (await listJobs(asBusinessName(c.business))).map((j) => ({
       key: j.name, title: j.name, values: {}, options: {}, readonly: true,

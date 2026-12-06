@@ -215,6 +215,7 @@ per-screen special case:
 | `select` | `selectOption({ label: value })` — matches the visible option text |
 | `select_value` | `selectOption({ value })` — matches the option's `value` attribute, for screens whose visible label is more decorated than the data file's plain name (e.g. "Main Street Cellar (Springfield)") |
 | `check` | checks or unchecks a checkbox, from `value === 'true'` |
+| `radio` | checks the radio button among `field_selector`'s whose `value` attribute is the value (e.g. `goods`) |
 | `check_by_text` | for a generic multiselect-by-checkbox widget with no stable per-option selector: checks each comma-separated name within the container by its own visible `<label>` text |
 | `money` | converts a minor-units value (matching the API exactly, e.g. `350`) to the UI's whole-currency decimal display (`"3.50"`) before filling |
 | `rate` | an exchange rate kept to four decimal places as an integer (matching the API, e.g. `13600`), filled as the UI's decimal (`"1.3600"`) |
@@ -958,6 +959,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)
 - "jobs" (`shared-fixtures/tests/jobs.csv`)
+- "goods-services" (`shared-fixtures/tests/goods-services.csv`)
 - "assembly-from-bom" (`shared-fixtures/tests/assembly-from-bom.csv`)
 - "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
 - "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)

@@ -1718,6 +1718,15 @@ export const createInvoice = (input: InvoiceInput) =>
     input.lines.map((l) => [l.description, l.quantity != null ? String(l.quantity) : undefined, l.unitPriceMinor != null ? String(l.unitPriceMinor) : undefined, String(l.amountMinor), l.taxMinor != null ? String(l.taxMinor) : undefined, l.itemName ?? undefined, l.dispatchReference ?? undefined]),
     (f): { id: number } => ({ id: Number(f[0]) })
   );
+/** The business's catalog of goods and services. */
+export const listCatalog = (business: BusinessName, hierarchy: string) =>
+  callTable('listCatalog', [business, hierarchy], (f) => ({ name: f.name, kind: f.kind as 'goods' | 'service', group: f.group, unit: f.unit, barcode: f.barcode, price_minor: f.price_minor === '' ? null : Number(f.price_minor) }));
+/** The entry with a barcode. */
+export const findByBarcode = (business: BusinessName, barcode: string) =>
+  callRow('findByBarcode', [business, barcode], (f) => ({ name: f[0], kind: f[1] as 'goods' | 'service', group: f[2], unit: f[3], barcode: f[4], price_minor: f[5] === '' ? null : Number(f[5]) }));
+/** Adds a catalog entry or changes one; blank fields are left as they are. */
+export const saveCatalogItem = (business: BusinessName, hierarchy: string, name: string, kind: 'goods' | 'service', group: string, unit: string, barcode: string, priceMinor: number | null) =>
+  callRow('saveCatalogItem', [business, hierarchy, name, kind, group, unit, barcode, priceMinor === null ? '' : String(priceMinor)], () => undefined);
 /** The business's jobs: customer, status and cost so far. */
 export const listJobs = (business: BusinessName) =>
   callTable('listJobs', [business], (f) => ({ name: f.name, customer: f.customer, status: f.status as 'open' | 'closed', materials_minor: Number(f.materials_minor), labour_minor: Number(f.labour_minor), cost_minor: Number(f.cost_minor) }));

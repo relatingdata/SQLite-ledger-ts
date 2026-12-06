@@ -1,0 +1,9 @@
+# Goods & Services: a catalog of goods kept in stock and services not,
+# each with its unit, barcode and price, grouped by an item hierarchy of
+# the business's own; saving a name already in the catalog changes only
+# what is given.
+"Include","../common/business.csv"
+"Create Item Hierarchy Via Structure Popup","${business}","Trade","Items"
+"Save Catalog Item","${business}","Trade","Copper Pipe","goods","Plumbing","metre","9300000000017","1250"
+"Save Catalog Item","${business}","Trade","Call-out","service","Plumbing","visit","","9500"
+"Save Catalog Item","${business}","Trade","Copper Pipe","goods","","","","1300"

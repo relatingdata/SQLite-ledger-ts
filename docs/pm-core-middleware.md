@@ -255,6 +255,23 @@ frontend API: `shipDispatchSimple`, `markDeliveredSimple` and
 Tests (*Testing: Unit*, "Running the tests"):
 - "shipping" (`shared-fixtures/tests/shipping.csv`, on the core by `make test-steps-core`)
 
+## Goods & Services (`catalog.ts`)
+
+The catalog reads the business's items (kind `Item`) as what it sells:
+goods, or a service (`Storable` no), with `Unit Of Measure`, `Barcode`,
+`Retail Price` and its group: its value (`ops.groupOf`, set by
+`ops.setGroup`) in an item hierarchy the business names and the caller
+passes in. `catalog` lists them by group then name; `findByBarcode`
+finds one; `saveCatalogItem` adds or changes one, a field left out left
+as it is, a barcode one entry's only, a group refused without its
+hierarchy or in a hierarchy of locations. Over the
+frontend API: `saveCatalogItemSimple`, `listCatalog` and
+`findByBarcode`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "catalog: goods and services with their group in an item hierarchy of the business, unit, barcode and price; a barcode is one entry only, and a blank field is left as it is" (`backend/test/core.test.ts`)
+- "goods-services" (`shared-fixtures/tests/goods-services.csv`, on the core by `make test-steps-core`)
+
 ## Jobs (`jobs.ts`)
 
 A job is a thing (kind `Job`) under the business's `Jobs`, with its

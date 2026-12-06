@@ -163,7 +163,7 @@ A real, complete reference of every real screen this application has a route for
 | Taxes | Implemented |
 | Currencies | Implemented |
 | Exchange Rates | Implemented |
-| Goods & Services (dedicated catalog) | Not yet implemented |
+| Goods & Services (dedicated catalog) | Implemented |
 | Vocabulary | Implemented |
 | Translations | Implemented |
 

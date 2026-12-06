@@ -150,6 +150,7 @@ down.
 | Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` | `createInvoice` (recorded as posted by the dispatch) |
 | Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` | `dispatchItems`, `receiveItems`, `postJournalEntry` |
 | Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` | `SHIP-<dispatch>` (freight) |
+| Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` | none: the catalog posts nothing |
 | Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` | `<card>`, `<card>-OUT`, `JOB-<job>-CLOSE` |
 | Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` | none (opens each tax's account) |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` | none (opens bank accounts) |
@@ -164,9 +165,9 @@ purchase, receipt and payment, Reconciliation and Exchange Rates.
 Every one of these stages into the one `journal_entry_staging` table
 (*The Journal API*, "Staging").
 
-Screens not built yet are stub pages (template `not-implemented`,
-marked ⚠️ in the menu): `/goods-services`. The Screens Inventory below marks them "Not
-implemented".
+Every screen is built: none uses the stub template (`not-implemented`,
+marked ⚠️ in the menu) now. The Screens Inventory below would mark one
+"Not implemented".
 
 ## Screens inventory
 

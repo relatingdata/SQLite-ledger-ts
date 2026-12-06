@@ -34,6 +34,7 @@ import * as invoices from './invoices.js';
 import * as tax from './tax.js';
 import * as shipping from './shipping.js';
 import * as jobs from './jobs.js';
+import * as catalog from './catalog.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -323,6 +324,27 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   markDeliveredSimple: {
     params: ['businessName', 'dispatch'],
     run: (a, s) => shipping.markDelivered(inst(a, s), a.dispatch, today()),
+  },
+  saveCatalogItemSimple: {
+    params: ['businessName', 'hierarchy', 'name', 'kind', 'group', 'unit', 'barcode', 'price'],
+    run: (a, s) => void catalog.saveCatalogItem(inst(a, s), { name: a.name, kind: a.kind === 'service' ? 'service' : 'goods', group: a.group || undefined, unit: a.unit || undefined, barcode: a.barcode || undefined, price: a.price ? Number(a.price) : undefined }, a.hierarchy || undefined),
+  },
+  // One row per catalog entry.
+  listCatalog: {
+    params: ['businessName', 'hierarchy'],
+    run: (a, s) => ({
+      header: ['name', 'kind', 'group', 'unit', 'barcode', 'price_minor'],
+      rows: catalog.catalog(inst(a, s), a.hierarchy || undefined).map((e) => [e.name, e.kind, e.group, e.unit, e.barcode, e.price === null ? '' : e.price]),
+    }),
+  },
+  // The entry with a barcode.
+  findByBarcode: {
+    params: ['businessName', 'barcode'],
+    run: (a, s) => {
+      const e = catalog.findByBarcode(inst(a, s), a.barcode);
+      if (!e) throw new NotFound(`No entry with barcode ${a.barcode}.`);
+      return { row: [e.name, e.kind, e.group, e.unit, e.barcode, e.price === null ? '' : e.price] };
+    },
   },
   openJobSimple: { params: ['businessName', 'jobName', 'customer'], run: (a, s) => jobs.openJob(inst(a, s), a.jobName, a.customer) },
   issueToJobSimple: {

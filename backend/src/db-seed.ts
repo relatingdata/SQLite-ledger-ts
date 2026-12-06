@@ -1078,6 +1078,7 @@ function migrateForMenuEntities() {
         { label: 'Providers', href: '/contacts?focus=providers' },
         { label: 'Manufacturers', href: '/contacts' },
         { label: 'Inventory Catalog', href: '/items' },
+        { label: 'Goods & Services', href: '/goods-services' },
         { label: 'Inventory Listing', href: '/stock/listing' },
         { label: 'Inventory and Storage', href: '/reports/storage-space' },
         { label: 'Stock Take', href: '/stock/stock-take' },

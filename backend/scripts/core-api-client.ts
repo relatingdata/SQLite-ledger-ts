@@ -145,6 +145,13 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const own = totals.find((r) => r.currency === a.paidIn);
     return !!own && Number(own.total_debit_minor) > 0 && totals.every((r) => r.balanced === 'true');
   },
+  catalog_entry_saved: async (a, api) => {
+    const e = (await api.must('listCatalog', [a.businessName, a.hierarchy ?? ''])).table.find((r) => r.name === a.name);
+    if (!e) return false;
+    const want: [string | undefined, string][] = [[a.group, e.group], [a.unit, e.unit], [a.barcode, e.barcode], [a.price, e.price_minor]];
+    if (!want.every(([w, got]) => !w || got === w)) return false;
+    return !a.barcode || (await api.must('findByBarcode', [a.businessName, a.barcode])).row[0] === a.name;
+  },
   // The row's job carries its cost (open), or is closed with its cost
   // expensed and nothing left in its account.
   job_costed: async (a, api) => {

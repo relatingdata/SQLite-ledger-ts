@@ -7800,3 +7800,24 @@ test('createRecurringJournal now rejects a start-date entry that is balanced in 
   assert.ok(db.getEntityTree().some((e) => e.name === usdCash), 'sanity: the accounts used above are real');
   void reference;
 });
+
+test('saveCatalogItem/listCatalog/findByBarcode: goods and services with their group in an item hierarchy of the business, unit, barcode and price; a barcode is one entry only, and a blank field is left as it is', () => {
+  const biz = fx.freshBusiness('CatalogTest Co');
+  const pipe = fx.uniqueName('Copper Pipe');
+  const callout = fx.uniqueName('Call-out');
+  const code = fx.uniqueName('930');
+  const trade = fx.uniqueName('Trade');
+  db.ensureHierarchy(biz.business, trade, fx.userId, 'Items');
+  assert.throws(() => db.saveCatalogItem(biz.business, { name: pipe, group: 'Plumbing' }, fx.userId), db.ValidationError, 'a group needs its hierarchy');
+  db.saveCatalogItem(biz.business, { name: pipe, kind: 'goods', group: 'Plumbing', unit: 'metre', barcode: code, price_minor: 1250 }, fx.userId, trade);
+  db.saveCatalogItem(biz.business, { name: callout, kind: 'service', group: 'Plumbing', unit: 'visit', price_minor: 9500 }, fx.userId, trade);
+  assert.throws(() => db.saveCatalogItem(biz.business, { name: callout, barcode: code }, fx.userId), db.ValidationError, 'a barcode is one entry only');
+  assert.throws(() => db.saveCatalogItem(biz.business, { name: pipe, price_minor: -1 }, fx.userId), db.ValidationError, 'no negative price');
+  db.saveCatalogItem(biz.business, { name: pipe, price_minor: 1300 }, fx.userId);
+  const entries = db.listCatalog(biz.business, trade);
+  assert.deepEqual(entries.find((e) => e.name === pipe), { name: pipe, kind: 'goods', group: 'Plumbing', unit: 'metre', barcode: code, price_minor: 1300 });
+  assert.equal(entries.find((e) => e.name === callout)?.kind, 'service');
+  assert.equal(db.listCatalog(biz.business).find((e) => e.name === pipe)?.group, '', 'not grouped');
+  assert.equal(db.findByBarcode(biz.business, code)?.name, pipe);
+  assert.equal(db.findByBarcode(biz.business, 'no-such-code'), undefined);
+});
