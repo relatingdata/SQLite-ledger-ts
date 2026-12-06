@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1476 functions (1208 exported); 1067 are called from production code; 43 only from tests or tooling; 366 from nowhere the compiler could find.
+- **Backend:** 1481 functions (1208 exported); 1072 are called from production code; 43 only from tests or tooling; 366 from nowhere the compiler could find.
 - **Frontend library:** 784 functions (682 exported); 141 are called from production code; 9 only from tests or tooling; 634 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3390,6 +3390,48 @@ created(n: Node): { row: number[]; }
 
 Called from: production: core/calls-contacts.ts (run ×4)
 
+### `backend/src/core/calls-entities.ts`
+
+**`shown`**
+
+```
+shown(core: Core, n: Node): boolean
+```
+
+Called from: production: core/calls-entities.ts (search ×1, walk ×1)
+
+**`treeRows`**
+
+```
+treeRows(core: Core, top: Node): (string | number)[][]
+```
+
+Called from: production: core/calls-entities.ts (run ×1)
+
+**`nodeRow`**
+
+```
+nodeRow(n: Node): (string | number)[]
+```
+
+Called from: production: core/calls-entities.ts (run ×3)
+
+**`named`**
+
+```
+named(core: Core, name: string, within?: Node): Node | undefined
+```
+
+Called from: production: core/calls-entities.ts (run ×3)
+
+**`entity`**
+
+```
+entity(core: Core, id: string): Node
+```
+
+Called from: production: core/calls-entities.ts (run ×4)
+
 ### `backend/src/core/calls-ledger.ts`
 
 **`stagedRows`**
@@ -3656,7 +3698,7 @@ Called from: production: core/api.ts (run ×1) · tests: 6 call(s) in 1 file(s)
 openCore(path?: string): Core
 ```
 
-Called from: production: core/api.ts (exists ×1); core/calls-businesses.ts (typeAccounts ×1); core/calls-contacts.ts (typeNames ×1); core/calls-session.ts (businessesOf ×1, languages ×1, menuRows ×1, run ×8, translations ×1); core/calls-structure.ts (locationTypes ×1); core/context.ts (instance ×1)
+Called from: production: core/api.ts (exists ×1); core/calls-businesses.ts (typeAccounts ×1); core/calls-contacts.ts (typeNames ×1); core/calls-entities.ts (run ×5); core/calls-session.ts (businessesOf ×1, languages ×1, menuRows ×1, run ×8, translations ×1); core/calls-structure.ts (locationTypes ×1); core/context.ts (instance ×1)
 
 **`resetCore`** *(exported)*
 
@@ -3680,7 +3722,7 @@ Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-busines
 inst(a: Args, s: Session): Instance
 ```
 
-Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×114, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×16); core/calls-ledger.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×9)
+Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×114, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×16); core/calls-entities.ts (run ×5); core/calls-ledger.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×9)
 
 ### `backend/src/core/core.ts`
 
@@ -3730,7 +3772,7 @@ Called from: production: core/calls-businesses.ts (typeAccounts ×1); core/calls
 Core.relate(thing: number, relation: string, target: Target, by: number): void
 ```
 
-Called from: production: core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×1, setTyped ×2); core/calls-session.ts (run ×3, setOwn ×1); core/calls-structure.ts (run ×5, saveLocation ×3); core/catalog.ts (saveCatalogItem ×3); core/core.ts (copy ×2, Core.install ×3, Core.thing ×1, Instance.contactAccount ×1, Instance.hierarchy ×1, Instance.instantiate ×1, and 4 more); core/currency.ts (addBankAccount ×1, addCurrency ×1, cashIn ×1, createPosTerminal ×2, inCurrency ×2, setContactCurrency ×1, and 1 more); core/invoices.ts (createInvoice ×9, discardDraftInvoice ×1, generateSalesInvoices ×3, postInvoice ×1); and 7 more file(s)
+Called from: production: core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×1, setTyped ×2); core/calls-entities.ts (run ×1); core/calls-session.ts (run ×3, setOwn ×1); core/calls-structure.ts (run ×5, saveLocation ×3); core/catalog.ts (saveCatalogItem ×3); core/core.ts (copy ×2, Core.install ×3, Core.thing ×1, Instance.contactAccount ×1, Instance.hierarchy ×1, Instance.instantiate ×1, and 4 more); core/currency.ts (addBankAccount ×1, addCurrency ×1, cashIn ×1, createPosTerminal ×2, inCurrency ×2, setContactCurrency ×1, and 1 more); and 8 more file(s)
 
 **`Core.related`** *(exported)*
 
@@ -3746,7 +3788,7 @@ Called from: production: core/accounts.ts (accounts ×1, local ×1); core/api.ts
 Core.value(thing: number, relation: string): string | undefined
 ```
 
-Called from: production: core/accounts.ts (chart ×1); core/api.ts (run ×2); core/calls-contacts.ts (typedRows ×1, value ×1); core/calls-ledger.ts (run ×1, summary ×1); core/calls-reports.ts (reportingPeriods ×2); core/calls-session.ts (menuRows ×1, read ×1, run ×5, value ×2); core/calls-structure.ts (run ×3, value ×1); core/catalog.ts (catalog ×2); and 10 more file(s) · tests: 5 call(s) in 1 file(s)
+Called from: production: core/accounts.ts (chart ×1); core/api.ts (run ×2); core/calls-contacts.ts (typedRows ×1, value ×1); core/calls-entities.ts (walk ×1); core/calls-ledger.ts (run ×1, summary ×1); core/calls-reports.ts (reportingPeriods ×2); core/calls-session.ts (menuRows ×1, read ×1, run ×5, value ×2); core/calls-structure.ts (run ×3, value ×1); and 11 more file(s) · tests: 5 call(s) in 1 file(s)
 
 **`Core.number`** *(exported)*
 
@@ -3762,7 +3804,7 @@ Called from: production: core/catalog.ts (catalog ×1); core/currency.ts (exchan
 Core.is(thing: number, relation: string): boolean
 ```
 
-Called from: production: core/accounts.ts (chart ×1); core/calls-contacts.ts (typedRows ×1); core/core.ts (Core.open ×1, Core.things ×1, Instance.entriesMarked ×1, Instance.existing ×1, Instance.isHeader ×2); core/staging.ts (entryNode ×1, stageLine ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/accounts.ts (chart ×1); core/calls-contacts.ts (typedRows ×1); core/calls-entities.ts (search ×1, walk ×1); core/core.ts (Core.open ×1, Core.things ×1, Instance.entriesMarked ×1, Instance.existing ×1, Instance.isHeader ×2); core/staging.ts (entryNode ×1, stageLine ×1) · tests: 2 call(s) in 1 file(s)
 
 **`Core.kind`** *(exported)*
 
@@ -3778,7 +3820,7 @@ Called from: production: core/core.ts (Core.thing ×1)
 Core.kindOf(id: number): string | undefined
 ```
 
-Called from: production: core/core.ts (Core.findNamed ×1, Core.things ×1, Instance.existing ×1, walk ×1); core/ops.ts (mirror ×1)
+Called from: production: core/calls-entities.ts (run ×1, walk ×2); core/core.ts (Core.findNamed ×1, Core.things ×1, Instance.existing ×1, walk ×1); core/ops.ts (mirror ×1)
 
 **`Core.thing`** *(exported)*
 
@@ -3794,7 +3836,7 @@ Called from: production: core/api.ts (run ×1); core/calls-businesses.ts (run ×
 Core.things(parent: number, kind?: string): Node[]
 ```
 
-Called from: production: core/accounts.ts (accounts ×1, chart ×2, local ×2); core/calls-businesses.ts (typeAccounts ×1, walk ×1); core/calls-contacts.ts (contactsOf ×1, typeNames ×1); core/calls-ledger.ts (entries ×1); core/calls-session.ts (businessesOf ×1, languages ×1, menuRows ×2, read ×1, run ×3); core/calls-structure.ts (locationTypes ×2, run ×2); core/catalog.ts (catalog ×1); core/core.ts (Core.find ×1, Instance.accountNamed ×1, Instance.contactAccount ×1, Instance.entriesMarked ×1, Instance.existingProductAccount ×1, Instance.existingQuantityAccount ×1, and 3 more); and 10 more file(s) · tests: 4 call(s) in 1 file(s)
+Called from: production: core/accounts.ts (accounts ×1, chart ×2, local ×2); core/calls-businesses.ts (typeAccounts ×1, walk ×1); core/calls-contacts.ts (contactsOf ×1, typeNames ×1); core/calls-entities.ts (run ×1); core/calls-ledger.ts (entries ×1); core/calls-session.ts (businessesOf ×1, languages ×1, menuRows ×2, read ×1, run ×3); core/calls-structure.ts (locationTypes ×2, run ×2); core/catalog.ts (catalog ×1); and 11 more file(s) · tests: 4 call(s) in 1 file(s)
 
 **`Core.find`** *(exported)*
 
@@ -5766,7 +5808,7 @@ Called from: production: core/store.ts (Store.create ×1, Store.load ×1)
 Store.tx<T>(fn: () => T): T
 ```
 
-Called from: production: core/api.ts (ensureValue ×1, run ×9); core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×1, setTyped ×1); core/calls-session.ts (run ×3, setOwn ×1); core/calls-structure.ts (run ×3, saveLocation ×1); core/catalog.ts (saveCatalogItem ×1); core/core.ts (Core.install ×1, Instance.copy ×1, Instance.create ×1, Instance.post ×1, Instance.relate ×1); core/currency.ts (addBankAccount ×1, addCurrency ×1, buyCurrency ×1, createPosTerminal ×1, sellCurrency ×1, setContactCurrency ×1, and 2 more); and 9 more file(s) · tests: 9 call(s) in 1 file(s)
+Called from: production: core/api.ts (ensureValue ×1, run ×9); core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×1, setTyped ×1); core/calls-entities.ts (run ×4); core/calls-session.ts (run ×3, setOwn ×1); core/calls-structure.ts (run ×3, saveLocation ×1); core/catalog.ts (saveCatalogItem ×1); core/core.ts (Core.install ×1, Instance.copy ×1, Instance.create ×1, Instance.post ×1, Instance.relate ×1); and 10 more file(s) · tests: 9 call(s) in 1 file(s)
 
 **`Store.get`** *(exported)*
 
@@ -5774,7 +5816,7 @@ Called from: production: core/api.ts (ensureValue ×1, run ×9); core/calls-busi
 Store.get(id: number): Node
 ```
 
-Called from: production: core/calls-ledger.ts (run ×1); core/calls-reports.ts (isCogs ×1, nodeFor ×1, run ×1); core/core.ts (copy ×2, Core.copy ×1, Core.ensurePath ×1, Core.related ×1, Instance.instantiate ×1, Instance.post ×1, and 1 more); core/ops.ts (mirror ×2, previewRollover ×1, renameByName ×1, rollover ×2); core/reconcile.ts (ledgerLines ×1); core/reorder.ts (itemLevels ×1); core/store.ts (Store.point ×1, Store.rename ×1); entities/entities-text.ts (path ×1, target ×1, write ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (entity ×1, run ×4, shown ×1); core/calls-ledger.ts (run ×1); core/calls-reports.ts (isCogs ×1, nodeFor ×1, run ×1); core/core.ts (copy ×2, Core.copy ×1, Core.ensurePath ×1, Core.related ×1, Instance.instantiate ×1, Instance.post ×1, and 1 more); core/ops.ts (mirror ×2, previewRollover ×1, renameByName ×1, rollover ×2); core/reconcile.ts (ledgerLines ×1); core/reorder.ts (itemLevels ×1); core/store.ts (Store.point ×1, Store.rename ×1); and 1 more file(s) · tests: 2 call(s) in 1 file(s)
 
 **`Store.child`** *(exported)*
 
@@ -5782,7 +5824,7 @@ Called from: production: core/calls-ledger.ts (run ×1); core/calls-reports.ts (
 Store.child(parent: number | null, name: string): Node | undefined
 ```
 
-Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1); core/calls-ledger.ts (entries ×1); core/calls-session.ts (businessesOf ×2, run ×2, translations ×1); core/calls-structure.ts (run ×1); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); core/currency.ts (addBankAccount ×1, inCurrency ×1, lots ×1, terminalNode ×2); core/invoices.ts (orderDeliveries ×1); core/ops.ts (acceptProposal ×1, createBusiness ×1, createHierarchyFromPrototype ×1, createUser ×1, getLines ×1, instantiateProposal ×1, and 7 more); and 6 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
+Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1); core/calls-entities.ts (named ×1, run ×2, shown ×1); core/calls-ledger.ts (entries ×1); core/calls-session.ts (businessesOf ×2, run ×2, translations ×1); core/calls-structure.ts (run ×1); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); core/currency.ts (addBankAccount ×1, inCurrency ×1, lots ×1, terminalNode ×2); core/invoices.ts (orderDeliveries ×1); and 7 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
 
 **`Store.children`** *(exported)*
 
@@ -5790,7 +5832,7 @@ Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1)
 Store.children(parent: number): Node[]
 ```
 
-Called from: production: core/calls-contacts.ts (typedRows ×1); core/calls-structure.ts (run ×2); core/core.ts (copy ×1, Core.copy ×1, Core.things ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); core/reorder.ts (itemLevels ×1, preferredSource ×1); entities/entities-text.ts (kids ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/calls-contacts.ts (typedRows ×1); core/calls-entities.ts (search ×1, walk ×2); core/calls-structure.ts (run ×2); core/core.ts (copy ×1, Core.copy ×1, Core.things ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); core/reorder.ts (itemLevels ×1, preferredSource ×1); entities/entities-text.ts (kids ×1) · tests: 2 call(s) in 1 file(s)
 
 **`Store.create`** *(exported)*
 
@@ -5798,7 +5840,7 @@ Called from: production: core/calls-contacts.ts (typedRows ×1); core/calls-stru
 Store.create(name: string, parent: number | null, by: number): Node
 ```
 
-Called from: production: core/core.ts (Core.ensure ×1, Core.thing ×1); core/ops.ts (mirror ×1); entities/entities-text.ts (loadEntitiesText ×5) · tooling: 10 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (run ×1); core/core.ts (Core.ensure ×1, Core.thing ×1); core/ops.ts (mirror ×1); entities/entities-text.ts (loadEntitiesText ×5) · tooling: 10 call(s) in 1 file(s)
 
 **`Store.version`** *(exported)*
 
@@ -5814,7 +5856,7 @@ Called from: production: core/store.ts (Store.point ×1, Store.rename ×1)
 Store.point(id: number, target: number | null, by: number): void
 ```
 
-Called from: production: core/core.ts (Core.copy ×1, Core.relate ×4); entities/entities-text.ts (loadEntitiesText ×2) · tooling: 2 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (run ×2); core/core.ts (Core.copy ×1, Core.relate ×4); entities/entities-text.ts (loadEntitiesText ×2) · tooling: 2 call(s) in 1 file(s)
 
 **`Store.rename`** *(exported)*
 
@@ -5822,7 +5864,7 @@ Called from: production: core/core.ts (Core.copy ×1, Core.relate ×4); entities
 Store.rename(id: number, name: string, by: number): void
 ```
 
-Called from: production: core/ops.ts (renameByName ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (run ×2); core/ops.ts (renameByName ×1) · tests: 1 call(s) in 1 file(s)
 
 **`Store.within`** *(exported)*
 
@@ -5870,7 +5912,7 @@ Called from: production: core/calls-structure.ts (run ×1); core/currency.ts (se
 Store.balance(account: number): number
 ```
 
-Called from: production: core/core.ts (Instance.balance ×1)
+Called from: production: core/calls-entities.ts (walk ×1); core/core.ts (Instance.balance ×1)
 
 **`Store.hasLines`** *(exported)*
 
@@ -5878,7 +5920,7 @@ Called from: production: core/core.ts (Instance.balance ×1)
 Store.hasLines(account: number): boolean
 ```
 
-Called from: production: core/ops.ts (deleteDepartment ×1)
+Called from: production: core/calls-entities.ts (run ×1); core/ops.ts (deleteDepartment ×1)
 
 **`Store.sums`** *(exported)*
 
