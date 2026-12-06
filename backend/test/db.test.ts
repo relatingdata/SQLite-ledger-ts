@@ -4090,6 +4090,20 @@ test('translateToReportingCurrency: each foreign currency\'s net assets valued i
   assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30').total_assets_minor, 137000);
 });
 
+test('listBusinessCurrencies/addBusinessCurrency: the home currency first, then each currency added with its bank account and its rates', () => {
+  const biz = fx.freshBusiness('CcySetupTest Co');
+  db.setBusinessHomeCurrency(biz.business, 'AUD', fx.userId);
+  assert.deepEqual(db.listBusinessCurrencies(biz.business).map((c) => [c.currency, c.home]), [['AUD', true]]);
+  assert.throws(() => db.addBusinessCurrency(biz.business, 'dollars', fx.userId), db.ValidationError, 'a code is three letters');
+  assert.throws(() => db.addBusinessCurrency(biz.business, 'AUD', fx.userId), db.ValidationError, 'not the home currency');
+  const bank = db.addBusinessCurrency(biz.business, 'xts', fx.userId);
+  assert.throws(() => db.addBusinessCurrency(biz.business, 'XTS', fx.userId), db.ValidationError, 'added once');
+  db.setCurrencyExchangeRate(biz.business, 'XTS', 'AUD', fx.userId, 15000, 15200);
+  const listed = db.listBusinessCurrencies(biz.business);
+  assert.deepEqual(listed.map((c) => [c.currency, c.home, c.bank_account, c.buy_rate, c.sell_rate]), [['AUD', true, listed[0].bank_account, null, null], ['XTS', false, bank, 15000, 15200]]);
+  assert.match(bank, /XTS/);
+});
+
 test('buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate', () => {
   const biz = fx.freshBusiness('CcyTradeTest Co');
   const home = fx.uniqueName('CAD');

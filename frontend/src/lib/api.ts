@@ -2621,6 +2621,18 @@ export interface CloseBooksPreview {
 }
 /** Sets a currency pair's buy and/or sell rate, each to four decimal
  * places as an integer (13600 for 1.3600). */
+/** The currencies a business transacts in, the home currency first:
+ * each with its bank account and its rates against the home currency. */
+export const listBusinessCurrencies = (business: BusinessName) =>
+  callTable('listBusinessCurrencies', [business], (f) => ({
+    currency: f.currency,
+    home: f.home === 'true',
+    bank_account: f.bank_account,
+    buy_rate: f.buy_rate === '' ? null : Number(f.buy_rate),
+    sell_rate: f.sell_rate === '' ? null : Number(f.sell_rate),
+  }));
+/** Adds a currency the business transacts in; its bank account. */
+export const addBusinessCurrency = (business: BusinessName, currency: string) => callRow('addBusinessCurrency', [business, currency], (f) => f[0]);
 export const setCurrencyExchangeRate = (business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number) =>
   callRow('setCurrencyExchangeRate', [business, fromCurrency, toCurrency, buyRate === undefined ? undefined : String(buyRate), sellRate === undefined ? undefined : String(sellRate)], () => undefined);
 

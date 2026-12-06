@@ -593,6 +593,8 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   },
   // Sales invoices for the dispatches not yet invoiced.
   generateSalesInvoicesSimple: (a) => db.generateSalesInvoices(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.invoiceDate, db.asUserId(1)),
+  // A currency the business transacts in, with its bank account.
+  addBusinessCurrencySimple: (a) => db.addBusinessCurrency(a.businessName as any, a.currency, db.asUserId(1)),
   // Purchase orders for the stock at or below its reorder level.
   generatePurchaseOrdersSimple: (a) => db.generatePurchaseOrders(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.orderDate, db.asUserId(1)),
   approveStagedEntrySimple: (a) => db.postJournalEntry(a.reference, a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), db.asUserId(1)),
@@ -779,6 +781,9 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   // The reconciliation was closed, with what the row expects outstanding.
   // The orders were placed: nothing more is proposed, and the row's
   // number of PO-AUTO orders were placed (their -PLACE-ONORDER legs).
+  // The row's currency is one the business transacts in, with a bank
+  // account.
+  currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home && c.bank_account !== ''),
   sales_invoices_generated: (a) => {
     const business = a.businessName as any, ledger = db.asLedgerName(a.ledger || 'Actual');
     const written = db.listInvoices(business, ledger, { invoiceType: 'AR', source: 'all' }).filter((i) => i.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && i.status === 'posted');

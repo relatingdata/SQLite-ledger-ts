@@ -1,0 +1,6 @@
+# Currencies: a foreign currency added on the Currencies screen gets its
+# bank account under Cash at Bank and is listed after the home currency,
+# which the business's banking recorded.
+"Include","../common/business.csv"
+"Include","../common/bank-account.csv"
+"Add Currency","${business}","USD"

@@ -17,6 +17,8 @@ import {
   resolveRolloverLines,
   previewCloseBooks,
   setCurrencyExchangeRate,
+  listBusinessCurrencies,
+  addBusinessCurrency,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -263,6 +265,26 @@ export const journalFunctions: Record<string, BackendCall> = {
   // Positional args: [0] business, [1] fromCurrency, [2] toCurrency, [3]
   // buyRate, [4] sellRate (each to four decimal places as an integer,
   // 13600 for 1.3600; blank leaves that side as it is).
+  // Positional args: [0] business. One row per currency the business
+  // transacts in, the home currency first.
+  listBusinessCurrencies: (v, user) => {
+    requireAuth(user);
+    const [business] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table(['currency', 'home', 'bank_account', 'buy_rate', 'sell_rate'], listBusinessCurrencies(asBusinessName(business)).map((c) => ({ ...c, buy_rate: c.buy_rate ?? '', sell_rate: c.sell_rate ?? '' })));
+  },
+  // Positional args: [0] business, [1] currency. Row: its bank account.
+  addBusinessCurrency: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, currency] = v;
+    if (!business || !currency) throw new CallError(400, 'business and currency are both required.');
+    try {
+      return row(addBusinessCurrency(asBusinessName(business), currency, asUserId(u.id)));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
   setCurrencyExchangeRate: (v, user) => {
     const u = requireRole(user, 'Administrator', 'Bookkeeper');
     const [business, from, to, buy, sell] = v;

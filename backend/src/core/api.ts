@@ -645,6 +645,20 @@ export const CORE_CALLS: Record<string, CoreCall> = {
       return { row: [p.matched, p.bankItems.length, p.unpresented.length, p.uncredited.length, p.ledgerBalance, p.statementBalance, p.difference] };
     },
   },
+  addBusinessCurrencySimple: {
+    params: ['businessName', 'currency'],
+    run: (a, s) => ({ row: [currency.addCurrency(inst(a, s), a.currency).name] }),
+  },
+  // The currencies a business transacts in, the home currency first, each
+  // with its bank account.
+  listBusinessCurrencies: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const home = currency.homeCurrency(i);
+      return { header: ['currency', 'home', 'bank_account'], rows: [[home, true, currency.cashIn(i, undefined).name], ...currency.currencies(i).map((c) => [c, false, currency.cashIn(i, c).name])] };
+    },
+  },
   // The currencies a ledger reports in: the home currency first.
   getReportCurrencies: {
     params: ['businessName', 'ledger'],

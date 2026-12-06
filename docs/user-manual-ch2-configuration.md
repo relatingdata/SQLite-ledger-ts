@@ -103,6 +103,17 @@ Any real line with a small disclosure triangle next to it --- Accounts Receivabl
 
 ![The Balance Sheet, Assets/Liabilities/Equity each in their own box, Accounts Receivable and Inventory both expanded to show their own real detail underneath.](manual-images/m_balance_sheet.png)
 
+## Currencies
+
+Currencies (under Configuration) lists the currencies the business
+transacts in: its home currency first, recorded when its banking is set
+up, then each foreign currency with its bank account and its buy and
+sell rates against the home currency. **Add currency** opens a foreign
+currency's bank account under Cash at Bank, `Cash at Bank (USD)` for US
+dollars; its rates are set on Exchange Rates.
+
+![Currencies: US dollars added beside the home currency](manual-images/currencies_setup.png)
+
 ## Reporting across more than one currency
 
 *Design stated here, ahead of the mechanism it describes --- see the Programmer's Manual for what's actually built today versus what this section specifies.*

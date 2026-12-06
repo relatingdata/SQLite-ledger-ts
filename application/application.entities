@@ -17,6 +17,10 @@ Root
     - :Parameter Name=targetCompletionDate Type=text
    acceptQuotation :Call Client=acceptQuotation
     - :Parameter Name=reference
+   addBusinessCurrency :Call Client=addBusinessCurrency
+   addBusinessCurrencySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=currency Type=text
    addDepartmentViaStructurePopup :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=departmentName Type=text
@@ -732,6 +736,7 @@ Root
     - :Parameter Name=transdate Type=text
     - :Parameter Name=targetCompletionDate Type=text
    listAddressTypes :Call Client=listAddressTypes
+   listBusinessCurrencies :Call Client=listBusinessCurrencies
    listContactPersonTypes :Call Client=listContactPersonTypes
    listDepartments :Call Client=listDepartments
     - :Parameter Name=business
@@ -2091,7 +2096,10 @@ Root
     - :Section Action=renameAccount Load=accountName Name=rename "Submit Label"=Rename "When State"=editable
      a0 :Field Label=Rename Name=name
     - :Section Action=deleteAccount "Button Class"="btn secondary" Confirm="Delete this account? This can't be undone." Intro="Press Delete to remove this account." Name=delete "Submit Label"=Delete "When State"=editable
-   "/setup/currencies" :Screen Description="Managing which currencies this business actually transacts in \u2014 registering a new currency's own Cash at Bank/Clearing/Gain-Loss accounts (ensureItemSalesCogsAccounts' currency equivalent, still a prototype) through a real screen instead of a script." Template=not-implemented Title=Currencies
+   "/setup/currencies" :Screen Intro="The currencies the business transacts in: its home currency, and each foreign currency with its bank account and its rates against the home currency. Adding a currency opens its bank account under Cash at Bank; its rates are set on Exchange Rates." Template=forms Title=Currencies
+    - :Section Columns="currency=Currency role=Role bank=Bank_Account buy=Buy_rate sell=Sell_rate" Each=businessCurrencies "Empty Text"="No currencies yet." Name=currencies Title=Currencies
+    - :Section Action=addCurrency Card=form-card Name=add "Submit Label"="Add currency" Title="Add a currency"
+     a0 :Field Label=Currency Name=currency Placeholder="Currency, e.g. USD" Reset=yes
    "/setup/hierarchy" :Screen Intro="A Hierarchy groups real, named values for reporting \u2014 Storage temperature, glass size, anything worth breaking a report down by \u2014 kept separate from the product\u2019s own name." "Lists Class"=hierarchy-layout "Lists Title"=Hierarchies Template=list Title=Hierarchies
     - :Section Confirm=yes Delete=deleteHierarchy "Empty Text"="No hierarchies yet." Hint="Insert adds a hierarchy. Delete removes the selected hierarchy." Inline=yes Insert=createHierarchy Key=hierarchy "List Title"=Hierarchies Name=hierarchies Records=hierarchies Show=name
      a0 :Entry Name=name

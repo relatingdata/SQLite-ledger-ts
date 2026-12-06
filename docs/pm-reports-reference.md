@@ -130,6 +130,28 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "getProfitAndLossByHierarchyTree: "Consolidated per Division per Location" — real groups nested under their own real parent, a genuinely empty node synthesized for a real, top-level group with no direct activity of its own" (`backend/test/db.test.ts`)
 - "getLedgerBalancesByHierarchyStructural: correctly derives division by walking location, per real, live sale, at multiple real outlets" (`backend/test/db.test.ts`)
 
+## The business's currencies (`listBusinessCurrencies`, `addBusinessCurrency`)
+
+`backend/src/db-currency.ts`. `listBusinessCurrencies(business)`
+(`BusinessCurrency`) lists the currencies a business transacts in: its
+home currency first (with Cash and Bank, or Cash at Bank), then each
+currency an asset account of it is in or its exchange rates name, by
+code, each with the first account in it and its buy and sell rates
+against the home currency (`getCurrencyExchangeRate`), or null.
+`addBusinessCurrency(business, currency, userId)` adds one: a
+three-letter code, not the home currency, with no bank account yet; it
+opens `Cash at Bank (<currency>)` under Cash at Bank
+(`resolveCashAtBankAccount`) and returns its name. The business needs a
+home currency first (its banking records it). The Currencies screen
+(`/setup/currencies`, records `businessCurrencies`, action
+`addCurrency`) shows the list and adds one; the core serves the same
+step as `addBusinessCurrencySimple` (`currency.addCurrency`) and
+`listBusinessCurrencies`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "listBusinessCurrencies/addBusinessCurrency: the home currency first, then each currency added with its bank account and its rates" (`backend/test/db.test.ts`)
+- "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
+
 ## Currency trading (`buyCurrency`, `sellCurrency`)
 
 `backend/src/db-currency.ts`. A foreign currency is bought and sold like

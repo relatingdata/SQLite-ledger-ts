@@ -128,6 +128,7 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const written = (await api.must('listInvoices', [a.businessName, a.ledger || 'Actual', 'AR', 'all'])).table.filter((r) => r.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && r.status === 'posted');
     return proposed.length === 0 && written.length === Number(a.expected ?? 1);
   },
+  currency_listed: async (a, api) => (await api.must('listBusinessCurrencies', [a.businessName])).table.some((r) => r.currency === a.currency.trim().toUpperCase() && r.home === 'false' && r.bank_account !== ''),
   // The row's reference was posted.
   entry_posted: async (a, api) => (await api.call('getEntry', [a.reference, a.businessName, a.ledger || 'Actual'])).ok,
   item_source_registered: async (a, api) => (await api.call('getItemSource', [a.businessName, a.itemName, a.providerName])).ok,

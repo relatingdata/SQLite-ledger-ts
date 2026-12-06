@@ -161,7 +161,7 @@ A real, complete reference of every real screen this application has a route for
 | Warehouses (via Locations) | Implemented |
 | Bank Accounts | Implemented |
 | Taxes | Not yet implemented |
-| Currencies | Not yet implemented |
+| Currencies | Implemented |
 | Exchange Rates | Implemented |
 | Goods & Services (dedicated catalog) | Not yet implemented |
 | Vocabulary | Implemented |

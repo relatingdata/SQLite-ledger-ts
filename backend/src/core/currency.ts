@@ -62,6 +62,18 @@ export function cashIn(inst: Instance, currency: string | undefined): Node {
   return account;
 }
 
+/** Adds a currency the business transacts in: its bank account under
+ * Cash at Bank, in that currency. */
+export function addCurrency(inst: Instance, currency: string): Node {
+  const code = currency.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) throw new Refused(`"${currency}" is not a currency code (three letters, such as USD).`);
+  if (code === homeCurrency(inst)) throw new Refused(`${code} is the home currency.`);
+  return inst.store.tx(() => {
+    if (inst.core.things(cashAtBank(inst).id, 'Account').some((a) => inst.unitOf(a.id) === code)) throw new Refused(`${code} already has a bank account.`);
+    return cashIn(inst, code);
+  });
+}
+
 // --- tills -------------------------------------------------------------------
 
 /** A till at a location, taking a currency (none: the home currency). */

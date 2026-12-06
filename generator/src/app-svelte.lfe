@@ -1165,7 +1165,7 @@
                                    ((=/= (val s sec #"Group Tree") 'undefined) (group-tree-block s sec))
                                    ((=/= (val s sec #"Org Chart") 'undefined) (org-chart-block s sec))
                                    ((=/= (val s sec #"Menu") 'undefined) (menu-block s sec))
-                                   ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
+                                   ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (val s sec #"Each") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
                       (body (case (val s sec #"Card")
                               ('undefined inner)

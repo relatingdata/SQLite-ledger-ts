@@ -114,6 +114,8 @@ import {
   type EntityNode,
   previewCloseBooks,
   setCurrencyExchangeRate,
+  listBusinessCurrencies,
+  addBusinessCurrency,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -2289,6 +2291,12 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     if (!currency) throw new Error(t('Name the currency.'));
     await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? '', currency), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
   },
+  /** Adds a currency the business transacts in (currency): its bank
+   * account under Cash at Bank. */
+  addCurrency: async (c, v) => {
+    const bank = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
+    return { message: `${t('Added.')} ${bank}` };
+  },
   /** A currency sold like any item, from what was bought first. */
   sellCurrency: async (c, v) => {
     const currency = (v.sellCurrency ?? '').trim().toUpperCase();
@@ -3100,6 +3108,12 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       key: e.reference, title: e.reference, values: {}, options: {}, readonly: false,
       cells: { reference: e.reference, date: e.transdate, description: e.description, lines: String(e.lines), debit: amount(e.debit_minor), credit: amount(e.credit_minor), balanced: e.balanced ? t('Yes') : t('No') },
     })),
+  /** The currencies the business transacts in, the home currency first. */
+  businessCurrencies: async (c) =>
+    (await listBusinessCurrencies(asBusinessName(c.business))).map((x) => {
+      const rate = (r: number | null) => (r === null ? '' : (r / 10000).toFixed(4));
+      return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_account, buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
+    }),
   /** The payments to providers staged in the session's ledger, awaiting
    * approval. */
   stagedPayments: async (c) =>

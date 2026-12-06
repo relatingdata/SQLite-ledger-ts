@@ -467,3 +467,5 @@ Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoic
 Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",2,ledger,,text
 Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",3,invoiceDate,input[type=date],text
 Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",4,expected,,text
+Add Currency,data,/setup/currencies,,addBusinessCurrencySimple,button:has-text('Add currency'),1,businessName,,text
+Add Currency,data,/setup/currencies,,addBusinessCurrencySimple,button:has-text('Add currency'),2,currency,"input[placeholder='Currency, e.g. USD']",text

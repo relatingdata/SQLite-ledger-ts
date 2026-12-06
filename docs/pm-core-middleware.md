@@ -106,6 +106,9 @@ currency's code for another (`reports.unitFor`; `trialBalance`,
   `Terminals`) may take a currency (its `Unit`). `sell` with a `Trade`'s
   `currency` puts the cash, revenue and tax in it; the cost of what is
   sold stays in the currency the stock was bought in.
+- `addCurrency` opens a foreign currency's bank account (`cashIn`),
+  refusing a code that is not three letters, the home currency, or one
+  that already has one.
 - Rates (`setExchangeRate`, kind `Exchange Rate`, `<from> in <to>` under
   the business's `Exchange Rates`) hold `Buy Rate` and `Sell Rate` to four
   decimal places as integers.

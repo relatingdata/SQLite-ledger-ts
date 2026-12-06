@@ -1,7 +1,7 @@
 // Currency trading: a foreign currency bought and sold like any other item.
 // Docs: docs/pm-reports-reference.md, "Currency trading (`buyCurrency`,
 // `sellCurrency`)"; docs/multicurrency-design.md.
-import { db, createItem, getBusinessHomeCurrency, resolveBusinessCoaAccountId, ValidationError, stageLine, postJournalEntry, asAccountName, asItemName, type BusinessName, type LedgerName, type UserId } from './db.js';
+import { db, createItem, getBusinessHomeCurrency, getCurrencyExchangeRate, resolveBusinessCoaAccountId, ValidationError, stageLine, postJournalEntry, asAccountName, asItemName, type BusinessName, type LedgerName, type UserId } from './db.js';
 import { resolveCashAtBankAccount, setAccountCurrency } from './db-reports.js';
 import { receiveLot, consumeFromLots } from './db-stock.js';
 import { Entity } from './primitives.js';
@@ -82,4 +82,63 @@ export function sellCurrency(business: BusinessName, ledger: LedgerName, currenc
   if (gainMinor !== 0) line(accountIn(business, 'Income', 'FX Gain/Loss', null, userId), -gainMinor);
   postJournalEntry(reference, business, ledger, userId);
   return { reference, costMinor, gainMinor };
+}
+
+export interface BusinessCurrency {
+  currency: string;
+  home: boolean;
+  /** The bank account holding it ('' when there is none yet). */
+  bank_account: string;
+  /** Its rates against the home currency, to four decimal places as
+   * integers (13600 = 1.3600), or null when none is set. */
+  buy_rate: number | null;
+  sell_rate: number | null;
+}
+
+/** The currencies a business transacts in: its home currency first, then
+ * each currency an asset account of it is in, or an exchange rate names. */
+export function listBusinessCurrencies(business: BusinessName): BusinessCurrency[] {
+  const home = getBusinessHomeCurrency(business) ?? '';
+  const banks = new Map<string, string>();
+  const walk = (parent: number) => {
+    for (const child of Entity.children(parent)) {
+      const currency = (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(child.id) as { currency: string | null } | undefined)?.currency;
+      if (currency && !banks.has(currency)) banks.set(currency, child.name);
+      walk(child.id);
+    }
+  };
+  walk(resolveBusinessCoaAccountId(business, 'Asset'));
+  const found = new Set(banks.keys());
+  const businessId = Entity.get(business, 'Businesses')?.id;
+  const hierarchy = businessId !== undefined ? Entity.getUnder('Hierarchy', businessId) : undefined;
+  const currencyValues = hierarchy ? Entity.getUnder('Currency', hierarchy.id) : undefined;
+  for (const v of currencyValues ? Entity.children(currencyValues.id) : []) found.add(v.name);
+  found.delete(home);
+  const homeBank = home ? resolveCashAtBankName(business) : '';
+  return [
+    ...(home ? [{ currency: home, home: true, bank_account: homeBank, buy_rate: null, sell_rate: null }] : []),
+    ...[...found].sort().map((currency) => ({
+      currency,
+      home: false,
+      bank_account: banks.get(currency) ?? '',
+      buy_rate: home ? getCurrencyExchangeRate(business, currency, home, 'buy') : null,
+      sell_rate: home ? getCurrencyExchangeRate(business, currency, home, 'sell') : null,
+    })),
+  ];
+}
+
+function resolveCashAtBankName(business: BusinessName): string {
+  const asset = resolveBusinessCoaAccountId(business, 'Asset');
+  return (Entity.getUnder('Cash and Bank', asset) ?? Entity.getUnder('Cash at Bank', asset))?.name ?? '';
+}
+
+/** Adds a currency the business transacts in: its bank account under Cash
+ * at Bank (`Cash at Bank (<currency>)`), in that currency. */
+export function addBusinessCurrency(business: BusinessName, currency: string, userId: UserId): string {
+  const code = currency.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) throw new ValidationError(`"${currency}" is not a currency code (three letters, such as USD).`);
+  const home = homeCurrencyOf(business);
+  if (code === home) throw new ValidationError(`${code} is the home currency.`);
+  if (listBusinessCurrencies(business).some((c) => c.currency === code && c.bank_account)) throw new ValidationError(`${code} already has a bank account.`);
+  return resolveCashAtBankAccount(business, code, userId).name;
 }

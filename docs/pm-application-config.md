@@ -259,7 +259,8 @@ the rows. A parameter can have a `Placeholder`, with `When Param` and
 its first choice; one with `Scan` (and `Scan Into`, a `Lines` section)
 adds to those rows on Enter what the runtime's `lineScans` makes of
 its text, then clears it. An `Each` table's `Other Action` is a second
-button per row, its `Other Label`. A `Pick` section's `Class` is added to its
+button per row, its `Other Label`; an `Each` table with no `Action` and
+no fields is a read-only list. A `Pick` section's `Class` is added to its
 list's, its `Hint` is under it, its `Insert` names a parameter the
 Insert key sets to `yes`, and its `Delete` an action the Delete key runs
 on the one picked. A section's `Into` names forms its action's returned
