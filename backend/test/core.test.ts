@@ -679,3 +679,21 @@ test('catalog: goods and services with their group in an item hierarchy of the b
   assert.equal(catalog.findByBarcode(b, '930')?.name, 'Pipe');
   assert.throws(() => ops.receiveStock(b, 'R-1', 'Call-out', undefined, 1), Refused, 'a service is not stocked');
 });
+
+test('charts of accounts: each business type uses its own chart from the application data, differing in equity; a business with no type uses the English chart', () => {
+  const core = fresh();
+  const global = core.open('admin', GLOBAL_BUSINESS);
+  const business = (type: string | undefined, has: string[]) => {
+    const name = `Equity ${type ?? 'none'}`;
+    ops.createBusiness(global, { name, homeCurrency: 'AUD', businessType: type });
+    const b = core.open('admin', name);
+    for (const account of has) assert.ok(b.accountNamed(account), `${type ?? 'no type'} has ${account}`);
+    return b;
+  };
+  business('Sole Trader', ["Owner's Capital", "Owner's Drawings", 'Retained Earnings']);
+  business('Partnership', ["Partners' Capital", "Partners' Current Accounts", "Partners' Drawings"]);
+  const company = business('Pty Ltd Company', ['Share Capital', 'Dividends', 'Retained Earnings']);
+  assert.throws(() => company.accountNamed("Owner's Drawings"), NotFound, 'a company has no owner drawings');
+  business(undefined, ["Owner's Equity"]);
+  assert.deepEqual(core.things(core.at(['Application', 'Business Types']).id, 'Business Type').map((t) => t.name).sort(), ['Incorporated Company', 'Partnership', 'Pty Ltd Company', 'Sole Trader']);
+});

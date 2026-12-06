@@ -25,6 +25,14 @@ Setup then walks through the business's own real banking arrangement, in order:
 
 **The exact, same real bank-accounts-by-currencies nomination applies to each real partner's own drawing account**, for a business structured as a partnership --- each partner's own drawing account is set up the same way, bank(s) and currenc(y/ies) ticked the same way, since a partner can genuinely be paid out through more than one real bank account or in more than one real currency exactly as the business itself can.
 
+The business type chosen decides which chart of accounts the business
+starts from, because the owners' side of the balance sheet differs: a
+**sole trader** has Owner's Capital and Owner's Drawings; a
+**partnership** has Partners' Capital, Partners' Current Accounts and
+Partners' Drawings; a **company** (Pty Ltd or incorporated) has Share
+Capital, Reserves and Dividends. All of them have Retained Earnings and
+the same assets, liabilities, income and expenses.
+
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 
 ## Business Setup --- divisions, locations, employees

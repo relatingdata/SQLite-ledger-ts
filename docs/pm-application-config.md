@@ -14,6 +14,8 @@ vocabulary and translation entities, by key.
 | `Calls` | Backend call | The step runner's screens (`shared-fixtures/screens.csv`, read only): the call's parameters in field order, with their field types. The frontend's API module (`frontend/src/lib/api.ts`): the client function that makes the call (`Client`) and, for calls the step runner does not make, the arguments it passes |
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
+| `Charts of Accounts` | Chart of accounts prototype: its accounts (kind `Account`, `Header=yes` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
+| `Business Types` | Business type (kind `Business Type`): `Chart of Accounts` → the chart it uses | Written here; the core loads it at installation |
 
 A component or screen records its `Title`, the calls it makes
 (`Calls <name>` → the call), its `Source` file, and in document order its

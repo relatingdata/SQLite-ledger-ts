@@ -19,8 +19,11 @@
 // each are the Cartesian product Location x Item. A dimension that is not
 // used drops out, so the null product is one simple posting account.
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Store, type Node, type Line, type DateRange } from './store.js';
 import { hashPassword } from '../password.js';
+import { loadEntitiesText } from '../entities/entities-text.js';
 
 export class Refused extends Error {}
 export class NotFound extends Error {}
@@ -34,33 +37,27 @@ export const HIERARCHY_KINDS: readonly HierarchyKind[] = ['Items', 'Locations'];
 export type Target = string | number | boolean | null;
 
 export const GLOBAL_BUSINESS = 'Global Business';
-export const HEADERS = ['Sales Revenue', 'Cost of Goods Sold', 'Inventory', 'Write-offs'] as const;
-export type Header = (typeof HEADERS)[number];
+/** The four headers the operations post under; every chart of accounts in
+ * the application data has them, marked Header=yes. */
+export type Header = 'Sales Revenue' | 'Cost of Goods Sold' | 'Inventory' | 'Write-offs';
 export const ACCOUNT_TYPES = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const;
 
 const INSTALL_USER = 0;
 
-/** The chart of accounts every business draws on, a piece at a time. */
-const ENGLISH_CHART: Record<string, (string | [string, string[]])[]> = {
-  Asset: ['Accounts Receivable', 'Cash and Bank', 'Fixed Assets', 'Inventory', 'Purchases Tax Claimed'],
-  Liability: ['Accounts Payable', 'Loans Payable', 'Medicare Levy Payable', 'Sales Tax Payable', 'Superannuation Payable'],
-  Equity: ["Owner's Equity", 'Retained Earnings'],
-  Income: ['Sales Revenue', 'Sales Discounts', 'Other Income'],
-  Expense: [
-    'Cost of Goods Sold',
-    'Write-offs',
-    'Rent',
-    'Wages',
-    'Office',
-    'Miscellaneous',
-    'Superannuation Expense',
-    ['Utilities', ['Electricity', 'Gas', 'Water', 'Internet', 'Telephone']],
-  ],
-};
+/** The application data (docs/pm-application-config.md): the charts of
+ * accounts a business draws on, a piece at a time, and the business types
+ * that choose among them, are read from it, never written in the code. */
+const APPLICATION_DATA = fileURLToPath(new URL('../../../application/application.entities', import.meta.url));
+
+function applicationData(): { store: Store; application: Node } {
+  const store = new Store(':memory:');
+  loadEntitiesText(store, readFileSync(APPLICATION_DATA, 'utf8'));
+  return { store, application: store.child(store.child(null, 'Root')!.id, 'Application')! };
+}
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];
@@ -232,16 +229,29 @@ export class Core {
       const locationTypes = this.ensure('Location Types', application.id, by);
       for (const type of ['Retail', 'Warehouse']) this.thing(type, locationTypes.id, 'Location Type', by);
 
-      const chart = this.ensurePath(application.id, ['Charts of Accounts', 'English CoA'], by);
-      const plant = (parent: number, entries: (string | [string, string[]])[]) => {
-        for (const entry of entries) {
-          const [name, below] = typeof entry === 'string' ? [entry, []] : entry;
-          const account = this.thing(name, parent, 'Account', by);
-          if ((HEADERS as readonly string[]).includes(name)) this.relate(account.id, 'Header', true, by);
-          plant(account.id, below);
+      // The charts of accounts and the business types, from the
+      // application data: an account is an entity there with a Kind, a
+      // header one has Header=yes; a business type points at its chart.
+      const data = applicationData();
+      const isThing = (n: Node) => !!data.store.child(n.id, 'Kind');
+      const plant = (from: Node, under: number) => {
+        for (const entry of data.store.children(from.id).filter(isThing)) {
+          const account = this.thing(entry.name, under, 'Account', by);
+          if (data.store.child(entry.id, 'Header')) this.relate(account.id, 'Header', true, by);
+          plant(entry, account.id);
         }
       };
-      for (const [type, entries] of Object.entries(ENGLISH_CHART)) plant(this.thing(type, chart.id, 'Account', by).id, entries);
+      const charts = this.ensure('Charts of Accounts', application.id, by);
+      const fromCharts = data.store.child(data.application.id, 'Charts of Accounts');
+      for (const chart of fromCharts ? data.store.children(fromCharts.id) : []) plant(chart, this.ensure(chart.name, charts.id, by).id);
+      const types = this.ensure('Business Types', application.id, by);
+      const fromTypes = data.store.child(data.application.id, 'Business Types');
+      for (const type of fromTypes ? data.store.children(fromTypes.id).filter(isThing) : []) {
+        const node = this.thing(type.name, types.id, 'Business Type', by);
+        const chart = data.store.child(type.id, 'Chart of Accounts');
+        if (chart?.relation != null) this.relate(node.id, 'Chart of Accounts', data.store.get(chart.relation).name, by);
+      }
+      data.store.close();
 
       const businesses = this.ensure('Businesses', root.id, by);
       if (!this.store.child(businesses.id, GLOBAL_BUSINESS)) {
@@ -513,8 +523,17 @@ export class Instance {
     return this.core.ensure('Accounts', this.ledger.id, this.id);
   }
 
+  /** The chart of accounts the business's type uses, from the application
+   * data's business types. */
+  private businessTypeChart(): string | undefined {
+    const type = this.core.value(this.business.id, 'Business Type');
+    const node = type ? this.core.at(['Application', 'Business Types']) : undefined;
+    const found = node && this.store.child(node.id, type!);
+    return found && this.core.value(found.id, 'Chart of Accounts');
+  }
+
   private chartRoot(): Node {
-    const chart = this.core.value(this.business.id, 'Chart of Accounts') ?? 'English CoA';
+    const chart = this.core.value(this.business.id, 'Chart of Accounts') ?? this.businessTypeChart() ?? 'English CoA';
     return this.core.at(['Application', 'Charts of Accounts', chart]);
   }
 

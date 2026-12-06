@@ -50,6 +50,22 @@ instance related `Instance Of` to the global one (`Instance.localise`,
 `chartAccount`). Renaming is renaming the local instance, so a business can
 show "Income Statement" for "Profit and Loss Statement".
 
+**Charts of accounts are application data.** The charts (English CoA, Sole
+Trader CoA, Partnership CoA, Company CoA) and the business types that
+choose among them are in `application/application.entities`, under
+`Charts of Accounts` and `Business Types`, never in the code: installation
+(`Core.install`) reads them from there (`applicationData`) into
+`Application`. A business uses the chart it is given, else its business
+type's (`Chart of Accounts` on the type), else English CoA. The charts
+differ in equity: a sole trader's Owner's Capital and Owner's Drawings, a
+partnership's Partners' Capital, Current Accounts and Drawings, a
+company's Share Capital, Reserves and Dividends; each has Retained
+Earnings, which the year-end close posts to, and the four headers the
+operations post under (`Header`), marked `Header=yes`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "charts of accounts: each business type uses its own chart from the application data, differing in equity; a business with no type uses the English chart" (`backend/test/core.test.ts`)
+
 **The Global Business** (`GLOBAL_BUSINESS`) exists from installation with
 its own `admin` user and Administrator role. It is the only place a
 business can be created from, it has no ledger, and it never trades.

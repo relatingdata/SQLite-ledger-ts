@@ -1,6 +1,11 @@
 Root
  Active
  Application
+  "Business Types"
+   "Incorporated Company" :"Business Type" "Chart of Accounts">/Root/Application/"Charts of Accounts"/"Company CoA"
+   Partnership :"Business Type" "Chart of Accounts">/Root/Application/"Charts of Accounts"/"Partnership CoA"
+   "Pty Ltd Company" :"Business Type" "Chart of Accounts">/Root/Application/"Charts of Accounts"/"Company CoA"
+   "Sole Trader" :"Business Type" "Chart of Accounts">/Root/Application/"Charts of Accounts"/"Sole Trader CoA"
   Calls
    "Create Business" :Call Client=createBusiness
     - :Parameter Name=businessName
@@ -1496,6 +1501,148 @@ Root
     - :Parameter Name=input.inventoryAccount
     - :Parameter Name=input.reason
     - :Parameter Name=input.transdate
+  "Charts of Accounts"
+   "Company CoA"
+    Asset :Account
+     "Accounts Receivable" :Account
+     "Cash and Bank" :Account
+     "Fixed Assets" :Account
+     Inventory :Account Header=yes
+     "Purchases Tax Claimed" :Account
+    Equity :Account
+     Dividends :Account
+     Reserves :Account
+     "Retained Earnings" :Account
+     "Share Capital" :Account
+    Expense :Account
+     "Cost of Goods Sold" :Account Header=yes
+     Miscellaneous :Account
+     Office :Account
+     Rent :Account
+     "Superannuation Expense" :Account
+     Utilities :Account
+      Electricity :Account
+      Gas :Account
+      Internet :Account
+      Telephone :Account
+      Water :Account
+     Wages :Account
+     Write-offs :Account Header=yes
+    Income :Account
+     "Other Income" :Account
+     "Sales Discounts" :Account
+     "Sales Revenue" :Account Header=yes
+    Liability :Account
+     "Accounts Payable" :Account
+     "Loans Payable" :Account
+     "Medicare Levy Payable" :Account
+     "Sales Tax Payable" :Account
+     "Superannuation Payable" :Account
+   "English CoA"
+    Asset :Account
+     "Accounts Receivable" :Account
+     "Cash and Bank" :Account
+     "Fixed Assets" :Account
+     Inventory :Account Header=yes
+     "Purchases Tax Claimed" :Account
+    Equity :Account
+     "Owner's Equity" :Account
+     "Retained Earnings" :Account
+    Expense :Account
+     "Cost of Goods Sold" :Account Header=yes
+     Miscellaneous :Account
+     Office :Account
+     Rent :Account
+     "Superannuation Expense" :Account
+     Utilities :Account
+      Electricity :Account
+      Gas :Account
+      Internet :Account
+      Telephone :Account
+      Water :Account
+     Wages :Account
+     Write-offs :Account Header=yes
+    Income :Account
+     "Other Income" :Account
+     "Sales Discounts" :Account
+     "Sales Revenue" :Account Header=yes
+    Liability :Account
+     "Accounts Payable" :Account
+     "Loans Payable" :Account
+     "Medicare Levy Payable" :Account
+     "Sales Tax Payable" :Account
+     "Superannuation Payable" :Account
+   "Partnership CoA"
+    Asset :Account
+     "Accounts Receivable" :Account
+     "Cash and Bank" :Account
+     "Fixed Assets" :Account
+     Inventory :Account Header=yes
+     "Purchases Tax Claimed" :Account
+    Equity :Account
+     "Partners' Capital" :Account
+     "Partners' Current Accounts" :Account
+     "Partners' Drawings" :Account
+     "Retained Earnings" :Account
+    Expense :Account
+     "Cost of Goods Sold" :Account Header=yes
+     Miscellaneous :Account
+     Office :Account
+     Rent :Account
+     "Superannuation Expense" :Account
+     Utilities :Account
+      Electricity :Account
+      Gas :Account
+      Internet :Account
+      Telephone :Account
+      Water :Account
+     Wages :Account
+     Write-offs :Account Header=yes
+    Income :Account
+     "Other Income" :Account
+     "Sales Discounts" :Account
+     "Sales Revenue" :Account Header=yes
+    Liability :Account
+     "Accounts Payable" :Account
+     "Loans Payable" :Account
+     "Medicare Levy Payable" :Account
+     "Sales Tax Payable" :Account
+     "Superannuation Payable" :Account
+   "Sole Trader CoA"
+    Asset :Account
+     "Accounts Receivable" :Account
+     "Cash and Bank" :Account
+     "Fixed Assets" :Account
+     Inventory :Account Header=yes
+     "Purchases Tax Claimed" :Account
+    Equity :Account
+     "Owner's Capital" :Account
+     "Owner's Drawings" :Account
+     "Retained Earnings" :Account
+    Expense :Account
+     "Cost of Goods Sold" :Account Header=yes
+     Miscellaneous :Account
+     Office :Account
+     Rent :Account
+     "Superannuation Expense" :Account
+     Utilities :Account
+      Electricity :Account
+      Gas :Account
+      Internet :Account
+      Telephone :Account
+      Water :Account
+     Wages :Account
+     Write-offs :Account Header=yes
+    Income :Account
+     "Other Income" :Account
+     "Sales Discounts" :Account
+     "Sales Revenue" :Account Header=yes
+    Liability :Account
+     "Accounts Payable" :Account
+     "Loans Payable" :Account
+     "Medicare Levy Payable" :Account
+     "Sales Tax Payable" :Account
+     "Superannuation Payable" :Account
   Components
    AddressList :Component "Calls deleteTypedAddress">/Root/Application/Calls/deleteTypedAddress "Calls getTypedAddresses">/Root/Application/Calls/getTypedAddresses "Calls listAddressTypes">/Root/Application/Calls/listAddressTypes "Calls setTypedAddress">/Root/Application/Calls/setTypedAddress Source="frontend/src/lib/components/AddressList.svelte"
     - :Use Component>/Root/Application/Components/TypedList "Prop canSave"="{(values) => !!String(values.lines ?? '').trim()}" "Prop emptyText"="No addresses yet \u2014 click here and press Insert to add one." "Prop entityName"="{entityName}" "Prop getItems"="{getTypedAddresses}" "Prop initialValues"="{() => ({ businessName: '', lines: '', city: '', region: '', postal: '', country: '' })}" "Prop kindLabel"=Addresses "Prop listTypes"="{listAddressTypes}" "Prop newTypePlaceholder"="e.g. Head Office, Warehouse, Site Office" "Prop remove"="{deleteTypedAddress}" "Prop save"="{(name, type, values) => {\n    const lines = String(values.lines ?? '').split('\\n');\n    return setTypedAddress(name, {\n      address_type: type,\n      business_name: (values.businessName as string) || null,\n      address_line1: lines[0] || null,\n      address_line2: lines.slice(1).join('\\n') || null,\n      city: (values.city as string) || null,\n      region: (values.region as string) || null,\n      postal_code: (values.postal as string) || null,\n      country: (values.country as string) || null,\n    });\n  }}" "Prop typeField"=address_type
@@ -1558,7 +1705,9 @@ Root
     - :Field Bind=d.from_time Control=input Type=time
     - :Field Bind=d.to_time Control=input Type=time
   Kinds
+   Account
    Action
+   "Business Type"
    Call Ordered>/Root/Active
    Column
    Command

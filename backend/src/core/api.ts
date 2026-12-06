@@ -231,7 +231,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
         financialYear: a.financialYearLabel,
         businessType: a.businessType,
         homeCurrency: a.homeCurrency,
-        chartOfAccounts: a.coaPrototype ? (CHARTS[a.coaPrototype] ?? a.coaPrototype) : 'English CoA',
+        chartOfAccounts: a.coaPrototype ? (CHARTS[a.coaPrototype] ?? a.coaPrototype) : undefined,
         secondaryCurrencies: a.secondaryCurrencies,
       }),
   },
