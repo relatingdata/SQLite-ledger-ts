@@ -216,6 +216,10 @@ A reconciliation compares, for one bank account (in its own currency) up
 to a statement date, the bank's statement with the ledger's postings to
 that account.
 
+The statement is read by `backend/src/bank-statement.ts`
+(`parseStatement`, `classifyStatementLine`), which the core middleware
+uses too (*Core Middleware*, "Bank reconciliation").
+
 - `importStatement(business, account, csv, userId)` reads a statement
   exported as CSV: a header row naming its columns (any case, in any
   order): `Date` (`YYYY-MM-DD` or `DD/MM/YYYY`), a description

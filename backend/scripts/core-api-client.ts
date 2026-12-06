@@ -115,6 +115,21 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const reply = await api.call('getEntry', [a.reference, a.businessName, a.ledger]);
     return reply.ok && reply.row[1] === 'placed';
   },
+  // The orders were placed: nothing more is proposed, and the row's
+  // number of PO-AUTO orders were placed on its date.
+  purchase_orders_placed: async (a, api) => {
+    const proposed = (await api.must('proposePurchaseOrders', [a.businessName])).table;
+    let placed = 0;
+    while ((await api.call('getEntry', [`PO-AUTO-${a.orderDate}-${placed + 1}`, a.businessName, a.ledger || 'Actual'])).ok) placed++;
+    return proposed.length === 0 && placed === Number(a.expected ?? 1);
+  },
+  sales_invoices_generated: async (a, api) => {
+    const proposed = (await api.must('proposeSalesInvoices', [a.businessName, a.ledger || 'Actual'])).table;
+    const written = (await api.must('listInvoices', [a.businessName, a.ledger || 'Actual', 'AR', 'all'])).table.filter((r) => r.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && r.status === 'posted');
+    return proposed.length === 0 && written.length === Number(a.expected ?? 1);
+  },
+  // The row's reference was posted.
+  entry_posted: async (a, api) => (await api.call('getEntry', [a.reference, a.businessName, a.ledger || 'Actual'])).ok,
   item_source_registered: async (a, api) => (await api.call('getItemSource', [a.businessName, a.itemName, a.providerName])).ok,
   bom_components_recorded: async (a, api) => {
     const reply = await api.call('getRecipeLines', [a.assemblyItem, a.businessName ?? '', a.ledger ?? '']);
@@ -129,6 +144,10 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   project_margin_sign: async (a, api) => {
     const margin = (await project(a, api)).margin;
     return a.expectedSign === 'positive' ? margin > 0 : margin < 0;
+  },
+  reconciliation_closed: async (a, api) => {
+    const [, items, unpresented, , , , difference] = (await api.must('getReconciliation', [a.businessName, a.ledger, a.account, a.statementDate, a.statementBalance])).row.map(Number);
+    return difference === 0 && items === 0 && unpresented === Number(a.unpresented ?? 0);
   },
   trial_balance_balanced: async (a, api) => {
     const t = await trialBalance(a, api);

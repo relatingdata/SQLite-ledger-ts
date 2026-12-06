@@ -60,7 +60,7 @@ const ENGLISH_CHART: Record<string, (string | [string, string[]])[]> = {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];
@@ -467,7 +467,7 @@ export class Instance {
 
   /** Anything of the business that can be put in a group or renamed by name. */
   anything(name: string): Node | undefined {
-    for (const branch of ['Items', 'Locations', 'Contacts', 'Plant', 'Projects', 'Prototypes']) {
+    for (const branch of ['Items', 'Locations', 'Contacts', 'Plant', 'Projects', 'Prototypes', 'Ledgers']) {
       const node = this.existing(branch, name);
       if (node) return node;
     }

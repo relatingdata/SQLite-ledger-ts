@@ -28,6 +28,9 @@ import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS, HIERARCHY_KINDS, ty
 import * as ops from './ops.js';
 import * as reports from './reports.js';
 import * as currency from './currency.js';
+import * as reconcile from './reconcile.js';
+import * as reorder from './reorder.js';
+import * as invoices from './invoices.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -255,6 +258,120 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   createEmployeeAt: { params: ['businessName', 'employeeName', 'locationName'], run: (a, s) => void ops.createEmployee(inst(a, s), a.employeeName, a.locationName) },
   createProviderSimple: { params: ['businessName', 'providerName', 'parent'], run: (a, s) => void ops.createContact(inst(a, s), a.providerName, 'Provider') },
   createCustomerSimple: { params: ['businessName', 'customerName', 'parent'], run: (a, s) => void ops.createContact(inst(a, s), a.customerName, 'Customer') },
+  setEmployeeSalarySimple: {
+    params: ['employeeName', 'salaryMinorPerYear'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      i.relate(i.contact(a.employeeName).id, 'Salary Per Year', a.salaryMinorPerYear);
+    },
+  },
+  // Where an item is kept: Hot (the shelf) or Cold; empty clears it.
+  setItemStorageOriginSimple: {
+    params: ['itemName', 'origin'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      i.relate(i.item(a.itemName).id, 'Storage Origin', a.origin || null);
+    },
+  },
+  // A provider's price for an item, the preferred one marked.
+  addItemSourceSimple: {
+    params: ['itemName', 'providerName', 'priceMinor', 'preferred'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const pack = ops.itemSource(i, a.itemName, a.providerName)?.packageQuantity ?? 1;
+      ops.setItemSource(i, a.itemName, a.providerName, Number(a.priceMinor), pack);
+      if (a.preferred === 'true') i.relate(i.item(a.itemName).id, 'Preferred Source', i.contact(a.providerName).id);
+    },
+  },
+  setItemLocationLevelsSimple: {
+    params: ['businessName', 'itemName', 'locationName', 'minLevel', 'maxLevel', 'reorderLevel'],
+    run: (a, s) => {
+      const level = (text: string | undefined) => (text ? Number(text) : undefined);
+      reorder.setItemLocationLevels(inst(a, s), a.itemName, a.locationName, level(a.minLevel), level(a.maxLevel), level(a.reorderLevel));
+    },
+  },
+  // One row per purchase order proposed for stock at or below its
+  // reorder level.
+  proposePurchaseOrders: {
+    params: ['businessName'],
+    run: (a, s) => ({
+      header: ['item', 'location', 'provider', 'quantity', 'unit_price_minor', 'on_hand', 'on_order', 'reorder_level', 'target'],
+      rows: reorder.proposePurchaseOrders(inst(a, s)).map((p) => [p.item, p.location, p.provider, p.quantity, p.unitPrice, p.onHand, p.onOrder, p.reorder, p.target]),
+    }),
+  },
+  generatePurchaseOrdersSimple: {
+    params: ['businessName', 'ledger', 'orderDate', 'expected'],
+    run: (a, s) => ({ header: ['reference'], rows: reorder.generatePurchaseOrders(inst(a, s), a.orderDate).map((r) => [r]) }),
+  },
+  // A draft sales invoice of one line, dated today; then posted, revenue
+  // to Sales Revenue.
+  createSalesInvoiceSimple: {
+    params: ['businessName', 'customerName', 'reference', 'amountMinor', 'source'],
+    run: (a, s) => void invoices.createInvoice(inst(a, s), { type: 'AR', reference: a.reference, counterparty: a.customerName, source: a.source || 'manual', lines: [{ description: a.reference, amount: Number(a.amountMinor), tax: 0 }] }),
+  },
+  postSalesInvoiceSimple: {
+    params: ['businessName', 'reference'],
+    run: (a, s) => void invoices.postInvoice(inst(a, s), a.reference, 'Sales Revenue'),
+  },
+  // A draft purchase invoice (a bill) of one line; then approved, posted
+  // to the expense account chosen.
+  createPurchaseInvoiceSimple: {
+    params: ['businessName', 'providerName', 'reference', 'amountMinor'],
+    run: (a, s) => void invoices.createInvoice(inst(a, s), { type: 'AP', reference: a.reference, counterparty: a.providerName, lines: [{ description: a.reference, amount: Number(a.amountMinor), tax: 0 }] }),
+  },
+  approvePayableSimple: {
+    params: ['businessName', 'ledger', 'expenseAccount', 'reference'],
+    run: (a, s) => void invoices.postInvoice(inst(a, s), a.reference, a.expenseAccount),
+  },
+  // One row per invoice of a type (AR, AP or both) and source: reference,
+  // counterparty, date, status, total and tax.
+  listInvoices: {
+    params: ['businessName', 'ledger', 'invoiceType', 'source'],
+    run: (a, s) => ({
+      header: ['reference', 'counterparty', 'date', 'status', 'total_minor', 'tax_minor'],
+      rows: invoices.invoices(inst(a, s), (a.invoiceType || undefined) as invoices.InvoiceType | undefined, a.source || 'manual').map((i) => [i.reference, i.counterparty, i.date, i.status, i.total, i.tax]),
+    }),
+  },
+  discardDraftInvoice: {
+    params: ['businessName', 'reference'],
+    run: (a, s) => void invoices.discardDraftInvoice(inst(a, s), a.reference),
+  },
+  // A sales order for a service, placed and delivered in full today: the
+  // delivery posts the sale.
+  dispatchSalesOrderSimple: {
+    params: ['businessName', 'customerName', 'salesOrder', 'dispatch', 'quantity', 'priceMinor', 'taxMinor'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const quantity = Number(a.quantity), price = Number(a.priceMinor);
+      if (!i.existing('Items', 'Services')) ops.createItem(i, 'Services', false);
+      ops.placeSalesOrder(i, a.salesOrder, a.customerName, 'Services', quantity, quantity * price);
+      ops.sell(i, { item: 'Services', quantity, unitMinor: price, counterparty: a.customerName, taxMinor: Number(a.taxMinor || 0), order: a.salesOrder, reference: a.dispatch });
+    },
+  },
+  proposeSalesInvoices: {
+    params: ['businessName', 'ledger'],
+    run: (a, s) => ({
+      header: ['customer', 'dispatches', 'amount_minor', 'tax_minor'],
+      rows: invoices.proposeSalesInvoices(inst(a, s)).map((p) => [p.customer, p.dispatches.map((d) => d.reference).join(','), p.amount, p.tax]),
+    }),
+  },
+  generateSalesInvoicesSimple: {
+    params: ['businessName', 'ledger', 'invoiceDate', 'expected'],
+    run: (a, s) => ({ header: ['reference'], rows: invoices.generateSalesInvoices(inst(a, s), a.invoiceDate).map((r) => [r]) }),
+  },
+  // Approves a staged entry: posts it.
+  approveStagedEntrySimple: {
+    params: ['businessName', 'ledger', 'reference'],
+    run: postStaged,
+  },
+  // A payment to a provider staged, not posted, for Payment Batch.
+  stagePaymentSimple: {
+    params: ['businessName', 'ledger', 'providerName', 'transdate', 'reference', 'amountMinor'],
+    run: (a, s) => {
+      stageLine({ ...a, account: a.providerName, amountMinor: a.amountMinor }, s);
+      stageLine({ ...a, account: 'Cash and Bank', amountMinor: String(-Number(a.amountMinor)) }, s);
+    },
+  },
   setEmployeeWageSimple: {
     params: ['employeeName', 'wageMinorPerHour'],
     run: (a, s) => {
@@ -328,11 +445,16 @@ export const CORE_CALLS: Record<string, CoreCall> = {
       i.store.tx(() => i.core.thing(a.name, i.branch(a.parent || 'Vocabulary').id, 'Word', i.id));
     },
   },
+  // A text not yet in the Vocabulary becomes a word of the business when
+  // it is first translated.
   setTranslationSimple: {
     params: ['concept', 'language', 'translationText'],
     run: (a, s) => {
       const i = inst(a, s);
-      i.store.tx(() => i.relate(i.localise('Vocabulary', a.concept, 'Word').id, `Translation: ${a.language}`, a.translationText));
+      i.store.tx(() => {
+        const word = i.lookup('Vocabulary', a.concept) ? i.localise('Vocabulary', a.concept, 'Word') : i.thingIn('Vocabulary', a.concept, 'Word');
+        i.relate(word.id, `Translation: ${a.language}`, a.translationText);
+      });
     },
   },
   setItemCostAndPackSize: {
@@ -486,6 +608,42 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   translateToReportingCurrencySimple: {
     params: ['businessName', 'ledger', 'asOfDate'],
     run: (a, s) => void currency.translate(inst(a, s), a.asOfDate),
+  },
+  // Bank reconciliation: the statement imported and matched, the bank's
+  // own items posted; then the reconciliation closed.
+  reconcileBankAccountSimple: {
+    params: ['businessName', 'ledger', 'account', 'statementDate', 'statementBalance', 'statement'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      if (a.statement) reconcile.importStatement(i, a.account, a.statement);
+      const r = reconcile.postBankItems(i, a.account, a.statementDate);
+      return { row: [r.reference ?? '', r.posted] };
+    },
+  },
+  closeReconciliationSimple: {
+    params: ['businessName', 'ledger', 'account', 'statementDate', 'statementBalance', 'unpresented'],
+    run: (a, s) => void reconcile.closeReconciliation(inst(a, s), a.account, a.statementDate, Number(a.statementBalance)),
+  },
+  getReconcilableAccounts: {
+    params: ['businessName'],
+    run: (a, s) => ({ header: ['account'], rows: reconcile.reconcilableAccounts(inst(a, s)).map((x) => [x]) }),
+  },
+  importStatement: {
+    params: ['businessName', 'account', 'statement'],
+    run: (a, s) => {
+      const r = reconcile.importStatement(inst(a, s), a.account, a.statement);
+      return { row: [r.imported, r.skipped] };
+    },
+  },
+  // Where a reconciliation stands: matched, the bank's own items not yet
+  // posted, unpresented, uncredited, the ledger balance, the statement
+  // balance and the difference.
+  getReconciliation: {
+    params: ['businessName', 'ledger', 'account', 'statementDate', 'statementBalance'],
+    run: (a, s) => {
+      const p = reconcile.previewReconciliation(inst(a, s), a.account, a.statementDate, Number(a.statementBalance || 0));
+      return { row: [p.matched, p.bankItems.length, p.unpresented.length, p.uncredited.length, p.ledgerBalance, p.statementBalance, p.difference] };
+    },
   },
   // The currencies a ledger reports in: the home currency first.
   getReportCurrencies: {

@@ -4,6 +4,7 @@
 import { db, getBankAccounts, requireEntity, typeBusinessName, typeRootName, resolveBusinessCoaAccountId, ValidationError, stageLine, postJournalEntry, asAccountName, type BusinessName, type LedgerName, type UserId } from './db.js';
 import { getLedgerBalances } from './db-reports.js';
 import { Entity } from './primitives.js';
+import { parseStatement, StatementError, classifyStatementLine, BANK_ITEM_CATEGORY, statementKey, daysBetween as days, MATCH_WINDOW_DAYS, type StatementRow } from './bank-statement.js';
 
 export interface StatementLine {
   id: number;
@@ -39,7 +40,6 @@ export interface ReconciliationPreview {
   difference_minor: number;
 }
 
-const MATCH_WINDOW_DAYS = 7;
 
 function businessId(business: BusinessName): number {
   return requireEntity(business, typeBusinessName, requireEntity('Businesses', typeRootName)).id;
@@ -58,72 +58,22 @@ function statementsOf(business: BusinessName, account: string, userId?: UserId):
   return userId !== undefined ? Entity.ensureUnder(account, root.id, userId) : Entity.getUnder(account, root.id);
 }
 
-const days = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
-
-/** One CSV record's fields, quotes honoured. */
-function csvFields(line: string): string[] {
-  const out: string[] = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else cur += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { out.push(cur.trim()); cur = ''; }
-    else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
-}
-
-function parseDate(text: string): string {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
-  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-  const parts = iso ? [iso[1], iso[2], iso[3]] : dmy ? [dmy[3], dmy[2], dmy[1]] : undefined;
-  if (!parts) throw new ValidationError(`"${text}" is not a date (YYYY-MM-DD or DD/MM/YYYY).`);
-  const [y, m, d] = parts;
-  return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-}
-
-function parseAmount(text: string): number {
-  const t = text.replace(/[,\s$]/g, '');
-  if (t === '') return 0;
-  const negative = /^\(.*\)$/.test(t) || t.startsWith('-');
-  const n = Number(t.replace(/[()\-+]/g, ''));
-  if (!Number.isFinite(n)) throw new ValidationError(`"${text}" is not an amount.`);
-  return Math.round(n * 100) * (negative ? -1 : 1);
-}
-
 /** Reads a statement (CSV with a header row) and keeps its lines. */
 export function importStatement(business: BusinessName, account: string, csv: string, userId: UserId): { imported: number; skipped: number } {
   accountId(business, account);
-  const rows = csv.split(/\r?\n/).filter((l) => l.trim() !== '');
-  if (rows.length < 2) throw new ValidationError('A statement needs a header row and at least one line.');
-  const header = csvFields(rows[0]).map((h) => h.toLowerCase());
-  const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
-  const date = col('date');
-  const description = col('description', 'narrative', 'details', 'memo');
-  const amount = col('amount');
-  const debit = col('debit');
-  const credit = col('credit');
-  const reference = col('reference', 'cheque', 'ref');
-  if (date < 0 || (amount < 0 && (debit < 0 || credit < 0))) throw new ValidationError('A statement needs a Date column, and an Amount column or Debit and Credit columns.');
+  let rows: StatementRow[];
+  try {
+    rows = parseStatement(csv);
+  } catch (err) {
+    if (err instanceof StatementError) throw new ValidationError(err.message);
+    throw err;
+  }
   const node = statementsOf(business, account, userId)!;
-  const existing = new Set(statementLines(business, account).map((l) => `${l.date}|${l.amount_minor}|${l.description}|${l.reference}`));
+  const existing = new Set(statementLines(business, account).map(statementKey));
   let imported = 0;
   let skipped = 0;
-  for (const row of rows.slice(1)) {
-    const f = csvFields(row);
-    const line = {
-      date: parseDate(f[date] ?? ''),
-      amount_minor: amount >= 0 ? parseAmount(f[amount] ?? '') : parseAmount(f[credit] ?? '') - Math.abs(parseAmount(f[debit] ?? '')),
-      description: description >= 0 ? (f[description] ?? '') : '',
-      reference: reference >= 0 ? (f[reference] ?? '') : '',
-    };
-    const key = `${line.date}|${line.amount_minor}|${line.description}|${line.reference}`;
+  for (const line of rows) {
+    const key = statementKey(line);
     if (existing.has(key)) { skipped++; continue; }
     existing.add(key);
     const n = Entity.children(node.id).filter((c) => c.name.startsWith('Line ')).length + 1;
@@ -202,15 +152,6 @@ export function autoMatch(business: BusinessName, ledger: LedgerName, account: s
   return matched;
 }
 
-/** The account a bank's own item would be posted to. */
-export function classifyStatementLine(description: string, amountMinor: number): string {
-  if (/fee|charge|commission/i.test(description)) return 'Bank Charges';
-  if (/interest/i.test(description)) return amountMinor > 0 ? 'Interest Received' : 'Interest Paid';
-  return 'Bank Suspense';
-}
-
-const CATEGORY: Record<string, string> = { 'Bank Charges': 'Expense', 'Interest Received': 'Income', 'Interest Paid': 'Expense', 'Bank Suspense': 'Liability' };
-
 /** Matches, then works out what is left (docs/pm-reports-reference.md). */
 export function previewReconciliation(business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number, userId: UserId): ReconciliationPreview {
   autoMatch(business, ledger, account, statementDate, userId);
@@ -243,7 +184,7 @@ export function postBankItems(business: BusinessName, ledger: LedgerName, accoun
   if (preview.bankItems.length === 0) return { reference: null, posted: 0 };
   for (const p of preview.postings) {
     if (p.account === account) continue;
-    const root = resolveBusinessCoaAccountId(business, CATEGORY[p.account]);
+    const root = resolveBusinessCoaAccountId(business, BANK_ITEM_CATEGORY[p.account]);
     if (!Entity.getUnder(p.account, root)) Entity.create(p.account, root, userId);
   }
   const n = (db.prepare(`SELECT COUNT(DISTINCT reference) AS n FROM journal WHERE reference LIKE ?`).get(`BANK-${statementDate}-%`) as { n: number }).n;

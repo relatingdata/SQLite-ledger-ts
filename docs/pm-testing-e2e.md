@@ -860,10 +860,12 @@ screenshot. Each one:
 ```
 make test-steps                 # every test, API path, a new database file each (MIDDLEWARE=legacy)
 make test-steps-browser         # every test in the browser, `make reset-db ensure-servers` before each
+make test-steps-core            # every test, API path, on the core middleware through its frontend API
 make test-steps TEST=a,b        # only those
 ```
 
-`make test` runs `make test-steps`. On the API path the browser-only
+`make test` runs `make test-steps` and `make test-steps-core`, so every
+standalone test runs on both middlewares. On the API path the browser-only
 steps are skipped, so a test still builds and checks its data there.
 
 ### The common steps (`shared-fixtures/common/`)

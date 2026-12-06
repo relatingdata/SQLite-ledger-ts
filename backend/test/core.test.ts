@@ -10,6 +10,9 @@ import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS } from '../src/core/
 import * as ops from '../src/core/ops.js';
 import * as reports from '../src/core/reports.js';
 import * as currency from '../src/core/currency.js';
+import * as reconcile from '../src/core/reconcile.js';
+import * as reorder from '../src/core/reorder.js';
+import * as invoices from '../src/core/invoices.js';
 
 let n = 0;
 function fresh(): Core {
@@ -518,4 +521,76 @@ test('foreign currency: a USD till, USD bought and sold like an item, each curre
   assert.ok(currency.translate(b, '2027-06-30'));
   assert.equal(currency.translate(b, '2027-06-30'), undefined, 'nothing changed, nothing posted');
   assert.ok(reports.balanceSheet(b, '2027-06-30').balanced, 'the home sheet balances with the translation');
+});
+
+test('bank reconciliation: the statement matched, the bank\'s own items posted, the cheque left unpresented, the reconciliation closed', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Banking', homeCurrency: 'AUD' });
+  const b = core.open('admin', 'Banking');
+  const cash = b.accountNamed('Cash and Bank').id;
+  b.post('JE-CAPITAL', [{ account: cash, amount: 500000 }, { account: b.accountNamed("Owner's Equity").id, amount: -500000 }], { date: '2027-03-01' });
+  b.post('CHQ-1001', [{ account: b.accountNamed('Rent').id, amount: 120000 }, { account: cash, amount: -120000 }], { date: '2027-03-02' });
+  const csv = 'Date,Description,Amount,Reference\n2027-03-01,Deposit,5000.00,JE-CAPITAL\n2027-03-03,Account service fee,-12.50,\n2027-03-31,Interest,3.10,';
+  assert.deepEqual(reconcile.importStatement(b, 'Cash and Bank', csv), { imported: 3, skipped: 0 });
+  assert.deepEqual(reconcile.importStatement(b, 'Cash and Bank', csv), { imported: 0, skipped: 3 }, 'a statement imported twice is kept once');
+  const preview = reconcile.previewReconciliation(b, 'Cash and Bank', '2027-03-31', 499060);
+  assert.equal(preview.matched, 1, 'the deposit matches the capital');
+  assert.deepEqual(preview.bankItems.map((i) => [i.account, i.amount]), [['Bank Charges', -1250], ['Interest Received', 310]]);
+  assert.deepEqual(preview.unpresented.map((l) => l.reference), ['CHQ-1001']);
+  assert.throws(() => reconcile.closeReconciliation(b, 'Cash and Bank', '2027-03-31', 499060), Refused, 'not with the bank\'s items unposted');
+  assert.deepEqual(reconcile.postBankItems(b, 'Cash and Bank', '2027-03-31'), { reference: 'BANK-2027-03-31-1', posted: 2 });
+  assert.throws(() => reconcile.closeReconciliation(b, 'Cash and Bank', '2027-03-31', 499000), Refused, 'not when it is out');
+  const closed = reconcile.closeReconciliation(b, 'Cash and Bank', '2027-03-31', 499060);
+  assert.equal(closed.difference, 0);
+  assert.equal(closed.unpresented.length, 1, 'the cheque is carried forward');
+  assert.equal(reports.trialBalance(b).total_debit_minor, reports.trialBalance(b).total_credit_minor);
+  assert.deepEqual(reconcile.reconcilableAccounts(b), ['Cash and Bank']);
+});
+
+test('reorder levels: stock at or below its reorder level ordered up to its maximum from its preferred source, in whole packages, once', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Cellar', homeCurrency: 'AUD' });
+  const b = core.open('admin', 'Cellar');
+  ops.createLocation(b, { name: 'Shop', city: 'Brisbane', locationType: 'Retail' });
+  ops.createItem(b, 'Lager');
+  ops.createContact(b, 'Brewer', 'Provider');
+  ops.setItemSource(b, 'Lager', 'Brewer', 2400, 12);
+  ops.purchase(b, { item: 'Lager', location: 'Shop', quantity: 4, unitMinor: 200 });
+  reorder.setItemLocationLevels(b, 'Lager', 'Shop', undefined, 30, 6);
+  assert.deepEqual(reorder.itemLevels(b), [{ item: 'Lager', location: 'Shop', min: undefined, max: 30, reorder: 6 }]);
+  assert.deepEqual(reorder.proposePurchaseOrders(b).map((p) => [p.provider, p.quantity, p.unitPrice]), [['Brewer', 36, 200]], '26 short, in packages of 12');
+  assert.deepEqual(reorder.generatePurchaseOrders(b, '2027-04-01'), ['PO-AUTO-2027-04-01-1']);
+  assert.equal(ops.onOrder(b, 'Lager'), 36);
+  assert.deepEqual(reorder.proposePurchaseOrders(b), [], 'on order, it is not ordered again');
+  assert.equal(reports.trialBalance(b).total_debit_minor, 800, 'an order changes nothing the business reports');
+});
+
+test('invoices: a draft posted once or discarded; deliveries against sales orders gathered into one invoice per customer, nothing posted twice', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Billing', homeCurrency: 'AUD' });
+  const b = core.open('admin', 'Billing');
+  ops.createContact(b, 'Gamma', 'Customer');
+  ops.createContact(b, 'Stationer', 'Provider');
+  invoices.createInvoice(b, { type: 'AP', reference: 'BILL-1', counterparty: 'Stationer', date: '2027-05-01', lines: [{ description: 'Paper', amount: 4000, tax: 400 }] });
+  invoices.createInvoice(b, { type: 'AP', reference: 'BILL-2', counterparty: 'Stationer', date: '2027-05-01', lines: [{ description: 'Pens', amount: 900, tax: 0 }] });
+  invoices.postInvoice(b, 'BILL-1', 'Rent', 'Purchases Tax Claimed');
+  invoices.discardDraftInvoice(b, 'BILL-2');
+  assert.deepEqual(invoices.invoices(b, 'AP').map((i) => [i.reference, i.status]), [['BILL-2', 'void'], ['BILL-1', 'posted']]);
+  assert.throws(() => invoices.postInvoice(b, 'BILL-1', 'Rent'), Refused, 'posted once');
+  assert.throws(() => invoices.discardDraftInvoice(b, 'BILL-1'), Refused, 'a posted invoice is not discarded');
+  assert.equal(b.balance(b.contactAccount(b.contact('Stationer')).id), -4400, 'the provider is owed the bill with its tax');
+
+  ops.createItem(b, 'Consulting', false);
+  ops.placeSalesOrder(b, 'SO-1', 'Gamma', 'Consulting', 10, 15000);
+  ops.sell(b, { item: 'Consulting', quantity: 10, unitMinor: 1500, counterparty: 'Gamma', taxMinor: 1500, order: 'SO-1', reference: 'DISP-1' });
+  ops.placeSalesOrder(b, 'SO-2', 'Gamma', 'Consulting', 2, 2000);
+  ops.sell(b, { item: 'Consulting', quantity: 2, unitMinor: 1000, counterparty: 'Gamma', order: 'SO-2', reference: 'DISP-2' });
+  ops.sell(b, { item: 'Consulting', quantity: 1, unitMinor: 500, counterparty: 'Gamma', reference: 'NO-ORDER' });
+  const before = reports.trialBalance(b).total_debit_minor;
+  assert.deepEqual(invoices.proposeSalesInvoices(b).map((p) => [p.customer, p.dispatches.map((d) => d.reference), p.amount, p.tax]), [['Gamma', ['DISP-1', 'DISP-2'], 17000, 1500]], 'a sale with no order is not a dispatch');
+  assert.deepEqual(invoices.generateSalesInvoices(b, '2027-05-31'), ['INV-AUTO-2027-05-31-1']);
+  const written = invoices.invoice(b, 'INV-AUTO-2027-05-31-1');
+  assert.deepEqual([written.status, written.total + written.tax], ['posted', 18500]);
+  assert.equal(reports.trialBalance(b).total_debit_minor, before, 'the deliveries already posted the sales');
+  assert.deepEqual(invoices.proposeSalesInvoices(b), []);
 });

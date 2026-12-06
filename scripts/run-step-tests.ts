@@ -4,6 +4,9 @@
 //
 //   run-step-tests.ts api [name…]   the original middleware, in process,
 //                                   a new database file per test
+//   run-step-tests.ts core [name…]  the core middleware through its
+//                                   frontend API, in process, a new core
+//                                   database file per test
 //   run-step-tests.ts ui  [name…]   the browser against the running
 //                                   servers, `make reset-db ensure-servers`
 //                                   before each test
@@ -21,8 +24,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testsDir = path.join(root, 'shared-fixtures', 'tests');
 const [mode = 'api', ...only] = process.argv.slice(2);
-if (mode !== 'api' && mode !== 'ui') {
-  console.error('Usage: run-step-tests.ts api|ui [test-name …]');
+if (mode !== 'api' && mode !== 'ui' && mode !== 'core') {
+  console.error('Usage: run-step-tests.ts api|core|ui [test-name …]');
   process.exit(2);
 }
 const runtime = process.env.RUN_SCRIPT ?? 'npx tsx';
@@ -35,8 +38,12 @@ const tests = readdirSync(testsDir)
 const failed: string[] = [];
 for (const name of tests) {
   console.log(`\n=== ${name} (${mode}) ===`);
-  const env: NodeJS.ProcessEnv = { ...process.env, MIDDLEWARE: 'legacy' };
-  if (mode === 'api') {
+  const env: NodeJS.ProcessEnv = { ...process.env, MIDDLEWARE: mode === 'core' ? 'core' : 'legacy' };
+  if (mode === 'core') {
+    const corePath = path.join(os.tmpdir(), `step-test-core-${name}-${process.pid}.sqlite`);
+    for (const suffix of ['', '-wal', '-shm']) rmSync(corePath + suffix, { force: true });
+    env.CORE_DB_PATH = corePath;
+  } else if (mode === 'api') {
     const dbPath = path.join(os.tmpdir(), `step-test-${name}-${process.pid}.sqlite`);
     for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
     env.DB_PATH = dbPath;
@@ -48,7 +55,7 @@ for (const name of tests) {
   const [cmd, ...cmdArgs] = runtime.split(' ');
   const run = spawnSync(
     cmd,
-    [...cmdArgs, 'scripts/step-runner.ts', `../shared-fixtures/tests/${name}.csv`, '--path', mode, '--non-interactive', '--delay', '0'],
+    [...cmdArgs, 'scripts/step-runner.ts', `../shared-fixtures/tests/${name}.csv`, '--path', mode === 'ui' ? 'ui' : 'api', '--non-interactive', '--delay', '0'],
     { cwd: path.join(root, 'backend'), env, stdio: 'inherit' }
   );
   if (run.status !== 0) failed.push(name);

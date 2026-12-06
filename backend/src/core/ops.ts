@@ -1060,13 +1060,29 @@ export function payment(inst: Instance, contactName: string, amountMinor: number
   });
 }
 
-export function placePurchaseOrder(inst: Instance, reference: string, providerName: string, itemName: string, quantity: number, valueMinor: number): Node {
+export function placePurchaseOrder(inst: Instance, reference: string, providerName: string, itemName: string, quantity: number, valueMinor: number, date?: string): Node {
   return inst.store.tx(() => {
     const item = inst.item(itemName);
     const provider = inst.contact(providerName);
     requirePositive(quantity);
     return inst.post(reference, orderLines(inst, 'Purchase', item, quantity, valueMinor), {
+      date,
       relations: { Counterparty: provider.id, Item: item.id, Status: 'placed' },
+    });
+  });
+}
+
+/** A sales order: a commitment to deliver, posted only to counter
+ * accounts, so it changes nothing the business reports. A sale with the
+ * order's reference (`Trade.order`) delivers it. */
+export function placeSalesOrder(inst: Instance, reference: string, customerName: string, itemName: string, quantity: number, valueMinor: number, date?: string): Node {
+  return inst.store.tx(() => {
+    const item = inst.item(itemName);
+    const customer = inst.contact(customerName);
+    requirePositive(quantity);
+    return inst.post(reference, orderLines(inst, 'Sales', item, quantity, valueMinor), {
+      date,
+      relations: { Counterparty: customer.id, Item: item.id, Status: 'placed' },
     });
   });
 }

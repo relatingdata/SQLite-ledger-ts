@@ -76,6 +76,9 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `core.ts` | `Core` (installation, entity helpers, `open`), `Instance` (the globals, the four calls, lookups, accounts), `Refused`, `NotFound`, `Target`, `Product`, `PostOptions`, `today`. |
 | `ops.ts` | What the business does, written only in terms of the four calls. |
 | `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
+| `reconcile.ts` | Bank reconciliation: `importStatement`, `statementLines`, `autoMatch`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`, and the types `CoreStatementLine`, `CoreLedgerLine`, `CoreReconciliation`. |
+| `reorder.ts` | Reorder levels: `setItemLocationLevels`, `itemLevels`, `proposePurchaseOrders`, `generatePurchaseOrders`, and the types `CoreLevels`, `CoreProposedOrder`. |
+| `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
 | `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
 | `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out), token sessions, `openCore`, `resetCore`, `CORE_DB_PATH`. |
 
@@ -128,6 +131,96 @@ Over the frontend API: the border tutorial's steps
 Tests (*Testing: Unit*, "Running the tests"):
 - "foreign currency: a USD till, USD bought and sold like an item, each currency on its own, the year end translated into the home currency" (`backend/test/core.test.ts`)
 
+## Bank reconciliation (`reconcile.ts`)
+
+The same rules as the original middleware's (*Reports API*, "Bank
+reconciliation"), in the core's own terms. Both read the statement with
+`backend/src/bank-statement.ts`: `parseStatement` (a header row, then a
+line per transaction; `StatementRow`, `StatementError`),
+`classifyStatementLine`, `BANK_ITEM_CATEGORY`, `statementKey`,
+`daysBetween` and `MATCH_WINDOW_DAYS`.
+
+- A statement's lines are things (kind `Statement Line`) under the
+  business's `Bank Statements`, one folder per account, each with `Date`,
+  `Amount`, `Description` and `Reference`; a line already imported is not
+  imported again.
+- `autoMatch` relates each unmatched line on or before the statement date
+  (`Matched`) to an unmatched entry posting the same amount to the account
+  within seven days, preferring one whose name or description the
+  statement quotes.
+- `previewReconciliation` works out the bank's own items (to Bank
+  Charges, Interest Received or Paid, or Bank Suspense), the entries
+  still unpresented or uncredited, with their age, and the difference.
+- `postBankItems` posts the bank's own items as `BANK-<date>-<n>`,
+  creating their accounts under their category when the chart has none,
+  and matches them to it. `closeReconciliation` refuses while any are
+  unposted or the difference is not zero, then records `Reconciled
+  <date>` (kind `Reconciliation`) with its `Statement Balance`; lines on
+  or before it are never matched again.
+- `reconcilableAccounts`: Cash and Bank, and the accounts under Cash at
+  Bank.
+
+Over the frontend API: `reconcileBankAccountSimple`,
+`closeReconciliationSimple`, `getReconcilableAccounts`,
+`importStatement`, and `getReconciliation` (matched, the bank's items
+unposted, unpresented, uncredited, the ledger balance, the statement
+balance, the difference) for the `reconciliation_closed` check.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "bank reconciliation: the statement matched, the bank's own items posted, the cheque left unpresented, the reconciliation closed" (`backend/test/core.test.ts`)
+
+## Reorder levels (`reorder.ts`)
+
+An item's levels at a location are a relation of the item, `Levels:
+<location>`, to the location, holding `Min`, `Max` and `Reorder`
+(`setItemLocationLevels`, `itemLevels`). `proposePurchaseOrders` follows
+the original middleware's rule (*Stock API*, "Reorder, lead times, and
+stock-out risk"): for each item at or below its reorder level at a
+location, enough to bring it to its maximum (twice the reorder level
+when it has none), less what is on order for the item (`ops.onOrder`,
+shared across locations), in whole packages of its source: its
+`Preferred Source` relation, otherwise the first `Source:` recorded.
+`generatePurchaseOrders` places each (`ops.placePurchaseOrder`, which
+takes a date) as `PO-AUTO-<date>-<n>`.
+
+Over the frontend API: `setItemLocationLevelsSimple`,
+`proposePurchaseOrders`, `generatePurchaseOrdersSimple`, and
+`addItemSourceSimple`, which marks the preferred source.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "reorder levels: stock at or below its reorder level ordered up to its maximum from its preferred source, in whole packages, once" (`backend/test/core.test.ts`)
+
+## Invoices (`invoices.ts`)
+
+An invoice is a thing (kind `Invoice`) under the business's `Invoices`,
+named by its reference, with `Invoice Type` (AR or AP), `Counterparty`,
+`Date`, `Source` (manual or pos) and `Status` (draft, posted or void),
+and a line per thing billed (kind `Invoice Line`: `Description`,
+`Amount`, `Tax`). `postInvoice` posts a draft once, as the entry of the
+same name related to it (`Invoice`): a sale debits the customer and
+credits the revenue account and Sales Tax Payable; a purchase credits
+the provider and debits the expense account and the tax account.
+`discardDraftInvoice` voids a draft; a posted one is refused.
+
+`ops.placeSalesOrder` places a sales order, posted only to counter
+accounts; a sale with the order's reference (`Trade.order`) delivers it.
+`proposeSalesInvoices` gathers, by customer, the deliveries against
+sales orders that no invoice other than a void one carries;
+`generateSalesInvoices` writes each as `INV-AUTO-<date>-<n>`, a line
+per delivery (`Dispatch`), recorded as posted (`Posted By` the first
+delivery) rather than posted again, as the original middleware does
+(*Journal API*, `proposeSalesInvoices`).
+
+Over the frontend API: `createSalesInvoiceSimple`,
+`postSalesInvoiceSimple`, `createPurchaseInvoiceSimple`,
+`approvePayableSimple`, `listInvoices`, `discardDraftInvoice`,
+`dispatchSalesOrderSimple` (a sales order for the service item
+`Services`, delivered in full), `proposeSalesInvoices` and
+`generateSalesInvoicesSimple`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "invoices: a draft posted once or discarded; deliveries against sales orders gathered into one invoice per customer, nothing posted twice" (`backend/test/core.test.ts`)
+
 ## Operations (`ops.ts`)
 
 Configuration records things and their relations:
@@ -152,8 +245,9 @@ and every quantity unit each adding up to zero on their own.
   is for cash; with no location the business does not distinguish its
   places; tax and the order delivered are optional. `payment` settles a
   contact's account.
-- Orders: `placePurchaseOrder` posts only to counter accounts, so an order
-  changes nothing the business reports; `onOrder` reads what remains.
+- Orders: `placePurchaseOrder` and `placeSalesOrder` post only to counter
+  accounts, so an order changes nothing the business reports; `onOrder`
+  reads what remains.
 - Stock: `receiveStock`, `dispatchStock`, `transferStock`, `writeOff`,
   `stockTake`, `openContainer`. A service item (Storable = no) is refused
   by all of them.
@@ -390,8 +484,14 @@ through the engine as well. Neither is done yet.
   storage engine.
 - Menu access by role, recurring entries, and translations beyond a single
   relation per language.
-- Bank reconciliation (*Reports API*, "Bank reconciliation"): its
-  standalone test runs on the original middleware.
+
+Every standalone test (`make test-steps-core`, part of `make test`)
+runs on the core as well as on the original middleware. Besides the
+calls above, the core serves for them `approveStagedEntrySimple`,
+`stagePaymentSimple`, `setEmployeeSalarySimple` and
+`setItemStorageOriginSimple`; `setTranslationSimple` makes a text not
+yet in the Vocabulary a word of the business when it is first
+translated; and `Check Entity Exists` finds a ledger by name.
 
 ## Tests
 
