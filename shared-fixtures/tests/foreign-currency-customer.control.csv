@@ -1,0 +1,8 @@
+path,verify,screenshot,skip
+,,,false
+api,,,false
+,bank_accounts_in_currency,,false
+,,manual-images/contact_currency,false
+api,,,false
+api,,,false
+,customer_settled_in_currency,,false

@@ -122,6 +122,20 @@ Exchange Rates.
 
 ![Currencies: two US dollar accounts and one in the home currency](manual-images/currencies_setup.png)
 
+A customer or provider may deal in a foreign currency: a US diner
+buying from a Canadian business pays in US dollars. Choose them under
+**A customer's or provider's currency**, pick their currency, and press
+**Set currency**. Their invoices, receipts and payments are then in that
+currency. The sale goes to `Sales Revenue (USD)` and its tax to
+`Sales Tax Payable (USD)`, and their money goes into, or is paid from,
+a bank account in that currency, so open one first. US dollars balance
+on their own, and nothing is converted when the customer pays. Holding
+the dollars is holding an item: what they gain or lose against the home
+currency shows when they are sold (Exchange Rates, **Sell currency**). A contact's
+currency cannot change once anything is posted to them.
+
+![Currencies: a customer put in US dollars](manual-images/contact_currency.png)
+
 ## Reporting across more than one currency
 
 *Design stated here, ahead of the mechanism it describes --- see the Programmer's Manual for what's actually built today versus what this section specifies.*

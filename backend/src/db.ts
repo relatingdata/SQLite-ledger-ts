@@ -1675,6 +1675,21 @@ export function postInvoice(
 
   const total = invoice.total_amount_minor + invoice.total_tax_minor;
   const isCorrection = invoice.document_type === 'credit_note' || invoice.document_type === 'debit_memo';
+  // A counterparty in a foreign currency is invoiced in it: the revenue
+  // or expense and the tax go to those accounts' siblings in that
+  // currency, `<account> (<currency>)`, so the entry balances in it.
+  const counterpartyId = counterpartyAccountOverride ? undefined : (Entity.get(id)?.relation_id ?? undefined);
+  const invoiceCurrency = counterpartyId !== undefined ? ((db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(counterpartyId) as { currency: string | null } | undefined)?.currency ?? null) : null;
+  const foreign = invoiceCurrency && invoiceCurrency !== getBusinessHomeCurrency(invoice.business) ? invoiceCurrency : null;
+  const inInvoiceCurrency = (account: string | { name: string; id: number }): string | { name: string; id: number } => {
+    if (!foreign) return account;
+    const baseId = typeof account === 'string' ? resolveBusinessCoaAccountId(asBusinessName(invoice.business), account) : account.id;
+    return ensureCurrencyAccount(baseId, foreign, userId);
+  };
+  const resolveAccount = revenueOrExpenseAccount;
+  revenueOrExpenseAccount =
+    typeof resolveAccount === 'function' ? (line: InvoiceLineInput & { id: number }) => inInvoiceCurrency(resolveAccount(line)) : inInvoiceCurrency(resolveAccount);
+  const tax = inInvoiceCurrency(taxAccount);
   const baseSign = invoice.invoice_type === 'AR' ? 1 : -1;
   const sign = isCorrection ? -baseSign : baseSign;
 
@@ -1722,7 +1737,8 @@ export function postInvoice(
       business: asBusinessName(invoice.business),
       ledger: asLedgerName(invoice.ledger),
       transdate: invoice.invoice_date,
-      account: asAccountName(taxAccount),
+      account: asAccountName(typeof tax === 'string' ? tax : tax.name),
+      accountId: typeof tax === 'string' ? undefined : tax.id,
       amount_minor: -sign * invoice.total_tax_minor,
     });
   }

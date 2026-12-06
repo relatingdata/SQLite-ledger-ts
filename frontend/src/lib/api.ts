@@ -2642,6 +2642,9 @@ export const listBusinessCurrencies = (business: BusinessName) =>
   }));
 /** Records a foreign currency the business trades in (no bank account). */
 export const addBusinessCurrency = (business: BusinessName, currency: string) => callRow('addBusinessCurrency', [business, currency], (f) => f[0]);
+/** Puts a customer's or provider's account in a currency ('' for the
+ * home currency). */
+export const setContactCurrency = (business: BusinessName, contact: string, currency: string) => callRow('setContactCurrency', [business, contact, currency], () => undefined);
 /** Opens a bank account in a currency ('' for the home currency); its
  * account under Cash at Bank. */
 export const addBankAccount = (business: BusinessName, bankName: string, currency: string, routingDetail: string, accountNumber: string) =>

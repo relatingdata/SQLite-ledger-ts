@@ -5,6 +5,7 @@
 // Docs: docs/pm-core-middleware.md, "Invoices".
 import { Instance, NotFound, Refused, today } from './core.js';
 import type { Node } from './store.js';
+import { inCurrency } from './currency.js';
 
 export type InvoiceType = 'AR' | 'AP';
 export type InvoiceStatus = 'draft' | 'posted' | 'void';
@@ -109,11 +110,15 @@ export function postInvoice(inst: Instance, reference: string, account: string, 
     if (inv.status !== 'draft') throw new Refused(`Invoice ${reference} is ${inv.status}, not a draft.`);
     const contact = inst.contact(inv.counterparty);
     const sign = inv.type === 'AR' ? 1 : -1;
+    // A counterparty in a foreign currency is invoiced in it: the revenue
+    // or expense and the tax go to their siblings in that currency.
+    const counterparty = inst.contactAccount(contact);
+    const unit = inst.unitOf(counterparty.id) || undefined;
     const lines = [
-      { account: inst.contactAccount(contact).id, amount: sign * (inv.total + inv.tax) },
-      { account: inst.accountNamed(account).id, amount: -sign * inv.total },
+      { account: counterparty.id, amount: sign * (inv.total + inv.tax) },
+      { account: inCurrency(inst, inst.accountNamed(account), unit).id, amount: -sign * inv.total },
     ];
-    if (inv.tax) lines.push({ account: inst.accountNamed(taxAccount).id, amount: -sign * inv.tax });
+    if (inv.tax) lines.push({ account: inCurrency(inst, inst.accountNamed(taxAccount), unit).id, amount: -sign * inv.tax });
     const entry = inst.post(reference, lines, { date: inv.date, relations: { Counterparty: contact.id, Invoice: node.id } });
     inst.core.relate(node.id, 'Status', 'posted', inst.id);
     return entry;

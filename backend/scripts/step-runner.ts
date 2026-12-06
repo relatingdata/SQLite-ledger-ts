@@ -600,6 +600,13 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   assembleFromBomSimple: (a) => db.assembleFromBom({ business: a.businessName as any, ledger: db.asLedgerName(a.ledger || 'Actual'), reference: a.reference, assembly: a.assembly, quantity: Number(a.quantity), fromLocation: a.fromLocation, toLocation: a.toLocation }, db.asUserId(1)),
   // A currency the business transacts in, with its bank account.
   addBusinessCurrencySimple: (a) => db.addBusinessCurrency(a.businessName as any, a.currency, db.asUserId(1)),
+  // A customer's or provider's account put in a currency.
+  setContactCurrencySimple: (a) => db.setContactCurrency(a.businessName as any, a.contactName, a.currency || undefined, db.asUserId(1)),
+  // A receipt from a customer, into the bank account in their currency.
+  receiveFromCustomerSimple: (a) => {
+    db.stageARReceipt({ reference: a.reference, business: a.businessName as any, ledger: db.asLedgerName('Actual'), customer: db.asCustomerName(a.customerName), amount_minor: Number(a.amountMinor) });
+    db.postARReceipt(a.reference, a.businessName as any, db.asLedgerName('Actual'), db.asUserId(1));
+  },
   // A bank account opened in a currency.
   addBankAccountSimple: (a) => db.addBankAccount(a.businessName as any, a.bankName, a.currency || undefined, '', '', db.asUserId(1)),
   // Purchase orders for the stock at or below its reorder level.
@@ -796,6 +803,16 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     const held = db.getItemLocation(db.asItemName(a.assembly), a.toLocation as any).quantity_on_hand;
     const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'));
     return held === Number(a.quantity) && tb.total_debit_minor === tb.total_credit_minor;
+  },
+  // The customer is in a foreign currency and owes nothing: its sale and
+  // receipt were in that currency, which balances on its own.
+  customer_settled_in_currency: (a) => {
+    const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName('Actual'));
+    const row = (name: string) => tb.rows.find((r) => r.name === name);
+    const owed = (row(a.customerName)?.debit_minor ?? 0) - (row(a.customerName)?.credit_minor ?? 0);
+    const currency = db.contactCurrency(a.customerName);
+    const sold = row(`Sales Revenue (${currency})`)?.credit_minor ?? 0;
+    return currency !== null && owed === 0 && sold > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
   currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home),

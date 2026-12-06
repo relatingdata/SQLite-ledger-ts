@@ -133,6 +133,13 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const t = await trialBalance(a, api);
     return held === Number(a.quantity) && t.debit === t.credit;
   },
+  // The customer owes nothing, and a foreign currency carries the sale
+  // and the receipt, balancing on its own.
+  customer_settled_in_currency: async (a, api) => {
+    const owed = Number((await api.must('getAccountBalance', [a.businessName, 'Actual', a.customerName, ''])).row[0]);
+    const totals = (await api.must('getTrialBalanceByCurrency', [a.businessName, 'Actual', ''])).table;
+    return owed === 0 && totals.slice(1).some((r) => Number(r.total_debit_minor) > 0) && totals.every((r) => r.balanced === 'true');
+  },
   currency_listed: async (a, api) => (await api.must('listBusinessCurrencies', [a.businessName])).table.some((r) => r.currency === a.currency.trim().toUpperCase() && r.home === 'false'),
   bank_accounts_in_currency: async (a, api) => {
     const r = (await api.must('listBusinessCurrencies', [a.businessName])).table.find((x) => x.currency === a.currency);

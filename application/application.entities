@@ -21,7 +21,7 @@ Root
    addBankAccountSimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=bankName Type=text
-    - :Parameter Name=currency Type=select
+    - :Parameter Name=currency Type=text
     - :Parameter Name=expected Type=text
    addBusinessCurrency :Call Client=addBusinessCurrency
    addBusinessCurrencySimple :Call
@@ -940,6 +940,11 @@ Root
     - :Parameter Name=date
    proposePurchaseOrders :Call Client=proposePurchaseOrders
    proposeSalesInvoices :Call Client=proposeSalesInvoices
+   receiveFromCustomerSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=customerName Type=select
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=amountMinor Type=money
    receiveIntoStorageStock :Call Client=receiveIntoStorageStock
     - :Parameter Name=locationName
     - :Parameter Name=input.business
@@ -1106,6 +1111,11 @@ Root
    setContact :Call Client=setContact
     - :Parameter Name=name
     - :Parameter Name="...CONTACT_FIELD_ORDER.map((field) => (contact[field] == null ? undefined : String(contact[field])))"
+   setContactCurrency :Call Client=setContactCurrency
+   setContactCurrencySimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=contactName Type=select
+    - :Parameter Name=currency Type=select
    setCurrencyExchangeRate :Call Client=setCurrencyExchangeRate
     - :Parameter Name=business
     - :Parameter Name=fromCurrency
@@ -2124,9 +2134,12 @@ Root
     - :Section Columns="currency=Currency role=Role bank=Bank_Accounts buy=Buy_rate sell=Sell_rate" Each=businessCurrencies "Empty Text"="No currencies yet." Name=currencies Title=Currencies
     - :Section Action=addCurrency Card=form-card Name=add "Submit Label"="Add currency" Title="Add a currency"
      a0 :Field Label=Currency Name=currency Placeholder="Currency, e.g. USD" Reset=yes
+    - :Section Action=setContactCurrency Card=form-card Name=contact "Submit Label"="Set currency" Title="A customer's or provider's currency"
+     a0 :Field Choices=tradingContacts Control=select Label="Customer or provider" Name=contact
+     a1 :Field Choices=businessCurrencies Control=select Hint="Their invoices, receipts and payments are then in that currency, through a bank account in it. It cannot change once they have postings." Label="Their currency" Name=contactCurrency
     - :Section Action=addBankAccount Card=form-card Name=bank "Submit Label"="Open bank account" Title="Open a bank account"
      a0 :Field Label="Bank name" Name=bankName Placeholder="e.g. Westpac USD Account" Reset=yes
-     a1 :Field Choices=businessCurrencies Control=select Label=Currency Name=bankCurrency
+     a1 :Field Label=Currency Name=bankCurrency Placeholder="e.g. USD; blank for the home currency" Reset=yes
      a2 :Field Label="BSB / routing detail" Name=routingDetail Reset=yes
      a3 :Field Label="Account Number" Name=accountNumber Reset=yes
    "/setup/hierarchy" :Screen Intro="A Hierarchy groups real, named values for reporting \u2014 Storage temperature, glass size, anything worth breaking a report down by \u2014 kept separate from the product\u2019s own name." "Lists Class"=hierarchy-layout "Lists Title"=Hierarchies Template=list Title=Hierarchies

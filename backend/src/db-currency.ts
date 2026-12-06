@@ -186,3 +186,23 @@ export function addBankAccount(business: BusinessName, bankName: string, currenc
     return leafName;
   })();
 }
+
+/** Puts a customer's or provider's account in a currency: its invoices,
+ * receipts and payments are then in that currency, through bank accounts
+ * in it. The home currency (or none) puts it back in the home currency.
+ * Refused once the account has postings, which are in its old currency;
+ * a foreign currency not yet traded is recorded as traded. */
+export function setContactCurrency(business: BusinessName, contact: string, currency: string | undefined, userId: UserId): void {
+  const id = Entity.get(contact)?.id;
+  if (id === undefined) throw new ValidationError(`No contact named "${contact}".`);
+  const home = homeCurrencyOf(business);
+  const code = currency?.trim() ? currencyCode(currency) : home;
+  const posted = db.prepare(`SELECT 1 FROM journal_line WHERE account_id = ? LIMIT 1`).get(id);
+  const current = (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(id) as { currency: string | null } | undefined)?.currency || home;
+  if (current === code) return;
+  if (posted) throw new ValidationError(`${contact} already has postings in ${current}: its currency cannot change.`);
+  db.transaction(() => {
+    if (code !== home && !tradedCurrencies(business).includes(code)) addBusinessCurrency(business, code, userId);
+    setAccountCurrency(contact, code === home ? null : code, id);
+  })();
+}

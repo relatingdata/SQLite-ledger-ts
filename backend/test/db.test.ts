@@ -4110,6 +4110,39 @@ test('listBusinessCurrencies/addBusinessCurrency/addBankAccount: the home curren
   assert.equal(db.getNominatedBankAccounts(biz.business).length, 4);
 });
 
+test('setContactCurrency: a customer and a provider in a foreign currency are invoiced, receipted and paid in it, through a bank account in it, each currency balancing on its own', () => {
+  const biz = fx.freshBusiness('ForeignDebtorsTest Co');
+  db.setBusinessHomeCurrency(biz.business, 'CAD', fx.userId);
+  const customer = fx.uniqueName('Buffalo Diner');
+  const provider = fx.uniqueName('Seattle Roasters');
+  db.createCustomer(customer, fx.userId);
+  db.createProvider(provider, fx.userId);
+  db.setContactCurrency(biz.business, customer, 'usd', fx.userId);
+  db.setContactCurrency(biz.business, provider, 'USD', fx.userId);
+  assert.equal(db.contactCurrency(customer), 'USD');
+  assert.ok(db.listBusinessCurrencies(biz.business).some((c) => c.currency === 'USD'), 'the currency is recorded as traded');
+  const invoice = (type: 'AR' | 'AP', reference: string, counterparty: string, amount: number, tax: number) =>
+    db.createInvoice({ invoiceType: type, business: biz.business, ledger: biz.actualLedger, reference, counterpartyName: counterparty, invoiceDate: '2027-06-01', description: reference, lines: [{ description: reference, quantity: null, unitPriceMinor: null, amountMinor: amount, taxMinor: tax }] }, fx.userId);
+  db.postInvoice(invoice('AR', 'INV-USD-1', customer, 50000, 2500), 'Sales Revenue', 'Sales Tax Payable', fx.userId);
+  db.postInvoice(invoice('AP', 'BILL-USD-1', provider, 20000, 0), 'Rent', 'Sales Tax Payable', fx.userId);
+  assert.throws(() => db.stageARReceipt({ reference: 'RCPT-USD-1', business: biz.business, ledger: biz.actualLedger, customer: db.asCustomerName(customer), amount_minor: 52500, transdate: '2027-06-10' }), db.ValidationError, 'no USD bank account yet');
+  const bank = db.addBankAccount(biz.business, 'Chase', 'USD', '', '', fx.userId);
+  db.stageARReceipt({ reference: 'RCPT-USD-1', business: biz.business, ledger: biz.actualLedger, customer: db.asCustomerName(customer), amount_minor: 52500, transdate: '2027-06-10' });
+  db.postARReceipt('RCPT-USD-1', biz.business, biz.actualLedger, fx.userId);
+  db.stageAPPayment({ reference: 'PAY-USD-1', business: biz.business, ledger: biz.actualLedger, vendor: db.asProviderName(provider), amount_minor: 20000, transdate: '2027-06-11', bank_account: bank });
+  db.postAPPayment('PAY-USD-1', biz.business, biz.actualLedger, fx.userId);
+  assert.throws(() => db.stageAPPayment({ reference: 'PAY-USD-2', business: biz.business, ledger: biz.actualLedger, vendor: db.asProviderName(provider), amount_minor: 100, bank_account: 'Cash and Bank' }), db.ValidationError, 'not from a bank account in another currency');
+  const tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  const row = (name: string) => tb.rows.find((r) => r.name === name);
+  assert.equal(row('Sales Revenue (USD)')?.credit_minor, 50000, 'the sale in USD');
+  assert.equal(row('Sales Tax Payable (USD)')?.credit_minor, 2500);
+  assert.equal(row('Rent (USD)')?.debit_minor, 20000);
+  assert.equal(row(bank)?.debit_minor, 32500, 'received less paid, in USD');
+  assert.equal(row(customer)?.debit_minor ?? 0, 0, 'the customer is settled');
+  for (const c of tb.by_currency) assert.equal(c.total_debit_minor, c.total_credit_minor, `${c.currency || 'home'} balances on its own`);
+  assert.throws(() => db.setContactCurrency(biz.business, customer, 'CAD', fx.userId), db.ValidationError, 'not once it has postings');
+});
+
 test('buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate', () => {
   const biz = fx.freshBusiness('CcyTradeTest Co');
   const home = fx.uniqueName('CAD');

@@ -478,5 +478,12 @@ Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:ha
 Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",7,reference,"input[placeholder='e.g. ASM-1001']",text
 Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),1,businessName,,text
 Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),2,bankName,"input[placeholder='e.g. Westpac USD Account']",text
-Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),3,currency,"fieldset:has(> legend:text-is('Currency')) select",select
+Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),3,currency,"input[placeholder='e.g. USD; blank for the home currency']",text
 Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),4,expected,,text
+Set Contact Currency,data,/setup/currencies,,setContactCurrencySimple,button:has-text('Set currency'),1,businessName,,text
+Set Contact Currency,data,/setup/currencies,,setContactCurrencySimple,button:has-text('Set currency'),2,contactName,"fieldset:has(> legend:text-is('Customer or provider')) select",select
+Set Contact Currency,data,/setup/currencies,,setContactCurrencySimple,button:has-text('Set currency'),3,currency,"fieldset:has(> legend:text-is('Their currency')) select",select
+Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",1,businessName,,text
+Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",2,customerName,"fieldset:has(> legend:text-is('Customer')) select",select
+Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",3,reference,".generic-form fieldset:has(> legend:text-is('Reference')) input",text
+Receive From Customer,data,/arap/ar-receipt,,receiveFromCustomerSimple,".generic-form button:has-text('Save')",4,amountMinor,".generic-form fieldset:has(> legend:text-is('Amount')) input",money

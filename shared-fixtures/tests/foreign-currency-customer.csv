@@ -1,0 +1,10 @@
+# A customer in a foreign currency: put in US dollars, invoiced in them,
+# and paid into the business's US dollar bank account; the sale, the
+# tax and the receipt are all in US dollars, which balance on their own.
+"Include","../common/business.csv"
+"Create Customer","${business}","Buffalo Diner","Accounts Receivable"
+"Open Bank Account","${business}","Chase Operating","USD","1"
+"Set Contact Currency","${business}","Buffalo Diner","USD"
+"Create Sales Invoice","${business}","Buffalo Diner","INV-USD-100","50000","manual"
+"Post Sales Invoice","${business}","INV-USD-100"
+"Receive From Customer","${business}","Buffalo Diner","RCT-USD-1","50000"

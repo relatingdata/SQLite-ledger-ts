@@ -20,6 +20,7 @@ import {
   listBusinessCurrencies,
   addBusinessCurrency,
   addBankAccount,
+  setContactCurrency,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -283,6 +284,20 @@ export const journalFunctions: Record<string, BackendCall> = {
     if (!business || !bankName) throw new CallError(400, 'business and bank name are both required.');
     try {
       return row(addBankAccount(asBusinessName(business), bankName, currency || undefined, routingDetail ?? '', accountNumber ?? '', asUserId(u.id)));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] contact, [2] currency ('' for the
+  // home currency).
+  setContactCurrency: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, contact, currency] = v;
+    if (!business || !contact) throw new CallError(400, 'business and contact are both required.');
+    try {
+      setContactCurrency(asBusinessName(business), contact, currency || undefined, asUserId(u.id));
+      return row();
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);
       throw err;

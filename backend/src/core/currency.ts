@@ -103,6 +103,27 @@ export function addBankAccount(inst: Instance, bankName: string, currency?: stri
   });
 }
 
+/** A contact's currency: its account's Unit, or the home currency. */
+export function contactCurrency(inst: Instance, contactName: string): string {
+  return inst.unitOf(inst.contactAccount(inst.contact(contactName)).id) || homeCurrency(inst);
+}
+
+/** Puts a customer's or provider's account in a currency (its Unit), the
+ * home currency when none is given. Refused once the account has
+ * postings; a foreign currency not yet traded is recorded as traded. */
+export function setContactCurrency(inst: Instance, contactName: string, currency?: string): void {
+  const home = homeCurrency(inst);
+  const code = currency?.trim() ? currencyCode(currency) : home;
+  inst.store.tx(() => {
+    const account = inst.contactAccount(inst.contact(contactName));
+    const current = inst.unitOf(account.id) || home;
+    if (current === code) return;
+    if (inst.store.accountLines([account.id]).length > 0) throw new Refused(`${contactName} already has postings in ${current}: its currency cannot change.`);
+    if (code !== home && !secondaryCurrencies(inst).includes(code)) addCurrency(inst, code);
+    inst.core.relate(account.id, 'Unit', code === home ? null : code, inst.id);
+  });
+}
+
 /** The bank and cash accounts holding a currency: for the home currency,
  * Cash and Bank and the accounts under Cash at Bank with no unit of their
  * own; for a foreign one, those under Cash at Bank in it. */

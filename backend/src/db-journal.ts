@@ -6,6 +6,7 @@ import { db } from './db.js';
 import { Entity } from './primitives.js';
 import {
   ValidationError,
+  getBusinessHomeCurrency,
   NotFoundError,
   asUserId,
   asBusinessName,
@@ -37,6 +38,7 @@ import {
   type UserId,
 } from './db.js';
 import { postQuantityMovement, placeOrder, fulfillOrder } from './db-stock.js';
+import { listBusinessCurrencies } from './db-currency.js';
 
 export interface StagedLine {
   reference: string;
@@ -208,6 +210,34 @@ export interface ARReceiptInput {
   amount_minor: number;
   transdate?: string;
   description?: string;
+  /** The bank account received into; by default the first in the
+   * customer's currency (Cash and Bank for the home currency). */
+  bank_account?: string;
+}
+
+/** A contact's currency: its account's own, or null for the home
+ * currency. */
+export function contactCurrency(contact: string): string | null {
+  const id = Entity.get(contact)?.id;
+  if (id === undefined) return null;
+  return (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(id) as { currency: string | null } | undefined)?.currency ?? null;
+}
+
+/** The bank account money in a currency is received into or paid from:
+ * the one named (refused when it holds another currency), otherwise
+ * Cash and Bank for the home currency, or the first bank account in a
+ * foreign one. */
+export function bankAccountFor(business: BusinessName, currency: string | null, named?: string): string {
+  const home = getBusinessHomeCurrency(business) ?? '';
+  const code = currency && currency !== home ? currency : home;
+  const held = listBusinessCurrencies(business).find((c) => c.currency === code)?.bank_accounts ?? [];
+  if (named) {
+    if (!held.includes(named) && !(code === home && named === 'Cash and Bank')) throw new ValidationError(`${named} does not hold ${code || 'the home currency'}.`);
+    return named;
+  }
+  if (code === home) return 'Cash and Bank';
+  if (held.length === 0) throw new ValidationError(`Open a bank account in ${code} first: the money is ${code}.`);
+  return held[0];
 }
 
 /** Clears whatever is staged under a reference, so staging it again replaces it. */
@@ -220,7 +250,8 @@ function clearStagedEntry(reference: string, business: string, ledger: string): 
 export function stageARReceipt(input: ARReceiptInput): void {
   clearStagedEntry(input.reference, input.business, input.ledger);
   const common = { reference: input.reference, business: input.business, ledger: input.ledger, description: input.description ?? '', transdate: input.transdate };
-  stageLine({ ...common, account: asAccountName('Cash and Bank'), amount_minor: input.amount_minor });
+  const bank = bankAccountFor(input.business, contactCurrency(input.customer), input.bank_account);
+  stageLine({ ...common, account: asAccountName(bank), amount_minor: input.amount_minor });
   stageLine({ ...common, account: asAccountName(input.customer), amount_minor: -input.amount_minor });
 }
 
@@ -237,6 +268,9 @@ export interface APPaymentInput {
   amount_minor: number;
   transdate?: string;
   description?: string;
+  /** The bank account paid from; by default the first in the provider's
+   * currency (Cash and Bank for the home currency). */
+  bank_account?: string;
 }
 
 /** An AP payment, cooked when staged: the provider's own AP account
@@ -244,8 +278,9 @@ export interface APPaymentInput {
 export function stageAPPayment(input: APPaymentInput): void {
   clearStagedEntry(input.reference, input.business, input.ledger);
   const common = { reference: input.reference, business: input.business, ledger: input.ledger, description: input.description ?? '', transdate: input.transdate };
+  const bank = bankAccountFor(input.business, contactCurrency(input.vendor), input.bank_account);
   stageLine({ ...common, account: asAccountName(input.vendor), amount_minor: input.amount_minor });
-  stageLine({ ...common, account: asAccountName('Cash and Bank'), amount_minor: -input.amount_minor });
+  stageLine({ ...common, account: asAccountName(bank), amount_minor: -input.amount_minor });
 }
 
 export function postAPPayment(reference: string, business: BusinessName, ledger: LedgerName, userId: UserId): void {

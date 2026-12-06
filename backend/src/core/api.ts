@@ -656,6 +656,23 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     params: ['businessName', 'currency'],
     run: (a, s) => ({ row: [currency.addCurrency(inst(a, s), a.currency)] }),
   },
+  setContactCurrencySimple: {
+    params: ['businessName', 'contactName', 'currency'],
+    run: (a, s) => currency.setContactCurrency(inst(a, s), a.contactName, a.currency || undefined),
+  },
+  // A receipt from a customer, into the bank account in their currency.
+  receiveFromCustomerSimple: {
+    params: ['businessName', 'customerName', 'reference', 'amountMinor'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      i.store.tx(() => {
+        const contact = i.contact(a.customerName);
+        const amount = Number(a.amountMinor);
+        const bank = currency.cashIn(i, currency.contactCurrency(i, a.customerName));
+        i.post(a.reference, [{ account: bank.id, amount }, { account: i.contactAccount(contact).id, amount: -amount }], { relations: { Counterparty: contact.id } });
+      });
+    },
+  },
   addBankAccountSimple: {
     params: ['businessName', 'bankName', 'currency', 'expected'],
     run: (a, s) => ({ row: [currency.addBankAccount(inst(a, s), a.bankName, a.currency || undefined).name] }),

@@ -120,6 +120,7 @@ import {
   listBusinessCurrencies,
   addBusinessCurrency,
   addBankAccount,
+  setContactCurrency,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -617,7 +618,18 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   locations: async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name, city: l.city ?? undefined })),
   items: async (business) => named((await listItems(business)).rows),
   providers: async () => named(under(await getEntityTree(), 'Accounts Payable')),
-  customers: async () => named(under(await getEntityTree(), 'Accounts Receivable')),
+  /** The customers: those under Customers (where createCustomer puts
+   * them) and under Accounts Receivable, by name. */
+  customers: async () => {
+    const tree = await getEntityTree();
+    return named([...new Set([...under(tree, 'Customers'), ...under(tree, 'Accounts Receivable')].map((e) => e.name))].sort().map((name) => ({ name })));
+  },
+  /** Every customer and provider, by name. */
+  tradingContacts: async () => {
+    const tree = await getEntityTree();
+    const names = [...new Set([...under(tree, 'Accounts Receivable'), ...under(tree, 'Customers'), ...under(tree, 'Accounts Payable')].map((e) => e.name))].sort();
+    return names.map((n) => ({ value: n, label: n }));
+  },
   /** The posted invoices (sales and purchases) a credit note or debit memo
    * can reference: reference and counterparty. */
   postedInvoices: async (business, ledger) =>
@@ -2304,6 +2316,13 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   addCurrency: async (c, v) => {
     const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
     return { message: `${t('Added.')} ${code}` };
+  },
+  /** Puts a customer's or provider's account (contact) in a currency
+   * (contactCurrency): its invoices, receipts and payments are then in it. */
+  setContactCurrency: async (c, v) => {
+    if (!v.contact) throw new Invalid(t('Choose the customer or provider.'));
+    await setContactCurrency(asBusinessName(c.business), v.contact, v.contactCurrency ?? '');
+    return { message: `${t('Saved.')} ${v.contact}: ${v.contactCurrency}` };
   },
   /** Opens a bank account (bankName) in a currency (bankCurrency, the
    * home currency when none), with its routing detail and number. */

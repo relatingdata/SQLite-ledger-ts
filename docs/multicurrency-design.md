@@ -142,7 +142,8 @@ below serves:
   from a bank account in that currency. Holding the currency is holding
   an item: the business may buy or sell it at a time of its choosing,
   and the difference between what it cost and what it fetched is a
-  realized trading profit or loss.
+  realized trading profit or loss. (Built: `setContactCurrency`;
+  *Reports API*, "Customers and providers in a foreign currency".)
 - **The year-end translation**: once a financial year's final reports
   are prepared, one journal dated the last day of that year states the
   whole financial position in the reporting (home) currency. For each

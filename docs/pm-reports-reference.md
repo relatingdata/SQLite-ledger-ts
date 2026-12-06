@@ -171,6 +171,42 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "listBusinessCurrencies/addBusinessCurrency/addBankAccount: the home currency recorded with the business; a currency traded apart from any bank account; any number of bank accounts, several in one currency" (`backend/test/db.test.ts`)
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 
+## Customers and providers in a foreign currency (`setContactCurrency`)
+
+`setContactCurrency(business, contact, currency, userId)`
+(`db-currency.ts`) puts a customer's or provider's account in a currency
+(its `account.currency`; the home currency, or none, clears it). It is
+refused once the account has postings, which are in its old currency;
+a foreign currency not yet traded is recorded as traded.
+`contactCurrency(contact)` (`db-journal.ts`) reads it, null for the home
+currency.
+
+Everything with that contact is then in its currency, so each entry
+balances in it on its own, and no gain or loss arises at settlement:
+holding the currency is holding an item, and its gain or loss is
+realized when the currency is sold (`sellCurrency`).
+
+- `postInvoice` posts a foreign contact's invoice to its revenue or
+  expense account's and its tax account's siblings in that currency
+  (`ensureCurrencyAccount`: `Sales Revenue (USD)`, `Sales Tax Payable
+  (USD)`).
+- `stageARReceipt` and `stageAPPayment` receive into or pay from
+  `bankAccountFor(business, currency, named)`: the bank account named
+  (`bank_account`, refused when it holds another currency), otherwise
+  Cash and Bank for the home currency or the first bank account in the
+  foreign one (refused when there is none: open one first).
+
+The Currencies screen sets a contact's currency (section "A customer's
+or provider's currency", action `setContactCurrency`, choices
+`tradingContacts`). The core does the same (*Core Middleware*,
+"Foreign currency"). The AR Receipt screen's `customers` choices list
+the customers under Customers, where `createCustomer` puts them, as
+well as those under Accounts Receivable.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "setContactCurrency: a customer and a provider in a foreign currency are invoiced, receipted and paid in it, through a bank account in it, each currency balancing on its own" (`backend/test/db.test.ts`)
+- "foreign-currency-customer" (`shared-fixtures/tests/foreign-currency-customer.csv`)
+
 ## Currency trading (`buyCurrency`, `sellCurrency`)
 
 `backend/src/db-currency.ts`. A foreign currency is bought and sold like

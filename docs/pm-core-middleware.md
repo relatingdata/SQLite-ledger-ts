@@ -114,6 +114,12 @@ currency's code for another (`reports.unitFor`; `trialBalance`,
   home currency, any number of them, several in one currency, recording
   a new foreign currency as traded. `bankAccountsIn` lists the accounts
   holding a currency (for the home currency, Cash and Bank first).
+- A customer or provider in a foreign currency: `setContactCurrency`
+  gives its account that Unit (refused once it has postings);
+  `contactCurrency` reads it. `invoices.postInvoice` posts its invoices
+  to the revenue or expense and tax accounts' siblings in it
+  (`inCurrency`); `receiveFromCustomerSimple` receives into `cashIn` of
+  its currency.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "currencies and bank accounts: a currency traded apart from any bank account; any number of bank accounts, several in one currency" (`backend/test/core.test.ts`)
