@@ -239,6 +239,11 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
     // No tax account: its tax rate's, or Sales Tax Payable.
     db.postInvoice(invoice.id, 'Sales Revenue', '', db.asUserId(1));
   },
+  // Jobs: opened, stores and time cards booked today, then closed.
+  openJobSimple: (a) => db.createJob(a.businessName as any, a.jobName, a.customer || undefined, db.asUserId(1)),
+  issueToJobSimple: (a) => db.issueToJob({ business: a.businessName as any, ledger: db.asLedgerName('Actual'), job: a.job, reference: a.reference, item: a.item, location: a.location, quantity: Number(a.quantity), date: new Date().toISOString().slice(0, 10) }, db.asUserId(1)),
+  bookTimeToJobSimple: (a) => db.bookTimeToJob({ business: a.businessName as any, ledger: db.asLedgerName('Actual'), job: a.job, reference: a.reference, employee: a.employee, hours: Number(a.hours), date: new Date().toISOString().slice(0, 10) }, db.asUserId(1)),
+  closeJobSimple: (a) => db.closeJob(a.businessName as any, db.asLedgerName('Actual'), a.job, new Date().toISOString().slice(0, 10), db.asUserId(1)),
   // A dispatch shipped today with a carrier, tracking and freight.
   shipDispatchSimple: (a) => db.recordShipment({ business: a.businessName as any, ledger: db.asLedgerName('Actual'), dispatch: a.dispatch, carrier: a.carrier, tracking: a.tracking, shipped: new Date().toISOString().slice(0, 10), freightMinor: a.freightMinor ? Number(a.freightMinor) : undefined }, db.asUserId(1)),
   // A shipment delivered today.
@@ -841,6 +846,17 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     return !!own && own.total_debit_minor > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
+  // The row's job carries cost (open), or is closed with its cost expensed
+  // and nothing left in its account.
+  job_costed: (a) => {
+    const business = a.businessName as any;
+    const job = db.getJob(business, a.job);
+    const tb = db.getTrialBalance(business, db.asLedgerName('Actual'));
+    const wip = tb.rows.find((r) => r.name === `Work in Progress \u2014 ${a.job}`);
+    const held = (wip?.debit_minor ?? 0) - (wip?.credit_minor ?? 0);
+    if (job.status === 'closed') return held === 0 && (tb.rows.find((r) => r.name === 'Job Costs')?.debit_minor ?? 0) === job.cost_minor && job.cost_minor > 0;
+    return job.cost_minor > 0 && held === job.cost_minor;
+  },
   // The row's dispatch is shipped with its carrier (and, for a row with
   // freight, the freight is an expense), or delivered for a row without.
   dispatch_shipped: (a) => {

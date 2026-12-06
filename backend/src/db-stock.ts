@@ -2069,7 +2069,7 @@ export interface Assembly {
 
 /** The value an item's own account holds in a ledger, and its quantity on
  * hand across the business's locations: its average cost. */
-function averageUnitCost(business: BusinessName, ledger: LedgerName, item: string): number {
+export function averageUnitCost(business: BusinessName, ledger: LedgerName, item: string): number {
   const businessId = requireEntity(business, typeBusinessName, requireEntity('Businesses', typeRootName)).id;
   const ledgerId = Entity.getUnder(ledger, Entity.getUnder('Ledgers', businessId)?.id ?? -1)?.id ?? -1;
   // The item's account in the chart (under Inventory) and its accounts per

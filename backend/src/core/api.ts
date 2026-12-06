@@ -33,6 +33,7 @@ import * as reorder from './reorder.js';
 import * as invoices from './invoices.js';
 import * as tax from './tax.js';
 import * as shipping from './shipping.js';
+import * as jobs from './jobs.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -322,6 +323,24 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   markDeliveredSimple: {
     params: ['businessName', 'dispatch'],
     run: (a, s) => shipping.markDelivered(inst(a, s), a.dispatch, today()),
+  },
+  openJobSimple: { params: ['businessName', 'jobName', 'customer'], run: (a, s) => jobs.openJob(inst(a, s), a.jobName, a.customer) },
+  issueToJobSimple: {
+    params: ['businessName', 'job', 'reference', 'item', 'location', 'quantity'],
+    run: (a, s) => void jobs.issueToJob(inst(a, s), a.job, a.reference, a.item, a.location, Number(a.quantity), today()),
+  },
+  bookTimeToJobSimple: {
+    params: ['businessName', 'job', 'reference', 'employee', 'hours'],
+    run: (a, s) => void jobs.bookTime(inst(a, s), a.job, a.reference, a.employee, Number(a.hours), today()),
+  },
+  closeJobSimple: { params: ['businessName', 'job'], run: (a, s) => void jobs.closeJob(inst(a, s), a.job, today()) },
+  // One row per job.
+  listJobs: {
+    params: ['businessName'],
+    run: (a, s) => ({
+      header: ['name', 'customer', 'status', 'materials_minor', 'labour_minor', 'cost_minor'],
+      rows: jobs.jobs(inst(a, s)).map((j) => [j.name, j.customer, j.status, j.materials, j.labour, j.cost]),
+    }),
   },
   // One row per shipment.
   listShipments: {

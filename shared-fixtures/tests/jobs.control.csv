@@ -1,0 +1,11 @@
+path,verify,screenshot,skip
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,,,false
+,job_costed,,false
+,job_costed,manual-images/jobs,false
+,job_costed,,false

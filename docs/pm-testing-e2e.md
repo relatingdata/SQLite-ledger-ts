@@ -957,6 +957,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)
+- "jobs" (`shared-fixtures/tests/jobs.csv`)
 - "assembly-from-bom" (`shared-fixtures/tests/assembly-from-bom.csv`)
 - "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
 - "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)

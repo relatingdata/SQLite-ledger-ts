@@ -97,6 +97,13 @@ Root
     - :Parameter Name=businessName Type=text
     - :Parameter Name=employeeName Type=text
     - :Parameter Name=departmentName Type=select
+   bookTimeToJob :Call Client=bookTimeToJob
+   bookTimeToJobSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=job Type=select
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=employee Type=select
+    - :Parameter Name=hours Type=text
    buildBankCurrencyStructure :Call Client=buildBankCurrencyStructure
     - :Parameter Name=businessName
     - :Parameter Name=headerName
@@ -180,6 +187,10 @@ Root
     - :Parameter Name=ledger Type=text
     - :Parameter Name=asOfDate Type=text
     - :Parameter Name=retainedEarningsAccount Type=select
+   closeJob :Call Client=closeJob
+   closeJobSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=job Type=select
    closePeriod :Call Client=closePeriod
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -323,6 +334,7 @@ Root
     - :Parameter Name=itemName Type=text
     - :Parameter Name=hierarchyName Type=select
     - :Parameter Name=valueName Type=text
+   createJob :Call Client=createJob
    createLedger :Call Client=createLedger
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -623,6 +635,7 @@ Root
    getItemLocation :Call Client=getItemLocation
     - :Parameter Name=itemName
     - :Parameter Name=locationName
+   getJobCards :Call Client=getJobCards
    getJournalEntry :Call Client=getJournalEntry
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -762,6 +775,14 @@ Root
     - :Parameter Name=headerItem Type=text
     - :Parameter Name=transdate Type=text
     - :Parameter Name=targetCompletionDate Type=text
+   issueToJob :Call Client=issueToJob
+   issueToJobSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=job Type=select
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=item Type=select
+    - :Parameter Name=location Type=select
+    - :Parameter Name=quantity Type=text
    listAddressTypes :Call Client=listAddressTypes
    listAssemblyItems :Call Client=listAssemblyItems
    listBusinessCurrencies :Call Client=listBusinessCurrencies
@@ -783,6 +804,7 @@ Root
     - :Parameter Name=business
     - :Parameter Name="limit != null ? String(limit) : undefined"
     - :Parameter Name="limit != null ? String(offset) : undefined"
+   listJobs :Call Client=listJobs
    listJournalEntries :Call Client=listJournalEntries
     - :Parameter Name=business
     - :Parameter Name=ledger
@@ -839,6 +861,10 @@ Root
     - :Parameter Name=unitsProduced Type=text
     - :Parameter Name=ledger Type=text
     - :Parameter Name=hierarchyName Type=text
+   openJobSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=jobName Type=text
+    - :Parameter Name=customer Type=text
    openStorageContainer :Call Client=openStorageContainer
     - :Parameter Name=input.business
     - :Parameter Name=input.ledger
@@ -1793,7 +1819,25 @@ Root
      a0 :Field Choices=items Control=select Empty="Select item\u2026" Label=Component Name=component
      a1 :Field Label=Quantity Name=componentQuantity Placeholder="e.g. 30"
      a2 :Field Control=select Default=ml Label=Unit Name=componentUnit Options="ml=ml g=g unit=unit nip=nip glass=glass ea=ea"
-   "/jobs" :Screen Description="A Job differs from a Project in the original SQL-Ledger by tracking materials consumed (Stores Cards) alongside labor (Time Cards) \u2014 relevant for light manufacturing or service work, not yet built." Template=not-implemented Title=Jobs
+   "/jobs" :Screen Intro="Work done for a customer, its cost gathered as it is spent: materials issued from the stores on stores cards, at their average cost, and labour booked by the hour on time cards, at the employee's wage. Both go into the job's own account, Work in Progress; closing the job moves its cost to Job Costs." Template=forms Title=Jobs
+    - :Field Choices=openJobs Control=select Empty="Select job\u2026" Label=Job Name=job
+    - :Section Columns="name=Job customer=Customer status=Status materials=Materials labour=Labour cost=Cost" Each=jobs "Empty Text"="No jobs yet." Name=jobsList Title=Jobs
+    - :Section Action=openJob Card=form-card Name=open "Submit Label"="Open job" Title="Open a job"
+     a0 :Field Label="Job name" Name=jobName Placeholder="e.g. Kitchen Refit" Reset=yes
+     a1 :Field Label=Customer Name=jobCustomer Placeholder=optional Reset=yes
+    - :Section Action=issueStores Card=form-card Name=stores "Submit Label"="Issue to job" Title="Stores card"
+     a0 :Field Label=Reference Name=storesReference Placeholder="e.g. SC-1001" Reset=yes
+     a1 :Field Choices=items Control=select Label=Item Name=cardItem
+     a2 :Field Choices=locations Control=select Label="From location" Name=cardLocation
+     a3 :Field Label=Quantity Name=cardQuantity Placeholder="e.g. 6" Reset=yes
+     a4 :Field Control=date Label=Date Name=storesDate
+    - :Section Action=bookTime Card=form-card Name=time "Submit Label"="Book time" Title="Time card"
+     a0 :Field Label=Reference Name=timeReference Placeholder="e.g. TC-1001" Reset=yes
+     a1 :Field Choices=employees Control=select Label=Employee Name=cardEmployee
+     a2 :Field Label=Hours Name=cardHours Placeholder="e.g. 7.5" Reset=yes
+     a3 :Field Control=date Label=Date Name=timeDate
+    - :Section Columns="card=Card reference=Reference date=Date what=Item_or_employee quantity=Quantity cost=Cost" Each=jobCards "Empty Text"="No cards on this job yet." Name=cards Title="The job's cards"
+    - :Section Action=closeJob "Button Class"="btn secondary" Name=close "Submit Label"="Close job"
    "/journal" :Screen "Empty Href"="/post" "Empty Link"="Post The First One" "Empty Text"="No Entries Yet" Paged=server Report=journalEntries Template=report Title="Journal Entries"
     - :Entry Label=Date Name=date
     - :Entry Control=link Href="/journal/{id}/{date}" Label=Reference Name=reference

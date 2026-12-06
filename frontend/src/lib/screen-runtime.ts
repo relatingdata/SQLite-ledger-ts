@@ -132,6 +132,12 @@ import {
   listDraftInvoices,
   listTaxRates,
   listShipments,
+  listJobs,
+  getJobCards,
+  createJob,
+  issueToJob,
+  bookTimeToJob,
+  closeJob,
   listUnshippedDispatches,
   recordShipment,
   markDelivered,
@@ -624,6 +630,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
+  /** The business's open jobs. */
+  openJobs: async (business) => (await listJobs(asBusinessName(business))).filter((j) => j.status === 'open').map((j) => ({ value: j.name, label: j.name })),
   /** The dispatches not shipped yet. */
   unshippedDispatches: async (business, ledger) => (await listUnshippedDispatches(asBusinessName(business), asLedgerName(ledger))).map((d) => ({ value: d.reference, label: `${d.reference} \u2014 ${d.customer} (${d.transdate})` })),
   /** The business's tax rates, by name. */
@@ -2335,6 +2343,35 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
     return { message: `${t('Added.')} ${code}` };
   },
+  /** Opens a job (jobName) for a customer (jobCustomer), and chooses it. */
+  openJob: async (c, v) => {
+    const name = (v.jobName ?? '').trim();
+    if (!name) throw new Invalid(t('Enter the job\'s name.'));
+    await createJob(asBusinessName(c.business), name, (v.jobCustomer ?? '').trim());
+    return { job: name, message: `${t('Opened.')} ${name}` };
+  },
+  /** A stores card for the job chosen (job): an item (cardItem) issued
+   * from a location (cardLocation), a quantity, a reference and a date. */
+  issueStores: async (c, v) => {
+    if (!v.job) throw new Invalid(t('Choose the job first.'));
+    if (!v.storesReference?.trim() || !v.cardItem || !v.cardLocation || !(Number(v.cardQuantity) > 0)) throw new Invalid(t('Enter the reference, item, location and quantity.'));
+    const cost = await issueToJob(asBusinessName(c.business), asLedgerName(c.ledger), v.job, v.storesReference.trim(), v.cardItem, v.cardLocation, Number(v.cardQuantity), v.storesDate || todayIsoDate());
+    return { message: `${t('Issued.')} ${amount(cost)}` };
+  },
+  /** A time card for the job chosen (job): an employee's (cardEmployee)
+   * hours, a reference and a date. */
+  bookTime: async (c, v) => {
+    if (!v.job) throw new Invalid(t('Choose the job first.'));
+    if (!v.timeReference?.trim() || !v.cardEmployee || !(Number(v.cardHours) > 0)) throw new Invalid(t('Enter the reference, employee and hours.'));
+    const cost = await bookTimeToJob(asBusinessName(c.business), asLedgerName(c.ledger), v.job, v.timeReference.trim(), v.cardEmployee, Number(v.cardHours), v.timeDate || todayIsoDate());
+    return { message: `${t('Booked.')} ${amount(cost)}` };
+  },
+  /** Closes the job chosen (job): its cost to Job Costs. */
+  closeJob: async (c, v) => {
+    if (!v.job) throw new Invalid(t('Choose the job first.'));
+    const cost = await closeJob(asBusinessName(c.business), asLedgerName(c.ledger), v.job, todayIsoDate());
+    return { message: `${t('Closed.')} ${v.job}: ${amount(cost)}` };
+  },
   /** Ships the dispatch chosen (dispatch) with a carrier, tracking
    * number, date (shipped) and the freight paid (freight). */
   shipDispatch: async (c, v) => {
@@ -3191,6 +3228,20 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       const rate = (r: number | null) => (r === null ? '' : (r / 10000).toFixed(4));
       return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_accounts.join(', '), buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
     }),
+  /** The business's jobs and their cost so far. */
+  jobs: async (c) =>
+    (await listJobs(asBusinessName(c.business))).map((j) => ({
+      key: j.name, title: j.name, values: {}, options: {}, readonly: true,
+      cells: { name: j.name, customer: j.customer, status: j.status === 'closed' ? t('Closed') : t('Open'), materials: amount(j.materials_minor), labour: amount(j.labour_minor), cost: amount(j.cost_minor) },
+    })),
+  /** The job chosen's (job) stores and time cards. */
+  jobCards: async (c, _parent, v) =>
+    v?.job
+      ? (await getJobCards(asBusinessName(c.business), v.job)).map((x) => ({
+          key: x.reference, title: x.reference, values: {}, options: {}, readonly: true,
+          cells: { card: x.kind === 'stores' ? t('Stores card') : t('Time card'), reference: x.reference, date: x.date, what: x.what, quantity: String(x.quantity), cost: amount(x.cost_minor) },
+        }))
+      : [],
   /** The business's shipments; one not delivered yet can be marked so. */
   shipments: async (c) =>
     (await listShipments(asBusinessName(c.business), asLedgerName(c.ledger))).map((x) => ({

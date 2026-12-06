@@ -511,3 +511,19 @@ Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),4,tracki
 Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),5,freightMinor,"input[placeholder='0.00 (optional)']",money
 Mark Delivered,data,/shipping,,markDeliveredSimple,".each-table tbody tr:has-text('{{dispatch}}') button:has-text('Delivered')",1,businessName,,text
 Mark Delivered,data,/shipping,,markDeliveredSimple,".each-table tbody tr:has-text('{{dispatch}}') button:has-text('Delivered')",2,dispatch,,text
+Open Job,data,/jobs,,openJobSimple,button:has-text('Open job'),1,businessName,,text
+Open Job,data,/jobs,,openJobSimple,button:has-text('Open job'),2,jobName,"input[placeholder='e.g. Kitchen Refit']",text
+Open Job,data,/jobs,,openJobSimple,button:has-text('Open job'),3,customer,".form-card:has-text('Open a job') input[placeholder='optional']",text
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),1,businessName,,text
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),2,job,"fieldset:has(> legend:text-is('Job')) select",select
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),3,reference,"input[placeholder='e.g. SC-1001']",text
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),4,item,"fieldset:has(> legend:text-is('Item')) select",select
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),5,location,"fieldset:has(> legend:text-is('From location')) select",select
+Issue To Job,data,/jobs,,issueToJobSimple,button:has-text('Issue to job'),6,quantity,"input[placeholder='e.g. 6']",text
+Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),1,businessName,,text
+Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),2,job,"fieldset:has(> legend:text-is('Job')) select",select
+Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),3,reference,"input[placeholder='e.g. TC-1001']",text
+Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),4,employee,"fieldset:has(> legend:text-is('Employee')) select",select
+Book Time To Job,data,/jobs,,bookTimeToJobSimple,button:has-text('Book time'),5,hours,"input[placeholder='e.g. 7.5']",text
+Close Job,data,/jobs,,closeJobSimple,button:has-text('Close job'),1,businessName,,text
+Close Job,data,/jobs,,closeJobSimple,button:has-text('Close job'),2,job,"fieldset:has(> legend:text-is('Job')) select",select

@@ -55,7 +55,9 @@ location (`dispatchItems`, `<reference>-OUT-<n>`), the assemblies
 received at another (`receiveItems`, `<reference>-IN`), and one entry
 (`<reference>`) moving the components' cost from their inventory
 accounts at the first location into the assembly's at the second
-(`ensureItemLocationInventoryAccount`). It refuses more than the
+(`ensureItemLocationInventoryAccount`), each component at
+`averageUnitCost(business, ledger, item)` (the value of the item's
+Inventory accounts over the quantity on hand). It refuses more than the
 components on hand allow, all in one transaction. The Assembly BOM
 Transfer screen (`/logistics/assembly-bom`) shows what it uses and
 assembles. The core does the same in one entry (`ops.assemble`): each
@@ -258,6 +260,40 @@ Inventory, so their cost is not in it.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "provisionProjectProfitCenter/getProjectCostReport: a real Project's own Profit Center isolates its real labour/plant cost from every other business activity, compared against the Recipe lines' own quoted price" (`backend/test/db.test.ts`)
+
+## Jobs
+
+`backend/src/db-jobs.ts`. A job is work done for a customer whose cost
+is gathered as it is spent, smaller than a project and with no
+quotation. It is an entity under the business's `Jobs`, with its
+`Status` (open or closed) and `Customer`, and its own account, `Work in
+Progress — <job>`, under Work in Progress (an asset).
+
+- `createJob(business, name, customer, userId)` opens one; refused for
+  no name or a name already used.
+- `issueToJob(input, userId)` books a stores card: the item leaves the
+  location (`dispatchItems`, `<reference>-OUT`) and its cost at
+  `averageUnitCost` moves from the item's inventory account there into
+  the job's (`<reference>`). Refused for no reference, a quantity not
+  positive or more than is on hand.
+- `bookTimeToJob(input, userId)` books a time card: hours at the
+  employee's `wage_minor_per_hour` into the job's account, Wages Payable
+  credited (`<reference>`). Refused for an employee with no hourly wage.
+- `getJob(business, name)` returns the job with its cards (each kept as
+  a child with `Card`, `Date`, `What`, `Quantity` and `Cost`), its
+  materials, labour and cost; `listJobs(business)` lists them by name.
+- `closeJob(business, ledger, name, date, userId)` moves the job's cost
+  to Job Costs (an expense), `JOB-<job>-CLOSE`, and closes it; a closed
+  job takes no more cards.
+
+The Jobs screen (`/jobs`, the choices `openJobs`; records `jobs` and
+`jobCards`; actions `openJob`, `issueStores`, `bookTime` and `closeJob`)
+opens a job, books its cards and closes it. The core does the same
+(*Core Middleware*, "Jobs").
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "createJob/issueToJob/bookTimeToJob/closeJob: a job gathers its materials and labour in its own account, then its cost is expensed when it is closed" (`backend/test/db.test.ts`)
+- "jobs" (`shared-fixtures/tests/jobs.csv`)
 
 ## Not implemented
 

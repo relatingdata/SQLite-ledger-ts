@@ -1,0 +1,13 @@
+# Jobs: a job's materials issued from the store on a stores card and a
+# plumber's hours booked on a time card, both into the job's own account;
+# closing the job moves its cost to Job Costs.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Item No Category","${business}","Copper Pipe"
+"Cash Purchase","${business}","${location}","Copper Pipe","20","500","Actual"
+"Create Employee","${business}","Pat Plumber","${location}"
+"Set Employee Wage","Pat Plumber","4500"
+"Open Job","${business}","Kitchen Refit","Mrs Smith"
+"Issue To Job","${business}","Kitchen Refit","SC-1","Copper Pipe","${location}","6"
+"Book Time To Job","${business}","Kitchen Refit","TC-1","Pat Plumber","7.5"
+"Close Job","${business}","Kitchen Refit"

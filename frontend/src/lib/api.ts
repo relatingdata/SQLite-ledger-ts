@@ -1718,6 +1718,21 @@ export const createInvoice = (input: InvoiceInput) =>
     input.lines.map((l) => [l.description, l.quantity != null ? String(l.quantity) : undefined, l.unitPriceMinor != null ? String(l.unitPriceMinor) : undefined, String(l.amountMinor), l.taxMinor != null ? String(l.taxMinor) : undefined, l.itemName ?? undefined, l.dispatchReference ?? undefined]),
     (f): { id: number } => ({ id: Number(f[0]) })
   );
+/** The business's jobs: customer, status and cost so far. */
+export const listJobs = (business: BusinessName) =>
+  callTable('listJobs', [business], (f) => ({ name: f.name, customer: f.customer, status: f.status as 'open' | 'closed', materials_minor: Number(f.materials_minor), labour_minor: Number(f.labour_minor), cost_minor: Number(f.cost_minor) }));
+/** A job's stores and time cards. */
+export const getJobCards = (business: BusinessName, job: string) =>
+  callTable('getJobCards', [business, job], (f) => ({ kind: f.kind as 'stores' | 'time', reference: f.reference, date: f.date, what: f.what, quantity: Number(f.quantity), cost_minor: Number(f.cost_minor) }));
+export const createJob = (business: BusinessName, job: string, customer: string) => callRow('createJob', [business, job, customer], () => undefined);
+/** A stores card; its cost. */
+export const issueToJob = (business: BusinessName, ledger: LedgerName, job: string, reference: string, item: string, location: string, quantity: number, date: string) =>
+  callRow('issueToJob', [business, ledger, job, reference, item, location, String(quantity), date], (f) => Number(f[0]));
+/** A time card; its cost. */
+export const bookTimeToJob = (business: BusinessName, ledger: LedgerName, job: string, reference: string, employee: string, hours: number, date: string) =>
+  callRow('bookTimeToJob', [business, ledger, job, reference, employee, String(hours), date], (f) => Number(f[0]));
+/** Closes a job; its cost. */
+export const closeJob = (business: BusinessName, ledger: LedgerName, job: string, date: string) => callRow('closeJob', [business, ledger, job, date], (f) => Number(f[0]));
 /** The business's shipments, newest first. */
 export const listShipments = (business: BusinessName, ledger: LedgerName) =>
   callTable('listShipments', [business, ledger], (f) => ({ dispatch: f.dispatch, customer: f.customer, carrier: f.carrier, tracking: f.tracking, shipped: f.shipped, status: f.status as 'shipped' | 'delivered', delivered: f.delivered, freight_minor: Number(f.freight_minor) }));

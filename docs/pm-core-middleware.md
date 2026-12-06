@@ -255,6 +255,25 @@ frontend API: `shipDispatchSimple`, `markDeliveredSimple` and
 Tests (*Testing: Unit*, "Running the tests"):
 - "shipping" (`shared-fixtures/tests/shipping.csv`, on the core by `make test-steps-core`)
 
+## Jobs (`jobs.ts`)
+
+A job is a thing (kind `Job`) under the business's `Jobs`, with its
+`Status` and `Customer`; its cards are things under it (kind `Job
+Card`). `openJob` opens it with its account, `Work in Progress — <job>`
+under Work in Progress (an Asset). `issueToJob` books a stores card
+through `ops.issueStock`: the item leaves its location at its first-in,
+first-out cost, which moves from its inventory account into the job's,
+the quantity balanced by the item's `Issued` counter, in one entry.
+`bookTime` books a time card at the employee's `Wage Per Hour`, Wages
+Payable credited. `job` and `jobs` read them back; `closeJob` moves the
+cost to Job Costs (`JOB-<job>-CLOSE`). Over the frontend API:
+`openJobSimple`, `issueToJobSimple`, `bookTimeToJobSimple`,
+`closeJobSimple` and `listJobs`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "jobs: stores cards and time cards gather the cost of a job in its own account; closing moves it to Job Costs and takes no more cards" (`backend/test/core.test.ts`)
+- "jobs" (`shared-fixtures/tests/jobs.csv`, on the core by `make test-steps-core`)
+
 ## Tax rates (`tax.ts`)
 
 A tax rate is a thing (kind `Tax Rate`) under the business's `Tax

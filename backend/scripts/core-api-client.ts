@@ -145,6 +145,17 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const own = totals.find((r) => r.currency === a.paidIn);
     return !!own && Number(own.total_debit_minor) > 0 && totals.every((r) => r.balanced === 'true');
   },
+  // The row's job carries its cost (open), or is closed with its cost
+  // expensed and nothing left in its account.
+  job_costed: async (a, api) => {
+    const j = (await api.must('listJobs', [a.businessName])).table.find((r) => r.name === a.job);
+    if (!j) return false;
+    const balance = async (account: string) => Number((await api.must('getAccountBalance', [a.businessName, 'Actual', account, ''])).row[0]);
+    const held = await balance(`Work in Progress \u2014 ${a.job}`);
+    const cost = Number(j.cost_minor);
+    if (j.status === 'closed') return held === 0 && cost > 0 && (await balance('Job Costs')) === cost;
+    return cost > 0 && held === cost;
+  },
   dispatch_shipped: async (a, api) => {
     const s = (await api.must('listShipments', [a.businessName, 'Actual'])).table.find((r) => r.dispatch === a.dispatch);
     if (!s) return false;

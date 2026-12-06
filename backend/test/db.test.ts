@@ -5094,6 +5094,43 @@ test('stageBomComponent/postBomComponents/getBomComponents: a real Bill of Mater
   for (const c of updated) assert.equal(c.kind, 'Material', 'an omitted kind defaults to Material, unaffected by the Recipe widening');
 });
 
+test('createJob/issueToJob/bookTimeToJob/closeJob: a job gathers its materials and labour in its own account, then its cost is expensed when it is closed', () => {
+  const biz = fx.freshBusiness('JobsTest Co');
+  const store = fx.freshLocation(biz.business, 'Jobs Store').name;
+  const pipe = fx.uniqueName('Copper Pipe');
+  db.createItem(pipe, 'Items', fx.userId, biz.business);
+  db.stageLine({ reference: `BUY-${pipe}`, business: biz.business, ledger: biz.actualLedger, transdate: '2027-09-01', account: db.asAccountName(pipe), amount_minor: 10000 });
+  db.stageLine({ reference: `BUY-${pipe}`, business: biz.business, ledger: biz.actualLedger, transdate: '2027-09-01', account: db.asAccountName('Cash and Bank'), amount_minor: -10000 });
+  db.postJournalEntry(`BUY-${pipe}`, biz.business, biz.actualLedger, fx.userId);
+  db.receiveItems(biz.business, biz.actualLedger, `RECV-${pipe}`, db.asItemName(pipe), store, 20, fx.userId, '2027-09-01');
+  const plumber = fx.uniqueName('Pat Plumber');
+  db.createEmployee(plumber, store, fx.userId);
+  db.setContact(plumber, { ...(db.getContact(plumber) ?? {}), wage_minor_per_hour: 4500 } as any);
+  const job = 'Kitchen Refit';
+  db.createJob(biz.business, job, 'Mrs Smith', fx.userId);
+  assert.throws(() => db.createJob(biz.business, job, undefined, fx.userId), db.ValidationError, 'one job of a name');
+  fx.withBusinessSession(biz, () => {
+    assert.throws(() => db.issueToJob({ business: biz.business, ledger: biz.actualLedger, job, reference: 'SC-0', item: pipe, location: store, quantity: 50, date: '2027-09-02' }, fx.userId), db.ValidationError, 'not more than is held');
+    const stores = db.issueToJob({ business: biz.business, ledger: biz.actualLedger, job, reference: 'SC-1', item: pipe, location: store, quantity: 6, date: '2027-09-02' }, fx.userId);
+    assert.equal(stores.cost_minor, 3000, 'six at their average cost of 5.00');
+  });
+  const time = db.bookTimeToJob({ business: biz.business, ledger: biz.actualLedger, job, reference: 'TC-1', employee: plumber, hours: 7.5, date: '2027-09-02' }, fx.userId);
+  assert.equal(time.cost_minor, 33750);
+  const open = db.getJob(biz.business, job);
+  assert.deepEqual([open.customer, open.status, open.cards.map((c) => c.reference), open.materials_minor, open.labour_minor, open.cost_minor], ['Mrs Smith', 'open', ['SC-1', 'TC-1'], 3000, 33750, 36750]);
+  assert.equal(db.getItemLocation(db.asItemName(pipe), store).quantity_on_hand, 14);
+  let tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  assert.equal(tb.rows.find((r) => r.name === `Work in Progress \u2014 ${job}`)?.debit_minor, 36750);
+  const closed = db.closeJob(biz.business, biz.actualLedger, job, '2027-09-30', fx.userId);
+  assert.equal(closed.status, 'closed');
+  assert.throws(() => db.bookTimeToJob({ business: biz.business, ledger: biz.actualLedger, job, reference: 'TC-2', employee: plumber, hours: 1, date: '2027-10-01' }, fx.userId), db.ValidationError, 'a closed job takes no more cards');
+  tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  assert.equal(tb.rows.find((r) => r.name === 'Job Costs')?.debit_minor, 36750);
+  assert.equal(tb.rows.find((r) => r.name === `Work in Progress \u2014 ${job}`)?.debit_minor ?? 0, 0);
+  assert.equal(tb.total_debit_minor, tb.total_credit_minor);
+  assert.deepEqual(db.listJobs(biz.business).map((j) => j.name), [job]);
+});
+
 test('assembleFromBom/previewAssembly: components dispatched from one location, the assembly received at another, their average cost moved into it', () => {
   const biz = fx.freshBusiness('AssemblyTest Co');
   const store = fx.freshLocation(biz.business, 'Raw Store').name;

@@ -138,7 +138,7 @@ A real, complete reference of every real screen this application has a route for
 | Screen | Status |
 |---|---|
 | Projects (clock-in/clock-out) | Implemented |
-| Jobs | Not yet implemented |
+| Jobs | Implemented |
 
 ![The Projects screen — an employee clocking in and out against a real project.](manual-images/projects.png)
 

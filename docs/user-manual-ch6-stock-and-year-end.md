@@ -293,6 +293,24 @@ row in Shipments records it.
 
 ![Shipping: a dispatch shipped by StarTrack with its freight](manual-images/shipping.png)
 
+## Jobs
+
+A job is smaller work done for a customer, a repair or a refit, whose
+cost is gathered as it is spent (Jobs, under Projects & Jobs). **Open a
+job** gives it a name and, if you like, its customer. Then, as the work
+goes on:
+
+- a **Stores card** issues materials from a location to the job, at
+  their average cost;
+- a **Time card** books an employee's hours to it, at their hourly
+  wage.
+
+Both go into the job's own account, Work in Progress, and the job's
+cards list each one with its cost. **Close job** moves the whole cost to
+Job Costs, an expense; a closed job takes no more cards.
+
+![Jobs: a kitchen refit with its stores card and time card](manual-images/jobs.png)
+
 ## Approving in batches
 
 Some businesses want a second person to approve what is posted. Three

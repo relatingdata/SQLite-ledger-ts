@@ -13,6 +13,7 @@ import * as currency from '../src/core/currency.js';
 import * as reconcile from '../src/core/reconcile.js';
 import * as reorder from '../src/core/reorder.js';
 import * as invoices from '../src/core/invoices.js';
+import * as jobs from '../src/core/jobs.js';
 
 let n = 0;
 function fresh(): Core {
@@ -633,4 +634,27 @@ test('two cash drawers: a till with a drawer for each currency takes the currenc
     assert.equal(t.total_debit_minor, t.total_credit_minor, `${c} balances on its own`);
   }
   assert.equal(b.balance(currency.cashIn(b, 'USD').id), 2997, 'the US dollars are in the US dollar drawer');
+});
+
+test('jobs: stores cards and time cards gather the cost of a job in its own account; closing moves it to Job Costs and takes no more cards', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Plumbing', homeCurrency: 'AUD' });
+  const b = core.open('admin', 'Plumbing');
+  ops.createLocation(b, { name: 'Store', city: 'Brisbane', locationType: 'Retail' });
+  ops.createItem(b, 'Pipe');
+  ops.purchase(b, { item: 'Pipe', location: 'Store', quantity: 20, unitMinor: 500 });
+  ops.createEmployee(b, 'Pat', 'Store');
+  b.relate(b.contact('Pat').id, 'Wage Per Hour', '4500');
+  jobs.openJob(b, 'Refit', 'Mrs Smith');
+  assert.throws(() => jobs.openJob(b, 'Refit'), Refused, 'one job of a name');
+  assert.equal(jobs.issueToJob(b, 'Refit', 'SC-1', 'Pipe', 'Store', 6, '2027-06-01').cost, 3000);
+  assert.throws(() => jobs.issueToJob(b, 'Refit', 'SC-2', 'Pipe', 'Store', 99, '2027-06-01'), Refused, 'no more than is on hand');
+  assert.equal(jobs.bookTime(b, 'Refit', 'TC-1', 'Pat', 7.5, '2027-06-01').cost, 33750);
+  assert.deepEqual([jobs.job(b, 'Refit').materials, jobs.job(b, 'Refit').labour], [3000, 33750]);
+  const closed = jobs.closeJob(b, 'Refit', '2027-06-02');
+  assert.deepEqual([closed.status, closed.cost], ['closed', 36750]);
+  assert.equal(b.balance(b.accountNamed('Job Costs').id), 36750);
+  assert.equal(b.balance(b.accountNamed('Work in Progress \u2014 Refit').id), 0);
+  assert.throws(() => jobs.bookTime(b, 'Refit', 'TC-2', 'Pat', 1, '2027-06-03'), Refused, 'a closed job takes no cards');
+  assert.equal(reports.trialBalance(b).total_debit_minor, reports.trialBalance(b).total_credit_minor);
 });

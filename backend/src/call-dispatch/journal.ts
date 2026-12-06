@@ -21,6 +21,12 @@ import {
   addBusinessCurrency,
   addBankAccount,
   listShipments,
+  listJobs,
+  getJob,
+  createJob,
+  issueToJob,
+  bookTimeToJob,
+  closeJob,
   listUnshippedDispatches,
   recordShipment,
   markDelivered,
@@ -290,6 +296,82 @@ export const journalFunctions: Record<string, BackendCall> = {
       return row(addBankAccount(asBusinessName(business), bankName, currency || undefined, routingDetail ?? '', accountNumber ?? '', asUserId(u.id)));
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business. One row per job: name, customer,
+  // status, materials, labour and cost.
+  listJobs: (v, user) => {
+    requireAuth(user);
+    const [business] = v;
+    if (!business) throw new CallError(400, 'business is required.');
+    return table(['name', 'customer', 'status', 'materials_minor', 'labour_minor', 'cost_minor'], listJobs(asBusinessName(business)).map(({ cards: _cards, ...j }) => j));
+  },
+  // Positional args: [0] business, [1] job. One row per card: kind,
+  // reference, date, what, quantity, cost.
+  getJobCards: (v, user) => {
+    requireAuth(user);
+    const [business, job] = v;
+    if (!business || !job) throw new CallError(400, 'business and job are both required.');
+    try {
+      return table(['kind', 'reference', 'date', 'what', 'quantity', 'cost_minor'], getJob(asBusinessName(business), job).cards);
+    } catch (err) {
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] job, [2] customer (optional).
+  createJob: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, job, customer] = v;
+    if (!business || !job) throw new CallError(400, 'business and job are both required.');
+    try {
+      createJob(asBusinessName(business), job, customer || undefined, asUserId(u.id));
+      return row();
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] job, [3] reference,
+  // [4] item, [5] location, [6] quantity, [7] date. Row: the cost.
+  issueToJob: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, job, reference, item, location, quantity, date] = v;
+    if (!business || !ledger || !job || !reference || !item || !location || !quantity || !date) throw new CallError(400, 'business, ledger, job, reference, item, location, quantity and date are all required.');
+    try {
+      return row(issueToJob({ business: asBusinessName(business), ledger: asLedgerName(ledger), job, reference, item, location, quantity: Number(quantity), date }, asUserId(u.id)).cost_minor);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] job, [3] reference,
+  // [4] employee, [5] hours, [6] date. Row: the cost.
+  bookTimeToJob: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, job, reference, employee, hours, date] = v;
+    if (!business || !ledger || !job || !reference || !employee || !hours || !date) throw new CallError(400, 'business, ledger, job, reference, employee, hours and date are all required.');
+    try {
+      return row(bookTimeToJob({ business: asBusinessName(business), ledger: asLedgerName(ledger), job, reference, employee, hours: Number(hours), date }, asUserId(u.id)).cost_minor);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] job, [3] date. Row: its
+  // cost.
+  closeJob: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, job, date] = v;
+    if (!business || !ledger || !job || !date) throw new CallError(400, 'business, ledger, job and date are all required.');
+    try {
+      return row(closeJob(asBusinessName(business), asLedgerName(ledger), job, date, asUserId(u.id)).cost_minor);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
       throw err;
     }
   },

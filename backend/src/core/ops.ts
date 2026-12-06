@@ -1114,6 +1114,28 @@ export function writeOff(inst: Instance, itemName: string, quantity: number, loc
   });
 }
 
+/** Stock issued from a location into an account (a job's), in one entry:
+ * the items leave at their first-in, first-out cost, which moves from
+ * their inventory account into the account given. The quantity is
+ * balanced by the item's own `Issued` counter. Returns the cost. */
+export function issueStock(inst: Instance, reference: string, itemName: string, locationName: string, quantity: number, into: Node, date?: string): number {
+  return inst.store.tx(() => {
+    const of = product(inst, itemName, locationName);
+    requireStorable(inst, of.item, 'issued');
+    requirePositive(quantity);
+    requireOnHand(inst, of, quantity, 'issue');
+    const cost = costOf(inst, of, quantity);
+    const lines: Line[] = [
+      { account: inst.quantityAccount('On Hand', of).id, amount: -quantity },
+      { account: inst.quantityAccount('Issued', { item: of.item }).id, amount: quantity },
+      ...capacityLines(inst, of.location, 'Bottle', -quantity),
+    ];
+    if (cost > 0) lines.push({ account: into.id, amount: cost }, { account: inst.productAccount('Inventory', of).id, amount: -cost });
+    inst.post(reference, lines, { date: optional(date), relations: about(of) });
+    return cost;
+  });
+}
+
 /** Assembles a quantity of an item from its recipe's material lines, in
  * one entry: each component leaves one location at its first-in,
  * first-out cost, and the assemblies arrive at another carrying that
@@ -1449,7 +1471,7 @@ export function createLedger(inst: Instance, name: string): Node {
   return inst.store.tx(() => inst.core.thing(name, inst.branch('Ledgers').id, 'Ledger', inst.id));
 }
 
-const FLOW_COUNTERS = ['Units Bought', 'Units Sold', 'Written Off', 'Count Adjustment', 'Assembled'];
+const FLOW_COUNTERS = ['Units Bought', 'Units Sold', 'Written Off', 'Count Adjustment', 'Assembled', 'Issued'];
 
 /** The account in another ledger that mirrors this one: same place, same
  * name, same relations. */

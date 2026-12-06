@@ -1122,7 +1122,7 @@ function migrateForMenuEntities() {
       label: 'Projects & Jobs',
       links: [
         { label: 'Projects', href: '/projects' },
-        { label: 'Jobs', href: '/jobs', notImplemented: true },
+        { label: 'Jobs', href: '/jobs' },
       ],
     },
     {
