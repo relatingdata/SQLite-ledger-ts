@@ -23,7 +23,8 @@ export interface Session {
 export interface CoreCall {
   /** The names of the positional values, in order. */
   params: string[];
-  run: (a: Args, session: Session, token: string) => Result | unknown;
+  /** `lines` are the request's further lines: a form's line items. */
+  run: (a: Args, session: Session, token: string, lines: string[][]) => Result | unknown;
   /** True for a call that needs no session: signing in. */
   open?: boolean;
 }

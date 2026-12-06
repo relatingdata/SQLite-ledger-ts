@@ -37,6 +37,7 @@ import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
 import { REPORT_CALLS } from './calls-reports.js';
+import { STRUCTURE_CALLS } from './calls-structure.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -109,6 +110,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...BUSINESS_CALLS,
   ...LEDGER_CALLS,
   ...REPORT_CALLS,
+  ...STRUCTURE_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
@@ -793,7 +795,8 @@ function failure(status: number, message: string): CoreReply {
 
 /** Serves one request of the protocol: the request body in, the reply out. */
 export function callCore(body: string, token?: string, screenName?: string): CoreReply {
-  const first = body.split('\n').find((l) => l.length > 0) ?? '';
+  const [first = '', ...more] = body.split('\n').filter((l) => l.length > 0);
+  const lines = more.map((l) => splitCsvLine(l).map(unescapeAscii));
   const parts = splitCsvLine(first).map(unescapeAscii);
   const name = parts[0];
   if (!name) return failure(400, 'Request body must be at least one CSV line: functionName,value1,value2,...');
@@ -807,7 +810,7 @@ export function callCore(body: string, token?: string, screenName?: string): Cor
     args[param] = parts[n + 1] ?? '';
   });
   try {
-    const result = call.run(args, session ?? { user: '', business: GLOBAL_BUSINESS, ledger: 'Actual' }, token ?? '') as Result;
+    const result = call.run(args, session ?? { user: '', business: GLOBAL_BUSINESS, ledger: 'Actual' }, token ?? '', lines) as Result;
     // A user recording their steps has each call made from a tracked
     // screen written down as a step (docs/pm-testing-e2e.md).
     if (screenName && session) {

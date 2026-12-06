@@ -105,6 +105,7 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `staging.ts` | Staged entries, kept in the ledger (`Staged`, kinds `Staged Entry` and `Staged Line`) until posted or discarded: `stageLine`, `stagedEntries`, `postStaged`, `discardStaged`, and the types `CoreStagedEntry`, `CoreStagedLine`. A journal typed a line at a time and the batches awaiting approval both use them. |
 | `calls-ledger.ts` | `LEDGER_CALLS`: `getAccounts`, the journal typed by hand (`stageLine`, `postJournalEntry`), the batches (`listStagedEntries`, `listStagedPayments` — those paying a provider — and `discardStagedEntry`), posted entries (`listJournalEntries`, `getJournalEntry`, `reverseJournalEntry`) and the period lock (`getPeriodStatus`, `closePeriod`, `reopenPeriod`). |
 | `calls-reports.ts` | `REPORT_CALLS`: the Trial Balance (`getTrialBalance`: its rows in every currency, the home currency's totals, each currency's totals), `getProfitAndLoss` and `getBalanceSheet` (each statement's lines and its accounts as a tree, totals rolled up; cost of goods sold apart in the Profit and Loss), and the year end: `getReportingPeriods` (from the business's financial-year start and reporting frequency), `previewCloseBooks`, `closeBooks` (a closing entry, which the Profit and Loss leaves out), `createLedger`, `resolveRolloverLines` (the rollover worked out and not kept, `ops.previewRollover`) and `rolloverToNewPeriod`. |
+| `calls-structure.ts` | `STRUCTURE_CALLS`: locations (`listLocations`, `createLocation`, `saveLocation`, `deleteLocation` — refused for a location with stock or postings — and `getLocationOpenHours`, `setLocationOpenHours` from line items), location types (`getLocationTypes`: the application's and the business's own; `createLocationType`) and `getHierarchy` (each hierarchy's values and what it is of). |
 | `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
 Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCore` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
@@ -412,7 +413,8 @@ The core is reached through one endpoint and the same plain-text protocol
 the frontends already speak to `/api/call`:
 
 ```
-request   functionName,value1,value2,...     one CSV line, positional
+request   functionName,value1,value2,...     one CSV line, positional;
+          further lines are line items        (a call's `lines`)
 reply     ok,value1,value2,...               a single result
           ok\n<CSV table with header row>    a list
           error,message                      400 refused, 401 not signed in,
@@ -593,8 +595,8 @@ translations are the vocabulary's `Translation: <language>` relations.
 ## What is not yet served by the core
 
 - The screens are being moved onto the core: the calls in
-  `calls-session.ts`, `calls-businesses.ts`, `calls-ledger.ts` and
-  `calls-reports.ts` serve them, and every page opens on the core; the rest of the
+  `calls-session.ts`, `calls-businesses.ts`, `calls-ledger.ts`,
+  `calls-reports.ts` and `calls-structure.ts` serve them, and every page opens on the core; the rest of the
   screens' calls are still the original middleware's, so the server serves
   `/api/call` from the original unless started with `MIDDLEWARE=core`
   (`make test-steps-browser-core` runs the browser tests that way).
