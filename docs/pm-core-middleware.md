@@ -252,7 +252,8 @@ and every quantity unit each adding up to zero on their own.
   accounts, so an order changes nothing the business reports; `onOrder`
   reads what remains.
 - Stock: `receiveStock`, `dispatchStock`, `transferStock`, `writeOff`,
-  `stockTake`, `openContainer`. A service item (Storable = no) is refused
+  `stockTake`, `openContainer`, and `assemble` (from a recipe's Material
+  lines; *Project Builder*, "Assembling from a bill of materials"). A service item (Storable = no) is refused
   by all of them.
 - Cost of stock leaving (a sale's cost of goods sold, a transfer, a
   write-off, stock missing at a count) is first in, first out, per item and

@@ -40,6 +40,33 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "stageBomComponent/postBomComponents/getBomComponents: a real Bill of Materials, built on setEntityLink, per the wine-bar-assemblies-plan design" (`backend/test/db.test.ts`)
 - "stageBomComponent/postBomComponents/getBomComponents: Recipe widening — Labour and Plant lines carry a real kind/duration/schedule, Material stays the default" (`backend/test/db.test.ts`)
 
+### Assembling from a bill of materials
+
+`listAssemblyItems()` names the items with a Material line in their bill
+of materials. `previewAssembly(business, ledger, assembly, quantity)`
+(`db-stock.ts`) lists what assembling would use (`AssemblyComponentUse`):
+each Material line's quantity times the quantity assembled, at the
+component's average cost in the ledger (the value of its account under
+Inventory and the accounts per location below it, over its quantity on
+hand across the business's locations). `assembleFromBom(input, userId)`
+(`Assembly`) composes the stock movements that already exist, as the
+manufacturing tutorial does: each component dispatched from one
+location (`dispatchItems`, `<reference>-OUT-<n>`), the assemblies
+received at another (`receiveItems`, `<reference>-IN`), and one entry
+(`<reference>`) moving the components' cost from their inventory
+accounts at the first location into the assembly's at the second
+(`ensureItemLocationInventoryAccount`). It refuses more than the
+components on hand allow, all in one transaction. The Assembly BOM
+Transfer screen (`/logistics/assembly-bom`) shows what it uses and
+assembles. The core does the same in one entry (`ops.assemble`): each
+component's quantity and first-in, first-out cost out of the first
+location, the assemblies in at the second with that cost, the
+quantities balanced by each item's `Assembled` counter.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "assembleFromBom/previewAssembly: components dispatched from one location, the assembly received at another, their average cost moved into it" (`backend/test/db.test.ts`)
+- "assembly-from-bom" (`shared-fixtures/tests/assembly-from-bom.csv`)
+
 ## Plant: equipment with an hourly rate
 
 `Plant` is a per-business root (`PER_BUSINESS_ROOTS`, `db.ts`), like

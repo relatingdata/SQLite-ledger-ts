@@ -123,7 +123,7 @@ A real, complete reference of every real screen this application has a route for
 | Restock | Implemented |
 | Below Reorder Point | Implemented |
 | Stock Movement | Implemented |
-| Assembly BOM Transfer | Not yet implemented |
+| Assembly BOM Transfer | Implemented |
 
 ![The Stock Transfer screen — moving real, physical stock between two locations in the same city.](manual-images/stock_transfer.png)
 

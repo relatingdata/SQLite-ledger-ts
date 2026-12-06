@@ -1,0 +1,16 @@
+# Assembly BOM Transfer: two window frames assembled from their bill of
+# materials - eight extrusions and two panes leave the raw store, two
+# frames arrive at the finished store carrying their cost.
+"Include","../common/business.csv"
+"Set","location","Raw Store"
+"Include","../common/location.csv"
+"Set","location","Finished Store"
+"Include","../common/location.csv"
+"Create Item No Category","${business}","Window Frame"
+"Create Item No Category","${business}","Extrusion"
+"Create Item No Category","${business}","Glass Pane"
+"Set Bom Component","Window Frame","${business}","Extrusion","4","ea"
+"Set Bom Component","Window Frame","${business}","Glass Pane","1","ea"
+"Cash Purchase","${business}","Raw Store","Extrusion","10","800","Actual"
+"Cash Purchase","${business}","Raw Store","Glass Pane","3","2500","Actual"
+"Assemble From BOM","${business}","Actual","Window Frame","2","Raw Store","Finished Store","ASM-1001"

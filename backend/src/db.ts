@@ -3908,6 +3908,21 @@ export function deleteBomComponent(assemblyItem: string, componentItem: string, 
   deleteEntityLink(assemblyItem, linkType, userId);
 }
 
+/** The items that have a bill of materials (a material line), by name. */
+export function listAssemblyItems(): string[] {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT parent.name AS name
+       FROM current_entities child
+       JOIN current_entities parent ON parent.id = child.parent_id
+       JOIN current_entities tag ON tag.parent_id = child.id AND tag.name = 'BOM' AND tag.relation_id IS NOT NULL
+       WHERE child.relation_id IS NOT NULL
+       ORDER BY parent.name`
+    )
+    .all() as { name: string }[];
+  return rows.map((r) => r.name).filter((name) => getBomComponents(name).some((c) => c.kind === 'Material'));
+}
+
 export function getBomComponents(assemblyItem: string): BomComponentLine[] {
   const rows = db
     .prepare(

@@ -68,6 +68,15 @@ Materials you set up above is the one and only source for how much of
 each raw material gets consumed, and for how much the finished
 assembly is worth.
 
+The tutorial makes these movements one by one, to show them. Assembly
+BOM Transfer (under Logistics) makes them in one step: choose the
+assembly, how many, where the components are and where the assemblies
+go. **Show what it uses** lists each component and its cost, at the
+average cost of what is held; **Assemble** moves them, and the
+components' cost moves with them into the assemblies.
+
+![Assembly BOM Transfer: two window frames assembled](manual-images/assembly_bom.png)
+
 ## Selling
 
 Finished assemblies are sold to BuildRight Constructions for a real

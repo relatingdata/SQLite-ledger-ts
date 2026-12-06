@@ -593,6 +593,8 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   },
   // Sales invoices for the dispatches not yet invoiced.
   generateSalesInvoicesSimple: (a) => db.generateSalesInvoices(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.invoiceDate, db.asUserId(1)),
+  // A quantity of an item assembled from its bill of materials.
+  assembleFromBomSimple: (a) => db.assembleFromBom({ business: a.businessName as any, ledger: db.asLedgerName(a.ledger || 'Actual'), reference: a.reference, assembly: a.assembly, quantity: Number(a.quantity), fromLocation: a.fromLocation, toLocation: a.toLocation }, db.asUserId(1)),
   // A currency the business transacts in, with its bank account.
   addBusinessCurrencySimple: (a) => db.addBusinessCurrency(a.businessName as any, a.currency, db.asUserId(1)),
   // Purchase orders for the stock at or below its reorder level.
@@ -783,6 +785,13 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   // number of PO-AUTO orders were placed (their -PLACE-ONORDER legs).
   // The row's currency is one the business transacts in, with a bank
   // account.
+  // The row's quantity of the assembly is on hand where it went, and the
+  // books balance.
+  assembled: (a) => {
+    const held = db.getItemLocation(db.asItemName(a.assembly), a.toLocation as any).quantity_on_hand;
+    const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'));
+    return held === Number(a.quantity) && tb.total_debit_minor === tb.total_credit_minor;
+  },
   currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home && c.bank_account !== ''),
   sales_invoices_generated: (a) => {
     const business = a.businessName as any, ledger = db.asLedgerName(a.ledger || 'Actual');

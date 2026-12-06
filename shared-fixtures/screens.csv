@@ -469,3 +469,10 @@ Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoic
 Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",4,expected,,text
 Add Currency,data,/setup/currencies,,addBusinessCurrencySimple,button:has-text('Add currency'),1,businessName,,text
 Add Currency,data,/setup/currencies,,addBusinessCurrencySimple,button:has-text('Add currency'),2,currency,"input[placeholder='Currency, e.g. USD']",text
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",1,businessName,,text
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",2,ledger,,text
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",3,assembly,"fieldset:has(> legend:text-is('Assembly')) select",select_value
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",4,quantity,"input[placeholder='How many to assemble']",text
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",5,fromLocation,"fieldset:has(> legend:text-is('Components from')) select",select_value
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",6,toLocation,"fieldset:has(> legend:text-is('Assemblies to')) select",select_value
+Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",7,reference,"input[placeholder='e.g. ASM-1001']",text

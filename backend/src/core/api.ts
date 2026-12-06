@@ -359,6 +359,13 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     params: ['businessName', 'ledger', 'invoiceDate', 'expected'],
     run: (a, s) => ({ header: ['reference'], rows: invoices.generateSalesInvoices(inst(a, s), a.invoiceDate).map((r) => [r]) }),
   },
+  assembleFromBomSimple: {
+    params: ['businessName', 'ledger', 'assembly', 'quantity', 'fromLocation', 'toLocation', 'reference'],
+    run: (a, s) => {
+      const r = ops.assemble(inst(a, s), a.assembly, Number(a.quantity), a.fromLocation, a.toLocation, a.reference || undefined);
+      return { row: [r.entry.name, r.cost] };
+    },
+  },
   // Approves a staged entry: posts it.
   approveStagedEntrySimple: {
     params: ['businessName', 'ledger', 'reference'],

@@ -4972,6 +4972,41 @@ test('stageBomComponent/postBomComponents/getBomComponents: a real Bill of Mater
   for (const c of updated) assert.equal(c.kind, 'Material', 'an omitted kind defaults to Material, unaffected by the Recipe widening');
 });
 
+test('assembleFromBom/previewAssembly: components dispatched from one location, the assembly received at another, their average cost moved into it', () => {
+  const biz = fx.freshBusiness('AssemblyTest Co');
+  const store = fx.freshLocation(biz.business, 'Raw Store').name;
+  const finished = fx.freshLocation(biz.business, 'Finished Store').name;
+  const frame = fx.uniqueName('Window Frame');
+  const extrusion = fx.uniqueName('Extrusion');
+  const glass = fx.uniqueName('Glass Pane');
+  for (const item of [frame, extrusion, glass]) db.createItem(item, 'Items', fx.userId, biz.business);
+  db.stageBomComponent({ assemblyItem: frame, business: biz.business, componentItem: extrusion, quantity: 4, unit: 'each' });
+  db.stageBomComponent({ assemblyItem: frame, business: biz.business, componentItem: glass, quantity: 1, unit: 'each' });
+  db.postBomComponents(frame, biz.business, fx.userId);
+  const buy = (item: string, quantity: number, value: number) => {
+    db.stageLine({ reference: `BUY-${item}`, business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName(item), amount_minor: value });
+    db.stageLine({ reference: `BUY-${item}`, business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName('Cash and Bank'), amount_minor: -value });
+    db.postJournalEntry(`BUY-${item}`, biz.business, biz.actualLedger, fx.userId);
+    db.receiveItems(biz.business, biz.actualLedger, `RECV-${item}`, db.asItemName(item), store, quantity, fx.userId, '2027-02-01');
+  };
+  buy(extrusion, 10, 8000);
+  buy(glass, 3, 7500);
+  fx.withBusinessSession(biz, () => {
+    assert.deepEqual(db.previewAssembly(biz.business, biz.actualLedger, frame, 2).map((u) => [u.component === extrusion ? 'extrusion' : 'glass', u.quantity, u.cost_minor]), [['extrusion', 8, 6400], ['glass', 2, 5000]]);
+    assert.throws(() => db.assembleFromBom({ business: biz.business, ledger: biz.actualLedger, reference: 'ASM-TOO-MANY', assembly: frame, quantity: 4, fromLocation: store, toLocation: finished, transdate: '2027-02-02' }, fx.userId), db.ValidationError, 'not more than the components on hand allow');
+    const made = db.assembleFromBom({ business: biz.business, ledger: biz.actualLedger, reference: 'ASM-1', assembly: frame, quantity: 2, fromLocation: store, toLocation: finished, transdate: '2027-02-02' }, fx.userId);
+    assert.equal(made.cost_minor, 11400);
+    assert.equal(db.getItemLocation(db.asItemName(extrusion), store).quantity_on_hand, 2);
+    assert.equal(db.getItemLocation(db.asItemName(glass), store).quantity_on_hand, 1);
+    assert.equal(db.getItemLocation(db.asItemName(frame), finished).quantity_on_hand, 2);
+  });
+  const tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  assert.equal(tb.rows.find((r) => r.name === `${frame} — ${finished}`)?.debit_minor, 11400, 'the assembly carries its components\' cost, where it went');
+  const extrusionValue = tb.rows.filter((r) => r.name === extrusion || r.name === `${extrusion} — ${store}`).reduce((s, r) => s + r.debit_minor - r.credit_minor, 0);
+  assert.equal(extrusionValue, 1600, 'two extrusions are left at their cost');
+  assert.equal(tb.total_debit_minor, tb.total_credit_minor);
+});
+
 test('stageBomComponent/postBomComponents/getBomComponents: Recipe widening — Labour and Plant lines carry a real kind/duration/schedule, Material stays the default', () => {
   const biz = fx.freshBusiness('RecipeTest Co');
   const assembly = fx.uniqueName('RecipeTest Medium Dwelling — Framing Stage');

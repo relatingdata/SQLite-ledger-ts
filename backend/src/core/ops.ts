@@ -1114,6 +1114,44 @@ export function writeOff(inst: Instance, itemName: string, quantity: number, loc
   });
 }
 
+/** Assembles a quantity of an item from its recipe's material lines, in
+ * one entry: each component leaves one location at its first-in,
+ * first-out cost, and the assemblies arrive at another carrying that
+ * cost. The quantities are balanced by the item's own `Assembled`
+ * counter. */
+export function assemble(inst: Instance, assemblyName: string, quantity: number, fromLocation: string, toLocation: string, reference?: string, date?: string): { entry: Node; cost: number } {
+  return inst.store.tx(() => {
+    requirePositive(quantity);
+    const made = product(inst, assemblyName, toLocation);
+    requireStorable(inst, made.item, 'assembled');
+    const materials = getLines(inst, made.item).filter((l) => l.kind === 'Material');
+    if (materials.length === 0) throw new Refused(`"${assemblyName}" has no bill of materials.`);
+    const lines: Line[] = [];
+    let cost = 0;
+    for (const m of materials) {
+      const of = product(inst, m.component, fromLocation);
+      const used = m.quantity * quantity;
+      requireOnHand(inst, of, used, `assemble ${quantity} ${assemblyName} from`);
+      const c = costOf(inst, of, used);
+      cost += c;
+      lines.push(
+        { account: inst.quantityAccount('On Hand', of).id, amount: -used },
+        { account: inst.quantityAccount('Assembled', { item: of.item }).id, amount: used },
+        ...capacityLines(inst, of.location, 'Bottle', -used)
+      );
+      if (c > 0) lines.push({ account: inst.productAccount('Inventory', of).id, amount: -c });
+    }
+    lines.push(
+      { account: inst.quantityAccount('On Hand', made).id, amount: quantity },
+      { account: inst.quantityAccount('Assembled', { item: made.item }).id, amount: -quantity },
+      ...capacityLines(inst, made.location, 'Bottle', quantity)
+    );
+    if (cost > 0) lines.push({ account: inst.productAccount('Inventory', made).id, amount: cost });
+    const entry = inst.post(optional(reference) ?? generated('ASSEMBLY'), lines, { date: optional(date), relations: about(made) });
+    return { entry, cost };
+  });
+}
+
 /** The relation marking a year-end stock take's entry. */
 const YEAR_END_COUNT = 'Year End Count';
 
@@ -1411,7 +1449,7 @@ export function createLedger(inst: Instance, name: string): Node {
   return inst.store.tx(() => inst.core.thing(name, inst.branch('Ledgers').id, 'Ledger', inst.id));
 }
 
-const FLOW_COUNTERS = ['Units Bought', 'Units Sold', 'Written Off', 'Count Adjustment'];
+const FLOW_COUNTERS = ['Units Bought', 'Units Sold', 'Written Off', 'Count Adjustment', 'Assembled'];
 
 /** The account in another ledger that mirrors this one: same place, same
  * name, same relations. */

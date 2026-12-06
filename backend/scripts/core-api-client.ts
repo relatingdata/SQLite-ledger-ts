@@ -128,6 +128,11 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const written = (await api.must('listInvoices', [a.businessName, a.ledger || 'Actual', 'AR', 'all'])).table.filter((r) => r.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && r.status === 'posted');
     return proposed.length === 0 && written.length === Number(a.expected ?? 1);
   },
+  assembled: async (a, api) => {
+    const held = (await stock(a, api)).filter((r) => r.location === a.toLocation && r.item === a.assembly).reduce((s, r) => s + Number(r.quantity_on_hand), 0);
+    const t = await trialBalance(a, api);
+    return held === Number(a.quantity) && t.debit === t.credit;
+  },
   currency_listed: async (a, api) => (await api.must('listBusinessCurrencies', [a.businessName])).table.some((r) => r.currency === a.currency.trim().toUpperCase() && r.home === 'false' && r.bank_account !== ''),
   // The row's reference was posted.
   entry_posted: async (a, api) => (await api.call('getEntry', [a.reference, a.businessName, a.ledger || 'Actual'])).ok,

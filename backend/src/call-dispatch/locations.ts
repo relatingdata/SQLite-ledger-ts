@@ -34,6 +34,9 @@ import {
   getEmployeeSchedule,
   getScheduleAtLocation,
   getBelowReorderStock,
+  previewAssembly,
+  assembleFromBom,
+  listAssemblyItems,
   getStockOutRiskReport,
   setItemSourceLeadTime,
   getInventoryListing,
@@ -528,6 +531,39 @@ export const locationsFunctions: Record<string, BackendCall> = {
     return table(['location', 'day', 'starts_at', 'ends_at'], getEmployeeSchedule(employeeName));
   },
 
+  // No args. The items that have a bill of materials.
+  listAssemblyItems: (_v, user) => {
+    requireAuth(user);
+    return table(['item'], listAssemblyItems().map((item) => ({ item })));
+  },
+  // Positional args: [0] business, [1] ledger, [2] assembly, [3] quantity.
+  // One row per component: what assembling would use, at its cost.
+  previewAssembly: (v, user) => {
+    requireAuth(user);
+    const [business, ledger, assembly, quantity] = v;
+    if (!business || !ledger || !assembly || !quantity) throw new CallError(400, 'business, ledger, assembly and quantity are all required.');
+    try {
+      return table(['component', 'quantity', 'cost_minor'], previewAssembly(asBusinessName(business), asLedgerName(ledger), assembly, Number(quantity)));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger, [2] reference, [3]
+  // assembly, [4] quantity, [5] fromLocation, [6] toLocation, [7] date.
+  // Row: reference, cost.
+  assembleFromBom: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, reference, assembly, quantity, fromLocation, toLocation, date] = v;
+    if (!business || !ledger || !reference || !assembly || !quantity || !fromLocation || !toLocation) throw new CallError(400, 'business, ledger, reference, assembly, quantity and both locations are all required.');
+    try {
+      const made = assembleFromBom({ business: asBusinessName(business), ledger: asLedgerName(ledger), reference, assembly, quantity: Number(quantity), fromLocation, toLocation, transdate: date || undefined }, asUserId(u.id));
+      return row(made.reference, made.cost_minor);
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
   getBelowReorderStock: (_v, user) => {
     requireAuth(user);
     return table(['item', 'location', 'quantity_on_hand', 'reorder_level', 'min_level', 'max_level'], getBelowReorderStock());

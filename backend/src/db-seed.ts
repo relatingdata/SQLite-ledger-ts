@@ -1111,7 +1111,7 @@ function migrateForMenuEntities() {
       links: [
         { label: 'Stock Transfer', href: '/stock/transfer' },
         { label: 'Restock Retail Outlets', href: '/stock/restock' },
-        { label: 'Assembly BOM Transfer', href: '/logistics/assembly-bom', notImplemented: true },
+        { label: 'Assembly BOM Transfer', href: '/logistics/assembly-bom' },
         { label: 'Stock Movement Report', href: '/reports/stock-movement' },
         { label: 'Below Reorder', href: '/reports/below-reorder' },
         { label: 'Stock-Out Risk', href: '/reports/stock-out-risk' },

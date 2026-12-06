@@ -148,6 +148,7 @@ down.
 | Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
 | Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
 | Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` | `createInvoice` (recorded as posted by the dispatch) |
+| Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` | `dispatchItems`, `receiveItems`, `postJournalEntry` |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency` | none (opens a bank account) |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` | `postInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
@@ -161,7 +162,7 @@ Every one of these stages into the one `journal_entry_staging` table
 (*The Journal API*, "Staging").
 
 Screens not built yet are stub pages (template `not-implemented`,
-marked ⚠️ in the menu): `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
+marked ⚠️ in the menu): `/goods-services`, `/jobs`,
 `/setup/taxes`,
 `/shipping`. The Screens Inventory below marks them "Not
 implemented".

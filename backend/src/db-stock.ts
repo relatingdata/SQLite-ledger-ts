@@ -2,7 +2,7 @@
 
 import { DateTime } from 'luxon';
 import { db } from './db.js';
-import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId, listItemSources, stagePurchaseOrder, postPurchaseOrder } from './db.js';
+import { ensureStorageCapacityStructure, ensureLocationStorageRoot, resolveBusinessLocationsRootId, listItemSources, stagePurchaseOrder, postPurchaseOrder, getBomComponents } from './db.js';
 import { Entity, Link, Balance } from './primitives.js';
 import type { EntityNode } from './entity-driver.js';
 import { Session } from './session-context.js';
@@ -2017,4 +2017,92 @@ export function fifoCostMinor(business: BusinessName, ledger: LedgerName, itemNa
   if (valueOfLayers(layers) > 0) return valueOfLayers(takeLayers(layers, quantity));
   const unit = getItemUnitCostMinor(itemName);
   return unit == null ? null : quantity * unit;
+}
+
+export interface AssemblyComponentUse {
+  component: string;
+  quantity: number;
+  cost_minor: number;
+}
+
+export interface Assembly {
+  reference: string;
+  assembly: string;
+  quantity: number;
+  components: AssemblyComponentUse[];
+  cost_minor: number;
+}
+
+/** The value an item's own account holds in a ledger, and its quantity on
+ * hand across the business's locations: its average cost. */
+function averageUnitCost(business: BusinessName, ledger: LedgerName, item: string): number {
+  const businessId = requireEntity(business, typeBusinessName, requireEntity('Businesses', typeRootName)).id;
+  const ledgerId = Entity.getUnder(ledger, Entity.getUnder('Ledgers', businessId)?.id ?? -1)?.id ?? -1;
+  // The item's account in the chart (under Inventory) and its accounts per
+  // location below it hold its value.
+  let root: number | undefined;
+  try {
+    root = resolveBusinessCoaAccountId(business, item);
+  } catch {
+    root = undefined;
+  }
+  const accounts: number[] = [];
+  const walk = (id: number) => {
+    accounts.push(id);
+    for (const c of Entity.children(id)) walk(c.id);
+  };
+  if (root !== undefined) walk(root);
+  const value = accounts.length === 0 ? 0 : (db.prepare(`SELECT COALESCE(SUM(jl.amount_minor), 0) AS v FROM journal_line jl JOIN journal j ON j.id = jl.journal_id WHERE jl.account_id IN (${accounts.map(() => '?').join(',')}) AND j.ledger_id = ?`).get(...accounts, ledgerId) as { v: number }).v;
+  const onHand = getInventoryListingByLocation(business).flatMap((g) => g.rows).filter((r) => r.item === item).reduce((s, r) => s + r.quantity_on_hand, 0);
+  return onHand > 0 ? value / onHand : 0;
+}
+
+/** What assembling a quantity of an item would use: each material line of
+ * its bill of materials times the quantity, at the component's average
+ * cost. */
+export function previewAssembly(business: BusinessName, ledger: LedgerName, assembly: string, quantity: number): AssemblyComponentUse[] {
+  if (!(quantity > 0)) throw new ValidationError('The quantity to assemble must be positive.');
+  const materials = getBomComponents(assembly).filter((c) => c.kind === 'Material');
+  if (materials.length === 0) throw new ValidationError(`"${assembly}" has no bill of materials.`);
+  return materials.map((c) => {
+    const used = c.quantity * quantity;
+    return { component: c.component, quantity: used, cost_minor: Math.round(averageUnitCost(business, ledger, c.component) * used) };
+  });
+}
+
+/** Assembles a quantity of an item from its bill of materials, using the
+ * stock movements that already exist: each component dispatched from one
+ * location (`<reference>-OUT-<n>`), the assembly received at another
+ * (`<reference>-IN`), and one entry (`<reference>`) moving the components'
+ * cost into the assembly's inventory account at the second location, out of
+ * each component's at the first. */
+export function assembleFromBom(
+  input: { business: BusinessName; ledger: LedgerName; reference: string; assembly: string; quantity: number; fromLocation: string; toLocation: string; transdate?: string },
+  userId: UserId
+): Assembly {
+  const { business, ledger, reference, assembly, quantity, fromLocation, toLocation } = input;
+  if (!reference.trim()) throw new ValidationError('A reference is required.');
+  return db.transaction((): Assembly => {
+    const uses = previewAssembly(business, ledger, assembly, quantity);
+    for (const u of uses) {
+      const held = getItemLocation(asItemName(u.component), asLocationName(fromLocation)).quantity_on_hand;
+      if (held < u.quantity) throw new ValidationError(`Only ${held} of "${u.component}" at "${fromLocation}": assembling ${quantity} needs ${u.quantity}.`);
+    }
+    uses.forEach((u, n) => dispatchItems(business, ledger, `${reference}-OUT-${n + 1}`, asItemName(u.component), asLocationName(fromLocation), u.quantity, userId, input.transdate));
+    receiveItems(business, ledger, `${reference}-IN`, asItemName(assembly), asLocationName(toLocation), quantity, userId, input.transdate);
+    const cost = uses.reduce((s, u) => s + u.cost_minor, 0);
+    const date = input.transdate ?? todayAtLocation(asLocationName(toLocation));
+    // The value moves between the items' inventory accounts at the two
+    // locations, where the stock movements keep it.
+    const line = (item: string, location: string, amount: number) => {
+      const { inventoryAccount, inventoryAccountId } = ensureItemLocationInventoryAccount(asItemName(item), asLocationName(location), userId, undefined, business);
+      stageLine({ reference, business, ledger, description: `Assembly of ${quantity} ${assembly}`, transdate: date, account: asAccountName(inventoryAccount), accountId: inventoryAccountId, amount_minor: amount });
+    };
+    if (cost !== 0) {
+      line(assembly, toLocation, cost);
+      for (const u of uses) if (u.cost_minor !== 0) line(u.component, fromLocation, -u.cost_minor);
+      postJournalEntry(reference, business, ledger, userId);
+    }
+    return { reference, assembly, quantity, components: uses, cost_minor: cost };
+  })();
 }

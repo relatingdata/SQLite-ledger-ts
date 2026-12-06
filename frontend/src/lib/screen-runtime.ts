@@ -45,6 +45,9 @@ import {
   getOrderStatus,
   getTrialBalance,
   getBelowReorderStock,
+  listAssemblyItems,
+  previewAssembly,
+  assembleFromBom,
   getStockOutRiskReport,
   listJournalEntries,
   getLedgers,
@@ -606,6 +609,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
+  /** The items that have a bill of materials. */
+  assemblyItems: async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x })),
   locations: async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name, city: l.city ?? undefined })),
   items: async (business) => named((await listItems(business)).rows),
   providers: async () => named(under(await getEntityTree(), 'Accounts Payable')),
@@ -3400,6 +3405,19 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
       data: orders,
     };
   },
+  /** What assembling the quantity of the item chosen would use. */
+  assemble: async (c, v) => {
+    const quantity = Number(v.quantity);
+    if (!v.assembly || !(quantity > 0)) throw new Error(t('Choose the item and a quantity to assemble.'));
+    if (!v.fromLocation || !v.toLocation) throw new Error(t('Choose where the components are and where the assemblies go.'));
+    const uses = await previewAssembly(asBusinessName(c.business), asLedgerName(c.ledger), v.assembly, quantity);
+    return {
+      rows: [],
+      summary: [{ label: t('Cost'), value: amount(uses.reduce((s, u) => s + u.cost_minor, 0)) }],
+      lists: [{ heading: `${t('Components used')}:`, items: uses.map((u) => `${u.quantity} \u00d7 ${u.component} \u2014 ${amount(u.cost_minor)}`) }],
+      data: uses,
+    };
+  },
   /** A sales invoice for each customer's dispatches not yet invoiced. */
   generateInvoices: async (c) => {
     const invoices = await proposeSalesInvoices(asBusinessName(c.business), asLedgerName(c.ledger));
@@ -3483,6 +3501,12 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
       lists: breakdown(`${t('By division/location profit center')}:`, preview.groupBreakdown),
       note: t("Every real balance-sheet account — Inventory, Cash, Accounts Receivable/Payable — is unchanged and needs no further action: its real, current balance is already the new period's opening balance."),
     };
+  },
+  /** Assembles the quantity: components out, assemblies in, their cost
+   * moved into the assembly. */
+  assemble: async (c, v) => {
+    const made = await assembleFromBom(asBusinessName(c.business), asLedgerName(c.ledger), (v.reference ?? '').trim(), v.assembly, Number(v.quantity), v.fromLocation, v.toLocation, v.assemblyDate);
+    return { title: `${t('Assembled')}: ${v.quantity} \u00d7 ${v.assembly}`, lines: [{ label: t('Reference'), value: made.reference }, { label: t('Cost'), value: amount(made.cost_minor) }] };
   },
   /** Writes the proposed sales invoices, INV-AUTO-<date>-<n>. */
   generateInvoices: async (c, v) => {

@@ -73,6 +73,15 @@ Root
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
     - :Parameter Name=reference Type=text
+   assembleFromBom :Call Client=assembleFromBom
+   assembleFromBomSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=assembly Type=select_value
+    - :Parameter Name=quantity Type=text
+    - :Parameter Name=fromLocation Type=select_value
+    - :Parameter Name=toLocation Type=select_value
+    - :Parameter Name=reference Type=text
    assignEmployeeDepartmentViaStructurePopup :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=employeeName Type=text
@@ -736,6 +745,7 @@ Root
     - :Parameter Name=transdate Type=text
     - :Parameter Name=targetCompletionDate Type=text
    listAddressTypes :Call Client=listAddressTypes
+   listAssemblyItems :Call Client=listAssemblyItems
    listBusinessCurrencies :Call Client=listBusinessCurrencies
    listContactPersonTypes :Call Client=listContactPersonTypes
    listDepartments :Call Client=listDepartments
@@ -905,6 +915,7 @@ Root
     - :Parameter Name=reference
     - :Parameter Name=business
     - :Parameter Name=ledger
+   previewAssembly :Call Client=previewAssembly
    previewCloseBooks :Call Client=previewCloseBooks
     - :Parameter Name=input.business
     - :Parameter Name=input.ledger
@@ -1782,7 +1793,14 @@ Root
     - :Section Action=logIn Name=login "Saving Label"="Logging in\u2026" "Submit Label"="Log in"
      a0 :Field Autocomplete=username Label=Username Name=username
      a1 :Field Autocomplete=current-password Control=password Label=Password Name=password
-   "/logistics/assembly-bom" :Screen Description="Consuming a Bill of Materials' component items to produce a finished assembly \u2014 relevant if this ever needs to model a manufactured/kitted product, not just resold wine." Template=not-implemented Title="Assembly BOM Transfer"
+   "/logistics/assembly-bom" :Screen Intro="Assembles a quantity of an item from its bill of materials: each component leaves the location it is kept at, the finished assemblies arrive at another, and the components' cost moves with them into the assemblies." Template=review Title="Assembly BOM Transfer"
+    - :Field Choices=assemblyItems Control=select Label=Assembly Name=assembly
+    - :Field Control=text Label=Quantity Name=quantity Placeholder="How many to assemble"
+    - :Field Choices=locations Control=select Label="Components from" Name=fromLocation
+    - :Field Choices=locations Control=select Label="Assemblies to" Name=toLocation
+    - :Field Control=date Default=today Label=Date Name=assemblyDate
+    - :Field Control=text Label=Reference Name=reference Placeholder="e.g. ASM-1001"
+    - :Section Accept=assemble "Accept Label"=Assemble Hint="Nothing moves until you accept." Name=assemble "Proposal Title"="Components used" Propose=assemble "Propose Label"="Show what it uses" Title="The assembly"
    "/menu" :Screen Intro="Every screen of this business, by section." "Needs Session"="/session" Template=forms Title=Menu
     - :Section Menu=serverMenu Name=menu
     - :Tile Description="Another business, another of its ledgers, or another language." Href="/session" Title="Switch business, ledger or language"

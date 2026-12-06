@@ -2272,6 +2272,14 @@ export interface BelowReorderRow {
   min_level: number | null;
   max_level: number | null;
 }
+/** The items that have a bill of materials. */
+export const listAssemblyItems = () => callTable('listAssemblyItems', [], (f) => f.item);
+/** What assembling a quantity of an item would use, at its cost. */
+export const previewAssembly = (business: BusinessName, ledger: LedgerName, assembly: string, quantity: number) =>
+  callTable('previewAssembly', [business, ledger, assembly, String(quantity)], (f) => ({ component: f.component, quantity: Number(f.quantity), cost_minor: Number(f.cost_minor) }));
+/** Assembles a quantity of an item from its bill of materials. */
+export const assembleFromBom = (business: BusinessName, ledger: LedgerName, reference: string, assembly: string, quantity: number, fromLocation: string, toLocation: string, date: string) =>
+  callRow('assembleFromBom', [business, ledger, reference, assembly, String(quantity), fromLocation, toLocation, date], (f) => ({ reference: f[0], cost_minor: Number(f[1]) }));
 export const getBelowReorderStock = () =>
   callTable('getBelowReorderStock', [], (f): BelowReorderRow => ({
     item: f.item,
