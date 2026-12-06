@@ -7,7 +7,7 @@
 // handed to the same handler in this process, with no server needed.
 
 import { splitCsvLine, csvField, unescapeAscii, readCsv } from '../../shared-fixtures/csv.js';
-import { callCore } from '../src/core/api.js';
+import { callCoreAsync } from '../src/core/api.js';
 import type { Step, Screen } from './step-runner.js';
 
 export interface ApiReply {
@@ -42,7 +42,7 @@ export class CoreApiClient {
       status = response.status;
       text = await response.text();
     } else {
-      const reply = callCore(body, this.token);
+      const reply = await callCoreAsync(body, this.token);
       status = reply.status;
       text = reply.body;
     }

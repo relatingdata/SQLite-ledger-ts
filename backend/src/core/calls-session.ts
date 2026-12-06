@@ -43,7 +43,7 @@ function setOwn(s: Session, relation: string, text: string): void {
 
 /** The business's word for a concept in a language: the business's own
  * vocabulary first, then the application's. */
-function translations(language: string, business: string | undefined, user: string | undefined): Record<string, string> {
+export function translations(language: string, business: string | undefined, user: string | undefined): Record<string, string> {
   const core = openCore();
   const out: Record<string, string> = {};
   const read = (vocabulary: Node | undefined) => {

@@ -11,8 +11,10 @@ import * as currency from './currency.js';
 import * as staging from './staging.js';
 import * as tax from './tax.js';
 import * as reorder from './reorder.js';
-import { encodeList } from './calls-session.js';
-import { type Args, type CoreCall, inst } from './context.js';
+import { encodeList, translations } from './calls-session.js';
+import * as einvoice from './einvoice.js';
+import { splitCsvLine, unescapeAscii } from '../../../shared-fixtures/csv.js';
+import { type Args, type CoreCall, inst, openCore } from './context.js';
 
 /** An invoice as the screens decode it, then its tax code. */
 function encodeInvoice(i: Instance, inv: invoices.CoreInvoice): string {
@@ -118,7 +120,7 @@ export const INVOICE_CALLS: Record<string, CoreCall> = {
       return { row: [all.length, encodeList(page.map((inv) => encodeInvoice(i, inv)))] };
     },
   },
-  getInvoiceById: { params: ['id'], run: (a, s) => ({ row: [encodeInvoice(inst({}, s), byId(inst({}, s), a.id))] }) },
+  getInvoiceById: { params: ['id'], run: (a, s) => ({ row: ['1', encodeInvoice(inst({}, s), byId(inst({}, s), a.id))] }) },
   getInvoiceOutstanding: {
     params: ['id'],
     run: (a, s) => {
@@ -343,6 +345,82 @@ export const RECEIVABLE_CALLS: Record<string, CoreCall> = {
       const quantity = lines.reduce((t, { l }) => t + (l.quantity ?? 0), 0);
       const amount = lines.reduce((t, { l }) => t + l.amount, 0);
       return { row: [encodeList(detailed), encodeList(summary), quantity, amount, a.itemHierarchy || ''] };
+    },
+  },
+};
+
+// --- invoices on account, as e-invoices and as PDFs -----------------------------------
+
+/** An invoice and its stock movement posted together: each item line is a
+ * purchase into, or a sale from, the location on account with the
+ * counterparty; any other line goes to the revenue or expense account. */
+function postOnAccount(i: Instance, a: Args, lines: invoices.CoreInvoiceLine[]): invoices.CoreInvoice {
+  const type = a.invoiceType as invoices.InvoiceType;
+  if (type !== 'AR' && type !== 'AP') throw new Refused('An invoice is a sale (AR) or a purchase (AP).');
+  if (lines.length === 0) throw new Refused('An invoice needs at least one line.');
+  return i.store.tx(() => {
+    const created = invoices.createInvoice(i, { type, reference: a.reference, counterparty: a.counterpartyName, date: a.invoiceDate || undefined, lines });
+    const items = lines.filter((l) => l.item && i.existing('Items', l.item));
+    const rest = lines.filter((l) => !items.includes(l));
+    items.forEach((l, n) => {
+      const trade = { item: l.item!, quantity: l.quantity ?? 1, unitMinor: l.unitPrice ?? Math.round(l.amount / (l.quantity ?? 1)), location: a.locationName || undefined, counterparty: a.counterpartyName, taxMinor: l.tax, reference: `${a.reference}-${n + 1}`, date: a.invoiceDate || undefined };
+      const entry = type === 'AP' ? ops.purchase(i, trade) : ops.sell(i, trade);
+      i.core.relate(entry.id, 'Invoice', created.id, i.id);
+    });
+    if (rest.length > 0) {
+      const contact = i.contact(a.counterpartyName);
+      const sign = type === 'AR' ? 1 : -1;
+      const amount = rest.reduce((t, l) => t + l.amount, 0);
+      const taxed = rest.reduce((t, l) => t + l.tax, 0);
+      const posting = [
+        { account: i.contactAccount(contact).id, amount: sign * (amount + taxed) },
+        { account: i.accountNamed(a.revenueOrExpenseAccount || (type === 'AR' ? 'Sales Revenue' : 'Expense')).id, amount: -sign * amount },
+      ];
+      if (taxed) posting.push({ account: i.accountNamed(a.taxAccount || 'Sales Tax Payable').id, amount: -sign * taxed });
+      i.post(i.freeReference(a.reference), posting, { date: a.invoiceDate || undefined, relations: { Counterparty: contact.id, Invoice: created.id } });
+    }
+    i.core.relate(created.id, 'Status', 'posted', i.id);
+    return invoices.invoice(i, a.reference);
+  });
+}
+
+export const EINVOICE_CALLS: Record<string, CoreCall> = {
+  postOnAccountInvoice: {
+    params: ['invoiceType', 'businessName', 'ledger', 'reference', 'counterpartyName', 'invoiceDate', 'description', 'locationName', 'revenueOrExpenseAccount', 'taxAccount'],
+    run: (a, s, _t, lines) => ({ row: [postOnAccount(inst(a, s), a, invoiceLines(lines)).id] }),
+  },
+  exportInvoiceAsEInvoice: {
+    params: ['id'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      return { row: [einvoice.exportUbl(i, byId(i, a.id))] };
+    },
+  },
+  // A provider's e-invoice as a draft purchase invoice, checked against a purchase order when one is named.
+  importEInvoice: {
+    params: ['xml', 'businessName', 'ledger', 'vendorName', 'poReference'],
+    run: (a, s) => {
+      const r = einvoice.importUbl(inst(a, s), a.xml, a.vendorName, a.poReference || undefined);
+      return { row: [r.invoice.id, encodeList(r.discrepancies.map((d) => encodeList([d.field, d.poValue, d.invoiceValue])))] };
+    },
+  },
+  // What was billed under each reference, as one PDF invoice (base64).
+  exportInvoicePdf: {
+    params: ['invoiceReference', 'customerName', 'date', 'businessName', 'ledger', 'lineReferences'],
+    run: async (a, s) => {
+      const i = inst(a, s);
+      const references = a.lineReferences ? splitCsvLine(a.lineReferences).map(unescapeAscii) : [a.invoiceReference];
+      const core = openCore();
+      const pdf = await einvoice.invoicePdf(i, {
+        reference: a.invoiceReference,
+        customer: a.customerName,
+        date: a.date,
+        postedBy: s.user,
+        references,
+        words: (language) => translations(language, i.business.name, s.user),
+        defaultLanguage: core.value(core.at(['Application', 'Languages']).id, 'Default'),
+      });
+      return { row: [pdf.toString('base64')] };
     },
   },
 };

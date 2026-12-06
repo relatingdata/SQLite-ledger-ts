@@ -40,7 +40,7 @@ import { REPORT_CALLS, COMPARISON_CALLS } from './calls-reports.js';
 import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, STORAGE_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
 import { CONTACT_CALLS, CUSTOMER_TERMINAL_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
-import { INVOICE_CALLS, RECEIVABLE_CALLS } from './calls-invoices.js';
+import { INVOICE_CALLS, RECEIVABLE_CALLS, EINVOICE_CALLS } from './calls-invoices.js';
 import { BANK_CALLS } from './calls-banking.js';
 import { OPERATION_CALLS, QUOTATION_CALLS, ASSEMBLY_CALLS, POS_CALLS, ORDER_CALLS, RESTOCK_CALLS } from './calls-operations.js';
 
@@ -128,6 +128,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,
   ...RECEIVABLE_CALLS,
+  ...EINVOICE_CALLS,
   ...BANK_CALLS,
   ...OPERATION_CALLS,
   ...QUOTATION_CALLS,
@@ -806,8 +807,37 @@ function failure(status: number, message: string): CoreReply {
   return { status, body: 'error,' + csvField(message) };
 }
 
-/** Serves one request of the protocol: the request body in, the reply out. */
+/** Serves one request of the protocol: the request body in, the reply
+ * out. A call that answers later (a PDF being made) is served by
+ * `callCoreAsync`. */
 export function callCore(body: string, token?: string, screenName?: string): CoreReply {
+  const reply = serve(body, token, screenName);
+  return reply instanceof Promise ? failure(400, 'This call answers later: send it to /api/call.') : reply;
+}
+
+/** Serves one request of the protocol, waiting for a call that answers later. */
+export async function callCoreAsync(body: string, token?: string, screenName?: string): Promise<CoreReply> {
+  return serve(body, token, screenName);
+}
+
+function reply(result: Result | undefined): CoreReply {
+  if (result && 'row' in result) return { status: 200, body: ['ok', ...result.row.map((v) => csvField(text(v)))].join(',') };
+  if (result && 'header' in result) {
+    const rows = result.rows.map((r) => Object.fromEntries(result.header.map((h, n) => [h, text(r[n])])));
+    return { status: 200, body: 'ok\n' + writeCsv(rows, result.header) };
+  }
+  return { status: 200, body: 'ok' };
+}
+
+function caught(err: unknown): CoreReply {
+  if (err instanceof Unauthorised) return failure(401, err.message);
+  if (err instanceof NotFound) return failure(404, err.message);
+  if (err instanceof Refused) return failure(400, err.message);
+  console.error(err);
+  return failure(500, err instanceof Error ? err.message : 'Internal error.');
+}
+
+function serve(body: string, token?: string, screenName?: string): CoreReply | Promise<CoreReply> {
   const [first = '', ...more] = body.split('\n').filter((l) => l.length > 0);
   const lines = more.map((l) => splitCsvLine(l).map(unescapeAscii));
   const parts = splitCsvLine(first).map(unescapeAscii);
@@ -823,24 +853,16 @@ export function callCore(body: string, token?: string, screenName?: string): Cor
     args[param] = parts[n + 1] ?? '';
   });
   try {
-    const result = call.run(args, session ?? { user: '', business: GLOBAL_BUSINESS, ledger: 'Actual' }, token ?? '', lines) as Result;
+    const result = call.run(args, session ?? { user: '', business: GLOBAL_BUSINESS, ledger: 'Actual' }, token ?? '', lines);
     // A user recording their steps has each call made from a tracked
     // screen written down as a step (docs/pm-testing-e2e.md).
     if (screenName && session) {
       const userId = instance(session.user, GLOBAL_BUSINESS, 'Actual').user.id;
       if (isRecording(userId)) recordRequest(userId, screenName, { params: {}, query: {}, body: args });
     }
-    if (result && 'row' in result) return { status: 200, body: ['ok', ...result.row.map((v) => csvField(text(v)))].join(',') };
-    if (result && 'header' in result) {
-      const rows = result.rows.map((r) => Object.fromEntries(result.header.map((h, n) => [h, text(r[n])])));
-      return { status: 200, body: 'ok\n' + writeCsv(rows, result.header) };
-    }
-    return { status: 200, body: 'ok' };
+    if (result instanceof Promise) return result.then((r: Result) => reply(r), caught);
+    return reply(result as Result);
   } catch (err) {
-    if (err instanceof Unauthorised) return failure(401, err.message);
-    if (err instanceof NotFound) return failure(404, err.message);
-    if (err instanceof Refused) return failure(400, err.message);
-    console.error(err);
-    return failure(500, err instanceof Error ? err.message : 'Internal error.');
+    return caught(err);
   }
 }

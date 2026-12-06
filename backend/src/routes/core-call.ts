@@ -4,15 +4,15 @@
 // with MIDDLEWARE=core.
 
 import { Router } from 'express';
-import { callCore } from '../core/api.js';
+import { callCoreAsync } from '../core/api.js';
 
 export const coreCallRouter = Router();
 
-coreCallRouter.post('/', (req, res) => {
+coreCallRouter.post('/', async (req, res) => {
   const body = typeof req.body === 'string' ? req.body : '';
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined;
   const screenName = req.headers['x-screen-name'];
-  const reply = callCore(body, token, typeof screenName === 'string' ? screenName : undefined);
+  const reply = await callCoreAsync(body, token, typeof screenName === 'string' ? screenName : undefined);
   res.status(reply.status).type('text/csv').send(reply.body);
 });
