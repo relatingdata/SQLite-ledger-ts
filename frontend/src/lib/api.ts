@@ -1685,6 +1685,11 @@ export const listInvoices = (
     totalCount: Number(f[0]),
     rows: decodeStringList(f[1]).map(decodeInvoice),
   }));
+/** The draft invoices of one type awaiting approval, oldest first. */
+export const listDraftInvoices = (business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP') =>
+  callRow('listDraftInvoices', [business, ledger, invoiceType], (f): Invoice[] => decodeStringList(f[0]).map(decodeInvoice));
+/** Discards a draft invoice: void, never posted. */
+export const discardDraftInvoice = (id: number) => callRow('discardDraftInvoice', [String(id)], () => undefined);
 export const getInvoiceById = (id: number) =>
   callRow('getInvoiceById', [String(id)], (f): Invoice => {
     if (f[0] !== '1') throw new ApiError(404, 'No such invoice.');
@@ -2658,6 +2663,17 @@ export const generatePurchaseOrders = (business: BusinessName, ledger: LedgerNam
 /** Every entry staged in a ledger and not yet posted. */
 export const listStagedEntries = (business: BusinessName, ledger: LedgerName) =>
   callTable('listStagedEntries', [business, ledger], (f) => ({
+    reference: f.reference,
+    transdate: f.transdate,
+    description: f.description,
+    lines: Number(f.lines),
+    debit_minor: Number(f.debit_minor),
+    credit_minor: Number(f.credit_minor),
+    balanced: f.balanced === 'true',
+  }));
+/** The staged entries that pay a provider (Payment Batch). */
+export const listStagedPayments = (business: BusinessName, ledger: LedgerName) =>
+  callTable('listStagedPayments', [business, ledger], (f) => ({
     reference: f.reference,
     transdate: f.transdate,
     description: f.description,

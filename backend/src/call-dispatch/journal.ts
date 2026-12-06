@@ -29,6 +29,7 @@ import {
   listJournalEntries,
   listRecurringJournals,
   listStagedEntries,
+  listStagedPayments,
   proposePurchaseOrders,
   generatePurchaseOrders,
   discardStagedEntry,
@@ -359,6 +360,14 @@ export const journalFunctions: Record<string, BackendCall> = {
     const [business, ledger] = v;
     if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
     return table(['reference', 'transdate', 'description', 'lines', 'debit_minor', 'credit_minor', 'balanced'], listStagedEntries(asBusinessName(business), asLedgerName(ledger)));
+  },
+  // Positional args: [0] business, [1] ledger. The staged entries that
+  // pay a provider.
+  listStagedPayments: (v, user) => {
+    requireAuth(user);
+    const [business, ledger] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(['reference', 'transdate', 'description', 'lines', 'debit_minor', 'credit_minor', 'balanced'], listStagedPayments(asBusinessName(business), asLedgerName(ledger)));
   },
   // Positional args: [0] reference, [1] business, [2] ledger.
   discardStagedEntry: (v, user) => {

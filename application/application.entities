@@ -60,6 +60,11 @@ Root
     - :Parameter Name="String(allocatedMinor)"
     - :Parameter Name=allocationDate
     - :Parameter Name=paymentAccount
+   approvePayableSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=expenseAccount Type=select
+    - :Parameter Name=reference Type=text
    approveStagedEntrySimple :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
@@ -339,6 +344,11 @@ Root
     - :Parameter Name=businessName Type=text
     - :Parameter Name=providerName Type=text
     - :Parameter Name=parent Type=select
+   createPurchaseInvoiceSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=providerName Type=text
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=amountMinor Type=text
    createPurchaseOrderInCartons :Call
     - :Parameter Name=businessName Type=text
     - :Parameter Name=providerName Type=select
@@ -446,6 +456,7 @@ Root
     - :Parameter Name="String(scopeId)"
    deleteVocabularyWord :Call Client=deleteVocabularyWord
     - :Parameter Name=word
+   discardDraftInvoice :Call Client=discardDraftInvoice
    discardStagedEntry :Call Client=discardStagedEntry
     - :Parameter Name=reference
     - :Parameter Name=business
@@ -710,6 +721,7 @@ Root
    listContactPersonTypes :Call Client=listContactPersonTypes
    listDepartments :Call Client=listDepartments
     - :Parameter Name=business
+   listDraftInvoices :Call Client=listDraftInvoices
    listHierarchyPrototypes :Call Client=listHierarchyPrototypes
    listInvoices :Call Client=listInvoices
     - :Parameter Name=business
@@ -741,6 +753,7 @@ Root
     - :Parameter Name=business
     - :Parameter Name=ledger
    listStagedEntries :Call Client=listStagedEntries
+   listStagedPayments :Call Client=listStagedPayments
    login :Call Client=apiLogin
     - :Parameter Name=username
     - :Parameter Name=password
@@ -1258,6 +1271,13 @@ Root
     - :Parameter Name="input.tax_minor === undefined ? undefined : String(input.tax_minor)"
     - :Parameter Name=input.transdate
     - :Parameter Name=input.description
+   stagePaymentSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=providerName Type=select
+    - :Parameter Name=transdate Type=text
+    - :Parameter Name=reference Type=text
+    - :Parameter Name=amountMinor Type=money
    stagePurchaseOrder :Call Client=stagePurchaseOrder
     - :Parameter Name=input.reference
     - :Parameter Name=input.business
@@ -2248,8 +2268,18 @@ Root
      a0 :Field Control=number Default=30 Label="Within (days)" Name=withinDays
    "/vouchers/general-ledger" :Screen Intro="Journal entries staged in this ledger and not yet posted: a batch for a second person to review. Approve posts an entry (one that does not balance is refused); Discard throws it away, posting nothing." Template=forms Title="General Ledger Batch"
     - :Section Action=postStagedEntry Columns="reference=Reference date=Date description=Description lines=Lines debit=Debit credit=Credit balanced=Balanced" Each=stagedEntries "Empty Text"="No entries await approval." Name=batch "Other Action"=discardStagedEntry "Other Label"=Discard "Submit Label"=Approve Title="Entries awaiting approval"
-   "/vouchers/payable" :Screen Description="Batch approval of accounts payable \u2014 stage several provider bills for a second person to review and approve together, rather than one at a time. A documented, confirmed gap (docs/TODO.md)." Template=not-implemented Title="Payable Batch"
-   "/vouchers/payment" :Screen Description="Batch approval of a group of provider payments together, mirroring Payable Batch on the payment side." Template=not-implemented Title="Payment Batch"
+   "/vouchers/payable" :Screen Intro="Purchase invoices saved as drafts (Purchase Invoices, Save draft): a batch for a second person to review. Approve posts a bill to the expense account chosen; Discard voids it, posting nothing." Template=forms Title="Payable Batch"
+    - :Field Choices=expenseAccounts Empty="Select\u2026" Label="Expense account" Name=expenseAccount
+    - :Field Label="Tax account" Name=taxAccount Placeholder="Sales Tax Payable"
+    - :Section Action=approvePayable Columns="reference=Reference date=Date provider=Provider amount=Amount tax=Tax" Each=draftPayables "Empty Text"="No bills await approval." Name=batch "Other Action"=discardPayable "Other Label"=Discard "Submit Label"=Approve Title="Bills awaiting approval"
+   "/vouchers/payment" :Screen Intro="Payments to providers staged for a second person to approve. Stage one below; Approve posts it (debiting the provider, crediting Cash and Bank); Discard throws it away, posting nothing." Template=forms Title="Payment Batch"
+    - :Field Choices=providers Empty="Select provider\u2026" Label=Provider Name=party
+    - :Section Action=stagePayment Name=stage "Submit Label"=Stage Title="Stage a payment"
+     a0 :Field Control=date Label=Date Name=transdate
+     a1 :Field Label=Reference Name=reference Placeholder="e.g. PMT-1001" Reset=yes
+     a2 :Field Label=Amount Name=amount Placeholder=0.00 Reset=yes
+     a3 :Field Label=Description Name=description Placeholder=optional Reset=yes
+    - :Section Action=postStagedEntry Columns="reference=Reference date=Date description=Description amount=Amount" Each=stagedPayments "Empty Text"="No payments await approval." Name=batch "Other Action"=discardStagedEntry "Other Label"=Discard "Submit Label"=Approve Title="Payments awaiting approval"
   Styles Ordered>/Root/Active
    - :Rule Selector=".report-table .group-heading td" font-weight=700 padding-top=0.6rem
    - :Rule Selector=.form-status background="var(--paper-dim, #f2ede1)" border-radius=4px margin="0 0 1rem" padding="0.6rem 0.9rem"

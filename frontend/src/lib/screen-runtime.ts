@@ -120,6 +120,9 @@ import {
   getReconcilableAccounts,
   listRecurringJournals,
   listStagedEntries,
+  listStagedPayments,
+  listDraftInvoices,
+  discardDraftInvoice,
   proposePurchaseOrders,
   generatePurchaseOrders,
   discardStagedEntry,
@@ -2298,6 +2301,25 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   discardStagedEntry: async (c, v) => {
     await discardStagedEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger));
   },
+  /** Approves a draft purchase invoice (key: its id): posts it to the
+   * expense account (expenseAccount) and the tax account (taxAccount,
+   * Sales Tax Payable when none is given). */
+  approvePayable: async (_c, v) => {
+    if (!v.expenseAccount) throw new Error(t('Choose the expense account first.'));
+    await postInvoiceById(Number(v.key), v.expenseAccount, (v.taxAccount ?? '').trim() || 'Sales Tax Payable');
+  },
+  /** Discards a draft purchase invoice (key: its id): void, never posted. */
+  discardPayable: async (_c, v) => {
+    await discardDraftInvoice(Number(v.key));
+  },
+  /** Stages a payment to a provider (party) for a second person to
+   * approve: reference, amount, date and description. Nothing is posted. */
+  stagePayment: async (c, v) => {
+    const reference = (v.reference ?? '').trim();
+    if (!reference || !v.party || !v.amount) throw new Invalid(t('Reference, provider, and amount are all required.'));
+    await stageAPPayment({ reference, business: asBusinessName(c.business), ledger: asLedgerName(c.ledger), vendor: asProviderName(v.party), amount_minor: parseMinorUnits(v.amount), transdate: v.transdate || todayIsoDate(), description: v.description || undefined });
+    return { message: `${t('Staged for approval.')} ${reference}` };
+  },
   /** Approves a customer's self-registration (key: the customer). */
   approveCustomer: async (_c, v) => {
     await verifyCustomer(v.key, true);
@@ -3075,6 +3097,20 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
     (await listStagedEntries(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => ({
       key: e.reference, title: e.reference, values: {}, options: {}, readonly: false,
       cells: { reference: e.reference, date: e.transdate, description: e.description, lines: String(e.lines), debit: amount(e.debit_minor), credit: amount(e.credit_minor), balanced: e.balanced ? t('Yes') : t('No') },
+    })),
+  /** The payments to providers staged in the session's ledger, awaiting
+   * approval. */
+  stagedPayments: async (c) =>
+    (await listStagedPayments(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => ({
+      key: e.reference, title: e.reference, values: {}, options: {}, readonly: false,
+      cells: { reference: e.reference, date: e.transdate, description: e.description, amount: amount(e.debit_minor) },
+    })),
+  /** The draft purchase invoices in the session's ledger, awaiting
+   * approval. */
+  draftPayables: async (c) =>
+    (await listDraftInvoices(asBusinessName(c.business), asLedgerName(c.ledger), 'AP')).map((i) => ({
+      key: String(i.id), title: i.reference, values: {}, options: {}, readonly: false,
+      cells: { reference: i.reference, date: i.invoice_date, provider: i.counterparty, amount: amount(i.total_amount_minor), tax: amount(i.total_tax_minor) },
     })),
   pendingCustomers: async () =>
     (await listPendingCustomers()).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: false, cells: { name: t(p.name), email: p.email ?? '', phone: p.phone ?? '', card: p.card_label ?? t('(none given)') } })),

@@ -1,0 +1,8 @@
+# Payable Batch: a bill saved as a draft awaits approval; approving it
+# on the batch screen posts it to the expense account chosen.
+"Include","../common/business.csv"
+"Set","provider","Harbour Stationery"
+"Include","../common/provider.csv"
+"Create Purchase Invoice","${business}","Harbour Stationery","BILL-1001","4500"
+"Approve Payable","${business}","Actual","Rent","BILL-1001"
+"Check Trial Balance Balanced","${business}","Actual",""

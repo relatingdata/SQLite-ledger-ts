@@ -1543,6 +1543,24 @@ export function listInvoices(business: BusinessName, ledger: LedgerName, options
   return ids.map((r) => getInvoice(r.id)!);
 }
 
+/** The draft (unposted) invoices of one type in a ledger, oldest first:
+ * a batch awaiting approval (Payable Batch, for purchases). */
+export function listDraftInvoices(business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP'): Invoice[] {
+  return listInvoices(business, ledger, { invoiceType, source: 'all' })
+    .filter((i) => i.status === 'draft')
+    .reverse();
+}
+
+/** Discards a draft invoice: it becomes void and is never posted. A
+ * posted invoice cannot be discarded (a credit note or debit memo
+ * reverses it). */
+export function discardDraftInvoice(id: number): void {
+  const invoice = getInvoice(id);
+  if (!invoice) throw new NotFoundError(`No invoice with id ${id}.`);
+  if (invoice.status !== 'draft') throw new ValidationError(`Invoice ${invoice.reference} is ${invoice.status}, not a draft: only a draft can be discarded.`);
+  Entity.mergeDetailJson(id, JSON.stringify({ status: 'void' }));
+}
+
 export function countInvoices(business: BusinessName, ledger: LedgerName, invoiceType?: 'AR' | 'AP', source: 'manual' | 'pos' | 'all' = 'manual'): number {
   const { businessId, ledgerId } = resolveBusinessAndLedgerIds(business, ledger);
   const row = db

@@ -648,6 +648,25 @@ export function listStagedEntries(business: BusinessName, ledger: LedgerName): S
   return rows.map((r) => ({ ...r, balanced: r.debit_minor === r.credit_minor }));
 }
 
+/** The staged entries that pay a provider: a line debiting an account
+ * under Accounts Payable (Payment Batch). */
+export function listStagedPayments(business: BusinessName, ledger: LedgerName): StagedEntry[] {
+  const underPayable = (name: string): boolean => {
+    let e = Entity.get(name);
+    for (let depth = 0; e && e.parent_id != null && depth < 20; depth++) {
+      e = Entity.get(e.parent_id);
+      if (e?.name === 'Accounts Payable') return true;
+    }
+    return false;
+  };
+  const paying = new Set(
+    (db.prepare(`SELECT DISTINCT reference, account FROM journal_entry_staging WHERE business = ? AND ledger = ? AND amount_minor > 0`).all(business, ledger) as { reference: string; account: string }[])
+      .filter((r) => underPayable(r.account))
+      .map((r) => r.reference)
+  );
+  return listStagedEntries(business, ledger).filter((e) => paying.has(e.reference));
+}
+
 /** Throws away a staged entry, every line of it, posting nothing. */
 export function discardStagedEntry(reference: string, business: BusinessName, ledger: LedgerName): void {
   db.prepare(`DELETE FROM journal_entry_staging WHERE reference = ? AND business = ? AND ledger = ?`).run(reference, business, ledger);

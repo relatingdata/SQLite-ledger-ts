@@ -439,3 +439,20 @@ Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSi
 Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",2,ledger,,text
 Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",3,orderDate,input[type=date],text
 Generate Purchase Orders,data,/order-entry/generate-po,,generatePurchaseOrdersSimple,"button:has-text('Propose the orders');;button:has-text('Place the orders')",4,expected,,text
+Create Purchase Invoice,api,,,createPurchaseInvoiceSimple,,1,businessName,,text
+Create Purchase Invoice,api,,,createPurchaseInvoiceSimple,,2,providerName,,text
+Create Purchase Invoice,api,,,createPurchaseInvoiceSimple,,3,reference,,text
+Create Purchase Invoice,api,,,createPurchaseInvoiceSimple,,4,amountMinor,,text
+Approve Payable,data,/vouchers/payable,,approvePayableSimple,"button:has-text('Approve')",1,businessName,,text
+Approve Payable,data,/vouchers/payable,,approvePayableSimple,"button:has-text('Approve')",2,ledger,,text
+Approve Payable,data,/vouchers/payable,,approvePayableSimple,"button:has-text('Approve')",3,expenseAccount,"fieldset:has(> legend:text-is('Expense account')) select",select
+Approve Payable,data,/vouchers/payable,,approvePayableSimple,"button:has-text('Approve')",4,reference,,text
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",1,businessName,,text
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",2,ledger,,text
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",3,providerName,"fieldset:has(> legend:text-is('Provider')) select",select
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",4,transdate,input[type=date],text
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",5,reference,"input[placeholder='e.g. PMT-1001']",text
+Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage')",6,amountMinor,input[placeholder='0.00'],money
+Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",1,businessName,,text
+Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",2,ledger,,text
+Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",3,reference,,text

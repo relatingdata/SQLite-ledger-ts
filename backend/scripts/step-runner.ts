@@ -210,6 +210,24 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
     lines: [{ description: a.reference, amountMinor: Number(a.amountMinor) }],
     source: (a.source || 'manual') as 'manual' | 'pos',
   }, db.asUserId(1)),
+  // A draft purchase invoice (a bill) of one line, for Payable Batch.
+  createPurchaseInvoiceSimple: (a) => db.createInvoice({
+    invoiceType: 'AP',
+    business: a.businessName,
+    ledger: 'Actual',
+    reference: a.reference,
+    counterpartyName: a.providerName,
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    lines: [{ description: a.reference, amountMinor: Number(a.amountMinor) }],
+  }, db.asUserId(1)),
+  // Approves (posts) the draft purchase invoice with that reference.
+  approvePayableSimple: (a) => {
+    const draft = db.listDraftInvoices(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), 'AP').find((i) => i.reference === a.reference);
+    if (!draft) throw new Error(`No draft purchase invoice ${a.reference}.`);
+    db.postInvoice(draft.id, a.expenseAccount, 'Sales Tax Payable', db.asUserId(1));
+  },
+  // A payment to a provider staged, not posted, for Payment Batch.
+  stagePaymentSimple: (a) => db.stageAPPayment({ reference: a.reference, business: a.businessName as any, ledger: db.asLedgerName(a.ledger || 'Actual'), vendor: db.asProviderName(a.providerName), amount_minor: Number(a.amountMinor), transdate: a.transdate }),
   // Posts the draft sales invoice with that reference: revenue to Sales
   // Revenue, tax to Sales Tax Payable.
   postSalesInvoiceSimple: (a) => {
@@ -713,6 +731,13 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   // real comment above the two record/compare maps for why this is
   // the right shape for a pre/post year-end, old-ledger/new-ledger
   // comparison.
+  // The row's reference was posted: a journal of that reference, and
+  // nothing of it left staged or in draft.
+  entry_posted: (a) => {
+    const business = a.businessName as any, ledger = db.asLedgerName(a.ledger || 'Actual');
+    const posted = db.listJournalEntries(business, ledger, 500, 0).some((j) => j.reference === a.reference);
+    return posted && !db.listStagedEntries(business, ledger).some((e) => e.reference === a.reference) && !db.listDraftInvoices(business, ledger, 'AP').some((i) => i.reference === a.reference);
+  },
   trial_balance_balanced: (a) => {
     const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName(a.ledger), a.asOfDate || undefined);
     return tb.total_debit_minor === tb.total_credit_minor && tb.total_debit_minor > 0;

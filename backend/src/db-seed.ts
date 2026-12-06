@@ -1094,8 +1094,8 @@ function migrateForMenuEntities() {
     {
       label: 'Vouchers',
       links: [
-        { label: 'Payable Batch', href: '/vouchers/payable', notImplemented: true },
-        { label: 'Payment Batch', href: '/vouchers/payment', notImplemented: true },
+        { label: 'Payable Batch', href: '/vouchers/payable' },
+        { label: 'Payment Batch', href: '/vouchers/payment' },
         { label: 'General Ledger Batch', href: '/vouchers/general-ledger' },
       ],
     },

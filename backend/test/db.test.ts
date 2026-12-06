@@ -974,6 +974,36 @@ test('listStagedEntries/discardStagedEntry: a batch of staged entries awaiting a
   assert.equal(db.getTrialBalance(biz.business, biz.actualLedger).total_debit_minor, 1000, 'only the approved entry is in the books');
 });
 
+test('listStagedPayments: of the staged entries, only those paying a provider', () => {
+  const biz = fx.freshBusiness('PaymentBatchTest Co');
+  const vendorName = fx.uniqueName('Batch Supplies Pty Ltd');
+  db.createProvider(vendorName, fx.userId);
+  db.stageAPPayment({ reference: 'PAY-BATCH-1', business: biz.business, ledger: biz.actualLedger, vendor: db.asProviderName(vendorName), amount_minor: 2500, transdate: '2027-02-01' });
+  db.stageLine({ reference: 'RENT-BATCH-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName('Rent'), amount_minor: 100 });
+  db.stageLine({ reference: 'RENT-BATCH-1', business: biz.business, ledger: biz.actualLedger, transdate: '2027-02-01', account: db.asAccountName('Cash and Bank'), amount_minor: -100 });
+  assert.deepEqual(db.listStagedPayments(biz.business, biz.actualLedger).map((e) => [e.reference, e.debit_minor]), [['PAY-BATCH-1', 2500]]);
+  db.postAPPayment('PAY-BATCH-1', biz.business, biz.actualLedger, fx.userId);
+  assert.deepEqual(db.listStagedPayments(biz.business, biz.actualLedger), [], 'approved, it is no longer staged');
+});
+
+test('listDraftInvoices/discardDraftInvoice: the draft purchase invoices awaiting approval; one discarded is void, one posted is gone from the batch', () => {
+  const biz = fx.freshBusiness('PayableBatchTest Co');
+  const vendorName = fx.uniqueName('Payable Supplies Pty Ltd');
+  db.createProvider(vendorName, fx.userId);
+  const draft = (reference: string) =>
+    db.createInvoice({ invoiceType: 'AP', business: biz.business, ledger: biz.actualLedger, reference, counterpartyName: vendorName, invoiceDate: '2027-03-01', description: 'Bill', lines: [{ description: 'Stationery', quantity: null, unitPriceMinor: null, amountMinor: 4000, taxMinor: 0 }] }, fx.userId);
+  const first = draft('BILL-1');
+  const second = draft('BILL-2');
+  assert.deepEqual(db.listDraftInvoices(biz.business, biz.actualLedger, 'AP').map((i) => [i.reference, i.total_amount_minor]), [['BILL-1', 4000], ['BILL-2', 4000]]);
+  assert.deepEqual(db.listDraftInvoices(biz.business, biz.actualLedger, 'AR'), [], 'no sales drafts');
+  db.postInvoice(first, 'Office', 'Sales Tax Payable', fx.userId);
+  db.discardDraftInvoice(second);
+  assert.equal(db.getInvoice(second)!.status, 'void');
+  assert.deepEqual(db.listDraftInvoices(biz.business, biz.actualLedger, 'AP'), []);
+  assert.throws(() => db.discardDraftInvoice(first), db.ValidationError, 'a posted invoice is not discarded');
+  assert.equal(db.getTrialBalance(biz.business, biz.actualLedger).total_debit_minor, 4000, 'only the approved bill is in the books');
+});
+
 test('listRecurringJournals: each recurring entry, how often and how many times, its next occurrence and its amount; an ordinary entry is not one', () => {
   const biz = fx.freshBusiness('RecurringListTest Co');
   db.createRecurringJournal(biz.business, biz.actualLedger, 'REC-RENT', '2027-01-01', 'monthly', [

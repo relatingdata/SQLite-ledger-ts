@@ -22,6 +22,8 @@ import {
   getReminderCandidates,
   exportInvoiceAsUbl,
   importUblInvoiceAsDraft,
+  listDraftInvoices,
+  discardDraftInvoice,
   getPickingList,
   confirmPickedLine,
   dispatchOrderFromPickingList,
@@ -100,6 +102,30 @@ export const invoicesFunctions: Record<string, BackendCall> = {
     const rows = listInvoices(asBusinessName(business), asLedgerName(ledger), { invoiceType, source, limit, offset });
     const totalCount = countInvoices(asBusinessName(business), asLedgerName(ledger), invoiceType, source);
     return row(String(totalCount), encodeStringList(rows.map(encodeInvoice)));
+  },
+
+  // Positional args: [0] business, [1] ledger, [2] invoiceType (AR|AP).
+  // The draft invoices awaiting approval, oldest first.
+  listDraftInvoices: (v, user) => {
+    requireAuth(user);
+    const [business, ledger, invoiceType] = v;
+    if (!business || !ledger || (invoiceType !== 'AR' && invoiceType !== 'AP')) throw new CallError(400, 'business, ledger and invoiceType (AR or AP) are all required.');
+    return row(encodeStringList(listDraftInvoices(asBusinessName(business), asLedgerName(ledger), invoiceType).map(encodeInvoice)));
+  },
+
+  // Positional args: [0] id. A draft invoice discarded (void).
+  discardDraftInvoice: (v, user) => {
+    requireRole(user, 'Administrator', 'Bookkeeper');
+    const [id] = v;
+    if (!id) throw new CallError(400, 'id is required.');
+    try {
+      discardDraftInvoice(Number(id));
+      return row();
+    } catch (err) {
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
   },
 
   getInvoiceById: (v, user) => {

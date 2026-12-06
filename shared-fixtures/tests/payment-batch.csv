@@ -1,0 +1,8 @@
+# Payment Batch: a payment to a provider is staged on the batch screen
+# and awaits approval; approving it posts it.
+"Include","../common/business.csv"
+"Set","provider","Harbour Stationery"
+"Include","../common/provider.csv"
+"Stage Payment","${business}","Actual","Harbour Stationery","${today}","PMT-1001","120000"
+"Approve Payment","${business}","Actual","PMT-1001"
+"Check Trial Balance Balanced","${business}","Actual",""

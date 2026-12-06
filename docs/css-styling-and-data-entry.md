@@ -218,9 +218,9 @@ account) — covered in full in the next section.
 
 **Not included above — real, present routes with no real posting
 function yet to document**: Quotations, RFQ,
-Assembly/BOM, FX Adjustment, and the three
-Voucher screens (`/vouchers/general-ledger`, `/vouchers/payable`,
-`/vouchers/payment`) are all real, confirmed stubs today — see Part II
+and Assembly/BOM are stubs today (FX Adjustment and the three Voucher
+screens, `/vouchers/general-ledger`, `/vouchers/payable` and
+`/vouchers/payment`, are built) — see Part II
 and Part IV for the full, honest accounting of what's stubbed versus
 built. (Sales Order, previously listed here in error, is real and
 working — corrected directly, confirmed against the live code, per a

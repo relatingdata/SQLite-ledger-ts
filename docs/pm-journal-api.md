@@ -166,6 +166,28 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "listStagedEntries/discardStagedEntry: a batch of staged entries awaiting approval, each with its totals; one discarded posts nothing" (`backend/test/db.test.ts`)
 - "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
 
+`listStagedPayments(business, ledger)` lists, of the same staged
+entries, those that pay a provider: a line debiting an account under
+Accounts Payable (`stageAPPayment` stages one). The Payment Batch screen
+(`/vouchers/payment`, records `stagedPayments`) stages a payment
+(`stagePayment`, nothing posted) and shows the batch; Approve posts one
+(`postJournalEntry`), Discard discards it (`discardStagedEntry`).
+
+`listDraftInvoices(business, ledger, invoiceType)` lists the draft
+(unposted) invoices of one type, oldest first: a batch of bills
+awaiting approval. `discardDraftInvoice(id)` makes a draft void, never
+posted; a posted invoice is refused (a credit note or debit memo
+reverses one). The Payable Batch screen (`/vouchers/payable`, records
+`draftPayables`) lists the draft purchase invoices; Approve posts one
+(`postInvoice`) to the expense account chosen on the screen and the tax
+account given (Sales Tax Payable when none is), Discard discards it.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "listStagedPayments: of the staged entries, only those paying a provider" (`backend/test/db.test.ts`)
+- "listDraftInvoices/discardDraftInvoice: the draft purchase invoices awaiting approval; one discarded is void, one posted is gone from the batch" (`backend/test/db.test.ts`)
+- "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
+- "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)
+
 `listRecurringJournals(business, ledger, from?)` lists every recurring
 entry of a ledger (its `recurrence` not `'once'`): reference,
 description, start date, recurrence, how many times it posts in all

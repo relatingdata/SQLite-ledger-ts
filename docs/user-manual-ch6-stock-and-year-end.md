@@ -266,6 +266,25 @@ and whose maximum is 12, so 10 are ordered:
 
 ![The purchase order placed](manual-images/generate_purchase_orders.png)
 
+## Approving in batches
+
+Some businesses want a second person to approve what is posted. Three
+screens under Vouchers hold a batch for that person:
+
+- **General Ledger Batch** lists journal entries staged and not yet
+  posted.
+- **Payable Batch** lists purchase invoices saved as drafts (Purchase
+  Invoices, **Save draft**). Choose the expense account the bills go
+  to; the tax account is Sales Tax Payable unless another is given.
+- **Payment Batch** lists payments to providers staged for approval.
+  The screen stages them too: choose the provider, give the date,
+  reference and amount, and press **Stage**.
+
+On each, **Approve** posts one and **Discard** throws it away, posting
+nothing. A discarded purchase invoice stays on record as void.
+
+![A payment staged, awaiting approval](manual-images/payment_batch.png)
+
 ## Reconciling the bank
 
 Each month, the bank's statement is checked against the books

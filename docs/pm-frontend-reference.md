@@ -147,6 +147,8 @@ down.
 | Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` | `postJournalEntry` |
 | Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
 | Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
+| Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` | `postInvoice` |
+| Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` | `postJournalEntry` |
 
@@ -160,8 +162,7 @@ Screens not built yet are stub pages (template `not-implemented`,
 marked ⚠️ in the menu): `/goods-services`, `/jobs`, `/logistics/assembly-bom`,
 `/order-entry/generate-invoices`,
 `/setup/currencies`, `/setup/taxes`,
-`/shipping`, `/vouchers/payable` and
-`/vouchers/payment`. The Screens Inventory below marks them "Not
+`/shipping`. The Screens Inventory below marks them "Not
 implemented".
 
 ## Screens inventory
