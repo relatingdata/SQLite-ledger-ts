@@ -1068,24 +1068,6 @@ export interface ResolvedReceiveAccounts {
   unitCostMinor: number | null;
 }
 
-// See docs/pm-stock-api.md § "Receive/transfer: physical-only variants that post value from the frontend"
-export function resolveReceiveAccounts(
-  business: BusinessName,
-  itemName: ItemName,
-  combinationShape: [string, string][] | undefined,
-  combinationValues: string[] | undefined,
-  userId: UserId
-): ResolvedReceiveAccounts | null {
-  if (!combinationShape || !combinationValues) return null;
-  const instanceTop = ensureProductInstance(business, combinationShape, combinationValues, userId);
-  const invLeaf = ensureCombinationAccountLeaf('Inventory', instanceTop, userId, resolveBusinessCoaAccountId(business, 'Inventory'));
-  return {
-    inventoryAccount: invLeaf.name,
-    payableAccount: 'Accounts Payable',
-    unitCostMinor: getItemUnitCostMinor(itemName),
-  };
-}
-
 // Docs: docs/storage-space-as-currency-design.md § 24. Code and tests: where to look
 export function dispatchItems(
   business: BusinessName,

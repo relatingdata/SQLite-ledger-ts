@@ -8,7 +8,7 @@ import type { Node, DateRange } from './store.js';
 export interface TrialBalance {
   total_debit_minor: number;
   total_credit_minor: number;
-  rows: { account: string; type: string; balance_minor: number }[];
+  rows: { id: number; account: string; type: string; balance_minor: number }[];
 }
 
 export interface ProfitAndLoss {
@@ -73,7 +73,7 @@ export function trialBalance(inst: Instance, asOf?: string, currency?: string): 
   return {
     total_debit_minor: debit,
     total_credit_minor: credit,
-    rows: balances.map((b) => ({ account: b.node.name, type: b.type, balance_minor: b.amount })),
+    rows: balances.map((b) => ({ id: b.node.id, account: b.node.name, type: b.type, balance_minor: b.amount })),
   };
 }
 

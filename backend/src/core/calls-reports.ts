@@ -179,7 +179,7 @@ export const REPORT_CALLS: Record<string, CoreCall> = {
       let credit = 0;
       for (const g of groups) {
         const t = reports.trialBalance(i, optional(a.asOfDate), g.unit ? g.code : undefined);
-        for (const r of t.rows) rows.push(encodeList(['', r.account, '', String(r.balance_minor > 0 ? r.balance_minor : 0), String(r.balance_minor < 0 ? -r.balance_minor : 0), g.unit, 'false']));
+        for (const r of t.rows) rows.push(encodeList([String(r.id), r.account, '', String(r.balance_minor > 0 ? r.balance_minor : 0), String(r.balance_minor < 0 ? -r.balance_minor : 0), g.unit, 'false']));
         byCurrency.push(encodeList([g.unit, String(t.total_debit_minor), String(t.total_credit_minor), String(t.total_debit_minor === t.total_credit_minor)]));
         if (!g.unit) {
           debit = t.total_debit_minor;

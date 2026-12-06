@@ -331,16 +331,9 @@ Tests (*Testing: Unit*, "Running the tests"):
 **`receiveStockPhysical`** is a narrower sibling of `receiveItems`: it
 does only the physical half of the operation — the quantity movement and the
 location-capacity adjustment — and posts **no dollar value journal
-entry of any kind**, even for a combination-tracked item. The dollar
-Inventory/Accounts-Payable (or Accounts-Payable-equivalent) VALUE
-entry that `receiveItems` posts internally for a
-combination-tracked item is instead posted **separately, from the
-frontend**, through the same generic `/journal/staging` +
-`/journal/post` calls the General Journal screen's own "Save" button
-uses (`resolveReceiveAccounts` resolves the account names/ids and known
-unit cost a frontend caller needs to build that entry itself, returning
-`null` when the receipt isn't combination-tracked, since a plain
-receipt posts no dollar entry either way).
+entry of any kind**, even for a combination-tracked item. On the core
+this is `receiveIntoStorageStock` (`ops.receiveStock`): stock arrives
+as a quantity only.
 
 `receiveItems` itself does the whole job, VALUE entry included, for
 every other caller (Cash Purchase's own `/pos/receive-stock` endpoint,

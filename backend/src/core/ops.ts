@@ -12,7 +12,7 @@
 import { Instance, Refused, NotFound, GLOBAL_BUSINESS, today, type Product, type Target } from './core.js';
 import type { Node, Line } from './store.js';
 import { hashPassword } from '../password.js';
-import { inCurrency, cashIn } from './currency.js';
+import { inCurrency, cashIn, exchangeRate } from './currency.js';
 
 let sequence = 0;
 /** A reference for an event the user did not name. */
@@ -747,6 +747,70 @@ type Tier = keyof typeof TIERS;
 function capacityAccount(inst: Instance, group: 'Installed' | 'Remaining' | 'Occupied', location: Node, tier: Tier): Node {
   const tierValue = inst.groupValue('Storage Tier', tier);
   return inst.quantityAccount(`Capacity ${group}`, { location, extra: { 'Storage Tier': tierValue } }, `SPACE-${tier.toUpperCase()}`);
+}
+
+/** A storage tier by name: Bottle or Carton. */
+function tierNamed(name: string): Tier {
+  const tier = (Object.keys(TIERS) as Tier[]).find((t) => t.toLowerCase() === name.trim().toLowerCase());
+  if (!tier) throw new Refused(`"${name}" is not a storage tier (${Object.keys(TIERS).join(' or ')}).`);
+  return tier;
+}
+
+/** Lines recording a location's installed capacity in a tier, the first time it is used. */
+function installLines(inst: Instance, location: Node, tier: Tier): Line[] {
+  const capacity = inst.core.number(location.id, TIERS[tier]) ?? 0;
+  const installed = capacityAccount(inst, 'Installed', location, tier);
+  if (inst.balance(installed.id) !== 0 || capacity === 0) return [];
+  return [{ account: capacityAccount(inst, 'Remaining', location, tier).id, amount: capacity }, { account: installed.id, amount: -capacity }];
+}
+
+/** Free space in one tier converted into space in another, at the rate
+ * between them (the sell rate from SPACE-<FROM> to SPACE-<TO>): the
+ * location's capacities change by as much. */
+export function convertSpace(inst: Instance, locationName: string, fromName: string, toName: string, quantity: number, reference?: string): Node {
+  return inst.store.tx(() => {
+    requirePositive(quantity);
+    const location = inst.location(locationName);
+    const from = tierNamed(fromName);
+    const to = tierNamed(toName);
+    if (from === to) throw new Refused('Space is converted from one tier into another.');
+    const rate = exchangeRate(inst, `SPACE-${from.toUpperCase()}`, `SPACE-${to.toUpperCase()}`, 'sell');
+    if (rate === undefined) throw new Refused(`Converting ${from} space into ${to} space has no rate.`);
+    const toQuantity = Math.round((quantity * rate) / 10000);
+    const lines = [...installLines(inst, location, from), ...installLines(inst, location, to)];
+    const free = inst.balance(capacityAccount(inst, 'Remaining', location, from).id) + lines.filter((l) => l.account === capacityAccount(inst, 'Remaining', location, from).id).reduce((t, l) => t + l.amount, 0);
+    if (quantity > free) throw new Refused(`"${locationName}" has only ${free} ${from} space free.`);
+    lines.push(
+      { account: capacityAccount(inst, 'Remaining', location, from).id, amount: -quantity },
+      { account: capacityAccount(inst, 'Installed', location, from).id, amount: quantity },
+      { account: capacityAccount(inst, 'Installed', location, to).id, amount: -toQuantity },
+      { account: capacityAccount(inst, 'Remaining', location, to).id, amount: toQuantity }
+    );
+    inst.core.relate(location.id, TIERS[from], String((inst.core.number(location.id, TIERS[from]) ?? 0) - quantity), inst.id);
+    inst.core.relate(location.id, TIERS[to], String((inst.core.number(location.id, TIERS[to]) ?? 0) + toQuantity), inst.id);
+    return inst.post(optional(reference) ?? generated(`STORAGE-CONVERT-${locationName}`), lines, { relations: { Location: location.id } });
+  });
+}
+
+/** Each location's space in each tier it has: installed, occupied and remaining. */
+export function storageSpace(inst: Instance): { location: string; tier: string; installed: number; occupied: number; remaining: number }[] {
+  const root = inst.existingBranch('Locations');
+  const out: { location: string; tier: string; installed: number; occupied: number; remaining: number }[] = [];
+  for (const location of root ? inst.core.things(root.id, 'Location') : []) {
+    for (const tier of Object.keys(TIERS) as Tier[]) {
+      const capacity = inst.core.number(location.id, TIERS[tier]);
+      if (capacity === undefined) continue;
+      const hierarchy = inst.existing('Hierarchy', 'Storage Tier');
+      const tierValue = hierarchy && inst.store.child(hierarchy.id, tier);
+      const read = (group: 'Installed' | 'Remaining' | 'Occupied') => {
+        const account = tierValue && inst.existingQuantityAccount(`Capacity ${group}`, { location, extra: { 'Storage Tier': tierValue } });
+        return account ? inst.balance(account.id) : 0;
+      };
+      const installed = -read('Installed');
+      out.push(installed === 0 ? { location: location.name, tier, installed: capacity, occupied: 0, remaining: capacity } : { location: location.name, tier, installed, occupied: read('Occupied'), remaining: read('Remaining') });
+    }
+  }
+  return out;
 }
 
 /** Lines recording a change in the space a location has in use. Only a

@@ -2562,60 +2562,6 @@ export interface ResolvedOpenContainerAccounts {
     unitCostMinor: number | null;
 }
 
-export function resolveOpenContainerAccounts(
-  business: BusinessName,
-  locationName: LocationName,
-  itemName: ItemName,
-  definitionDimensions: [string, string][],
-  containerValues: string[],
-  unitValues: string[],
-  userId: UserId
-): ResolvedOpenContainerAccounts {
-  const loc = getLocation(locationName, business);
-  if (!loc) throw new ValidationError(`No location named "${locationName}".`);
-  if (!loc.bottle_capacity) {
-    throw new ValidationError(`"${locationName}" has no real bottle shelving (bottle capacity is not set) - a sealed carton cannot be opened into loose bottles here, since there is nowhere for them to go.`);
-  }
-  if (!resolveItemId(itemName)) throw new ValidationError(`No item named "${itemName}".`);
-
-  const storageRoot = ensureLocationStorageRoot(business, locationName, userId);
-  const { remainingId, occupiedId } = ensureStorageCapacityStructure(storageRoot, userId);
-  const containerInstance = ensureProductInstance(business, definitionDimensions, containerValues, userId);
-  const unitInstance = ensureProductInstance(business, definitionDimensions, unitValues, userId);
-  const containerSpace = ensureCombinationAccountLeaf('Remaining', containerInstance, userId, remainingId);
-  const containerOccupied = ensureCombinationAccountLeaf('Occupied', containerInstance, userId, occupiedId);
-  const unitSpace = ensureCombinationAccountLeaf('Remaining', unitInstance, userId, remainingId);
-  const unitOccupied = ensureCombinationAccountLeaf('Occupied', unitInstance, userId, occupiedId);
-
-  const containerCurrency = `SPACE-${containerValues.join('-').toUpperCase()}`;
-  const unitCurrency = `SPACE-${unitValues.join('-').toUpperCase()}`;
-  setAccountCurrency(containerSpace.name, containerCurrency, containerSpace.id);
-  setAccountCurrency(containerOccupied.name, containerCurrency, containerOccupied.id);
-  setAccountCurrency(unitSpace.name, unitCurrency, unitSpace.id);
-  setAccountCurrency(unitOccupied.name, unitCurrency, unitOccupied.id);
-
-  const fromTier = containerValues.join(' ');
-  const toTier = unitValues.join(' ');
-  const fromInv = ensureItemLocationInventoryAccount(itemName, locationName, userId, fromTier, business);
-  const toInv = ensureItemLocationInventoryAccount(itemName, locationName, userId, toTier, business);
-
-  return {
-    containerSpaceAccount: containerSpace.name,
-    containerOccupiedAccount: containerOccupied.name,
-    unitSpaceAccount: unitSpace.name,
-    unitOccupiedAccount: unitOccupied.name,
-    containerSpaceAccountId: containerSpace.id,
-    containerOccupiedAccountId: containerOccupied.id,
-    unitSpaceAccountId: unitSpace.id,
-    unitOccupiedAccountId: unitOccupied.id,
-    inventoryFromAccount: fromInv.inventoryAccount,
-    inventoryToAccount: toInv.inventoryAccount,
-    inventoryFromAccountId: fromInv.inventoryAccountId,
-    inventoryToAccountId: toInv.inventoryAccountId,
-    unitCostMinor: getItemUnitCostMinor(itemName),
-  };
-}
-
 export interface HierarchyWithValues {
   hierarchy: string;
   /** What it groups; undefined for the application's own hierarchies. */

@@ -836,19 +836,11 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ### Account resolution split between frontend and backend
 
-For a canned entry, which accounts to use follows from the form's
-inputs and is worked out in the frontend
-(`frontend/src/lib/canned-journal.ts`;
-`docs/canned-journal-to-frontend-design.md`). Whether an item's
-per-location account exists only the server knows, so a server-side
-resolver answers it:
-`resolveOpenContainerAccounts` for Open Container, which only
-reclassifies which storage-space/Inventory tier stock already sits in.
-A transfer is not split this way: `transferItems` moves the stock and
-its value in one call (*Stock API*, "Receive: a physical-only
-variant..."). Cash Purchase and Cash Sale resolve everything
-server-side, in `completeCashPurchase`/`completePosSale` (see "POS and
-cash-register flows" above).
+Which accounts an action posts to follows from what it is about, and
+the core works it out: no screen builds journal lines of its own. Open
+Container (`openStorageContainer`), a transfer (`transferItems`), Cash
+Purchase and Cash Sale (`completeCashPurchase`/`completePosSale`, see
+"POS and cash-register flows" above) are each one call.
 
 
 ## Customer self-registration

@@ -218,18 +218,12 @@ the Storage Capacity accounts) the frontend sends that id back when
 staging. The backend's `findLedgerScopedAccount` (`db-journal.ts`)
 applies the same rule (*The Journal API*).
 
-**Canned entries posted from the frontend.** Open Container, Receive
-Into Storage, Close Books and Rollover build their journal lines in the
-frontend (`frontend/src/lib/canned-journal.ts`, or the screen itself)
-and post them with `stageLine`/`postJournalEntry`. The backend gives
-them two narrow kinds of call instead of one that does everything:
-
-- **resolve calls** (`resolveOpenContainerAccounts`,
-  `resolveReceiveAccounts`, `resolveRolloverLines`), which find or
-  create the accounts the lines need (with each item's unit cost) and
-  post nothing;
-- **a physical-only call** (`receiveIntoStorageStock`), which makes the
-  quantity and capacity movement with no journal entry.
+**What an action posts is the core's to decide.** Open Container
+(`openStorageContainer`), Receive Into Storage (`receiveIntoStorageStock`),
+Close Books (`closeBooks`) and Rollover (`rolloverToNewPeriod`) are each
+one call; a screen builds no journal lines of its own. Where a screen
+shows what would be posted before it is, a preview call works it out
+and keeps nothing (`previewCloseBooks`, `resolveRolloverLines`).
 
 The screen calls them in order and posts the lines. Every other
 posting screen makes one backend call that does the whole operation
@@ -269,38 +263,13 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
 Some exports in `api.ts` are commented out with `// UNUSED
 (checkpoint N)`; `docs/unused-functions.md` lists them.
 
-## `frontend/src/lib/canned-journal.ts` — the canned-journal computation module
+## `frontend/src/lib/canned-journal.ts` — fresh references
 
-The frontend half of the canned entries above: pure functions from a
-screen's form values and the accounts a resolve call returned to a
-balanced set of lines, which the screen posts with `stageLine`/
-`postJournalEntry`. They create no account, move no stock and make no
-call.
-
-A line has no division or category field. Every dimension (location,
-item, storage tier or pack size) is part of the account itself, as
-`ensureItemLocationInventoryAccount` names it
-(`<item> (<tier>) — <location>`). `CannedLine.accountId` carries a
-resolved id ("Pass the resolved account id", above).
-
-The two canned shapes (`canned-journal.ts`):
-
-- **`openContainerLines`** (Open Container) — returns two independent
-  results, since they're posted as two separate journal entries: the
-  storage-space movement (container's "Remaining" up / "Occupied" down
-  by `cartonsOpened`; unit's "Remaining" down / "Occupied" up by
-  `unitsProduced`; no contra accounting) always posts, while the
-  dollar Inventory-value movement (container tier's Inventory account
-  to the unit tier's) posts only when the per-unit cost is known.
-- **`receiveIntoStorageLines`** (Receive Into Storage) — relevant only
-  for a combination-tracked receipt (an ordinary receipt posts no
-  dollar journal entry at all): debits the item's combination-tier
-  Inventory account, credits Accounts Payable, for the real cost of
-  the quantity received. Returns an empty line list when no
-  combination was given, or cost isn't known yet.
-
-**`freshReference`** makes a reference of the form
-`<PREFIX>-<timestamp>-<random>`.
+No screen works out journal lines itself: what an action posts is the
+core's to decide (Receive Into Storage calls `receiveIntoStorageStock`,
+Open Container `openStorageContainer`, each one call). The module keeps
+only **`freshReference`**, which makes a reference of the form
+`<PREFIX>-<timestamp>-<random>` for an action that needs one.
 
 ## `/editor` — the generic entity editor
 
@@ -1037,10 +1006,11 @@ chosen in the New location and the location's own form.
 **Storage actions** (Open Container, Convert Storage Space;
 `formActions.openContainer`, `formActions.convertStorage`) use the
 hierarchies set up under Setup → Hierarchies (`sources.hierarchies`,
-their values `sources.hierarchyValues`). Open Container builds its
-lines with `openContainerLines` ("`frontend/src/lib/canned-journal.ts`",
-above) after `resolveOpenContainerAccounts`, and posts them; it moves
-no stock quantity, only which tier the stock is in.
+their values `sources.hierarchyValues`). Open Container is one call,
+`openStorageContainer`: carton space is freed and bottle space taken
+(`ops.openContainer`); it moves no stock quantity. Convert Storage
+Space (`convertStorageSpace`) turns free space in one tier into space
+in the other at the rate between them (`ops.convertSpace`).
 
 **Nominated currencies** (`tables.locationCurrencies`,
 `formActions.nominateLocationCurrency`, `docs/multicurrency-design.md`)
@@ -1191,10 +1161,10 @@ its Bill of Materials (`formRecords.bomComponents`,
 
 **Receive Into Storage** (`formActions.receiveIntoStorage`) receives
 stock into a storage combination (such as Secure), using the
-hierarchies from Setup → Hierarchies. The quantity is moved first
-(`receiveIntoStorageStock`); for a combination-tracked receipt the
-value entry is then built by `receiveIntoStorageLines` after
-`resolveReceiveAccounts`, and posted.
+hierarchies from Setup → Hierarchies. It is one call,
+`receiveIntoStorageStock`: the quantity arrives in the item's on-hand
+account for that location and storage value, with no money, as any
+receipt of stock alone (`ops.receiveStock`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "items-categories-insert-delete" (`shared-fixtures/tests/items-categories-insert-delete.csv`)

@@ -3,7 +3,8 @@
 // the shape the frontend's API module reads (frontend/src/lib/api.ts).
 // Docs: docs/pm-core-middleware.md, "The frontend API".
 
-import { NotFound, Refused, HIERARCHY_KINDS, type HierarchyKind, type Instance } from './core.js';
+import { splitCsvLine, unescapeAscii } from '../../../shared-fixtures/csv.js';
+import { NotFound, Refused, HIERARCHY_KINDS, today, type HierarchyKind, type Instance } from './core.js';
 import * as ops from './ops.js';
 import * as reports from './reports.js';
 import * as reorder from './reorder.js';
@@ -556,6 +557,136 @@ export const MOVEMENT_CALLS: Record<string, CoreCall> = {
         }
         i.core.relate(take.id, 'Status', 'completed', i.id);
       });
+    },
+  },
+};
+
+// --- storage space, lots and product shapes -------------------------------------------
+
+/** A list sent in one field (encodeStringList). */
+function fieldList(field: string | undefined): string[] {
+  return field ? splitCsvLine(field).map(unescapeAscii) : [];
+}
+
+/** A shape sent in one field: [dimension, hierarchy] pairs. */
+function shapeOf(field: string | undefined): [string, string][] {
+  const flat = fieldList(field);
+  const pairs: [string, string][] = [];
+  for (let n = 0; n + 1 < flat.length; n += 2) pairs.push([flat[n], flat[n + 1]]);
+  return pairs;
+}
+
+const LOT = 'Lot';
+
+function daysFrom(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+export const STORAGE_CALLS: Record<string, CoreCall> = {
+  // Stock received at a location, into a value of a hierarchy of storage when one is given.
+  receiveIntoStorageStock: {
+    params: ['locationName', 'businessName', 'ledger', 'reference', 'itemName', 'quantity', 'transdate', 'combinationValues', 'combinationShape'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const shape = shapeOf(a.combinationShape);
+      const values = fieldList(a.combinationValues);
+      i.store.tx(() => {
+        const extra = Object.fromEntries(shape.map(([, hierarchy], n) => [hierarchy, i.valueOf(hierarchy, values[n])]));
+        ops.receiveStock(i, i.freeReference(a.reference || `RECEIVE-${a.itemName}`), a.itemName, a.locationName, Number(a.quantity), a.transdate || undefined, shape.length ? extra : undefined);
+      });
+    },
+  },
+  // Containers opened at a location: carton space freed, bottle space taken.
+  openStorageContainer: {
+    params: ['businessName', 'ledger', 'locationName', 'itemName', 'definitionDimensions', 'containerValues', 'cartonsOpened', 'unitValues', 'unitsProduced', 'reference'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const [[, hierarchy] = ['', '']] = shapeOf(a.definitionDimensions);
+      i.store.tx(() => {
+        if (hierarchy) for (const v of [...fieldList(a.containerValues), ...fieldList(a.unitValues)]) i.valueOf(hierarchy, v);
+        ops.openContainer(i, a.locationName, a.itemName, Number(a.cartonsOpened) || 1, Number(a.unitsProduced) || 0);
+      });
+    },
+  },
+  // Free space at a location (itemName) converted from one storage tier into another.
+  convertStorageSpace: {
+    params: ['businessName', 'ledger', 'itemName', 'definitionDimensions', 'fromValues', 'toValues', 'quantity', 'reference'],
+    run: (a, s) => void ops.convertSpace(inst(a, s), a.itemName, fieldList(a.fromValues)[0] ?? '', fieldList(a.toValues)[0] ?? '', Number(a.quantity), a.reference || undefined),
+  },
+  getStorageSpaceReport: {
+    params: [],
+    run: (_a, s) => {
+      const i = inst({}, s);
+      const root = i.existingBranch('Locations');
+      const space = ops.storageSpace(i);
+      const rows: (string | number)[][] = [];
+      for (const l of root ? i.core.things(root.id, 'Location') : []) {
+        const mine = space.filter((x) => x.location === l.name);
+        if (mine.length === 0) rows.push([l.name, '', '', '', '', '']);
+        for (const x of mine) rows.push([l.name, `SPACE-${x.tier.toUpperCase()}`, x.installed, x.occupied, x.remaining, String(x.installed === x.occupied + x.remaining)]);
+      }
+      return { header: ['location', 'currency', 'installed_minor', 'occupied_minor', 'remaining_minor', 'balanced'], rows };
+    },
+  },
+  // Stock received as a lot (a value of the items' Lot hierarchy) with the date it expires.
+  receiveLot: {
+    params: ['businessName', 'ledger', 'reference', 'itemName', 'lotNumber', 'receivedDate', 'expirationDate', 'quantity'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      if (!a.lotNumber?.trim()) throw new Refused('A lot needs a number.');
+      i.store.tx(() => {
+        i.hierarchy(LOT, 'Items');
+        const lot = i.groupValue(LOT, a.lotNumber.trim());
+        i.core.relate(lot.id, 'Received Date', a.receivedDate || today(), i.id);
+        i.core.relate(lot.id, 'Expiration Date', a.expirationDate || null, i.id);
+        ops.receiveStock(i, i.freeReference(a.reference || `LOT-${a.lotNumber}`), a.itemName, undefined, Number(a.quantity), a.receivedDate || undefined, { [LOT]: lot });
+      });
+    },
+  },
+  // Each lot held that expires within so many days of a date.
+  getExpiringStock: {
+    params: ['asOfDate', 'withinDays'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const asOf = a.asOfDate || today();
+      const within = Number(a.withinDays) || 30;
+      const quantities = i.store.child(i.accountsRoot().id, 'Quantities');
+      const onHand = quantities && i.store.child(quantities.id, 'On Hand');
+      const rows: (string | number)[][] = [];
+      for (const account of onHand ? i.core.things(onHand.id, 'Account') : []) {
+        const lot = i.core.related(account.id, LOT);
+        const expires = lot && i.core.value(lot.id, 'Expiration Date');
+        const held = i.balance(account.id);
+        if (!lot || !expires || held <= 0) continue;
+        const days = daysFrom(asOf, expires);
+        if (days <= within) rows.push([i.core.related(account.id, 'Item')?.name ?? '', lot.name, expires, held, days]);
+      }
+      rows.sort((x, y) => Number(x[4]) - Number(y[4]));
+      return { header: ['item', 'lot_number', 'expiration_date', 'quantity_on_hand', 'days_until_expiration'], rows };
+    },
+  },
+  // The shapes the business's products take: each a list of dimensions, each a hierarchy.
+  getProductShapes: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const root = i.existingBranch('Product Shapes');
+      return { header: ['shape'], rows: (root ? i.core.things(root.id, 'Product Shape') : []).map((p) => [i.core.value(p.id, 'Dimensions') ?? '']) };
+    },
+  },
+  defineProductShape: {
+    params: ['businessName', 'dimensions'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const shape = shapeOf(a.dimensions);
+      if (shape.length === 0) throw new Refused('A product shape needs at least one dimension.');
+      const encoded = encodeList(shape.flat());
+      i.store.tx(() => {
+        for (const [, hierarchy] of shape) if (!i.existing('Hierarchy', hierarchy)) throw new NotFound(`No hierarchy named "${hierarchy}".`);
+        const made = i.thingIn('Product Shapes', shape.map(([d]) => d).join(' × '), 'Product Shape');
+        i.core.relate(made.id, 'Dimensions', encoded, i.id);
+      });
+      return { row: [encoded] };
     },
   },
 };

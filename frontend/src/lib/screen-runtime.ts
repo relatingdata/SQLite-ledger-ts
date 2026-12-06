@@ -47,7 +47,6 @@ import {
   setBomComponent,
   deleteBomComponent,
   receiveIntoStorageStock,
-  resolveReceiveAccounts,
   getOrderStatus,
   getTrialBalance,
   getBelowReorderStock,
@@ -87,7 +86,7 @@ import {
   getLocationCurrencies,
   nominateLocationCurrency,
   convertStorageSpace,
-  resolveOpenContainerAccounts,
+  openStorageContainer,
   hierarchiesOf,
   getCashFlowForecast,
   getBusinessConfigurationReport,
@@ -279,8 +278,7 @@ import { parseMinorUnits, parseQuantity } from '$lib/money';
 import type { OrgChartBox } from '$lib/org-chart-layout';
 import { activeRows, addRow, autoBalanceTrailingRow, autoExpandIfTrailingRowFilled, canSave, creditTotalMinor, debitTotalMinor, differenceMinor, emptyRow, removeRowAt, type Row as JournalRow } from '$lib/journalGrid';
 import { toTreePaths } from '$lib/treeAdapter';
-import { openContainerLines, freshReference } from '$lib/canned-journal';
-import { receiveIntoStorageLines } from '$lib/canned-journal';
+import { freshReference } from '$lib/canned-journal';
 
 /** A group tree's member (an item in a group) or a group (a value of a
  * hierarchy), with the members and groups within it. */
@@ -2094,25 +2092,19 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   },
   /** Receives a quantity of the item picked (picked) at a location
    * (receiveLocation), into a storage value (storageValue) of a hierarchy
-   * (storageHierarchy) when one is given: the stock first, then its value
-   * (receiveIntoStorageLines). */
+   * (storageHierarchy) when one is given. */
   receiveIntoStorage: async (c, v) => {
     if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
-    const quantity = Number(v.receiveQuantity);
     const stored = v.storageHierarchy && v.storageValue;
-    const combinationValues = stored ? [v.storageValue] : undefined;
-    const combinationShape: [string, string][] | undefined = stored ? [[v.storageHierarchy, v.storageHierarchy]] : undefined;
-    const reference = freshReference(`RECEIVE-${v.picked}`);
-    await receiveIntoStorageStock(asLocationName(v.receiveLocation), { business, ledger, reference, itemName: asItemName(v.picked), quantity, combinationValues, combinationShape });
-    const resolved = await resolveReceiveAccounts({ business, itemName: asItemName(v.picked), combinationValues, combinationShape });
-    const lines = receiveIntoStorageLines({ quantity, resolved });
-    if (lines.length > 0) {
-      const valueReference = `${reference}-VALUE`;
-      for (const line of lines) await stageLine({ reference: valueReference, business, ledger, account: asAccountName(line.account), amount_minor: line.amount_minor });
-      await postJournalEntry(valueReference, business, ledger);
-    }
+    await receiveIntoStorageStock(asLocationName(v.receiveLocation), {
+      business: asBusinessName(c.business),
+      ledger: asLedgerName(c.ledger),
+      reference: freshReference(`RECEIVE-${v.picked}`),
+      itemName: asItemName(v.picked),
+      quantity: Number(v.receiveQuantity),
+      combinationValues: stored ? [v.storageValue] : undefined,
+      combinationShape: stored ? [[v.storageHierarchy, v.storageHierarchy]] : undefined,
+    });
     return { message: t('Stock received.'), receiveQuantity: '' };
   },
   /** Adds a component (component, quantity, unit) to the Bill of
@@ -2181,22 +2173,20 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   /** Opens containers of an item (item) at the location chosen
    * (location): cartonsOpened of a hierarchy's (hierarchy) container
    * value (containerValue) become unitsProduced of its unit value
-   * (unitValue): two space movements, and the item's value moved with
-   * them (openContainerLines). */
+   * (unitValue). */
   openContainer: async (c, v) => {
     if (!v.location || !v.item || !v.hierarchy || !v.containerValue || !v.unitValue) throw new Error(t('Fill in the item, the hierarchy and both values.'));
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
-    const resolved = await resolveOpenContainerAccounts({ business: c.business, location: v.location, item: v.item, definitionDimensions: [[v.hierarchy, v.hierarchy]], containerValues: [v.containerValue], unitValues: [v.unitValue] });
-    const built = openContainerLines({ cartonsOpened: Number(v.cartonsOpened) || 1, unitsProduced: Number(v.unitsProduced) || 0, ...resolved });
-    const reference = freshReference('STORAGE-OPEN');
-    for (const line of built.spaceLines) await stageLine({ reference, business, ledger, account: asAccountName(line.account), accountId: line.accountId, amount_minor: line.amount_minor });
-    await postJournalEntry(reference, business, ledger);
-    if (built.valueLines.length > 0) {
-      const valueReference = `${reference}-ITEM-VALUE`;
-      for (const line of built.valueLines) await stageLine({ reference: valueReference, business, ledger, account: asAccountName(line.account), accountId: line.accountId, amount_minor: line.amount_minor });
-      await postJournalEntry(valueReference, business, ledger);
-    }
+    await openStorageContainer({
+      business: c.business,
+      ledger: c.ledger,
+      location: v.location,
+      item: v.item,
+      definitionDimensions: [[v.hierarchy, v.hierarchy]],
+      containerValues: [v.containerValue],
+      cartonsOpened: Number(v.cartonsOpened) || 1,
+      unitValues: [v.unitValue],
+      unitsProduced: Number(v.unitsProduced) || 0,
+    });
     return { message: t('Container opened.') };
   },
   /** Converts storage at the location chosen (location): convertQuantity

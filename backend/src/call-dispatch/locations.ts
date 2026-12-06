@@ -17,8 +17,6 @@ import {
   createLocationType,
   convertStorageSpace,
   openStorageContainer,
-  resolveOpenContainerAccounts,
-  resolveReceiveAccounts,
   getItemLocation,
   setItemLocationLevels,
   receiveItems,
@@ -156,57 +154,6 @@ export const locationsFunctions: Record<string, BackendCall> = {
       if (err instanceof ValidationError) throw new CallError(409, err.message);
       console.error(err);
       throw new CallError(500, 'Could not open container.');
-    }
-  },
-
-  resolveOpenContainerAccounts: (v, user) => {
-    requireRole(user, 'Administrator', 'Bookkeeper');
-    const [business, location, item, definitionDimensionsEncoded, containerValuesEncoded, unitValuesEncoded] = v;
-    try {
-      const result = resolveOpenContainerAccounts(
-        asBusinessName(business),
-        asLocationName(location),
-        asItemName(item),
-        decodeShape(definitionDimensionsEncoded) ?? [],
-        decodeStringList(containerValuesEncoded),
-        decodeStringList(unitValuesEncoded),
-        asUserId(user!.id)
-      );
-      return row(
-        result.containerSpaceAccount,
-        result.containerOccupiedAccount,
-        result.unitSpaceAccount,
-        result.unitOccupiedAccount,
-        String(result.containerSpaceAccountId),
-        String(result.containerOccupiedAccountId),
-        String(result.unitSpaceAccountId),
-        String(result.unitOccupiedAccountId),
-        result.inventoryFromAccount,
-        result.inventoryToAccount,
-        String(result.inventoryFromAccountId),
-        String(result.inventoryToAccountId),
-        result.unitCostMinor
-      );
-    } catch (err) {
-      if (err instanceof ValidationError) throw new CallError(409, err.message);
-      if (err instanceof NotFoundError) throw new CallError(404, err.message);
-      console.error(err);
-      throw new CallError(500, 'Could not resolve accounts.');
-    }
-  },
-
-  resolveReceiveAccounts: (v, user) => {
-    requireRole(user, 'Administrator', 'Bookkeeper');
-    const [business, itemName, combinationValuesEncoded, combinationShapeEncoded] = v;
-    try {
-      const result = resolveReceiveAccounts(asBusinessName(business), asItemName(itemName), decodeShape(combinationShapeEncoded), decodeStringList(combinationValuesEncoded), asUserId(user!.id));
-      if (!result) return row('0', '', '', '');
-      return row('1', result.inventoryAccount, result.payableAccount, result.unitCostMinor);
-    } catch (err) {
-      if (err instanceof ValidationError) throw new CallError(409, err.message);
-      if (err instanceof NotFoundError) throw new CallError(404, err.message);
-      console.error(err);
-      throw new CallError(500, 'Could not resolve accounts.');
     }
   },
 

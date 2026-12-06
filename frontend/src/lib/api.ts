@@ -2182,49 +2182,6 @@ export const openStorageContainer = (input: {
   );
 
 // The frontend-driven canned journal pattern — see docs/pm-frontend-reference.md.
-export interface ResolvedOpenContainerAccounts {
-  containerSpaceAccount: string;
-  containerOccupiedAccount: string;
-  unitSpaceAccount: string;
-  unitOccupiedAccount: string;
-  containerSpaceAccountId: number;
-  containerOccupiedAccountId: number;
-  unitSpaceAccountId: number;
-  unitOccupiedAccountId: number;
-  inventoryFromAccount: string;
-  inventoryToAccount: string;
-  inventoryFromAccountId: number;
-  inventoryToAccountId: number;
-  unitCostMinor: number | null;
-}
-export const resolveOpenContainerAccounts = (input: {
-  business: string;
-  location: string;
-  item: string;
-  definitionDimensions: [string, string][];
-  containerValues: string[];
-  unitValues: string[];
-}) =>
-  callRow(
-    'resolveOpenContainerAccounts',
-    [input.business, input.location, input.item, encodeShape(input.definitionDimensions), encodeStringList(input.containerValues), encodeStringList(input.unitValues)],
-    (f): ResolvedOpenContainerAccounts => ({
-      containerSpaceAccount: f[0],
-      containerOccupiedAccount: f[1],
-      unitSpaceAccount: f[2],
-      unitOccupiedAccount: f[3],
-      containerSpaceAccountId: Number(f[4]),
-      containerOccupiedAccountId: Number(f[5]),
-      unitSpaceAccountId: Number(f[6]),
-      unitOccupiedAccountId: Number(f[7]),
-      inventoryFromAccount: f[8],
-      inventoryToAccount: f[9],
-      inventoryFromAccountId: Number(f[10]),
-      inventoryToAccountId: Number(f[11]),
-      unitCostMinor: f[12] === '' ? null : Number(f[12]),
-    })
-  );
-
 // See docs/pm-frontend-reference.md.
 export const getLocationCurrencies = (locationName: string) => callRow('getLocationCurrencies', [locationName], (f) => decodeStringList(f[0]));
 export const nominateLocationCurrency = (locationName: string, currencyCode: string) => callRow('nominateLocationCurrency', [locationName, currencyCode], () => undefined);
@@ -2329,19 +2286,6 @@ export const receiveIntoStorageStock = (
     'receiveIntoStorageStock',
     [locationName, input.business, input.ledger, input.reference, input.itemName, String(input.quantity), input.transdate, encodeStringList(input.combinationValues), encodeShape(input.combinationShape)],
     () => undefined
-  );
-
-export interface ResolvedReceiveAccounts {
-  inventoryAccount: string;
-  payableAccount: string;
-  unitCostMinor: number | null;
-}
-export const resolveReceiveAccounts = (input: { business: BusinessName; itemName: ItemName; combinationValues?: string[]; combinationShape?: [string, string][] }) =>
-  callRow(
-    'resolveReceiveAccounts',
-    [input.business, input.itemName, encodeStringList(input.combinationValues), encodeShape(input.combinationShape)],
-    (f): ResolvedReceiveAccounts | null =>
-      f[0] === '0' ? null : { inventoryAccount: f[1], payableAccount: f[2], unitCostMinor: f[3] === '' ? null : Number(f[3]) }
   );
 
 // UNUSED (checkpoint 426): no references found anywhere. Commented out, not deleted. See docs/unused-functions.md
