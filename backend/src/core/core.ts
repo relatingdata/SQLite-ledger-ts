@@ -42,7 +42,7 @@ export const GLOBAL_BUSINESS = 'Global Business';
 export type Header = 'Sales Revenue' | 'Cost of Goods Sold' | 'Inventory' | 'Write-offs';
 export const ACCOUNT_TYPES = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const;
 
-const INSTALL_USER = 0;
+export const INSTALL_USER = 0;
 
 /** The application data (docs/pm-application-config.md): the charts of
  * accounts a business draws on, a piece at a time, and the business types

@@ -38,7 +38,7 @@ import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
 import { REPORT_CALLS, COMPARISON_CALLS } from './calls-reports.js';
 import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, STORAGE_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
-import { CONTACT_CALLS } from './calls-contacts.js';
+import { CONTACT_CALLS, CUSTOMER_TERMINAL_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS, RECEIVABLE_CALLS } from './calls-invoices.js';
 import { BANK_CALLS } from './calls-banking.js';
@@ -124,6 +124,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...STORAGE_CALLS,
   ...MOVEMENT_CALLS,
   ...CONTACT_CALLS,
+  ...CUSTOMER_TERMINAL_CALLS,
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,
   ...RECEIVABLE_CALLS,

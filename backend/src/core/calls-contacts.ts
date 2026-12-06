@@ -4,7 +4,8 @@
 // (frontend/src/lib/api.ts). Docs: docs/pm-core-middleware.md, "The
 // frontend API".
 
-import { NotFound, Refused, type Instance } from './core.js';
+import { GLOBAL_BUSINESS, INSTALL_USER, NotFound, Refused, type Instance } from './core.js';
+import { hashPassword } from '../password.js';
 import type { Node } from './store.js';
 import * as ops from './ops.js';
 import { type CoreCall, inst, openCore } from './context.js';
@@ -235,4 +236,57 @@ export const CONTACT_CALLS: Record<string, CoreCall> = {
   getTypedContactPersons: { params: ['name'], run: (a, s) => typedRows(inst({}, s), a.name, 'person', 'contact_type') },
   setTypedContactPerson: { params: ['name', 'contactType', 'person', 'phone', 'email'], run: (a, s) => setTyped(inst({}, s), a.name, 'person', a.contactType, [a.person, a.phone, a.email]) },
   deleteTypedContactPerson: { params: ['name', 'contactType'], run: (a, s) => deleteTyped(inst({}, s), a.name, 'person', a.contactType) },
+};
+
+// --- customers registering themselves ------------------------------------------------
+// A customer registers at the self-service terminal, with no one signed
+// in: a contact of the Global Business, of type Customer, awaiting
+// verification until staff approve or reject it.
+
+const VERIFICATION = 'Verification Status';
+
+function terminalContacts(): Node {
+  const core = openCore();
+  return core.ensure('Contacts', core.business(GLOBAL_BUSINESS).id, INSTALL_USER);
+}
+
+export const CUSTOMER_TERMINAL_CALLS: Record<string, CoreCall> = {
+  registerCustomer: {
+    open: true,
+    params: ['name', 'email', 'phone', 'address_line1', 'address_line2', 'city', 'region', 'postal_code', 'country', 'preferred_language', 'password', 'card_label'],
+    run: (a) => {
+      const core = openCore();
+      const name = (a.name ?? '').trim();
+      if (!name || !a.email || !a.password) throw new Refused('A name, an email and a password are all needed.');
+      core.store.tx(() => {
+        const contacts = terminalContacts();
+        if (core.store.child(contacts.id, name)) throw new Refused(`"${name}" already exists \u2014 choose a different name, or ask staff to look up the existing account.`);
+        const contact = core.thing(name, contacts.id, 'Contact', INSTALL_USER);
+        core.relate(contact.id, 'Contact Type', core.at(['Application', 'Contact Types', 'Customer']).id, INSTALL_USER);
+        for (const [field, relation] of DETAILS) if (a[field]) core.relate(contact.id, relation, a[field], INSTALL_USER);
+        if (a.card_label) core.relate(contact.id, 'Card Label', a.card_label, INSTALL_USER);
+        core.relate(contact.id, 'Password Hash', hashPassword(a.password), INSTALL_USER);
+        core.relate(contact.id, VERIFICATION, 'pending', INSTALL_USER);
+      });
+      return { row: ['pending'] };
+    },
+  },
+  listPendingCustomers: {
+    params: [],
+    run: () => {
+      const core = openCore();
+      const pending = core.things(terminalContacts().id, 'Contact').filter((c) => core.value(c.id, VERIFICATION) === 'pending');
+      return { header: ['name', 'email', 'phone', 'card_label'], rows: pending.map((c) => [c.name, core.value(c.id, 'Email') ?? '', core.value(c.id, 'Phone') ?? '', core.value(c.id, 'Card Label') ?? '']) };
+    },
+  },
+  // Staff approve (active) or reject a customer awaiting verification.
+  verifyCustomer: {
+    params: ['name', 'approve'],
+    run: (a, s) => {
+      const core = openCore();
+      const contact = core.store.child(terminalContacts().id, a.name);
+      if (!contact || core.value(contact.id, VERIFICATION) !== 'pending') throw new Refused(`"${a.name}" is not awaiting verification.`);
+      core.store.tx(() => core.relate(contact.id, VERIFICATION, a.approve === 'true' ? 'active' : 'rejected', inst({}, s).id));
+    },
+  },
 };
