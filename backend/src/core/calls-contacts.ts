@@ -87,6 +87,36 @@ function contactsOf(i: Instance, type: string): string[] {
 
 const created = (n: Node) => ({ row: [n.id] });
 
+/** An employee's department, location and manager. */
+function placed(i: Instance, employee: Node) {
+  return {
+    department: i.core.related(employee.id, 'Department')?.name ?? '',
+    location: i.core.related(employee.id, 'Place of Employment')?.name ?? '',
+    manager: i.core.related(employee.id, 'Manager')?.name ?? '',
+  };
+}
+
+function employeesOf(i: Instance): Node[] {
+  return contactsOf(i, 'Employee').map((n) => i.existing('Contacts', n)!);
+}
+
+/** The department values, by name. */
+function departments(i: Instance): string[] {
+  const node = i.existing('Hierarchy', 'Department');
+  return (node ? i.core.things(node.id, 'Value') : []).map((v) => v.name).sort();
+}
+
+/** The location hierarchy value a location is in, if any. */
+function locationGroup(i: Instance, location: Node): string {
+  const root = i.existingBranch('Hierarchy');
+  for (const h of root ? i.core.things(root.id, 'Hierarchy') : []) {
+    if (i.hierarchyKind(h.name) !== 'Locations') continue;
+    const v = i.core.related(location.id, h.name);
+    if (v) return v.name;
+  }
+  return '';
+}
+
 export const CONTACT_CALLS: Record<string, CoreCall> = {
   createCustomer: { params: ['name'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), 'Customer')) },
   createProvider: { params: ['name'], run: (a, s) => created(ops.createContact(inst({}, s), a.name.trim(), 'Provider')) },
@@ -112,6 +142,70 @@ export const CONTACT_CALLS: Record<string, CoreCall> = {
       i.store.tx(() => {
         for (const [field, relation] of DETAILS) if (a[field] !== '') i.core.relate(contact.id, relation, a[field], i.id);
       });
+    },
+  },
+  // --- departments and the organisation chart ------------------------------
+  listDepartments: { params: ['businessName'], run: (a, s) => ({ header: ['id', 'name'], rows: departments(inst(a, s)).map((n, k) => [k + 1, n]) }) },
+  createDepartment: {
+    params: ['businessName', 'name'],
+    run: (a, s) => {
+      const name = a.name.trim();
+      if (!name) throw new Refused('A department needs a name.');
+      const v = ops.createDepartment(inst(a, s), name);
+      return { row: [v.id, v.name] };
+    },
+  },
+  deleteDepartment: { params: ['name', 'businessName'], run: (a, s) => ops.deleteDepartment(inst(a, s), a.name) },
+  setEmployeeDepartment: { params: ['employeeName', 'departmentName'], run: (a, s) => ops.setEmployeeDepartment(inst({}, s), a.employeeName, a.departmentName) },
+  deleteEmployeeDepartment: {
+    params: ['employeeName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      i.store.tx(() => i.core.relate(i.contact(a.employeeName).id, 'Department', null, i.id));
+    },
+  },
+  setEmployeeManager: { params: ['employeeName', 'managerName'], run: (a, s) => ops.setEmployeeManager(inst({}, s), a.employeeName, a.managerName) },
+  deleteEmployeeManager: {
+    params: ['employeeName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      i.store.tx(() => i.core.relate(i.contact(a.employeeName).id, 'Manager', null, i.id));
+    },
+  },
+  // Each department with its employees (one row per employee, a
+  // department with none as one row), then the employees in none.
+  getOrgChartStructure: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const staff = employeesOf(i).map((e) => ({ name: e.name, ...placed(i, e) }));
+      const rows: string[][] = [];
+      for (const d of departments(i)) {
+        const inDept = staff.filter((e) => e.department === d);
+        if (inDept.length === 0) rows.push(['department', d, '', '', '']);
+        for (const e of inDept) rows.push(['department', d, e.name, e.location, e.manager]);
+      }
+      for (const e of staff.filter((x) => !x.department)) rows.push(['unassigned', '', e.name, e.location, e.manager]);
+      return { header: ['section', 'department', 'employeeName', 'location', 'managerName'], rows };
+    },
+  },
+  // The employees by where they work: company-wide (no location), then by
+  // each location's group and the location.
+  getOrganizationChart: {
+    params: ['businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const rows: string[][] = [];
+      const staff = employeesOf(i);
+      for (const e of staff.filter((x) => !placed(i, x).location)) rows.push(['company', '', '', e.name]);
+      const root = i.existingBranch('Locations');
+      for (const l of root ? i.core.things(root.id, 'Location') : []) {
+        const here = staff.filter((e) => placed(i, e).location === l.name);
+        const group = locationGroup(i, l) || l.name;
+        if (here.length === 0) rows.push(['group', group, l.name, '']);
+        for (const e of here) rows.push(['group', group, l.name, e.name]);
+      }
+      return { header: ['section', 'group', 'location', 'employee'], rows };
     },
   },
   listAddressTypes: { params: [], run: () => ({ header: ['name'], rows: typeNames('Address Types', 'Address Type').map((n) => [n]) }) },

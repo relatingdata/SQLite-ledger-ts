@@ -5,6 +5,8 @@
 
 import { NotFound, Refused, HIERARCHY_KINDS, type HierarchyKind, type Instance } from './core.js';
 import * as ops from './ops.js';
+import * as reports from './reports.js';
+import * as reorder from './reorder.js';
 import type { Node } from './store.js';
 import { type CoreCall, inst, openCore } from './context.js';
 
@@ -366,6 +368,75 @@ export const ITEM_CALLS: Record<string, CoreCall> = {
       });
     },
   },
+  // A hierarchy as a tree: every value, then every item or location in
+  // one, each with the value it is within.
+  getHierarchyTree: {
+    params: ['businessName', 'hierarchyName'],
+    run: (a, s) => ({ header: ['name', 'kind', 'parent'], rows: ops.hierarchyTree(inst(a, s), a.hierarchyName).map((n) => [n.name, n.kind, n.parent ?? '']) }),
+  },
   // Profit centers are not kept by the core: none.
   getProfitCenters: { params: ['businessName'], run: () => ({ header: ['id', 'name'], rows: [] }) },
+};
+
+// --- stock on hand and cash purchases -------------------------------------------
+
+export const STOCK_CALLS: Record<string, CoreCall> = {
+  // One row per item at each location (a location holding none as one row),
+  // with the location's group in a location hierarchy, its city, its total
+  // and how full it is, and the item's levels there.
+  getInventoryListingByLocation: {
+    params: ['businessName', 'hierarchyName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const held = new Map(reports.inventoryListing(i).map((g) => [g.location, g.rows]));
+      const levels = reorder.itemLevels(i);
+      const root = i.existingBranch('Locations');
+      const rows: (string | number)[][] = [];
+      for (const l of root ? i.core.things(root.id, 'Location') : []) {
+        const items = held.get(l.name) ?? [];
+        const total = items.reduce((t, r) => t + r.quantity_on_hand, 0);
+        const group = a.hierarchyName ? (i.core.related(l.id, a.hierarchyName)?.name ?? '') : '';
+        const bottles = i.core.value(l.id, 'Bottle Capacity') ?? '';
+        const cartons = i.core.value(l.id, 'Carton Capacity') ?? '';
+        const head = [l.name, i.core.value(l.id, 'City') ?? '', group, total, total, bottles, String(bottles !== '' && total > Number(bottles)), 0, cartons, 'false'];
+        if (items.length === 0) rows.push([...head, '', '', '', '', '']);
+        for (const r of items) {
+          const lv = levels.find((x) => x.item === r.item && x.location === l.name);
+          rows.push([...head, r.item, r.quantity_on_hand, lv?.min ?? '', lv?.max ?? '', lv?.reorder ?? '']);
+        }
+      }
+      const header = ['location', 'city', 'group', 'total_on_hand', 'bottleQuantity', 'bottleCapacity', 'bottleOverCapacity', 'cartonQuantity', 'cartonCapacity', 'cartonOverCapacity', 'item', 'quantity_on_hand', 'min_level', 'max_level', 'reorder_level'];
+      return { header, rows };
+    },
+  },
+  // An item's levels at a location: min, max and reorder (shelf side, rack
+  // and shelf level are not kept by the core).
+  setItemLocationLevels: {
+    params: ['itemName', 'locationName', 'minLevel', 'maxLevel', 'reorderLevel', 'shelfSide', 'rack', 'level', 'businessName', 'ledger'],
+    run: (a, s) => {
+      const n = (x: string) => (x === '' ? undefined : Number(x));
+      reorder.setItemLocationLevels(inst(a, s), a.itemName, a.locationName, n(a.minLevel), n(a.maxLevel), n(a.reorderLevel));
+    },
+  },
+  // A purchase paid on the spot: each line received at the location at its
+  // cost, with its tax, one entry each (`<reference>-<n>`).
+  completeCashPurchase: {
+    params: ['businessName', 'ledger', 'locationName', 'vendorName', 'taxAccount', 'paymentMethod', 'transdate'],
+    run: (a, s, _t, lines) => {
+      const i = inst(a, s);
+      if (lines.length === 0) throw new Refused('A purchase needs at least one line.');
+      const reference = i.freeReference(`CP-${a.transdate || new Date().toISOString().slice(0, 10)}`);
+      let total = 0;
+      i.store.tx(() => {
+        lines.forEach(([item, quantity, unitPrice, taxMinor], n) => {
+          const q = Number(quantity);
+          const unit = Number(unitPrice);
+          const tax = Number(taxMinor) || 0;
+          ops.purchase(i, { item, quantity: q, unitMinor: unit, location: a.locationName || undefined, taxMinor: tax, reference: lines.length === 1 ? reference : `${reference}-${n + 1}`, date: a.transdate || undefined });
+          total += Math.round(q * unit) + tax;
+        });
+      });
+      return { row: [0, reference, total] };
+    },
+  },
 };
