@@ -477,6 +477,14 @@ export function getLines(inst: Instance, owner: Node): RecipeLine[] {
   }));
 }
 
+/** Takes a line off a recipe. */
+export function removeLine(inst: Instance, owner: Node, component: string): void {
+  const lines = inst.store.child(owner.id, 'Lines');
+  const node = lines && inst.core.things(lines.id, 'Line').find((l) => l.name === component);
+  if (!node) throw new NotFound(`"${owner.name}" has no line "${component}".`);
+  inst.store.tx(() => inst.core.relate(node.id, 'Retired', true, inst.id));
+}
+
 /** Whatever carries a recipe under this name: an item (its bill of
  * materials), a prototype, a project, or a proposal. */
 export function recipeOwner(inst: Instance, name: string): Node | undefined {
@@ -1177,6 +1185,18 @@ export function assemble(inst: Instance, assemblyName: string, quantity: number,
     if (cost > 0) lines.push({ account: inst.productAccount('Inventory', made).id, amount: cost });
     const entry = inst.post(optional(reference) ?? generated('ASSEMBLY'), lines, { date: optional(date), relations: about(made) });
     return { entry, cost };
+  });
+}
+
+/** What assembling a quantity would use of each material, and what that
+ * costs first in, first out, from a location or wherever it is held. */
+export function previewAssembly(inst: Instance, assemblyName: string, quantity: number, fromLocation?: string): { component: string; quantity: number; cost: number }[] {
+  requirePositive(quantity);
+  const materials = getLines(inst, inst.item(assemblyName)).filter((l) => l.kind === 'Material');
+  return materials.map((m) => {
+    const of = product(inst, m.component, fromLocation);
+    const used = m.quantity * quantity;
+    return { component: m.component, quantity: used, cost: costOf(inst, of, used) };
   });
 }
 

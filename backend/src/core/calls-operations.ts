@@ -341,3 +341,55 @@ export const QUOTATION_CALLS: Record<string, CoreCall> = {
   clockOutOfProject: { params: ['employeeName', 'businessName', 'ledger'], run: (a, s) => ops.clockOutOfProject(inst(a, s), a.employeeName) },
   getOpenProjectClock: { params: ['employeeName'], run: (a, s) => ({ row: clockRow(inst({}, s), a.employeeName) }) },
 };
+
+// --- bills of materials and assembly ----------------------------------------------------
+
+function bom(i: Instance, item: string): { header: string[]; rows: (string | number)[][] } {
+  return { header: ['component', 'quantity', 'unit'], rows: ops.getLines(i, i.item(item)).filter((l) => l.kind === 'Material').map((l) => [l.component, l.quantity, l.unit]) };
+}
+
+export const ASSEMBLY_CALLS: Record<string, CoreCall> = {
+  // The items that have a bill of materials.
+  listAssemblyItems: {
+    params: [],
+    run: (_a, s) => {
+      const i = inst({}, s);
+      const root = i.existingBranch('Items');
+      return { header: ['item'], rows: (root ? i.core.things(root.id, 'Item') : []).filter((it) => ops.getLines(i, it).some((l) => l.kind === 'Material')).map((it) => [it.name]) };
+    },
+  },
+  getBomComponents: { params: ['itemName'], run: (a, s) => bom(inst({}, s), a.itemName) },
+  // A component of an item's bill of materials, so many of it per item made; the bill as it now is.
+  setBomComponent: {
+    params: ['itemName', 'businessName', 'componentItem', 'quantity', 'unit'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      if (!(Number(a.quantity) > 0)) throw new Refused('The quantity must be positive.');
+      if (a.componentItem === a.itemName) throw new Refused('An item cannot be a component of itself.');
+      i.store.tx(() => {
+        i.item(a.componentItem);
+        ops.setLine(i, i.item(a.itemName), { component: a.componentItem, kind: 'Material', quantity: Number(a.quantity), unit: a.unit });
+      });
+      return bom(i, a.itemName);
+    },
+  },
+  deleteBomComponent: {
+    params: ['itemName', 'componentItem'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      ops.removeLine(i, i.item(a.itemName), a.componentItem);
+    },
+  },
+  previewAssembly: {
+    params: ['businessName', 'ledger', 'assembly', 'quantity'],
+    run: (a, s) => ({ header: ['component', 'quantity', 'cost_minor'], rows: ops.previewAssembly(inst(a, s), a.assembly, Number(a.quantity)).map((l) => [l.component, l.quantity, l.cost]) }),
+  },
+  // Materials out of one location, the assembled items into another, carrying their cost.
+  assembleFromBom: {
+    params: ['businessName', 'ledger', 'reference', 'assembly', 'quantity', 'fromLocation', 'toLocation', 'transdate'],
+    run: (a, s) => {
+      const r = ops.assemble(inst(a, s), a.assembly, Number(a.quantity), a.fromLocation, a.toLocation, a.reference || undefined, a.transdate || undefined);
+      return { row: [r.entry.name, r.cost] };
+    },
+  },
+};

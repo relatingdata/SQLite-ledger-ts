@@ -42,7 +42,7 @@ import { CONTACT_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS, RECEIVABLE_CALLS } from './calls-invoices.js';
 import { BANK_CALLS } from './calls-banking.js';
-import { OPERATION_CALLS, QUOTATION_CALLS, POS_CALLS, ORDER_CALLS, RESTOCK_CALLS } from './calls-operations.js';
+import { OPERATION_CALLS, QUOTATION_CALLS, ASSEMBLY_CALLS, POS_CALLS, ORDER_CALLS, RESTOCK_CALLS } from './calls-operations.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -129,6 +129,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...BANK_CALLS,
   ...OPERATION_CALLS,
   ...QUOTATION_CALLS,
+  ...ASSEMBLY_CALLS,
   ...POS_CALLS,
   ...ORDER_CALLS,
   ...RESTOCK_CALLS,
