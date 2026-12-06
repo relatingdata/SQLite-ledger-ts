@@ -123,7 +123,7 @@ function nonMoneyAccountIds(): Set<number> {
 // Reusing nonMoneyAccountIds() wholesale (its reference-pattern check
 // alone, as an exclusion) — wrongly zeroes an ordinary, genuinely
 // real-money account that also happens to have received an incidental,
-// single-sided "-QTY" posting mixed onto it (has_quantity_postings exists
+// "-QTY" posting mixed onto it (has_quantity_postings exists
 // for exactly this case — to flag such a mix, not to hide it), since
 // nonMoneyAccountIds' byReference check matches on that same reference
 // regardless of whatever ELSE that account has posted. This function
@@ -586,12 +586,9 @@ export function getTrialBalance(businessName: BusinessName, ledgerName: LedgerNa
   // tracking pseudo-account, or a synthetic-unit-currency capacity/
   // combination-counter account (see nonMoneyAccountIds' comment — NOT
   // the same thing as a null `currency`, which just means "home currency"
-  // for an ordinary real account), is often deliberately single-line/
-  // unbalanced by design (db-stock.ts's setLevelFigure/placeOrder, via
-  // commitStagedQuantityMovement's `requireBalance: false`), so including
-  // it here would both corrupt the dollar total and break the fundamental
-  // debit==credit identity for reasons that have nothing to do with real
-  // money. `rows` itself (and `by_currency`) keeps every account visible
+  // for an ordinary real account), balances against its own counter, not
+  // against money, so including it here would corrupt the dollar total
+  // for reasons that have nothing to do with real money. `rows` itself (and `by_currency`) keeps every account visible
   // for drill-down/diagnostics — only the headline total excludes them.
   const moneyRows = rows.filter((r) => !excludedIds.has(r.id));
   return {

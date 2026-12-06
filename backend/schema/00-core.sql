@@ -1570,9 +1570,9 @@ ORDER BY w.path;
 -- Replaced, per Stage D of
 -- /root/.claude/plans/stateful-snacking-adleman.md, by a single shared
 -- TypeScript function — commitStagedEntry in backend/src/db-journal.ts —
--- called by postJournalEntry (the financial path, with its own per-currency
--- balance requirement) and commitStagedQuantityMovement (the quantity path,
--- deliberately unbalanced-allowed — see that file's own comments for why).
+-- called by postJournalEntry (the financial path) and
+-- commitStagedQuantityMovement (the quantity path); both refuse an entry
+-- that does not add up to zero in each currency or unit.
 -- Both still read/write the exact same journal_entry_staging/journal/
 -- journal_line/account tables below; only the orchestration moved out of
 -- SQL. See db-journal.ts for the full, current reasoning (business/ledger

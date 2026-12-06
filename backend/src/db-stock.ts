@@ -99,12 +99,37 @@ export function postStagedQuantityMovement(business: BusinessName, ledger: Ledge
   }
 }
 
+/** The account the other side of a movement goes to: an entry's lines
+ * always add up to zero in each currency or unit. */
+export interface Counter {
+  name: string;
+  id: number;
+}
+
+/** A counter account beside another (under the same parent), counting in
+ * the same currency or unit, made the first time it is needed. */
+export function ensureCounterAccount(accountId: number, counterName: string, userId: UserId): Counter {
+  const account = Entity.get(accountId);
+  if (!account || account.parent_id === null) throw new ValidationError(`No account with id ${accountId}.`);
+  const existing = Entity.getUnder(counterName, account.parent_id);
+  const counter = existing ?? Entity.create(counterName, account.parent_id, userId);
+  if (!existing) {
+    const currency = (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(accountId) as { currency: string | null } | undefined)?.currency ?? null;
+    setAccountCurrency(counterName, currency, counter.id);
+  }
+  return { name: counter.name, id: counter.id };
+}
+
+/** A movement on one account, balanced by its counter: the account
+ * moves by the quantity (or amount) and the counter by its opposite, in
+ * one entry. */
 export function postQuantityMovement(
   business: BusinessName,
   ledger: LedgerName,
   reference: string,
   account: AccountName,
   deltaQuantity: number,
+  counter: Counter,
   userId: UserId,
   transdate?: string,
   locationName?: LocationName,
@@ -116,6 +141,7 @@ export function postQuantityMovement(
   const date = transdate ?? (locationName ? todayAtLocation(locationName) : new Date().toISOString().slice(0, 10));
   assertPeriodOpen(business, ledger, date);
   stageQuantityMovementLine(business, ledger, reference, account, deltaQuantity, date, accountId, memo);
+  stageQuantityMovementLine(business, ledger, reference, asAccountName(counter.name), -deltaQuantity, date, counter.id);
   postStagedQuantityMovement(business, ledger, reference, userId, recurrence, recurrenceCount);
 }
 
@@ -287,13 +313,13 @@ export function setItemLocationLevelDetails(itemName: ItemName, locationName: Lo
     if (value == null) {
       if (existing) {
         const currentBalance = Balance.get(existing.id);
-        if (currentBalance !== 0) Balance.post(resolvedBusiness, resolvedLedger, `LEVEL-CLEAR-${existing.id}-${Date.now()}`, figureName, existing.id, -currentBalance, resolvedUserId);
+        if (currentBalance !== 0) Balance.post(resolvedBusiness, resolvedLedger, `LEVEL-CLEAR-${existing.id}-${Date.now()}`, figureName, existing.id, -currentBalance, ensureCounterAccount(existing.id, `${levelsRecordName} — Levels Set`, resolvedUserId), resolvedUserId);
       }
       return;
     }
     const figure = existing ?? Entity.create(figureName, levelsRecord.id, resolvedUserId);
     const delta = value - Balance.get(figure.id);
-    if (delta !== 0) Balance.post(resolvedBusiness, resolvedLedger, `LEVEL-${figure.id}-${Date.now()}`, figureName, figure.id, delta, resolvedUserId);
+    if (delta !== 0) Balance.post(resolvedBusiness, resolvedLedger, `LEVEL-${figure.id}-${Date.now()}`, figureName, figure.id, delta, ensureCounterAccount(figure.id, `${levelsRecordName} — Levels Set`, resolvedUserId), resolvedUserId);
   }
   setLevelFigure('Min Level', levels.min_level);
   setLevelFigure('Max Level', levels.max_level);
@@ -1606,10 +1632,25 @@ function ensureStockLotsRoot(): { id: number } {
   return { id: createSystemEntity('Stock Lots', application.id) };
 }
 
-function ensureLotAccount(lotAccountName: string): void {
-  if (Entity.get(lotAccountName)) return;
+/** A lot's account under Stock Lots: its quantity (in the item's unit)
+ * or its cost (money, currency null). */
+function ensureLotAccount(lotAccountName: string, currency: string | null): Counter {
+  const existing = Entity.get(lotAccountName);
+  if (existing) return { name: existing.name, id: existing.id };
   const root = ensureStockLotsRoot();
-  createSystemEntity(lotAccountName, root.id);
+  const id = createSystemEntity(lotAccountName, root.id);
+  setAccountCurrency(lotAccountName, currency, id);
+  return { name: lotAccountName, id };
+}
+
+/** What an item's lots hold, the counter of their accounts:
+ * `<item> — Lots Held` (units) or `<item> — Lots Cost` (money). */
+function lotCounter(itemName: string, what: 'Held' | 'Cost', currency: string | null, userId: UserId): Counter {
+  const name = `${itemName} — Lots ${what}`;
+  const existing = Entity.get(name);
+  if (existing) return { name, id: existing.id };
+  void userId;
+  return ensureLotAccount(name, currency);
 }
 
 function lotBalance(lotAccountName: string): number {
@@ -1642,14 +1683,14 @@ export function receiveLot(
     if (expirationDate) Entity.setAttr(created.id, 'Expiration Date', expirationDate, userId);
   }
 
-  const qtyAccount = `${lotName} Qty`;
-  const valueAccount = `${lotName} Value`;
-  ensureLotAccount(qtyAccount);
-  ensureLotAccount(valueAccount);
-  postQuantityMovement(business, ledger, `${reference}-LOT-QTY`, asAccountName(qtyAccount), quantity, userId, receivedDate);
-  if (costBasisMinor) postQuantityMovement(business, ledger, `${reference}-LOT-VALUE`, asAccountName(valueAccount), costBasisMinor, userId, receivedDate);
+  const units = ensureItemQuantityAccounts(itemName, userId);
+  const unit = (getItem(itemName)?.unit_of_measure || 'UNITS').toUpperCase();
+  const qty = ensureLotAccount(`${lotName} Qty`, unit);
+  const value = ensureLotAccount(`${lotName} Value`, null);
+  postQuantityMovement(business, ledger, `${reference}-LOT-QTY`, asAccountName(qty.name), quantity, lotCounter(itemName, 'Held', unit, userId), userId, receivedDate, undefined, qty.id);
+  if (costBasisMinor) postQuantityMovement(business, ledger, `${reference}-LOT-VALUE`, asAccountName(value.name), costBasisMinor, lotCounter(itemName, 'Cost', null, userId), userId, receivedDate, undefined, value.id);
 
-  postQuantityMovement(business, ledger, reference, asAccountName(itemName), quantity, userId, receivedDate);
+  postQuantityMovement(business, ledger, reference, asAccountName(units.onHand.name), quantity, units.unitsBought, userId, receivedDate, undefined, units.onHand.id);
 }
 
 export function consumeFromLots(
@@ -1694,8 +1735,13 @@ export function consumeFromLots(
     n += 1;
     const take = Math.min(remaining, lot.quantity_on_hand);
     const costBasisTaken = lot.cost_basis_minor != null ? Math.round((lot.cost_basis_minor * take) / lot.quantity_on_hand) : null;
-    postQuantityMovement(business, ledger, `${reference}-LOT-QTY-${n}`, asAccountName(`${lot.name} Qty`), -take, userId, transdate);
-    if (costBasisTaken) postQuantityMovement(business, ledger, `${reference}-LOT-VALUE-${n}`, asAccountName(`${lot.name} Value`), -costBasisTaken, userId, transdate);
+    const qty = Entity.get(`${lot.name} Qty`)!;
+    const unit = (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(qty.id) as { currency: string | null } | undefined)?.currency ?? null;
+    postQuantityMovement(business, ledger, `${reference}-LOT-QTY-${n}`, asAccountName(qty.name), -take, lotCounter(itemName, 'Held', unit, userId), userId, transdate, undefined, qty.id);
+    if (costBasisTaken) {
+      const value = Entity.get(`${lot.name} Value`)!;
+      postQuantityMovement(business, ledger, `${reference}-LOT-VALUE-${n}`, asAccountName(value.name), -costBasisTaken, lotCounter(itemName, 'Cost', null, userId), userId, transdate, undefined, value.id);
+    }
     consumed.push({ lot_number: lot.lot_number, consumed: take, expiration_date: lot.expiration_date, cost_basis_minor: costBasisTaken });
     remaining -= take;
   }
@@ -1766,19 +1812,26 @@ function resolveOrderAccounts(orderReference: string): {
   qtyAccountName: string | undefined;
   valueAccountId: number | undefined;
   valueAccountName: string | undefined;
+  /** The counter each was placed against: an order's entry's other line. */
+  qtyCounter: Counter | undefined;
+  valueCounter: Counter | undefined;
   recurrence: Recurrence;
 } {
-  const findBy = (reference: string): { account_id: number; name: string; recurrence: Recurrence } | undefined =>
+  // The placing entry's first line is the order's account, its second the
+  // counter (postQuantityMovement stages them in that order).
+  const linesOf = (reference: string): { account_id: number; name: string; recurrence: Recurrence }[] =>
     db
       .prepare(
         `SELECT jl.account_id AS account_id, ce.name AS name, j.recurrence AS recurrence
          FROM journal j JOIN journal_line jl ON jl.journal_id = j.id JOIN current_entities ce ON ce.id = jl.account_id
-         WHERE j.reference = ? LIMIT 1`
+         WHERE j.reference = ? ORDER BY jl.id`
       )
-      .get(reference) as { account_id: number; name: string; recurrence: Recurrence } | undefined;
-  const qtyRow = findBy(`${orderReference}-PLACE-ONORDER`);
-  const valueRow = findBy(`${orderReference}-PLACE-VALUE`);
+      .all(reference) as { account_id: number; name: string; recurrence: Recurrence }[];
+  const [qtyRow, qtyCounterRow] = linesOf(`${orderReference}-PLACE-ONORDER`);
+  const [valueRow, valueCounterRow] = linesOf(`${orderReference}-PLACE-VALUE`);
   return {
+    qtyCounter: qtyCounterRow && { name: qtyCounterRow.name, id: qtyCounterRow.account_id },
+    valueCounter: valueCounterRow && { name: valueCounterRow.name, id: valueCounterRow.account_id },
     qtyAccountId: qtyRow?.account_id,
     qtyAccountName: qtyRow?.name,
     valueAccountId: valueRow?.account_id,
@@ -1806,8 +1859,8 @@ export function placeOrder(
   // (journal.recurrence/recurrence_count, journal_occurrences) rather
   // than a second scheduling mechanism, via commitStagedEntry's own
   // recurrence support (db-journal.ts) — not createRecurringJournal
-  // itself, whose balanced-lines API can't express placeOrder's
-  // deliberately single-sided quantity/value "on order" posting.
+  // itself: an order's "on order" quantity and value each post against
+  // their counters (Ordered, Order Commitments), so they add up to zero.
   // getOrderStatus (below) sums a recurring order's own occurrences up
   // to today via journal_occurrences; a 'once' order (the default, and
   // every order placed before this existed) is completely unaffected —
@@ -1836,19 +1889,23 @@ export function placeOrder(
   // (previously only implicit, via setHierarchyParent's own lookup).
   if (location && !Entity.get(location)) throw new ValidationError(`No location named "${location}" — it must already exist.`);
 
-  let qtyAccountName: string, qtyAccountId: number, valueAccountName: string, valueAccountId: number;
+  let qtyAccountName: string, qtyAccountId: number, valueAccountName: string, valueAccountId: number, ordered: Counter, commitments: Counter;
   if (item) {
     const accounts = ensureItemQuantityAccounts(item, userId);
     qtyAccountName = accounts.onOrderAccount;
     qtyAccountId = accounts.onOrderAccountId;
     valueAccountName = accounts.onOrderValueAccount;
     valueAccountId = accounts.onOrderValueAccountId;
+    ordered = accounts.ordered;
+    commitments = accounts.orderCommitments;
   } else {
     const accounts = ensureSharedOnOrderAccounts(userId);
     qtyAccountName = 'On Order Qty';
     qtyAccountId = accounts.onOrderQtyAccountId;
     valueAccountName = 'On Order Value';
     valueAccountId = accounts.onOrderValueAccountId;
+    ordered = ensureCounterAccount(qtyAccountId, 'Ordered Qty', userId);
+    commitments = ensureCounterAccount(valueAccountId, 'Order Commitments', userId);
   }
 
   // vendor is no longer stored via a side relation (there is no longer a
@@ -1859,8 +1916,8 @@ export function placeOrder(
   // storage... business rule... stocking levels" is a later, separate
   // task): not yet a further axis on which account this posts to, beyond
   // being required to exist above.
-  postQuantityMovement(business, ledger, `${orderReference}-PLACE-VALUE`, asAccountName(valueAccountName), priceMinor, userId, transdate, undefined, valueAccountId, vendor ?? undefined, recurrence, recurrenceCount);
-  postQuantityMovement(business, ledger, `${orderReference}-PLACE-ONORDER`, asAccountName(qtyAccountName), quantity, userId, transdate, undefined, qtyAccountId, undefined, recurrence, recurrenceCount);
+  postQuantityMovement(business, ledger, `${orderReference}-PLACE-VALUE`, asAccountName(valueAccountName), priceMinor, commitments, userId, transdate, undefined, valueAccountId, vendor ?? undefined, recurrence, recurrenceCount);
+  postQuantityMovement(business, ledger, `${orderReference}-PLACE-ONORDER`, asAccountName(qtyAccountName), quantity, ordered, userId, transdate, undefined, qtyAccountId, undefined, recurrence, recurrenceCount);
 }
 
 export function fulfillOrder(
@@ -1876,12 +1933,12 @@ export function fulfillOrder(
   // Pure SQL (resolveOrderAccounts), no Entity.*/entityDriver call at all —
   // unlike placeOrder, nothing here needs to run outside a transaction for
   // the cross-process deadlock reason; there simply isn't one left.
-  const { qtyAccountId, qtyAccountName, valueAccountId, valueAccountName } = resolveOrderAccounts(orderReference);
-  if (valueAccountId != null) {
-    postQuantityMovement(business, ledger, `${orderReference}-FULFILL-${fulfillingReference}-VALUE`, asAccountName(valueAccountName!), -valueFulfilledMinor, userId, transdate, undefined, valueAccountId);
+  const { qtyAccountId, qtyAccountName, valueAccountId, valueAccountName, qtyCounter, valueCounter } = resolveOrderAccounts(orderReference);
+  if (valueAccountId != null && valueCounter) {
+    postQuantityMovement(business, ledger, `${orderReference}-FULFILL-${fulfillingReference}-VALUE`, asAccountName(valueAccountName!), -valueFulfilledMinor, valueCounter, userId, transdate, undefined, valueAccountId);
   }
-  if (qtyAccountId != null) {
-    postQuantityMovement(business, ledger, `${orderReference}-FULFILL-${fulfillingReference}-ONORDER`, asAccountName(qtyAccountName!), -quantityFulfilled, userId, transdate, undefined, qtyAccountId);
+  if (qtyAccountId != null && qtyCounter) {
+    postQuantityMovement(business, ledger, `${orderReference}-FULFILL-${fulfillingReference}-ONORDER`, asAccountName(qtyAccountName!), -quantityFulfilled, qtyCounter, userId, transdate, undefined, qtyAccountId);
   }
 }
 

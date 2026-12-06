@@ -37,7 +37,7 @@ import {
   type EmployeeName,
   type UserId,
 } from './db.js';
-import { postQuantityMovement, placeOrder, fulfillOrder } from './db-stock.js';
+import { postQuantityMovement, ensureCounterAccount, placeOrder, fulfillOrder } from './db-stock.js';
 import { listBusinessCurrencies } from './db-currency.js';
 
 export interface StagedLine {
@@ -524,7 +524,9 @@ export function postOrderReceipt(reference: string, business: BusinessName, ledg
   if (!staged) throw new NotFoundError(`Nothing staged for stock receipt ${reference}.`);
 
   if (staged.item_qty) {
-    postQuantityMovement(business, ledger, `${reference}-QTY`, asAccountName(staged.item_qty), staged.quantity, userId, staged.transdate);
+    const qty = Entity.get(staged.item_qty);
+    if (!qty) throw new NotFoundError(`No account named "${staged.item_qty}".`);
+    postQuantityMovement(business, ledger, `${reference}-QTY`, asAccountName(staged.item_qty), staged.quantity, ensureCounterAccount(qty.id, 'Units Bought', userId), userId, staged.transdate, undefined, qty.id);
   }
   stageLine({ reference, business: asBusinessName(business), ledger: asLedgerName(ledger), description: staged.description, transdate: staged.transdate, account: asAccountName(staged.item), amount_minor: staged.value_minor });
   if (staged.tax_minor) {
@@ -648,7 +650,9 @@ export function postOrderDispatch(reference: string, business: BusinessName, led
     postJournalEntry(cogsReference, business, ledger, userId);
   }
   if (staged.item_qty) {
-    postQuantityMovement(business, ledger, `${reference}-QTY`, asAccountName(staged.item_qty), -staged.quantity, userId, staged.transdate);
+    const qty = Entity.get(staged.item_qty);
+    if (!qty) throw new NotFoundError(`No account named "${staged.item_qty}".`);
+    postQuantityMovement(business, ledger, `${reference}-QTY`, asAccountName(staged.item_qty), -staged.quantity, ensureCounterAccount(qty.id, 'Units Sold', userId), userId, staged.transdate, undefined, qty.id);
   }
   fulfillOrder(staged.so_reference, reference, business, ledger, staged.quantity, saleAmount, userId, staged.transdate);
 
@@ -794,20 +798,14 @@ function resolveStagedAccountId(business: string, accountName: string): number |
 }
 
 interface CommitStagedEntryOptions {
-  // post_journal_entry_insert enforces per-currency balance; post_quantity_movement_insert
-  // deliberately does not (see 00-core.sql's own comment on why — Balance.post's documented,
-  // genuinely-intentional single-sided use for standalone figures like Min/Max/Reorder/Shelf Level).
-  requireBalance: boolean;
   // Only post_journal_entry_insert's journal_line insert carries bank_reference;
   // post_quantity_movement_insert's own INSERT INTO journal_line omits that column entirely.
   includeBankReference: boolean;
   // Stamps journal.recurrence/recurrence_count directly, the same columns
   // createRecurringJournal (below) sets — reused here, rather than
   // reinventing a second scheduling mechanism, for db-stock.ts's
-  // placeOrder: a standing order's own quantity/value "on order" posting
-  // is deliberately single-sided (requireBalance: false), which
-  // createRecurringJournal's own balanced-lines API cannot express, so
-  // placeOrder stamps recurrence through this lower-level path instead —
+  // placeOrder: a standing order's "on order" posting, against its
+  // counters, goes through this lower-level path to carry its recurrence —
   // same schema, same journal_occurrences expansion, different entry
   // point for a different shape of entry. Omitted/undefined means
   // 'once'/null, exactly like every other caller today.
@@ -856,16 +854,16 @@ function commitStagedEntry(reference: string, business: string, ledger: string, 
     throw new ValidationError(`No real account named "${unresolved.account}" to post against.`);
   }
 
-  if (opts.requireBalance) {
-    const groups = new Map<string, number>();
-    for (const s of resolved) {
-      const currency =
-        (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(s.resolvedAccountId!) as { currency: string | null } | undefined)?.currency ?? '';
-      groups.set(currency, (groups.get(currency) ?? 0) + s.amount_minor);
-    }
-    for (const sum of groups.values()) {
-      if (sum !== 0) throw new ValidationError('entry does not balance (per currency)');
-    }
+  // Every entry adds up to zero in each currency or unit its accounts
+  // count in: an entry that does not is refused, whoever posts it.
+  const groups = new Map<string, number>();
+  for (const s of resolved) {
+    const currency =
+      (db.prepare(`SELECT currency FROM account WHERE entity_id = ?`).get(s.resolvedAccountId!) as { currency: string | null } | undefined)?.currency ?? '';
+    groups.set(currency, (groups.get(currency) ?? 0) + s.amount_minor);
+  }
+  for (const [currency, sum] of groups) {
+    if (sum !== 0) throw new ValidationError(`entry does not balance (per currency): ${currency || 'home currency'} is out by ${sum}`);
   }
 
   const businessId = resolveStagingBusinessId(business);
@@ -927,7 +925,7 @@ function commitStagedEntry(reference: string, business: string, ledger: string, 
 
 export function postJournalEntry(reference: string, business: BusinessName, ledger: LedgerName, userId: UserId): void {
   try {
-    commitStagedEntry(reference, business, ledger, userId, { requireBalance: true, includeBankReference: true });
+    commitStagedEntry(reference, business, ledger, userId, { includeBankReference: true });
   } catch (err) {
     throw new PostingError(err instanceof Error ? err.message : String(err));
   }
@@ -935,7 +933,7 @@ export function postJournalEntry(reference: string, business: BusinessName, ledg
 
 export function commitStagedQuantityMovement(reference: string, business: BusinessName, ledger: LedgerName, userId: UserId, recurrence?: Recurrence, recurrenceCount?: number): void {
   try {
-    commitStagedEntry(reference, business, ledger, userId, { requireBalance: false, includeBankReference: false, recurrence, recurrenceCount });
+    commitStagedEntry(reference, business, ledger, userId, { includeBankReference: false, recurrence, recurrenceCount });
   } catch (err) {
     throw new PostingError(err instanceof Error ? err.message : String(err));
   }

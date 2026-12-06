@@ -202,13 +202,14 @@ function draftQuotation(
     recurrenceCount
   );
 
-  const { onOrderAccount, onOrderAccountId } = ensureItemQuantityAccounts(asItemName(input.item), userId);
+  const { onOrderAccount, onOrderAccountId, ordered } = ensureItemQuantityAccounts(asItemName(input.item), userId);
   postQuantityMovement(
     asBusinessName(input.business),
     asLedgerName(input.ledger),
     `${input.reference}-ONORDER`,
     asAccountName(onOrderAccount),
     direction === 'AR' ? -input.quantity : input.quantity,
+    ordered,
     userId,
     input.transdate,
     input.location ? asLocationName(input.location) : undefined,
@@ -391,13 +392,14 @@ export function rejectQuotation(reference: string, userId: UserId, asOfDate?: st
   if (journal) {
     reverseJournalEntry(asBusinessName(quotation.business), asLedgerName(quotation.ledger), journal.id, journal.transdate, userId, asOfDate);
   }
-  const { onOrderAccount, onOrderAccountId } = ensureItemQuantityAccounts(asItemName(quotation.item), userId);
+  const { onOrderAccount, onOrderAccountId, ordered } = ensureItemQuantityAccounts(asItemName(quotation.item), userId);
   postQuantityMovement(
     asBusinessName(quotation.business),
     asLedgerName(quotation.ledger),
     `${reference}-ONORDER-REV`,
     asAccountName(onOrderAccount),
     quotation.direction === 'AR' ? quotation.quantity : -quotation.quantity,
+    ordered,
     userId,
     asOfDate ?? quotation.transdate,
     undefined,

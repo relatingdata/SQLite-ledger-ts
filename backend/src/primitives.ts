@@ -147,8 +147,11 @@ export const Link = {
 };
 
 export const Balance = {
-  post(business: string, ledger: string, reference: string, accountName: string, accountId: number, delta: number, userId: UserId, transdate?: string): void {
+  /** A figure kept as a balance, moved by delta against its counter, in
+   * one entry that adds up to zero. */
+  post(business: string, ledger: string, reference: string, accountName: string, accountId: number, delta: number, counter: { name: string; id: number }, userId: UserId, transdate?: string): void {
     stageLine({ reference, business: asBusinessName(business), ledger: asLedgerName(ledger), transdate, account: asAccountName(accountName), accountId, amount_minor: delta });
+    stageLine({ reference, business: asBusinessName(business), ledger: asLedgerName(ledger), transdate, account: asAccountName(counter.name), accountId: counter.id, amount_minor: -delta });
     // Stage D: post_quantity_movement_insert (00-core.sql) is gone — this now
     // calls the shared TypeScript orchestration (db-journal.ts) directly.
     commitStagedQuantityMovement(reference, asBusinessName(business), asLedgerName(ledger), userId);

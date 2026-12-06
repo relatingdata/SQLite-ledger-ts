@@ -1773,14 +1773,21 @@ export function postInvoice(
     const restockSign = invoice.invoice_type === 'AR' ? 1 : -1;
     for (const line of invoice.lines) {
       if (line.itemName && line.quantity) {
+        // Goods returned come back on hand against Units Sold (a sale
+        // returned) or leave against Units Bought (a purchase returned).
+        const units = ensureItemQuantityAccounts(asItemName(line.itemName), userId);
+        const counter = invoice.invoice_type === 'AR' ? { name: units.unitsSoldAccount, id: units.unitsSoldAccountId } : units.unitsBought;
         postQuantityMovement(
           asBusinessName(invoice.business),
           asLedgerName(invoice.ledger),
           `${invoice.reference}-RESTOCK-${line.id}`,
-          asAccountName(line.itemName),
+          asAccountName(units.onHand.name),
           restockSign * line.quantity,
+          counter,
           userId,
-          invoice.invoice_date
+          invoice.invoice_date,
+          undefined,
+          units.onHand.id
         );
       }
     }
@@ -2760,7 +2767,7 @@ export function getQualifiedDisplayName(entityId: number): string {
   return `${parent.name} — ${entity.name}`;
 }
 
-export function ensureItemQuantityAccounts(itemName: ItemName, userId: UserId): { onOrderAccount: string; onOrderAccountId: number; onOrderValueAccount: string; onOrderValueAccountId: number; unitsSoldAccount: string; unitsSoldAccountId: number; countAdjustmentAccount: string; countAdjustmentAccountId: number; writeOffAccount: string; writeOffAccountId: number } {
+export function ensureItemQuantityAccounts(itemName: ItemName, userId: UserId): { onOrderAccount: string; onOrderAccountId: number; onOrderValueAccount: string; onOrderValueAccountId: number; unitsSoldAccount: string; unitsSoldAccountId: number; countAdjustmentAccount: string; countAdjustmentAccountId: number; writeOffAccount: string; writeOffAccountId: number; onHand: { name: string; id: number }; unitsBought: { name: string; id: number }; ordered: { name: string; id: number }; orderCommitments: { name: string; id: number } } {
   const itemId = resolveIdOrThrow(itemName);
   const unit = (getItem(itemName)?.unit_of_measure || 'UNITS').toUpperCase();
   function ensureChild(childName: string, currency?: string): { name: string; id: number } {
@@ -2790,7 +2797,19 @@ export function ensureItemQuantityAccounts(itemName: ItemName, userId: UserId): 
   const unitsSold = ensureChild('Units Sold', unit);
   const countAdjustment = ensureChild('Count Adjustment', unit);
   const writeOff = ensureChild('Write-off', unit);
+  // The item's stock held anywhere (a lot, a return), balanced by Units
+  // Bought or Units Sold; and the counters orders post against, so an
+  // order's entry adds up to zero too: Ordered (units) against On Order,
+  // Order Commitments (money) against On Order Value.
+  const onHand = ensureChild('On Hand', unit);
+  const unitsBought = ensureChild('Units Bought', unit);
+  const ordered = ensureChild('Ordered', unit);
+  const orderCommitments = ensureChild('Order Commitments');
   return {
+    onHand,
+    unitsBought,
+    ordered,
+    orderCommitments,
     onOrderAccount: onOrder.name,
     onOrderAccountId: onOrder.id,
     onOrderValueAccount: onOrderValue.name,

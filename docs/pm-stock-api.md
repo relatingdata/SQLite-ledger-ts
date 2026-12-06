@@ -678,21 +678,16 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## Open questions — recorded, not resolved
 
-1. **Quantity movements are not all balanced, and nothing enforces
-   it.** `commitStagedQuantityMovement` posts without the balance
-   check. Receipt, dispatch, write-off, stock take and transfer stage a
-   counter-item (On Order, Units Sold, Write-off, Count Adjustment, the
-   same item at the other location), but `postQuantityMovement` posts
-   one line on its own and is called from 14 places, and `Balance.post`
-   (2 places) likewise. The design says every transaction is a cooked,
-   balanced general journal entry; step 2 of
-   `docs/engine-single-writer-plan.md` (one posting path through the
-   engine, which refuses an unbalanced entry) needs these to be
-   balanced first.
-2. **`placeOrder`'s "on order" line is single-sided.** The standing
-   rule is that no posting is ever single-sided. Whether an order is a
-   genuine exception, or needs a counter-item, is undecided.
-3. **Classification.** The stock listing groups by division and the
+1. **Settled: every posting is balanced.** `commitStagedEntry` refuses
+   any entry that does not add up to zero in each currency or unit, on
+   both paths. `postQuantityMovement` takes a `Counter` and posts the
+   movement against it; `ensureCounterAccount(accountId, counterName,
+   userId)` makes a counter beside an account, in its currency or unit.
+   Orders post against Ordered and Order Commitments, receipts against
+   Units Bought, dispatches against Units Sold, lots against `<item> —
+   Lots Held` / `Lots Cost`, levels (`Balance.post`) against their
+   `Levels Set`, and lot receipts and returns move the item's On Hand.
+2. **Classification.** The stock listing groups by division and the
    movement report by division and category — among the terms the
    classification-neutrality analysis measures
    (`docs/classification-neutrality-impact.md`).

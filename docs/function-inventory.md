@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1431 functions (1197 exported); 1020 are called from production code; 45 only from tests or tooling; 366 from nowhere the compiler could find.
+- **Backend:** 1433 functions (1198 exported); 1022 are called from production code; 45 only from tests or tooling; 366 from nowhere the compiler could find.
 - **Frontend library:** 781 functions (679 exported); 142 are called from production code; 9 only from tests or tooling; 630 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -6836,7 +6836,7 @@ Called from: production: call-dispatch/reports.ts (reportsFunctions.getBusinessR
 setAccountCurrency(accountName: string, currency: string | null, entityId?: number): void
 ```
 
-Called from: production: db-currency.ts (accountIn ×1, addBankAccount ×1, setContactCurrency ×1); db-reports.ts (ensureCurrencyAccount ×1); db-stock.ts (dispatchItems ×2, ensureLocationCapacityAccount ×3, receiveItems ×2, receiveStockPhysical ×2, setTerminalCurrency ×1, transferItems ×2, and 1 more); db.ts (buildBankCurrencyStructure ×1, convertStorageSpace ×4, ensureChild ×1, ensureItemLocationQuantityAccount ×1, openStorageContainer ×4, resolveOpenContainerAccounts ×4) · tests: 17 call(s) in 1 file(s)
+Called from: production: db-currency.ts (accountIn ×1, addBankAccount ×1, setContactCurrency ×1); db-reports.ts (ensureCurrencyAccount ×1); db-stock.ts (dispatchItems ×2, ensureCounterAccount ×1, ensureLocationCapacityAccount ×3, ensureLotAccount ×1, receiveItems ×2, receiveStockPhysical ×2, and 3 more); db.ts (buildBankCurrencyStructure ×1, convertStorageSpace ×4, ensureChild ×1, ensureItemLocationQuantityAccount ×1, openStorageContainer ×4, resolveOpenContainerAccounts ×4) · tests: 17 call(s) in 1 file(s)
 
 **`ensureCurrencyAccount`** *(exported)*
 
@@ -7186,7 +7186,7 @@ Called from: production: call-dispatch/journal.ts (journalFunctions.markDelivere
 stageQuantityMovementLine(business: BusinessName, ledger: LedgerName, reference: string, account: AccountName, deltaQuantity: number, transdate: string, accountId?: number, memo?: string): void
 ```
 
-Called from: production: db-stock.ts (completeStockTake ×2, dispatchItems ×2, postQuantityMovement ×1, receiveItems ×2, receiveStockPhysical ×2, transferItems ×2, and 1 more)
+Called from: production: db-stock.ts (completeStockTake ×2, dispatchItems ×2, postQuantityMovement ×2, receiveItems ×2, receiveStockPhysical ×2, transferItems ×2, and 1 more)
 
 **`postStagedQuantityMovement`** *(exported)*
 
@@ -7196,10 +7196,18 @@ postStagedQuantityMovement(business: BusinessName, ledger: LedgerName, reference
 
 Called from: production: db-stock.ts (completeStockTake ×1, dispatchItems ×1, postQuantityMovement ×1, receiveItems ×1, receiveStockPhysical ×1, transferItems ×1, and 1 more)
 
+**`ensureCounterAccount`** *(exported)*
+
+```
+ensureCounterAccount(accountId: number, counterName: string, userId: UserId): Counter
+```
+
+Called from: production: db-journal.ts (postOrderDispatch ×1, postOrderReceipt ×1); db-stock.ts (placeOrder ×2, setLevelFigure ×2)
+
 **`postQuantityMovement`** *(exported)*
 
 ```
-postQuantityMovement(business: BusinessName, ledger: LedgerName, reference: string, account: AccountName, deltaQuantity: number, userId: UserId, transdate?: string, locationName?: LocationName, accountId?: number, memo?: string, recurrence?: Recurrence, recurrenceCount?: number): void
+postQuantityMovement(business: BusinessName, ledger: LedgerName, reference: string, account: AccountName, deltaQuantity: number, counter: Counter, userId: UserId, transdate?: string, locationName?: LocationName, accountId?: number, memo?: string, recurrence?: Recurrence, recurrenceCount?: number): void
 ```
 
 Called from: production: db-journal.ts (postOrderDispatch ×1, postOrderReceipt ×1); db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); db-stock.ts (consumeFromLots ×2, fulfillOrder ×2, placeOrder ×2, receiveLot ×3); db.ts (postInvoice ×1) · tests: 9 call(s) in 1 file(s)
@@ -7607,10 +7615,18 @@ Called from: production: db-stock.ts (ensureLotAccount ×1)
 **`ensureLotAccount`**
 
 ```
-ensureLotAccount(lotAccountName: string): void
+ensureLotAccount(lotAccountName: string, currency: string | null): Counter
 ```
 
-Called from: production: db-stock.ts (receiveLot ×2)
+Called from: production: db-stock.ts (lotCounter ×1, receiveLot ×2)
+
+**`lotCounter`**
+
+```
+lotCounter(itemName: string, what: "Held" | "Cost", currency: string | null, userId: UserId): Counter
+```
+
+Called from: production: db-stock.ts (consumeFromLots ×2, receiveLot ×2)
 
 **`lotBalance`**
 
@@ -7663,7 +7679,7 @@ Called from: production: db-stock.ts (placeOrder ×1)
 **`resolveOrderAccounts`**
 
 ```
-resolveOrderAccounts(orderReference: string): { qtyAccountId: number | undefined; qtyAccountName: string | undefined; valueAccountId: number | undefined; valueAccountName: string | undefined; recurrence: Recurrence; }
+resolveOrderAccounts(orderReference: string): { qtyAccountId: number | undefined; qtyAccountName: string | undefined; valueAccountId: number | undefined; valueAccountName: string | undefined; qtyCounter: Counter | undefined; valueCounter: Counter | undefined; recurrence: Recurrence; }
 ```
 
 Called from: production: db-stock.ts (fulfillOrder ×1, getOrderStatus ×1)
@@ -8803,10 +8819,10 @@ Called from: production: db-reports.ts (getTrialBalance ×1, toLine ×1) · test
 **`ensureItemQuantityAccounts`** *(exported)*
 
 ```
-ensureItemQuantityAccounts(itemName: ItemName, userId: UserId): { onOrderAccount: string; onOrderAccountId: number; onOrderValueAccount: string; onOrderValueAccountId: number; unitsSoldAccount: string; unitsSoldAccountId: number; countAdjustmentAccount: string; countAdjustmentAccountId: number; writeOffAccount: string; writeOffAccountId: number; }
+ensureItemQuantityAccounts(itemName: ItemName, userId: UserId): { onOrderAccount: string; onOrderAccountId: number; onOrderValueAccount: string; onOrderValueAccountId: number; unitsSoldAccount: string; unitsSoldAccountId: number; countAdjustmentAccount: string; countAdjustmentAccountId: number; writeOffAccount: string; writeOffAccountId: number; onHand: { name: string; id: number; }; unitsBought: { name: string; id: number; }; ordered: { name: string; id: number; }; orderCommitments: { name: string; id: number; }; }
 ```
 
-Called from: production: db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); db-stock.ts (completeStockTake ×1, dispatchItems ×1, placeOrder ×1, receiveItems ×1, receiveStockPhysical ×1, writeOffItems ×1)
+Called from: production: db-quotations.ts (draftQuotation ×1, rejectQuotation ×1); db-stock.ts (completeStockTake ×1, dispatchItems ×1, placeOrder ×1, receiveItems ×1, receiveLot ×1, receiveStockPhysical ×1, and 1 more); db.ts (postInvoice ×1)
 
 **`getHierarchyGroupForLocation`** *(exported)*
 
@@ -9582,7 +9598,7 @@ Called from: production: db.ts (ensureItemLocationQuantityAccount ×1, ensureIte
 getItem(entityName: string): Item | undefined
 ```
 
-Called from: production: call-dispatch/items.ts (itemsFunctions.getItem ×1); db-catalog.ts (entry ×1, saveCatalogItem ×1); db-stock.ts (assertItemIsStorable ×1); db.ts (ensureItemLocationQuantityAccount ×1, ensureItemQuantityAccounts ×1) · tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: call-dispatch/items.ts (itemsFunctions.getItem ×1); db-catalog.ts (entry ×1, saveCatalogItem ×1); db-stock.ts (assertItemIsStorable ×1, receiveLot ×1); db.ts (ensureItemLocationQuantityAccount ×1, ensureItemQuantityAccounts ×1) · tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
 
 **`setItem`** *(exported)*
 
@@ -11244,7 +11260,7 @@ Called from: production: auth.ts (createUser ×1, login ×1, setUserRoles ×1); 
 Entity.get(idOrName: number | string, parent?: string): EntityNode | undefined
 ```
 
-Called from: production: auth.ts (createUser ×1, findSessionByToken ×1, getSessionUser ×1, getUserDetail ×2, getUserRoleMatrix ×1, getUserRoleNames ×1, and 6 more); call-dispatch/i18n.ts (i18nFunctions.setVocabularyPreference ×2); db-catalog.ts (requireItemHierarchy ×1, saveCatalogItem ×1); db-currency.ts (addBusinessCurrency ×1, buyCurrency ×1, listBusinessCurrencies ×1, sellCurrency ×1, setContactCurrency ×1, tradedCurrencies ×1); db-hierarchy-prototypes.ts (kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-jobs.ts (jobsNode ×1); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, contactCurrency ×1, ensureLocationScopedAccount ×2, findLedgerScopedAccount ×1, getJournalEntry ×1, and 7 more); db-matrix-reports.ts (foreignUnitCost ×1, getCube ×1, locationForAccount ×2, resolveLedgerEntityId ×1); and 9 more file(s) · tooling: 3 call(s) in 2 file(s)
+Called from: production: auth.ts (createUser ×1, findSessionByToken ×1, getSessionUser ×1, getUserDetail ×2, getUserRoleMatrix ×1, getUserRoleNames ×1, and 6 more); call-dispatch/i18n.ts (i18nFunctions.setVocabularyPreference ×2); db-catalog.ts (requireItemHierarchy ×1, saveCatalogItem ×1); db-currency.ts (addBusinessCurrency ×1, buyCurrency ×1, listBusinessCurrencies ×1, sellCurrency ×1, setContactCurrency ×1, tradedCurrencies ×1); db-hierarchy-prototypes.ts (kindOf ×1, prototypesRoot ×1, saveHierarchyPrototype ×1); db-jobs.ts (jobsNode ×1); db-journal.ts (clockInToProject ×1, clockPlantIn ×1, contactCurrency ×1, ensureLocationScopedAccount ×2, findLedgerScopedAccount ×1, getJournalEntry ×1, and 9 more); db-matrix-reports.ts (foreignUnitCost ×1, getCube ×1, locationForAccount ×2, resolveLedgerEntityId ×1); and 9 more file(s) · tooling: 3 call(s) in 2 file(s)
 
 **`Entity.getUnder`** *(exported)*
 
@@ -11473,7 +11489,7 @@ Called from: nowhere the compiler could find.
 **`Balance.post`** *(exported)*
 
 ```
-Balance.post(business: string, ledger: string, reference: string, accountName: string, accountId: number, delta: number, userId: UserId, transdate?: string): void
+Balance.post(business: string, ledger: string, reference: string, accountName: string, accountId: number, delta: number, counter: { name: string; id: number; }, userId: UserId, transdate?: string): void
 ```
 
 Called from: production: db-stock.ts (setLevelFigure ×2)
