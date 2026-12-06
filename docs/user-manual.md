@@ -259,6 +259,17 @@ Any real line with a small disclosure triangle next to it --- Accounts Receivabl
 
 ![The Balance Sheet, Assets/Liabilities/Equity each in their own box, Accounts Receivable and Inventory both expanded to show their own real detail underneath.](manual-images/m_balance_sheet.png)
 
+## Currencies
+
+Currencies (under Configuration) lists the currencies the business
+transacts in: its home currency first, recorded when its banking is set
+up, then each foreign currency with its bank account and its buy and
+sell rates against the home currency. **Add currency** opens a foreign
+currency's bank account under Cash at Bank, `Cash at Bank (USD)` for US
+dollars; its rates are set on Exchange Rates.
+
+![Currencies: US dollars added beside the home currency](manual-images/currencies_setup.png)
+
 ## Reporting across more than one currency
 
 *Design stated here, ahead of the mechanism it describes --- see the Programmer's Manual for what's actually built today versus what this section specifies.*
@@ -629,6 +640,15 @@ the portion it contributed. Nothing is invented here: the Bill of
 Materials you set up above is the one and only source for how much of
 each raw material gets consumed, and for how much the finished
 assembly is worth.
+
+The tutorial makes these movements one by one, to show them. Assembly
+BOM Transfer (under Logistics) makes them in one step: choose the
+assembly, how many, where the components are and where the assemblies
+go. **Show what it uses** lists each component and its cost, at the
+average cost of what is held; **Assemble** moves them, and the
+components' cost moves with them into the assemblies.
+
+![Assembly BOM Transfer: two window frames assembled](manual-images/assembly_bom.png)
 
 ## Selling
 
@@ -1034,6 +1054,99 @@ corrected**:
 
 Count as at the year-end date. If the count is taken a few days later,
 allow for what was sold or received in between before confirming it.
+
+## Ordering what is running low
+
+Generate Purchase Orders (under Accounts Payable) looks at every item at
+every location and proposes a purchase order for each one at or below
+its reorder level. It orders enough to bring the item up to its maximum
+level, or twice its reorder level when no maximum is set. It buys in
+whole packages from the item's preferred supplier, and it leaves out
+whatever is already on order and not yet received.
+
+**Propose the orders** lists them. Nothing is ordered until **Place the
+orders** is pressed. Each order is then an ordinary purchase order, and
+a Stock Receipt fulfils it. Because the placed quantities are now on
+order, running the screen again does not order them twice.
+
+In the example, the cellar holds 2 of an item whose reorder level is 5
+and whose maximum is 12, so 10 are ordered:
+
+![The purchase order placed](manual-images/generate_purchase_orders.png)
+
+## Invoicing what was dispatched
+
+A Stock Dispatch against a sales order posts the sale: the customer
+owes the amount, and the sale and its tax are in the books. Generate
+Sales Invoices (under Accounts Receivable) then gathers each customer's
+dispatches that are not on an invoice yet into one invoice per
+customer. **Propose the invoices** lists them; **Write the invoices**
+writes them. The invoices are not posted again. Each one is
+outstanding until a receipt is allocated to it, and it appears in Aged
+Receivables and on the Customer Statement.
+
+In the example, one customer's two dispatches (10 at 15.00 plus 15.00
+tax, and 2 at 10.00) become one invoice for 185.00:
+
+![The invoice written](manual-images/generate_sales_invoices.png)
+
+## Approving in batches
+
+Some businesses want a second person to approve what is posted. Three
+screens under Vouchers hold a batch for that person:
+
+- **General Ledger Batch** lists journal entries staged and not yet
+  posted.
+- **Payable Batch** lists purchase invoices saved as drafts (Purchase
+  Invoices, **Save draft**). Choose the expense account the bills go
+  to; the tax account is Sales Tax Payable unless another is given.
+- **Payment Batch** lists payments to providers staged for approval.
+  The screen stages them too: choose the provider, give the date,
+  reference and amount, and press **Stage**.
+
+On each, **Approve** posts one and **Discard** throws it away, posting
+nothing. A discarded purchase invoice stays on record as void.
+
+![A payment staged, awaiting approval](manual-images/payment_batch.png)
+
+## Reconciling the bank
+
+Each month, the bank's statement is checked against the books
+(Reconciliation, under General Ledger). Choose the bank account, give
+the statement's date and closing balance, and paste the statement in as
+the bank exports it: a CSV file with a header row (Date, Description,
+Amount, or Debit and Credit, and a Reference).
+
+**Import and match** pairs each statement line with a posting of the
+same amount within a week of it, preferring one whose reference the
+statement quotes. What is left over falls into three kinds:
+
+- **The bank's own items** are on the statement but not in the books:
+  fees, interest, a direct debit, a customer's transfer not yet
+  entered. They are proposed for posting, each to its account (a fee
+  to Bank Charges, interest to Interest Received or Paid, anything else
+  to Bank Suspense, to be moved to its proper account later), and
+  **Post the bank's own items** posts them.
+- **Unpresented cheques and payments** are in the books but not yet on
+  the statement: the bank has not paid them yet.
+- **Deposits not yet credited** are in the books but not yet on the
+  statement either.
+
+Each outstanding item shows how many days old it is: one still
+outstanding after a month or two deserves a phone call.
+
+In the example, the owner's capital of 5,000.00 is matched, a fee of
+12.50 and interest of 3.10 are posted, and a cheque for the rent,
+1,200.00, has not been presented yet:
+
+![The statement matched, the bank's own items posted](manual-images/reconciliation_matched.png)
+
+**Check the balance** shows the statement balance against the ledger
+balance and what is outstanding; when they agree, **Close the
+reconciliation** records it. The cheque is carried forward to the next
+statement, and the lines already reconciled are never matched again.
+
+![The reconciliation closed](manual-images/reconciliation_closed.png)
 
 ## Which middleware runs
 
@@ -1718,8 +1831,8 @@ A real, complete reference of every real screen this application has a route for
 |---|---|
 | Journal Entries | Implemented |
 | General Journal | Implemented |
-| Reconciliation | Not yet implemented |
-| FX Adjustment | Not yet implemented |
+| Reconciliation | Implemented |
+| FX Adjustment | Implemented |
 | Trial Balance | Implemented |
 | Balance Sheet | Implemented |
 | Profit and Loss | Implemented |
@@ -1739,7 +1852,7 @@ A real, complete reference of every real screen this application has a route for
 | Sales Order | Implemented |
 | Quotations | Implemented |
 | Stock Dispatch | Implemented |
-| Generate Sales Invoices | Not yet implemented |
+| Generate Sales Invoices | Implemented |
 | Reminders | Implemented |
 | Customers | Implemented |
 | Sales Report | Implemented |
@@ -1764,7 +1877,7 @@ A real, complete reference of every real screen this application has a route for
 | Purchase Order | Implemented |
 | RFQ (Request for Quotation) | Implemented |
 | Stock Receipt | Implemented |
-| Generate Purchase Orders | Not yet implemented |
+| Generate Purchase Orders | Implemented |
 | Vendors | Implemented |
 | Manufacturers | Implemented |
 | Parts Catalog | Implemented |
@@ -1801,9 +1914,9 @@ A real, complete reference of every real screen this application has a route for
 
 | Screen | Status |
 |---|---|
-| Payment Batch | Not yet implemented |
-| Payable Batch | Not yet implemented |
-| General Ledger Batch | Not yet implemented |
+| Payment Batch | Implemented |
+| Payable Batch | Implemented |
+| General Ledger Batch | Implemented |
 
 ## HR
 
@@ -1822,7 +1935,7 @@ A real, complete reference of every real screen this application has a route for
 | Restock | Implemented |
 | Below Reorder Point | Implemented |
 | Stock Movement | Implemented |
-| Assembly BOM Transfer | Not yet implemented |
+| Assembly BOM Transfer | Implemented |
 
 ![The Stock Transfer screen — moving real, physical stock between two locations in the same city.](manual-images/stock_transfer.png)
 
@@ -1845,7 +1958,7 @@ A real, complete reference of every real screen this application has a route for
 
 | Screen | Status |
 |---|---|
-| Recurring Transactions | Not yet implemented |
+| Recurring Transactions | Implemented |
 
 ## Configuration
 
@@ -1853,14 +1966,14 @@ A real, complete reference of every real screen this application has a route for
 |---|---|
 | Entity Tree | Implemented |
 | Structured Editor | Implemented |
-| Chart of Accounts (dedicated screen) | Not yet implemented |
+| Chart of Accounts (dedicated screen) | Implemented |
 | New Business | Implemented |
 | Business Setup | Implemented |
 | Users | Implemented |
 | Warehouses (via Locations) | Implemented |
 | Bank Accounts | Implemented |
 | Taxes | Not yet implemented |
-| Currencies | Not yet implemented |
+| Currencies | Implemented |
 | Exchange Rates | Implemented |
 | Goods & Services (dedicated catalog) | Not yet implemented |
 | Vocabulary | Implemented |
