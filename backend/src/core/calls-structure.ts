@@ -154,10 +154,24 @@ function itemRows(i: Instance): (string | number)[][] {
   const items = root ? i.core.things(root.id, 'Item') : [];
   const value = (n: Node, r: string) => i.core.value(n.id, r) ?? '';
   return items.map((it) => {
-    const sources = i.store.child(it.id, 'Sources');
-    return [it.name, value(it, 'Description'), value(it, 'Unit Of Measure'), value(it, 'Barcode'), value(it, 'Retail Price'), sources ? i.store.children(sources.id).length : 0, value(it, 'Storage Origin'), '', items.length];
+    return [it.name, value(it, 'Description'), value(it, 'Unit Of Measure'), value(it, 'Barcode'), value(it, 'Retail Price'), sourcesOf(i, it).length, value(it, 'Storage Origin'), '', items.length];
   });
 }
+
+/** An item's sources: one relation `Source: <provider>` each, with its
+ * price, package quantity and the rest as its own relations. */
+function sourcesOf(i: Instance, item: Node): Node[] {
+  return i.store.children(item.id).filter((c) => c.name.startsWith('Source: ') && c.relation !== null);
+}
+
+const SOURCE_FIELDS: [string, string][] = [
+  ['vendorSku', 'SKU'],
+  ['vendorUpc', 'UPC'],
+  ['priceMinor', 'Price'],
+  ['currency', 'Currency'],
+  ['packageQuantity', 'Package Quantity'],
+  ['preferenceNotes', 'Why Preferred'],
+];
 
 /** A value of the business's hierarchy, by name. */
 function hierarchyValue(i: Instance, hierarchy: string, name: string): Node {
@@ -305,6 +319,51 @@ export const ITEM_CALLS: Record<string, CoreCall> = {
         if (parent) rows.push([v.name, parent.name]);
       }
       return { header: ['entityName', 'parentName'], rows };
+    },
+  },
+  listItemSources: {
+    params: ['itemName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const item = i.existing('Items', a.itemName);
+      const preferred = item && i.core.related(item.id, 'Preferred Source');
+      const header = ['id', 'item_id', 'item_name', 'manufacturer_id', 'manufacturer_name', 'vendor_id', 'vendor_name', 'vendor_sku', 'vendor_upc', 'price_minor', 'currency', 'package_quantity', 'is_preferred', 'preference_notes'];
+      return {
+        header,
+        rows: (item ? sourcesOf(i, item) : []).map((src) => {
+          const vendor = i.store.get(src.relation!);
+          const maker = i.core.related(src.id, 'Manufacturer');
+          const value = (r: string) => i.core.value(src.id, r) ?? '';
+          return [src.id, item!.id, item!.name, maker?.id ?? '', maker?.name ?? '', vendor.id, vendor.name, value('SKU'), value('UPC'), value('Price'), value('Currency'), value('Package Quantity'), String(preferred?.id === vendor.id), value('Why Preferred')];
+        }),
+      };
+    },
+  },
+  addOrUpdateItemSource: {
+    params: ['itemName', 'manufacturerName', 'vendorName', ...SOURCE_FIELDS.slice(0, 5).map(([f]) => f), 'isPreferred', 'preferenceNotes'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const item = i.item(a.itemName);
+      const vendor = i.contact(a.vendorName);
+      i.store.tx(() => {
+        i.core.relate(item.id, `Source: ${vendor.name}`, vendor.id, i.id);
+        const src = i.store.child(item.id, `Source: ${vendor.name}`)!;
+        for (const [field, relation] of SOURCE_FIELDS) i.core.relate(src.id, relation, a[field] || null, i.id);
+        i.core.relate(src.id, 'Manufacturer', a.manufacturerName ? i.contact(a.manufacturerName).id : null, i.id);
+        if (a.isPreferred === 'true') i.core.relate(item.id, 'Preferred Source', vendor.id, i.id);
+      });
+    },
+  },
+  deleteItemSource: {
+    params: ['id'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const src = i.store.get(Number(a.id));
+      if (!src.name.startsWith('Source: ') || src.parent === null) throw new NotFound(`No item source ${a.id}.`);
+      i.store.tx(() => {
+        if (i.core.related(src.parent!, 'Preferred Source')?.id === src.relation) i.core.relate(src.parent!, 'Preferred Source', null, i.id);
+        i.core.relate(src.parent!, src.name, null, i.id);
+      });
     },
   },
   // Profit centers are not kept by the core: none.
