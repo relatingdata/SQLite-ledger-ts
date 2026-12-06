@@ -504,3 +504,10 @@ Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,2,customerName,,
 Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,3,reference,,text
 Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,4,amountMinor,,text
 Create Taxed Sales Invoice,api,,,createTaxedSalesInvoiceSimple,,5,taxCode,,text
+Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),1,businessName,,text
+Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),2,dispatch,"fieldset:has(> legend:text-is('Dispatch')) select",select_value
+Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),3,carrier,"input[placeholder='e.g. StarTrack']",text
+Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),4,tracking,"input[placeholder='e.g. ST123456']",text
+Ship Dispatch,data,/shipping,,shipDispatchSimple,button:text-is('Ship'),5,freightMinor,"input[placeholder='0.00 (optional)']",money
+Mark Delivered,data,/shipping,,markDeliveredSimple,".each-table tbody tr:has-text('{{dispatch}}') button:has-text('Delivered')",1,businessName,,text
+Mark Delivered,data,/shipping,,markDeliveredSimple,".each-table tbody tr:has-text('{{dispatch}}') button:has-text('Delivered')",2,dispatch,,text

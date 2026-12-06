@@ -1579,6 +1579,24 @@ export function proposeSalesInvoices(business: BusinessName, ledger: LedgerName)
   const invoiced = new Set(
     (db.prepare(`SELECT l.dispatch_reference AS r FROM invoice_detail_line l JOIN invoice i ON i.id = l.invoice_id WHERE i.business_id = ? AND i.ledger_id = ? AND i.status <> 'void' AND l.dispatch_reference IS NOT NULL`).all(businessId, ledgerId) as { r: string }[]).map((x) => x.r)
   );
+  const byCustomer = new Map<string, UninvoicedDispatch[]>();
+  for (const d of listOrderDispatches(business, ledger)) {
+    if (invoiced.has(d.reference)) continue;
+    const { customer, ...dispatch } = d;
+    byCustomer.set(customer, [...(byCustomer.get(customer) ?? []), dispatch]);
+  }
+  return [...byCustomer.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([customer, dispatches]) => ({ customer, dispatches, amount_minor: dispatches.reduce((s, d) => s + d.amount_minor, 0), tax_minor: dispatches.reduce((s, d) => s + d.tax_minor, 0) }));
+}
+
+/** Every dispatch against a sales order in a ledger, oldest first: the
+ * entry `<dispatch>` whose sales order it fulfilled
+ * (`<order>-FULFILL-<dispatch>-VALUE`) and which debits a customer (an
+ * account under Customers or Accounts Receivable), with that customer,
+ * its amount less tax, and its tax. */
+export function listOrderDispatches(business: BusinessName, ledger: LedgerName): (UninvoicedDispatch & { customer: string })[] {
+  const { businessId, ledgerId } = resolveBusinessAndLedgerIds(business, ledger);
   const fulfilments = db.prepare(`SELECT reference FROM journal WHERE business_id = ? AND ledger_id = ? AND reference LIKE '%-FULFILL-%-VALUE' ORDER BY id`).all(businessId, ledgerId) as { reference: string }[];
   const underReceivable = (accountId: number): boolean => {
     let e = Entity.get(accountId);
@@ -1588,11 +1606,11 @@ export function proposeSalesInvoices(business: BusinessName, ledger: LedgerName)
     }
     return false;
   };
-  const byCustomer = new Map<string, UninvoicedDispatch[]>();
+  const out: (UninvoicedDispatch & { customer: string })[] = [];
   const seen = new Set<string>();
   for (const f of fulfilments) {
     const reference = f.reference.slice(f.reference.indexOf('-FULFILL-') + '-FULFILL-'.length, -'-VALUE'.length);
-    if (seen.has(reference) || invoiced.has(reference)) continue;
+    if (seen.has(reference)) continue;
     seen.add(reference);
     const journal = db.prepare(`SELECT id, transdate, description FROM journal WHERE business_id = ? AND ledger_id = ? AND reference = ? AND reversal_of IS NULL`).get(businessId, ledgerId, reference) as { id: number; transdate: string; description: string } | undefined;
     if (!journal) continue;
@@ -1600,13 +1618,9 @@ export function proposeSalesInvoices(business: BusinessName, ledger: LedgerName)
     const debtor = lines.find((l) => l.amount_minor > 0 && underReceivable(l.account_id));
     if (!debtor) continue;
     const tax = lines.filter((l) => l.name === 'Sales Tax Payable').reduce((sum, l) => sum - l.amount_minor, 0);
-    const list = byCustomer.get(debtor.name) ?? [];
-    list.push({ reference, transdate: journal.transdate ?? '', description: journal.description, amount_minor: debtor.amount_minor - tax, tax_minor: tax, journal_id: journal.id });
-    byCustomer.set(debtor.name, list);
+    out.push({ reference, transdate: journal.transdate ?? '', description: journal.description, amount_minor: debtor.amount_minor - tax, tax_minor: tax, journal_id: journal.id, customer: debtor.name });
   }
-  return [...byCustomer.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([customer, dispatches]) => ({ customer, dispatches, amount_minor: dispatches.reduce((s, d) => s + d.amount_minor, 0), tax_minor: dispatches.reduce((s, d) => s + d.tax_minor, 0) }));
+  return out;
 }
 
 /** Writes the proposed sales invoices, INV-AUTO-<date>-<n>: a line per
@@ -6267,6 +6281,7 @@ import { getLocation, setLocation, fifoCostMinor, getItemLocation, dispatchItems
 export * from './db-quotations.js';
 export * from './db-currency.js';
 import { getTaxRate, taxOn } from './db-tax.js';
+export * from './db-shipping.js';
 export * from './db-tax.js';
 export * from './db-reconciliation.js';
 export * from './db-projects.js';

@@ -145,6 +145,13 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const own = totals.find((r) => r.currency === a.paidIn);
     return !!own && Number(own.total_debit_minor) > 0 && totals.every((r) => r.balanced === 'true');
   },
+  dispatch_shipped: async (a, api) => {
+    const s = (await api.must('listShipments', [a.businessName, 'Actual'])).table.find((r) => r.dispatch === a.dispatch);
+    if (!s) return false;
+    if (a.carrier === undefined) return s.status === 'delivered';
+    const freight = Number((await api.must('getAccountBalance', [a.businessName, 'Actual', 'Freight Out', ''])).row[0]);
+    return s.carrier === a.carrier && s.status === 'shipped' && freight === Number(a.freightMinor || 0);
+  },
   invoice_tax_to_its_rate: async (a, api) => {
     const inv = (await api.must('listInvoices', [a.businessName, 'Actual', 'AR', 'all'])).table.find((r) => r.reference === a.reference);
     if (!inv || !inv.tax_code || inv.status !== 'posted') return false;

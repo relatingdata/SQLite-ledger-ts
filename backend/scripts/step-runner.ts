@@ -239,6 +239,10 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
     // No tax account: its tax rate's, or Sales Tax Payable.
     db.postInvoice(invoice.id, 'Sales Revenue', '', db.asUserId(1));
   },
+  // A dispatch shipped today with a carrier, tracking and freight.
+  shipDispatchSimple: (a) => db.recordShipment({ business: a.businessName as any, ledger: db.asLedgerName('Actual'), dispatch: a.dispatch, carrier: a.carrier, tracking: a.tracking, shipped: new Date().toISOString().slice(0, 10), freightMinor: a.freightMinor ? Number(a.freightMinor) : undefined }, db.asUserId(1)),
+  // A shipment delivered today.
+  markDeliveredSimple: (a) => db.markDelivered(a.businessName as any, a.dispatch, new Date().toISOString().slice(0, 10), db.asUserId(1)),
   // A tax rate of the business, its rate as a percentage.
   addTaxRateSimple: (a) => db.setTaxRate(a.businessName as any, a.taxName, Math.round(Number(a.percent) * 100), a.jurisdiction ?? '', db.asUserId(1)),
   // A draft sales invoice of one line, taxed at a tax rate.
@@ -837,6 +841,15 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     return !!own && own.total_debit_minor > 0 && tb.by_currency.every((c) => c.total_debit_minor === c.total_credit_minor);
   },
   // The row's currency is one the business trades, not its home currency.
+  // The row's dispatch is shipped with its carrier (and, for a row with
+  // freight, the freight is an expense), or delivered for a row without.
+  dispatch_shipped: (a) => {
+    const s = db.listShipments(a.businessName as any, db.asLedgerName('Actual')).find((x) => x.dispatch === a.dispatch);
+    if (!s) return false;
+    if (a.carrier === undefined) return s.status === 'delivered';
+    const freight = db.getTrialBalance(a.businessName as any, db.asLedgerName('Actual')).rows.find((r) => r.name === 'Freight Out')?.debit_minor ?? 0;
+    return s.carrier === a.carrier && s.status === 'shipped' && freight === Number(a.freightMinor || 0);
+  },
   // The row's invoice's tax went to its tax rate's account.
   invoice_tax_to_its_rate: (a) => {
     const business = a.businessName as any, ledger = db.asLedgerName('Actual');

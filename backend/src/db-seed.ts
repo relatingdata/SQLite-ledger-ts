@@ -1117,7 +1117,7 @@ function migrateForMenuEntities() {
         { label: 'Stock-Out Risk', href: '/reports/stock-out-risk' },
       ],
     },
-    { label: 'Shipping', links: [{ label: 'Shipments', href: '/shipping', notImplemented: true }] },
+    { label: 'Shipping', links: [{ label: 'Shipments', href: '/shipping' }] },
     {
       label: 'Projects & Jobs',
       links: [

@@ -1818,6 +1818,29 @@ test('proposeSalesInvoices/generateSalesInvoices: a customer\'s dispatches not y
   assert.deepEqual(db.proposeSalesInvoices(biz.business, biz.actualLedger), [], 'invoiced, they are not proposed again');
 });
 
+test('recordShipment/markDelivered/listShipments/listUnshippedDispatches: a dispatch shipped once with its carrier and tracking, its freight paid, then delivered', () => {
+  const biz = fx.freshBusiness('ShippingTest Co');
+  const customerName = fx.uniqueName('Shipping Customer');
+  db.createCustomer(customerName, fx.userId);
+  for (const [so, disp] of [['SO-SH-1', 'DISP-SH-1'], ['SO-SH-2', 'DISP-SH-2']]) {
+    db.placeOrder(so, biz.business, biz.actualLedger, 1, 1000, fx.userId, '2027-08-01');
+    db.stageOrderDispatch({ reference: disp, business: biz.business, ledger: biz.actualLedger, so_reference: so, customer: customerName, quantity: 1, sale_price_minor: 1000, tax_minor: 0, transdate: '2027-08-01' });
+    db.postOrderDispatch(disp, biz.business, biz.actualLedger, fx.userId);
+  }
+  assert.deepEqual(db.listUnshippedDispatches(biz.business, biz.actualLedger).map((d) => [d.reference, d.customer]), [['DISP-SH-1', customerName], ['DISP-SH-2', customerName]]);
+  assert.throws(() => db.recordShipment({ business: biz.business, ledger: biz.actualLedger, dispatch: 'DISP-NONE', carrier: 'StarTrack', tracking: '', shipped: '2027-08-02' }, fx.userId), db.NotFoundError);
+  const shipped = db.recordShipment({ business: biz.business, ledger: biz.actualLedger, dispatch: 'DISP-SH-1', carrier: 'StarTrack', tracking: 'ST123', shipped: '2027-08-02', freightMinor: 1850 }, fx.userId);
+  assert.deepEqual([shipped.customer, shipped.carrier, shipped.tracking, shipped.status, shipped.freight_minor], [customerName, 'StarTrack', 'ST123', 'shipped', 1850]);
+  assert.throws(() => db.recordShipment({ business: biz.business, ledger: biz.actualLedger, dispatch: 'DISP-SH-1', carrier: 'StarTrack', tracking: '', shipped: '2027-08-02' }, fx.userId), db.ValidationError, 'shipped once');
+  assert.deepEqual(db.listUnshippedDispatches(biz.business, biz.actualLedger).map((d) => d.reference), ['DISP-SH-2']);
+  db.markDelivered(biz.business, 'DISP-SH-1', '2027-08-04', fx.userId);
+  assert.deepEqual(db.listShipments(biz.business, biz.actualLedger).map((s) => [s.dispatch, s.status, s.delivered]), [['DISP-SH-1', 'delivered', '2027-08-04']]);
+  assert.throws(() => db.markDelivered(biz.business, 'DISP-SH-2', '2027-08-04', fx.userId), db.NotFoundError, 'not shipped yet');
+  const tb = db.getTrialBalance(biz.business, biz.actualLedger);
+  assert.equal(tb.rows.find((r) => r.name === 'Freight Out')?.debit_minor, 1850, 'the freight is an expense');
+  assert.equal(tb.total_debit_minor, tb.total_credit_minor);
+});
+
 test('a service receipt (no item_qty) skips the quantity movement, still posts the monetary and tax legs correctly', () => {
   const biz = fx.freshBusiness('ServiceReceiptTest Co');
   const vendorName = fx.uniqueName('Acme Supplies Pty Ltd');

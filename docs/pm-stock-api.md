@@ -614,6 +614,36 @@ order fulfilled by several receipts gets a reference for each.
 an order: zero means fully fulfilled; anything else is the open back
 order.
 
+## Shipping
+
+`backend/src/db-shipping.ts`. A dispatch against a sales order
+(`listOrderDispatches(business, ledger)` in `db.ts`: the entry each
+`<order>-FULFILL-<dispatch>-VALUE` fulfilled, debiting a customer, with
+its customer, amount and tax; `proposeSalesInvoices` uses the same list)
+is shipped once.
+
+- `recordShipment(input, userId)` records it under the business's
+  `Shipments`, named by the dispatch, with its `Carrier`, `Tracking` and
+  `Shipped` date; freight paid (`freightMinor`) is posted
+  `SHIP-<dispatch>`: Freight Out (an expense, opened when first needed)
+  debited, Cash and Bank credited, and kept as its `Freight`. Refused for
+  no carrier, an unknown dispatch, one already shipped, or negative
+  freight.
+- `markDelivered(business, dispatch, date, userId)` records it delivered
+  (`Delivered`); refused when not shipped or already delivered.
+- `listShipments(business, ledger)` (`Shipment`) lists them, newest
+  first; `listUnshippedDispatches(business, ledger)` lists the dispatches
+  not shipped yet.
+
+The Shipping screen (`/shipping`, action `shipDispatch` with the choices
+`unshippedDispatches`, records `shipments` with action `markDelivered`)
+ships a dispatch and marks a shipment delivered. The core does the same
+(*Core Middleware*, "Shipping").
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "recordShipment/markDelivered/listShipments/listUnshippedDispatches: a dispatch shipped once with its carrier and tracking, its freight paid, then delivered" (`backend/test/db.test.ts`)
+- "shipping" (`shared-fixtures/tests/shipping.csv`)
+
 ## Open questions — recorded, not resolved
 
 1. **Quantity movements are not all balanced, and nothing enforces

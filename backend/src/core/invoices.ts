@@ -157,10 +157,23 @@ export function proposeSalesInvoices(inst: Instance): { customer: string; dispat
       if (d) invoiced.add(d.id);
     }
   }
-  const entries = inst.store.child(inst.ledger.id, 'Entries');
   const byCustomer = new Map<string, CoreUninvoicedDispatch[]>();
+  for (const { customer, ...d } of orderDeliveries(inst)) {
+    if (invoiced.has(d.entry)) continue;
+    byCustomer.set(customer, [...(byCustomer.get(customer) ?? []), d]);
+  }
+  return [...byCustomer]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([customer, dispatches]) => ({ customer, dispatches, amount: dispatches.reduce((s, d) => s + d.amount, 0), tax: dispatches.reduce((s, d) => s + d.tax, 0) }));
+}
+
+/** Every delivery against a sales order (a sale related to an Order,
+ * debiting a customer), oldest first, with its customer. */
+export function orderDeliveries(inst: Instance): (CoreUninvoicedDispatch & { customer: string })[] {
+  const entries = inst.store.child(inst.ledger.id, 'Entries');
+  const out: (CoreUninvoicedDispatch & { customer: string })[] = [];
   for (const entry of entries ? inst.core.things(entries.id, 'Entry') : []) {
-    if (invoiced.has(entry.id) || !inst.core.related(entry.id, 'Order')) continue;
+    if (!inst.core.related(entry.id, 'Order')) continue;
     const customer = inst.core.related(entry.id, 'Counterparty');
     if (!customer) continue;
     const account = inst.contactAccount(customer);
@@ -170,13 +183,9 @@ export function proposeSalesInvoices(inst: Instance): { customer: string; dispat
     if (owed <= 0) continue;
     const taxAccount = inst.accountNamed('Sales Tax Payable').id;
     const tax = -lines.filter((l) => l.account === taxAccount).reduce((s, l) => s + l.amount, 0);
-    const list = byCustomer.get(customer.name) ?? [];
-    list.push({ entry: entry.id, reference: entry.name, date: inst.store.entryDate(entry.id) ?? '', amount: owed - tax, tax });
-    byCustomer.set(customer.name, list);
+    out.push({ entry: entry.id, reference: entry.name, date: inst.store.entryDate(entry.id) ?? '', amount: owed - tax, tax, customer: customer.name });
   }
-  return [...byCustomer]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([customer, dispatches]) => ({ customer, dispatches, amount: dispatches.reduce((s, d) => s + d.amount, 0), tax: dispatches.reduce((s, d) => s + d.tax, 0) }));
+  return out;
 }
 
 /** Writes the proposed sales invoices, INV-AUTO-<date>-<n>, a line per

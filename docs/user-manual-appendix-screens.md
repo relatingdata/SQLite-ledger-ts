@@ -131,7 +131,7 @@ A real, complete reference of every real screen this application has a route for
 
 | Screen | Status |
 |---|---|
-| Shipping | Not yet implemented |
+| Shipping | Implemented |
 
 ## Projects & Jobs
 

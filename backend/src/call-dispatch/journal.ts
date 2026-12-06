@@ -20,6 +20,10 @@ import {
   listBusinessCurrencies,
   addBusinessCurrency,
   addBankAccount,
+  listShipments,
+  listUnshippedDispatches,
+  recordShipment,
+  markDelivered,
   setContactCurrency,
   buyCurrency,
   sellCurrency,
@@ -286,6 +290,50 @@ export const journalFunctions: Record<string, BackendCall> = {
       return row(addBankAccount(asBusinessName(business), bankName, currency || undefined, routingDetail ?? '', accountNumber ?? '', asUserId(u.id)));
     } catch (err) {
       if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] ledger. One row per shipment.
+  listShipments: (v, user) => {
+    requireAuth(user);
+    const [business, ledger] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(['dispatch', 'customer', 'carrier', 'tracking', 'shipped', 'status', 'delivered', 'freight_minor'], listShipments(asBusinessName(business), asLedgerName(ledger)));
+  },
+  // Positional args: [0] business, [1] ledger. One row per dispatch not
+  // shipped yet.
+  listUnshippedDispatches: (v, user) => {
+    requireAuth(user);
+    const [business, ledger] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(['reference', 'customer', 'transdate'], listUnshippedDispatches(asBusinessName(business), asLedgerName(ledger)));
+  },
+  // Positional args: [0] business, [1] ledger, [2] dispatch, [3] carrier,
+  // [4] tracking, [5] shipped date, [6] freight (minor units, optional).
+  recordShipment: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, dispatch, carrier, tracking, shipped, freight] = v;
+    if (!business || !ledger || !dispatch || !shipped) throw new CallError(400, 'business, ledger, dispatch and date are all required.');
+    try {
+      recordShipment({ business: asBusinessName(business), ledger: asLedgerName(ledger), dispatch, carrier: carrier ?? '', tracking: tracking ?? '', shipped, freightMinor: freight ? Number(freight) : undefined }, asUserId(u.id));
+      return row();
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] dispatch, [2] date.
+  markDelivered: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, dispatch, date] = v;
+    if (!business || !dispatch || !date) throw new CallError(400, 'business, dispatch and date are all required.');
+    try {
+      markDelivered(asBusinessName(business), dispatch, date, asUserId(u.id));
+      return row();
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      if (err instanceof NotFoundError) throw new CallError(404, err.message);
       throw err;
     }
   },

@@ -149,6 +149,7 @@ down.
 | Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
 | Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` | `createInvoice` (recorded as posted by the dispatch) |
 | Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` | `dispatchItems`, `receiveItems`, `postJournalEntry` |
+| Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` | `SHIP-<dispatch>` (freight) |
 | Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` | none (opens each tax's account) |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` | none (opens bank accounts) |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` | `postInvoice` |
@@ -163,8 +164,7 @@ Every one of these stages into the one `journal_entry_staging` table
 (*The Journal API*, "Staging").
 
 Screens not built yet are stub pages (template `not-implemented`,
-marked ⚠️ in the menu): `/goods-services`, `/jobs`,
-`/shipping`. The Screens Inventory below marks them "Not
+marked ⚠️ in the menu): `/goods-services` and `/jobs`. The Screens Inventory below marks them "Not
 implemented".
 
 ## Screens inventory

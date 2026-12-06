@@ -282,6 +282,17 @@ tax, and 2 at 10.00) become one invoice for 185.00:
 
 ![The invoice written](manual-images/generate_sales_invoices.png)
 
+## Shipping what was dispatched
+
+Shipping (its own menu) follows a Stock Dispatch on its way. **Ship a
+dispatch** takes a dispatch not shipped yet, the carrier, the tracking
+number, the date and any freight paid for it; the freight is booked as
+an expense, Freight Out, paid from Cash and Bank. Each dispatch is
+shipped once. When the carrier confirms delivery, **Delivered** on its
+row in Shipments records it.
+
+![Shipping: a dispatch shipped by StarTrack with its freight](manual-images/shipping.png)
+
 ## Approving in batches
 
 Some businesses want a second person to approve what is posted. Three

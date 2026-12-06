@@ -24,7 +24,7 @@ import { fileURLToPath } from 'url';
 import { mkdirSync, rmSync } from 'fs';
 import { randomBytes } from 'crypto';
 import { splitCsvLine, csvField, unescapeAscii, writeCsv } from '../../../shared-fixtures/csv.js';
-import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS, HIERARCHY_KINDS, type HierarchyKind } from './core.js';
+import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS, today, HIERARCHY_KINDS, type HierarchyKind } from './core.js';
 import * as ops from './ops.js';
 import * as reports from './reports.js';
 import * as currency from './currency.js';
@@ -32,6 +32,7 @@ import * as reconcile from './reconcile.js';
 import * as reorder from './reorder.js';
 import * as invoices from './invoices.js';
 import * as tax from './tax.js';
+import * as shipping from './shipping.js';
 import { verifyPassword } from '../password.js';
 
 type Args = Record<string, string>;
@@ -313,6 +314,22 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   postSalesInvoiceSimple: {
     params: ['businessName', 'reference'],
     run: (a, s) => void invoices.postInvoice(inst(a, s), a.reference, 'Sales Revenue'),
+  },
+  shipDispatchSimple: {
+    params: ['businessName', 'dispatch', 'carrier', 'tracking', 'freightMinor'],
+    run: (a, s) => shipping.ship(inst(a, s), a.dispatch, a.carrier, a.tracking ?? '', today(), a.freightMinor ? Number(a.freightMinor) : 0),
+  },
+  markDeliveredSimple: {
+    params: ['businessName', 'dispatch'],
+    run: (a, s) => shipping.markDelivered(inst(a, s), a.dispatch, today()),
+  },
+  // One row per shipment.
+  listShipments: {
+    params: ['businessName', 'ledger'],
+    run: (a, s) => ({
+      header: ['dispatch', 'customer', 'carrier', 'tracking', 'shipped', 'status', 'delivered', 'freight_minor'],
+      rows: shipping.shipments(inst(a, s)).map((x) => [x.dispatch, x.customer, x.carrier, x.tracking, x.shipped, x.status, x.delivered, x.freight]),
+    }),
   },
   addTaxRateSimple: {
     params: ['businessName', 'taxName', 'percent', 'jurisdiction'],

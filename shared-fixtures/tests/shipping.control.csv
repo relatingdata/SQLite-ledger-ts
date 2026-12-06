@@ -1,0 +1,6 @@
+path,verify,screenshot,skip
+,,,false
+,,,false
+api,,,false
+,dispatch_shipped,manual-images/shipping,false
+,dispatch_shipped,,false

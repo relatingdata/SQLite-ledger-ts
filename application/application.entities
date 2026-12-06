@@ -799,15 +799,21 @@ Root
    listRecurringJournals :Call Client=listRecurringJournals
     - :Parameter Name=business
     - :Parameter Name=ledger
+   listShipments :Call Client=listShipments
    listStagedEntries :Call Client=listStagedEntries
    listStagedPayments :Call Client=listStagedPayments
    listTaxRates :Call Client=listTaxRates
+   listUnshippedDispatches :Call Client=listUnshippedDispatches
    login :Call Client=apiLogin
     - :Parameter Name=username
     - :Parameter Name=password
    logout :Call Client=apiLogout
    lookupByUpc :Call Client=lookupItemByUpc
     - :Parameter Name=upc
+   markDelivered :Call Client=markDelivered
+   markDeliveredSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=dispatch Type=text
    markQuotationSent :Call Client=markQuotationSent
     - :Parameter Name=reference
    nominateBankAccount :Call Client=nominateBankAccount
@@ -1018,6 +1024,7 @@ Root
     - :Parameter Name=statementDate Type=text
     - :Parameter Name=statementBalance Type=money
     - :Parameter Name=statement Type=text
+   recordShipment :Call Client=recordShipment
    recordStockTakeCount :Call Client=recordStockTakeCount
     - :Parameter Name="String(id)"
     - :Parameter Name=itemName
@@ -1283,6 +1290,12 @@ Root
     - :Parameter Name=scope
     - :Parameter Name="String(scopeId)"
     - :Parameter Name=preferredAlternateName
+   shipDispatchSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=dispatch Type=select_value
+    - :Parameter Name=carrier Type=text
+    - :Parameter Name=tracking Type=text
+    - :Parameter Name=freightMinor Type=money
    stageAPPayment :Call Client=stageAPPayment
     - :Parameter Name=input.reference
     - :Parameter Name=input.business
@@ -2270,7 +2283,14 @@ Root
     - :Section Accept=rollover "Accept Label"="Accept and roll over" Intro="Carries every real, non-zero Balance Sheet account \u2014 Cash, Inventory, Accounts Receivable/Payable, and every other real asset/liability/equity \u2014 forward into a new ledger as that ledger's own opening balance, as of the date above. Run this after closing the books above, since a real rollover should only ever carry forward real Balance Sheet accounts once Income/Expense have already been closed into Retained Earnings." Name=rollover "Proposal Title"="Proposed opening-balance entry" Propose=rollover "Propose Label"="Resolve opening balances" Title="Roll over to a new period"
      a0 :Field Choices=ledgers Control=select Empty="+ New ledger\u2026" Label="New ledger" Name=newLedger
      a1 :Field Control=text Label="New ledger name" Name=newLedgerName Placeholder="New ledger name" "When Empty"=newLedger
-   "/shipping" :Screen Description="Freight, carrier details, and shipment tracking attached to a Stock Dispatch." Template=not-implemented Title=Shipping
+   "/shipping" :Screen Intro="A Stock Dispatch shipped: its carrier, its tracking number and the freight paid for it, then delivered. The freight is an expense, Freight Out, paid from Cash and Bank." Template=forms Title=Shipping
+    - :Section Action=shipDispatch Card=form-card Name=ship "Submit Label"=Ship Title="Ship a dispatch"
+     a0 :Field Choices=unshippedDispatches Control=select Empty="Select dispatch\u2026" Label=Dispatch Name=dispatch
+     a1 :Field Label=Carrier Name=carrier Placeholder="e.g. StarTrack" Reset=yes
+     a2 :Field Label="Tracking number" Name=tracking Placeholder="e.g. ST123456" Reset=yes
+     a3 :Field Control=date Label="Date shipped" Name=shipped
+     a4 :Field Label=Freight Name=freight Placeholder="0.00 (optional)" Reset=yes
+    - :Section Action=markDelivered Columns="dispatch=Dispatch customer=Customer carrier=Carrier tracking=Tracking_number shipped=Date_shipped status=Status freight=Freight" Each=shipments "Empty Text"="Nothing shipped yet." Name=shipments "Submit Label"=Delivered Title=Shipments
    "/stock" :Screen Intro="Purchase and Sales Orders are commitments only \u2014 placing one never touches a real account. Fulfilling one (a Stock Receipt or Dispatch) is what actually posts to the ledger." Template=tiles Title="Stock / Orders"
     - :Tile Description="Commit to buying from a provider \u2014 memo only, until a Stock Receipt fulfills it." Href="/stock/po" Title="Purchase Order"
     - :Tile Description="Fulfill a Purchase Order \u2014 receives goods or a service, real posting." Href="/stock/stock-receipt" Title="Stock Receipt"

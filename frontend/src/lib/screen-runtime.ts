@@ -131,6 +131,10 @@ import {
   listStagedPayments,
   listDraftInvoices,
   listTaxRates,
+  listShipments,
+  listUnshippedDispatches,
+  recordShipment,
+  markDelivered,
   setTaxRate,
   removeTaxRate,
   proposeSalesInvoices,
@@ -620,6 +624,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
+  /** The dispatches not shipped yet. */
+  unshippedDispatches: async (business, ledger) => (await listUnshippedDispatches(asBusinessName(business), asLedgerName(ledger))).map((d) => ({ value: d.reference, label: `${d.reference} \u2014 ${d.customer} (${d.transdate})` })),
   /** The business's tax rates, by name. */
   taxRates: async (business) => (await listTaxRates(asBusinessName(business))).map((r) => ({ value: r.name, label: `${r.name} (${(r.rate / 100).toFixed(2)}%)` })),
   /** The business's currencies, the home currency first. */
@@ -2329,6 +2335,17 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
     return { message: `${t('Added.')} ${code}` };
   },
+  /** Ships the dispatch chosen (dispatch) with a carrier, tracking
+   * number, date (shipped) and the freight paid (freight). */
+  shipDispatch: async (c, v) => {
+    if (!v.dispatch || !v.carrier?.trim()) throw new Invalid(t('Choose the dispatch and enter its carrier.'));
+    await recordShipment(asBusinessName(c.business), asLedgerName(c.ledger), v.dispatch, v.carrier.trim(), (v.tracking ?? '').trim(), v.shipped || todayIsoDate(), v.freight?.trim() ? parseMinorUnits(v.freight) : undefined);
+    return { message: `${t('Shipped.')} ${v.dispatch}` };
+  },
+  /** Records the shipment chosen (key: its dispatch) delivered today. */
+  markDelivered: async (c, v) => {
+    await markDelivered(asBusinessName(c.business), v.key, todayIsoDate());
+  },
   /** Adds a tax rate, or changes one of that name (taxName): its rate as
    * a percentage (taxPercent, e.g. 10 or 7.25) and its jurisdiction. */
   addTaxRate: async (c, v) => {
@@ -3174,6 +3191,12 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
       const rate = (r: number | null) => (r === null ? '' : (r / 10000).toFixed(4));
       return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_accounts.join(', '), buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
     }),
+  /** The business's shipments; one not delivered yet can be marked so. */
+  shipments: async (c) =>
+    (await listShipments(asBusinessName(c.business), asLedgerName(c.ledger))).map((x) => ({
+      key: x.dispatch, title: x.dispatch, values: {}, options: {}, readonly: x.status === 'delivered',
+      cells: { dispatch: x.dispatch, customer: x.customer, carrier: x.carrier, tracking: x.tracking, shipped: x.shipped, status: x.status === 'delivered' ? `${t('Delivered')} ${x.delivered}` : t('Shipped'), freight: x.freight_minor ? amount(x.freight_minor) : '' },
+    })),
   /** The business's tax rates. */
   taxRates: async (c) =>
     (await listTaxRates(asBusinessName(c.business))).map((r) => ({

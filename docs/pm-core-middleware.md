@@ -78,7 +78,8 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
 | `reconcile.ts` | Bank reconciliation: `importStatement`, `statementLines`, `autoMatch`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`, and the types `CoreStatementLine`, `CoreLedgerLine`, `CoreReconciliation`. |
 | `reorder.ts` | Reorder levels: `setItemLocationLevels`, `itemLevels`, `proposePurchaseOrders`, `generatePurchaseOrders`, and the types `CoreLevels`, `CoreProposedOrder`. |
-| `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
+| `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `orderDeliveries`, `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
+| `shipping.ts` | Shipping: `shipments`, `ship`, `markDelivered`, and the type `CoreShipment`. |
 | `tax.ts` | Tax rates: `setTaxRate`, `taxRates`, `taxRate`, `removeTaxRate`, `taxOn`, and the type `CoreTaxRate`. |
 | `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
 | `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out), token sessions, `openCore`, `resetCore`, `CORE_DB_PATH`. |
@@ -239,6 +240,20 @@ Over the frontend API: `createSalesInvoiceSimple`,
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "invoices: a draft posted once or discarded; deliveries against sales orders gathered into one invoice per customer, nothing posted twice" (`backend/test/core.test.ts`)
+
+## Shipping (`shipping.ts`)
+
+A shipment is a thing (kind `Shipment`) under the business's
+`Shipments`, named by its delivery (`invoices.orderDeliveries`: a sale
+related to an Order, debiting a customer, which `proposeSalesInvoices`
+uses too), with its `Carrier`, `Tracking`, `Shipped`, `Freight` and
+`Delivered`. `ship` posts freight as `SHIP-<dispatch>`, Freight Out
+(opened under Expense) debited and Cash and Bank credited. Over the
+frontend API: `shipDispatchSimple`, `markDeliveredSimple` and
+`listShipments`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "shipping" (`shared-fixtures/tests/shipping.csv`, on the core by `make test-steps-core`)
 
 ## Tax rates (`tax.ts`)
 

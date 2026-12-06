@@ -1718,6 +1718,17 @@ export const createInvoice = (input: InvoiceInput) =>
     input.lines.map((l) => [l.description, l.quantity != null ? String(l.quantity) : undefined, l.unitPriceMinor != null ? String(l.unitPriceMinor) : undefined, String(l.amountMinor), l.taxMinor != null ? String(l.taxMinor) : undefined, l.itemName ?? undefined, l.dispatchReference ?? undefined]),
     (f): { id: number } => ({ id: Number(f[0]) })
   );
+/** The business's shipments, newest first. */
+export const listShipments = (business: BusinessName, ledger: LedgerName) =>
+  callTable('listShipments', [business, ledger], (f) => ({ dispatch: f.dispatch, customer: f.customer, carrier: f.carrier, tracking: f.tracking, shipped: f.shipped, status: f.status as 'shipped' | 'delivered', delivered: f.delivered, freight_minor: Number(f.freight_minor) }));
+/** The dispatches against sales orders not shipped yet. */
+export const listUnshippedDispatches = (business: BusinessName, ledger: LedgerName) =>
+  callTable('listUnshippedDispatches', [business, ledger], (f) => ({ reference: f.reference, customer: f.customer, transdate: f.transdate }));
+/** Ships a dispatch with a carrier, tracking and its freight. */
+export const recordShipment = (business: BusinessName, ledger: LedgerName, dispatch: string, carrier: string, tracking: string, shipped: string, freightMinor?: number) =>
+  callRow('recordShipment', [business, ledger, dispatch, carrier, tracking, shipped, freightMinor === undefined ? undefined : String(freightMinor)], () => undefined);
+/** Records a shipment delivered. */
+export const markDelivered = (business: BusinessName, dispatch: string, date: string) => callRow('markDelivered', [business, dispatch, date], () => undefined);
 /** The business's tax rates: name, rate (hundredths of a percent),
  * jurisdiction and account. */
 export const listTaxRates = (business: BusinessName) =>
