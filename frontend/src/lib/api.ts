@@ -832,12 +832,12 @@ export type ReportingFrequency = 'annual' | 'biannual' | 'quarterly' | 'monthly'
 // backend/src/call-dispatch.ts's "Create Business" entry for the exact
 // positional order this must match). businessAdmin.password is shown
 // exactly once, never recoverable later — see docs/pm-frontend-reference.md.
+/** A new business of a business type, which is its chart of accounts. */
 export const createBusiness = (
   businessName: string,
   financialYearLabel: string,
-  coaPrototype?: string,
+  businessType?: string,
   secondaryCurrencies?: string[],
-  entityStructure?: 'sole_trader' | 'partnership' | 'llc' | 'unlimited_liability' | 'publicly_traded',
   partnerNames?: string[],
   financialYearStart?: string,
   reportingFrequency?: ReportingFrequency,
@@ -845,7 +845,7 @@ export const createBusiness = (
 ) =>
   callRow(
     'Create Business',
-    [businessName, financialYearLabel, coaPrototype, secondaryCurrencies?.join('|'), entityStructure, partnerNames?.join('|'), financialYearStart, reportingFrequency, homeCurrency],
+    [businessName, financialYearLabel, businessType, secondaryCurrencies?.join('|'), partnerNames?.join('|'), financialYearStart, reportingFrequency, homeCurrency],
     (f): { business: BusinessName; actualLedger: string; budgetLedger: string; businessAdmin: { username: string; password: string } } => ({
       business: f[0] as BusinessName,
       actualLedger: f[1],
@@ -853,7 +853,8 @@ export const createBusiness = (
       businessAdmin: { username: f[3], password: f[4] },
     })
   );
-export const getCoaPrototypeAccounts = (language: string) => callTable('getCoaPrototypeAccounts', [language], (f) => f.name);
+/** A business type's accounts: its chart of accounts. */
+export const getBusinessTypeAccounts = (businessType: string) => callTable('getBusinessTypeAccounts', [businessType], (f) => f.name);
 export interface ReportingPeriod { label: string; startDate: string; endDate: string; }
 export const getReportingPeriods = (businessName: string, asOf?: string) =>
   callTable('getReportingPeriods', [businessName, asOf], (f): ReportingPeriod => ({ label: f.label, startDate: f.startDate, endDate: f.endDate }));
@@ -1446,9 +1447,9 @@ export const reopenPeriod = (business: BusinessName, ledger: LedgerName) => call
 
 export const changeOwnPassword = (currentPassword: string, newPassword: string) => callRow('changeOwnPassword', [currentPassword, newPassword], () => undefined);
 
-export const getRecordingStatus = () => request<{ recording: boolean }>('/recording');
-export const startRecording = () => request<{ recording: boolean }>('/recording/start', { method: 'POST' });
-export const stopRecording = () => request<{ recording: boolean }>('/recording/stop', { method: 'POST' });
+export const getRecordingStatus = () => callRow('getRecordingStatus', [], (f) => ({ recording: f[0] === 'true' }));
+export const startRecording = () => callRow('startRecording', [], (f) => ({ recording: f[0] === 'true' }));
+export const stopRecording = () => callRow('stopRecording', [], (f) => ({ recording: f[0] === 'true' }));
 
 export const setOwnPageSize = (pageSize: number) => callRow('setOwnPageSize', [String(pageSize)], () => undefined);
 export const setOwnNumberFormat = (numberFormat: string) => callRow('setOwnNumberFormat', [numberFormat], () => undefined);

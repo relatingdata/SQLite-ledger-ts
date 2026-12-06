@@ -44,10 +44,18 @@ export function createBusiness(inst: Instance, input: NewBusiness): Node {
     const core = inst.core;
     const businesses = core.at(['Businesses']);
     if (inst.store.child(businesses.id, input.name)) throw new Refused(`A business named "${input.name}" already exists.`);
+    // The business type is one of the application data's, named as it is
+    // there whatever the case it was given in.
+    let businessType: string | undefined;
+    if (optional(input.businessType)) {
+      const wanted = input.businessType!.trim().toLowerCase();
+      businessType = core.things(core.at(['Application', 'Business Types']).id, 'Business Type').find((t) => t.name.toLowerCase() === wanted)?.name;
+      if (!businessType) throw new Refused(`No business type "${input.businessType}".`);
+    }
     const business = core.thing(input.name, businesses.id, 'Business', inst.id);
     const facts: Record<string, string | undefined> = {
       'Financial Year': input.financialYear,
-      'Business Type': input.businessType,
+      'Business Type': businessType,
       'Home Currency': input.homeCurrency,
       'Secondary Currencies': input.secondaryCurrencies,
     };

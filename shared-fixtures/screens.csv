@@ -8,8 +8,7 @@ Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),2,financialYearLabel,input[placeholder='e.g. 2026-27'],text
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),3,businessType,fieldset:has(> legend:text-is('Business type')) select,select
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),4,homeCurrency,"fieldset:has(> legend:text-is('Home currency')) input",text
-Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),5,coaPrototype,fieldset:has(> legend:text-is('Chart of Accounts prototype to reuse')) select,select
-Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),6,secondaryCurrencies,,text
+Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),5,secondaryCurrencies,,text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),1,businessName,,text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),2,bankAccountName,"input[placeholder='Bank name, e.g. Westpac Business Cheque']",text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),3,routingDetail,input[placeholder='BSB / routing detail'],text

@@ -19,12 +19,8 @@
 // Every function declares the order of its values in `params`, which is
 // the order of the fields of its screen in shared-fixtures/screens.csv.
 
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { mkdirSync, rmSync } from 'fs';
-import { randomBytes } from 'crypto';
 import { splitCsvLine, csvField, unescapeAscii, writeCsv } from '../../../shared-fixtures/csv.js';
-import { Core, Instance, Refused, NotFound, GLOBAL_BUSINESS, today, HIERARCHY_KINDS, type HierarchyKind } from './core.js';
+import { Instance, Refused, NotFound, GLOBAL_BUSINESS, today, HIERARCHY_KINDS, type HierarchyKind } from './core.js';
 import * as ops from './ops.js';
 import * as reports from './reports.js';
 import * as currency from './currency.js';
@@ -35,77 +31,17 @@ import * as tax from './tax.js';
 import * as shipping from './shipping.js';
 import * as jobs from './jobs.js';
 import * as catalog from './catalog.js';
-import { verifyPassword } from '../password.js';
+import { SESSION_CALLS } from './calls-session.js';
+import { isRecording, recordRequest } from '../recording.js';
+import { BUSINESS_CALLS } from './calls-businesses.js';
 
-type Args = Record<string, string>;
-type Scalar = string | number | boolean | undefined;
-type Result = void | { row: Scalar[] } | { header: string[]; rows: Scalar[][] };
+import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, staged, openCore, instance, inst } from './context.js';
 
-/** Who is signed in, and the business and ledger they chose. */
-interface Session {
-  user: string;
-  business: string;
-  ledger: string;
-}
-
-interface CoreCall {
-  /** The names of the positional values, in order. */
-  params: string[];
-  run: (a: Args, session: Session, token: string) => Result | unknown;
-  /** True for the one call that needs no session: signing in. */
-  open?: boolean;
-}
+export { CORE_DB_PATH, openCore, resetCore } from './context.js';
 
 export interface CoreReply {
   status: number;
   body: string;
-}
-
-class Unauthorised extends Error {}
-
-const here = dirname(fileURLToPath(import.meta.url));
-export const CORE_DB_PATH = process.env.CORE_DB_PATH ?? join(here, '..', '..', 'data', 'core.sqlite');
-
-let core: Core | undefined;
-const sessions = new Map<string, Session>();
-const instances = new Map<string, Instance>();
-
-export function openCore(path = CORE_DB_PATH): Core {
-  if (!core) {
-    mkdirSync(dirname(path), { recursive: true });
-    core = new Core(path);
-  }
-  return core;
-}
-
-/** Closes the store and ends every session. With `remove`, deletes the
- * database file too, so the next open starts from a fresh installation. */
-export function resetCore(remove = false, path = CORE_DB_PATH): void {
-  core?.close();
-  core = undefined;
-  sessions.clear();
-  instances.clear();
-  staged.clear();
-  if (remove) for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
-}
-
-
-function instance(user: string, business: string, ledger: string): Instance {
-  const key = `${user}\u0000${business}\u0000${ledger}`;
-  let inst = instances.get(key);
-  if (!inst) {
-    inst = openCore().open(user, business, ledger);
-    instances.set(key, inst);
-  }
-  return inst;
-}
-
-/** The instance a call is served by: the business and ledger its form
- * names, else the session's. The user is always the session's. */
-function inst(a: Args, s: Session): Instance {
-  const business = a.businessName ? a.businessName : s.business;
-  const ledger = a.ledger || (business === s.business ? s.ledger : 'Actual');
-  return instance(s.user, business, ledger);
 }
 
 // --- journal entries typed by hand --------------------------------------------
@@ -113,7 +49,6 @@ function inst(a: Args, s: Session): Instance {
 // Lines typed one at a time are held here until the entry is posted. This
 // is working memory, not a record: an entry exists only once it is posted.
 
-const staged = new Map<string, { account: string; amount: number }[]>();
 
 function stageKey(i: Instance, reference: string): string {
   return `${i.ledger.id}\u0000${reference}`;
@@ -180,50 +115,12 @@ function exists(a: Args, s: Session): boolean {
 }
 
 export const CORE_CALLS: Record<string, CoreCall> = {
-  // --- session ---------------------------------------------------------------
-  login: {
-    open: true,
-    params: ['username', 'password'],
-    run: (a) => {
-      let hash: string | undefined;
-      try {
-        hash = openCore().value(openCore().open(a.username, GLOBAL_BUSINESS).user.id, 'Password Hash');
-      } catch (err) {
-        if (!(err instanceof NotFound)) throw err;
-      }
-      if (!hash || !verifyPassword(a.password, hash)) throw new Unauthorised('Wrong username or password.');
-      const token = randomBytes(24).toString('hex');
-      sessions.set(token, { user: a.username, business: GLOBAL_BUSINESS, ledger: 'Actual' });
-      return { row: [token] };
-    },
-  },
-  logout: { params: [], run: (_a, _s, token) => void sessions.delete(token) },
-  whoAmI: { params: [], run: (_a, s) => ({ row: [s.user, s.business, s.ledger] }) },
-  // Choosing a business, or a business and a ledger, changes which
-  // instance serves the calls that follow. The user must be one of its own.
-  selectBusiness: {
-    params: ['businessName'],
-    run: (a, s) => {
-      const business = a.businessName;
-      instance(s.user, business, 'Actual');
-      s.business = business;
-      s.ledger = 'Actual';
-    },
-  },
-  switchSession: {
-    params: ['businessName', 'ledger'],
-    run: (a, s) => {
-      const business = a.businessName;
-      const ledger = a.ledger || 'Actual';
-      instance(s.user, business, ledger);
-      s.business = business;
-      s.ledger = ledger;
-    },
-  },
+  ...SESSION_CALLS,
+  ...BUSINESS_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
-    params: ['businessName', 'financialYearLabel', 'businessType', 'homeCurrency', 'coaPrototype', 'secondaryCurrencies'],
+    params: ['businessName', 'financialYearLabel', 'businessType', 'homeCurrency', 'secondaryCurrencies'],
     run: (a, s) =>
       void ops.createBusiness(instance(s.user, GLOBAL_BUSINESS, 'Actual'), {
         name: a.businessName,
@@ -924,7 +821,7 @@ function failure(status: number, message: string): CoreReply {
 }
 
 /** Serves one request of the protocol: the request body in, the reply out. */
-export function callCore(body: string, token?: string): CoreReply {
+export function callCore(body: string, token?: string, screenName?: string): CoreReply {
   const first = body.split('\n').find((l) => l.length > 0) ?? '';
   const parts = splitCsvLine(first).map(unescapeAscii);
   const name = parts[0];
@@ -940,6 +837,12 @@ export function callCore(body: string, token?: string): CoreReply {
   });
   try {
     const result = call.run(args, session ?? { user: '', business: GLOBAL_BUSINESS, ledger: 'Actual' }, token ?? '') as Result;
+    // A user recording their steps has each call made from a tracked
+    // screen written down as a step (docs/pm-testing-e2e.md).
+    if (screenName && session) {
+      const userId = instance(session.user, GLOBAL_BUSINESS, 'Actual').user.id;
+      if (isRecording(userId)) recordRequest(userId, screenName, { params: {}, query: {}, body: args });
+    }
     if (result && 'row' in result) return { status: 200, body: ['ok', ...result.row.map((v) => csvField(text(v)))].join(',') };
     if (result && 'header' in result) {
       const rows = result.rows.map((r) => Object.fromEntries(result.header.map((h, n) => [h, text(r[n])])));

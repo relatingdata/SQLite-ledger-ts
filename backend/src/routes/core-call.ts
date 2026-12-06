@@ -12,6 +12,7 @@ coreCallRouter.post('/', (req, res) => {
   const body = typeof req.body === 'string' ? req.body : '';
   const header = req.headers.authorization;
   const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : undefined;
-  const reply = callCore(body, token);
+  const screenName = req.headers['x-screen-name'];
+  const reply = callCore(body, token, typeof screenName === 'string' ? screenName : undefined);
   res.status(reply.status).type('text/csv').send(reply.body);
 });

@@ -98,7 +98,10 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `shipping.ts` | Shipping: `shipments`, `ship`, `markDelivered`, and the type `CoreShipment`. |
 | `tax.ts` | Tax rates: `setTaxRate`, `taxRates`, `taxRate`, `removeTaxRate`, `taxOn`, and the type `CoreTaxRate`. |
 | `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
-| `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out), token sessions, `openCore`, `resetCore`, `CORE_DB_PATH`. |
+| `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out; a call made from a tracked screen while its user records is written down by `recordRequest`). |
+| `context.ts` | What every call is served with: `openCore`, `resetCore`, `CORE_DB_PATH`, the token `sessions`, `instance` and `inst` (the instance a call runs in), `staged` (journal lines typed one at a time), and the types `Args`, `Scalar`, `Result`, `Session`, `CoreCall`, `Unauthorised`. |
+| `calls-session.ts` | `SESSION_CALLS`: signing in (`login` replies the token and the user's id, name, roles, page size, number and date formats), `logout`, `whoAmI`, `getMe`, the user's own settings (`changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`), the session (`selectBusiness`, `setSessionBusiness`, `switchSession`, `setSessionProfitCenter`, `getBusinesses`, `getLedgers`, `getActiveLedger`), `getBusinessTypes`, languages and translations (`getLanguages`, `getLanguageDirection`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getLocalizedText`), recording (`getRecordingStatus`, `startRecording`, `stopRecording`) and `getMenuTree`; `encodeList` writes a list in one field. |
+| `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
 Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCore` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
 
@@ -411,7 +414,7 @@ reply     ok,value1,value2,...               a single result
                                              404 not found, 500 anything else
 ```
 
-`login,username,password` replies `ok,<token>`; every other call sends
+`login,username,password` replies `ok,<token>,…`; every other call sends
 `Authorization: Bearer <token>`. The token's session holds the user, the
 business and the ledger: the three globals of the instance that serves each
 call, so an operation never receives them. `selectBusiness` and
@@ -577,11 +580,18 @@ The way out is to restructure each such function so its entity writes
 happen before its transaction opens, or to route the backend's posting
 through the engine as well. Neither is done yet.
 
+The languages and the menu are application data
+(`application/application.entities`, `Languages` and `Menu`), loaded at
+installation with the business types (`APPLICATION_BRANCHES`); the
+translations are the vocabulary's `Translation: <language>` relations.
+
 ## What is not yet served by the core
 
-- The web and text frontends still call `/api/call` on the original
-  middleware unless the server is started with `MIDDLEWARE=core`; the
-  browser-path tutorial targets therefore still run on the original.
+- The screens are being moved onto the core: the calls in
+  `calls-session.ts` and `calls-businesses.ts` serve them; the rest of the
+  screens' calls are still the original middleware's, so the server serves
+  `/api/call` from the original unless started with `MIDDLEWARE=core`
+  (`make test-steps-browser-core` runs the browser tests that way).
 - The core runs on an in-process SQLite store, not through the Gleam
   storage engine.
 - Menu access by role, recurring entries, and translations beyond a single

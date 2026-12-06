@@ -91,7 +91,7 @@ import {
   saveBusinessTypeAnswers,
   nominateBankAccount,
   buildBankCurrencyStructure,
-  getCoaPrototypeAccounts,
+  getBusinessTypeAccounts,
   sendReminder,
   resetReminder,
   getStorageSpaceReport,
@@ -3080,11 +3080,10 @@ export const tables: Record<string, (c: Context, v?: Values) => Promise<Table>> 
     rows: (v?.location ? await getLocationCurrencies(v.location).catch(() => [] as string[]) : []).map((code) => ({ cells: { code } })),
     empty: t('Only the home currency.'),
   }),
-  /** The accounts of the Chart of Accounts prototype of a language
-   * (prototype), which a new business reuses. */
-  prototypeAccounts: async (_c, v) => ({
+  /** The chart of accounts of the business type chosen (businessType). */
+  businessTypeAccounts: async (_c, v) => ({
     columns: [{ name: 'account', label: t('Account') }],
-    rows: (await getCoaPrototypeAccounts(v?.prototype || 'English')).map((a) => ({ cells: { account: a } })),
+    rows: (v?.businessType ? await getBusinessTypeAccounts(v.businessType) : []).map((a) => ({ cells: { account: a } })),
     empty: t('No accounts posted under this ledger yet \u2014 nothing to preview.'),
   }),
   /** The invoice chosen (invoice): its reference; counterparty, dates,
@@ -3745,18 +3744,15 @@ export const formOutcomes: Record<string, (c: Context, v: Values) => Promise<Out
   createBusiness: async (_c, v) => {
     const name = v.businessName?.trim() ?? '';
     if (!name || !v.financialYear?.trim()) throw new Error(t('Enter a business name and a financial year.'));
-    const structures: Record<string, 'sole_trader' | 'partnership' | 'llc' | 'publicly_traded'> = { 'Sole Trader': 'sole_trader', Partnership: 'partnership', 'Pty Ltd Company': 'llc', 'Incorporated Company': 'publicly_traded' };
-    const structure = structures[v.businessType ?? ''] ?? 'sole_trader';
     const list = (x: string | undefined) => (x ?? '').split(',').map((y) => y.trim()).filter(Boolean);
     const currencies = list(v.cashCurrencies?.replace(/\s+/g, ',')).map((x) => x.toUpperCase());
     const partners = list(v.partners);
     const made = await createBusiness(
       name,
       v.financialYear.trim(),
-      `${v.prototype || 'English'} CoA`,
+      v.businessType || undefined,
       currencies.length > 0 ? currencies : undefined,
-      structure,
-      (structure === 'partnership' || structure === 'llc') && partners.length > 0 ? partners : undefined,
+      partners.length > 0 ? partners : undefined,
       v.financialYearStart || undefined,
       (v.reportingFrequency || 'annual') as 'annual' | 'biannual' | 'quarterly' | 'monthly',
       (v.homeCurrency || '').trim().toUpperCase() || undefined

@@ -51,6 +51,9 @@ const INSTALL_USER = 0;
  * without one. */
 export const DEFAULT_BUSINESS_TYPE = 'Sole Trader';
 
+/** What the core takes from the application data. */
+const APPLICATION_BRANCHES = ['Business Types', 'Languages', 'Menu'];
+
 const APPLICATION_DATA = fileURLToPath(new URL('../../../application/application.entities', import.meta.url));
 
 function applicationData(): { store: Store; application: Node } {
@@ -61,7 +64,7 @@ function applicationData(): { store: Store; application: Node } {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];
@@ -233,21 +236,26 @@ export class Core {
       const locationTypes = this.ensure('Location Types', application.id, by);
       for (const type of ['Retail', 'Warehouse']) this.thing(type, locationTypes.id, 'Location Type', by);
 
-      // The business types, from the application data: each is its chart
-      // of accounts. An account is an entity there with a Kind; a header
-      // one has Header=yes.
+      // The application data: the business types (each its own chart of
+      // accounts), the languages and the menu, copied as they are written
+      // in application/application.entities.
       const data = applicationData();
-      const isThing = (n: Node) => !!data.store.child(n.id, 'Kind');
-      const plant = (from: Node, under: number) => {
-        for (const entry of data.store.children(from.id).filter(isThing)) {
-          const account = this.thing(entry.name, under, 'Account', by);
-          if (data.store.child(entry.id, 'Header')) this.relate(account.id, 'Header', true, by);
-          plant(entry, account.id);
+      const copy = (from: Node, under: number) => {
+        for (const child of data.store.children(from.id)) {
+          const target = child.relation === null ? undefined : data.store.get(child.relation);
+          const kind = data.store.child(child.id, 'Kind');
+          if (child.name === 'Kind' || child.name === 'Ordered') continue;
+          if (!target) {
+            const made = kind ? this.thing(child.name, under, data.store.get(kind.relation!).name, by) : this.ensure(child.name, under, by);
+            copy(child, made.id);
+          } else if (target.parent === child.id) this.relate(under, child.name, target.name, by);
+          else if (target.name === 'Active' && target.parent === data.store.child(null, 'Root')!.id) this.relate(under, child.name, true, by);
         }
       };
-      const types = this.ensure('Business Types', application.id, by);
-      const fromTypes = data.store.child(data.application.id, 'Business Types');
-      for (const type of fromTypes ? data.store.children(fromTypes.id).filter(isThing) : []) plant(type, this.thing(type.name, types.id, 'Business Type', by).id);
+      for (const branch of APPLICATION_BRANCHES) {
+        const from = data.store.child(data.application.id, branch);
+        if (from) copy(from, this.ensure(branch, application.id, by).id);
+      }
       data.store.close();
 
       const businesses = this.ensure('Businesses', root.id, by);

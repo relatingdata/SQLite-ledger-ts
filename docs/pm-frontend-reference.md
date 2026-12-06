@@ -907,26 +907,19 @@ Generated from the forms template; `states.newBusiness` is `new` until
 the business is created (its name in the `created` parameter), then
 `created`.
 
-**Chart of Accounts prototype**: the person picks the prototype of a
-language (English, German, French; the `prototype` parameter); the
-screen lists its leaf accounts (`tables.prototypeAccounts`) and the
-new business gets its own copy (*The Entity Model*, "Chart of
-Accounts").
-
-**Legal structure** (`businessType`, from `sources.businessTypes`)
-defaults to Sole Trader, which needs nothing more (Owner's Equity
-exists). The choices are the `Business Type` entities (Sole Trader,
-Partnership, Pty Ltd Company, Incorporated Company), mapped to
-`EntityStructure`, so `setupEquityStructure` creates the equity
-accounts each needs; a Partnership or Pty Ltd Company passes its
-partners. The type's questions (`formRecords.businessTypeQuestions`)
-are answered in a table and saved with `saveBusinessTypeAnswers`.
+**Business type, which is the chart of accounts** (`businessType`, from
+`sources.businessTypes`, Sole Trader by default): the choices are the
+application data's business types (Sole Trader, Partnership, Pty Ltd
+Company, Incorporated Company), each its own chart; the screen lists the
+chosen type's accounts (`tables.businessTypeAccounts`, from
+`getBusinessTypeAccounts`), and a Partnership or company passes its
+partners or members. The type's questions
+(`formRecords.businessTypeQuestions`) are answered in a table and saved
+with `saveBusinessTypeAnswers`.
 
 **Financial year start and reporting frequency** (the financial year
 and its start from `formInitials.newBusiness`; the frequency, annual by
-default, a parameter, as are the prototype and the business type, in
-that order: the step runner's `Create Business` picks the second and
-third choice on the page) are passed to
+default, a parameter, as is the business type) are passed to
 `createBusiness` by `formOutcomes.createBusiness`, which stores them
 with `setBusinessReportingPeriod` (*Core Domain Reference*, "Reporting
 periods"); further currencies taken as cash are optional. The home

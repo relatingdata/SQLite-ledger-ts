@@ -8,7 +8,7 @@
 "Create Hierarchy Value","${business}","Division","Adelaide Metro"
 "Move In Business Setup","${business}","Adelaide Metro","Division","South Australia"
 "Save Hierarchy As Prototype","${business}","Division","Test Retail Divisions"
-"Create Business","Second Test Business","2026-27","Sole Trader","AUD","English / generic",""
+"Create Business","Second Test Business","2026-27","Sole Trader","AUD",""
 "Switch Session","Second Test Business","Actual"
 "Create Hierarchy From Prototype","Second Test Business","Test Retail Divisions","Division"
 "Check Value Within","Second Test Business","Adelaide Metro","Division","South Australia"

@@ -7,7 +7,7 @@ Root
      "Accounts Receivable" :Account
      "Cash and Bank" :Account
      "Fixed Assets" :Account
-     Inventory :Account Header=yes
+     Inventory :Account Header>/Root/Active
      "Purchases Tax Claimed" :Account
     Equity :Account
      Dividends :Account
@@ -15,7 +15,7 @@ Root
      "Retained Earnings" :Account
      "Share Capital" :Account
     Expense :Account
-     "Cost of Goods Sold" :Account Header=yes
+     "Cost of Goods Sold" :Account Header>/Root/Active
      Miscellaneous :Account
      Office :Account
      Rent :Account
@@ -27,23 +27,29 @@ Root
       Telephone :Account
       Water :Account
      Wages :Account
-     Write-offs :Account Header=yes
+     Write-offs :Account Header>/Root/Active
     Income :Account
      "Other Income" :Account
      "Sales Discounts" :Account
-     "Sales Revenue" :Account Header=yes
+     "Sales Revenue" :Account Header>/Root/Active
     Liability :Account
      "Accounts Payable" :Account
      "Loans Payable" :Account
      "Medicare Levy Payable" :Account
      "Sales Tax Payable" :Account
      "Superannuation Payable" :Account
+    Questions
+     a0 :Question Text="Number of share classes"
+     a1 :Question Text="Names of share classes"
+     a2 :Question Text="Number of shares issued per class"
+     a3 :Question Text="Names of directors"
+     a4 :Question Text="Registered office address"
    Partnership :"Business Type"
     Asset :Account
      "Accounts Receivable" :Account
      "Cash and Bank" :Account
      "Fixed Assets" :Account
-     Inventory :Account Header=yes
+     Inventory :Account Header>/Root/Active
      "Purchases Tax Claimed" :Account
     Equity :Account
      "Partners' Capital" :Account
@@ -51,7 +57,7 @@ Root
      "Partners' Drawings" :Account
      "Retained Earnings" :Account
     Expense :Account
-     "Cost of Goods Sold" :Account Header=yes
+     "Cost of Goods Sold" :Account Header>/Root/Active
      Miscellaneous :Account
      Office :Account
      Rent :Account
@@ -63,23 +69,27 @@ Root
       Telephone :Account
       Water :Account
      Wages :Account
-     Write-offs :Account Header=yes
+     Write-offs :Account Header>/Root/Active
     Income :Account
      "Other Income" :Account
      "Sales Discounts" :Account
-     "Sales Revenue" :Account Header=yes
+     "Sales Revenue" :Account Header>/Root/Active
     Liability :Account
      "Accounts Payable" :Account
      "Loans Payable" :Account
      "Medicare Levy Payable" :Account
      "Sales Tax Payable" :Account
      "Superannuation Payable" :Account
+    Questions
+     a0 :Question Text="Number of partners"
+     a1 :Question Text="Names of partners"
+     a2 :Question Text="Profit-sharing ratio"
    "Pty Ltd Company" :"Business Type"
     Asset :Account
      "Accounts Receivable" :Account
      "Cash and Bank" :Account
      "Fixed Assets" :Account
-     Inventory :Account Header=yes
+     Inventory :Account Header>/Root/Active
      "Purchases Tax Claimed" :Account
     Equity :Account
      Dividends :Account
@@ -87,7 +97,7 @@ Root
      "Retained Earnings" :Account
      "Share Capital" :Account
     Expense :Account
-     "Cost of Goods Sold" :Account Header=yes
+     "Cost of Goods Sold" :Account Header>/Root/Active
      Miscellaneous :Account
      Office :Account
      Rent :Account
@@ -99,30 +109,35 @@ Root
       Telephone :Account
       Water :Account
      Wages :Account
-     Write-offs :Account Header=yes
+     Write-offs :Account Header>/Root/Active
     Income :Account
      "Other Income" :Account
      "Sales Discounts" :Account
-     "Sales Revenue" :Account Header=yes
+     "Sales Revenue" :Account Header>/Root/Active
     Liability :Account
      "Accounts Payable" :Account
      "Loans Payable" :Account
      "Medicare Levy Payable" :Account
      "Sales Tax Payable" :Account
      "Superannuation Payable" :Account
+    Questions
+     a0 :Question Text="Number of share classes"
+     a1 :Question Text="Names of share classes"
+     a2 :Question Text="Number of shares issued per class"
+     a3 :Question Text="Names of directors"
    "Sole Trader" :"Business Type"
     Asset :Account
      "Accounts Receivable" :Account
      "Cash and Bank" :Account
      "Fixed Assets" :Account
-     Inventory :Account Header=yes
+     Inventory :Account Header>/Root/Active
      "Purchases Tax Claimed" :Account
     Equity :Account
      "Owner's Capital" :Account
      "Owner's Drawings" :Account
      "Retained Earnings" :Account
     Expense :Account
-     "Cost of Goods Sold" :Account Header=yes
+     "Cost of Goods Sold" :Account Header>/Root/Active
      Miscellaneous :Account
      Office :Account
      Rent :Account
@@ -134,27 +149,29 @@ Root
       Telephone :Account
       Water :Account
      Wages :Account
-     Write-offs :Account Header=yes
+     Write-offs :Account Header>/Root/Active
     Income :Account
      "Other Income" :Account
      "Sales Discounts" :Account
-     "Sales Revenue" :Account Header=yes
+     "Sales Revenue" :Account Header>/Root/Active
     Liability :Account
      "Accounts Payable" :Account
      "Loans Payable" :Account
      "Medicare Levy Payable" :Account
      "Sales Tax Payable" :Account
      "Superannuation Payable" :Account
+    Questions
+     a0 :Question Text="Owner name"
   Calls
    "Create Business" :Call Client=createBusiness
     - :Parameter Name=businessName
     - :Parameter Name=financialYearLabel
-    - :Parameter Name=coaPrototype
+    - :Parameter Name=businessType
     - :Parameter Name="secondaryCurrencies?.join('|')"
-    - :Parameter Name=entityStructure
     - :Parameter Name="partnerNames?.join('|')"
     - :Parameter Name=financialYearStart
     - :Parameter Name=reportingFrequency
+    - :Parameter Name=homeCurrency
    acceptProjectProposalSimple :Call
     - :Parameter Name=reference Type=text
     - :Parameter Name=projectName Type=text
@@ -404,7 +421,6 @@ Root
     - :Parameter Name=financialYearLabel Type=text
     - :Parameter Name=businessType Type=select
     - :Parameter Name=homeCurrency Type=text
-    - :Parameter Name=coaPrototype Type=select
     - :Parameter Name=secondaryCurrencies Type=text
    createCustomer :Call Client=createCustomer
     - :Parameter Name=name
@@ -722,6 +738,8 @@ Root
     - :Parameter Name=itemName
    getBusinessConfigurationReport :Call Client=getBusinessConfigurationReport
     - :Parameter Name=businessName
+   getBusinessTypeAccounts :Call Client=getBusinessTypeAccounts
+    - :Parameter Name=language
    getBusinessTypes :Call Client=getBusinessTypes
    getBusinesses :Call Client=getBusinesses
    getCashFlowForecast :Call Client=getCashFlowForecast
@@ -732,8 +750,6 @@ Root
    getCashPosition :Call Client=getCashPosition
     - :Parameter Name=business
     - :Parameter Name=ledger
-   getCoaPrototypeAccounts :Call Client=getCoaPrototypeAccounts
-    - :Parameter Name=language
    getConceptsWithAlternates :Call Client=getConceptsWithAlternates
    getContact :Call Client=getContact
     - :Parameter Name=name
@@ -1712,12 +1728,113 @@ Root
    Entry
    Field
    Heading
+   Language
+   "Menu Link"
+   "Menu Section" Ordered>/Root/Active
    Parameter
+   Question Ordered>/Root/Active
    Rule
    Screen Ordered>/Root/Active
    Section
    Tile
    Use
+  Languages Default=English
+   Arabic :Language Direction=RTL
+   Danish :Language
+   English :Language
+   French :Language
+   German :Language
+   Hebrew :Language Direction=RTL
+   Italian :Language
+  Menu Ordered>/Root/Active
+   - :"Menu Section" Label="General Ledger"
+    - :"Menu Link" Href="/post" Label="General Journal"
+    - :"Menu Link" Href="/journal" Label="Journal Entries"
+    - :"Menu Link" Href="/recurring" Label="Recurring Transactions"
+    - :"Menu Link" Href="/reconciliation" Label=Reconciliation
+    - :"Menu Link" Href="/gl/fx-adjustment" Label="FX Adjustment"
+    - :"Menu Link" Href="/reports/trial-balance" Label="Trial Balance"
+    - :"Menu Link" Href="/reports/balance-sheet" Label="Balance Sheet"
+    - :"Menu Link" Href="/reports/profit-and-loss" Label="Profit and Loss"
+    - :"Menu Link" Href="/reports/new-stock-on-hand" Label="New Stock on Hand"
+    - :"Menu Link" Href="/reports/compare" Label="Compare Ledgers"
+    - :"Menu Link" Href="/setup/periods" Label="Accounting Periods" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/yearend" Label="Year End Close" "Required Roles"=Administrator
+   - :"Menu Section" Label="Accounts Receivable (Debtors / Sales)"
+    - :"Menu Link" Href="/arap/ar-sale" Label=Sale
+    - :"Menu Link" Href="/arap/cash-sale" Label="Cash Sale"
+    - :"Menu Link" Href="/arap/ar-receipt" Label=Receipt
+    - :"Menu Link" Href="/invoices?type=AR" Label="Sales Invoices"
+    - :"Menu Link" Href="/stock/so" Label="Sales Order"
+    - :"Menu Link" Href="/arap/quotations" Label=Quotation
+    - :"Menu Link" Href="/stock/stock-dispatch" Label="Stock Dispatch"
+    - :"Menu Link" Href="/order-entry/generate-invoices" Label="Generate Sales Invoices"
+    - :"Menu Link" Href="/reports/reminders" Label=Reminders
+    - :"Menu Link" Href="/contacts?focus=customers" Label=Customers
+    - :"Menu Link" Href="/reports/sales" Label="Sales Report"
+    - :"Menu Link" Href="/reports/sales-margin" Label="Sales and Margin"
+    - :"Menu Link" Href="/reports/aged?type=AR" Label="Aged Receivables"
+    - :"Menu Link" Href="/reports/statement" Label="Customer Statement"
+   - :"Menu Section" Label="Accounts Payable (Creditors / Purchasing)"
+    - :"Menu Link" Href="/arap/ap-purchase" Label=Purchase
+    - :"Menu Link" Href="/arap/cash-purchase" Label="Cash Purchase"
+    - :"Menu Link" Href="/arap/ap-payment" Label=Payment
+    - :"Menu Link" Href="/invoices?type=AP" Label="Purchase Invoices"
+    - :"Menu Link" Href="/stock/po" Label="Purchase Order"
+    - :"Menu Link" Href="/arap/rfq" Label="RFQ (Request for Quotation)"
+    - :"Menu Link" Href="/stock/stock-receipt" Label="Stock Receipt"
+    - :"Menu Link" Href="/order-entry/generate-po" Label="Generate Purchase Orders"
+    - :"Menu Link" Href="/locations" Label=Locations
+    - :"Menu Link" Href="/reports/aged?type=AP" Label="Aged Payables"
+   - :"Menu Section" Label=Inventory
+    - :"Menu Link" Href="/contacts?focus=providers" Label=Providers
+    - :"Menu Link" Href="/contacts" Label=Manufacturers
+    - :"Menu Link" Href="/items" Label="Inventory Catalog"
+    - :"Menu Link" Href="/goods-services" Label="Goods & Services"
+    - :"Menu Link" Href="/stock/listing" Label="Inventory Listing"
+    - :"Menu Link" Href="/reports/storage-space" Label="Inventory and Storage"
+    - :"Menu Link" Href="/stock/stock-take" Label="Stock Take"
+    - :"Menu Link" Href="/stock/write-offs" Label="Write-offs & Expiration"
+   - :"Menu Section" Label=Cash
+    - :"Menu Link" Href="/pos" Label="POS Terminal (retail register)"
+    - :"Menu Link" Href="/reports/cash-flow-forecast" Label="Cash Flow Forecast"
+   - :"Menu Section" Label=Vouchers
+    - :"Menu Link" Href="/vouchers/payable" Label="Payable Batch"
+    - :"Menu Link" Href="/vouchers/payment" Label="Payment Batch"
+    - :"Menu Link" Href="/vouchers/general-ledger" Label="General Ledger Batch"
+   - :"Menu Section" Label=HR
+    - :"Menu Link" Href="/contacts" Label="Employee Directory"
+    - :"Menu Link" Href="/hr" Label=Payroll
+   - :"Menu Section" Label=Logistics
+    - :"Menu Link" Href="/stock/transfer" Label="Stock Transfer"
+    - :"Menu Link" Href="/stock/restock" Label="Restock Retail Outlets"
+    - :"Menu Link" Href="/logistics/assembly-bom" Label="Assembly BOM Transfer"
+    - :"Menu Link" Href="/reports/stock-movement" Label="Stock Movement Report"
+    - :"Menu Link" Href="/reports/below-reorder" Label="Below Reorder"
+    - :"Menu Link" Href="/reports/stock-out-risk" Label="Stock-Out Risk"
+   - :"Menu Section" Label=Shipping
+    - :"Menu Link" Href="/shipping" Label=Shipments
+   - :"Menu Section" Label="Projects & Jobs"
+    - :"Menu Link" Href="/projects" Label=Projects
+    - :"Menu Link" Href="/jobs" Label=Jobs
+   - :"Menu Section" Label=Configuration
+    - :"Menu Link" Href="/setup/tree" Label="Entity Tree" "Required Roles"="Administrator|Developer"
+    - :"Menu Link" Href="/editor" Label="Structured Editor" "Required Roles"="Administrator|Developer"
+    - :"Menu Link" Href="/setup/chart-of-accounts" Label="Chart of Accounts" "Required Roles"="Administrator|Developer"
+    - :"Menu Link" Href="/setup/new-business" Label="New Business" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/business-setup" Label="Business Setup" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/business-structure" Label="Business Structure" "Required Roles"=Administrator
+    - :"Menu Link" Href="/reports/business-configuration" Label="Business Configuration Report" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/users" Label=Users "Required Roles"=Administrator
+    - :"Menu Link" Href="/locations" Label=Warehouses "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/bank-accounts" Label="Bank Accounts" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/taxes" Label=Taxes "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/currencies" Label=Currencies "Required Roles"=Administrator
+    - :"Menu Link" Href="/exchange-rates" Label="Exchange Rates" "Required Roles"=Administrator
+    - :"Menu Link" Href="" Label=Hierarchies "Required Roles"=Administrator Subheading=yes
+    - :"Menu Link" Href="/setup/hierarchy" Label="Hierarchies & Products" "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/vocabulary" Label=Vocabulary "Required Roles"=Administrator
+    - :"Menu Link" Href="/setup/translations" Label=Translations "Required Roles"=Administrator
   Screens
    "/" :Screen "Fieldset Class"="page-title welcome" Greet=yes Intro="Choose where to go from the menu on the left." "Needs Session"="/session" Template=forms Title=Welcome
    "/account/password" :Screen "No Session"=yes Template=forms Title="Account Settings"
@@ -2412,16 +2529,14 @@ Root
     - :Section Action=defineProductShape "Add Label"="+ Add dimension" Lines=yes Name=newShape "Submit Label"="Save shape"
      a0 :Field Name=dimension Placeholder="Dimension name (e.g. Location)"
      a1 :Field Name=hierarchy Placeholder="Hierarchy (e.g. Location)"
-   "/setup/new-business" :Screen Intro="Creates a brand-new business and its first real ledger, ready to actually transact in immediately. Only the five top-level report categories (Asset/Liability/Equity/Income/Expense) are genuinely shared across every business here \u2014 the real, named accounts underneath are country-specific prototypes that already exist. Choose which existing prototype's real accounts most closely match this business's own country/jurisdiction below, so you know exactly which real accounts to post to \u2014 this doesn't create anything new, it just shows you what already exists to reuse. If none of these match, the Entity Tree Editor can build a genuinely new set for a country not yet represented here." State=newBusiness Template=forms Title="New Business"
+   "/setup/new-business" :Screen Intro="Creates a brand-new business and its Actual and Budget ledgers, ready to transact in. Its business type is its chart of accounts: a sole trader, a partnership and a company each record their owners differently, so their equity accounts differ; the rest of the chart is the same. The accounts of the business type chosen are listed below." State=newBusiness Template=forms Title="New Business"
     - :Field Control=hidden Name=created
-    - :Field Control=hidden Default=English Name=prototype
     - :Field Control=hidden Default="Sole Trader" Name=businessType
     - :Field Control=text Default=AUD Hint="The business's own (native) currency, recorded with it; its bank accounts come after." Label="Home currency" Name=homeCurrency
     - :Field Control=text Label="Other currencies traded" Name=currencies Placeholder="e.g. EUR USD" "When State"=created
-    - :Section Name=typeNote Text="This only changes the Balance Sheet's own equity section \u2014 Sole Trader needs nothing extra (the real, shared Owner's Equity account already exists); the others get their own real, additional equity accounts." "When State"=new
     - :Section Columns="question=Question" Each=businessTypeQuestions "Empty Text"="This business type asks nothing more." Name=questions "When State"=new
      a0 :Field Label=Answer Name=answer
-    - :Section Name=accounts Table=prototypeAccounts Title="Real accounts this prototype actually uses:" "When State"=new
+    - :Section Name=accounts Table=businessTypeAccounts Title="The accounts of this business type" "When State"=new
     - :Section Initial=newBusiness Kept=yes Name=create Once=yes Outcome=createBusiness "Result Class"="outcome business-admin-credentials" "Saving Label"="Creating\u2026" "Submit Label"="Create Business"
      a0 :Field Label="Business Name" Name=businessName Placeholder="e.g. Corner Store Pty Ltd"
      a1 :Field Hint="Creates both a real Actual ledger for ongoing transactions and a real Budget ledger for this financial year. Free text, not computed from today's date \u2014 a real fiscal year start genuinely varies by country." Label="Financial Year" Name=financialYear Placeholder="e.g. 2026-27"
@@ -2429,7 +2544,6 @@ Root
      a4 :Field Hint="For a Partnership or a Pty Ltd Company: its partners or members, separated by commas." Label=Partners Name=partners Placeholder="e.g. Alice Nguyen, Bob Lee"
      a5 :Field Hint="Only for a business that expects to take real cash in another currency \u2014 each gets its own real Cash at Bank account." Label="Additional currencies accepted as cash" Name=cashCurrencies Placeholder="e.g. EUR"
      a6 :Field Choices=businessTypes Control=select Label="Business type" Name=businessType Sets=businessType
-     a7 :Field Control=select Label="Chart of Accounts prototype to reuse" Name=prototype Options="English=English_/_generic German=German French=French" Sets=prototype
      a8 :Field Control=select Hint="How often this business closes its books \u2014 annually is the simplest and most common choice." Label="Reporting Period" Name=reportingFrequency Options="annual=Annual biannual=Biannual_(every_6_months) quarterly=Quarterly monthly=Monthly"
     - :Section Action=nominateBank Name=bank "Submit Label"="+ Add bank account" Title="Nominate each real bank account" "When State"=created
      a0 :Field Label="Bank name" Name=bankName Placeholder="e.g. Westpac Business Cheque" Reset=yes
