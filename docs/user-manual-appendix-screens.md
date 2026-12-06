@@ -154,7 +154,7 @@ A real, complete reference of every real screen this application has a route for
 |---|---|
 | Entity Tree | Implemented |
 | Structured Editor | Implemented |
-| Chart of Accounts (dedicated screen) | Not yet implemented |
+| Chart of Accounts (dedicated screen) | Implemented |
 | New Business | Implemented |
 | Business Setup | Implemented |
 | Users | Implemented |

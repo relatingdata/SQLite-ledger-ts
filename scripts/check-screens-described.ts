@@ -8,7 +8,9 @@
 // - every hand-written web page (a +page.svelte in git under
 //   frontend/src/routes) is listed;
 // - every listed one exists, so deleting a screen removes it from the list;
-// - no route is both generated (has a Template) and hand-written.
+// - no route is both generated (has a Template) and hand-written;
+// - a menu link (backend/src/db-seed.ts) is marked notImplemented exactly
+//   when its screen's template is `not-implemented`.
 //
 // Run via `make check-screens-described`; part of `make check-manual`.
 import { execSync } from 'node:child_process';
@@ -39,7 +41,23 @@ for (const line of entities.split('\n')) {
   if (m) templated.add(m[1]);
 }
 
+const stubs = new Set<string>();
+const screens = new Set<string>();
+for (const line of entities.split('\n')) {
+  const m = /^ {3}"([^"]+)" :Screen /.exec(line);
+  if (!m) continue;
+  screens.add(m[1]);
+  if (/Template=not-implemented\b/.test(line)) stubs.add(m[1]);
+}
+const seed = readFileSync(join(ROOT, 'backend/src/db-seed.ts'), 'utf8');
+const menuLinks = [...seed.matchAll(/href: '([^']+)'(, notImplemented: true)?/g)].map((m) => ({ href: m[1], flagged: m[2] !== undefined }));
+
 const failures: string[] = [];
+for (const link of menuLinks) {
+  if (!screens.has(link.href)) continue;
+  if (link.flagged && !stubs.has(link.href)) failures.push(`Menu link ${link.href} is marked notImplemented in backend/src/db-seed.ts, but its screen is built: remove the flag.`);
+  if (!link.flagged && stubs.has(link.href)) failures.push(`Menu link ${link.href} leads to a not-implemented screen: mark it notImplemented in backend/src/db-seed.ts.`);
+}
 const compare = (what: string, actual: string[], list: string[]) => {
   for (const a of actual) if (!list.includes(a)) failures.push(`${what} ${a} is written by hand but not listed in docs/pm-application-config.md: describe it in application/application.entities instead.`);
   for (const l of list) if (!actual.includes(l)) failures.push(`${what} ${l} is listed in docs/pm-application-config.md but no longer exists: remove it from the list.`);

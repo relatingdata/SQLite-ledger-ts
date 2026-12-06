@@ -626,8 +626,10 @@ the entities and its hand-written page deleted; until then it is listed
 here, and `make check-screens-described`
 (`scripts/check-screens-described.ts`, part of `make check-manual`) fails
 on a hand-written screen not listed here, on a listed screen that no
-longer exists (so the list only shrinks), and on a route that is both
-generated and hand-written.
+longer exists (so the list only shrinks), on a route that is both
+generated and hand-written, and on a menu link (`backend/src/db-seed.ts`)
+marked `notImplemented` whose screen is built, or not marked whose
+screen's template is `not-implemented`.
 
 Hand-written web pages (`frontend/src/routes`, by route): none.
 
