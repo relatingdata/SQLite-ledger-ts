@@ -862,11 +862,15 @@ screenshot. Each one:
 make test-steps                 # every test, API path, a new database file each (MIDDLEWARE=legacy)
 make test-steps-browser         # every test in the browser, `make reset-db ensure-servers` before each
 make test-steps-core            # every test, API path, on the core middleware through its frontend API
+make test-steps-browser-core    # every test in the browser on the core: servers run MIDDLEWARE=core, checks through its frontend API
 make test-steps TEST=a,b        # only those
 ```
 
 `make test` runs `make test-steps` and `make test-steps-core`, so every
-standalone test runs on both middlewares. On the API path the browser-only
+standalone test runs on both middlewares. In the browser on the core
+(`run-step-tests.ts core-ui`), a session step is made in the page and
+through the frontend API, and each check (`CORE_API_VERIFY`) reads the
+running server, so the page's own work is what is checked. On the API path the browser-only
 steps are skipped, so a test still builds and checks its data there.
 
 ### The common steps (`shared-fixtures/common/`)

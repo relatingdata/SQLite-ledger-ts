@@ -13,7 +13,7 @@ import { getProfitAndLossByAxis } from '../src/db-matrix-reports.js';
 import * as auth from '../src/auth.js';
 import { unescapeAscii } from '../../shared-fixtures/csv.js';
 import { TerminalPage } from './terminal-page.js';
-import { CoreApiClient, runStepViaFrontendApi } from './core-api-client.js';
+import { CoreApiClient, runStepViaFrontendApi, CORE_API_VERIFY } from './core-api-client.js';
 import { resetCore } from '../src/core/api.js';
 
 // Which middleware serves the API path. With `MIDDLEWARE=core` every step
@@ -1319,7 +1319,7 @@ function screenshotFile(name: string, screenshotDir: string): string {
   return `${name.includes('/') ? join(__dirname, '../../docs', name) : resolve(screenshotDir, name)}.png`;
 }
 
-export async function runStepViaUi(page: Page, step: Step, screens: Map<string, Screen>, screenshotDir: string): Promise<{ ok: boolean; error?: string }> {
+export async function runStepViaUi(page: Page, step: Step, screens: Map<string, Screen>, screenshotDir: string, coreApi?: CoreApiClient): Promise<{ ok: boolean; error?: string }> {
   try {
     const screen = screens.get(step.screen_name);
     const args = buildArgs(step, screen);
@@ -1437,7 +1437,13 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
       }
       await page.screenshot({ path: screenshotPath(step.screenshot, screenshotDir), fullPage: true });
     }
-    if (step.verify) {
+    if (step.verify && coreApi) {
+      // On the core, the page's work is checked through the core's
+      // frontend API, against the same running server.
+      const verify = CORE_API_VERIFY[step.verify];
+      if (!verify) return { ok: false, error: `No check named "${step.verify}" for the frontend API.` };
+      if (!(await verify(args, coreApi))) return { ok: false, error: `Verify "${step.verify}" returned false.` };
+    } else if (step.verify) {
       const verifyFn = VERIFY_REGISTRY[step.verify];
       if (!verifyFn) return { ok: false, error: `No real verify registry entry for "${step.verify}".` };
       if (!verifyFn(args)) return { ok: false, error: `Verify "${step.verify}" returned false.` };
@@ -1535,6 +1541,17 @@ async function main() {
     console.log(`Frontend API: ${coreApi.transport}`);
   }
   const runApiStep = async (step: Step) => (USE_CORE ? runStepViaFrontendApi(step, screens, coreApi) : runStepViaApi(step, screens));
+  // The browser on the core: the server runs MIDDLEWARE=core, and the
+  // checks go through its frontend API, signed in as the page is (a
+  // session step is made on both).
+  const runStepViaUiOnCore = async (step: Step) => {
+    const result = await runStepViaUi(await ensureUiPage(), step, screens, screenshotDir, USE_CORE ? coreApi : undefined);
+    if (result.ok && USE_CORE && screens.get(step.screen_name)?.screen_kind === 'session') {
+      const mirrored = await runStepViaFrontendApi({ ...step, verify: '' }, screens, coreApi);
+      if (!mirrored.ok) return mirrored;
+    }
+    return result;
+  };
 
   if (args.includes('--pretty')) {
     console.log(prettyPrintSteps(args.includes('--steps') && !onlyN ? allSteps.slice(0, stepsArg) : allSteps, screens));
@@ -1605,7 +1622,7 @@ async function main() {
       }
       const stepStart = Date.now();
       let result = stepPath === 'ui'
-        ? await runStepViaUi(await ensureUiPage(), step, screens, screenshotDir)
+        ? await runStepViaUiOnCore(step)
         : stepPath === 'text'
           ? await runStepViaText(await ensureTextTerminal(), step, screens, screenshotDir)
           : await runApiStep(step);

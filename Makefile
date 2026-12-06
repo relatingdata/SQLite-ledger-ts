@@ -276,6 +276,11 @@ test-steps-core: generate
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))
 
+# The standalone tests in the browser, on the core middleware: the
+# servers run MIDDLEWARE=core on a fresh database for each test.
+test-steps-browser-core: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts core-ui $(subst $(comma), ,$(TEST))
+
 # All four tutorial fixtures, one after another, via the API path.
 test-e2e-tutorials:
 	$(MAKE) test-e2e-tutorial
