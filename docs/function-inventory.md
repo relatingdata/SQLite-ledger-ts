@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1494 functions (1208 exported); 1086 are called from production code; 42 only from tests or tooling; 366 from nowhere the compiler could find.
+- **Backend:** 1495 functions (1208 exported); 1088 are called from production code; 42 only from tests or tooling; 365 from nowhere the compiler could find.
 - **Frontend library:** 788 functions (686 exported); 140 are called from production code; 9 only from tests or tooling; 639 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -52,7 +52,6 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 - `backend/src/call-dispatch/reports.ts`: `reportsFunctions.getBusinessReports`, `reportsFunctions.getChartOfAccounts`, `reportsFunctions.getBankAccounts`, `reportsFunctions.getCashPosition`, `reportsFunctions.getCashFlowForecast`, `reportsFunctions.registerBankAccount`, `reportsFunctions.unregisterBankAccount`, `reportsFunctions.getSalesReport`, `reportsFunctions.getTrialBalance`, `reportsFunctions.getBalanceSheet`, `reportsFunctions.getReportCurrencies`, `reportsFunctions.getLedgerDateRange`, `reportsFunctions.getProfitAndLoss`, `reportsFunctions.getDrillDown`, `reportsFunctions.getProfitAndLossByHierarchy`, `reportsFunctions.getProfitAndLossByHierarchyTree`, `reportsFunctions.getTrialBalanceComparison`, `reportsFunctions.getProfitAndLossComparison`
 - `backend/src/call-dispatch/stock-lots.ts`: `stockLotsFunctions.writeOffItems`, `stockLotsFunctions.receiveLot`, `stockLotsFunctions.consumeFromLots`, `stockLotsFunctions.getExpiringStock`
 - `backend/src/call-dispatch/stock.ts`: `stockFunctions.stagePurchaseOrder`, `stockFunctions.postPurchaseOrder`, `stockFunctions.getOrderStatus`, `stockFunctions.stageOrderReceipt`, `stockFunctions.postOrderReceipt`, `stockFunctions.stageSalesOrder`, `stockFunctions.postSalesOrder`, `stockFunctions.stageOrderDispatch`, `stockFunctions.postOrderDispatch`
-- `backend/src/core/tax.ts`: `removeTaxRate`
 - `backend/src/db-journal.ts`: `ensureLocationScopedAccount`
 - `backend/src/db.ts`: `typeCategoryOrItemsRootName.validate`
 - `backend/src/drivers/gleam-entity-driver.ts`: `GleamEntityDriver.reparent`, `GleamEntityDriver.relate`, `GleamEntityDriver.revoke`, `GleamEntityDriver.hasTag`, `GleamEntityDriver.setAttr`, `GleamEntityDriver.getAttr`, `GleamEntityDriver.resolveAncestor`, `GleamEntityDriver.descendantsWithDepth`, `GleamEntityDriver.ancestorChain`, `GleamEntityDriver.getMany`, `GleamEntityDriver.findAll`, `GleamEntityDriver.findByNameContaining`
@@ -3472,7 +3471,7 @@ Called from: production: core/calls-entities.ts (run ×4)
 encodeInvoice(i: Instance, inv: invoices.CoreInvoice): string
 ```
 
-Called from: production: core/calls-invoices.ts (run ×2)
+Called from: production: core/calls-invoices.ts (run ×3)
 
 **`byId`**
 
@@ -3480,7 +3479,7 @@ Called from: production: core/calls-invoices.ts (run ×2)
 byId(i: Instance, id: string): invoices.CoreInvoice
 ```
 
-Called from: production: core/calls-invoices.ts (run ×3)
+Called from: production: core/calls-invoices.ts (run ×5)
 
 **`allocated`**
 
@@ -3505,6 +3504,14 @@ settlementParams(who: string): string[]
 ```
 
 Called from: production: core/calls-invoices.ts ((module level) ×2)
+
+**`invoiceLines`**
+
+```
+invoiceLines(lines: string[][]): invoices.CoreInvoiceLine[]
+```
+
+Called from: production: core/calls-invoices.ts (run ×1)
 
 ### `backend/src/core/calls-ledger.ts`
 
@@ -3656,7 +3663,7 @@ Called from: production: core/calls-reports.ts (run ×1)
 encodeList(values: string[]): string
 ```
 
-Called from: production: core/calls-invoices.ts (encodeInvoice ×3, run ×1); core/calls-ledger.ts (run ×2); core/calls-reports.ts (encodeTree ×2, lines ×1, profitAndLoss ×1, run ×8, walk ×1); core/calls-session.ts (run ×1, userRow ×1)
+Called from: production: core/calls-invoices.ts (encodeInvoice ×3, run ×2); core/calls-ledger.ts (run ×2); core/calls-reports.ts (encodeTree ×2, lines ×1, profitAndLoss ×1, run ×8, walk ×1); core/calls-session.ts (run ×1, userRow ×1)
 
 **`globalUser`**
 
@@ -3830,7 +3837,7 @@ Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-busines
 inst(a: Args, s: Session): Instance
 ```
 
-Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×113, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×27); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×9); core/calls-ledger.ts (run ×12); core/calls-operations.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×29)
+Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×112, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×27); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×18); core/calls-ledger.ts (run ×12); core/calls-operations.ts (run ×12); core/calls-reports.ts (run ×6); core/calls-structure.ts (run ×29)
 
 ### `backend/src/core/core.ts`
 
@@ -4636,7 +4643,7 @@ Called from: production: core/invoices.ts (createInvoice ×1, discardDraftInvoic
 createInvoice(inst: Instance, input: NewInvoice): CoreInvoice
 ```
 
-Called from: production: core/api.ts (run ×3); core/invoices.ts (generateSalesInvoices ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×3); core/calls-invoices.ts (run ×1); core/invoices.ts (generateSalesInvoices ×1) · tests: 2 call(s) in 1 file(s)
 
 **`invoice`** *(exported)*
 
@@ -4652,7 +4659,7 @@ Called from: tests: 1 call(s) in 1 file(s)
 invoices(inst: Instance, type?: InvoiceType, source?: string): CoreInvoice[]
 ```
 
-Called from: production: core/calls-invoices.ts (byId ×1, run ×1); core/invoices.ts (proposeSalesInvoices ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/calls-invoices.ts (byId ×1, run ×2); core/invoices.ts (proposeSalesInvoices ×1) · tests: 1 call(s) in 1 file(s)
 
 **`postInvoice`** *(exported)*
 
@@ -4660,7 +4667,7 @@ Called from: production: core/calls-invoices.ts (byId ×1, run ×1); core/invoic
 postInvoice(inst: Instance, reference: string, account: string, taxAccountGiven?: string): Node
 ```
 
-Called from: production: core/api.ts (run ×2) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×2); core/calls-invoices.ts (run ×1) · tests: 2 call(s) in 1 file(s)
 
 **`proposeSalesInvoices`** *(exported)*
 
@@ -4684,7 +4691,7 @@ Called from: production: core/calls-operations.ts (run ×1); core/invoices.ts (p
 generateSalesInvoices(inst: Instance, date: string): string[]
 ```
 
-Called from: production: core/api.ts (run ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×1); core/calls-invoices.ts (run ×1) · tests: 1 call(s) in 1 file(s)
 
 **`discardDraftInvoice`** *(exported)*
 
@@ -4692,7 +4699,7 @@ Called from: production: core/api.ts (run ×1) · tests: 1 call(s) in 1 file(s)
 discardDraftInvoice(inst: Instance, reference: string): void
 ```
 
-Called from: production: core/api.ts (run ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/calls-invoices.ts (run ×1) · tests: 2 call(s) in 1 file(s)
 
 ### `backend/src/core/jobs.ts`
 
@@ -5732,7 +5739,7 @@ Called from: production: core/api.ts (run ×1); core/reorder.ts (generatePurchas
 generatePurchaseOrders(inst: Instance, date: string): string[]
 ```
 
-Called from: production: core/api.ts (run ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×1); core/calls-invoices.ts (run ×1) · tests: 1 call(s) in 1 file(s)
 
 ### `backend/src/core/reports.ts`
 
@@ -6046,7 +6053,7 @@ Called from: production: core/core.ts (Instance.sums ×1)
 setTaxRate(inst: Instance, name: string, rate: number, jurisdiction?: string): CoreTaxRate
 ```
 
-Called from: production: core/api.ts (run ×1)
+Called from: production: core/api.ts (run ×1); core/calls-invoices.ts (run ×1)
 
 **`read`**
 
@@ -6062,7 +6069,7 @@ Called from: production: core/tax.ts (taxRates ×1)
 taxRates(inst: Instance): CoreTaxRate[]
 ```
 
-Called from: production: core/tax.ts (taxRate ×1)
+Called from: production: core/calls-invoices.ts (run ×1); core/tax.ts (taxRate ×1)
 
 **`taxRate`** *(exported)*
 
@@ -6078,7 +6085,7 @@ Called from: production: core/invoices.ts (createInvoice ×1, postInvoice ×1); 
 removeTaxRate(inst: Instance, name: string): void
 ```
 
-Called from: nowhere the compiler could find.
+Called from: production: core/calls-invoices.ts (run ×1)
 
 **`taxOn`** *(exported)*
 

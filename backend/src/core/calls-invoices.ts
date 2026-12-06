@@ -8,6 +8,8 @@ import { NotFound, Refused, type Instance } from './core.js';
 import * as invoices from './invoices.js';
 import * as currency from './currency.js';
 import * as staging from './staging.js';
+import * as tax from './tax.js';
+import * as reorder from './reorder.js';
 import { encodeList } from './calls-session.js';
 import { type CoreCall, inst } from './context.js';
 
@@ -41,7 +43,62 @@ function stageSettlement(i: Instance, reference: string, contact: string, amount
 
 const settlementParams = (who: string) => ['reference', 'businessName', 'ledger', who, 'amountMinor', 'transdate', 'description'];
 
+/** An invoice's lines from the request's line items: description,
+ * quantity, unit price, amount, tax. */
+function invoiceLines(lines: string[][]): invoices.CoreInvoiceLine[] {
+  return lines.map(([description, , , amount, taxMinor]) => ({ description, amount: Number(amount), tax: taxMinor === '' || taxMinor === undefined ? 0 : Number(taxMinor) }));
+}
+
 export const INVOICE_CALLS: Record<string, CoreCall> = {
+  createInvoice: {
+    params: ['invoiceType', 'businessName', 'ledger', 'reference', 'counterpartyName', 'invoiceDate', 'description', 'taxCode'],
+    run: (a, s, _t, lines) => {
+      const inv = invoices.createInvoice(inst(a, s), { type: a.invoiceType as invoices.InvoiceType, reference: a.reference, counterparty: a.counterpartyName, date: a.invoiceDate || undefined, lines: invoiceLines(lines), taxCode: a.taxCode || undefined });
+      return { row: [inv.id] };
+    },
+  },
+  // A draft posted: to the revenue or expense account, its tax to the tax
+  // account (or its tax rate's).
+  postInvoiceById: {
+    params: ['id', 'revenueOrExpenseAccount', 'taxAccount', 'restockInventory'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      void invoices.postInvoice(i, byId(i, a.id).reference, a.revenueOrExpenseAccount, a.taxAccount || undefined);
+    },
+  },
+  listDraftInvoices: {
+    params: ['businessName', 'ledger', 'invoiceType'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const drafts = invoices.invoices(i, a.invoiceType as invoices.InvoiceType, 'all').filter((x) => x.status === 'draft').reverse();
+      return { row: [encodeList(drafts.map((inv) => encodeInvoice(i, inv)))] };
+    },
+  },
+  discardDraftInvoice: {
+    params: ['id'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      invoices.discardDraftInvoice(i, byId(i, a.id).reference);
+    },
+  },
+  generateSalesInvoices: {
+    params: ['businessName', 'ledger', 'date'],
+    run: (a, s) => ({ header: ['reference'], rows: invoices.generateSalesInvoices(inst(a, s), a.date).map((r) => [r]) }),
+  },
+  generatePurchaseOrders: {
+    params: ['businessName', 'ledger', 'date'],
+    run: (a, s) => ({ header: ['reference'], rows: reorder.generatePurchaseOrders(inst(a, s), a.date).map((r) => [r]) }),
+  },
+  listTaxRates: {
+    params: ['businessName'],
+    run: (a, s) => ({ header: ['name', 'rate', 'jurisdiction', 'account'], rows: tax.taxRates(inst(a, s)).map((r) => [r.name, r.rate, r.jurisdiction, r.account]) }),
+  },
+  setTaxRate: {
+    params: ['businessName', 'name', 'rate', 'jurisdiction'],
+    run: (a, s) => ({ row: [tax.setTaxRate(inst(a, s), a.name, Number(a.rate), a.jurisdiction).account] }),
+  },
+  removeTaxRate: { params: ['businessName', 'name'], run: (a, s) => tax.removeTaxRate(inst(a, s), a.name) },
+
   listInvoices: {
     params: ['businessName', 'ledger', 'invoiceType', 'source', 'limit', 'offset'],
     run: (a, s) => {

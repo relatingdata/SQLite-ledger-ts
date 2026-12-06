@@ -292,10 +292,6 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   },
   // One row per invoice of a type (AR, AP or both) and source: reference,
   // counterparty, date, status, total and tax.
-  discardDraftInvoice: {
-    params: ['businessName', 'reference'],
-    run: (a, s) => void invoices.discardDraftInvoice(inst(a, s), a.reference),
-  },
   // A sales order for a service, placed and delivered in full today: the
   // delivery posts the sale.
   dispatchSalesOrderSimple: {
