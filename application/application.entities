@@ -2684,10 +2684,8 @@ Root
     - :Field Control=text Label=Reference Name=reference Placeholder="e.g. INV-1001" Reset=yes
     - :Field Control=text Label="Sales Order" Name=order Placeholder="e.g. SO-1001" Reacts=orderStatus
     - :Field Choices=customers Control=choose Empty="Select customer\u2026" Grow=yes Label=Customer Name=customer
-    - :Field Control=checkbox Label="This is a service \u2014 no physical stock or cost of goods sold to recognize" Name=isService
-    - :Field Choices=postableAccounts Control=choose Empty="Select account\u2026" Grow=yes Label="Item / cost account" Name=item Unless=isService
-    - :Field Choices=postableAccounts Control=choose Empty="Select quantity account\u2026" Label="Stock quantity account" Name=itemQty Unless=isService
-    - :Field Control=amount Label="Unit cost" Name=unitCost Reset=yes Unless=isService
+    - :Field Choices=items Control=choose Empty="Select item\u2026" Grow=yes Label=Item Name=item
+    - :Field Choices=locations Control=choose Empty="Select location\u2026" Label=Location Name=location
     - :Field Control=quantity Label=Quantity Name=quantity Reset=yes
     - :Field Control=amount Label="Sale price per unit" Name=salePrice Reset=yes
     - :Field Control=percent Label="Tax %" Name=taxRate Reset=yes
@@ -2697,9 +2695,8 @@ Root
     - :Field Control=text Label=Reference Name=reference Placeholder="e.g. RCPT-1001" Reset=yes
     - :Field Control=text Label="Purchase Order" Name=order Placeholder="e.g. PO-1001" Reacts=orderStatus
     - :Field Choices=providers Control=choose Empty="Select provider\u2026" Grow=yes Label=Provider Name=provider
-    - :Field Choices=postableAccounts Control=choose Empty="Select account\u2026" Grow=yes Label="Item / account (what this receipt is for)" Name=item
-    - :Field Control=checkbox Label="This is a service \u2014 no physical stock quantity to track" Name=isService
-    - :Field Choices=postableAccounts Control=choose Empty="Select quantity account\u2026" Label="Stock quantity account" Name=itemQty Unless=isService
+    - :Field Choices=items Control=choose Empty="Select item\u2026" Grow=yes Label=Item Name=item
+    - :Field Choices=locations Control=choose Empty="Select location\u2026" Label=Location Name=location
     - :Field Control=quantity Label=Quantity Name=quantity Reset=yes
     - :Field Control=amount Label=Value Name=value Reset=yes
     - :Field Control=percent Label="Tax %" Name=taxRate Reset=yes

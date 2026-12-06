@@ -106,3 +106,59 @@ export const POS_CALLS: Record<string, CoreCall> = {
     },
   },
 };
+
+// --- orders ----------------------------------------------------------------------
+
+/** What is left of an order: its quantity and value less what has been
+ * delivered against it. */
+function orderLeft(i: Instance, reference: string): { quantity: number; value: number } {
+  const order = i.entry(reference);
+  if (!order) throw new NotFound(`No order named "${reference}".`);
+  const accounts = i.store.entryLines(order.id).filter((l) => l.amount > 0).map((l) => l.account);
+  let quantity = 0;
+  let value = 0;
+  for (const l of i.store.accountLines(accounts)) {
+    if (l.entry !== order.id && i.core.related(l.entry, 'Order')?.id !== order.id) continue;
+    if (i.unitOf(l.account) === '') value += l.amount;
+    else quantity += l.amount;
+  }
+  return { quantity, value };
+}
+
+const orderParams = (who: string) => ['businessName', 'ledger', 'reference', who, 'item', 'quantity', 'priceMinor', 'location', 'transdate', 'description'];
+
+export const ORDER_CALLS: Record<string, CoreCall> = {
+  // A purchase or sales order: a commitment, posted only to counter
+  // accounts, until a receipt or dispatch delivers it.
+  placePurchaseOrder: {
+    params: orderParams('provider'),
+    run: (a, s) => void ops.placePurchaseOrder(inst(a, s), a.reference, a.provider, a.item, Number(a.quantity), Math.round(Number(a.quantity) * Number(a.priceMinor)), a.transdate || undefined),
+  },
+  placeSalesOrder: {
+    params: orderParams('customer'),
+    run: (a, s) => void ops.placeSalesOrder(inst(a, s), a.reference, a.customer, a.item, Number(a.quantity), Math.round(Number(a.quantity) * Number(a.priceMinor)), a.transdate || undefined),
+  },
+  getOrderStatus: {
+    params: ['reference'],
+    run: (a, s) => {
+      const left = orderLeft(inst({}, s), a.reference);
+      return { row: [left.quantity, left.value] };
+    },
+  },
+  // Goods or a service received against a purchase order, at its value,
+  // into a location.
+  receiveOrder: {
+    params: ['businessName', 'ledger', 'reference', 'order', 'provider', 'item', 'location', 'quantity', 'valueMinor', 'taxMinor', 'transdate'],
+    run: (a, s) => {
+      const q = Number(a.quantity);
+      void ops.purchase(inst(a, s), { item: a.item, location: a.location || undefined, quantity: q, unitMinor: Number(a.valueMinor) / q, counterparty: a.provider, taxMinor: Number(a.taxMinor) || 0, order: a.order, reference: a.reference, date: a.transdate || undefined });
+    },
+  },
+  // Goods or a service delivered against a sales order from a location,
+  // at its sale price; its cost is first in, first out.
+  dispatchOrder: {
+    params: ['businessName', 'ledger', 'reference', 'order', 'customer', 'item', 'location', 'quantity', 'priceMinor', 'taxMinor', 'transdate'],
+    run: (a, s) =>
+      void ops.sell(inst(a, s), { item: a.item, location: a.location || undefined, quantity: Number(a.quantity), unitMinor: Number(a.priceMinor), counterparty: a.customer, taxMinor: Number(a.taxMinor) || 0, order: a.order, reference: a.reference, date: a.transdate || undefined }),
+  },
+};

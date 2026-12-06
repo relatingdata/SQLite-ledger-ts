@@ -15,6 +15,10 @@ import {
   getEntityTree,
   getAccounts,
   listContacts,
+  placePurchaseOrder,
+  placeSalesOrder,
+  receiveOrder,
+  dispatchOrder,
   listContactTypes,
   createContact,
   createItem,
@@ -44,11 +48,6 @@ import {
   deleteBomComponent,
   receiveIntoStorageStock,
   resolveReceiveAccounts,
-  stagePurchaseOrder,
-  postPurchaseOrder,
-  stageSalesOrder,
-  stageOrderReceipt,
-  postOrderReceipt,
   getOrderStatus,
   getTrialBalance,
   getBelowReorderStock,
@@ -107,7 +106,6 @@ import {
   type ProfitAndLoss,
   type ProfitAndLossComparisonLine,
   type ReconciliationPreview,
-  postSalesOrder,
   createQuotation,
   createRfq,
   listQuotations,
@@ -247,8 +245,6 @@ import {
   confirmRestockPickedLine,
   dispatchRestockRun,
   type RestockLineInput,
-  stageOrderDispatch,
-  postOrderDispatch,
   exportInvoicePdf,
   getJournalEntry,
   reverseJournalEntry,
@@ -911,57 +907,33 @@ export const actions: Record<string, (c: Context, v: Values, lines: Line[]) => P
     if (!v.reference?.trim() || !v.order?.trim() || !v.provider || !v.item || !v.quantity || !v.value) {
       throw new Invalid('Reference, PO reference, provider, item, quantity, and value are all required.');
     }
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
     const value_minor = parseMinorUnits(v.value);
-    await stageOrderReceipt({
-      reference: v.reference, business, ledger, po_reference: v.order, item: v.item,
-      item_qty: v.isService ? undefined : v.itemQty || undefined,
-      vendor: v.provider, quantity: parseQuantity(v.quantity), value_minor,
-      tax_minor: v.taxRate ? Math.round(value_minor * (Number(v.taxRate) / 100)) : 0,
-      transdate: v.transdate, description: v.description || undefined,
+    await receiveOrder(asBusinessName(c.business), asLedgerName(c.ledger), {
+      reference: v.reference.trim(), order: v.order.trim(), provider: v.provider, item: v.item, location: v.location,
+      quantity: parseQuantity(v.quantity), value_minor, tax_minor: v.taxRate ? Math.round(value_minor * (Number(v.taxRate) / 100)) : 0, transdate: v.transdate,
     });
-    await postOrderReceipt(v.reference, business, ledger);
     return `Receipt ${v.reference} recorded against ${v.order}.`;
   },
   /** Fulfills (all or part of) a Sales Order: ships the item (with its
    * cost of goods sold at the unit cost, unless it is a service) and
    * invoices the customer at the sale price plus tax. */
   orderDispatch: async (c, v) => {
-    if (!v.reference?.trim() || !v.order?.trim() || !v.customer || !v.quantity || !v.salePrice) {
-      throw new Invalid('Reference, SO reference, customer, quantity, and sale price are all required.');
+    if (!v.reference?.trim() || !v.order?.trim() || !v.customer || !v.item || !v.quantity || !v.salePrice) {
+      throw new Invalid('Reference, SO reference, customer, item, quantity, and sale price are all required.');
     }
-    if (!v.isService && (!v.item || !v.itemQty || !v.unitCost)) {
-      throw new Invalid('For a physical item, the item account, quantity account, and unit cost are all required.');
-    }
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
-    const sale = parseQuantity(v.quantity) * parseMinorUnits(v.salePrice);
-    await stageOrderDispatch({
-      reference: v.reference, business, ledger, so_reference: v.order,
-      item: v.isService ? undefined : v.item,
-      item_qty: v.isService ? undefined : v.itemQty,
-      unit_cost_minor: v.isService ? undefined : parseMinorUnits(v.unitCost),
-      customer: v.customer, quantity: parseQuantity(v.quantity), sale_price_minor: parseMinorUnits(v.salePrice),
-      tax_minor: v.taxRate ? Math.round(sale * (Number(v.taxRate) / 100)) : 0,
-      transdate: v.transdate, description: v.description || undefined,
+    const quantity = parseQuantity(v.quantity);
+    const price_minor = parseMinorUnits(v.salePrice);
+    await dispatchOrder(asBusinessName(c.business), asLedgerName(c.ledger), {
+      reference: v.reference.trim(), order: v.order.trim(), customer: v.customer, item: v.item, location: v.location,
+      quantity, price_minor, tax_minor: v.taxRate ? Math.round(quantity * price_minor * (Number(v.taxRate) / 100)) : 0, transdate: v.transdate,
     });
-    await postOrderDispatch(v.reference, business, ledger);
     return `Dispatch ${v.reference} recorded against ${v.order}.`;
   },
   salesOrder: async (c, v) => {
     if (!v.reference?.trim() || !v.customer || !v.item || !v.quantity || !v.price) {
       throw new Invalid('Reference, customer, item, quantity, and price are all required.');
     }
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
-    await stageSalesOrder({
-      reference: v.reference, business, ledger, customer: asCustomerName(v.customer), item: asAccountName(v.item),
-      quantity: parseQuantity(v.quantity), price_minor: parseMinorUnits(v.price),
-      location: v.deliveryLocation ? asLocationName(v.deliveryLocation) : undefined,
-      transdate: v.transdate, description: v.description || undefined,
-    });
-    await postSalesOrder(v.reference, business, ledger);
+    await placeSalesOrder(asBusinessName(c.business), asLedgerName(c.ledger), { reference: v.reference.trim(), party: v.customer, item: v.item, quantity: parseQuantity(v.quantity), price_minor: parseMinorUnits(v.price), location: v.deliveryLocation, transdate: v.transdate, description: v.description });
     return `Sales Order ${v.reference} placed for ${v.customer}.`;
   },
   /** A quotation (side AR) or a request for quotation (side AP): an order
@@ -987,21 +959,7 @@ export const actions: Record<string, (c: Context, v: Values, lines: Line[]) => P
     if (!v.reference?.trim() || !v.provider || !v.item || !v.quantity || !v.price) {
       throw new Invalid('Reference, provider, item, quantity, and price are all required.');
     }
-    const business = asBusinessName(c.business);
-    const ledger = asLedgerName(c.ledger);
-    await stagePurchaseOrder({
-      reference: v.reference,
-      business,
-      ledger,
-      vendor: asProviderName(v.provider),
-      item: asAccountName(v.item),
-      quantity: parseQuantity(v.quantity),
-      price_minor: parseMinorUnits(v.price),
-      location: v.deliveryLocation ? asLocationName(v.deliveryLocation) : undefined,
-      transdate: v.transdate,
-      description: v.description || undefined,
-    });
-    await postPurchaseOrder(v.reference, business, ledger);
+    await placePurchaseOrder(asBusinessName(c.business), asLedgerName(c.ledger), { reference: v.reference.trim(), party: v.provider, item: v.item, quantity: parseQuantity(v.quantity), price_minor: parseMinorUnits(v.price), location: v.deliveryLocation, transdate: v.transdate, description: v.description });
     return `Purchase Order ${v.reference} placed with ${v.provider}.`;
   },
 };

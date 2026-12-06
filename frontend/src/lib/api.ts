@@ -1451,6 +1451,18 @@ export const stageOrderDispatch = (input: OrderDispatchInput) =>
 export const postOrderDispatch = (reference: string, business: BusinessName, ledger: LedgerName) =>
   callRow('postOrderDispatch', [reference, business, ledger], () => undefined);
 
+/** An order with a provider or a customer: committed, posted to no
+ * account the business reports until a receipt or dispatch delivers it. */
+export interface OrderInput { reference: string; party: string; item: string; quantity: number; price_minor: number; location?: string; transdate?: string; description?: string }
+const orderValues = (business: BusinessName, ledger: LedgerName, o: OrderInput) => [business, ledger, o.reference, o.party, o.item, String(o.quantity), String(o.price_minor), o.location, o.transdate, o.description];
+export const placePurchaseOrder = (business: BusinessName, ledger: LedgerName, o: OrderInput) => callRow('placePurchaseOrder', orderValues(business, ledger, o), () => undefined);
+export const placeSalesOrder = (business: BusinessName, ledger: LedgerName, o: OrderInput) => callRow('placeSalesOrder', orderValues(business, ledger, o), () => undefined);
+/** Goods or a service received against a purchase order, into a location. */
+export const receiveOrder = (business: BusinessName, ledger: LedgerName, r: { reference: string; order: string; provider: string; item: string; location?: string; quantity: number; value_minor: number; tax_minor: number; transdate?: string }) =>
+  callRow('receiveOrder', [business, ledger, r.reference, r.order, r.provider, r.item, r.location, String(r.quantity), String(r.value_minor), String(r.tax_minor), r.transdate], () => undefined);
+/** Goods or a service dispatched against a sales order, from a location. */
+export const dispatchOrder = (business: BusinessName, ledger: LedgerName, d: { reference: string; order: string; customer: string; item: string; location?: string; quantity: number; price_minor: number; tax_minor: number; transdate?: string }) =>
+  callRow('dispatchOrder', [business, ledger, d.reference, d.order, d.customer, d.item, d.location, String(d.quantity), String(d.price_minor), String(d.tax_minor), d.transdate], () => undefined);
 export const getOrderStatus = (reference: string) =>
   callRow('getOrderStatus', [reference], (f) => ({ quantity: Number(f[0]), value_minor: Number(f[1]) }));
 

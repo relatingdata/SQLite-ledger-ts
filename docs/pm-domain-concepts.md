@@ -5,17 +5,15 @@ what it does not have.
 
 ## Sale and purchase of services (non-inventory items)
 
-There is no Service entity. A service is a Stock Receipt or Stock
-Dispatch line without a quantity.
-
-- **Where**: the Stock Receipt (`/stock/stock-receipt`, generated)
-  and Stock Dispatch (`/stock/stock-dispatch`, generated) pages
-  have an `isService` checkbox ("This is a service — no physical stock
-  quantity to track"). Ticked, the page sends `item_qty: undefined` to
-  `stageOrderReceipt` or `stageOrderDispatch`.
-- **What changes**: the money and tax legs post as usual. There is no
-  `-QTY` posting, no cost of goods sold and no change to any item's
-  quantity on hand.
+A service is an item that is not stored (Storable = no; Goods & Services
+marks it "Service"). It is received and dispatched like any other item.
+- **Where**: the Stock Receipt (`/stock/stock-receipt`) and Stock Dispatch
+  (`/stock/stock-dispatch`) pages take the item and a location;
+  `receiveOrder` and `dispatchOrder` (*Core Middleware*) send it to
+  `ops.purchase` or `ops.sell`.
+- **What changes**: the money and tax legs post as usual. A service has
+  no quantity on hand: a purchase of one goes to its cost of goods sold,
+  and a sale of one has no cost to take out of stock.
 - **In reports**: a service is in no inventory report
   (`getInventoryListing`, `getStockMovementReport`, below-reorder) and
   in every financial one (Trial Balance, P&L, Balance Sheet, Sales
