@@ -530,7 +530,7 @@ test('bank reconciliation: the statement matched, the bank\'s own items posted, 
   ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Banking', homeCurrency: 'AUD' });
   const b = core.open('admin', 'Banking');
   const cash = b.accountNamed('Cash and Bank').id;
-  b.post('JE-CAPITAL', [{ account: cash, amount: 500000 }, { account: b.accountNamed("Owner's Equity").id, amount: -500000 }], { date: '2027-03-01' });
+  b.post('JE-CAPITAL', [{ account: cash, amount: 500000 }, { account: b.accountNamed("Owner's Capital").id, amount: -500000 }], { date: '2027-03-01' });
   b.post('CHQ-1001', [{ account: b.accountNamed('Rent').id, amount: 120000 }, { account: cash, amount: -120000 }], { date: '2027-03-02' });
   const csv = 'Date,Description,Amount,Reference\n2027-03-01,Deposit,5000.00,JE-CAPITAL\n2027-03-03,Account service fee,-12.50,\n2027-03-31,Interest,3.10,';
   assert.deepEqual(reconcile.importStatement(b, 'Cash and Bank', csv), { imported: 3, skipped: 0 });
@@ -680,7 +680,7 @@ test('catalog: goods and services with their group in an item hierarchy of the b
   assert.throws(() => ops.receiveStock(b, 'R-1', 'Call-out', undefined, 1), Refused, 'a service is not stocked');
 });
 
-test('charts of accounts: each business type uses its own chart from the application data, differing in equity; a business with no type uses the English chart', () => {
+test('business types: each is its own chart of accounts, from the application data, differing in equity; a business with no type is a sole trader', () => {
   const core = fresh();
   const global = core.open('admin', GLOBAL_BUSINESS);
   const business = (type: string | undefined, has: string[]) => {
@@ -694,6 +694,6 @@ test('charts of accounts: each business type uses its own chart from the applica
   business('Partnership', ["Partners' Capital", "Partners' Current Accounts", "Partners' Drawings"]);
   const company = business('Pty Ltd Company', ['Share Capital', 'Dividends', 'Retained Earnings']);
   assert.throws(() => company.accountNamed("Owner's Drawings"), NotFound, 'a company has no owner drawings');
-  business(undefined, ["Owner's Equity"]);
+  business(undefined, ["Owner's Capital"]);
   assert.deepEqual(core.things(core.at(['Application', 'Business Types']).id, 'Business Type').map((t) => t.name).sort(), ['Incorporated Company', 'Partnership', 'Pty Ltd Company', 'Sole Trader']);
 });

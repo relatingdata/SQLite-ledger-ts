@@ -32,7 +32,6 @@ export interface NewBusiness {
   financialYear?: string;
   businessType?: string;
   homeCurrency?: string;
-  chartOfAccounts?: string;
   secondaryCurrencies?: string;
 }
 
@@ -50,7 +49,6 @@ export function createBusiness(inst: Instance, input: NewBusiness): Node {
       'Financial Year': input.financialYear,
       'Business Type': input.businessType,
       'Home Currency': input.homeCurrency,
-      'Chart of Accounts': input.chartOfAccounts,
       'Secondary Currencies': input.secondaryCurrencies,
     };
     for (const [relation, value] of Object.entries(facts)) if (optional(value)) core.relate(business.id, relation, value!, inst.id);

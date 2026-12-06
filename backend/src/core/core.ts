@@ -47,6 +47,10 @@ const INSTALL_USER = 0;
 /** The application data (docs/pm-application-config.md): the charts of
  * accounts a business draws on, a piece at a time, and the business types
  * that choose among them, are read from it, never written in the code. */
+/** The business type, and so the chart of accounts, of a business created
+ * without one. */
+export const DEFAULT_BUSINESS_TYPE = 'Sole Trader';
+
 const APPLICATION_DATA = fileURLToPath(new URL('../../../application/application.entities', import.meta.url));
 
 function applicationData(): { store: Store; application: Node } {
@@ -229,9 +233,9 @@ export class Core {
       const locationTypes = this.ensure('Location Types', application.id, by);
       for (const type of ['Retail', 'Warehouse']) this.thing(type, locationTypes.id, 'Location Type', by);
 
-      // The charts of accounts and the business types, from the
-      // application data: an account is an entity there with a Kind, a
-      // header one has Header=yes; a business type points at its chart.
+      // The business types, from the application data: each is its chart
+      // of accounts. An account is an entity there with a Kind; a header
+      // one has Header=yes.
       const data = applicationData();
       const isThing = (n: Node) => !!data.store.child(n.id, 'Kind');
       const plant = (from: Node, under: number) => {
@@ -241,16 +245,9 @@ export class Core {
           plant(entry, account.id);
         }
       };
-      const charts = this.ensure('Charts of Accounts', application.id, by);
-      const fromCharts = data.store.child(data.application.id, 'Charts of Accounts');
-      for (const chart of fromCharts ? data.store.children(fromCharts.id) : []) plant(chart, this.ensure(chart.name, charts.id, by).id);
       const types = this.ensure('Business Types', application.id, by);
       const fromTypes = data.store.child(data.application.id, 'Business Types');
-      for (const type of fromTypes ? data.store.children(fromTypes.id).filter(isThing) : []) {
-        const node = this.thing(type.name, types.id, 'Business Type', by);
-        const chart = data.store.child(type.id, 'Chart of Accounts');
-        if (chart?.relation != null) this.relate(node.id, 'Chart of Accounts', data.store.get(chart.relation).name, by);
-      }
+      for (const type of fromTypes ? data.store.children(fromTypes.id).filter(isThing) : []) plant(type, this.thing(type.name, types.id, 'Business Type', by).id);
       data.store.close();
 
       const businesses = this.ensure('Businesses', root.id, by);
@@ -523,18 +520,10 @@ export class Instance {
     return this.core.ensure('Accounts', this.ledger.id, this.id);
   }
 
-  /** The chart of accounts the business's type uses, from the application
-   * data's business types. */
-  private businessTypeChart(): string | undefined {
-    const type = this.core.value(this.business.id, 'Business Type');
-    const node = type ? this.core.at(['Application', 'Business Types']) : undefined;
-    const found = node && this.store.child(node.id, type!);
-    return found && this.core.value(found.id, 'Chart of Accounts');
-  }
-
+  /** The business's chart of accounts: its business type, from the
+   * application data, Sole Trader when it has none. */
   private chartRoot(): Node {
-    const chart = this.core.value(this.business.id, 'Chart of Accounts') ?? this.businessTypeChart() ?? 'English CoA';
-    return this.core.at(['Application', 'Charts of Accounts', chart]);
+    return this.core.at(['Application', 'Business Types', this.core.value(this.business.id, 'Business Type') ?? DEFAULT_BUSINESS_TYPE]);
   }
 
   /** The local instance of a global chart account, with the accounts above

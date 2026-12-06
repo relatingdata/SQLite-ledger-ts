@@ -6,7 +6,7 @@
 "Include","../common/business.csv"
 "Include","../common/bank-account.csv"
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","500000"
-"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-500000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-500000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 "Stage Journal Line","CHQ-1001","${business}","Actual","Rent","120000"
 "Stage Journal Line","CHQ-1001","${business}","Actual","Cash and Bank","-120000"

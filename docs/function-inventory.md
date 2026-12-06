@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1433 functions (1198 exported); 1023 are called from production code; 44 only from tests or tooling; 366 from nowhere the compiler could find.
+- **Backend:** 1432 functions (1197 exported); 1022 are called from production code; 44 only from tests or tooling; 366 from nowhere the compiler could find.
 - **Frontend library:** 781 functions (679 exported); 142 are called from production code; 9 only from tests or tooling; 630 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3402,7 +3402,7 @@ Called from: production: core/api.ts (resetCore ×1) · tests: 1 call(s) in 1 fi
 Core.ensure(name: string, parent: number | null, by: number): Node
 ```
 
-Called from: production: core/core.ts (Core.copy ×2, Core.ensurePath ×1, Core.install ×16, Core.relate ×2, Instance.accountsRoot ×1, Instance.branch ×1, and 2 more); core/currency.ts (createPosTerminal ×1); core/ops.ts (acceptProposal ×1, copy ×1, createBusiness ×2, instantiateProposal ×1, prototypesRoot ×1, saveHierarchyPrototype ×1, and 1 more); core/reconcile.ts (statementsOf ×1)
+Called from: production: core/core.ts (Core.copy ×2, Core.ensurePath ×1, Core.install ×14, Core.relate ×2, Instance.accountsRoot ×1, Instance.branch ×1, and 2 more); core/currency.ts (createPosTerminal ×1); core/ops.ts (acceptProposal ×1, copy ×1, createBusiness ×2, instantiateProposal ×1, prototypesRoot ×1, saveHierarchyPrototype ×1, and 1 more); core/reconcile.ts (statementsOf ×1)
 
 **`Core.ensurePath`** *(exported)*
 
@@ -3418,7 +3418,7 @@ Called from: production: core/core.ts (Core.install ×1)
 Core.at(path: string[]): Node
 ```
 
-Called from: production: core/core.ts (Core.business ×1, Instance.businessTypeChart ×1, Instance.chartRoot ×1, Instance.globalBranch ×1); core/ops.ts (createBusiness ×1, listHierarchyPrototypes ×1, prototypesRoot ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/core.ts (Core.business ×1, Instance.chartRoot ×1, Instance.globalBranch ×1); core/ops.ts (createBusiness ×1, listHierarchyPrototypes ×1, prototypesRoot ×1) · tests: 1 call(s) in 1 file(s)
 
 **`Core.relate`** *(exported)*
 
@@ -3426,7 +3426,7 @@ Called from: production: core/core.ts (Core.business ×1, Instance.businessTypeC
 Core.relate(thing: number, relation: string, target: Target, by: number): void
 ```
 
-Called from: production: core/catalog.ts (saveCatalogItem ×3); core/core.ts (Core.install ×5, Core.thing ×1, Instance.contactAccount ×1, Instance.hierarchy ×1, Instance.instantiate ×1, Instance.localise ×1, and 4 more); core/currency.ts (addBankAccount ×1, addCurrency ×1, cashIn ×1, createPosTerminal ×2, inCurrency ×2, setContactCurrency ×1, and 1 more); core/invoices.ts (createInvoice ×9, discardDraftInvoice ×1, generateSalesInvoices ×3, postInvoice ×1); core/jobs.ts (closeJob ×1, openJob ×2, recordCard ×5); core/ops.ts (acceptProposal ×12, buildBankCurrencyStructure ×2, clockOff ×1, clockOn ×1, copy ×1, createBusiness ×2, and 21 more); core/reconcile.ts (autoMatch ×1, closeReconciliation ×1, importStatement ×4, postBankItems ×1); core/reorder.ts (setItemLocationLevels ×2); and 2 more file(s)
+Called from: production: core/catalog.ts (saveCatalogItem ×3); core/core.ts (Core.install ×4, Core.thing ×1, Instance.contactAccount ×1, Instance.hierarchy ×1, Instance.instantiate ×1, Instance.localise ×1, and 4 more); core/currency.ts (addBankAccount ×1, addCurrency ×1, cashIn ×1, createPosTerminal ×2, inCurrency ×2, setContactCurrency ×1, and 1 more); core/invoices.ts (createInvoice ×9, discardDraftInvoice ×1, generateSalesInvoices ×3, postInvoice ×1); core/jobs.ts (closeJob ×1, openJob ×2, recordCard ×5); core/ops.ts (acceptProposal ×12, buildBankCurrencyStructure ×2, clockOff ×1, clockOn ×1, copy ×1, createBusiness ×2, and 21 more); core/reconcile.ts (autoMatch ×1, closeReconciliation ×1, importStatement ×4, postBankItems ×1); core/reorder.ts (setItemLocationLevels ×2); and 2 more file(s)
 
 **`Core.related`** *(exported)*
 
@@ -3442,7 +3442,7 @@ Called from: production: core/api.ts (run ×1); core/core.ts (Core.instanceOf ×
 Core.value(thing: number, relation: string): string | undefined
 ```
 
-Called from: production: core/api.ts (run ×3); core/catalog.ts (catalog ×2); core/core.ts (Core.number ×1, Instance.businessTypeChart ×2, Instance.chartRoot ×1, Instance.contactAccount ×1, Instance.post ×1, Instance.sameProduct ×1, and 2 more); core/currency.ts (homeCurrency ×1, lots ×2, secondaryCurrencies ×1, terminalCurrency ×1, terminalDrawers ×1); core/invoices.ts (read ×5); core/jobs.ts (requireOpen ×1, value ×1); core/ops.ts (acceptProposal ×3, buildBankCurrencyStructure ×1, carryForward ×1, clockOff ×1, createBusiness ×1, createHierarchyFromPrototype ×1, and 8 more); core/reconcile.ts (ledgerLines ×1, statementLines ×3); and 3 more file(s) · tests: 5 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×3); core/catalog.ts (catalog ×2); core/core.ts (Core.number ×1, Instance.chartRoot ×1, Instance.contactAccount ×1, Instance.post ×1, Instance.sameProduct ×1, Instance.unitOf ×2, and 1 more); core/currency.ts (homeCurrency ×1, lots ×2, secondaryCurrencies ×1, terminalCurrency ×1, terminalDrawers ×1); core/invoices.ts (read ×5); core/jobs.ts (requireOpen ×1, value ×1); core/ops.ts (acceptProposal ×3, buildBankCurrencyStructure ×1, carryForward ×1, clockOff ×1, createBusiness ×1, createHierarchyFromPrototype ×1, and 8 more); core/reconcile.ts (ledgerLines ×1, statementLines ×3); and 3 more file(s) · tests: 5 call(s) in 1 file(s)
 
 **`Core.number`** *(exported)*
 
@@ -3763,14 +3763,6 @@ Instance.accountsRoot(): Node
 ```
 
 Called from: production: core/api.ts (exists ×1); core/core.ts (Instance.accountNamed ×1, Instance.chartAccount ×1, Instance.existingProductAccount ×1, Instance.existingQuantityAccount ×1, Instance.folder ×1, Instance.instantiate ×1, and 2 more); core/ops.ts (mirror ×2, renameByName ×1, rollover ×1, stocked ×1); core/reports.ts (inventoryListing ×1) · tests: 6 call(s) in 1 file(s)
-
-**`Instance.businessTypeChart`** *(exported)*
-
-```
-Instance.businessTypeChart(): string | undefined
-```
-
-Called from: production: core/core.ts (Instance.chartRoot ×1)
 
 **`Instance.chartRoot`** *(exported)*
 
@@ -5412,7 +5404,7 @@ Called from: production: core/api.ts (ensureValue ×1, postStaged ×1, run ×9, 
 Store.get(id: number): Node
 ```
 
-Called from: production: core/core.ts (Core.copy ×1, Core.ensurePath ×1, Core.install ×1, Core.related ×1, Instance.instantiate ×1, Instance.post ×1, and 1 more); core/ops.ts (mirror ×2, renameByName ×1, rollover ×2); core/reconcile.ts (ledgerLines ×1); core/reorder.ts (itemLevels ×1); core/store.ts (Store.point ×1, Store.rename ×1); entities/entities-text.ts (path ×1, target ×1, write ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/core.ts (Core.copy ×1, Core.ensurePath ×1, Core.related ×1, Instance.instantiate ×1, Instance.post ×1, Instance.typeOf ×2); core/ops.ts (mirror ×2, renameByName ×1, rollover ×2); core/reconcile.ts (ledgerLines ×1); core/reorder.ts (itemLevels ×1); core/store.ts (Store.point ×1, Store.rename ×1); entities/entities-text.ts (path ×1, target ×1, write ×1) · tests: 2 call(s) in 1 file(s)
 
 **`Store.child`** *(exported)*
 
@@ -5420,7 +5412,7 @@ Called from: production: core/core.ts (Core.copy ×1, Core.ensurePath ×1, Core.
 Store.child(parent: number | null, name: string): Node | undefined
 ```
 
-Called from: production: core/core.ts (applicationData ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×5, Core.open ×4, and 13 more); core/currency.ts (addBankAccount ×1, inCurrency ×1, lots ×1, terminalNode ×2); core/invoices.ts (orderDeliveries ×1); core/ops.ts (acceptProposal ×1, createBusiness ×1, createHierarchyFromPrototype ×1, createUser ×1, getLines ×1, instantiateProposal ×1, and 7 more); core/reconcile.ts (lockedThrough ×1, statementLines ×1); core/reorder.ts (setItemLocationLevels ×1); core/reports.ts (inventoryListing ×2); core/store.ts (Store.create ×1, Store.rename ×1); and 1 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
+Called from: production: core/core.ts (applicationData ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, Core.open ×4, and 12 more); core/currency.ts (addBankAccount ×1, inCurrency ×1, lots ×1, terminalNode ×2); core/invoices.ts (orderDeliveries ×1); core/ops.ts (acceptProposal ×1, createBusiness ×1, createHierarchyFromPrototype ×1, createUser ×1, getLines ×1, instantiateProposal ×1, and 7 more); core/reconcile.ts (lockedThrough ×1, statementLines ×1); core/reorder.ts (setItemLocationLevels ×1); core/reports.ts (inventoryListing ×2); core/store.ts (Store.create ×1, Store.rename ×1); and 1 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
 
 **`Store.children`** *(exported)*
 
@@ -5428,7 +5420,7 @@ Called from: production: core/core.ts (applicationData ×2, Core.at ×2, Core.bu
 Store.children(parent: number): Node[]
 ```
 
-Called from: production: core/core.ts (Core.copy ×1, Core.install ×2, Core.things ×1, plant ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); core/reorder.ts (itemLevels ×1, preferredSource ×1); entities/entities-text.ts (kids ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/core.ts (Core.copy ×1, Core.install ×1, Core.things ×1, plant ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); core/reorder.ts (itemLevels ×1, preferredSource ×1); entities/entities-text.ts (kids ×1) · tests: 2 call(s) in 1 file(s)
 
 **`Store.create`** *(exported)*
 

@@ -147,7 +147,6 @@ function sale(a: Args, s: Session): void {
   ops.sell(inst(a, s), { item: a.itemName, location: a.locationName, quantity: Number(a.quantity), unitMinor: Number(a.unitPriceMinor) });
 }
 
-const CHARTS: Record<string, string> = { 'English / generic': 'English CoA' };
 const SALE_PARAMS = ['businessName', 'locationName', 'itemName', 'quantity', 'unitPriceMinor', 'ledger'];
 const optionalDate = (text: string) => text || undefined;
 
@@ -231,7 +230,6 @@ export const CORE_CALLS: Record<string, CoreCall> = {
         financialYear: a.financialYearLabel,
         businessType: a.businessType,
         homeCurrency: a.homeCurrency,
-        chartOfAccounts: a.coaPrototype ? (CHARTS[a.coaPrototype] ?? a.coaPrototype) : undefined,
         secondaryCurrencies: a.secondaryCurrencies,
       }),
   },
