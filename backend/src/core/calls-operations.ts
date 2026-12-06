@@ -9,6 +9,8 @@ import { NotFound, Refused, today, type Instance } from './core.js';
 import * as ops from './ops.js';
 import * as currency from './currency.js';
 import { type CoreCall, inst } from './context.js';
+import type { Node } from './store.js';
+import { encodeList } from './calls-session.js';
 
 export const OPERATION_CALLS: Record<string, CoreCall> = {
   createJob: { params: ['businessName', 'job', 'customer'], run: (a, s) => jobs.openJob(inst(a, s), a.job, a.customer || undefined) },
@@ -160,5 +162,95 @@ export const ORDER_CALLS: Record<string, CoreCall> = {
     params: ['businessName', 'ledger', 'reference', 'order', 'customer', 'item', 'location', 'quantity', 'priceMinor', 'taxMinor', 'transdate'],
     run: (a, s) =>
       void ops.sell(inst(a, s), { item: a.item, location: a.location || undefined, quantity: Number(a.quantity), unitMinor: Number(a.priceMinor), counterparty: a.customer, taxMinor: Number(a.taxMinor) || 0, order: a.order, reference: a.reference, date: a.transdate || undefined }),
+  },
+};
+
+// --- restocking outlets and the movement report -----------------------------------
+
+/** A restock run: the items picked so far (`Picked: <item>`). */
+function restockRun(i: Instance, run: string) {
+  return i.store.tx(() => i.core.ensure(run, i.branch('Restock Runs').id, i.id));
+}
+
+export const RESTOCK_CALLS: Record<string, CoreCall> = {
+  // The picking list of a run: each line to pick at the warehouse, and
+  // whether it is picked.
+  getRestockPickingList: {
+    params: ['runReference', 'warehouseName'],
+    run: (a, s, _t, lines) => {
+      const i = inst({}, s);
+      const run = restockRun(i, a.runReference);
+      return {
+        header: ['invoiceLineId', 'item', 'quantity', 'shelfSide', 'rack', 'level', 'picked'],
+        rows: lines.map(([item, quantity], n) => [n + 1, item, quantity, '', '', '', String(i.core.value(run.id, `Picked: ${item}`) === 'yes')]),
+      };
+    },
+  },
+  confirmRestockPickedLine: {
+    params: ['runReference', 'item', 'businessName', 'ledger'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const run = restockRun(i, a.runReference);
+      i.store.tx(() => i.core.relate(run.id, `Picked: ${a.item}`, 'yes', i.id));
+    },
+  },
+  // The run's lines moved from the warehouse to the outlet.
+  dispatchRestockRun: {
+    params: ['runReference', 'businessName', 'ledger', 'warehouseName', 'retailOutletName', 'transdate'],
+    run: (a, s, _t, lines) => {
+      const i = inst(a, s);
+      if (lines.length === 0) throw new Refused('Nothing to dispatch.');
+      i.store.tx(() => lines.forEach(([item, quantity], n) => void ops.transferStock(i, `${a.runReference}-${n + 1}`, item, a.warehouseName, a.retailOutletName, Number(quantity))));
+    },
+  },
+  // Every movement of stock over a period: receipts, transfers between
+  // locations and sales, read from the on-hand quantity lines of each entry.
+  getStockMovementReport: {
+    params: ['businessName', 'ledger', 'fromDate', 'toDate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const quantities = i.store.child(i.accountsRoot().id, 'Quantities');
+      const onHand = quantities && i.store.child(quantities.id, 'On Hand');
+      const accounts = onHand ? i.core.things(onHand.id, 'Account') : [];
+      const byEntry = new Map<number, { account: Node; amount: number; date: string }[]>();
+      for (const l of i.store.accountLines(accounts.map((x) => x.id))) {
+        if ((a.fromDate && l.date < a.fromDate) || (a.toDate && l.date > a.toDate)) continue;
+        byEntry.set(l.entry, [...(byEntry.get(l.entry) ?? []), { account: i.store.get(l.account), amount: l.amount, date: l.date }]);
+      }
+      const hierarchies = (() => {
+        const root = i.existingBranch('Hierarchy');
+        return (root ? i.core.things(root.id, 'Hierarchy') : []).map((h) => h.name);
+      })();
+      const itemOf = (n: Node) => i.core.related(n.id, 'Item');
+      const placeOf = (n: Node) => i.core.related(n.id, 'Location')?.name ?? '';
+      // The item's value in each item hierarchy, the location's in each
+      // location hierarchy.
+      const values = (account: Node) => {
+        const item = itemOf(account);
+        const location = i.core.related(account.id, 'Location');
+        return encodeList(hierarchies.flatMap((h) => [h, (item && i.core.related(item.id, h)?.name) ?? (location && i.core.related(location.id, h)?.name) ?? '']));
+      };
+      const income = new Set(i.statementAccounts().filter((x) => x.type === 'Income').map((x) => x.node.id));
+      const receipts: string[] = [];
+      const transfers: string[] = [];
+      const sales: string[] = [];
+      for (const [entry, ls] of byEntry) {
+        const counterparty = i.core.related(entry, 'Counterparty')?.name ?? '';
+        const ins = ls.filter((l) => l.amount > 0);
+        const outs = ls.filter((l) => l.amount < 0);
+        if (ins.length > 0 && outs.length > 0) {
+          for (const o of outs) {
+            const to = ins.find((x) => itemOf(x.account)?.id === itemOf(o.account)?.id);
+            transfers.push(encodeList([itemOf(o.account)?.name ?? '', values(o.account), String(-o.amount), o.date, placeOf(o.account), to ? placeOf(to.account) : '']));
+          }
+        } else if (ins.length > 0) {
+          for (const x of ins) receipts.push(encodeList([itemOf(x.account)?.name ?? '', values(x.account), String(x.amount), x.date, placeOf(x.account), counterparty]));
+        } else {
+          const revenue = -i.store.entryLines(entry).filter((l) => income.has(l.account)).reduce((t, l) => t + l.amount, 0);
+          for (const o of outs) sales.push(encodeList([itemOf(o.account)?.name ?? '', values(o.account), String(-o.amount), o.date, placeOf(o.account), counterparty, String(revenue)]));
+        }
+      }
+      return { row: [encodeList(receipts), encodeList(transfers), encodeList(sales)] };
+    },
   },
 };
