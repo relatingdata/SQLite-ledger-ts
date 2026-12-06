@@ -15,6 +15,8 @@ import {
   getEntityTree,
   getAccounts,
   listContacts,
+  createItem,
+  deleteItem,
   listItems,
   listLocations,
   postOnAccountInvoice,
@@ -2079,9 +2081,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   addItem: async (c, v) => {
     const name = v.name?.trim() ?? '';
     if (!name) throw new Error(t('Enter a name.'));
-    const parentId = await itemsRootId(c.business);
-    await createEntity({ name, parentId });
-    await setItem(name, { description: null, unit_of_measure: null, upc: null });
+    await createItem(c.business, name);
     if (v.group) await setHierarchyTag(name, v.hierarchy, v.group);
     return { picked: name, pickedKind: 'member', pickedGroup: v.group ?? '' };
   },
@@ -2097,11 +2097,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   deletePicked: async (c, v) => {
     if (!v.picked || !confirmed(`${t(v.pickedKind === 'group' ? 'Delete this group? This cannot be undone.' : 'Delete this item? This cannot be undone.')}\n\n${t(v.picked)}`)) return;
     if (v.pickedKind === 'group') await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
-    else {
-      const target = (await getEntityTree(c.business)).find((e) => e.name === v.picked);
-      if (!target) throw new Error(`${t('No real entity named')} \u201c${v.picked}\u201d.`);
-      await revokeEntity(target.id);
-    }
+    else await deleteItem(c.business, v.picked);
     return { picked: '', pickedKind: '', pickedGroup: '' };
   },
   /** Adds an item hierarchy (hierarchyName) and shows it. */

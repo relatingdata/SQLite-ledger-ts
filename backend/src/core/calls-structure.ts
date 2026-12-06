@@ -3,7 +3,7 @@
 // the shape the frontend's API module reads (frontend/src/lib/api.ts).
 // Docs: docs/pm-core-middleware.md, "The frontend API".
 
-import { NotFound, Refused, type Instance } from './core.js';
+import { NotFound, Refused, HIERARCHY_KINDS, type HierarchyKind, type Instance } from './core.js';
 import * as ops from './ops.js';
 import type { Node } from './store.js';
 import { type CoreCall, inst, openCore } from './context.js';
@@ -144,4 +144,169 @@ export const STRUCTURE_CALLS: Record<string, CoreCall> = {
       return { header: ['hierarchy', 'of', 'value'], rows };
     },
   },
+};
+
+// --- items and hierarchies ---------------------------------------------------
+
+/** The business's items as the catalog lists them. */
+function itemRows(i: Instance): (string | number)[][] {
+  const root = i.existingBranch('Items');
+  const items = root ? i.core.things(root.id, 'Item') : [];
+  const value = (n: Node, r: string) => i.core.value(n.id, r) ?? '';
+  return items.map((it) => {
+    const sources = i.store.child(it.id, 'Sources');
+    return [it.name, value(it, 'Description'), value(it, 'Unit Of Measure'), value(it, 'Barcode'), value(it, 'Retail Price'), sources ? i.store.children(sources.id).length : 0, value(it, 'Storage Origin'), '', items.length];
+  });
+}
+
+/** A value of the business's hierarchy, by name. */
+function hierarchyValue(i: Instance, hierarchy: string, name: string): Node {
+  const node = i.existing('Hierarchy', hierarchy);
+  const value = node && i.core.all(node.id, 'Value').find((v) => v.name === name);
+  if (!value) throw new NotFound(`No "${name}" in ${hierarchy}.`);
+  return value;
+}
+
+export const ITEM_CALLS: Record<string, CoreCall> = {
+  listItems: {
+    params: ['businessName', 'limit', 'offset'],
+    run: (a, s) => {
+      const rows = itemRows(inst(a, s));
+      const offset = Number(a.offset) || 0;
+      const page = a.limit ? rows.slice(offset, offset + Number(a.limit)) : rows;
+      const header = ['name', 'description', 'unit_of_measure', 'upc', 'retail_price_minor', 'source_count', 'storage_origin', 'product', 'totalCount'];
+      return { header, rows: page.length > 0 ? page : [['', '', '', '', '', 0, '', '', 0]] };
+    },
+  },
+  createItem: {
+    params: ['businessName', 'name', 'storable'],
+    run: (a, s) => {
+      const name = a.name.trim();
+      if (!name) throw new Refused('An item needs a name.');
+      const i = inst(a, s);
+      if (i.existing('Items', name)) throw new Refused(`An item named "${name}" already exists.`);
+      ops.createItem(i, name, a.storable !== 'false');
+    },
+  },
+  deleteItem: {
+    params: ['businessName', 'name'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const item = i.existing('Items', a.name);
+      if (!item) throw new NotFound(`No item named "${a.name}".`);
+      const accounts = i.core.all(i.accountsRoot().id, 'Account').filter((x) => i.core.related(x.id, 'Item')?.id === item.id);
+      if (accounts.some((x) => i.store.hasLines(x.id))) throw new Refused(`"${a.name}" has stock or postings and cannot be deleted.`);
+      i.store.tx(() => i.core.relate(item.id, 'Retired', true, i.id));
+    },
+  },
+  getItem: {
+    params: ['name'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const item = i.existing('Items', a.name);
+      if (!item) return { row: ['0', '', '', '', ''] };
+      const value = (r: string) => i.core.value(item.id, r) ?? '';
+      return { row: ['1', value('Description'), value('Unit Of Measure'), value('Barcode'), value('Retail Price')] };
+    },
+  },
+  setItem: {
+    params: ['name', 'description', 'unitOfMeasure', 'upc'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const item = i.existing('Items', a.name);
+      if (!item) throw new NotFound(`No item named "${a.name}".`);
+      i.store.tx(() => {
+        i.core.relate(item.id, 'Description', a.description || null, i.id);
+        i.core.relate(item.id, 'Unit Of Measure', a.unitOfMeasure || null, i.id);
+        i.core.relate(item.id, 'Barcode', a.upc || null, i.id);
+      });
+    },
+  },
+  createHierarchy: {
+    params: ['businessName', 'hierarchyName', 'of'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      if (!(HIERARCHY_KINDS as readonly string[]).includes(a.of)) throw new Refused(`A hierarchy is of ${HIERARCHY_KINDS.join(' or ')}.`);
+      i.store.tx(() => i.hierarchy(a.hierarchyName.trim(), a.of as HierarchyKind));
+      return { row: [a.hierarchyName.trim()] };
+    },
+  },
+  deleteHierarchy: {
+    params: ['businessName', 'hierarchyName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const node = i.existing('Hierarchy', a.hierarchyName);
+      if (!node) throw new NotFound(`No hierarchy named "${a.hierarchyName}".`);
+      if (i.core.things(node.id, 'Value').length > 0) throw new Refused(`"${a.hierarchyName}" still has values.`);
+      i.store.tx(() => i.core.relate(node.id, 'Retired', true, i.id));
+    },
+  },
+  createHierarchyValue: {
+    params: ['businessName', 'hierarchyName', 'valueName', 'parentValueName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const name = a.valueName.trim();
+      if (!name) throw new Refused('A value needs a name.');
+      i.store.tx(() => {
+        i.valueOf(a.hierarchyName, name);
+        if (a.parentValueName) ops.setGroup(i, name, a.hierarchyName, a.parentValueName);
+      });
+      return { row: [name] };
+    },
+  },
+  deleteHierarchyValue: {
+    params: ['businessName', 'hierarchyName', 'valueName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const value = hierarchyValue(i, a.hierarchyName, a.valueName);
+      const used = (root: string) => {
+        const branch = i.existingBranch(root);
+        return !!branch && i.core.things(branch.id).some((t) => i.core.related(t.id, a.hierarchyName)?.id === value.id);
+      };
+      const nested = i.core.all(i.existing('Hierarchy', a.hierarchyName)!.id, 'Value').some((v) => i.core.related(v.id, a.hierarchyName)?.id === value.id);
+      if (used('Items') || used('Locations') || nested) throw new Refused(`"${a.valueName}" still has something in it.`);
+      i.store.tx(() => i.core.relate(value.id, 'Retired', true, i.id));
+    },
+  },
+  setHierarchyTag: {
+    params: ['entityName', 'hierarchyName', 'parentName'],
+    run: (a, s) => {
+      ops.setGroup(inst({}, s), a.entityName, a.hierarchyName, a.parentName);
+      return { row: [a.entityName, a.hierarchyName, a.parentName] };
+    },
+  },
+  getHierarchyTag: { params: ['entityName', 'hierarchyName'], run: (a, s) => ({ row: [ops.groupOf(inst({}, s), a.entityName, a.hierarchyName) ?? ''] }) },
+  deleteHierarchyTag: {
+    params: ['entityName', 'hierarchyName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const thing = i.anything(a.entityName);
+      if (!thing) throw new NotFound(`Nothing named "${a.entityName}".`);
+      i.store.tx(() => i.core.relate(thing.id, a.hierarchyName, null, i.id));
+    },
+  },
+  // Every tag of one hierarchy: what is in which value (values within
+  // values too).
+  getHierarchyAssignments: {
+    params: ['hierarchyName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const rows: string[][] = [];
+      for (const branch of ['Items', 'Locations']) {
+        const root = i.existingBranch(branch);
+        for (const t of root ? i.core.things(root.id) : []) {
+          const v = i.core.related(t.id, a.hierarchyName);
+          if (v) rows.push([t.name, v.name]);
+        }
+      }
+      const node = i.existing('Hierarchy', a.hierarchyName);
+      for (const v of node ? i.core.all(node.id, 'Value') : []) {
+        const parent = i.core.related(v.id, a.hierarchyName);
+        if (parent) rows.push([v.name, parent.name]);
+      }
+      return { header: ['entityName', 'parentName'], rows };
+    },
+  },
+  // Profit centers are not kept by the core: none.
+  getProfitCenters: { params: ['businessName'], run: () => ({ header: ['id', 'name'], rows: [] }) },
 };

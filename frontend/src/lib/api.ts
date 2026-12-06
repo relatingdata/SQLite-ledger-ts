@@ -1553,6 +1553,10 @@ export const listItems = async (business: string, limit?: number, offset = 0): P
   }));
   return { rows, totalCount };
 };
+/** A new item of the business: stored goods, or a service when not storable. */
+export const createItem = (business: string, name: string, storable = true) => callRow('createItem', [business, name, String(storable)], () => undefined);
+/** Deletes an item with no stock and no postings. */
+export const deleteItem = (business: string, name: string) => callRow('deleteItem', [business, name], () => undefined);
 export const getItem = (name: string) =>
   callRow('getItem', [name], (f): Item | null => (f[0] === '0' ? null : { description: f[1] || null, unit_of_measure: f[2] || null, upc: f[3] || null }));
 
