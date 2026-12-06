@@ -36,11 +36,11 @@ import { SESSION_CALLS, USER_CALLS, VOCABULARY_CALLS } from './calls-session.js'
 import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
-import { REPORT_CALLS } from './calls-reports.js';
+import { REPORT_CALLS, COMPARISON_CALLS } from './calls-reports.js';
 import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
 import { CONTACT_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
-import { INVOICE_CALLS } from './calls-invoices.js';
+import { INVOICE_CALLS, RECEIVABLE_CALLS } from './calls-invoices.js';
 import { OPERATION_CALLS, POS_CALLS, ORDER_CALLS, RESTOCK_CALLS } from './calls-operations.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
@@ -116,6 +116,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...BUSINESS_CALLS,
   ...LEDGER_CALLS,
   ...REPORT_CALLS,
+  ...COMPARISON_CALLS,
   ...STRUCTURE_CALLS,
   ...ITEM_CALLS,
   ...STOCK_CALLS,
@@ -123,6 +124,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...CONTACT_CALLS,
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,
+  ...RECEIVABLE_CALLS,
   ...OPERATION_CALLS,
   ...POS_CALLS,
   ...ORDER_CALLS,

@@ -15,6 +15,10 @@ export interface CoreInvoiceLine {
   description: string;
   amount: number;
   tax: number;
+  quantity?: number;
+  unitPrice?: number;
+  /** The item billed, if any. */
+  item?: string;
 }
 
 export interface CoreInvoice {
@@ -50,6 +54,9 @@ function read(inst: Instance, node: Node): CoreInvoice {
     description: inst.core.value(l.id, 'Description') ?? '',
     amount: inst.core.number(l.id, 'Amount') ?? 0,
     tax: inst.core.number(l.id, 'Tax') ?? 0,
+    quantity: inst.core.number(l.id, 'Quantity'),
+    unitPrice: inst.core.number(l.id, 'Unit Price'),
+    item: inst.core.related(l.id, 'Item')?.name,
   }));
   return {
     id: node.id,
@@ -87,6 +94,9 @@ export function createInvoice(inst: Instance, input: NewInvoice): CoreInvoice {
       inst.core.relate(line.id, 'Description', l.description, inst.id);
       inst.core.relate(line.id, 'Amount', String(l.amount), inst.id);
       if (l.tax) inst.core.relate(line.id, 'Tax', String(l.tax), inst.id);
+      if (l.quantity !== undefined) inst.core.relate(line.id, 'Quantity', String(l.quantity), inst.id);
+      if (l.unitPrice !== undefined) inst.core.relate(line.id, 'Unit Price', String(l.unitPrice), inst.id);
+      if (l.item) inst.core.relate(line.id, 'Item', inst.require('Items', l.item, 'item').id, inst.id);
     });
     return read(inst, node);
   });

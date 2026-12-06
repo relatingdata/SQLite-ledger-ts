@@ -4,18 +4,19 @@
 // the shape the frontend's API module reads (frontend/src/lib/api.ts).
 // Docs: docs/pm-core-middleware.md, "The frontend API".
 
-import { NotFound, Refused, type Instance } from './core.js';
+import { NotFound, Refused, today, type Instance } from './core.js';
+import * as ops from './ops.js';
 import * as invoices from './invoices.js';
 import * as currency from './currency.js';
 import * as staging from './staging.js';
 import * as tax from './tax.js';
 import * as reorder from './reorder.js';
 import { encodeList } from './calls-session.js';
-import { type CoreCall, inst } from './context.js';
+import { type Args, type CoreCall, inst } from './context.js';
 
 /** An invoice as the screens decode it, then its tax code. */
 function encodeInvoice(i: Instance, inv: invoices.CoreInvoice): string {
-  const lines = inv.lines.map((l, n) => encodeList([String(n + 1), l.description, '', '', String(l.amount), String(l.tax), '', '']));
+  const lines = inv.lines.map((l, n) => encodeList([String(n + 1), l.description, l.quantity === undefined ? '' : String(l.quantity), l.unitPrice === undefined ? '' : String(l.unitPrice), String(l.amount), String(l.tax), l.item ?? '', '']));
   return encodeList([String(inv.id), inv.type, 'invoice', '', i.business.name, i.ledger.name, inv.reference, inv.counterparty, inv.date, '', '', inv.status, '', inv.source, encodeList(lines), String(inv.total), String(inv.tax), inv.taxCode]);
 }
 
@@ -44,9 +45,17 @@ function stageSettlement(i: Instance, reference: string, contact: string, amount
 const settlementParams = (who: string) => ['reference', 'businessName', 'ledger', who, 'amountMinor', 'transdate', 'description'];
 
 /** An invoice's lines from the request's line items: description,
- * quantity, unit price, amount, tax. */
+ * quantity, unit price, amount, tax, item. */
 function invoiceLines(lines: string[][]): invoices.CoreInvoiceLine[] {
-  return lines.map(([description, , , amount, taxMinor]) => ({ description, amount: Number(amount), tax: taxMinor === '' || taxMinor === undefined ? 0 : Number(taxMinor) }));
+  const given = (v: string | undefined) => (v === '' || v === undefined ? undefined : Number(v));
+  return lines.map(([description, quantity, unitPrice, amount, taxMinor, item]) => ({
+    description,
+    amount: Number(amount),
+    tax: given(taxMinor) ?? 0,
+    quantity: given(quantity),
+    unitPrice: given(unitPrice),
+    item: item || undefined,
+  }));
 }
 
 export const INVOICE_CALLS: Record<string, CoreCall> = {
@@ -138,4 +147,197 @@ export const INVOICE_CALLS: Record<string, CoreCall> = {
   postARReceipt: { params: ['reference', 'businessName', 'ledger'], run: (a, s) => void staging.postStaged(inst(a, s), a.reference) },
   stageAPPayment: { params: settlementParams('vendor'), run: (a, s) => stageSettlement(inst(a, s), a.reference, a.vendor, Number(a.amountMinor), a.transdate, a.description, false) },
   postAPPayment: { params: ['reference', 'businessName', 'ledger'], run: (a, s) => void staging.postStaged(inst(a, s), a.reference) },
+};
+
+// --- what customers owe and providers are owed --------------------------------------
+
+/** Whole days from one date to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** What a contact says, as a number, if anything. */
+function contactNumber(i: Instance, name: string, relation: string): number | undefined {
+  return i.core.number(i.contact(name).id, relation);
+}
+
+/** What has been allocated to an invoice by a date. */
+function allocatedBy(i: Instance, inv: invoices.CoreInvoice, asOf: string): number {
+  const folder = i.store.child(inv.id, 'Allocations');
+  return (folder ? i.store.children(folder.id) : [])
+    .filter((a) => (i.core.value(a.id, 'Date') ?? '') <= asOf)
+    .reduce((t, a) => t + Number(i.core.value(a.id, 'Amount') ?? 0), 0);
+}
+
+/** An invoice falls due its counterparty's payment terms (30 days if
+ * none) after its date. */
+function dueDate(i: Instance, inv: invoices.CoreInvoice): string {
+  return addDays(inv.date, contactNumber(i, inv.counterparty, 'Payment Terms Days') ?? 30);
+}
+
+/** Overdue days bucketed by the counterparty's own payment terms. */
+function bucket(days: number, terms: number): string {
+  if (terms === 0) return days <= 0 ? 'Due immediately' : 'Over 0';
+  for (let n = 1; n <= 3; n++) if (days <= terms * n) return `${terms * (n - 1) + 1}-${terms * n}`;
+  return `Over ${terms * 3}`;
+}
+
+interface Aged {
+  invoice: invoices.CoreInvoice;
+  due: string;
+  outstanding: number;
+  daysOverdue: number;
+  bucket: string;
+}
+
+/** Each posted invoice of a type with something outstanding on a date,
+ * the longest overdue first. */
+function aged(i: Instance, type: invoices.InvoiceType, asOf: string): Aged[] {
+  return invoices
+    .invoices(i, type, 'all')
+    .filter((inv) => inv.status === 'posted' && inv.date <= asOf)
+    .map((inv) => {
+      const outstanding = inv.total + inv.tax - allocatedBy(i, inv, asOf);
+      const due = dueDate(i, inv);
+      const daysOverdue = Math.max(0, daysBetween(due, asOf));
+      return { invoice: inv, due, outstanding, daysOverdue, bucket: bucket(daysOverdue, contactNumber(i, inv.counterparty, 'Payment Terms Days') ?? 30) };
+    })
+    .filter((r) => r.outstanding > 0)
+    .sort((a, b) => b.daysOverdue - a.daysOverdue);
+}
+
+/** The aged invoices summed by counterparty. */
+function agedByCounterparty(rows: Aged[]): { counterparty: string; outstanding: number; oldest: number }[] {
+  const by = new Map<string, { outstanding: number; oldest: number }>();
+  for (const r of rows) {
+    const t = by.get(r.invoice.counterparty) ?? { outstanding: 0, oldest: 0 };
+    t.outstanding += r.outstanding;
+    t.oldest = Math.max(t.oldest, r.daysOverdue);
+    by.set(r.invoice.counterparty, t);
+  }
+  return [...by.entries()].map(([counterparty, t]) => ({ counterparty, ...t })).sort((a, b) => b.outstanding - a.outstanding);
+}
+
+const asOfDate = (a: Args) => a.asOfDate || today();
+
+export const RECEIVABLE_CALLS: Record<string, CoreCall> = {
+  getAgedInvoices: {
+    params: ['businessName', 'ledger', 'invoiceType', 'asOfDate'],
+    run: (a, s) => ({
+      header: ['invoice_id', 'reference', 'counterparty', 'invoice_date', 'due_date', 'outstanding_minor', 'days_overdue', 'bucket'],
+      rows: aged(inst(a, s), a.invoiceType as invoices.InvoiceType, asOfDate(a)).map((r) => [r.invoice.id, r.invoice.reference, r.invoice.counterparty, r.invoice.date, r.due, r.outstanding, r.daysOverdue, r.bucket]),
+    }),
+  },
+  getAgedSummary: {
+    params: ['businessName', 'ledger', 'invoiceType', 'asOfDate'],
+    run: (a, s) => ({
+      header: ['counterparty', 'outstanding_minor', 'oldest_days_overdue'],
+      rows: agedByCounterparty(aged(inst(a, s), a.invoiceType as invoices.InvoiceType, asOfDate(a))).map((r) => [r.counterparty, r.outstanding, r.oldest]),
+    }),
+  },
+  // A customer's posted sales invoices to a date: each one's total, what has been paid and what is outstanding.
+  getCustomerStatement: {
+    params: ['businessName', 'ledger', 'customer', 'asOfDate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const asOf = asOfDate(a);
+      const lines = invoices
+        .invoices(i, 'AR', 'all')
+        .filter((inv) => inv.counterparty === a.customer && inv.status === 'posted' && inv.date <= asOf)
+        .sort((x, y) => x.date.localeCompare(y.date))
+        .map((inv) => {
+          const total = inv.total + inv.tax;
+          const paid = allocatedBy(i, inv, asOf);
+          const outstanding = total - paid;
+          const status = outstanding <= 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Outstanding';
+          return [String(inv.id), inv.reference, inv.date, dueDate(i, inv), String(total), String(paid), String(outstanding), status];
+        });
+      const owed = lines.reduce((t, l) => t + Math.max(0, Number(l[6])), 0);
+      return { row: [a.customer, asOf, encodeList(lines.map(encodeList)), owed] };
+    },
+  },
+  // Every line of a counterparty's posted invoices, the latest first.
+  getCounterpartyHistory: {
+    params: ['businessName', 'ledger', 'counterparty'],
+    run: (a, s) => ({
+      header: ['invoice_reference', 'invoice_date', 'document_type', 'description', 'quantity', 'unit_price_minor', 'amount_minor'],
+      rows: invoices
+        .invoices(inst(a, s), undefined, 'all')
+        .filter((inv) => inv.counterparty === a.counterparty && inv.status === 'posted')
+        .sort((x, y) => y.date.localeCompare(x.date))
+        .flatMap((inv) => inv.lines.map((l) => [inv.reference, inv.date, 'invoice', l.description, l.quantity ?? '', l.unitPrice ?? '', l.amount])),
+    }),
+  },
+  // What a contact owes against their credit limit.
+  getCreditStatus: {
+    params: ['name'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const balance = Math.abs(i.balance(i.contact(a.name).id));
+      const limit = contactNumber(i, a.name, 'Credit Limit');
+      return { row: [balance, limit ?? '', String(limit !== undefined && balance > limit), limit === undefined ? '' : limit - balance] };
+    },
+  },
+  // Customers with overdue invoices, at the reminder level they have had and the next.
+  getReminderCandidates: {
+    params: ['businessName', 'ledger', 'asOfDate'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      return {
+        header: ['counterparty', 'current_level', 'next_level', 'outstanding_minor', 'oldest_days_overdue'],
+        rows: agedByCounterparty(aged(i, 'AR', asOfDate(a)).filter((r) => r.daysOverdue > 0)).map((r) => {
+          const level = contactNumber(i, r.counterparty, 'Reminder Level') ?? 0;
+          return [r.counterparty, level, Math.min(3, level + 1), r.outstanding, r.oldest];
+        }),
+      };
+    },
+  },
+  // A reminder sent: the customer's reminder level goes up, to at most 3.
+  sendReminder: {
+    params: ['counterparty'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const level = Math.min(3, (contactNumber(i, a.counterparty, 'Reminder Level') ?? 0) + 1);
+      i.store.tx(() => i.core.relate(i.contact(a.counterparty).id, 'Reminder Level', String(level), i.id));
+      return { row: [level] };
+    },
+  },
+  resetReminder: {
+    params: ['counterparty'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      i.store.tx(() => i.core.relate(i.contact(a.counterparty).id, 'Reminder Level', null, i.id));
+    },
+  },
+  // Each posted sales line in a period, and the lines summed by a hierarchy of the items.
+  getSalesReport: {
+    params: ['businessName', 'ledger', 'fromDate', 'toDate', 'itemHierarchy'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const lines = invoices
+        .invoices(i, 'AR', 'all')
+        .filter((inv) => inv.status === 'posted' && (!a.fromDate || inv.date >= a.fromDate) && (!a.toDate || inv.date <= a.toDate))
+        .sort((x, y) => x.date.localeCompare(y.date) || x.reference.localeCompare(y.reference))
+        .flatMap((inv) => inv.lines.map((l) => ({ inv, l })));
+      const detailed = lines.map(({ inv, l }) => encodeList([inv.date, inv.reference, l.item ?? '', l.description, l.quantity === undefined ? '' : String(l.quantity), l.unitPrice === undefined ? '' : String(l.unitPrice), String(l.amount)]));
+      const groups = new Map<string, { quantity: number; amount: number }>();
+      if (a.itemHierarchy) {
+        for (const { l } of lines) {
+          const group = (l.item && ops.groupOf(i, l.item, a.itemHierarchy)) || '';
+          const t = groups.get(group) ?? { quantity: 0, amount: 0 };
+          t.quantity += l.quantity ?? 0;
+          t.amount += l.amount;
+          groups.set(group, t);
+        }
+      }
+      const summary = [...groups.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([g, t]) => encodeList([g, String(t.quantity), String(t.amount)]));
+      const quantity = lines.reduce((t, { l }) => t + (l.quantity ?? 0), 0);
+      const amount = lines.reduce((t, { l }) => t + l.amount, 0);
+      return { row: [encodeList(detailed), encodeList(summary), quantity, amount, a.itemHierarchy || ''] };
+    },
+  },
 };

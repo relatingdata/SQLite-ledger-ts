@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 1508 functions (1208 exported); 1102 are called from production code; 41 only from tests or tooling; 365 from nowhere the compiler could find.
+- **Backend:** 1519 functions (1208 exported); 1113 are called from production code; 41 only from tests or tooling; 365 from nowhere the compiler could find.
 - **Frontend library:** 793 functions (690 exported); 141 are called from production code; 9 only from tests or tooling; 643 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3513,6 +3513,78 @@ invoiceLines(lines: string[][]): invoices.CoreInvoiceLine[]
 
 Called from: production: core/calls-invoices.ts (run ×1)
 
+**`daysBetween`**
+
+```
+daysBetween(from: string, to: string): number
+```
+
+Called from: production: core/calls-invoices.ts (aged ×1)
+
+**`addDays`**
+
+```
+addDays(date: string, days: number): string
+```
+
+Called from: production: core/calls-invoices.ts (dueDate ×1)
+
+**`contactNumber`**
+
+```
+contactNumber(i: Instance, name: string, relation: string): number | undefined
+```
+
+Called from: production: core/calls-invoices.ts (aged ×1, dueDate ×1, run ×3)
+
+**`allocatedBy`**
+
+```
+allocatedBy(i: Instance, inv: invoices.CoreInvoice, asOf: string): number
+```
+
+Called from: production: core/calls-invoices.ts (aged ×1, run ×1)
+
+**`dueDate`**
+
+```
+dueDate(i: Instance, inv: invoices.CoreInvoice): string
+```
+
+Called from: production: core/calls-invoices.ts (aged ×1, run ×1)
+
+**`bucket`**
+
+```
+bucket(days: number, terms: number): string
+```
+
+Called from: production: core/calls-invoices.ts (aged ×1)
+
+**`aged`**
+
+```
+aged(i: Instance, type: invoices.InvoiceType, asOf: string): Aged[]
+```
+
+Called from: production: core/calls-invoices.ts (run ×3)
+
+**`agedByCounterparty`**
+
+```
+agedByCounterparty(rows: Aged[]): { counterparty: string; outstanding: number; oldest: number; }[]
+```
+
+Called from: production: core/calls-invoices.ts (run ×2)
+
+**`asOfDate`**
+
+```
+asOfDate(a: Args): string
+```
+
+Called from: production: core/calls-invoices.ts (run ×4)
+
 ### `backend/src/core/calls-ledger.ts`
 
 **`stagedRows`**
@@ -3679,6 +3751,22 @@ reportingPeriods(i: Instance, asOf?: string): { label: string; start: string; en
 
 Called from: production: core/calls-reports.ts (run ×1)
 
+**`ledgerPair`**
+
+```
+ledgerPair(a: Args, s: Parameters<CoreCall["run"]>[1]): [Instance, Instance]
+```
+
+Called from: production: core/calls-reports.ts (run ×2)
+
+**`balancesByName`**
+
+```
+balancesByName(i: Instance, closingLeftOut: boolean): Map<string, reports.MoneyBalance>
+```
+
+Called from: production: core/calls-reports.ts (run ×4)
+
 ### `backend/src/core/calls-session.ts`
 
 **`encodeList`** *(exported)*
@@ -3687,7 +3775,7 @@ Called from: production: core/calls-reports.ts (run ×1)
 encodeList(values: string[]): string
 ```
 
-Called from: production: core/calls-invoices.ts (encodeInvoice ×3, run ×2); core/calls-ledger.ts (run ×2); core/calls-operations.ts (run ×6, values ×1); core/calls-reports.ts (encodeTree ×2, lines ×1, profitAndLoss ×1, run ×8, walk ×1); core/calls-session.ts (run ×7, userRow ×1); core/calls-structure.ts (run ×2)
+Called from: production: core/calls-invoices.ts (encodeInvoice ×3, run ×7 (as a value)); core/calls-ledger.ts (run ×2); core/calls-operations.ts (run ×6, values ×1); core/calls-reports.ts (encodeTree ×2, lines ×1, profitAndLoss ×1, run ×10, section ×2, walk ×1); core/calls-session.ts (run ×7, userRow ×1); core/calls-structure.ts (run ×2)
 
 **`globalUser`**
 
@@ -3933,7 +4021,7 @@ Called from: tooling: 1 call(s) in 1 file(s)
 instance(user: string, business: string, ledger: string): Instance
 ```
 
-Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-businesses.ts (run ×2); core/calls-reports.ts (run ×3); core/calls-session.ts (globalUser ×1, joinBusiness ×1, run ×6, translations ×1, userById ×1); core/context.ts (inst ×1)
+Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-businesses.ts (run ×2); core/calls-reports.ts (ledgerPair ×2, run ×3); core/calls-session.ts (globalUser ×1, joinBusiness ×1, run ×6, translations ×1, userById ×1); core/context.ts (inst ×1)
 
 **`inst`** *(exported)*
 
@@ -3941,7 +4029,7 @@ Called from: production: core/api.ts (callCore ×1, run ×3); core/calls-busines
 inst(a: Args, s: Session): Instance
 ```
 
-Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×112, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×27); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×18); core/calls-ledger.ts (run ×12); core/calls-operations.ts (run ×21); core/calls-reports.ts (run ×6); core/calls-session.ts (run ×5, usersOf ×1); and 1 more file(s)
+Called from: production: core/api.ts (exists ×1, postStaged ×1, run ×112, sale ×1, stageLine ×1); core/calls-contacts.ts (run ×27); core/calls-entities.ts (run ×5); core/calls-invoices.ts (run ×27); core/calls-ledger.ts (run ×12); core/calls-operations.ts (run ×21); core/calls-reports.ts (run ×7); core/calls-session.ts (run ×5, usersOf ×1); and 1 more file(s)
 
 ### `backend/src/core/core.ts`
 
@@ -3991,7 +4079,7 @@ Called from: production: core/calls-businesses.ts (typeAccounts ×1); core/calls
 Core.relate(thing: number, relation: string, target: Target, by: number): void
 ```
 
-Called from: production: core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×3, setTyped ×2); core/calls-entities.ts (run ×1); core/calls-invoices.ts (run ×2); core/calls-operations.ts (run ×1); core/calls-session.ts (joinBusiness ×1, run ×9, setOwn ×1); core/calls-structure.ts (run ×24, saveLocation ×3); core/catalog.ts (saveCatalogItem ×3); and 10 more file(s)
+Called from: production: core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×3, setTyped ×2); core/calls-entities.ts (run ×1); core/calls-invoices.ts (run ×4); core/calls-operations.ts (run ×1); core/calls-session.ts (joinBusiness ×1, run ×9, setOwn ×1); core/calls-structure.ts (run ×24, saveLocation ×3); core/catalog.ts (saveCatalogItem ×3); and 10 more file(s)
 
 **`Core.related`** *(exported)*
 
@@ -4007,7 +4095,7 @@ Called from: production: core/accounts.ts (accounts ×1, local ×1); core/api.ts
 Core.value(thing: number, relation: string): string | undefined
 ```
 
-Called from: production: core/accounts.ts (chart ×1); core/api.ts (run ×2); core/calls-contacts.ts (typedRows ×1, value ×1); core/calls-entities.ts (walk ×1); core/calls-invoices.ts (allocated ×1); core/calls-ledger.ts (run ×1, summary ×1); core/calls-operations.ts (run ×1); core/calls-reports.ts (reportingPeriods ×2); and 13 more file(s) · tests: 5 call(s) in 1 file(s)
+Called from: production: core/accounts.ts (chart ×1); core/api.ts (run ×2); core/calls-contacts.ts (typedRows ×1, value ×1); core/calls-entities.ts (walk ×1); core/calls-invoices.ts (allocated ×1, allocatedBy ×2); core/calls-ledger.ts (run ×1, summary ×1); core/calls-operations.ts (run ×1); core/calls-reports.ts (reportingPeriods ×2); and 13 more file(s) · tests: 5 call(s) in 1 file(s)
 
 **`Core.number`** *(exported)*
 
@@ -4015,7 +4103,7 @@ Called from: production: core/accounts.ts (chart ×1); core/api.ts (run ×2); co
 Core.number(thing: number, relation: string): number | undefined
 ```
 
-Called from: production: core/calls-operations.ts (run ×1); core/catalog.ts (catalog ×1); core/currency.ts (exchangeRate ×1, lots ×2); core/invoices.ts (read ×2); core/jobs.ts (bookTime ×1); core/ops.ts (capacityLines ×1, confirmedCount ×1, employeeClock ×1, getLines ×3, itemSource ×2, payWages ×4, and 1 more); core/reconcile.ts (statementLines ×1); core/reorder.ts (itemLevels ×3); and 2 more file(s)
+Called from: production: core/calls-invoices.ts (contactNumber ×1); core/calls-operations.ts (run ×1); core/calls-reports.ts (run ×1); core/catalog.ts (catalog ×1); core/currency.ts (exchangeRate ×1, lots ×2); core/invoices.ts (read ×4); core/jobs.ts (bookTime ×1); core/ops.ts (capacityLines ×1, confirmedCount ×1, employeeClock ×1, getLines ×3, itemSource ×2, payWages ×4, and 1 more); and 4 more file(s)
 
 **`Core.is`** *(exported)*
 
@@ -4127,7 +4215,7 @@ Called from: production: core/calls-session.ts (run ×2); core/context.ts (insta
 today(): string
 ```
 
-Called from: production: core/api.ts (run ×5); core/calls-operations.ts (run ×6); core/core.ts (Instance.post ×1); core/invoices.ts (createInvoice ×1)
+Called from: production: core/api.ts (run ×5); core/calls-invoices.ts (asOfDate ×1); core/calls-operations.ts (run ×6); core/core.ts (Instance.post ×1); core/invoices.ts (createInvoice ×1)
 
 **`Instance.forLedger`** *(exported)*
 
@@ -4255,7 +4343,7 @@ Called from: production: core/api.ts (exists ×1, run ×1); core/calls-contacts.
 Instance.require(branch: string, name: string, what: string): Node
 ```
 
-Called from: production: core/api.ts (run ×2); core/core.ts (Instance.contact ×1, Instance.item ×1, Instance.location ×1); core/invoices.ts (invoice ×1, postInvoice ×1); core/ops.ts (buildBankCurrencyStructure ×1, instantiateProposal ×1, plantClock ×1, projectMargin ×1, scheduleRisk ×1, setUserRoles ×1, and 2 more)
+Called from: production: core/api.ts (run ×2); core/core.ts (Instance.contact ×1, Instance.item ×1, Instance.location ×1); core/invoices.ts (createInvoice ×1, invoice ×1, postInvoice ×1); core/ops.ts (buildBankCurrencyStructure ×1, instantiateProposal ×1, plantClock ×1, projectMargin ×1, scheduleRisk ×1, setUserRoles ×1, and 2 more)
 
 **`Instance.item`** *(exported)*
 
@@ -4263,7 +4351,7 @@ Called from: production: core/api.ts (run ×2); core/core.ts (Instance.contact �
 Instance.item(name: string): Node
 ```
 
-Called from: production: core/api.ts (run ×5); core/calls-operations.ts (run ×1); core/calls-structure.ts (run ×1); core/ops.ts (instantiateProposal ×1, itemSource ×1, onOrder ×1, openContainer ×1, placePurchaseOrder ×1, placeSalesOrder ×1, and 3 more); core/reorder.ts (preferredSource ×1, setItemLocationLevels ×1) · tests: 6 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×5); core/calls-operations.ts (run ×1); core/calls-reports.ts (run ×1); core/calls-structure.ts (run ×1); core/ops.ts (instantiateProposal ×1, itemSource ×1, onOrder ×1, openContainer ×1, placePurchaseOrder ×1, placeSalesOrder ×1, and 3 more); core/reorder.ts (preferredSource ×1, setItemLocationLevels ×1) · tests: 6 call(s) in 1 file(s)
 
 **`Instance.location`** *(exported)*
 
@@ -4271,7 +4359,7 @@ Called from: production: core/api.ts (run ×5); core/calls-operations.ts (run ×
 Instance.location(name: string): Node
 ```
 
-Called from: production: core/calls-operations.ts (run ×1); core/calls-structure.ts (run ×1); core/currency.ts (createPosTerminal ×1, terminalNode ×1); core/ops.ts (createEmployee ×1, openContainer ×1, product ×1, transferStock ×2); core/reorder.ts (setItemLocationLevels ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/calls-operations.ts (run ×1); core/calls-reports.ts (run ×1); core/calls-structure.ts (run ×1); core/currency.ts (createPosTerminal ×1, terminalNode ×1); core/ops.ts (createEmployee ×1, openContainer ×1, product ×1, transferStock ×2); core/reorder.ts (setItemLocationLevels ×1) · tests: 2 call(s) in 1 file(s)
 
 **`Instance.contact`** *(exported)*
 
@@ -4279,7 +4367,7 @@ Called from: production: core/calls-operations.ts (run ×1); core/calls-structur
 Instance.contact(name: string): Node
 ```
 
-Called from: production: core/api.ts (run ×4); core/calls-contacts.ts (run ×2); core/calls-structure.ts (run ×2); core/currency.ts (contactCurrency ×1, setContactCurrency ×1); core/invoices.ts (createInvoice ×1, postInvoice ×1); core/jobs.ts (bookTime ×1); core/ops.ts (employeeClock ×1, instantiateProposal ×1, payment ×1, payWages ×1, placePurchaseOrder ×1, placeSalesOrder ×1, and 6 more) · tests: 6 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×4); core/calls-contacts.ts (run ×2); core/calls-invoices.ts (contactNumber ×1, run ×3); core/calls-structure.ts (run ×2); core/currency.ts (contactCurrency ×1, setContactCurrency ×1); core/invoices.ts (createInvoice ×1, postInvoice ×1); core/jobs.ts (bookTime ×1); core/ops.ts (employeeClock ×1, instantiateProposal ×1, payment ×1, payWages ×1, placePurchaseOrder ×1, placeSalesOrder ×1, and 6 more) · tests: 6 call(s) in 1 file(s)
 
 **`Instance.anything`** *(exported)*
 
@@ -4447,7 +4535,7 @@ Called from: production: core/core.ts (Instance.quantityAccount ×1)
 Instance.quantityAccount(group: string, product: Product, unit?: string): Node
 ```
 
-Called from: production: core/ops.ts (assemble ×4, capacityAccount ×1, carryForward ×2, dispatchStock ×2, issueStock ×2, orderLines ×2, and 7 more) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/calls-reports.ts (run ×1); core/ops.ts (assemble ×4, capacityAccount ×1, carryForward ×2, dispatchStock ×2, issueStock ×2, orderLines ×2, and 7 more) · tests: 1 call(s) in 1 file(s)
 
 **`Instance.existingQuantityAccount`** *(exported)*
 
@@ -4495,7 +4583,7 @@ Called from: production: core/currency.ts (cashIn ×1); core/invoices.ts (orderD
 Instance.balance(account: number): number
 ```
 
-Called from: production: core/accounts.ts (local ×1); core/ops.ts (capacityLines ×1, onHand ×1, onOrder ×1, projectMargin ×1); core/reports.ts (inventoryListing ×1) · tests: 17 call(s) in 1 file(s)
+Called from: production: core/accounts.ts (local ×1); core/calls-invoices.ts (run ×1); core/ops.ts (capacityLines ×1, onHand ×1, onOrder ×1, projectMargin ×1); core/reports.ts (inventoryListing ×1) · tests: 17 call(s) in 1 file(s)
 
 **`Instance.entriesMarked`** *(exported)*
 
@@ -4503,7 +4591,7 @@ Called from: production: core/accounts.ts (local ×1); core/ops.ts (capacityLine
 Instance.entriesMarked(relation: string): number[]
 ```
 
-Called from: production: core/calls-reports.ts (profitAndLoss ×1); core/ops.ts (confirmedCount ×1, reclose ×1, stockLayers ×1); core/reports.ts (profitAndLoss ×1, profitAndLossByAxis ×1)
+Called from: production: core/calls-reports.ts (balancesByName ×1, profitAndLoss ×1); core/ops.ts (confirmedCount ×1, reclose ×1, stockLayers ×1); core/reports.ts (profitAndLoss ×1, profitAndLossByAxis ×1)
 
 **`Instance.sums`** *(exported)*
 
@@ -4763,7 +4851,7 @@ Called from: tests: 1 call(s) in 1 file(s)
 invoices(inst: Instance, type?: InvoiceType, source?: string): CoreInvoice[]
 ```
 
-Called from: production: core/calls-invoices.ts (byId ×1, run ×2); core/invoices.ts (proposeSalesInvoices ×1) · tests: 1 call(s) in 1 file(s)
+Called from: production: core/calls-invoices.ts (aged ×1, byId ×1, run ×5); core/invoices.ts (proposeSalesInvoices ×1) · tests: 1 call(s) in 1 file(s)
 
 **`postInvoice`** *(exported)*
 
@@ -5079,7 +5167,7 @@ Called from: production: core/api.ts (run ×5); core/calls-structure.ts (run ×2
 groupOf(inst: Instance, thingName: string, hierarchy: string): string | undefined
 ```
 
-Called from: production: core/api.ts (run ×1); core/calls-structure.ts (run ×1); core/catalog.ts (catalog ×1)
+Called from: production: core/api.ts (run ×1); core/calls-invoices.ts (run ×1); core/calls-structure.ts (run ×1); core/catalog.ts (catalog ×1)
 
 **`valueNode`**
 
@@ -5861,7 +5949,7 @@ Called from: production: core/reports.ts (moneyBalances ×1)
 moneyBalances(inst: Instance, range: DateRange, excludeEntries?: number[], currency?: string): MoneyBalance[]
 ```
 
-Called from: production: core/calls-reports.ts (profitAndLoss ×1, run ×1); core/reports.ts (balanceSheet ×1, profitAndLoss ×1, profitAndLossByAxis ×1, trialBalance ×1)
+Called from: production: core/calls-reports.ts (balancesByName ×1, profitAndLoss ×1, run ×1); core/reports.ts (balanceSheet ×1, profitAndLoss ×1, profitAndLossByAxis ×1, trialBalance ×1)
 
 **`trialBalance`** *(exported)*
 
@@ -5917,7 +6005,7 @@ Called from: production: core/api.ts (run ×1) · tests: 1 call(s) in 1 file(s)
 inventoryListing(inst: Instance): InventoryGroup[]
 ```
 
-Called from: production: core/api.ts (run ×1); core/calls-structure.ts (onHandAt ×1, run ×2); core/reorder.ts (proposePurchaseOrders ×1) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/api.ts (run ×1); core/calls-reports.ts (run ×1); core/calls-structure.ts (onHandAt ×1, run ×2); core/reorder.ts (proposePurchaseOrders ×1) · tests: 2 call(s) in 1 file(s)
 
 ### `backend/src/core/shipping.ts`
 
@@ -6027,7 +6115,7 @@ Called from: production: core/store.ts (Store.create ×1, Store.load ×1)
 Store.tx<T>(fn: () => T): T
 ```
 
-Called from: production: core/api.ts (ensureValue ×1, run ×9); core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×3, setTyped ×1); core/calls-entities.ts (run ×4); core/calls-invoices.ts (run ×1); core/calls-operations.ts (restockRun ×1, run ×3); core/calls-session.ts (run ×11, setOwn ×1); core/calls-structure.ts (run ×16, saveLocation ×1); and 12 more file(s) · tests: 9 call(s) in 1 file(s)
+Called from: production: core/api.ts (ensureValue ×1, run ×9); core/calls-businesses.ts (run ×1); core/calls-contacts.ts (deleteTyped ×1, run ×3, setTyped ×1); core/calls-entities.ts (run ×4); core/calls-invoices.ts (run ×3); core/calls-operations.ts (restockRun ×1, run ×3); core/calls-session.ts (run ×11, setOwn ×1); core/calls-structure.ts (run ×16, saveLocation ×1); and 12 more file(s) · tests: 9 call(s) in 1 file(s)
 
 **`Store.get`** *(exported)*
 
@@ -6043,7 +6131,7 @@ Called from: production: core/calls-entities.ts (entity ×1, run ×4, shown ×1)
 Store.child(parent: number | null, name: string): Node | undefined
 ```
 
-Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1); core/calls-entities.ts (named ×1, run ×2, shown ×1); core/calls-invoices.ts (allocated ×1); core/calls-ledger.ts (entries ×1); core/calls-operations.ts (run ×3, tillLocation ×2); core/calls-session.ts (businessesOf ×2, run ×3, translations ×1, vocabularyWord ×1, vocabularyWords ×1); core/calls-structure.ts (run ×2); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); and 9 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
+Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1); core/calls-entities.ts (named ×1, run ×2, shown ×1); core/calls-invoices.ts (allocated ×1, allocatedBy ×1); core/calls-ledger.ts (entries ×1); core/calls-operations.ts (run ×3, tillLocation ×2); core/calls-session.ts (businessesOf ×2, run ×3, translations ×1, vocabularyWord ×1, vocabularyWords ×1); core/calls-structure.ts (run ×2); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); and 9 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 3 call(s) in 1 file(s)
 
 **`Store.children`** *(exported)*
 
@@ -6051,7 +6139,7 @@ Called from: production: core/calls-contacts.ts (deleteTyped ×2, typedRows ×1)
 Store.children(parent: number): Node[]
 ```
 
-Called from: production: core/calls-contacts.ts (typedRows ×1); core/calls-entities.ts (search ×1, walk ×2); core/calls-invoices.ts (allocated ×1); core/calls-operations.ts (run ×1); core/calls-structure.ts (run ×2, sourcesOf ×1); core/core.ts (copy ×1, Core.copy ×1, Core.things ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); core/reorder.ts (itemLevels ×1, preferredSource ×1); and 1 more file(s) · tests: 2 call(s) in 1 file(s)
+Called from: production: core/calls-contacts.ts (typedRows ×1); core/calls-entities.ts (search ×1, walk ×2); core/calls-invoices.ts (allocated ×1, allocatedBy ×1); core/calls-operations.ts (run ×1); core/calls-reports.ts (run ×1); core/calls-structure.ts (run ×2, sourcesOf ×1); core/core.ts (copy ×1, Core.copy ×1, Core.things ×1); core/ops.ts (copy ×1, count ×1, listHierarchyPrototypes ×1, mirror ×1, renameByName ×1, userRoles ×1); and 2 more file(s) · tests: 2 call(s) in 1 file(s)
 
 **`Store.create`** *(exported)*
 
@@ -6123,7 +6211,7 @@ Called from: production: core/calls-ledger.ts (run ×1, summary ×1); core/calls
 Store.accountLines(accounts: number[]): (Line & { entry: number; date: string; })[]
 ```
 
-Called from: production: core/calls-operations.ts (orderLeft ×1, run ×1); core/calls-structure.ts (run ×1); core/currency.ts (setContactCurrency ×1); core/ops.ts (stockLayers ×1); core/reconcile.ts (ledgerLines ×1)
+Called from: production: core/calls-operations.ts (orderLeft ×1, run ×1); core/calls-reports.ts (run ×1); core/calls-structure.ts (run ×1); core/currency.ts (setContactCurrency ×1); core/ops.ts (stockLayers ×1); core/reconcile.ts (ledgerLines ×1)
 
 **`Store.balance`** *(exported)*
 

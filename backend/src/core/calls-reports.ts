@@ -206,3 +206,79 @@ export const REPORT_CALLS: Record<string, CoreCall> = {
     },
   },
 };
+
+// --- one ledger against another, and stock at risk -------------------------------------
+
+/** Two ledgers of a business, read by the session's user. */
+function ledgerPair(a: Args, s: Parameters<CoreCall['run']>[1]): [Instance, Instance] {
+  const business = a.businessName || s.business;
+  return [instance(s.user, business, a.ledgerA), instance(s.user, business, a.ledgerB)];
+}
+
+/** Each account's home-currency balance, by name. */
+function balancesByName(i: Instance, closingLeftOut: boolean): Map<string, reports.MoneyBalance> {
+  return new Map(reports.moneyBalances(i, {}, closingLeftOut ? i.entriesMarked('Closing') : []).map((b) => [b.node.name, b]));
+}
+
+export const COMPARISON_CALLS: Record<string, CoreCall> = {
+  getTrialBalanceComparison: {
+    params: ['businessName', 'ledgerA', 'ledgerB'],
+    run: (a, s) => {
+      const [x, y] = ledgerPair(a, s);
+      const bx = balancesByName(x, false);
+      const by = balancesByName(y, false);
+      const names = [...new Set([...bx.keys(), ...by.keys()])].sort();
+      const side = (n: number | undefined) => [String(n && n > 0 ? n : 0), String(n && n < 0 ? -n : 0)];
+      const rows = names.map((n) => encodeList([String((bx.get(n) ?? by.get(n))!.node.id), n, '', ...side(bx.get(n)?.amount), ...side(by.get(n)?.amount)]));
+      return { row: [a.ledgerA, a.ledgerB, encodeList(rows)] };
+    },
+  },
+  // Income and expenses of two ledgers side by side; the variance is the second less the first.
+  getProfitAndLossComparison: {
+    params: ['businessName', 'ledgerA', 'ledgerB'],
+    run: (a, s) => {
+      const [x, y] = ledgerPair(a, s);
+      const bx = balancesByName(x, true);
+      const by = balancesByName(y, true);
+      const section = (type: string, sign: number) => {
+        const names = [...new Set([...bx.keys(), ...by.keys()])].filter((n) => (bx.get(n) ?? by.get(n))!.type === type).sort();
+        const rows = names.map((n) => {
+          const ax = sign * (bx.get(n)?.amount ?? 0);
+          const ay = sign * (by.get(n)?.amount ?? 0);
+          return { n, ax, ay };
+        });
+        return { encoded: encodeList(rows.map((r) => encodeList([r.n, '', String(r.ax), String(r.ay), String(r.ay - r.ax)]))), ax: rows.reduce((t, r) => t + r.ax, 0), ay: rows.reduce((t, r) => t + r.ay, 0) };
+      };
+      const income = section('Income', -1);
+      const expenses = section('Expense', 1);
+      const netA = income.ax - expenses.ax;
+      const netB = income.ay - expenses.ay;
+      return { row: [a.ledgerA, a.ledgerB, income.encoded, expenses.encoded, income.ax, income.ay, expenses.ax, expenses.ay, netA, netB, netB - netA] };
+    },
+  },
+  // Each item and location whose recent daily use would run it out before
+  // its quickest provider (a source's Lead Time Days) could deliver.
+  getStockOutRiskReport: {
+    params: ['windowDays'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const window = Number(a.windowDays) || 2;
+      const since = new Date(Date.now() - window * 86_400_000).toISOString().slice(0, 10);
+      const rows: (string | number)[][] = [];
+      for (const g of reports.inventoryListing(i)) {
+        for (const r of g.rows) {
+          const item = i.item(r.item);
+          const account = i.quantityAccount('On Hand', { item, location: i.location(g.location) });
+          const used = -i.store.accountLines([account.id]).filter((l) => l.amount < 0 && l.date >= since).reduce((t, l) => t + l.amount, 0);
+          const rate = used / window;
+          const leads = i.store.children(item.id).filter((c) => c.name.startsWith('Source: ') && c.relation !== null).map((c) => i.core.number(c.id, 'Lead Time Days')).filter((d): d is number => d !== undefined);
+          const lead = leads.length ? Math.min(...leads) : undefined;
+          const days = rate > 0 ? r.quantity_on_hand / rate : undefined;
+          if (days !== undefined && lead !== undefined && days < lead) rows.push([r.item, g.location, r.quantity_on_hand, rate, days, lead, 'true']);
+        }
+      }
+      rows.sort((p, q) => Number(p[4]) - Number(q[4]));
+      return { header: ['item', 'location', 'quantity_on_hand', 'daily_consumption_rate', 'days_until_stockout', 'shortest_lead_time_days', 'at_risk'], rows };
+    },
+  },
+};
