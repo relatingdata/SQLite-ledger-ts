@@ -5977,7 +5977,9 @@ export function buildBankCurrencyStructure<TBrand extends string>(
 ): void {
   const business = requireEntity(businessName, typeBusinessName, requireEntity('Businesses', typeRootName));
   const parentCategory = requireEntity(leafType.brand === 'EquityAccountName' ? 'Equity' : 'Asset', typeRootName, requireEntity('Chart of Accounts', typeChartOfAccountsRootName, business));
-  setBusinessHomeCurrency(businessName, homeCurrency, userId);
+  // The business's home currency stays as recorded when it was created;
+  // a business created without one takes the banking's.
+  if (!getBusinessHomeCurrency(businessName)) setBusinessHomeCurrency(businessName, homeCurrency, userId);
   if (selections.length === 1) {
     Entity.ensureUnder(headerName, parentCategory.id, userId);
     return;
@@ -6141,11 +6143,15 @@ export function createBusiness(
   entityStructure?: EntityStructure,
   partnerNames?: string[],
   financialYearStart?: string,
-  reportingFrequency?: ReportingFrequency
+  reportingFrequency?: ReportingFrequency,
+  homeCurrency?: string
 ): { business: BusinessName; actualLedger: LedgerName; budgetLedger: LedgerName } {
   return db.transaction((): { business: BusinessName; actualLedger: LedgerName; budgetLedger: LedgerName } => {
   const businessesRoot = requireEntity('Businesses', typeRootName);
   const business = create(businessesRoot, typeBusinessName, businessName, userId);
+  // The home (native) currency is the business's own, recorded now,
+  // apart from any bank account it opens later.
+  if (homeCurrency?.trim()) Entity.setAttr(business.id, 'Home Currency', homeCurrency.trim().toUpperCase(), userId);
   for (const root of PER_BUSINESS_ROOTS) {
     create(business, root.type, root.name, userId);
   }
@@ -6159,6 +6165,7 @@ export function createBusiness(
     Entity.relate(business.id, coaPrototype, userId);
   }
   instantiateChartOfAccounts(businessName, coaPrototype, userId);
+  if (secondaryCurrencies && secondaryCurrencies.length > 0) Entity.setAttr(business.id, 'Secondary Currencies', secondaryCurrencies.join(' '), userId);
   for (const currency of secondaryCurrencies ?? []) {
     const accountName = `Cash at Bank (${currency})`;
     const businessCoa = requireEntity('Chart of Accounts', typeChartOfAccountsRootName, business);

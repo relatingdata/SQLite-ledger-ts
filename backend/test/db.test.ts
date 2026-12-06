@@ -4090,18 +4090,24 @@ test('translateToReportingCurrency: each foreign currency\'s net assets valued i
   assert.equal(db.getBalanceSheet(biz.business, biz.actualLedger, '2027-06-30').total_assets_minor, 137000);
 });
 
-test('listBusinessCurrencies/addBusinessCurrency: the home currency first, then each currency added with its bank account and its rates', () => {
+test('listBusinessCurrencies/addBusinessCurrency/addBankAccount: the home currency recorded with the business; a currency traded apart from any bank account; any number of bank accounts, several in one currency', () => {
   const biz = fx.freshBusiness('CcySetupTest Co');
   db.setBusinessHomeCurrency(biz.business, 'AUD', fx.userId);
-  assert.deepEqual(db.listBusinessCurrencies(biz.business).map((c) => [c.currency, c.home]), [['AUD', true]]);
+  const listed = () => db.listBusinessCurrencies(biz.business).map((c) => [c.currency, c.home, c.bank_accounts.filter((a) => a.startsWith('Cash at Bank \u2014')), c.buy_rate]);
+  assert.deepEqual(listed(), [['AUD', true, [], null]], 'the home currency, before any bank account');
   assert.throws(() => db.addBusinessCurrency(biz.business, 'dollars', fx.userId), db.ValidationError, 'a code is three letters');
   assert.throws(() => db.addBusinessCurrency(biz.business, 'AUD', fx.userId), db.ValidationError, 'not the home currency');
-  const bank = db.addBusinessCurrency(biz.business, 'xts', fx.userId);
+  assert.equal(db.addBusinessCurrency(biz.business, 'xts', fx.userId), 'XTS');
   assert.throws(() => db.addBusinessCurrency(biz.business, 'XTS', fx.userId), db.ValidationError, 'added once');
   db.setCurrencyExchangeRate(biz.business, 'XTS', 'AUD', fx.userId, 15000, 15200);
-  const listed = db.listBusinessCurrencies(biz.business);
-  assert.deepEqual(listed.map((c) => [c.currency, c.home, c.bank_account, c.buy_rate, c.sell_rate]), [['AUD', true, listed[0].bank_account, null, null], ['XTS', false, bank, 15000, 15200]]);
-  assert.match(bank, /XTS/);
+  assert.deepEqual(listed(), [['AUD', true, [], null], ['XTS', false, [], 15000]], 'traded, held in no bank account yet');
+  const first = db.addBankAccount(biz.business, 'Operating', 'XTS', '062-000', '1001', fx.userId);
+  const second = db.addBankAccount(biz.business, 'Payroll', 'XTS', '062-000', '1002', fx.userId);
+  const local = db.addBankAccount(biz.business, 'Everyday', undefined, '062-000', '1003', fx.userId);
+  assert.throws(() => db.addBankAccount(biz.business, 'Operating', 'XTS', '', '', fx.userId), db.ValidationError, 'the same account is opened once');
+  db.addBankAccount(biz.business, 'Euro Float', 'XTR', '', '', fx.userId);
+  assert.deepEqual(listed(), [['AUD', true, [local], null], ['XTR', false, ['Cash at Bank \u2014 Euro Float (XTR)'], null], ['XTS', false, [first, second], 15000]], 'two bank accounts in one currency; a bank account in a new currency records it as traded');
+  assert.equal(db.getNominatedBankAccounts(biz.business).length, 4);
 });
 
 test('buyCurrency/sellCurrency: a currency bought and sold like any item - quantity and total, lots first in first out, the realized gain in the home currency; the translation then states what is left at the closing rate', () => {

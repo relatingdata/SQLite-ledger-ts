@@ -45,7 +45,7 @@ export const businessesFunctions: Record<string, BackendCall> = {
   // requireGlobalRole, not an ordinary per-business role check.
   'Create Business': (v, user) => {
     const admin = requireGlobalRole(user, 'Administrator');
-    const [businessNameRaw, financialYearLabel, coaPrototype, secondaryCurrenciesRaw, entityStructureRaw, partnerNamesRaw, financialYearStart, reportingFrequencyRaw] = v;
+    const [businessNameRaw, financialYearLabel, coaPrototype, secondaryCurrenciesRaw, entityStructureRaw, partnerNamesRaw, financialYearStart, reportingFrequencyRaw, homeCurrency] = v;
     if (!businessNameRaw || !financialYearLabel) throw new CallError(400, 'businessName and financialYearLabel are both required.');
     const entityStructure = entityStructureRaw && (ENTITY_STRUCTURES as readonly string[]).includes(entityStructureRaw) ? (entityStructureRaw as (typeof ENTITY_STRUCTURES)[number]) : undefined;
     const reportingFrequency =
@@ -63,7 +63,8 @@ export const businessesFunctions: Record<string, BackendCall> = {
         entityStructure,
         partnerNames,
         financialYearStart || undefined,
-        reportingFrequency as ReportingFrequency | undefined
+        reportingFrequency as ReportingFrequency | undefined,
+        homeCurrency || undefined
       );
       const businessAdmin = provisionBusinessAdminUser(businessName, asUserId(admin.id));
       return row(result.business, result.actualLedger, result.budgetLedger, businessAdmin.username, businessAdmin.password);

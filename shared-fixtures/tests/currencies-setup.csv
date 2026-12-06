@@ -1,6 +1,9 @@
-# Currencies: a foreign currency added on the Currencies screen gets its
-# bank account under Cash at Bank and is listed after the home currency,
-# which the business's banking recorded.
+# Currencies: the home currency is the business's own, recorded when it
+# is created, before any bank account. A foreign currency is traded
+# apart from any bank account; then two bank accounts are opened in it,
+# and one in the home currency.
 "Include","../common/business.csv"
-"Include","../common/bank-account.csv"
 "Add Currency","${business}","USD"
+"Open Bank Account","${business}","Chase Operating","USD","1"
+"Open Bank Account","${business}","Chase Payroll","USD","2"
+"Open Bank Account","${business}","Westpac Everyday","AUD","1"

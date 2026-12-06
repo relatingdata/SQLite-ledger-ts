@@ -105,14 +105,22 @@ Any real line with a small disclosure triangle next to it --- Accounts Receivabl
 
 ## Currencies
 
-Currencies (under Configuration) lists the currencies the business
-transacts in: its home currency first, recorded when its banking is set
-up, then each foreign currency with its bank account and its buy and
-sell rates against the home currency. **Add currency** opens a foreign
-currency's bank account under Cash at Bank, `Cash at Bank (USD)` for US
-dollars; its rates are set on Exchange Rates.
+The home currency is the business's own: it is entered on New Business
+and recorded with the business, before any bank account. A currency and
+a bank account are separate things. A business may trade a currency it
+holds in no account, and it may open as many bank accounts as it needs,
+several in one currency if it likes.
 
-![Currencies: US dollars added beside the home currency](manual-images/currencies_setup.png)
+Currencies (under Configuration) lists the home currency first, then
+each foreign currency the business trades, with every bank account
+holding it and its buy and sell rates against the home currency.
+**Add currency** records a foreign currency; it opens no account.
+**Open bank account** opens one, under Cash at Bank, in the currency
+chosen: `Cash at Bank — Chase Operating (USD)`. Opening one in a
+currency not traded yet adds that currency too. Rates are set on
+Exchange Rates.
+
+![Currencies: two US dollar accounts and one in the home currency](manual-images/currencies_setup.png)
 
 ## Reporting across more than one currency
 

@@ -149,7 +149,7 @@ down.
 | Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
 | Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` | `createInvoice` (recorded as posted by the dispatch) |
 | Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` | `dispatchItems`, `receiveItems`, `postJournalEntry` |
-| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency` | none (opens a bank account) |
+| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` | none (opens bank accounts) |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` | `postInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
@@ -927,14 +927,16 @@ that order: the step runner's `Create Business` picks the second and
 third choice on the page) are passed to
 `createBusiness` by `formOutcomes.createBusiness`, which stores them
 with `setBusinessReportingPeriod` (*Core Domain Reference*, "Reporting
-periods"); further currencies taken as cash are optional. The outcome
+periods"); further currencies taken as cash are optional. The home
+currency (`homeCurrency`, AUD by default) is entered before creation and
+passed to `createBusiness`, which records it with the business. The outcome
 names the ledgers and the business's own admin user and password,
 shown once.
 
 **Bank accounts by currency**, after creation
 (`docs/user-manual-ch2-configuration.md`): the person nominates bank
-accounts (`formActions.nominateBank`) and names the home and further
-currencies, then ticks which bank-account × currency pairs exist
+accounts (`formActions.nominateBank`) and names further currencies,
+then ticks which bank-account × currency pairs exist
 (`formRecords.bankCurrencyPairs`); only the ticked ones are created
 (`formActions.buildCashAtBank`, `buildBankCurrencyStructure`). Tiles
 lead on to the General Journal, Compare Ledgers, Business Structure,

@@ -840,11 +840,12 @@ export const createBusiness = (
   entityStructure?: 'sole_trader' | 'partnership' | 'llc' | 'unlimited_liability' | 'publicly_traded',
   partnerNames?: string[],
   financialYearStart?: string,
-  reportingFrequency?: ReportingFrequency
+  reportingFrequency?: ReportingFrequency,
+  homeCurrency?: string
 ) =>
   callRow(
     'Create Business',
-    [businessName, financialYearLabel, coaPrototype, secondaryCurrencies?.join('|'), entityStructure, partnerNames?.join('|'), financialYearStart, reportingFrequency],
+    [businessName, financialYearLabel, coaPrototype, secondaryCurrencies?.join('|'), entityStructure, partnerNames?.join('|'), financialYearStart, reportingFrequency, homeCurrency],
     (f): { business: BusinessName; actualLedger: string; budgetLedger: string; businessAdmin: { username: string; password: string } } => ({
       business: f[0] as BusinessName,
       actualLedger: f[1],
@@ -2635,12 +2636,16 @@ export const listBusinessCurrencies = (business: BusinessName) =>
   callTable('listBusinessCurrencies', [business], (f) => ({
     currency: f.currency,
     home: f.home === 'true',
-    bank_account: f.bank_account,
+    bank_accounts: decodeStringList(f.bank_accounts),
     buy_rate: f.buy_rate === '' ? null : Number(f.buy_rate),
     sell_rate: f.sell_rate === '' ? null : Number(f.sell_rate),
   }));
-/** Adds a currency the business transacts in; its bank account. */
+/** Records a foreign currency the business trades in (no bank account). */
 export const addBusinessCurrency = (business: BusinessName, currency: string) => callRow('addBusinessCurrency', [business, currency], (f) => f[0]);
+/** Opens a bank account in a currency ('' for the home currency); its
+ * account under Cash at Bank. */
+export const addBankAccount = (business: BusinessName, bankName: string, currency: string, routingDetail: string, accountNumber: string) =>
+  callRow('addBankAccount', [business, bankName, currency, routingDetail, accountNumber], (f) => f[0]);
 export const setCurrencyExchangeRate = (business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number) =>
   callRow('setCurrencyExchangeRate', [business, fromCurrency, toCurrency, buyRate === undefined ? undefined : String(buyRate), sellRate === undefined ? undefined : String(sellRate)], () => undefined);
 

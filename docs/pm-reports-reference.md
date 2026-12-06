@@ -130,26 +130,45 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "getProfitAndLossByHierarchyTree: "Consolidated per Division per Location" — real groups nested under their own real parent, a genuinely empty node synthesized for a real, top-level group with no direct activity of its own" (`backend/test/db.test.ts`)
 - "getLedgerBalancesByHierarchyStructural: correctly derives division by walking location, per real, live sale, at multiple real outlets" (`backend/test/db.test.ts`)
 
-## The business's currencies (`listBusinessCurrencies`, `addBusinessCurrency`)
+## The business's currencies and bank accounts (`listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount`)
 
-`backend/src/db-currency.ts`. `listBusinessCurrencies(business)`
-(`BusinessCurrency`) lists the currencies a business transacts in: its
-home currency first (with Cash and Bank, or Cash at Bank), then each
-currency an asset account of it is in or its exchange rates name, by
-code, each with the first account in it and its buy and sell rates
-against the home currency (`getCurrencyExchangeRate`), or null.
-`addBusinessCurrency(business, currency, userId)` adds one: a
-three-letter code, not the home currency, with no bank account yet; it
-opens `Cash at Bank (<currency>)` under Cash at Bank
-(`resolveCashAtBankAccount`) and returns its name. The business needs a
-home currency first (its banking records it). The Currencies screen
-(`/setup/currencies`, records `businessCurrencies`, action
-`addCurrency`) shows the list and adds one; the core serves the same
-step as `addBusinessCurrencySimple` (`currency.addCurrency`) and
-`listBusinessCurrencies`.
+`backend/src/db-currency.ts`. A business's home (native) currency is its
+own, recorded when it is created (`createBusiness`, its `homeCurrency`,
+the business's `Home Currency` attribute), before and apart from any bank
+account; `buildBankCurrencyStructure` sets it only for a business created
+without one. A currency and a bank account are separate facts: a
+business may trade a currency it holds in no account, and may open any
+number of bank accounts, several in one currency.
+
+- `listBusinessCurrencies(business)` (`BusinessCurrency`): the home
+  currency first, then each foreign currency, by code: those recorded as
+  traded (the business's `Secondary Currencies` attribute, which
+  `createBusiness` also fills from its cash currencies), held in a bank
+  or cash account, or named by an exchange rate. Each lists every bank
+  and cash account holding it (Cash and Bank, Cash at Bank and the
+  accounts under it; an account with no currency of its own holds the
+  home currency), and its buy and sell rates against the home currency
+  (`getCurrencyExchangeRate`), or null.
+- `addBusinessCurrency(business, currency, userId)` records a foreign
+  currency as traded: a three-letter code, not the home currency, not
+  already traded. It opens no bank account.
+- `addBankAccount(business, bankName, currency, routingDetail,
+  accountNumber, userId)` opens a bank account: the bank nominated
+  (`nominateBankAccount`, once per name) and its account under Cash at
+  Bank, `Cash at Bank — <bank> (<currency>)`, in the currency (the home
+  currency when none is given), refused when that account is already
+  open. A foreign currency not yet traded is recorded as traded.
+
+The Currencies screen (`/setup/currencies`, records `businessCurrencies`,
+actions `addCurrency` and `addBankAccount`, the select's choices
+`businessCurrencies`) shows the list, adds a currency and opens a bank
+account. The core does the same (*Core Middleware*, "Foreign
+currency"): `currency.addCurrency`, `currency.addBankAccount`,
+`currency.bankAccountsIn`, served as `addBusinessCurrencySimple`,
+`addBankAccountSimple` and `listBusinessCurrencies`.
 
 Tests (*Testing: Unit*, "Running the tests"):
-- "listBusinessCurrencies/addBusinessCurrency: the home currency first, then each currency added with its bank account and its rates" (`backend/test/db.test.ts`)
+- "listBusinessCurrencies/addBusinessCurrency/addBankAccount: the home currency recorded with the business; a currency traded apart from any bank account; any number of bank accounts, several in one currency" (`backend/test/db.test.ts`)
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 
 ## Currency trading (`buyCurrency`, `sellCurrency`)

@@ -17,7 +17,7 @@ export function homeCurrency(inst: Instance): string {
  * account under Cash at Bank. */
 export function currencies(inst: Instance): string[] {
   const home = homeCurrency(inst);
-  const found = new Set((inst.core.value(inst.business.id, 'Secondary Currencies') ?? '').split(/[|,]/).map((c) => c.trim()).filter(Boolean));
+  const found = new Set(secondaryCurrencies(inst));
   const rates = inst.existingBranch('Exchange Rates');
   for (const pair of rates ? inst.core.things(rates.id, 'Exchange Rate') : []) found.add(pair.name.split(' in ')[0]);
   const cash = cashAtBank(inst);
@@ -62,16 +62,54 @@ export function cashIn(inst: Instance, currency: string | undefined): Node {
   return account;
 }
 
-/** Adds a currency the business transacts in: its bank account under
- * Cash at Bank, in that currency. */
-export function addCurrency(inst: Instance, currency: string): Node {
+function currencyCode(currency: string): string {
   const code = currency.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(code)) throw new Refused(`"${currency}" is not a currency code (three letters, such as USD).`);
+  return code;
+}
+
+function secondaryCurrencies(inst: Instance): string[] {
+  return (inst.core.value(inst.business.id, 'Secondary Currencies') ?? '').split(/[|,\s]+/).filter(Boolean);
+}
+
+/** Records a foreign currency the business trades in (its `Secondary
+ * Currencies`). It opens no bank account: a business holds a currency in
+ * as many bank accounts as it opens, or in none. */
+export function addCurrency(inst: Instance, currency: string): string {
+  const code = currencyCode(currency);
   if (code === homeCurrency(inst)) throw new Refused(`${code} is the home currency.`);
+  const traded = secondaryCurrencies(inst);
+  if (traded.includes(code)) throw new Refused(`${code} is already one of the business's currencies.`);
+  inst.store.tx(() => inst.core.relate(inst.business.id, 'Secondary Currencies', [...traded, code].join(' '), inst.id));
+  return code;
+}
+
+/** Opens a bank account under Cash at Bank, `Cash at Bank — <bank>
+ * (<currency>)`, in the currency (the home currency when none is given).
+ * Any number may be opened, several in one currency; a foreign currency
+ * not yet traded is recorded as traded. */
+export function addBankAccount(inst: Instance, bankName: string, currency?: string): Node {
+  const name = bankName.trim();
+  if (!name) throw new Refused('The bank account needs a name.');
+  const home = homeCurrency(inst);
+  const code = currency?.trim() ? currencyCode(currency) : home;
   return inst.store.tx(() => {
-    if (inst.core.things(cashAtBank(inst).id, 'Account').some((a) => inst.unitOf(a.id) === code)) throw new Refused(`${code} already has a bank account.`);
-    return cashIn(inst, code);
+    const leafName = `Cash at Bank \u2014 ${name} (${code})`;
+    if (inst.store.child(cashAtBank(inst).id, leafName)) throw new Refused(`${leafName} is already open.`);
+    if (code !== home && !secondaryCurrencies(inst).includes(code)) addCurrency(inst, code);
+    const account = inst.core.thing(leafName, cashAtBank(inst).id, 'Account', inst.id);
+    if (code !== home) inst.core.relate(account.id, 'Unit', code, inst.id);
+    return account;
   });
+}
+
+/** The bank and cash accounts holding a currency: for the home currency,
+ * Cash and Bank and the accounts under Cash at Bank with no unit of their
+ * own; for a foreign one, those under Cash at Bank in it. */
+export function bankAccountsIn(inst: Instance, currency: string): string[] {
+  const home = homeCurrency(inst);
+  const under = inst.core.things(cashAtBank(inst).id, 'Account').filter((a) => (inst.unitOf(a.id) || home) === currency).map((a) => a.name);
+  return currency === home ? ['Cash and Bank', ...under] : under;
 }
 
 // --- tills -------------------------------------------------------------------

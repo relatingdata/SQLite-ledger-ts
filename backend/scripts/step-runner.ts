@@ -85,9 +85,12 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
       db.asUserId(1),
       coaPrototype,
       secondaryCurrencies,
-      entityStructure as any
+      entityStructure as any,
+      undefined,
+      undefined,
+      undefined,
+      a.homeCurrency || undefined
     );
-    if (a.homeCurrency) db.setBusinessHomeCurrency(a.businessName, a.homeCurrency, db.asUserId(1));
     return result;
   },
   // Matches POST /businesses/:name/bank-accounts (the new-business banking wizard's first step).
@@ -597,6 +600,8 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   assembleFromBomSimple: (a) => db.assembleFromBom({ business: a.businessName as any, ledger: db.asLedgerName(a.ledger || 'Actual'), reference: a.reference, assembly: a.assembly, quantity: Number(a.quantity), fromLocation: a.fromLocation, toLocation: a.toLocation }, db.asUserId(1)),
   // A currency the business transacts in, with its bank account.
   addBusinessCurrencySimple: (a) => db.addBusinessCurrency(a.businessName as any, a.currency, db.asUserId(1)),
+  // A bank account opened in a currency.
+  addBankAccountSimple: (a) => db.addBankAccount(a.businessName as any, a.bankName, a.currency || undefined, '', '', db.asUserId(1)),
   // Purchase orders for the stock at or below its reorder level.
   generatePurchaseOrdersSimple: (a) => db.generatePurchaseOrders(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.orderDate, db.asUserId(1)),
   approveStagedEntrySimple: (a) => db.postJournalEntry(a.reference, a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), db.asUserId(1)),
@@ -792,7 +797,11 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
     const tb = db.getTrialBalance(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'));
     return held === Number(a.quantity) && tb.total_debit_minor === tb.total_credit_minor;
   },
-  currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home && c.bank_account !== ''),
+  // The row's currency is one the business trades, not its home currency.
+  currency_listed: (a) => db.listBusinessCurrencies(a.businessName as any).some((c) => c.currency === a.currency.trim().toUpperCase() && !c.home),
+  // The row's currency is held in the row's expected number of bank
+  // accounts under Cash at Bank.
+  bank_accounts_in_currency: (a) => db.listBusinessCurrencies(a.businessName as any).find((c) => c.currency === a.currency)?.bank_accounts.filter((b) => b.startsWith('Cash at Bank \u2014')).length === Number(a.expected),
   sales_invoices_generated: (a) => {
     const business = a.businessName as any, ledger = db.asLedgerName(a.ledger || 'Actual');
     const written = db.listInvoices(business, ledger, { invoiceType: 'AR', source: 'all' }).filter((i) => i.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && i.status === 'posted');

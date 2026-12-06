@@ -467,7 +467,10 @@ creating the business's own `Bank Accounts` area.
 `getNominatedBankAccounts(businessName)` lists them back.
 
 `buildBankCurrencyStructure(businessName, headerName, leafType,
-selections, userId)` is the shared mechanism behind both "Cash at
+selections, userId, homeCurrency)` records `homeCurrency` only for a
+business created without one (the home currency is recorded with the
+business; *Reports API*, "The business's currencies and bank
+accounts"). It is the shared mechanism behind both "Cash at
 Bank" and a partner's own Drawing account: one ticked combination
 collapses to a plain account; more than one creates `headerName` as a
 structural parent with one leaf per combination, named `"{headerName}

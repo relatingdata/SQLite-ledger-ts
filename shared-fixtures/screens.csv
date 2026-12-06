@@ -7,7 +7,7 @@ Switch Session,session,/session,,,button:has-text('Continue'),2,ledger,select >>
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),1,businessName,input[placeholder='e.g. Corner Store Pty Ltd'],text
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),2,financialYearLabel,input[placeholder='e.g. 2026-27'],text
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),3,businessType,fieldset:has(> legend:text-is('Business type')) select,select
-Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),4,homeCurrency,,text
+Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),4,homeCurrency,"fieldset:has(> legend:text-is('Home currency')) input",text
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),5,coaPrototype,fieldset:has(> legend:text-is('Chart of Accounts prototype to reuse')) select,select
 Create Business,data,/setup/new-business,,createBusiness,button:has-text('Create Business'),6,secondaryCurrencies,,text
 Nominate Bank Account,data,,,nominateBankAccountSimple,button:has-text('+ Add bank account'),1,businessName,,text
@@ -476,3 +476,7 @@ Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:ha
 Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",5,fromLocation,"fieldset:has(> legend:text-is('Components from')) select",select_value
 Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",6,toLocation,"fieldset:has(> legend:text-is('Assemblies to')) select",select_value
 Assemble From BOM,data,/logistics/assembly-bom,,assembleFromBomSimple,"button:has-text('Show what it uses');;button:text-is('Assemble')",7,reference,"input[placeholder='e.g. ASM-1001']",text
+Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),1,businessName,,text
+Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),2,bankName,"input[placeholder='e.g. Westpac USD Account']",text
+Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),3,currency,"fieldset:has(> legend:text-is('Currency')) select",select
+Open Bank Account,data,/setup/currencies,,addBankAccountSimple,button:has-text('Open bank account'),4,expected,,text

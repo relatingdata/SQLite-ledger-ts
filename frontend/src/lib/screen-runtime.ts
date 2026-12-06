@@ -119,6 +119,7 @@ import {
   setCurrencyExchangeRate,
   listBusinessCurrencies,
   addBusinessCurrency,
+  addBankAccount,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -609,6 +610,8 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
   },
   /** The business's hierarchies of its items, by name. */
   itemHierarchies: async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy }))),
+  /** The business's currencies, the home currency first. */
+  businessCurrencies: async (business) => (await listBusinessCurrencies(asBusinessName(business))).map((x) => ({ value: x.currency, label: x.currency })),
   /** The items that have a bill of materials. */
   assemblyItems: async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x })),
   locations: async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name, city: l.city ?? undefined })),
@@ -2296,11 +2299,18 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
     if (!currency) throw new Error(t('Name the currency.'));
     await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? '', currency), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
   },
-  /** Adds a currency the business transacts in (currency): its bank
-   * account under Cash at Bank. */
+  /** Records a foreign currency the business trades in (currency); it
+   * opens no bank account. */
   addCurrency: async (c, v) => {
-    const bank = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
-    return { message: `${t('Added.')} ${bank}` };
+    const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
+    return { message: `${t('Added.')} ${code}` };
+  },
+  /** Opens a bank account (bankName) in a currency (bankCurrency, the
+   * home currency when none), with its routing detail and number. */
+  addBankAccount: async (c, v) => {
+    if (!v.bankName?.trim()) throw new Invalid(t('Enter the bank account\'s name.'));
+    const account = await addBankAccount(asBusinessName(c.business), v.bankName.trim(), v.bankCurrency ?? '', (v.routingDetail ?? '').trim(), (v.accountNumber ?? '').trim());
+    return { message: `${t('Added.')} ${account}` };
   },
   /** A currency sold like any item, from what was bought first. */
   sellCurrency: async (c, v) => {
@@ -3117,7 +3127,7 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
   businessCurrencies: async (c) =>
     (await listBusinessCurrencies(asBusinessName(c.business))).map((x) => {
       const rate = (r: number | null) => (r === null ? '' : (r / 10000).toFixed(4));
-      return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_account, buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
+      return { key: x.currency, title: x.currency, values: {}, options: {}, readonly: true, cells: { currency: x.currency, role: x.home ? t('Home currency') : t('Foreign currency'), bank: x.bank_accounts.join(', '), buy: rate(x.buy_rate), sell: rate(x.sell_rate) } };
     }),
   /** The payments to providers staged in the session's ledger, awaiting
    * approval. */
@@ -3595,7 +3605,8 @@ export const formOutcomes: Record<string, (c: Context, v: Values) => Promise<Out
       structure,
       (structure === 'partnership' || structure === 'llc') && partners.length > 0 ? partners : undefined,
       v.financialYearStart || undefined,
-      (v.reportingFrequency || 'annual') as 'annual' | 'biannual' | 'quarterly' | 'monthly'
+      (v.reportingFrequency || 'annual') as 'annual' | 'biannual' | 'quarterly' | 'monthly',
+      (v.homeCurrency || '').trim().toUpperCase() || undefined
     );
     const answers = Object.fromEntries(
       (JSON.parse(v.questions || '[]') as { key: string; values: Values }[]).filter((q) => q.values.answer?.trim()).map((q) => [q.key, q.values.answer.trim()])

@@ -594,3 +594,22 @@ test('invoices: a draft posted once or discarded; deliveries against sales order
   assert.equal(reports.trialBalance(b).total_debit_minor, before, 'the deliveries already posted the sales');
   assert.deepEqual(invoices.proposeSalesInvoices(b), []);
 });
+
+test('currencies and bank accounts: a currency traded apart from any bank account; any number of bank accounts, several in one currency', () => {
+  const core = fresh();
+  ops.createBusiness(core.open('admin', GLOBAL_BUSINESS), { name: 'Border Bank', homeCurrency: 'CAD' });
+  const b = core.open('admin', 'Border Bank');
+  assert.deepEqual(currency.bankAccountsIn(b, 'CAD'), ['Cash and Bank'], 'the home currency is the business\'s own, before any bank account');
+  assert.equal(currency.addCurrency(b, 'usd'), 'USD');
+  assert.throws(() => currency.addCurrency(b, 'USD'), Refused, 'added once');
+  assert.throws(() => currency.addCurrency(b, 'CAD'), Refused, 'not the home currency');
+  assert.deepEqual([currency.currencies(b), currency.bankAccountsIn(b, 'USD')], [['USD'], []], 'traded, held in no bank account');
+  currency.addBankAccount(b, 'Chase Operating', 'USD');
+  currency.addBankAccount(b, 'Chase Payroll', 'USD');
+  currency.addBankAccount(b, 'RBC Everyday');
+  currency.addBankAccount(b, 'Barclays', 'GBP');
+  assert.throws(() => currency.addBankAccount(b, 'Chase Payroll', 'USD'), Refused, 'the same account is opened once');
+  assert.deepEqual(currency.bankAccountsIn(b, 'USD'), ['Cash at Bank — Chase Operating (USD)', 'Cash at Bank — Chase Payroll (USD)']);
+  assert.deepEqual(currency.bankAccountsIn(b, 'CAD'), ['Cash and Bank', 'Cash at Bank — RBC Everyday (CAD)']);
+  assert.deepEqual(currency.currencies(b), ['GBP', 'USD'], 'a bank account in a new currency records it as traded');
+});

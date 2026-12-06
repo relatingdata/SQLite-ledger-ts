@@ -1,4 +1,6 @@
 path,verify,screenshot,skip
 ,,,false
-,,,false
-,currency_listed,manual-images/currencies_setup,false
+,currency_listed,,false
+,bank_accounts_in_currency,,false
+,bank_accounts_in_currency,,false
+,bank_accounts_in_currency,manual-images/currencies_setup,false

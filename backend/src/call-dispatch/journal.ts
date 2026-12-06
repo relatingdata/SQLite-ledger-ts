@@ -19,6 +19,7 @@ import {
   setCurrencyExchangeRate,
   listBusinessCurrencies,
   addBusinessCurrency,
+  addBankAccount,
   buyCurrency,
   sellCurrency,
   previewTranslation,
@@ -46,7 +47,7 @@ import {
   asUserId,
 } from '../db.js';
 import { canUserPostToLedger, type AuthenticatedUser } from '../auth.js';
-import { CallError, decodeStringList, encodeRecordList, requireAuth, requireRole, row, table, type BackendCall } from '../call-dispatch.js';
+import { CallError, encodeStringList, decodeStringList, encodeRecordList, requireAuth, requireRole, row, table, type BackendCall } from '../call-dispatch.js';
 
 const NOT_ACTIVE_LEDGER_ERROR = (ledger: string) =>
   `"${ledger}" is not this business's current active ledger — posting there requires Administrator, Accountant, or this business's own Business Admin.`;
@@ -271,9 +272,23 @@ export const journalFunctions: Record<string, BackendCall> = {
     requireAuth(user);
     const [business] = v;
     if (!business) throw new CallError(400, 'business is required.');
-    return table(['currency', 'home', 'bank_account', 'buy_rate', 'sell_rate'], listBusinessCurrencies(asBusinessName(business)).map((c) => ({ ...c, buy_rate: c.buy_rate ?? '', sell_rate: c.sell_rate ?? '' })));
+    return table(['currency', 'home', 'bank_accounts', 'buy_rate', 'sell_rate'], listBusinessCurrencies(asBusinessName(business)).map((c) => ({ ...c, bank_accounts: encodeStringList(c.bank_accounts), buy_rate: c.buy_rate ?? '', sell_rate: c.sell_rate ?? '' })));
   },
-  // Positional args: [0] business, [1] currency. Row: its bank account.
+  // Positional args: [0] business, [1] bank name, [2] currency ('' for
+  // the home currency), [3] routing detail, [4] account number. Row: its
+  // account under Cash at Bank.
+  addBankAccount: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, bankName, currency, routingDetail, accountNumber] = v;
+    if (!business || !bankName) throw new CallError(400, 'business and bank name are both required.');
+    try {
+      return row(addBankAccount(asBusinessName(business), bankName, currency || undefined, routingDetail ?? '', accountNumber ?? '', asUserId(u.id)));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
+  // Positional args: [0] business, [1] currency. Row: the currency.
   addBusinessCurrency: (v, user) => {
     const u = requireRole(user, 'Administrator', 'Bookkeeper');
     const [business, currency] = v;

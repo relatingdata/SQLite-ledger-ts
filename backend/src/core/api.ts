@@ -654,7 +654,11 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   },
   addBusinessCurrencySimple: {
     params: ['businessName', 'currency'],
-    run: (a, s) => ({ row: [currency.addCurrency(inst(a, s), a.currency).name] }),
+    run: (a, s) => ({ row: [currency.addCurrency(inst(a, s), a.currency)] }),
+  },
+  addBankAccountSimple: {
+    params: ['businessName', 'bankName', 'currency', 'expected'],
+    run: (a, s) => ({ row: [currency.addBankAccount(inst(a, s), a.bankName, a.currency || undefined).name] }),
   },
   // The currencies a business transacts in, the home currency first, each
   // with its bank account.
@@ -663,7 +667,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     run: (a, s) => {
       const i = inst(a, s);
       const home = currency.homeCurrency(i);
-      return { header: ['currency', 'home', 'bank_account'], rows: [[home, true, currency.cashIn(i, undefined).name], ...currency.currencies(i).map((c) => [c, false, currency.cashIn(i, c).name])] };
+      return { header: ['currency', 'home', 'bank_accounts'], rows: [[home, true, currency.bankAccountsIn(i, home).join('|')], ...currency.currencies(i).map((c) => [c, false, currency.bankAccountsIn(i, c).join('|')])] };
     },
   },
   // The currencies a ledger reports in: the home currency first.

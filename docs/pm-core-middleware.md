@@ -106,9 +106,18 @@ currency's code for another (`reports.unitFor`; `trialBalance`,
   `Terminals`) may take a currency (its `Unit`). `sell` with a `Trade`'s
   `currency` puts the cash, revenue and tax in it; the cost of what is
   sold stays in the currency the stock was bought in.
-- `addCurrency` opens a foreign currency's bank account (`cashIn`),
-  refusing a code that is not three letters, the home currency, or one
-  that already has one.
+- Currencies apart from bank accounts: `addCurrency` records a foreign
+  currency as traded (the business's `Secondary Currencies`), refusing a
+  code that is not three letters, the home currency, or one already
+  traded; it opens no account. `addBankAccount` opens `Cash at Bank —
+  <bank> (<currency>)` under Cash at Bank, in the currency (Unit) or the
+  home currency, any number of them, several in one currency, recording
+  a new foreign currency as traded. `bankAccountsIn` lists the accounts
+  holding a currency (for the home currency, Cash and Bank first).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "currencies and bank accounts: a currency traded apart from any bank account; any number of bank accounts, several in one currency" (`backend/test/core.test.ts`)
+
 - Rates (`setExchangeRate`, kind `Exchange Rate`, `<from> in <to>` under
   the business's `Exchange Rates`) hold `Buy Rate` and `Sell Rate` to four
   decimal places as integers.

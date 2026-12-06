@@ -17,6 +17,12 @@ Root
     - :Parameter Name=targetCompletionDate Type=text
    acceptQuotation :Call Client=acceptQuotation
     - :Parameter Name=reference
+   addBankAccount :Call Client=addBankAccount
+   addBankAccountSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=bankName Type=text
+    - :Parameter Name=currency Type=select
+    - :Parameter Name=expected Type=text
    addBusinessCurrency :Call Client=addBusinessCurrency
    addBusinessCurrencySimple :Call
     - :Parameter Name=businessName Type=text
@@ -2114,10 +2120,15 @@ Root
     - :Section Action=renameAccount Load=accountName Name=rename "Submit Label"=Rename "When State"=editable
      a0 :Field Label=Rename Name=name
     - :Section Action=deleteAccount "Button Class"="btn secondary" Confirm="Delete this account? This can't be undone." Intro="Press Delete to remove this account." Name=delete "Submit Label"=Delete "When State"=editable
-   "/setup/currencies" :Screen Intro="The currencies the business transacts in: its home currency, and each foreign currency with its bank account and its rates against the home currency. Adding a currency opens its bank account under Cash at Bank; its rates are set on Exchange Rates." Template=forms Title=Currencies
-    - :Section Columns="currency=Currency role=Role bank=Bank_Account buy=Buy_rate sell=Sell_rate" Each=businessCurrencies "Empty Text"="No currencies yet." Name=currencies Title=Currencies
+   "/setup/currencies" :Screen Intro="The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency. A currency and a bank account are separate: a business may trade a currency it holds in no account, and open any number of bank accounts, several in one currency. Rates are set on Exchange Rates." Template=forms Title=Currencies
+    - :Section Columns="currency=Currency role=Role bank=Bank_Accounts buy=Buy_rate sell=Sell_rate" Each=businessCurrencies "Empty Text"="No currencies yet." Name=currencies Title=Currencies
     - :Section Action=addCurrency Card=form-card Name=add "Submit Label"="Add currency" Title="Add a currency"
      a0 :Field Label=Currency Name=currency Placeholder="Currency, e.g. USD" Reset=yes
+    - :Section Action=addBankAccount Card=form-card Name=bank "Submit Label"="Open bank account" Title="Open a bank account"
+     a0 :Field Label="Bank name" Name=bankName Placeholder="e.g. Westpac USD Account" Reset=yes
+     a1 :Field Choices=businessCurrencies Control=select Label=Currency Name=bankCurrency
+     a2 :Field Label="BSB / routing detail" Name=routingDetail Reset=yes
+     a3 :Field Label="Account Number" Name=accountNumber Reset=yes
    "/setup/hierarchy" :Screen Intro="A Hierarchy groups real, named values for reporting \u2014 Storage temperature, glass size, anything worth breaking a report down by \u2014 kept separate from the product\u2019s own name." "Lists Class"=hierarchy-layout "Lists Title"=Hierarchies Template=list Title=Hierarchies
     - :Section Confirm=yes Delete=deleteHierarchy "Empty Text"="No hierarchies yet." Hint="Insert adds a hierarchy. Delete removes the selected hierarchy." Inline=yes Insert=createHierarchy Key=hierarchy "List Title"=Hierarchies Name=hierarchies Records=hierarchies Show=name
      a0 :Entry Name=name
@@ -2140,7 +2151,7 @@ Root
     - :Field Control=hidden Name=created
     - :Field Control=hidden Default=English Name=prototype
     - :Field Control=hidden Default="Sole Trader" Name=businessType
-    - :Field Control=text Default=AUD Label="Home currency" Name=homeCurrency "When State"=created
+    - :Field Control=text Default=AUD Hint="The business's own (native) currency, recorded with it; its bank accounts come after." Label="Home currency" Name=homeCurrency
     - :Field Control=text Label="Other currencies traded" Name=currencies Placeholder="e.g. EUR USD" "When State"=created
     - :Section Name=typeNote Text="This only changes the Balance Sheet's own equity section \u2014 Sole Trader needs nothing extra (the real, shared Owner's Equity account already exists); the others get their own real, additional equity accounts." "When State"=new
     - :Section Columns="question=Question" Each=businessTypeQuestions "Empty Text"="This business type asks nothing more." Name=questions "When State"=new
