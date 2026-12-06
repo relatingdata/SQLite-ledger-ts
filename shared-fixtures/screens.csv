@@ -456,3 +456,14 @@ Stage Payment,data,/vouchers/payment,,stagePaymentSimple,"button:has-text('Stage
 Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",1,businessName,,text
 Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",2,ledger,,text
 Approve Payment,data,/vouchers/payment,,approveStagedEntrySimple,"button:has-text('Approve')",3,reference,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,1,businessName,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,2,customerName,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,3,salesOrder,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,4,dispatch,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,5,quantity,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,6,priceMinor,,text
+Dispatch Sales Order,api,,,dispatchSalesOrderSimple,,7,taxMinor,,text
+Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",1,businessName,,text
+Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",2,ledger,,text
+Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",3,invoiceDate,input[type=date],text
+Generate Sales Invoices,data,/order-entry/generate-invoices,,generateSalesInvoicesSimple,"button:has-text('Propose the invoices');;button:has-text('Write the invoices')",4,expected,,text

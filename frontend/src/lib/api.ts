@@ -1688,6 +1688,18 @@ export const listInvoices = (
 /** The draft invoices of one type awaiting approval, oldest first. */
 export const listDraftInvoices = (business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP') =>
   callRow('listDraftInvoices', [business, ledger, invoiceType], (f): Invoice[] => decodeStringList(f[0]).map(decodeInvoice));
+/** A sales invoice proposed for each customer's dispatches not yet
+ * invoiced. */
+export const proposeSalesInvoices = (business: BusinessName, ledger: LedgerName) =>
+  callTable('proposeSalesInvoices', [business, ledger], (f) => ({
+    customer: f.customer,
+    dispatches: f.dispatches ? f.dispatches.split(',') : [],
+    amount_minor: Number(f.amount_minor),
+    tax_minor: Number(f.tax_minor),
+  }));
+/** Writes the proposed sales invoices; their references. */
+export const generateSalesInvoices = (business: BusinessName, ledger: LedgerName, date: string) =>
+  callTable('generateSalesInvoices', [business, ledger, date], (f) => f.reference);
 /** Discards a draft invoice: void, never posted. */
 export const discardDraftInvoice = (id: number) => callRow('discardDraftInvoice', [String(id)], () => undefined);
 export const getInvoiceById = (id: number) =>

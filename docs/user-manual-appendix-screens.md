@@ -40,7 +40,7 @@ A real, complete reference of every real screen this application has a route for
 | Sales Order | Implemented |
 | Quotations | Implemented |
 | Stock Dispatch | Implemented |
-| Generate Sales Invoices | Not yet implemented |
+| Generate Sales Invoices | Implemented |
 | Reminders | Implemented |
 | Customers | Implemented |
 | Sales Report | Implemented |

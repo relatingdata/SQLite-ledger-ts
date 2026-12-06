@@ -266,6 +266,22 @@ and whose maximum is 12, so 10 are ordered:
 
 ![The purchase order placed](manual-images/generate_purchase_orders.png)
 
+## Invoicing what was dispatched
+
+A Stock Dispatch against a sales order posts the sale: the customer
+owes the amount, and the sale and its tax are in the books. Generate
+Sales Invoices (under Accounts Receivable) then gathers each customer's
+dispatches that are not on an invoice yet into one invoice per
+customer. **Propose the invoices** lists them; **Write the invoices**
+writes them. The invoices are not posted again. Each one is
+outstanding until a receipt is allocated to it, and it appears in Aged
+Receivables and on the Customer Statement.
+
+In the example, one customer's two dispatches (10 at 15.00 plus 15.00
+tax, and 2 at 10.00) become one invoice for 185.00:
+
+![The invoice written](manual-images/generate_sales_invoices.png)
+
 ## Approving in batches
 
 Some businesses want a second person to approve what is posted. Three

@@ -581,6 +581,18 @@ export const API_REGISTRY: Record<string, (args: Record<string, string>) => unkn
   translateToReportingCurrencySimple: (a) => db.translateToReportingCurrency(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.asOfDate, db.asUserId(1)),
   // Bank reconciliation: the statement imported and matched, the bank's
   // own items posted; then the reconciliation closed.
+  // A sales order placed and dispatched in full, today: the dispatch
+  // posts the sale.
+  dispatchSalesOrderSimple: (a) => {
+    const business = a.businessName as any, ledger = db.asLedgerName('Actual'), userId = db.asUserId(1);
+    const today = new Date().toISOString().slice(0, 10);
+    const quantity = Number(a.quantity), price = Number(a.priceMinor);
+    db.placeOrder(a.salesOrder, business, ledger, quantity, quantity * price, userId, today);
+    db.stageOrderDispatch({ reference: a.dispatch, business, ledger, so_reference: a.salesOrder, customer: a.customerName, quantity, sale_price_minor: price, tax_minor: Number(a.taxMinor || 0), transdate: today });
+    db.postOrderDispatch(a.dispatch, business, ledger, userId);
+  },
+  // Sales invoices for the dispatches not yet invoiced.
+  generateSalesInvoicesSimple: (a) => db.generateSalesInvoices(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.invoiceDate, db.asUserId(1)),
   // Purchase orders for the stock at or below its reorder level.
   generatePurchaseOrdersSimple: (a) => db.generatePurchaseOrders(a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), a.orderDate, db.asUserId(1)),
   approveStagedEntrySimple: (a) => db.postJournalEntry(a.reference, a.businessName as any, db.asLedgerName(a.ledger || 'Actual'), db.asUserId(1)),
@@ -767,6 +779,11 @@ export const VERIFY_REGISTRY: Record<string, (args: Record<string, string>) => b
   // The reconciliation was closed, with what the row expects outstanding.
   // The orders were placed: nothing more is proposed, and the row's
   // number of PO-AUTO orders were placed (their -PLACE-ONORDER legs).
+  sales_invoices_generated: (a) => {
+    const business = a.businessName as any, ledger = db.asLedgerName(a.ledger || 'Actual');
+    const written = db.listInvoices(business, ledger, { invoiceType: 'AR', source: 'all' }).filter((i) => i.reference.startsWith(`INV-AUTO-${a.invoiceDate}-`) && i.status === 'posted');
+    return db.proposeSalesInvoices(business, ledger).length === 0 && written.length === Number(a.expected ?? 1);
+  },
   purchase_orders_placed: (a) => {
     const placed = (db.listJournalEntries(a.businessName as any, db.asLedgerName(a.ledger || 'Actual')) as { reference: string }[]).filter((j) => new RegExp(`^PO-AUTO-${a.orderDate}-\\d+-PLACE-ONORDER$`).test(j.reference));
     return db.proposePurchaseOrders(a.businessName as any).length === 0 && placed.length === Number(a.expected ?? 1);

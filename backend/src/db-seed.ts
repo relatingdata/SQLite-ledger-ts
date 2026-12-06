@@ -1041,7 +1041,7 @@ function migrateForMenuEntities() {
         { label: 'Sales Order', href: '/stock/so' },
         { label: 'Quotation', href: '/arap/quotations' },
         { label: 'Stock Dispatch', href: '/stock/stock-dispatch' },
-        { label: 'Generate Sales Invoices', href: '/order-entry/generate-invoices', notImplemented: true },
+        { label: 'Generate Sales Invoices', href: '/order-entry/generate-invoices' },
         { label: 'Reminders', href: '/reports/reminders' },
         { label: 'Customers', href: '/contacts?focus=customers' },
         { label: 'Sales Report', href: '/reports/sales' },

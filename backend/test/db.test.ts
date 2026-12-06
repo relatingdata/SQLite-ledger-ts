@@ -1795,6 +1795,29 @@ test('a service dispatch (no item, no item_qty, no unit_cost) skips COGS and qua
   assert.deepEqual(db.getOrderStatus(soRef), { quantity: 0, value_minor: 0 }, 'the sales order still closes correctly, purely on value, with no quantity/stock tracking involved');
 });
 
+test('proposeSalesInvoices/generateSalesInvoices: a customer\'s dispatches not yet invoiced become one invoice, outstanding, with nothing posted twice', () => {
+  const biz = fx.freshBusiness('GenerateInvoicesTest Co');
+  const customerName = fx.uniqueName('Gamma Pty Ltd');
+  db.createCustomer(customerName, fx.userId);
+  const dispatch = (so: string, disp: string, quantity: number, price: number, tax: number) => {
+    db.placeOrder(so, biz.business, biz.actualLedger, quantity, quantity * price, fx.userId, '2027-12-05');
+    db.stageOrderDispatch({ reference: disp, business: biz.business, ledger: biz.actualLedger, so_reference: so, customer: customerName, quantity, sale_price_minor: price, tax_minor: tax, transdate: '2027-12-05' });
+    db.postOrderDispatch(disp, biz.business, biz.actualLedger, fx.userId);
+  };
+  dispatch('SO-GI-1', 'DISP-GI-1', 10, 1500, 1500);
+  dispatch('SO-GI-2', 'DISP-GI-2', 2, 1000, 0);
+  const before = db.getTrialBalance(biz.business, biz.actualLedger).total_debit_minor;
+  const proposed = db.proposeSalesInvoices(biz.business, biz.actualLedger);
+  assert.deepEqual(proposed.map((p) => [p.customer, p.dispatches.map((d) => d.reference), p.amount_minor, p.tax_minor]), [[customerName, ['DISP-GI-1', 'DISP-GI-2'], 17000, 1500]]);
+  const [reference] = db.generateSalesInvoices(biz.business, biz.actualLedger, '2027-12-31', fx.userId);
+  assert.equal(reference, 'INV-AUTO-2027-12-31-1');
+  const invoice = db.listInvoices(biz.business, biz.actualLedger, { invoiceType: 'AR' }).find((i) => i.reference === reference)!;
+  assert.equal(invoice.status, 'posted');
+  assert.equal(db.getInvoiceOutstandingMinor(invoice.id), 18500, 'the dispatches with their tax, awaiting payment');
+  assert.equal(db.getTrialBalance(biz.business, biz.actualLedger).total_debit_minor, before, 'the dispatches already posted the sale: nothing is posted again');
+  assert.deepEqual(db.proposeSalesInvoices(biz.business, biz.actualLedger), [], 'invoiced, they are not proposed again');
+});
+
 test('a service receipt (no item_qty) skips the quantity movement, still posts the monetary and tax legs correctly', () => {
   const biz = fx.freshBusiness('ServiceReceiptTest Co');
   const vendorName = fx.uniqueName('Acme Supplies Pty Ltd');

@@ -1543,6 +1543,94 @@ export function listInvoices(business: BusinessName, ledger: LedgerName, options
   return ids.map((r) => getInvoice(r.id)!);
 }
 
+export interface UninvoicedDispatch {
+  reference: string;
+  transdate: string;
+  description: string;
+  amount_minor: number;
+  tax_minor: number;
+  journal_id: number;
+}
+
+/** One proposed sales invoice: a customer's dispatches against sales
+ * orders that no invoice carries yet. */
+export interface ProposedSalesInvoice {
+  customer: string;
+  dispatches: UninvoicedDispatch[];
+  amount_minor: number;
+  tax_minor: number;
+}
+
+/** The dispatches against sales orders that no invoice (other than a
+ * void one) carries yet, grouped by customer: a sales invoice proposed
+ * for each. A dispatch is the entry `<dispatch>` whose sales order was
+ * fulfilled by it (`<order>-FULFILL-<dispatch>-VALUE`) and which debits
+ * a customer (an account under Customers or Accounts Receivable). */
+export function proposeSalesInvoices(business: BusinessName, ledger: LedgerName): ProposedSalesInvoice[] {
+  const { businessId, ledgerId } = resolveBusinessAndLedgerIds(business, ledger);
+  const invoiced = new Set(
+    (db.prepare(`SELECT l.dispatch_reference AS r FROM invoice_detail_line l JOIN invoice i ON i.id = l.invoice_id WHERE i.business_id = ? AND i.ledger_id = ? AND i.status <> 'void' AND l.dispatch_reference IS NOT NULL`).all(businessId, ledgerId) as { r: string }[]).map((x) => x.r)
+  );
+  const fulfilments = db.prepare(`SELECT reference FROM journal WHERE business_id = ? AND ledger_id = ? AND reference LIKE '%-FULFILL-%-VALUE' ORDER BY id`).all(businessId, ledgerId) as { reference: string }[];
+  const underReceivable = (accountId: number): boolean => {
+    let e = Entity.get(accountId);
+    for (let depth = 0; e && e.parent_id != null && depth < 20; depth++) {
+      e = Entity.get(e.parent_id);
+      if (e?.name === 'Accounts Receivable' || e?.name === 'Customers') return true;
+    }
+    return false;
+  };
+  const byCustomer = new Map<string, UninvoicedDispatch[]>();
+  const seen = new Set<string>();
+  for (const f of fulfilments) {
+    const reference = f.reference.slice(f.reference.indexOf('-FULFILL-') + '-FULFILL-'.length, -'-VALUE'.length);
+    if (seen.has(reference) || invoiced.has(reference)) continue;
+    seen.add(reference);
+    const journal = db.prepare(`SELECT id, transdate, description FROM journal WHERE business_id = ? AND ledger_id = ? AND reference = ? AND reversal_of IS NULL`).get(businessId, ledgerId, reference) as { id: number; transdate: string; description: string } | undefined;
+    if (!journal) continue;
+    const lines = db.prepare(`SELECT jl.account_id AS account_id, e.name AS name, jl.amount_minor AS amount_minor FROM journal_line jl JOIN current_entities e ON e.id = jl.account_id WHERE jl.journal_id = ?`).all(journal.id) as { account_id: number; name: string; amount_minor: number }[];
+    const debtor = lines.find((l) => l.amount_minor > 0 && underReceivable(l.account_id));
+    if (!debtor) continue;
+    const tax = lines.filter((l) => l.name === 'Sales Tax Payable').reduce((sum, l) => sum - l.amount_minor, 0);
+    const list = byCustomer.get(debtor.name) ?? [];
+    list.push({ reference, transdate: journal.transdate ?? '', description: journal.description, amount_minor: debtor.amount_minor - tax, tax_minor: tax, journal_id: journal.id });
+    byCustomer.set(debtor.name, list);
+  }
+  return [...byCustomer.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([customer, dispatches]) => ({ customer, dispatches, amount_minor: dispatches.reduce((s, d) => s + d.amount_minor, 0), tax_minor: dispatches.reduce((s, d) => s + d.tax_minor, 0) }));
+}
+
+/** Writes the proposed sales invoices, INV-AUTO-<date>-<n>: a line per
+ * dispatch, carrying its reference. The dispatch already posted the
+ * sale (the customer, Sales Revenue, Sales Tax Payable), so the invoice
+ * is recorded as posted by the dispatch's entry rather than posted
+ * again; it is outstanding until payments are allocated to it. */
+export function generateSalesInvoices(business: BusinessName, ledger: LedgerName, date: string, userId: UserId): string[] {
+  return db.transaction(() => {
+    const written: string[] = [];
+    for (const p of proposeSalesInvoices(business, ledger)) {
+      let n = 1;
+      const taken = (r: string) => !!db.prepare(`SELECT 1 FROM invoice WHERE reference = ?`).get(r);
+      while (taken(`INV-AUTO-${date}-${n}`)) n++;
+      const reference = `INV-AUTO-${date}-${n}`;
+      const id = createInvoice({
+        invoiceType: 'AR',
+        business,
+        ledger,
+        reference,
+        counterpartyName: p.customer,
+        invoiceDate: date,
+        description: `Dispatches ${p.dispatches.map((d) => d.reference).join(', ')}`,
+        lines: p.dispatches.map((d) => ({ description: d.description || `Dispatch ${d.reference}`, amountMinor: d.amount_minor, taxMinor: d.tax_minor, dispatchReference: d.reference })),
+      }, userId);
+      Entity.mergeDetailJson(id, JSON.stringify({ status: 'posted', posted_journal_id: p.dispatches[0].journal_id }));
+      written.push(reference);
+    }
+    return written;
+  })();
+}
+
 /** The draft (unposted) invoices of one type in a ledger, oldest first:
  * a batch awaiting approval (Payable Batch, for purchases). */
 export function listDraftInvoices(business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP'): Invoice[] {

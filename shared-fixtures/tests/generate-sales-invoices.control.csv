@@ -1,0 +1,7 @@
+path,verify,screenshot,skip
+,,,false
+,,,false
+api,,,false
+api,,,false
+,sales_invoices_generated,manual-images/generate_sales_invoices,false
+,trial_balance_balanced,,false

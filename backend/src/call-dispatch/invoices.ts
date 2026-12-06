@@ -23,6 +23,8 @@ import {
   exportInvoiceAsUbl,
   importUblInvoiceAsDraft,
   listDraftInvoices,
+  proposeSalesInvoices,
+  generateSalesInvoices,
   discardDraftInvoice,
   getPickingList,
   confirmPickedLine,
@@ -113,6 +115,28 @@ export const invoicesFunctions: Record<string, BackendCall> = {
     return row(encodeStringList(listDraftInvoices(asBusinessName(business), asLedgerName(ledger), invoiceType).map(encodeInvoice)));
   },
 
+  // Positional args: [0] business, [1] ledger. One row per sales invoice
+  // proposed: the customer, its dispatches (references, comma-separated),
+  // the amount and the tax.
+  proposeSalesInvoices: (v, user) => {
+    requireAuth(user);
+    const [business, ledger] = v;
+    if (!business || !ledger) throw new CallError(400, 'business and ledger are both required.');
+    return table(['customer', 'dispatches', 'amount_minor', 'tax_minor'], proposeSalesInvoices(asBusinessName(business), asLedgerName(ledger)).map((p) => ({ customer: p.customer, dispatches: p.dispatches.map((d) => d.reference).join(','), amount_minor: p.amount_minor, tax_minor: p.tax_minor })));
+  },
+  // Positional args: [0] business, [1] ledger, [2] date. One row per
+  // invoice written.
+  generateSalesInvoices: (v, user) => {
+    const u = requireRole(user, 'Administrator', 'Bookkeeper');
+    const [business, ledger, date] = v;
+    if (!business || !ledger || !date) throw new CallError(400, 'business, ledger and date are all required.');
+    try {
+      return table(['reference'], generateSalesInvoices(asBusinessName(business), asLedgerName(ledger), date, asUserId(u.id)).map((reference) => ({ reference })));
+    } catch (err) {
+      if (err instanceof ValidationError) throw new CallError(409, err.message);
+      throw err;
+    }
+  },
   // Positional args: [0] id. A draft invoice discarded (void).
   discardDraftInvoice: (v, user) => {
     requireRole(user, 'Administrator', 'Bookkeeper');

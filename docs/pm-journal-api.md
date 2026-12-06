@@ -188,6 +188,25 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
 - "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)
 
+`proposeSalesInvoices(business, ledger)` proposes a sales invoice
+(`ProposedSalesInvoice`) for each customer, gathering the dispatches
+(`UninvoicedDispatch`) against sales orders that no invoice, other than
+a void one, carries yet. A dispatch is an entry `<dispatch>` whose
+sales order it fulfilled (`<order>-FULFILL-<dispatch>-VALUE`) and which
+debits a customer (an account under Customers or Accounts Receivable);
+its amount is the customer's debit less the tax credited to Sales Tax
+Payable. `generateSalesInvoices(business, ledger, date, userId)` writes
+each, `INV-AUTO-<date>-<n>`, a line per dispatch carrying its
+reference. `postOrderDispatch` already posted the sale, so the invoice
+is recorded as posted by the first dispatch's entry instead of being
+posted again; it is outstanding until receipts are allocated to it.
+The Generate Sales Invoices screen (`/order-entry/generate-invoices`)
+proposes and writes them.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "proposeSalesInvoices/generateSalesInvoices: a customer's dispatches not yet invoiced become one invoice, outstanding, with nothing posted twice" (`backend/test/db.test.ts`)
+- "generate-sales-invoices" (`shared-fixtures/tests/generate-sales-invoices.csv`)
+
 `listRecurringJournals(business, ledger, from?)` lists every recurring
 entry of a ledger (its `recurrence` not `'once'`): reference,
 description, start date, recurrence, how many times it posts in all

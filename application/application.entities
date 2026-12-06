@@ -468,6 +468,14 @@ Root
     - :Parameter Name=warehouseName
     - :Parameter Name=retailOutletName
     - :Parameter Name=transdate
+   dispatchSalesOrderSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=customerName Type=text
+    - :Parameter Name=salesOrder Type=text
+    - :Parameter Name=dispatch Type=text
+    - :Parameter Name=quantity Type=text
+    - :Parameter Name=priceMinor Type=text
+    - :Parameter Name=taxMinor Type=text
    dispatchStockQuantitySimple :Call
     - :Parameter Name=reference Type=text
     - :Parameter Name=businessName Type=text
@@ -496,6 +504,12 @@ Root
     - :Parameter Name=businessName Type=text
     - :Parameter Name=ledger Type=text
     - :Parameter Name=orderDate Type=text
+    - :Parameter Name=expected Type=text
+   generateSalesInvoices :Call Client=generateSalesInvoices
+   generateSalesInvoicesSimple :Call
+    - :Parameter Name=businessName Type=text
+    - :Parameter Name=ledger Type=text
+    - :Parameter Name=invoiceDate Type=text
     - :Parameter Name=expected Type=text
    getActiveLedger :Call Client=getActiveLedger
     - :Parameter Name=businessName
@@ -903,6 +917,7 @@ Root
     - :Parameter Name=ledger
     - :Parameter Name=date
    proposePurchaseOrders :Call Client=proposePurchaseOrders
+   proposeSalesInvoices :Call Client=proposeSalesInvoices
    receiveIntoStorageStock :Call Client=receiveIntoStorageStock
     - :Parameter Name=locationName
     - :Parameter Name=input.business
@@ -1766,7 +1781,9 @@ Root
    "/menu" :Screen Intro="Every screen of this business, by section." "Needs Session"="/session" Template=forms Title=Menu
     - :Section Menu=serverMenu Name=menu
     - :Tile Description="Another business, another of its ledgers, or another language." Href="/session" Title="Switch business, ledger or language"
-   "/order-entry/generate-invoices" :Screen Description="Consolidating open Sales Orders into real invoices automatically, mirroring Generate Purchase Orders on the sales side." Template=not-implemented Title="Generate Sales Invoices"
+   "/order-entry/generate-invoices" :Screen Intro="A sales invoice for each customer, gathering their dispatches against sales orders that no invoice carries yet. A dispatch already posts the sale, so the invoice is not posted again: it is outstanding until a receipt is allocated to it." Template=review Title="Generate Sales Invoices"
+    - :Field Control=date Default=today Label="Invoice date" Name=invoiceDate
+    - :Section Accept=generateInvoices "Accept Label"="Write the invoices" Hint="Nothing is written until you accept." Name=generate "Proposal Title"="Proposed invoices" Propose=generateInvoices "Propose Label"="Propose the invoices" Title="Dispatches not yet invoiced"
    "/order-entry/generate-po" :Screen Intro="A purchase order for each item at or below its reorder level at any of the business's locations: enough to bring it to its maximum level (twice its reorder level when it has none), in whole packages from its preferred supplier, less what is already on order. Each is an ordinary purchase order until a Stock Receipt fulfils it." Template=review Title="Generate Purchase Orders"
     - :Field Control=date Default=today Label="Order date" Name=orderDate
     - :Section Accept=generatePo "Accept Label"="Place the orders" Hint="Nothing is ordered until you accept." Name=generate "Proposal Title"="Proposed purchase orders" Propose=generatePo "Propose Label"="Propose the orders" Title="Stock at or below its reorder level"

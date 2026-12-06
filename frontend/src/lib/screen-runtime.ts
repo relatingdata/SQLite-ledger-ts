@@ -122,6 +122,8 @@ import {
   listStagedEntries,
   listStagedPayments,
   listDraftInvoices,
+  proposeSalesInvoices,
+  generateSalesInvoices,
   discardDraftInvoice,
   proposePurchaseOrders,
   generatePurchaseOrders,
@@ -3384,6 +3386,17 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
       data: orders,
     };
   },
+  /** A sales invoice for each customer's dispatches not yet invoiced. */
+  generateInvoices: async (c) => {
+    const invoices = await proposeSalesInvoices(asBusinessName(c.business), asLedgerName(c.ledger));
+    if (invoices.length === 0) throw new Error(t('Nothing to invoice: every dispatch is on an invoice.'));
+    return {
+      rows: [],
+      summary: [{ label: t('Invoices'), value: String(invoices.length) }, { label: t('Total'), value: amount(invoices.reduce((s, i) => s + i.amount_minor + i.tax_minor, 0)) }],
+      lists: [{ heading: `${t('Proposed invoices')}:`, items: invoices.map((i) => `${i.customer} \u2014 ${i.dispatches.join(', ')} \u2014 ${amount(i.amount_minor + i.tax_minor)}`) }],
+      data: invoices,
+    };
+  },
   /** A bank statement imported (pasted in, CSV) and matched to the
    * ledger: the bank's own items, to post, and what is outstanding. */
   reconcile: async (c, v) => {
@@ -3456,6 +3469,11 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
       lists: breakdown(`${t('By division/location profit center')}:`, preview.groupBreakdown),
       note: t("Every real balance-sheet account — Inventory, Cash, Accounts Receivable/Payable — is unchanged and needs no further action: its real, current balance is already the new period's opening balance."),
     };
+  },
+  /** Writes the proposed sales invoices, INV-AUTO-<date>-<n>. */
+  generateInvoices: async (c, v) => {
+    const written = await generateSalesInvoices(asBusinessName(c.business), asLedgerName(c.ledger), v.invoiceDate);
+    return { title: `${t('Invoices')}: ${written.length}`, lines: written.map((r) => ({ label: t('Invoice'), value: r })), note: t('The dispatches already posted the sales: each invoice is outstanding until a receipt is allocated to it.') };
   },
   /** Places the proposed purchase orders, PO-AUTO-<date>-<n>. */
   generatePo: async (c, v) => {

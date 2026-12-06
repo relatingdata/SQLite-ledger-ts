@@ -953,6 +953,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "payable-batch" (`shared-fixtures/tests/payable-batch.csv`)
 - "payment-batch" (`shared-fixtures/tests/payment-batch.csv`)
 - "generate-purchase-orders" (`shared-fixtures/tests/generate-purchase-orders.csv`)
+- "generate-sales-invoices" (`shared-fixtures/tests/generate-sales-invoices.csv`)
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)
 - "chart-of-accounts-edit" (`shared-fixtures/tests/chart-of-accounts-edit.csv`)
 - "hierarchy-prototype" (`shared-fixtures/tests/hierarchy-prototype.csv`)
