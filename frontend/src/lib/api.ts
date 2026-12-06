@@ -2892,6 +2892,9 @@ export const resolveRolloverLines = (input: { business: BusinessName; oldLedger:
     })
   );
 
+/** Carries the old ledger's balances into the new one as its opening entry. */
+export const rolloverToNewPeriod = (business: BusinessName, oldLedger: LedgerName, newLedger: LedgerName, asOfDate: string) =>
+  callRow('rolloverToNewPeriod', [business, oldLedger, newLedger, asOfDate], (f) => ({ reference: f[0] }));
 export const createLedger = (business: BusinessName, ledger: LedgerName) => callRow('createLedger', [business, ledger], (f): { ledger: string } => ({ ledger: f[0] }));
 
 // ---------------------------------------------------------------------------

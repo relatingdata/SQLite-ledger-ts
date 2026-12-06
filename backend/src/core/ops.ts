@@ -1455,20 +1455,27 @@ export function lockLedger(inst: Instance, through: string | null): void {
 
 /** Brings every Income and Expense account to zero as of a date, the
  * difference going to Retained Earnings. */
+/** The lines that bring every Income and Expense account to zero as of a
+ * date, net income going to the retained earnings account, and that net. */
+export function closingLines(inst: Instance, asOfDate: string, retainedEarningsAccount: string): { lines: Line[]; net: number } {
+  const sums = inst.sums({ to: asOfDate });
+  const lines: Line[] = [];
+  let net = 0;
+  for (const { node, type } of inst.statementAccounts()) {
+    if (type !== 'Income' && type !== 'Expense') continue;
+    const balance = sums.get(node.id) ?? 0;
+    if (balance === 0 || inst.unitOf(node.id) !== '') continue;
+    lines.push({ account: node.id, amount: -balance });
+    net += balance;
+  }
+  if (lines.length === 0) throw new Refused(`Nothing to close as of ${asOfDate}: every Income and Expense account is already zero.`);
+  lines.push({ account: inst.accountNamed(retainedEarningsAccount).id, amount: net });
+  return { lines, net };
+}
+
 export function closeBooks(inst: Instance, asOfDate: string, retainedEarningsAccount: string): Node {
   return inst.store.tx(() => {
-    const sums = inst.sums({ to: asOfDate });
-    const lines: Line[] = [];
-    let net = 0;
-    for (const { node, type } of inst.statementAccounts()) {
-      if (type !== 'Income' && type !== 'Expense') continue;
-      const balance = sums.get(node.id) ?? 0;
-      if (balance === 0 || inst.unitOf(node.id) !== '') continue;
-      lines.push({ account: node.id, amount: -balance });
-      net += balance;
-    }
-    if (lines.length === 0) throw new Refused(`Nothing to close as of ${asOfDate}: every Income and Expense account is already zero.`);
-    lines.push({ account: inst.accountNamed(retainedEarningsAccount).id, amount: net });
+    const { lines } = closingLines(inst, asOfDate, retainedEarningsAccount);
     return inst.post(inst.freeReference(`CLOSE-${asOfDate}`), lines, { date: asOfDate, relations: { Closing: true } });
   });
 }
@@ -1504,6 +1511,24 @@ function mirror(from: Instance, to: Instance, account: Node): Node {
 /** Carries every balance forward into a new ledger as its opening entry.
  * Income and Expense are not carried: what they have not yet been closed
  * into goes to Retained Earnings. */
+/** What a rollover would post into the new ledger, without posting it:
+ * its reference and lines (account names and amounts). */
+export function previewRollover(inst: Instance, newLedgerName: string, asOfDate: string): { reference: string; lines: { account: string; amount: number }[] } {
+  let preview: { reference: string; lines: { account: string; amount: number }[] } | undefined;
+  try {
+    inst.store.tx(() => {
+      const entry = rollover(inst, newLedgerName, asOfDate);
+      preview = { reference: entry.name, lines: inst.store.entryLines(entry.id).map((l) => ({ account: inst.store.get(l.account).name, amount: l.amount })) };
+      throw new PreviewOnly();
+    });
+  } catch (err) {
+    if (!(err instanceof PreviewOnly)) throw err;
+  }
+  return preview!;
+}
+
+class PreviewOnly extends Error {}
+
 export function rollover(inst: Instance, newLedgerName: string, asOfDate: string): Node {
   return inst.store.tx(() => {
     const next = inst.forLedger(newLedgerName);

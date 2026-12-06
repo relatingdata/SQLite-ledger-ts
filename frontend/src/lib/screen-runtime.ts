@@ -118,6 +118,7 @@ import {
   asItemName,
   type EntityNode,
   previewCloseBooks,
+  closeBooks,
   setCurrencyExchangeRate,
   listBusinessCurrencies,
   addBusinessCurrency,
@@ -159,6 +160,7 @@ import {
   closeReconciliation,
   translateToReportingCurrency,
   resolveRolloverLines,
+  rolloverToNewPeriod,
   stageLine,
   postJournalEntry,
   createRecurringJournal,
@@ -3602,23 +3604,10 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
 
 /** Posting an accepted proposal. */
 export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Promise<Outcome>> = {
-  /** Posts the proposed close as one entry, CLOSE-<ledger>-<date>. */
+  /** Posts the proposed close as one closing entry. */
   closeBooks: async (c, v, p) => {
     const preview = p.data as CloseBooksPreview;
-    const reference = `CLOSE-${c.ledger}-${v.asOfDate}`;
-    for (const line of preview.lines) {
-      await stageLine({
-        reference,
-        business: asBusinessName(c.business),
-        ledger: asLedgerName(c.ledger),
-        transdate: v.asOfDate,
-        account: asAccountName(line.account),
-        accountId: line.accountId,
-        amount_minor: line.amount_minor,
-        memo: line.account === v.retainedEarnings ? 'Year-end close — net income retained' : 'Year-end close',
-      });
-    }
-    await postJournalEntry(reference, asBusinessName(c.business), asLedgerName(c.ledger));
+    const { reference } = await closeBooks({ business: asBusinessName(c.business), ledger: asLedgerName(c.ledger), asOfDate: v.asOfDate, retainedEarningsAccount: asAccountName(v.retainedEarnings) });
     return {
       title: `${t('Closed')}: ${reference}`,
       lines: [
@@ -3676,18 +3665,7 @@ export const accepts: Record<string, (c: Context, v: Values, p: Proposal) => Pro
   rollover: async (c, v, p) => {
     const resolved = p.data as ResolvedRollover;
     const target = asLedgerName(rolloverTarget(v));
-    for (const line of resolved.lines) {
-      await stageLine({
-        reference: resolved.reference,
-        business: asBusinessName(c.business),
-        ledger: target,
-        transdate: v.asOfDate,
-        account: asAccountName(line.account),
-        amount_minor: line.amount_minor,
-        memo: `Opening balance carried forward from ${c.ledger}`,
-      });
-    }
-    await postJournalEntry(resolved.reference, asBusinessName(c.business), target);
+    await rolloverToNewPeriod(asBusinessName(c.business), asLedgerName(c.ledger), target, v.asOfDate);
     return {
       title: `${t('Rolled over')}: ${resolved.reference}`,
       lines: [

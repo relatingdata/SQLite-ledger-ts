@@ -12,7 +12,14 @@ const file = path.join(os.tmpdir(), `sql-ledger-ts-core-api-${process.pid}.sqlit
 for (const suffix of ['', '-wal', '-shm']) fs.rmSync(file + suffix, { force: true });
 process.env.CORE_DB_PATH = file;
 const { callCore, CORE_CALLS } = await import('../src/core/api.js');
-const { readCsv } = await import('../../shared-fixtures/csv.js');
+const { readCsv, splitCsvLine, unescapeAscii } = await import('../../shared-fixtures/csv.js');
+
+/** A Profit and Loss reply's income, expenses and net income. */
+function totals(body: string): string[] {
+  const field = splitCsvLine(body).map(unescapeAscii)[1];
+  const f = splitCsvLine(field).map(unescapeAscii);
+  return [f[7], f[8], f[10]];
+}
 
 function call(token: string | undefined, ...fields: string[]) {
   return callCore(fields.join(','), token);
@@ -49,14 +56,14 @@ test('the session holds the user, the business and the ledger; a form never has 
   assert.equal(call(token, 'createUncategorizedItem', '', 'Ice').body, 'ok');
   assert.equal(call(token, 'cashPurchaseSimple', '', '', 'Ice', '50', '100', '').body, 'ok');
   assert.equal(call(token, 'cashSaleSimple', '', '', 'Ice', '40', '200', '').body, 'ok');
-  assert.equal(call(token, 'getProfitAndLoss').body, 'ok,8000,4000,4000');
+  assert.deepEqual(totals(call(token, 'getProfitAndLoss').body), ['8000', '4000', '4000']);
   assert.equal(call(token, 'getTrialBalance').body.split(',')[0], 'ok');
 
   // A refusal comes back as an error line with its reason, and changes nothing.
   const oversold = call(token, 'cashSaleSimple', '', '', 'Ice', '999', '200', '');
   assert.equal(oversold.status, 400);
   assert.match(oversold.body, /^error,/);
-  assert.equal(call(token, 'getProfitAndLoss').body, 'ok,8000,4000,4000');
+  assert.deepEqual(totals(call(token, 'getProfitAndLoss').body), ['8000', '4000', '4000']);
 
   // A list comes back as a CSV table under a header row.
   const breakdown = call(token, 'getProfitAndLossByAxis', '', '', '', '', 'Item', 'Consolidated');

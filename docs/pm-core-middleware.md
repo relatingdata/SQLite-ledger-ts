@@ -91,7 +91,7 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `store.ts` | `CORE_SCHEMA`, `Store`, `Node`, `Line`, `DateRange`: the two stores and the in-memory index. |
 | `core.ts` | `Core` (installation, entity helpers, `open`), `Instance` (the globals, the four calls, lookups, accounts), `Refused`, `NotFound`, `Target`, `Product`, `PostOptions`, `today`. |
 | `ops.ts` | What the business does, written only in terms of the four calls. |
-| `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
+| `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`, from `moneyBalances`: the balances of the statement accounts in a currency over a range, as `MoneyBalance`s), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
 | `reconcile.ts` | Bank reconciliation: `importStatement`, `statementLines`, `autoMatch`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`, and the types `CoreStatementLine`, `CoreLedgerLine`, `CoreReconciliation`. |
 | `reorder.ts` | Reorder levels: `setItemLocationLevels`, `itemLevels`, `proposePurchaseOrders`, `generatePurchaseOrders`, and the types `CoreLevels`, `CoreProposedOrder`. |
 | `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `orderDeliveries`, `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
@@ -104,6 +104,7 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `accounts.ts` | `accounts` (and `CoreAccount`): the business's accounts as one list, its chart's and those it opened below them, each with its type, parent, whether it is a header or can be posted to, its unit and balance. |
 | `staging.ts` | Staged entries, kept in the ledger (`Staged`, kinds `Staged Entry` and `Staged Line`) until posted or discarded: `stageLine`, `stagedEntries`, `postStaged`, `discardStaged`, and the types `CoreStagedEntry`, `CoreStagedLine`. A journal typed a line at a time and the batches awaiting approval both use them. |
 | `calls-ledger.ts` | `LEDGER_CALLS`: `getAccounts`, the journal typed by hand (`stageLine`, `postJournalEntry`), the batches (`listStagedEntries`, `listStagedPayments` — those paying a provider — and `discardStagedEntry`), posted entries (`listJournalEntries`, `getJournalEntry`, `reverseJournalEntry`) and the period lock (`getPeriodStatus`, `closePeriod`, `reopenPeriod`). |
+| `calls-reports.ts` | `REPORT_CALLS`: the Trial Balance (`getTrialBalance`: its rows in every currency, the home currency's totals, each currency's totals), `getProfitAndLoss` and `getBalanceSheet` (each statement's lines and its accounts as a tree, totals rolled up; cost of goods sold apart in the Profit and Loss), and the year end: `getReportingPeriods` (from the business's financial-year start and reporting frequency), `previewCloseBooks`, `closeBooks` (a closing entry, which the Profit and Loss leaves out), `createLedger`, `resolveRolloverLines` (the rollover worked out and not kept, `ops.previewRollover`) and `rolloverToNewPeriod`. |
 | `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
 Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCore` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
@@ -395,8 +396,9 @@ and every quantity unit each adding up to zero on their own.
   `clockPlantOut`, and `payWages` (returning a `Payslip`). The Medicare levy
   and superannuation rates are relations of the business, defaulting to the
   statutory figures.
-- Corrections and period end: `reverseEntry`, `lockLedger`, `closeBooks`,
-  `createLedger`, `rollover`. Each ledger has its own accounts; `rollover`
+- Corrections and period end: `reverseEntry`, `lockLedger`, `closeBooks`
+  (its lines from `closingLines`), `createLedger`, `rollover`
+  (`previewRollover` works it out and keeps nothing). Each ledger has its own accounts; `rollover`
   carries balances forward as the new ledger's opening entry, in which each
   item's stock at each location arrives as one layer at its average cost:
   the cost the year-end stock take established.
@@ -591,8 +593,8 @@ translations are the vocabulary's `Translation: <language>` relations.
 ## What is not yet served by the core
 
 - The screens are being moved onto the core: the calls in
-  `calls-session.ts`, `calls-businesses.ts` and `calls-ledger.ts` serve
-  them, and every page opens on the core; the rest of the
+  `calls-session.ts`, `calls-businesses.ts`, `calls-ledger.ts` and
+  `calls-reports.ts` serve them, and every page opens on the core; the rest of the
   screens' calls are still the original middleware's, so the server serves
   `/api/call` from the original unless started with `MIDDLEWARE=core`
   (`make test-steps-browser-core` runs the browser tests that way).

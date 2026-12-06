@@ -34,7 +34,7 @@ export interface AxisNode {
 
 const UNASSIGNED = '(none)';
 
-interface MoneyBalance {
+export interface MoneyBalance {
   node: Node;
   type: string;
   amount: number;
@@ -49,7 +49,7 @@ export function unitFor(inst: Instance, currency?: string): string {
 
 /** Balances of the ledger's accounts of the five statement types in one
  * currency (money, the home currency, unless another is given). */
-function moneyBalances(inst: Instance, range: DateRange, excludeEntries: number[] = [], currency?: string): MoneyBalance[] {
+export function moneyBalances(inst: Instance, range: DateRange, excludeEntries: number[] = [], currency?: string): MoneyBalance[] {
   const sums = inst.sums(range, excludeEntries);
   const unit = unitFor(inst, currency);
   const out: MoneyBalance[] = [];

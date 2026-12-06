@@ -36,6 +36,7 @@ import { SESSION_CALLS } from './calls-session.js';
 import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
+import { REPORT_CALLS } from './calls-reports.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -107,6 +108,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...SESSION_CALLS,
   ...BUSINESS_CALLS,
   ...LEDGER_CALLS,
+  ...REPORT_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
@@ -709,27 +711,6 @@ export const CORE_CALLS: Record<string, CoreCall> = {
 
   // --- reading ------------------------------------------------------------------------
   exists: { params: ['kind', 'name', 'businessName', 'ledger'], run: (a, s) => ({ row: [exists(a, s)] }) },
-  getTrialBalance: {
-    params: ['businessName', 'ledger', 'asOfDate'],
-    run: (a, s) => {
-      const t = reports.trialBalance(inst(a, s), optionalDate(a.asOfDate));
-      return { row: [t.total_debit_minor, t.total_credit_minor] };
-    },
-  },
-  getProfitAndLoss: {
-    params: ['businessName', 'ledger', 'fromDate', 'toDate'],
-    run: (a, s) => {
-      const p = reports.profitAndLoss(inst(a, s), optionalDate(a.fromDate), optionalDate(a.toDate));
-      return { row: [p.total_income_minor, p.total_expense_minor, p.net_income_minor] };
-    },
-  },
-  getBalanceSheet: {
-    params: ['businessName', 'ledger', 'asOfDate', 'currency'],
-    run: (a, s) => {
-      const b = reports.balanceSheet(inst(a, s), optionalDate(a.asOfDate), a.currency || undefined);
-      return { row: [b.total_assets_minor, b.total_liabilities_minor, b.total_equity_minor, b.current_earnings_minor, b.balanced] };
-    },
-  },
   // One row per outer group, with `inner` empty, followed by one row for
   // each of its inner groups.
   getProfitAndLossByAxis: {

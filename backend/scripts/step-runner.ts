@@ -1326,7 +1326,7 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
     // A screen with no browser wiring at all (screen_kind `api`: setup the
     // UI has no form for, or a check of the stored data) runs through the
     // API on every path, by design rather than as a fallback.
-    if (screen?.screen_kind === 'api') return runStepViaApi(step, screens);
+    if (screen?.screen_kind === 'api') return coreApi ? runStepViaFrontendApi(step, screens, coreApi) : runStepViaApi(step, screens);
     if (screen?.screen_kind === 'ui') {
       const action = UI_ACTIONS[step.screen_name];
       if (!action) return { ok: false, error: `No browser action named "${step.screen_name}".` };
