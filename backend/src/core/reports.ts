@@ -32,7 +32,7 @@ export interface AxisNode {
   children: AxisNode[];
 }
 
-const UNASSIGNED = '(none)';
+export const UNASSIGNED = '(none)';
 
 export interface MoneyBalance {
   node: Node;
@@ -117,7 +117,7 @@ export function balanceSheet(inst: Instance, asOf?: string, currency?: string): 
 /** The value an account takes along a reporting axis. `Item` and `Location`
  * are the account's own dimensions; any other axis is a hierarchy,
  * read from the account's item, then its location, then the account. */
-function axisValue(inst: Instance, account: Node, axis: string): string {
+export function axisValue(inst: Instance, account: Node, axis: string): string {
   if (axis === 'Consolidated') return 'Consolidated';
   const item = inst.core.related(account.id, 'Item');
   const location = inst.core.related(account.id, 'Location');

@@ -167,42 +167,6 @@ function decodeProfitAndLoss(encoded: string): ProfitAndLoss {
 
 export type MatrixAxis = 'Item' | 'Location' | 'Consolidated' | (string & {});
 
-export interface StockOnHandCell {
-  rowKey: string;
-  colKey: string;
-  quantityBottles: number;
-  valueAtCostMinor: number;
-  lastCostMinor: number | null;
-  averageCostMinor: number | null;
-  realizableValueMinor: number;
-}
-
-export interface StockOnHandMatrix {
-  rowAxis: MatrixAxis;
-  colAxis: MatrixAxis;
-  cells: StockOnHandCell[];
-  totalValueAtCostMinor: number;
-  totalRealizableValueMinor: number;
-}
-
-export const getStockOnHandMatrix = async (rowAxis: MatrixAxis, colAxis: MatrixAxis): Promise<StockOnHandMatrix> => {
-  const rawRows = await matrixCallTable('getStockOnHandMatrix', [rowAxis, colAxis], (f) => f);
-  const totalValueAtCostMinor = rawRows.length > 0 ? Number(rawRows[0].totalValueAtCostMinor) : 0;
-  const totalRealizableValueMinor = rawRows.length > 0 ? Number(rawRows[0].totalRealizableValueMinor) : 0;
-  const cells = rawRows
-    .filter((f) => f.rowKey !== '' || f.colKey !== '')
-    .map((f) => ({
-      rowKey: f.rowKey,
-      colKey: f.colKey,
-      quantityBottles: Number(f.quantityBottles),
-      valueAtCostMinor: Number(f.valueAtCostMinor),
-      lastCostMinor: f.lastCostMinor === '' ? null : Number(f.lastCostMinor),
-      averageCostMinor: f.averageCostMinor === '' ? null : Number(f.averageCostMinor),
-      realizableValueMinor: Number(f.realizableValueMinor),
-    }));
-  return { rowAxis, colAxis, cells, totalValueAtCostMinor, totalRealizableValueMinor };
-};
-
 export interface ProfitAndLossByAxisNode {
   key: string;
   profitAndLoss: ProfitAndLoss;
@@ -268,16 +232,6 @@ export interface AxisValues {
   Location: string[];
   [hierarchyName: string]: string[];
 }
-
-export const getAxisValues = async (business: string, ledger: string): Promise<AxisValues> => {
-  const rawRows = await matrixCallTable('getAxisValues', [business, ledger], (f) => f);
-  const result: AxisValues = { Item: [], Location: [] };
-  for (const { axis, value } of rawRows) {
-    if (!(axis in result)) result[axis] = [];
-    if (value !== '') result[axis].push(value);
-  }
-  return result;
-};
 
 /** The axes a business can break reports down by: each axis's values here,
  * and which side it groups (item or location; '' for a hierarchy with no

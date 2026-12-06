@@ -66,9 +66,9 @@ test('the session holds the user, the business and the ledger; a form never has 
   assert.deepEqual(totals(call(token, 'getProfitAndLoss').body), ['8000', '4000', '4000']);
 
   // A list comes back as a CSV table under a header row.
-  const breakdown = call(token, 'getProfitAndLossByAxis', '', '', '', '', 'Item', 'Consolidated');
+  const breakdown = call(token, 'getCube', '', '', 'Item', 'Consolidated', '', '', '', 'Sales=postings:-Income');
   assert.ok(breakdown.body.startsWith('ok\n'));
-  assert.deepEqual(readCsv(breakdown.body.slice(3)), [{ outer: 'Ice', inner: '', total_income_minor: '8000', total_expense_minor: '4000', net_income_minor: '4000' }]);
+  assert.deepEqual(readCsv(breakdown.body.slice(3)), [{ rowKey: 'Ice', colKey: 'Consolidated', measure: 'Sales', value: '8000' }]);
   assert.equal(call(token, 'exists', 'Item', 'Ice').body, 'ok,true');
   assert.equal(call(token, 'exists', 'Item', 'Fire').body, 'ok,false');
 

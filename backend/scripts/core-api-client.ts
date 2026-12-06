@@ -95,10 +95,9 @@ async function profitAndLoss(a: Args, api: CoreApiClient): Promise<{ income: num
 
 /** The outer groups of a breakdown, each with the keys of its inner groups. */
 async function byAxis(a: Args, api: CoreApiClient, outer: string, inner: string): Promise<{ key: string; net: number; children: string[] }[]> {
-  const rows = (await api.must('getProfitAndLossByAxis', [a.businessName, a.ledger, a.fromDate ?? '', a.toDate ?? '', outer, inner])).table;
-  return rows
-    .filter((r) => r.inner === '')
-    .map((r) => ({ key: r.outer, net: Number(r.net_income_minor), children: rows.filter((c) => c.outer === r.outer && c.inner !== '').map((c) => c.inner) }));
+  const list = (field: string) => (field ? splitCsvLine(field).map(unescapeAscii) : []);
+  const nodes = list((await api.must('getProfitAndLossByAxis', [a.businessName, a.ledger, outer, inner, a.fromDate ?? '', a.toDate ?? ''])).row[0]).map(list);
+  return nodes.map(([key, pl, children]) => ({ key, net: Number(list(pl)[10]), children: list(children).map((c) => list(c)[0]) }));
 }
 
 async function exists(api: CoreApiClient, kind: string, name: string, business = '', ledger = ''): Promise<boolean> {

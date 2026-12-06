@@ -75,7 +75,12 @@ function isCogs(i: Instance, n: Node): boolean {
 }
 
 function profitAndLoss(a: Args, i: Instance): string {
-  const balances = reports.moneyBalances(i, { from: optional(a.fromDate), to: optional(a.toDate) }, i.entriesMarked('Closing'));
+  return encodeProfitAndLoss(i, reports.moneyBalances(i, { from: optional(a.fromDate), to: optional(a.toDate) }, i.entriesMarked('Closing')));
+}
+
+/** A Profit and Loss of some balances, as the report screens decode it:
+ * its lines, its trees and its totals. */
+export function encodeProfitAndLoss(i: Instance, balances: reports.MoneyBalance[]): string {
   const income = tree(i, balances, 'Income');
   const expenses = tree(i, balances, 'Expense');
   const cogs = tree(i, balances, 'Expense', (n) => isCogs(i, n));

@@ -10,7 +10,7 @@ import { encodeList } from './calls-session.js';
 import * as ops from './ops.js';
 import * as staging from './staging.js';
 import * as recurring from './recurring.js';
-import { accounts } from './accounts.js';
+import { accounts, openAccount, renameAccount, closeAccount } from './accounts.js';
 import { type CoreCall, type Args, inst } from './context.js';
 import type { Instance } from './core.js';
 
@@ -67,6 +67,9 @@ export const LEDGER_CALLS: Record<string, CoreCall> = {
       rows: accounts(inst(a, s)).map((x) => [x.name, x.type, x.parent, String(x.header), String(x.postable), x.unit, x.balance]),
     }),
   },
+  openAccount: { params: ledgerParams('name', 'parent'), run: (a, s) => void openAccount(inst(a, s), a.name, a.parent) },
+  renameAccount: { params: ledgerParams('oldName', 'newName'), run: (a, s) => renameAccount(inst(a, s), a.oldName, a.newName) },
+  closeAccount: { params: ledgerParams('name'), run: (a, s) => closeAccount(inst(a, s), a.name) },
   // A line of a journal entry typed by hand, staged until the entry is
   // posted; the line's account id is not needed (accounts are named).
   stageLine: {

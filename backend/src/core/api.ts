@@ -42,6 +42,7 @@ import { CONTACT_CALLS, CUSTOMER_TERMINAL_CALLS, SCHEDULE_CALLS } from './calls-
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS, RECEIVABLE_CALLS, EINVOICE_CALLS } from './calls-invoices.js';
 import { BANK_CALLS } from './calls-banking.js';
+import { MATRIX_CALLS } from './calls-matrix.js';
 import { OPERATION_CALLS, QUOTATION_CALLS, ASSEMBLY_CALLS, POS_CALLS, ORDER_CALLS, RESTOCK_CALLS } from './calls-operations.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
@@ -132,6 +133,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...RECEIVABLE_CALLS,
   ...EINVOICE_CALLS,
   ...BANK_CALLS,
+  ...MATRIX_CALLS,
   ...OPERATION_CALLS,
   ...QUOTATION_CALLS,
   ...ASSEMBLY_CALLS,
@@ -734,22 +736,6 @@ export const CORE_CALLS: Record<string, CoreCall> = {
 
   // --- reading ------------------------------------------------------------------------
   exists: { params: ['kind', 'name', 'businessName', 'ledger'], run: (a, s) => ({ row: [exists(a, s)] }) },
-  // One row per outer group, with `inner` empty, followed by one row for
-  // each of its inner groups.
-  getProfitAndLossByAxis: {
-    params: ['businessName', 'ledger', 'fromDate', 'toDate', 'outerAxis', 'innerAxis'],
-    run: (a, s) => {
-      const nodes = reports.profitAndLossByAxis(inst(a, s), optionalDate(a.fromDate), optionalDate(a.toDate), a.outerAxis, a.innerAxis || 'Consolidated');
-      const rows: Scalar[][] = [];
-      for (const node of nodes) {
-        rows.push([node.key, '', node.profitAndLoss.total_income_minor, node.profitAndLoss.total_expense_minor, node.profitAndLoss.net_income_minor]);
-        for (const child of node.children) {
-          rows.push([node.key, child.key, child.profitAndLoss.total_income_minor, child.profitAndLoss.total_expense_minor, child.profitAndLoss.net_income_minor]);
-        }
-      }
-      return { header: ['outer', 'inner', 'total_income_minor', 'total_expense_minor', 'net_income_minor'], rows };
-    },
-  },
   getInventoryListing: {
     params: ['businessName', 'ledger'],
     run: (a, s) => ({

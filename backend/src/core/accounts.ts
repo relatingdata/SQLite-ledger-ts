@@ -4,7 +4,7 @@
 // can be posted to, what it counts in and its balance in the ledger.
 // Docs: docs/pm-core-middleware.md, "Accounts".
 
-import { ACCOUNT_TYPES, type Instance } from './core.js';
+import { ACCOUNT_TYPES, NotFound, Refused, type Instance } from './core.js';
 import type { Node } from './store.js';
 
 export interface CoreAccount {
@@ -58,4 +58,39 @@ export function accounts(inst: Instance): CoreAccount[] {
     if (prototype) chart(prototype, type, type);
   }
   return out;
+}
+
+/** One of the business's accounts by name: one it opened, else its
+ * chart's, made the business's own. */
+function ownAccount(inst: Instance, name: string): Node {
+  if ((ACCOUNT_TYPES as readonly string[]).includes(name)) return inst.chartAccount(name);
+  const local = inst.core.findNamed(inst.accountsRoot().id, name, 'Account');
+  return local ?? inst.chartAccount(name);
+}
+
+/** A new account under another; its name is the business's only. */
+export function openAccount(inst: Instance, name: string, parentName: string): Node {
+  const wanted = name.trim();
+  if (!wanted) throw new Refused('An account needs a name.');
+  if (accounts(inst).some((a) => a.name === wanted)) throw new Refused(`There is already an account named "${wanted}".`);
+  return inst.store.tx(() => inst.core.thing(wanted, ownAccount(inst, parentName).id, 'Account', inst.id));
+}
+
+/** An account renamed; a chart account becomes the business's own under its new name. */
+export function renameAccount(inst: Instance, oldName: string, newName: string): void {
+  const wanted = newName.trim();
+  if (!wanted) throw new Refused('An account needs a name.');
+  if ((ACCOUNT_TYPES as readonly string[]).includes(oldName)) throw new Refused(`"${oldName}" is one of the five types and keeps its name.`);
+  if (accounts(inst).some((a) => a.name === wanted)) throw new Refused(`There is already an account named "${wanted}".`);
+  inst.store.tx(() => inst.store.rename(ownAccount(inst, oldName).id, wanted, inst.id));
+}
+
+/** An account the business opened, with no postings and nothing under it, closed. */
+export function closeAccount(inst: Instance, name: string): void {
+  const local = inst.core.findNamed(inst.accountsRoot().id, name, 'Account');
+  if (!local) throw new NotFound(`The business has not opened an account named "${name}".`);
+  if (inst.core.related(local.id, 'Instance Of')) throw new Refused(`"${name}" is part of the business type's chart of accounts.`);
+  if (inst.store.hasLines(local.id)) throw new Refused(`"${name}" has postings and cannot be closed.`);
+  if (inst.core.things(local.id, 'Account').length > 0) throw new Refused(`"${name}" still has accounts under it.`);
+  inst.store.tx(() => inst.core.relate(local.id, 'Retired', true, inst.id));
 }

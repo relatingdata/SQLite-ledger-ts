@@ -281,6 +281,13 @@ export interface Account {
 export const getAccounts = (business: BusinessName, ledger: LedgerName) =>
   callTable('getAccounts', [business, ledger], (f): Account => ({ name: f.name, type: f.type, parent: f.parent, header: f.header === 'true', postable: f.postable === 'true', unit: f.unit, balance_minor: Number(f.balance_minor) }));
 
+/** A new account under another, in the session's business. */
+export const openAccount = (business: BusinessName, ledger: LedgerName, name: string, parent: string) => callRow('openAccount', [business, ledger, name, parent], () => undefined);
+/** An account renamed. */
+export const renameAccount = (business: BusinessName, ledger: LedgerName, oldName: string, newName: string) => callRow('renameAccount', [business, ledger, oldName, newName], () => undefined);
+/** An account the business opened, with no postings, closed. */
+export const closeAccount = (business: BusinessName, ledger: LedgerName, name: string) => callRow('closeAccount', [business, ledger, name], () => undefined);
+
 export interface HierarchyLinkPointingAt {
   entityName: string;
   hierarchyName: string;

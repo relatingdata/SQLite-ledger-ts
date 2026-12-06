@@ -42,10 +42,11 @@ function typeNames(branch: string, kind: string): string[] {
   return core.things(core.at(['Application', branch]).id, kind).map((t) => t.name);
 }
 
+/** What holds typed addresses, phones and contact people: a contact or a location. */
 function contactOf(i: Instance, name: string): Node {
-  const contact = i.existing('Contacts', name);
-  if (!contact) throw new NotFound(`No contact named "${name}".`);
-  return contact;
+  const holder = i.existing('Contacts', name) ?? i.existing('Locations', name);
+  if (!holder) throw new NotFound(`No contact or location named "${name}".`);
+  return holder;
 }
 
 function typedRows(i: Instance, name: string, which: keyof typeof TYPED, typeColumn: string) {
