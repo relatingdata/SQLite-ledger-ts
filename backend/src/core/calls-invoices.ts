@@ -175,7 +175,7 @@ function allocatedBy(i: Instance, inv: invoices.CoreInvoice, asOf: string): numb
 
 /** An invoice falls due its counterparty's payment terms (30 days if
  * none) after its date. */
-function dueDate(i: Instance, inv: invoices.CoreInvoice): string {
+export function dueDate(i: Instance, inv: invoices.CoreInvoice): string {
   return addDays(inv.date, contactNumber(i, inv.counterparty, 'Payment Terms Days') ?? 30);
 }
 
@@ -223,6 +223,11 @@ function agedByCounterparty(rows: Aged[]): { counterparty: string; outstanding: 
 }
 
 const asOfDate = (a: Args) => a.asOfDate || today();
+
+/** What is outstanding on a posted invoice on a date. */
+export function outstandingOn(i: Instance, inv: invoices.CoreInvoice, asOf: string): number {
+  return inv.total + inv.tax - allocatedBy(i, inv, asOf);
+}
 
 export const RECEIVABLE_CALLS: Record<string, CoreCall> = {
   getAgedInvoices: {
