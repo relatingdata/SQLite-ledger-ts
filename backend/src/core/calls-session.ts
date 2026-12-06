@@ -56,13 +56,123 @@ function translations(language: string, business: string | undefined, user: stri
   if (business && user) {
     try {
       const inst = instance(user, business, 'Actual');
-      read(inst.existingBranch('Vocabulary'));
+      const own = inst.existingBranch('Vocabulary');
+      read(own);
+      // A concept the business calls by one of its alternate names.
+      for (const word of own ? core.things(own.id, 'Word') : []) {
+        const preferred = core.value(word.id, PREFERRED);
+        if (preferred) out[word.name] = out[preferred] ?? preferred;
+      }
     } catch (err) {
       if (!(err instanceof NotFound)) throw err;
     }
   }
   return out;
 }
+
+const PREFERRED = 'Preferred Alternate';
+const ALTERNATES = 'Alternates';
+
+/** Every word of the vocabulary a business sees, the application's and
+ * its own, each with its text in every language it has one in. */
+function vocabularyWords(inst: Instance): { word: string; texts: Record<string, string> }[] {
+  const core = inst.core;
+  const byWord = new Map<string, Record<string, string>>();
+  const read = (vocabulary: Node | undefined) => {
+    for (const word of vocabulary ? core.things(vocabulary.id, 'Word') : []) {
+      const texts = byWord.get(word.name) ?? {};
+      for (const l of languages()) {
+        const text = core.value(word.id, `Translation: ${l.name}`);
+        if (text) texts[l.name] = text;
+      }
+      byWord.set(word.name, texts);
+    }
+  };
+  read(core.store.child(core.at(['Application']).id, 'Vocabulary'));
+  if (inst.business.name !== GLOBAL_BUSINESS) read(inst.existingBranch('Vocabulary'));
+  return [...byWord.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([word, texts]) => ({ word, texts }));
+}
+
+/** Where a session's vocabulary changes go: the application's in the
+ * Global Business, else the business's own. */
+function vocabularyWord(here: Instance, word: string): Node | undefined {
+  if (here.business.name === GLOBAL_BUSINESS) {
+    const vocabulary = here.core.store.child(here.core.at(['Application']).id, 'Vocabulary');
+    return vocabulary && here.core.findNamed(vocabulary.id, word);
+  }
+  return here.lookup('Vocabulary', word) ? here.localise('Vocabulary', word, 'Word') : undefined;
+}
+
+export const VOCABULARY_CALLS: Record<string, CoreCall> = {
+  // One row per word and language it is translated into; a word with none, one row with no language.
+  getVocabularyWords: {
+    params: [],
+    run: (a, s) => ({
+      header: ['word', 'language', 'text'],
+      rows: vocabularyWords(inst(a, s)).flatMap(({ word, texts }) => {
+        const rows = Object.entries(texts).map(([l, text]) => [word, l, text]);
+        return rows.length ? rows : [[word, '', '']];
+      }),
+    }),
+  },
+  // A word's text in a language; a text not yet a word becomes one.
+  setTranslation: {
+    params: ['entity', 'language', 'text'],
+    run: (a, s) => {
+      const here = inst(a, s);
+      language(a.language);
+      here.store.tx(() => {
+        const vocabulary = here.business.name === GLOBAL_BUSINESS ? here.core.ensure('Vocabulary', here.core.at(['Application']).id, here.id) : here.branch('Vocabulary');
+        const word = vocabularyWord(here, a.entity) ?? here.core.thing(a.entity, vocabulary.id, 'Word', here.id);
+        here.core.relate(word.id, `Translation: ${a.language}`, a.text.trim() || null, here.id);
+      });
+    },
+  },
+  // A word no language translates.
+  deleteVocabularyWord: {
+    params: ['word'],
+    run: (a, s) => {
+      const here = inst(a, s);
+      const entry = vocabularyWords(here).find((w) => w.word === a.word);
+      if (!entry) throw new NotFound(`No word "${a.word}".`);
+      if (Object.keys(entry.texts).length) throw new Refused(`"${a.word}" is still translated.`);
+      here.store.tx(() => {
+        const word = vocabularyWord(here, a.word);
+        if (word) here.core.relate(word.id, 'Retired', true, here.id);
+      });
+    },
+  },
+  // The application's words that have alternate names.
+  getConceptsWithAlternates: {
+    params: [],
+    run: () => {
+      const core = openCore();
+      const vocabulary = core.store.child(core.at(['Application']).id, 'Vocabulary');
+      const rows = (vocabulary ? core.things(vocabulary.id, 'Word') : []).flatMap((w) => {
+        const alternates = core.value(w.id, ALTERNATES);
+        return alternates ? [[w.name, alternates, w.name]] : [];
+      });
+      return { header: ['headerAccountName', 'alternates', 'defaultAlternate'], rows };
+    },
+  },
+  // The name a business uses for a concept, one of its alternates.
+  setVocabularyPreference: {
+    params: ['conceptName', 'scope', 'scopeId', 'preferredAlternateName'],
+    run: (a, s) => {
+      const here = inst(a, s);
+      here.store.tx(() => here.core.relate(here.localise('Vocabulary', a.conceptName, 'Word').id, PREFERRED, a.preferredAlternateName, here.id));
+    },
+  },
+  deleteVocabularyPreference: {
+    params: ['conceptName', 'scope', 'scopeId'],
+    run: (a, s) => {
+      const here = inst(a, s);
+      const found = here.lookup('Vocabulary', a.conceptName);
+      if (found?.local) here.store.tx(() => here.core.relate(found.node.id, PREFERRED, null, here.id));
+    },
+  },
+};
+
 
 function languages(): Node[] {
   const core = openCore();
