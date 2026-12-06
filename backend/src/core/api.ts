@@ -41,6 +41,7 @@ import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS } from './calls-structure.js';
 import { CONTACT_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS } from './calls-invoices.js';
+import { OPERATION_CALLS, POS_CALLS } from './calls-operations.js';
 
 import { type Args, type Scalar, type Result, type CoreCall, type Session, Unauthorised, sessions, openCore, instance, inst } from './context.js';
 
@@ -119,6 +120,8 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...CONTACT_CALLS,
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,
+  ...OPERATION_CALLS,
+  ...POS_CALLS,
 
   // --- businesses, users, banking ----------------------------------------------
   createBusiness: {
