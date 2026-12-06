@@ -37,7 +37,7 @@ import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
 import { REPORT_CALLS } from './calls-reports.js';
-import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS } from './calls-structure.js';
+import { STRUCTURE_CALLS, ITEM_CALLS, STOCK_CALLS, MOVEMENT_CALLS } from './calls-structure.js';
 import { CONTACT_CALLS } from './calls-contacts.js';
 import { ENTITY_CALLS } from './calls-entities.js';
 import { INVOICE_CALLS } from './calls-invoices.js';
@@ -117,6 +117,7 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   ...STRUCTURE_CALLS,
   ...ITEM_CALLS,
   ...STOCK_CALLS,
+  ...MOVEMENT_CALLS,
   ...CONTACT_CALLS,
   ...ENTITY_CALLS,
   ...INVOICE_CALLS,

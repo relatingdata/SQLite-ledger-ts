@@ -9,6 +9,7 @@ import * as reports from './reports.js';
 import * as reorder from './reorder.js';
 import type { Node } from './store.js';
 import { type CoreCall, inst, openCore } from './context.js';
+import { encodeList } from './calls-session.js';
 
 /** The location types: the application's, then the business's own. */
 function locationTypes(i: Instance | undefined): string[] {
@@ -437,6 +438,124 @@ export const STOCK_CALLS: Record<string, CoreCall> = {
         });
       });
       return { row: [0, reference, total] };
+    },
+  },
+};
+
+// --- stock movements and counts ----------------------------------------------------
+
+/** The quantity of an item on hand at a location. */
+function onHandAt(i: Instance, item: string, location: string): number {
+  return reports.inventoryListing(i).find((g) => g.location === location)?.rows.find((r) => r.item === item)?.quantity_on_hand ?? 0;
+}
+
+/** A stock take: its location, date, status and lines (one per item held
+ * there, with what the books expect and what was counted). */
+function stockTakeNode(i: Instance, id: string): Node {
+  const node = i.store.get(Number(id));
+  if (i.core.kindOf(node.id) !== 'Stock Take') throw new NotFound(`No stock take ${id}.`);
+  return node;
+}
+
+export const MOVEMENT_CALLS: Record<string, CoreCall> = {
+  // Stock arriving at a location: a quantity, with no money.
+  receiveItems: {
+    params: ['locationName', 'businessName', 'ledger', 'reference', 'itemName', 'quantity', 'transdate', 'combinationValues', 'combinationShape'],
+    run: (a, s) => void ops.receiveStock(inst(a, s), a.reference, a.itemName, a.locationName, Number(a.quantity), a.transdate || undefined),
+  },
+  transferItems: {
+    params: ['businessName', 'ledger', 'itemName', 'fromLocationName', 'toLocationName', 'quantity', 'reference', 'unused'],
+    run: (a, s) => void ops.transferStock(inst(a, s), a.reference, a.itemName, a.fromLocationName, a.toLocationName, Number(a.quantity)),
+  },
+  // Stock written off at its first-in, first-out cost (the cost and
+  // accounts the form names are the core's own to work out).
+  writeOffItems: {
+    params: ['businessName', 'ledger', 'reference', 'itemName', 'quantity', 'unitCostMinor', 'writeOffExpenseAccount', 'inventoryAccount', 'reason', 'transdate', 'locationName'],
+    run: (a, s) => void ops.writeOff(inst(a, s), a.itemName, Number(a.quantity), a.locationName || undefined, a.reference || undefined),
+  },
+  getItemLocation: {
+    params: ['itemName', 'locationName'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const lv = reorder.itemLevels(i).find((x) => x.item === a.itemName && x.location === a.locationName);
+      return { row: [onHandAt(i, a.itemName, a.locationName), lv?.min ?? '', lv?.max ?? '', lv?.reorder ?? '', '', '', ''] };
+    },
+  },
+  // What is at or below its reorder level, by item and location.
+  getBelowReorderStock: {
+    params: [],
+    run: (_a, s) => {
+      const i = inst({}, s);
+      const rows = reorder
+        .itemLevels(i)
+        .filter((lv) => lv.reorder !== undefined && onHandAt(i, lv.item, lv.location) <= lv.reorder)
+        .map((lv) => [lv.item, lv.location, onHandAt(i, lv.item, lv.location), lv.reorder ?? '', lv.min ?? '', lv.max ?? '']);
+      return { header: ['item', 'location', 'quantity_on_hand', 'reorder_level', 'min_level', 'max_level'], rows };
+    },
+  },
+  lookupByUpc: {
+    params: ['upc'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const root = i.existingBranch('Items');
+      const item = root && i.core.things(root.id, 'Item').find((it) => i.core.value(it.id, 'Barcode') === a.upc);
+      if (!item) throw new NotFound(`No item with barcode ${a.upc}.`);
+      const value = (r: string) => i.core.value(item.id, r) ?? '';
+      return { row: [item.name, value('Description'), value('Unit Of Measure'), value('Barcode'), value('Retail Price'), 0, value('Storage Origin'), '', '', ''] };
+    },
+  },
+  createStockTake: {
+    params: ['locationName', 'takeDate', 'businessName'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      i.location(a.locationName);
+      const take = i.store.tx(() => {
+        const node = i.core.thing(`${a.locationName} ${a.takeDate}`, i.branch('Stock Takes').id, 'Stock Take', i.id);
+        i.core.relate(node.id, 'Location', a.locationName, i.id);
+        i.core.relate(node.id, 'Date', a.takeDate, i.id);
+        i.core.relate(node.id, 'Status', 'draft', i.id);
+        for (const r of reports.inventoryListing(i).find((g) => g.location === a.locationName)?.rows ?? []) {
+          const line = i.core.thing(r.item, node.id, 'Count Line', i.id);
+          i.core.relate(line.id, 'Expected', String(r.quantity_on_hand), i.id);
+        }
+        return node;
+      });
+      return { row: [take.id] };
+    },
+  },
+  getStockTake: {
+    params: ['id'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const take = stockTakeNode(i, a.id);
+      const lines = i.core.things(take.id, 'Count Line').map((l) => encodeList([String(l.id), l.name, '', '', '', i.core.value(l.id, 'Expected') ?? '0', i.core.value(l.id, 'Counted') ?? '']));
+      return { row: [take.id, i.core.value(take.id, 'Location') ?? '', i.core.value(take.id, 'Date') ?? '', i.core.value(take.id, 'Status') ?? 'draft', encodeList(lines)] };
+    },
+  },
+  recordStockTakeCount: {
+    params: ['id', 'itemName', 'countedQuantity'],
+    run: (a, s) => {
+      const i = inst({}, s);
+      const take = stockTakeNode(i, a.id);
+      if (i.core.value(take.id, 'Status') === 'completed') throw new Refused('This stock take is completed.');
+      i.store.tx(() => i.core.relate(i.core.thing(a.itemName, take.id, 'Count Line', i.id).id, 'Counted', a.countedQuantity, i.id));
+    },
+  },
+  // Each line counted: on hand set to the count, any difference written
+  // off at its cost (`ops.stockTake`); the take is then completed.
+  completeStockTake: {
+    params: ['id', 'businessName', 'ledger', 'varianceExpenseAccount', 'inventoryAccount', 'unitCosts'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const take = stockTakeNode(i, a.id);
+      const location = i.core.value(take.id, 'Location') ?? '';
+      i.store.tx(() => {
+        for (const line of i.core.things(take.id, 'Count Line')) {
+          const counted = i.core.value(line.id, 'Counted');
+          if (counted !== undefined) ops.stockTake(i, line.name, Number(counted), location, `COUNT-${take.id}-${line.id}`);
+        }
+        i.core.relate(take.id, 'Status', 'completed', i.id);
+      });
     },
   },
 };
