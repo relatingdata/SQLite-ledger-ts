@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 458 functions (264 exported); 449 are called from production code; 9 only from tests or tooling; 0 from nowhere the compiler could find.
+- **Backend:** 460 functions (264 exported); 451 are called from production code; 9 only from tests or tooling; 0 from nowhere the compiler could find.
 - **Frontend library:** 776 functions (673 exported); 139 are called from production code; 9 only from tests or tooling; 628 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3485,7 +3485,7 @@ Called from: production: core/calls-entities.ts (entity ×1, run ×4, shown ×1)
 Store.child(parent: number | null, name: string): Node | undefined
 ```
 
-Called from: production: core/calls-contacts.ts (deleteTyped ×2, run ×3, typedRows ×1); core/calls-entities.ts (named ×1, run ×2, shown ×1); core/calls-invoices.ts (allocated ×1, allocatedBy ×1); core/calls-ledger.ts (entries ×1); core/calls-operations.ts (run ×3, tillLocation ×2); core/calls-session.ts (businessesOf ×2, run ×3, translations ×1, vocabularyWord ×1, vocabularyWords ×1); core/calls-structure.ts (run ×4, typed ×1); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); and 10 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 4 call(s) in 2 file(s)
+Called from: production: core/calls-contacts.ts (deleteTyped ×2, run ×3, typedRows ×1); core/calls-entities.ts (named ×1, run ×2, shown ×1); core/calls-invoices.ts (allocated ×1, allocatedBy ×1); core/calls-ledger.ts (entries ×1); core/calls-operations.ts (run ×3, tillLocation ×2); core/calls-session.ts (businessesOf ×2, run ×3, translations ×1, vocabularyWord ×1, vocabularyWords ×1); core/calls-structure.ts (run ×4, typed ×1); core/core.ts (applicationData ×2, copy ×2, Core.at ×2, Core.business ×1, Core.ensure ×1, Core.install ×3, and 11 more); and 10 more file(s) · tests: 12 call(s) in 1 file(s) · tooling: 8 call(s) in 3 file(s)
 
 **`Store.children`** *(exported)*
 
@@ -3501,7 +3501,7 @@ Called from: production: core/calls-contacts.ts (run ×3, typedRows ×1); core/c
 Store.create(name: string, parent: number | null, by: number): Node
 ```
 
-Called from: production: core/calls-entities.ts (run ×1); core/core.ts (Core.ensure ×1, Core.thing ×1); core/ops.ts (mirror ×1); entities/entities-text.ts (loadEntitiesText ×5) · tooling: 10 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (run ×1); core/core.ts (Core.ensure ×1, Core.thing ×1); core/ops.ts (mirror ×1); entities/entities-text.ts (entity ×5) · tooling: 10 call(s) in 1 file(s)
 
 **`Store.version`** *(exported)*
 
@@ -3517,7 +3517,7 @@ Called from: production: core/store.ts (Store.point ×1, Store.rename ×1)
 Store.point(id: number, target: number | null, by: number): void
 ```
 
-Called from: production: core/calls-entities.ts (run ×2); core/core.ts (Core.copy ×1, Core.relate ×4); entities/entities-text.ts (loadEntitiesText ×2) · tooling: 2 call(s) in 1 file(s)
+Called from: production: core/calls-entities.ts (run ×2); core/core.ts (Core.copy ×1, Core.relate ×4); entities/entities-text.ts (entity ×1, loadEntitiesText ×1) · tooling: 2 call(s) in 1 file(s)
 
 **`Store.rename`** *(exported)*
 
@@ -3654,34 +3654,50 @@ Called from: production: entities/entities-text.ts (path ×1, write ×4)
 **`dumpEntitiesText`** *(exported)*
 
 ```
-dumpEntitiesText(store: Store): string
+dumpEntitiesText(store: Store, from?: Node): string
 ```
 
-Called from: tests: 2 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
+Called from: tests: 2 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
 
-**`tokenise`**
+**`read`**
 
 ```
-tokenise(text: string): Token[][]
+read(text: string): Form[]
 ```
 
 Called from: production: entities/entities-text.ts (loadEntitiesText ×1)
 
-**`words`**
+**`isSym`**
 
 ```
-words(tokens: Token[]): string[]
+isSym(f: Form | undefined, s: string): boolean
 ```
 
-Called from: production: entities/entities-text.ts (loadEntitiesText ×3)
+Called from: production: entities/entities-text.ts (entity ×4)
+
+**`text`**
+
+```
+text(f: Form | undefined): string
+```
+
+Called from: production: entities/entities-text.ts (entity ×4)
+
+**`pathOf`**
+
+```
+pathOf(f: Form | undefined): string[]
+```
+
+Called from: production: entities/entities-text.ts (entity ×2)
 
 **`loadEntitiesText`** *(exported)*
 
 ```
-loadEntitiesText(store: Store, text: string, by?: number): number
+loadEntitiesText(store: Store, source: string, by?: number): number
 ```
 
-Called from: production: core/core.ts (applicationData ×1) · tests: 1 call(s) in 1 file(s) · tooling: 1 call(s) in 1 file(s)
+Called from: production: core/core.ts (applicationData ×1) · tests: 1 call(s) in 1 file(s) · tooling: 2 call(s) in 2 file(s)
 
 ### `backend/src/password.ts`
 

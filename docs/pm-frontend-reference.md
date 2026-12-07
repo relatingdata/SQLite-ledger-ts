@@ -275,7 +275,7 @@ only **`freshReference`**, which makes a reference of the form
 ## `/editor` — the generic entity editor
 
 Generated from the list template, the list beside its forms
-(`Layout=side`): `grids.entities` lists every entity in tree order,
+(`(Layout . side)`): `grids.entities` lists every entity in tree order,
 its name indented by depth, with its parent and relation (the table
 can have thousands of rows). Insert opens the New entity form, Delete
 deletes the selected entity (`rowActions.deleteEntity`, after asking).
@@ -798,7 +798,7 @@ front ends"); its behaviour is in `frontend/src/lib/screen-runtime.ts`.
 
 **Each axis is one dropdown** (`sources.axes`, `axisChoices`):
 Consolidated, then each axis as a heading with its values beneath
-(`Grouped=yes`, `groupsOf`). The value `Location` groups by every
+(`(Grouped . yes)`, `groupsOf`). The value `Location` groups by every
 location; `Location::Riverside Cellars` shows that location only, still
 grouped by location so drill-down works. If the values fail to load,
 only the headings are offered.
@@ -1027,7 +1027,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 ## `/arap/cash-purchase` and `/arap/cash-sale` — Cash Purchase and Cash Sale
 
 Generated transaction screens, each a variant of AP Purchase or AR Sale
-(`Variant Of`) with the party fixed (`Party=Cash`).
+(`Variant Of`) with the party fixed (`(Party . Cash)`).
 
 **The party is always `Cash`**, shown as a label: a purchase from it is
 `completeCashPurchase` and a sale to it `completePosSale`, each paid at

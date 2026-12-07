@@ -1,4 +1,4 @@
-;;; The application's configuration, read from its ASCII form
+;;; The application's configuration, read from its Lisp form
 ;;; (application/application.entities; the format is in the Programmer's
 ;;; Manual, "Application Configuration as Entities").
 ;;;
@@ -73,42 +73,73 @@
   (lists:foldl (lambda (n at) (if (== at 'undefined) 'undefined (child s at n))) 'null names))
 
 ;; --- reading ---------------------------------------------------------------
+;;
+;; The Lisp form: (NAME :KIND (> PATH) (KEY . VALUE) (KEY > PATH) CHILD ...),
+;; one form, (Root ...), for the whole store.
 
 ;; Text to a store of the same shape source-entities:load returns.
 (defun parse (text)
-  (let* ((lines (binary:split text #b(10) '(global trim_all)))
-         ((tuple store links _ _) (lists:foldl #'parse-line/2
-                                               (tuple (map 'nodes (map) 'children (map)) '() '() 1)
-                                               lines)))
+  (let* (((tuple (list root) _) (read-forms (tokenise text '()) '()))
+         ((tuple store links _) (entity root 'null 0 (tuple (map 'nodes (map) 'children (map)) '() 1))))
     (lists:foldl (lambda (link st) (resolve link st)) store links)))
 
-;; State: #(store links stack next-id); stack holds #(depth id ordered-count).
-(defun parse-line
-  ((line (tuple store links stack next))
-   (parse-line line store links stack next)))
+;; Tokens to forms: a list is #(list Forms).
+(defun read-forms (tokens acc)
+  (case tokens
+    ('() (tuple (lists:reverse acc) '()))
+    ((cons 'close more) (tuple (lists:reverse acc) more))
+    ((cons 'open more)
+     (let (((tuple items rest) (read-forms more '())))
+       (read-forms rest (cons (tuple 'list items) acc))))
+    ((cons tok more) (read-forms more (cons tok acc)))))
 
-(defun parse-line (line store links stack next)
-  (let* ((depth (indent line 0))
-         (tokens (groups (tokenise (binary:part line depth (- (byte_size line) depth)))))
-         (stack1 (lists:dropwhile (lambda (frame) (>= (element 1 frame) depth)) stack))
-         (parent (case stack1 ((cons (tuple _ p _) _) p) ('() 'null)))
-         ((cons head more) tokens)
-         ((tuple nm stack2) (head-name head stack1))
-         (id next)
-         (store1 (add store id parent 'null nm))
-         ((tuple store2 links1 next1) (lists:foldl (lambda (tok acc) (attach id tok acc)) (tuple store1 links (+ next 1)) more)))
-    (tuple store2 links1 (cons (tuple depth id 0) stack2) next1)))
+;; One entity's form, added under `parent` as its n-th child. State:
+;; #(store links next-id). An ordered child (-) gets a name that sorts by
+;; its position.
+(defun entity
+  (((tuple 'list (cons head parts)) parent n (tuple store links next))
+   (let ((nm (case head
+               ((tuple 'sym #"-") (list_to_binary (io_lib:format "~8..0B" (list n))))
+               (_ (word head)))))
+     (parts next parts 0 (tuple (add store next parent 'null nm) links (+ next 1))))))
 
-;; An ordered child gets a name that sorts by its position.
-(defun head-name
-  (((list (tuple 'str #"-")) (cons (tuple d p n) more))
-   (tuple (list_to_binary (io_lib:format "~8..0B" (list n))) (cons (tuple d p (+ n 1)) more)))
-  (((list (tuple 'str nm)) stack) (tuple nm stack)))
+(defun parts
+  ((_ '() _ state) state)
+  ((id (cons p more) k state)
+   (case p
+     ((tuple 'kind kind) (parts id more k (attach-kind id kind state)))
+     ((tuple 'list (list (tuple 'sym #">") (tuple 'path segments)))
+      (parts id more k (attach-link id segments state)))
+     ((tuple 'list (list key (tuple 'sym #".") value))
+      (parts id more k (attach-value id (word key) (word value) state)))
+     ((tuple 'list (list key (tuple 'sym #">") (tuple 'path segments)))
+      (parts id more k (attach-reference id (word key) segments state)))
+     ((tuple 'list _) (parts id more (+ k 1) (entity p id k state))))))
 
-(defun indent (line n)
-  (case line
-    ((binary " " (rest binary)) (indent rest (+ n 1)))
-    (_ n)))
+(defun word
+  (((tuple 'sym b)) b)
+  (((tuple 'str b)) b))
+
+(defun attach-kind
+  ((id kind (tuple store links next))
+   (tuple (add store next id 'null #"Kind")
+          (cons (tuple next (list #"Root" #"Application" #"Kinds" kind)) links)
+          (+ next 1))))
+
+(defun attach-link
+  ((id segments (tuple store links next)) (tuple store (cons (tuple id segments) links) next)))
+
+(defun attach-value
+  ((id key value (tuple store links next))
+   (let* ((s1 (add store next id 'null key))
+          (s2 (add s1 (+ next 1) next 'null value)))
+     (tuple (set-pointer s2 next (+ next 1)) links (+ next 2)))))
+
+(defun attach-reference
+  ((id key segments (tuple store links next))
+   (tuple (add store next id 'null key)
+          (cons (tuple next segments) links)
+          (+ next 1))))
 
 (defun add (store id parent pointer nm)
   (map 'nodes (maps:put id (tuple parent pointer nm) (mref store 'nodes))
@@ -118,30 +149,6 @@
   (let (((tuple p _ nm) (maps:get id (mref store 'nodes))))
     (maps:put 'nodes (maps:put id (tuple p target nm) (mref store 'nodes)) store)))
 
-;; One token group after the head, attached to entity `id`.
-(defun attach
-  ((id tok (tuple store links next)) (attach id tok store links next)))
-
-(defun attach (id tok store links next)
-  (case tok
-    ((list 'colon (tuple 'str kind))
-     (tuple (add store next id 'null #"Kind")
-            (cons (tuple next (list #"Root" #"Application" #"Kinds" kind)) links)
-            (+ next 1)))
-    ((cons 'gt segments)
-     (tuple store (cons (tuple id (segment-names segments)) links) next))
-    ((list (tuple 'str key) 'eq (tuple 'str value))
-     (let* ((s1 (add store next id 'null key))
-            (s2 (add s1 (+ next 1) next 'null value)))
-       (tuple (set-pointer s2 next (+ next 1)) links (+ next 2))))
-    ((list* (tuple 'str key) 'gt segments)
-     (tuple (add store next id 'null key)
-            (cons (tuple next (segment-names segments)) links)
-            (+ next 1)))))
-
-(defun segment-names (segments)
-  (lists:filtermap (lambda (t) (case t ((tuple 'str n) (tuple 'true n)) (_ 'false))) segments))
-
 (defun resolve
   (((tuple id names) store) (resolve id names store)))
 
@@ -150,28 +157,45 @@
     ('undefined (error (tuple 'unresolved-path names)))
     (target (set-pointer store id target))))
 
-;; Characters to tokens: #(str Bin) for a name or string, and the
-;; punctuation colon, eq, gt, slash, space.
-(defun tokenise (bin) (lists:reverse (tokenise bin '())))
-
+;; Characters to tokens: open, close, #(sym Bin), #(str Bin), #(kind Bin)
+;; and #(path Names); a ; comment runs to the end of its line.
 (defun tokenise (bin acc)
   (case bin
-    (#b() acc)
-    ((binary " " (rest binary)) (tokenise rest (cons 'space acc)))
-    ((binary ":" (rest binary)) (tokenise rest (cons 'colon acc)))
-    ((binary "=" (rest binary)) (tokenise rest (cons 'eq acc)))
-    ((binary ">" (rest binary)) (tokenise rest (cons 'gt acc)))
-    ((binary "/" (rest binary)) (tokenise rest (cons 'slash acc)))
+    (#b() (lists:reverse acc))
+    ((binary ";" (rest binary)) (tokenise (skip-line rest) acc))
+    ((binary "(" (rest binary)) (tokenise rest (cons 'open acc)))
+    ((binary ")" (rest binary)) (tokenise rest (cons 'close acc)))
+    ((binary ":" (rest binary))
+     (let (((tuple w more) (word-at rest))) (tokenise more (cons (tuple 'kind w) acc))))
+    ((binary "/" (_ binary))
+     (let (((tuple segments more) (path-at bin '()))) (tokenise more (cons (tuple 'path segments) acc))))
     ((binary "\"" (rest binary))
-     (let (((tuple str more) (quoted rest '())))
-       (tokenise more (cons (tuple 'str str) acc))))
-    (_ (let (((tuple word more) (bare bin #b())))
-         (tokenise more (cons (tuple 'str word) acc))))))
+     (let (((tuple str more) (quoted rest '()))) (tokenise more (cons (tuple 'str str) acc))))
+    ((binary ch (rest binary)) (when (orelse (== ch 32) (== ch 10) (== ch 13) (== ch 9)))
+     (tokenise rest acc))
+    (_ (let (((tuple w more) (bare bin #b()))) (tokenise more (cons (tuple 'sym w) acc))))))
+
+(defun skip-line (bin)
+  (case bin
+    (#b() bin)
+    ((binary "\n" (rest binary)) rest)
+    ((binary _ (rest binary)) (skip-line rest))))
+
+(defun path-at (bin segments)
+  (case bin
+    ((binary "/" (rest binary))
+     (let (((tuple w more) (word-at rest))) (path-at more (cons w segments))))
+    (_ (tuple (lists:reverse segments) bin))))
+
+(defun word-at (bin)
+  (case bin
+    ((binary "\"" (rest binary)) (quoted rest '()))
+    (_ (bare bin #b()))))
 
 (defun bare (bin acc)
   (case bin
     ((binary ch (rest binary))
-     (if (lists:member ch (list 32 #\: #\= #\> #\/ #\"))
+     (if (lists:member ch (list 32 9 10 13 #\( #\) #\" #\; #\/ #\:))
        (tuple acc bin)
        (bare rest (binary (acc binary) ch))))
     (_ (tuple acc bin))))
@@ -193,13 +217,3 @@
     ((cons high more) (when (andalso (>= n #xDC00) (< n #xE000) (>= high #xD800) (< high #xDC00)))
      (cons (+ #x10000 (bsl (- high #xD800) 10) (- n #xDC00)) more))
     (_ (cons n acc))))
-
-;; Tokens split at spaces into groups.
-(defun groups (tokens)
-  (lists:filter (lambda (g) (=/= g '()))
-                (lists:reverse (lists:map #'lists:reverse/1 (groups tokens '(()))))))
-
-(defun groups
-  (('() acc) acc)
-  (((cons 'space more) acc) (groups more (cons '() acc)))
-  (((cons tok more) (cons current acc)) (groups more (cons (cons tok current) acc))))

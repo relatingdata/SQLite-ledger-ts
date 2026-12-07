@@ -73,7 +73,7 @@ runs only once everything beneath it passes:
 | Target | Files (`UNIT_*` in the Makefile) | What they exercise |
 |---|---|---|
 | `test-unit-frontend` | `frontend/test/format.test.ts`, `journalGrid.test.ts`, `entityTree.test.ts`, `org-chart-layout.test.ts` | pure functions; no database, no server |
-| `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its ASCII form, in memory |
+| `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its Lisp form, in memory |
 | `test-unit-core` | `backend/test/core.test.ts`, `core-api.test.ts` | the core middleware on its own store, then its call API |
 | `test-unit-calls` | `backend/scripts/step-runner.test.ts` | the step runner, through the frontend API, on top of everything above |
 

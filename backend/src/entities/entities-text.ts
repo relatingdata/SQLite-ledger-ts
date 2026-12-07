@@ -1,20 +1,23 @@
-// The entities as ASCII text, and back. This is the form the application's
+// The entities as Lisp, and back. This is the form the application's
 // configuration is kept in git (application/application.entities); the
 // format is specified in the Programmer's Manual, "Application
-// Configuration as Entities":
+// Configuration as Entities", "The Lisp form":
 //
-//   one line per entity, indented one space per level
-//   NAME, or - for an ordered child (its order key is assigned on load)
+//   (NAME :KIND (> PATH) (KEY . VALUE) (KEY > PATH) CHILD ...)
+//
+//   NAME            the entity's name, or - for an ordered child (its
+//                   order key is assigned on load)
 //   :KIND           its Kind relation, to /Root/Application/Kinds/KIND
-//   >PATH           what the entity itself points at
-//   KEY=VALUE       a relation to a value of its own
-//   KEY>PATH        a relation to another entity
+//   (> PATH)        what the entity itself points at
+//   (KEY . VALUE)   a relation to a value of its own
+//   (KEY > PATH)    a relation to another entity, by absolute path
+//   CHILD           an entity under it, written the same way
 //
 // An entity's things are ordered when it, or its kind, has the relation
-// Ordered>/Root/Active. Names, keys, values and path segments are bare
-// words ([A-Za-z0-9_.+$@-]) or JSON strings with everything outside
-// printable ASCII escaped. Only the current state is written: no history,
-// nothing hidden.
+// (Ordered > /Root/Active). Names, keys, values and path segments are bare
+// symbols ([A-Za-z0-9_.+$@-]) or JSON strings with everything outside
+// printable ASCII escaped. A ; starts a comment to the end of the line.
+// Only the current state is written: no history, nothing hidden.
 
 import { generateKeyBetween } from 'fractional-indexing';
 import type { Store, Node } from '../core/store.js';
@@ -22,13 +25,16 @@ import type { Store, Node } from '../core/store.js';
 // --- writing ---------------------------------------------------------------
 
 const BARE = /^[A-Za-z0-9_.+$@-]+$/;
+/** The widest line an entity's relations are kept on before each goes on its own. */
+const WIDTH = 100;
 
 function token(s: string): string {
-  if (BARE.test(s) && s !== '-') return s;
+  if (BARE.test(s) && s !== '-' && s !== '.') return s;
   return JSON.stringify(s).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 }
 
-export function dumpEntitiesText(store: Store): string {
+/** The store's entities as Lisp; with `from`, only that entity and what is under it. */
+export function dumpEntitiesText(store: Store, from?: Node): string {
   const kids = (id: number) => store.children(id);
   const childNamed = (id: number, name: string) => store.child(id, name);
   const target = (n: Node) => (n.relation === null ? undefined : store.get(n.relation));
@@ -58,95 +64,143 @@ export function dumpEntitiesText(store: Store): string {
     return cs.length === 1 && cs[0].id === c.relation && kids(cs[0].id).length === 0 && cs[0].relation === null;
   };
 
-  const out: string[] = [];
-  const write = (n: Node, depth: number, inOrdered: boolean) => {
-    if (hidden(n.id)) return;
+  const write = (n: Node, depth: number, inOrdered: boolean): string[] => {
+    if (hidden(n.id)) return [];
+    const pad = '  '.repeat(depth);
     const children = [...kids(n.id)].sort(byName);
     const inl = children.filter(inline);
     const rest = children.filter((c) => !inl.includes(c));
-    let line = ' '.repeat(depth) + (inOrdered && thing(n.id) ? '-' : token(n.name));
+    let head = '(' + (inOrdered && thing(n.id) ? '-' : token(n.name));
     const kindRel = inl.find((c) => c.name === 'Kind' && kinds && target(c)!.parent === kinds.id);
-    if (kindRel) line += ' :' + token(target(kindRel)!.name);
-    if (n.relation !== null) line += ' >' + path(store.get(n.relation));
+    if (kindRel) head += ' :' + token(target(kindRel)!.name);
+    const rels: string[] = [];
+    if (n.relation !== null) rels.push('(> ' + path(store.get(n.relation)) + ')');
     for (const c of inl) {
       if (c === kindRel) continue;
       const t = target(c)!;
-      line += ' ' + token(c.name) + (t.parent === c.id ? '=' + token(t.name) : '>' + path(t));
+      rels.push('(' + token(c.name) + (t.parent === c.id ? ' . ' + token(t.name) : ' > ' + path(t)) + ')');
     }
-    out.push(line);
     const inner = ordered(n.id);
-    for (const c of rest) write(c, depth + 1, inner);
+    const under = rest.flatMap((c) => write(c, depth + 1, inner));
+    const oneLine = pad + [head, ...rels].join(' ');
+    const lines = oneLine.length + 1 <= WIDTH || rels.length === 0 ? [oneLine] : [pad + head, ...rels.map((r) => pad + '  ' + r)];
+    lines.push(...under);
+    lines[lines.length - 1] += ')';
+    return lines;
   };
-  write(root, 0, false);
-  return out.join('\n') + '\n';
+  const start = from ?? root;
+  const parentOrdered = start.parent !== null && ordered(start.parent);
+  return write(start, 0, parentOrdered).join('\n') + '\n';
 }
 
 // --- reading ---------------------------------------------------------------
 
-type Token = { str: string } | 'colon' | 'eq' | 'gt' | 'slash';
+type Atom = { sym: string } | { str: string } | { kind: string } | { path: string[] };
+type Form = Atom | Form[];
 
-function tokenise(text: string): Token[][] {
-  const groups: Token[][] = [[]];
+/** The text's forms: lists, symbols, strings, :kinds and /paths. */
+function read(text: string): Form[] {
   let i = 0;
+  let line = 1;
+  const fail = (why: string): never => {
+    throw new Error(`application entities, line ${line}: ${why}`);
+  };
+  const quoted = (): string => {
+    let j = i + 1;
+    while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+    if (j >= text.length) fail('a string is not closed');
+    const s = JSON.parse(text.slice(i, j + 1)) as string;
+    i = j + 1;
+    return s;
+  };
+  const bare = (): string => {
+    let j = i;
+    while (j < text.length && !' \t\r\n()";/:'.includes(text[j])) j += 1;
+    const s = text.slice(i, j);
+    i = j;
+    return s;
+  };
+  const word = (): string => (text[i] === '"' ? quoted() : bare());
+  const top: Form[] = [];
+  const stack: Form[][] = [top];
   while (i < text.length) {
     const ch = text[i];
-    if (ch === ' ') (groups.push([]), (i += 1));
-    else if (ch === ':') (groups.at(-1)!.push('colon'), (i += 1));
-    else if (ch === '=') (groups.at(-1)!.push('eq'), (i += 1));
-    else if (ch === '>') (groups.at(-1)!.push('gt'), (i += 1));
-    else if (ch === '/') (groups.at(-1)!.push('slash'), (i += 1));
-    else if (ch === '"') {
-      let j = i + 1;
-      while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
-      groups.at(-1)!.push({ str: JSON.parse(text.slice(i, j + 1)) });
-      i = j + 1;
-    } else {
-      let j = i;
-      while (j < text.length && !' :=>/"'.includes(text[j])) j += 1;
-      groups.at(-1)!.push({ str: text.slice(i, j) });
-      i = j;
+    if (ch === '\n') (line += 1), (i += 1);
+    else if (ch === ' ' || ch === '\t' || ch === '\r') i += 1;
+    else if (ch === ';') while (i < text.length && text[i] !== '\n') i += 1;
+    else if (ch === '(') {
+      const list: Form[] = [];
+      stack.at(-1)!.push(list);
+      stack.push(list);
+      i += 1;
+    } else if (ch === ')') {
+      if (stack.length === 1) fail('a ) closes nothing');
+      stack.pop();
+      i += 1;
+    } else if (ch === ':') {
+      i += 1;
+      stack.at(-1)!.push({ kind: word() });
+    } else if (ch === '/') {
+      const segments: string[] = [];
+      while (text[i] === '/') (i += 1), segments.push(word());
+      stack.at(-1)!.push({ path: segments });
+    } else if (ch === '"') stack.at(-1)!.push({ str: quoted() });
+    else {
+      const s = bare();
+      if (!s) fail(`unexpected ${JSON.stringify(ch)}`);
+      stack.at(-1)!.push({ sym: s });
     }
   }
-  return groups.filter((g) => g.length > 0);
+  if (stack.length > 1) fail('a ( is not closed');
+  return top;
 }
 
-const words = (tokens: Token[]) => tokens.filter((t): t is { str: string } => typeof t === 'object').map((t) => t.str);
+const isSym = (f: Form | undefined, s: string) => !!f && !Array.isArray(f) && 'sym' in f && f.sym === s;
+function text(f: Form | undefined): string {
+  if (f && !Array.isArray(f) && 'sym' in f) return f.sym;
+  if (f && !Array.isArray(f) && 'str' in f) return f.str;
+  throw new Error(`application entities: expected a name, got ${JSON.stringify(f)}`);
+}
+function pathOf(f: Form | undefined): string[] {
+  if (f && !Array.isArray(f) && 'path' in f) return f.path;
+  throw new Error(`application entities: expected a /path, got ${JSON.stringify(f)}`);
+}
 
 /** Writes the entities described by `text` into an empty store. */
-export function loadEntitiesText(store: Store, text: string, by = 0): number {
+export function loadEntitiesText(store: Store, source: string, by = 0): number {
   if (store.child(null, 'Root')) throw new Error('The store is not empty.');
+  const forms = read(source);
+  if (forms.length !== 1 || !Array.isArray(forms[0])) throw new Error('application entities: the text is one form, (Root ...).');
   const links: [number, string[]][] = [];
-  const stack: { depth: number; id: number; lastKey: string | null }[] = [];
   let made = 0;
-  store.tx(() => {
-    for (const line of text.split('\n')) {
-      if (line === '') continue;
-      const depth = line.length - line.trimStart().length;
-      while (stack.length > 0 && stack.at(-1)!.depth >= depth) stack.pop();
-      const parent = stack.at(-1);
-      const [head, ...rest] = tokenise(line.slice(depth));
-      let name = (head[0] as { str: string }).str;
-      if (name === '-' && parent) name = parent.lastKey = generateKeyBetween(parent.lastKey, null);
-      const node = store.create(name, parent ? parent.id : null, by);
-      made += 1;
-      for (const group of rest) {
-        if (group[0] === 'colon') {
-          links.push([store.create('Kind', node.id, by).id, ['Root', 'Application', 'Kinds', ...words(group)]]);
-          made += 1;
-        } else if (group[0] === 'gt') {
-          links.push([node.id, words(group)]);
-        } else if (group[1] === 'eq') {
-          const relation = store.create((group[0] as { str: string }).str, node.id, by);
-          const value = store.create((group[2] as { str: string }).str, relation.id, by);
-          store.point(relation.id, value.id, by);
-          made += 2;
-        } else {
-          links.push([store.create((group[0] as { str: string }).str, node.id, by).id, words(group.slice(2))]);
-          made += 1;
-        }
+  const entity = (form: Form[], parent: { id: number; lastKey: string | null } | null) => {
+    let name = text(form[0]);
+    if (isSym(form[0], '-') && parent) name = parent.lastKey = generateKeyBetween(parent.lastKey, null);
+    const node = store.create(name, parent ? parent.id : null, by);
+    made += 1;
+    const here = { id: node.id, lastKey: null as string | null };
+    for (const part of form.slice(1)) {
+      if (!Array.isArray(part)) {
+        if (!('kind' in part)) throw new Error(`application entities: ${name} has a stray ${JSON.stringify(part)}.`);
+        links.push([store.create('Kind', node.id, by).id, ['Root', 'Application', 'Kinds', part.kind]]);
+        made += 1;
+      } else if (isSym(part[0], '>')) {
+        links.push([node.id, pathOf(part[1])]);
+      } else if (isSym(part[1], '.')) {
+        const relation = store.create(text(part[0]), node.id, by);
+        const value = store.create(text(part[2]), relation.id, by);
+        store.point(relation.id, value.id, by);
+        made += 2;
+      } else if (isSym(part[1], '>')) {
+        links.push([store.create(text(part[0]), node.id, by).id, pathOf(part[2])]);
+        made += 1;
+      } else {
+        entity(part, here);
       }
-      stack.push({ depth, id: node.id, lastKey: null });
     }
+  };
+  store.tx(() => {
+    entity(forms[0] as Form[], null);
     for (const [id, path] of links) {
       let at = store.child(null, path[0]);
       for (const n of path.slice(1)) at = at && store.child(at.id, n);

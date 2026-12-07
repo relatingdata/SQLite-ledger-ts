@@ -33,24 +33,28 @@ const webPages = execSync('git ls-files frontend/src/routes', { cwd: ROOT, encod
   .filter((f) => f.endsWith('/+page.svelte'))
   .map((f) => f.slice('frontend/src/routes'.length, -'/+page.svelte'.length) || '/');
 
-// The routes the entities describe with a Template: one line per screen,
-// `   "<route>" :Screen ... Template=<name>`, or a variant of one.
+// The screens the entities describe (Application/Screens, each a form
+// `(<route> :Screen ...)` six spaces in, its own relations on that line or
+// the lines eight spaces in below it), those with a Template or a variant
+// of one, and the menu's links (`(- :"Menu Link" (Href . <route>) ...)`).
 const entities = readFileSync(join(ROOT, 'application/application.entities'), 'utf8');
 const templated = new Set<string>();
-for (const line of entities.split('\n')) {
-  const m = /^ {3}"([^"]+)" :Screen .*(Template=|"Variant Of">)/.exec(line);
-  if (m) templated.add(m[1]);
-}
-
 const stubs = new Set<string>();
 const screens = new Set<string>();
+let screen: string | undefined;
 for (const line of entities.split('\n')) {
-  const m = /^ {3}"([^"]+)" :Screen /.exec(line);
-  if (!m) continue;
-  screens.add(m[1]);
-  if (/Template=not-implemented\b/.test(line)) stubs.add(m[1]);
+  const head = /^ {6}\("([^"]+)" :Screen\b/.exec(line);
+  if (head) (screen = head[1]), screens.add(screen);
+  else if (!line.startsWith('        ')) screen = undefined;
+  if (!screen || !(head || /^ {8}\(/.test(line))) continue;
+  const template = /\(Template \. ([^\s()]+)\)/.exec(line);
+  if (template || /\("Variant Of" > /.test(line)) templated.add(screen);
+  if (template?.[1] === 'not-implemented') stubs.add(screen);
 }
-const menuLinks = [...entities.matchAll(/:"Menu Link" Href="([^"]+)"([^\n]*)/g)].map((m) => ({ href: m[1].replace(/\?.*$/, ''), flagged: /"Not Implemented"=yes/.test(m[2]) }));
+const menuLinks = [...entities.matchAll(/:"Menu Link"((?:\s*\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*)/g)].map((m) => ({
+  href: (/\(Href \. "?([^\s")]+)"?\)/.exec(m[1])?.[1] ?? '').replace(/\?.*$/, ''),
+  flagged: /\("Not Implemented" \. yes\)/.test(m[1]),
+}));
 
 const failures: string[] = [];
 for (const link of menuLinks) {

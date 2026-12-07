@@ -2,9 +2,10 @@
 
 The front end is generated from configuration kept as entities: part
 of the web frontend today, all of it by rule, and the terminal UI is the
-same pages (see "One description, two front ends"). The configuration is one ASCII file in git,
-`application/application.entities` (about 170 KB, 29 KB compressed):
-the current state of the entities, with no history. The words it refers to (labels, titles) are the existing
+same pages (see "One description, two front ends"). The configuration is one Lisp file in git,
+`application/application.entities` (about 300 KB, 30 KB compressed): the
+current state of the entities, with no history, one form per entity,
+`(NAME :KIND (KEY . VALUE) … CHILD …)` ("The Lisp form", below). The words it refers to (labels, titles) are the existing
 vocabulary and translation entities, by key.
 
 ## What it holds
@@ -16,7 +17,7 @@ vocabulary and translation entities, by key.
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
 | `Contact Types`, `Location Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), location, address, phone or contact person can be | Written here; the core loads them at installation |
-| `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `Header=yes` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
+| `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `(Header . yes)` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
 
 A component or screen records its `Title`, the calls it makes
 (`Calls <name>` → the call), its `Source` file, and in document order its
@@ -45,10 +46,10 @@ build output, ignored by git, written by `make generate`.
 
 - `generator/fetch_deps.sh` fetches LFE, pinned at v2.1.5 (it runs on the
   OTP 25 installed here), into `generator/deps/`.
-- `app-entities` reads the ASCII form into a store and answers: a node at a
+- `app-entities` reads the Lisp form into a store and answers: a node at a
   path, its things in order, its kind, a relation's value or target.
-- `app-view` resolves variants (below); `app-lisp` prints configuration
-  as Lisp; `app-css` writes the styles (below).
+- `app-view` resolves variants (below); `app-css` writes the styles
+  (below).
 - `app-svelte` holds the templates. Each is an ordinary function run while
   generating: it takes a screen's configuration and returns its page. They
   share smaller functions (a field, a column's header and cell, a money
@@ -72,7 +73,7 @@ takes its base screen's (Variants, below):
 | Template | Screens | Reads |
 |---|---|---|
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
-| `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`Control=ledger` chooses the ledger); one `Entry` per column |
+| `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`(Control . ledger)` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
 | `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt, Business Structure | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users, Structured Editor | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
@@ -86,13 +87,13 @@ In `transaction`, fields before the first column go above the line grid
 and the rest below it. A `Field` has a `Name`, `Label` and `Control`:
 `text` (`Placeholder`), `date`, `number`, `quantity`, `amount`, `percent`,
 `textarea`, `pick` (a select of fixed `Options`), `toggle`, `checkbox` (`yes` when ticked), `choose` (choices from the named `Choices` source, an `Empty`
-option, `Default=first`, a `Filter`, `Show All Label`) or `one-of`
+option, `(Default . first)`, a `Filter`, `Show All Label`) or `one-of`
 (`Options` as `value=Label value=Label`). `Reset` clears it after a
 successful submit; `Unless` names a checkbox that hides it when ticked; `Reacts` names a reaction run whenever it changes. A
 `Column` is `text`, `number`, `money` or `storage-badge`.
 
 A screen with `Records` also lists records below its form (Quotations and
-RFQ: `Records=quotations`), refreshed after each submit. Each `Entry`
+RFQ: `(Records . quotations)`), refreshed after each submit. Each `Entry`
 thing is a column (`Name`, `Label`, `Control` `text` or `status`), and each
 `Command` thing a button on every record whose status its `When` names
 (`Command`, `Label`, `Style`); `Empty Text` shows when there are none. A
@@ -113,7 +114,7 @@ on each row, as in listed records; a `toggle` field is a row of buttons
 (`Options`), and a field's `Query` takes its first value from the page
 address (`/reports/aged?type=AP`). A parameter that `Reacts` runs its
 reaction when it changes (Compare Ledgers keeps Ledger B other than
-Ledger A). An `Entry` with `Control=link` links each cell to its `Href`,
+Ledger A). An `Entry` with `(Control . link)` links each cell to its `Href`,
 where `{name}` stands for the row's cell of that name (Journal Entries:
 `/journal/{id}/{date}`). A `Print Label` adds a print button; a group's
 `meta` lines show above its table (who and when, on a statement). A table whose entries all have an empty
@@ -122,7 +123,7 @@ where `{name}` stands for the row's cell of that name (Journal Entries:
 
 In `drill`, the parameters sit in a row of controls (`.controls`; none,
 none shown); a `choose` field can `React`, be `Filter`ed and show its
-choices under headings (`Grouped=yes`). A `Title Line` puts a title block
+choices under headings (`(Grouped . yes)`). A `Title Line` puts a title block
 naming the business above the report. The named report returns sections:
 each a heading line with its name and figures (and a detail and tags)
 that opens to its table and the sections under it, drawn by
@@ -134,7 +135,7 @@ The report can end with a total line (`grandTotal`, class `grand-total`)
 or give a message in place of its sections.
 
 In `report`, a field with `Route` takes its value from that parameter
-of the page's route (`/journal/[id]/[date]`), and `Control=hidden`
+of the page's route (`/journal/[id]/[date]`), and `(Control . hidden)`
 fields are not shown. A report can give `actions`: buttons above it
 running `formActions` with the screen's values, after asking its
 `confirm`; an action returning `go` goes to that page.
@@ -179,7 +180,7 @@ that class. A `Section` with `Table` shows a table of figures (`tables`,
 given its own fields' values: number or date inputs above it, reloading
 it as they change) under its `Title`, or the table's empty text.
 
-A parameter with `Control=hidden` is not shown; an action returning
+A parameter with `(Control . hidden)` is not shown; an action returning
 values that name a parameter sets it (a stock take's id), and the state
 and records follow. An `Each` with `Columns` (`name=Label ...`) shows
 its records (given the parameters) as a table under its `Title` and
@@ -228,7 +229,7 @@ given its `Entity Param` as `entityName`; one with `Load` takes its
 form's values from `sectionLoads` whenever the parameters change.
 Tables are given the parameters too.
 
-A parameter with `Control=toggle` is a button per `Option`, the one it
+A parameter with `(Control . toggle)` is a button per `Option`, the one it
 holds (or, empty, the first) active; `Class` is a parameter's fieldset
 class, and a select parameter can have `Options` instead of `Choices`.
 A `Pick` section with `Paged` (naming a parameter holding the page)
@@ -252,13 +253,13 @@ changed by the runtime's `lineEdits` as they are edited (a field
 changed, Insert adding a row, Delete in an empty field or an empty
 choice removing one, as do its Add and remove buttons), the state
 following each change; a field with `Choices` is a choice of that
-source, `Control=amount` a figure, and its `Class` is added to its
+source, `(Control . amount)` a figure, and its `Class` is added to its
 input's. `Line Totals` adds a footer of `lineTotals`, `Hint` a line
 under the table, `Enabled State` enables its button only in those
 states, `Reset` loads its rows again once saved, `No Add` drops its Add
 button, and `Cancel Label` is a button that clears the parameters and
 the rows. A parameter can have a `Placeholder`, with `When Param` and
-`In` is shown only for those values, and with `Default=first` takes
+`In` is shown only for those values, and with `(Default . first)` takes
 its first choice; one with `Scan` (and `Scan Into`, a `Lines` section)
 adds to those rows on Enter what the runtime's `lineScans` makes of
 its text, then clears it. An `Each` table's `Other Action` is a second
@@ -316,9 +317,9 @@ A placeholder's `{name}` is that parameter's value. The runtime can give
 the tree its `legend`, its loose members' title, and `top` sub-members
 under a `topTitle`; `Loose First` puts the loose members before the
 groups, and its groups and members are of its `Group Class` and `Member
-Class`. A form field can be `Control=weekly` (the shared
+Class`. A form field can be `(Control . weekly)` (the shared
 `WeeklyHoursGrid`, its lines as JSON, its `Options` naming its `from`
-and `to` columns) or `Control=hidden`, and an `Id` is its control's id.
+and `to` columns) or `(Control . hidden)`, and an `Id` is its control's id.
 A `Pick` section's `Button Class` is its buttons' class and its `Add
 Label` a button setting its parameter to `+`; a section with `Not In`
 is shown while its `When Param` has a value but none of those. A
@@ -334,8 +335,8 @@ key reaches it.
 
 In `list`, records are selectable lists
 (`$lib/components/SelectableListEditor`), a line per record with its
-`Entry` columns (`Control=amount`: a figure, right-aligned;
-`Control=hint`: a note), each record identified by its `Key`. The
+`Entry` columns (`(Control . amount)`: a figure, right-aligned;
+`(Control . hint)`: a note), each record identified by its `Key`. The
 screen's own `Records` (`records`) is a list on its own, under its `List
 Title`. A `Section` with `Records` is one of the lists drawn side by
 side, under the screen's `Lists Title`, with its `Lists Class` on them;
@@ -355,7 +356,7 @@ runtime's `rowLoads` (`Load`, given the row's key) each time the
 selection changes, a `note` among them shown under it, the shared
 components it `Uses` (each given its `Entity Field`'s value as
 `entityName`), saved by its `Action` with the key, its `Hint` under
-it. The screen's `Layout=side` puts its grids on the left and its other
+it. The screen's `(Layout . side)` puts its grids on the left and its other
 forms beside them.
 
 A `Section` with `Table` is a table of figures under its `Title`, from
@@ -371,7 +372,7 @@ whose `Selected Has` is set. A `Section` with `Cards` shows groups of
 items (`cards`) under its `Title` and `Hint`, or its `Empty Text`; one
 with `Lines` is growable rows of its `Field`s (`Add Label` adds one),
 saved together by its `Action` (`lineActions`) with its `Submit Label`.
-A choice field with `Default=first` starts on its first choice (of
+A choice field with `(Default . first)` starts on its first choice (of
 those its `Filter` leaves), any other `Default` on that value; a field
 with a `Label` is in a fieldset under it.
 
@@ -448,7 +449,7 @@ The `pivot` template puts this on screen through two traits, written once
 as components:
 
 - **Axes** (`AxisChooser.svelte`): drag fields from the tray into Rows and
-  Columns (or click them; `Axis Chooser=select` gives two lists instead);
+  Columns (or click them; `("Axis Chooser" . select)` gives two lists instead);
   an empty zone is Consolidated; &#x21C4; swaps rows and columns; either axis
   narrows to one value. Fields of the same side never cross (Item with
   Category or an item hierarchy such as Size; Location with a location
@@ -456,14 +457,14 @@ as components:
   hierarchy is on comes from `getAxisValues`'s `group` column; a hierarchy
   with no values in the ledger is not offered.
 - **Pivot** (`PivotGrid.svelte`): each cell shows the measures, with row,
-  column and grand totals and the `Summary=yes` measures' totals above.
+  column and grand totals and the `(Summary . yes)` measures' totals above.
   The `Highlight` measure shades each row (or column) from its worst, red,
   to its best, green: an item's under-performing and excellent locations,
   or the reverse after a swap. Clicking a measure's heading shades by it.
 
 A pivot's own `Field`s (a period's dates, the `Currency`) are its
-parameters above the grid; a field with `Choices` (`Control=choose`) has
-them loaded when the page opens, `Default=first` starting on the first.
+parameters above the grid; a field with `Choices` (`(Control . choose)`) has
+them loaded when the page opens, `(Default . first)` starting on the first.
 
 The core's frontend API test (`backend/test/core-api.test.ts`) asks it
 for sales by item, and the standalone test
@@ -492,11 +493,11 @@ A list longer than the user's page size (their `Page Size`, 20 by
 default) shows one page at a time with the page buttons every paged list
 shares (`frontend/src/lib/PageButtons.svelte`: first, previous, "Page n of
 m", next, last). It applies to every report group and every listed-records
-table; a screen that should show everything at once says `Paged=no`
+table; a screen that should show everything at once says `(Paged . no)`
 (Trial Balance, Balance Sheet). Generated screens page rows they have
 already loaded (`pageRows`, `pageCount` and `movePage` in
 `frontend/src/lib/pagination.ts`); a report that pages on the server says
-`Paged=server` (Journal Entries): it is asked for one page (`limit`,
+`(Paged . server)` (Journal Entries): it is asked for one page (`limit`,
 `offset`) and returns its `total`.
 
 ### Variants
@@ -505,22 +506,22 @@ A screen that differs from another only in a few places says so:
 `Variant Of` → the other screen, then only what differs. Its own values
 override the base screen's (an empty value removes one); its things are
 merged with the base's by `Name`: the same `Name` overrides that thing's
-values, `Remove=yes` removes it, and a new `Name` is added at the end, or
+values, `(Remove . yes)` removes it, and a new `Name` is added at the end, or
 straight after the thing named by its `After`. `app-view` resolves this,
 and the templates see only the resolved screen. Cash Purchase and Cash
-Sale are variants of AP Purchase and AR Sale: `Party=Cash`, the line tax
+Sale are variants of AP Purchase and AR Sale: `(Party . Cash)`, the line tax
 column, the payment method, and no reference, party or tax rate fields.
 Sales Order is a variant of Purchase Order (a customer instead of the
-provider, placed `After=reference`). RFQ is a variant of Quotations: `Side=AP`, providers instead of
+provider, placed `(After . reference)`). RFQ is a variant of Quotations: `(Side . AP)`, providers instead of
 customers, its own title, intro and labels.
 
-### Reading the configuration as Lisp
+### Printing one screen
 
-`make print-screen SCREENS="/arap/cash-purchase /arap/ap-purchase"` prints
-each screen's configuration (as stored, variants unresolved) as Lisp:
-`(screen /arap/cash-purchase (title "Cash Purchase") ... (field location
-(label "Receive at location") ...))`. The printing is for reading only;
-the entities stay the source.
+`make print-screen SCREENS="/arap/cash-purchase /arap/ap-purchase"`
+(`backend/scripts/print-screen.ts`) prints each screen's form as it is
+written in the file, variants unresolved: `("/arap/cash-purchase"
+:Screen (Party . Cash) … ("Variant Of" > /Root/Application/Screens/"/arap/ap-purchase")
+… (- :Field …))`.
 
 ### Behaviour by name (`frontend/src/lib/screen-runtime.ts`)
 
@@ -635,31 +636,59 @@ Hand-written web pages (`frontend/src/routes`, by route): none.
 
 The terminal UI has no screens to write by hand: it draws the web's.
 
-## The ASCII form (`backend/src/entities/entities-text.ts`)
+## The Lisp form (`backend/src/entities/entities-text.ts`)
 
-`dumpEntitiesText(store)` writes a store's entities, and
-`loadEntitiesText(store, text)` reads them into an empty store. Writing what
-was read gives back the same text.
+`dumpEntitiesText(store)` writes a store's entities as Lisp (with an
+entity, only that one and what is under it), and
+`loadEntitiesText(store, text)` reads them into an empty store. Writing
+what was read gives back the same text. The generator reads the same form
+(`app-entities`).
 
-- One line per entity, indented one space per level of depth.
-- The line starts with the entity's name, or `-` for an ordered child (the
-  loader gives it the next order key, `a0`, `a1`, …).
+```lisp
+(Root
+  (Active)
+  (Application
+    ("Business Types"
+      ("Sole Trader" :"Business Type"
+        (Asset :Account
+          ("Cash and Bank" :Account)
+          (Inventory :Account (Header > /Root/Active)))))
+    (Screens
+      ("/stock/po" :Screen
+        (Action . purchaseOrder)
+        (Template . transaction)
+        (Title . "Purchase Order")
+        (- :Field (Control . date) (Label . Date) (Name . transdate))))))
+```
+
+- The file is one form, `(Root …)`; each entity is a list,
+  `(NAME :KIND (> PATH) (KEY . VALUE) (KEY > PATH) CHILD …)`, with
+  everything after the name optional.
+- `NAME` is the entity's name, or `-` for an ordered child (the loader
+  gives it the next order key, `a0`, `a1`, …).
 - `:KIND` is its `Kind` relation, to `/Root/Application/Kinds/KIND`.
-- `>PATH` is what the entity itself points at.
-- `KEY=VALUE` is a relation to a value of its own (a child named `VALUE`
-  that the relation points at).
-- `KEY>PATH` is a relation to another entity, by absolute path
+- `(> PATH)` is what the entity itself points at.
+- `(KEY . VALUE)` is a relation to a value of its own (a child named
+  `VALUE` that the relation points at).
+- `(KEY > PATH)` is a relation to another entity, by absolute path
   (`/Root/Application/Calls/save`).
+- Any other list is a child entity, written the same way, each on its own
+  line, two spaces further in.
+- An entity's relations stay on its own line while it is at most 100
+  characters wide; otherwise each goes on its own line under it.
 - An entity's things are ordered, and written as `-`, when it or its kind
-  has `Ordered>/Root/Active`.
-- Names, keys, values and path segments are bare when made only of
-  letters, digits and `_ . + $ @ -`, and are otherwise JSON strings, with
-  every character outside printable ASCII escaped (`×`).
+  has `(Ordered > /Root/Active)`.
+- Names, keys, values and path segments are bare symbols when made only
+  of letters, digits and `_ . + $ @ -` (and are not `-` or `.`), and are
+  otherwise JSON strings, with every character outside printable ASCII
+  escaped (`\u00d7`).
+- A `;` starts a comment that runs to the end of its line; the writer
+  writes none, so `make format-application-config` drops them.
 - Only the current version of each entity is written; hidden entities
-  (`Hidden>/Root/Active`) are left out.
+  (`(Hidden > /Root/Active)`) are left out.
 
 ## Unit tests (`backend/test/application-config.test.ts`)
 
-- "the ASCII form of the entities loads and writes back unchanged"
-- "values, references, kinds, ordered children and escapes survive the ASCII form"
+- "the Lisp form of the entities loads and writes back unchanged"
+- "values, references, kinds, ordered children and escapes survive the Lisp form"
 - "every call the step runner makes is configured with its parameters in screen order"

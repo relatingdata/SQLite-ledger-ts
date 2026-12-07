@@ -84,7 +84,7 @@ for (const file of files) scan(rel(file), readFileSync(file, 'utf8'));
 // handlers), not its words (Label, Text, Title, Placeholder, ...).
 const entities = readFileSync(join(ROOT, 'application/application.entities'), 'utf8').split('\n');
 entities.forEach((line, i) => {
-  for (const m of line.matchAll(/(?:Handler|Bind|Prop [\w ]+|Calls [\w ]+)="([^"]*)"|="(\{[^"]*\})"/g)) scan(`application/application.entities`, m[1] ?? m[2], i + 1);
+  for (const m of line.matchAll(/\((?:Handler|Bind|"Prop [\w ]+"|"Calls [\w ]+") \. "((?:[^"\\]|\\.)*)"|\. "(\{(?:[^"\\]|\\.)*\})"\)/g)) scan(`application/application.entities`, m[1] ?? m[2], i + 1);
 });
 
 console.log(`Hierarchy names the fixtures create: ${[...names].sort().join(', ')}.`);

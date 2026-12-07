@@ -47,9 +47,9 @@ const KIND_OF_ATTRIBUTE: Record<string, Kind> = {
 };
 let currentScreen = '';
 for (const line of fs.readFileSync(path.join(root, 'application/application.entities'), 'utf-8').split('\n')) {
-  const screen = line.match(/^\s*(?:"([^"]+)"|(\S+)) :Screen\b/);
+  const screen = line.match(/^\s*\((?:"([^"]+)"|([^\s()]+)) :Screen\b/);
   if (screen) currentScreen = screen[1] ?? screen[2];
-  for (const m of line.matchAll(/\b(Title|Text|Label|Placeholder|Description|Intro|Empty|Summary)=(?:"((?:[^"\\]|\\.)*)"|(\S+))/g)) {
+  for (const m of line.matchAll(/\((Title|Text|Label|Placeholder|Description|Intro|Empty|Summary) \. (?:"((?:[^"\\]|\\.)*)"|([^\s()]+))\)/g)) {
     const value = unquote(m[2] ?? m[3]);
     const where = currentScreen ? `screen ${currentScreen}` : 'a component (application.entities)';
     if (value.includes('translations.current[') || /\bt\(['"]/.test(value)) {

@@ -1,5 +1,5 @@
 // The application's configuration as entities (application/application.entities,
-// written by scripts/extract-application-config.ts) and its ASCII form
+// written by scripts/extract-application-config.ts) and its Lisp form
 // (src/entities/entities-text.ts).
 
 import { test } from 'node:test';
@@ -19,26 +19,26 @@ function load(text: string): Store {
   return store;
 }
 
-test('the ASCII form of the entities loads and writes back unchanged', () => {
+test('the Lisp form of the entities loads and writes back unchanged', () => {
   const text = fs.readFileSync(configPath, 'utf-8');
   assert.ok(/^[\x0a\x20-\x7e]*$/.test(text), 'only printable ASCII and newlines');
   assert.equal(dumpEntitiesText(load(text)), text);
 });
 
-test('values, references, kinds, ordered children and escapes survive the ASCII form', () => {
+test('values, references, kinds, ordered children and escapes survive the Lisp form', () => {
   const text = [
-    'Root',
-    ' Active',
-    ' Application',
-    '  Calls',
-    '   save :Call Client=saveThing',
-    '    - :Parameter Name=first',
-    '    - :Parameter Name="second one" Note="caf\\u00e9 \\"quoted\\"\\nline"',
-    '  Kinds',
-    '   Call Ordered>/Root/Active',
-    '   Parameter',
-    '  Screens',
-    '   "/cash/sale" Uses>/Root/Application/Calls/save',
+    '(Root',
+    '  (Active)',
+    '  (Application',
+    '    (Calls',
+    '      (save :Call (Client . saveThing)',
+    '        (- :Parameter (Name . first))',
+    '        (- :Parameter (Name . "second one") (Note . "caf\\u00e9 \\"quoted\\"\\nline"))))',
+    '    (Kinds',
+    '      (Call (Ordered > /Root/Active))',
+    '      (Parameter))',
+    '    (Screens',
+    '      ("/cash/sale" (Uses > /Root/Application/Calls/save)))))',
     '',
   ].join('\n');
   const store = load(text);

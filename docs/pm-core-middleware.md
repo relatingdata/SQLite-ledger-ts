@@ -60,7 +60,7 @@ without one. They differ in equity: a sole trader's Owner's Capital and
 Owner's Drawings, a partnership's Partners' Capital, Current Accounts and
 Drawings, a company's Share Capital, Reserves and Dividends; each has
 Retained Earnings, which the year-end close posts to, and the four headers
-the operations post under (`Header`), marked `Header=yes`.
+the operations post under (`Header`), marked `(Header . yes)`.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business types: each is its own chart of accounts, from the application data, differing in equity; a business with no type is a sole trader" (`backend/test/core.test.ts`)

@@ -6,10 +6,6 @@
 ;;; <frontend-dir>/src/routes<route>/+page.svelte, and the stylesheet
 ;;; they share; only files whose text has changed are written. The
 ;;; terminal front end (tui/) renders these same pages.
-;;;
-;;;   print <application.entities> <route> ...
-;;;
-;;; Prints each screen's configuration as Lisp.
 
 (defmodule app-generate
   (export (main 1)))
@@ -24,15 +20,6 @@
           (counts (write-file (filename:join frontend "src/lib/generated.css") (app-css:stylesheet s) counts0)))
      (io:format "Generated ~p screens from ~s: ~p written, ~p unchanged.~n"
                 (list (length generated) entities (element 1 counts) (element 2 counts)))))
-  (((cons "print" (cons entities routes)))
-   (io:setopts 'standard_io (list (tuple 'encoding 'unicode)))
-   (let* ((s (app-entities:read entities))
-          (screens (app-entities:path s (list #"Root" #"Application" #"Screens"))))
-     (lists:foreach (lambda (r)
-                      (case (app-entities:child s screens (list_to_binary r))
-                        ('undefined (io:format "No screen ~s~n" (list r)))
-                        (id (io:format "~ts~n" (list (app-lisp:entity s id))))))
-                    routes)))
   ((args) (io:format "Usage: generate <application.entities> <frontend-dir>~nGot ~p~n" (list args)) (halt 2)))
 
 (defun write

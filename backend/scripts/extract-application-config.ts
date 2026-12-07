@@ -1,5 +1,5 @@
 // Extracts the application's configuration from what exists today and
-// writes it as entities, in ASCII, to application/application.entities.
+// writes it as entities, in Lisp, to application/application.entities.
 //
 //   extract-application-config.ts <out.entities>
 //
