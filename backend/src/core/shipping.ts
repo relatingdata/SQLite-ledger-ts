@@ -1,6 +1,6 @@
 // Shipping in the core: a delivery against a sales order shipped with a
 // carrier, tracked, its freight paid, and delivered. The same rules as
-// the original middleware's (docs/pm-stock-api.md, "Shipping").
+// the original middleware's (docs/pm-core-middleware.md, "Shipping").
 // Docs: docs/pm-core-middleware.md, "Shipping".
 import { Instance, NotFound, Refused } from './core.js';
 import { orderDeliveries } from './invoices.js';

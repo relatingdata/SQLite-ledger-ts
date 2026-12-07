@@ -22,7 +22,7 @@ export function unescapeAscii(text: string): string {
 }
 
 // Exported (was file-private) now that the live backend<->frontend call
-// protocol (backend/src/call-dispatch.ts, frontend/src/lib/api.ts) needs the
+// protocol (backend/src/core/api.ts, frontend/src/lib/api.ts) needs the
 // exact same line-level CSV encoding step-runner.ts/the e2e fixtures already
 // use - one real codec, shared by the test harness and the live app alike,
 // never a second, parallel implementation.

@@ -8,7 +8,7 @@
 "Include","common/bank-account.csv"
 # Opening capital - $50,000.00 (5,000,000 minor units).
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","5000000"
-"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-5000000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-5000000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 # One real site store for the (small amount of) material this chapter
 # actually receives - the real contention story below is about Labour/

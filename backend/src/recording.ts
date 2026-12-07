@@ -290,31 +290,3 @@ export function recordRequest(userId: number, screenName: string, sources: Reque
   state.stream.write(row.map(writeCsvField).join(',') + '\n');
 }
 
-/** The real middleware mounted after attachUser and express.json() -
- * every real request's own real X-Screen-Name header (set only by the
- * real, specific frontend call sites tagged for the real, tracked
- * screens; see shared-fixtures/screens.csv) is recorded only once the
- * real response has genuinely succeeded (2xx) - a failed attempt is
- * never written, since it would not be a real, replayable step. The
- * start/stop requests themselves (recordingRouter) carry no real
- * X-Screen-Name and are never recorded by this mechanism - toggling
- * recording is not itself a real, replayable application action. */
-export function recordingMiddleware(req: import('express').Request, res: import('express').Response, next: import('express').NextFunction): void {
-  const screenName = req.headers['x-screen-name'] as string | undefined;
-  const userId = req.user?.id;
-  if (!screenName || userId == null || !isRecording(userId)) return next();
-  res.on('finish', () => {
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      // req.params is only genuinely populated once Express's own
-      // routing has matched the real, specific route - true by now,
-      // since the real response has already finished.
-      const sources: RequestSources = {
-        params: (req.params ?? {}) as Record<string, unknown>,
-        query: (req.query ?? {}) as Record<string, unknown>,
-        body: (req.body ?? {}) as Record<string, unknown>,
-      };
-      recordRequest(userId, screenName, sources);
-    }
-  });
-  next();
-}

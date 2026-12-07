@@ -68,7 +68,7 @@ export function compareVersions(a: string, b: string): number {
 // just warns — see docs/pm-frontend-reference.md.
 export async function checkVersion(): Promise<void> {
   try {
-    const health = await request<{ ok: boolean; appVersion: string; dbVersion: string }>('/health');
+    const health = await request<{ ok: boolean; appVersion: string }>('/health');
     const cmp = compareVersions(__APP_VERSION__, health.appVersion);
     if (cmp === 0) return;
     if (cmp < 0) {
@@ -88,7 +88,7 @@ export async function checkVersion(): Promise<void> {
 // escaping exactly (duplicated, not imported, since the frontend has its
 // own Vite build separate from the backend/shared-fixtures package) -
 // the wire format for the new direct, no-JSON call protocol
-// (call-dispatch.ts/routes/call.ts). Per direct instruction: the
+// (the core's api.ts, served by routes/core-call.ts). Per direct instruction: the
 // screen's own name is the backend call, looked up with a plain
 // property read there, never eval - an unrecognized name just fails
 // cleanly (see callScreen below).
@@ -131,7 +131,7 @@ function splitCsvLine(line: string): string[] {
 }
 
 // Calls the one, generic /api/call endpoint: name plus its positional
-// values (see backend/src/call-dispatch/*.ts for each function's own,
+// values (see backend/src/core/api.ts, CORE_CALLS for each function's own,
 // documented order), no JSON anywhere, in either direction. Returns the
 // raw response lines (already CSV-split and unescaped); callRow/
 // callTable below interpret them per backend/src/routes/call.ts's two
@@ -645,7 +645,7 @@ export interface ProfitAndLoss {
   gross_profit_minor: number;
   net_income_minor: number;
 }
-// Matches call-dispatch/reports.ts's own encodeProfitAndLoss exactly - one
+// Matches the core's encodeProfitAndLoss exactly - one
 // shared decoder reused by the plain getProfitAndLoss row response, each
 // row of getProfitAndLossByHierarchy's table, and each node of
 // getProfitAndLossByHierarchyTree's recursive tree below.
@@ -681,7 +681,7 @@ export interface ProfitAndLossByGroup {
 export interface ProfitAndLossByGroupNode extends ProfitAndLossByGroup {
   children: ProfitAndLossByGroupNode[];
 }
-// Matches call-dispatch/reports.ts's own encodeProfitAndLossByGroupTree -
+// Matches the core's encodeProfitAndLossByGroupTree -
 // a genuine, arbitrary-depth group tree where every node also carries a
 // full ProfitAndLoss (itself containing three more arbitrary-depth
 // category trees), decoded by the same self-recursive technique as
@@ -753,7 +753,7 @@ export interface HierarchyGroupRecord {
   parentName: string | null;
 }
 // Generic replacement for the former, privileged getDivisions() — see docs/pm-frontend-reference.md.
-/** What a business's own hierarchy is of: its items or its locations (docs/pm-domain-reference.md). */
+/** What a business's own hierarchy is of: its items or its locations (docs/pm-core-middleware.md). */
 export type HierarchyKind = 'Items' | 'Locations';
 export interface HierarchyWithValues {
   hierarchy: string;
@@ -807,7 +807,7 @@ export const getHierarchyAssignments = async (hierarchyName: string): Promise<Re
 
 /** A hierarchy of the business as a tree: every value, then every
  * location or item in one, each with the value it is within (null at
- * the top) — see docs/pm-domain-reference.md, "Values nest to any depth". */
+ * the top) — see docs/pm-core-middleware.md, "Values nest to any depth". */
 export interface HierarchyTreeNode {
   name: string;
   kind: 'value' | 'location' | 'item';
@@ -846,7 +846,7 @@ export const setSessionProfitCenter = (profitCenterName: string | null) => callR
 export type ReportingFrequency = 'annual' | 'biannual' | 'quarterly' | 'monthly';
 // Converted off the old JSON '/businesses' route onto the new, direct,
 // no-JSON call protocol (per direct instruction - see
-// backend/src/call-dispatch.ts's "Create Business" entry for the exact
+// the core's "Create Business" entry for the exact
 // positional order this must match). businessAdmin.password is shown
 // exactly once, never recoverable later — see docs/pm-frontend-reference.md.
 /** A new business of a business type, which is its chart of accounts. */
@@ -1341,7 +1341,7 @@ export interface SalesOrderInput {
 
 // Quotations (AR, to a customer) and RFQs (AP, to a provider) — each is
 // a real Sales/Purchase Order staged exactly as one would be, just not
-// yet posted. See docs/pm-journal-api.md.
+// yet posted. See docs/pm-core-middleware.md.
 export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired';
 export type QuotationDirection = 'AR' | 'AP';
 export interface QuotationRecord {
@@ -1644,7 +1644,7 @@ function decodeInvoiceLines(encoded: string): (InvoiceLine & { id: number })[] {
     dispatchReference: r.dispatchReference || null,
   }));
 }
-// Matches call-dispatch/invoices.ts's own encodeInvoice exactly - shared
+// Matches the core's encodeInvoice exactly - shared
 // by getInvoiceById (one invoice) and listInvoices (an array of them).
 function decodeInvoice(encoded: string): Invoice {
   const f = decodeStringList(encoded);
@@ -1780,7 +1780,7 @@ export const allocatePaymentToInvoice = (id: number, paymentReference: string, a
 export const exportInvoiceAsEInvoice = (id: number) => callRow('exportInvoiceAsEInvoice', [String(id)], (f): string => f[0]);
 
 // Returns the PDF as a base64 string (invoice.ts's own routes/invoice.ts
-// counterpart streamed a binary file; the CSV call-dispatch protocol
+// counterpart streamed a binary file; the CSV protocol of /api/call
 // carries no binary, so the buffer is base64-encoded as one ordinary
 // field — decode it back into bytes for a real download, same "build the
 // download link client-side" approach as exportInvoiceAsEInvoice above).
@@ -2414,7 +2414,7 @@ function encodeShape(shape: [string, string][] | undefined): string {
   if (!shape || shape.length === 0) return '';
   return encodeStringList(shape.flat());
 }
-// Matches call-dispatch.ts's own encodeRecordList/decodeRecordList exactly
+// Matches the core's encodeRecordList/decodeRecordList exactly
 // — a real response can nest a whole further array of records inside one
 // field (journal.ts's previewCloseBooks: lines[]/groupBreakdown[]/
 // profitCenterBreakdown[]), encoded by reusing encodeStringList one level
@@ -2429,7 +2429,7 @@ function encodeRecordList<T>(fields: (keyof T & string)[], records: T[]): string
   return encodeStringList(records.map((r) => encodeStringList(fields.map((f) => (r[f] === null || r[f] === undefined ? '' : String(r[f]))))));
 }
 
-// Matches call-dispatch.ts's own encodeCategoryTree/decodeCategoryTree
+// Matches the core's encodeCategoryTree/decodeCategoryTree
 // exactly — a genuine, arbitrary-depth recursive tree (Balance Sheet/
 // Profit and Loss's own category trees), decoded by calling itself again
 // on each node's own encoded children, however deep the real tree goes.

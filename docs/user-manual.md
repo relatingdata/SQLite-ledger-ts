@@ -428,11 +428,11 @@ The session then moves into the new business --- every further step in this tuto
 
 ## Posting the owner's initial cash deposit
 
-Before any real trading, the owner's own real capital contribution --- $5,000.00 --- is posted directly through the **General Journal**, the same, real journal every other manual transaction in this application posts through. A real, live browser session stages each line of a balanced entry separately, then posts the whole, balanced entry in one, final, separate step --- never one, combined, artificial call: a debit to **Cash and Bank**, a credit to **Owner's Equity**, each staged in turn, then posted together under the reference `JE-OWNER-CAPITAL`. A real business needs cash on hand before it can buy anything, so this now genuinely comes first --- ahead of any location, any employee, any item.
+Before any real trading, the owner's own real capital contribution --- $5,000.00 --- is posted directly through the **General Journal**, the same, real journal every other manual transaction in this application posts through. A real, live browser session stages each line of a balanced entry separately, then posts the whole, balanced entry in one, final, separate step --- never one, combined, artificial call: a debit to **Cash and Bank**, a credit to **Owner's Capital**, each staged in turn, then posted together under the reference `JE-OWNER-CAPITAL`. A real business needs cash on hand before it can buy anything, so this now genuinely comes first --- ahead of any location, any employee, any item.
 
 ![The first line staged — Cash and Bank debited $5,000.00.](manual-images-tutorial/journal_line_1_staged.png)
 
-![The second line staged — Owner's Equity credited $5,000.00.](manual-images-tutorial/journal_line_2_staged.png)
+![The second line staged — Owner's Capital credited $5,000.00.](manual-images-tutorial/journal_line_2_staged.png)
 
 ![The balanced entry posted.](manual-images-tutorial/journal_entry_posted.png)
 
@@ -488,7 +488,7 @@ The session now switches back into Tutorial Wine Retail Business a second time -
 
 ![The session switched a second time, now onto Actual 2027-28.](manual-images-tutorial/session_switched_to_new_ledger.png)
 
-With a single Ice stall's first year closed out, the owner puts in a further, real $20,000.00 of capital --- the same, real General Journal mechanism as before, a debit to **Cash and Bank**, a credit to **Owner's Equity**, staged and posted together under the reference `JE-OWNER-CAPITAL-2` --- this time into `Actual 2027-28`, not `Actual`. This is the real money that funds everything below: a second location, a full wine catalog, and real stock on hand at more than one site.
+With a single Ice stall's first year closed out, the owner puts in a further, real $20,000.00 of capital --- the same, real General Journal mechanism as before, a debit to **Cash and Bank**, a credit to **Owner's Capital**, staged and posted together under the reference `JE-OWNER-CAPITAL-2` --- this time into `Actual 2027-28`, not `Actual`. This is the real money that funds everything below: a second location, a full wine catalog, and real stock on hand at more than one site.
 
 ![The further capital investment staged and posted, into Actual 2027-28.](manual-images-tutorial/second_capital_investment_posted.png)
 

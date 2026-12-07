@@ -1,7 +1,5 @@
 // The core middleware's frontend API over HTTP: POST one request of the
-// protocol described in core/api.ts, get its reply. Mounted at
-// /api/core/call, and at /api/call as well when the server is started
-// with MIDDLEWARE=core.
+// protocol described in core/api.ts, get its reply. Mounted at /api/call.
 
 import { Router } from 'express';
 import { callCoreAsync } from '../core/api.js';

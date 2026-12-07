@@ -1,10 +1,9 @@
 # The Core Middleware
 
-`backend/src/core/` is the simplified middleware: the layer that turns a
-form into rows in two stores, using four calls. It serves the three
-tutorial fixtures through the API path and is the design the rest of the
-backend is being moved onto. The original `db.ts` family is still what the
-running server and the web frontend use.
+`backend/src/core/` is the middleware: the layer that turns a form into
+rows in two stores, using four calls. The server serves every screen of
+the web and terminal frontends from it, and the step runner drives every
+test and tutorial through it.
 
 ## The design in one page
 
@@ -89,15 +88,15 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | File | What it holds |
 |---|---|
 | `store.ts` | `CORE_SCHEMA`, `Store`, `Node`, `Line`, `DateRange`: the two stores and the in-memory index. |
-| `core.ts` | `Core` (installation, entity helpers, `open`), `Instance` (the globals, the four calls, lookups, accounts), `Refused`, `NotFound`, `Target`, `Product`, `PostOptions`, `today`. |
-| `ops.ts` | What the business does, written only in terms of the four calls. |
+| `core.ts` | `Core` (installation, entity helpers, `open`), `Instance` (the globals, the four calls, lookups, accounts), `Refused`, `NotFound`, `Target`, `Product`, `PostOptions`, `today`, and `HIERARCHY_KINDS` (what a hierarchy can group: Items or Locations). |
+| `ops.ts` | What the business does, written only in terms of the four calls; among them `hierarchyTree`, a hierarchy as a tree: every value, then every item or location in one, each with the value it is within. |
 | `reports.ts` | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unitFor`, from `moneyBalances`: the balances of the statement accounts in a currency over a range, as `MoneyBalance`s), `profitAndLossByAxis`, `inventoryListing` and their result types `TrialBalance`, `ProfitAndLoss`, `BalanceSheet`, `AxisNode`, `InventoryGroup`. |
 | `reconcile.ts` | Bank reconciliation: `importStatement`, `statementLines`, `autoMatch`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`, and the types `CoreStatementLine`, `CoreLedgerLine`, `CoreReconciliation`. |
 | `reorder.ts` | Reorder levels: `setItemLocationLevels`, `itemLevels`, `proposePurchaseOrders`, `generatePurchaseOrders`, and the types `CoreLevels`, `CoreProposedOrder`. |
 | `invoices.ts` | Invoices: `createInvoice` (`NewInvoice`), `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices` (`CoreUninvoicedDispatch`), `orderDeliveries`, `generateSalesInvoices`, and the types `CoreInvoice`, `CoreInvoiceLine`, `InvoiceType`, `InvoiceStatus`. |
 | `shipping.ts` | Shipping: `shipments`, `ship`, `markDelivered`, and the type `CoreShipment`. |
 | `tax.ts` | Tax rates: `setTaxRate`, `taxRates`, `taxRate`, `removeTaxRate`, `taxOn`, and the type `CoreTaxRate`. |
-| `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
+| `currency.ts` | Foreign currency: `homeCurrency`, `currencies`, `inCurrency`, `cashIn`, tills (`createPosTerminal`, `terminalCurrency`, `terminalDrawers`, `saleCurrency`), rates (`setExchangeRate`, `exchangeRate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`, `TranslationLine`). |
 | `api.ts` | The frontend API: `CORE_CALLS` (every function a form or report calls, with its positional `params`), `callCore` (one request of the protocol in, a `CoreReply` out; a call made from a tracked screen while its user records is written down by `recordRequest`) and `callCoreAsync` (the same, waiting for a call that answers later, such as a PDF being made; `callCore` refuses such a call). |
 | `context.ts` | What every call is served with: `openCore`, `resetCore`, `CORE_DB_PATH`, the token `sessions`, `instance` and `inst` (the instance a call runs in), `staged` (journal lines typed one at a time), and the types `Args`, `Scalar`, `Result`, `Session`, `CoreCall`, `Unauthorised`. |
 | `calls-session.ts` | `SESSION_CALLS`: signing in (`login` replies the token and the user's id, name, roles, page size, number and date formats), `logout`, `whoAmI`, `getMe`, the user's own settings (`changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`), the session (`selectBusiness`, `setSessionBusiness`, `switchSession`, `setSessionProfitCenter`, `getBusinesses`, `getLedgers`, `getActiveLedger`), `getBusinessTypes`, languages and translations (`getLanguages`, `getLanguageDirection`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getLocalizedText`), recording (`getRecordingStatus`, `startRecording`, `stopRecording`) and `getMenuTree`; `encodeList` writes a list in one field. `USER_CALLS`: a user signs in as a user of the Global Business and works in a business as one of its users, holding that business's roles. `getUsers` lists the business's users with their roles and whether they may sign in, `getRoles` the application's roles; `createUser` makes a user who can sign in and makes them a user of the session's business with the roles given; `setUserRolesApi`, `setUserActiveApi` (an inactive user cannot sign in, and their sessions end) and `changeUserPassword` take the id the list gave; `getUserRoleMatrix`, `setUserRoleInBusiness` (making the user one of the business's users if need be) and `unsetUserRoleInBusiness` work on the business named. Passwords have at least 8 characters. `VOCABULARY_CALLS`: the vocabulary a business sees is the application's words and its own; `getVocabularyWords` gives each word's text in every language it has one in, `setTranslation` sets a word's text in a language (a text not yet a word becomes one; changes made in the Global Business go to the application's vocabulary, otherwise to the business's own instance of the word), and `deleteVocabularyWord` retires a word no language translates. `getConceptsWithAlternates` lists the application's words that carry `Alternates`; `setVocabularyPreference` and `deleteVocabularyPreference` set or clear the business's `Preferred Alternate` for one, and the business is then shown that alternate's text. |
@@ -116,13 +115,12 @@ a statement. `ACCOUNT_TYPES` names the five statement types.
 | `calls-operations.ts` | `OPERATION_CALLS`: jobs (`createJob`, `issueToJob`, `bookTimeToJob`, `closeJob`, `getJobCards`) and shipping (`listUnshippedDispatches`, `recordShipment`, `markDelivered`); `POS_CALLS`: tills (`getPosTerminals`, `getTerminalDrawers`, `createPosTerminal`) and `completePosSale` (each line sold at its price, else the item's retail price, in the drawer's currency; the change due); `ORDER_CALLS`: `placePurchaseOrder`, `placeSalesOrder`, `getOrderStatus` (the quantity and value not yet delivered), `receiveOrder` (received against a purchase order into a location) and `dispatchOrder` (delivered against a sales order from a location, its cost first in, first out); `RESTOCK_CALLS`: a restock run's picking list (`getRestockPickingList`, `confirmRestockPickedLine`, kept under `Restock Runs`) and `dispatchRestockRun` (its lines transferred), and `getStockMovementReport` (receipts, transfers and sales read from each entry's on-hand lines, with the item's and location's hierarchy values and a sale's revenue). `QUOTATION_CALLS`: a quotation (`createQuotation`) or request for quotation (`createRfq`) is a sales or purchase order placed in draft, the entry marked `Quotation` with its `Direction` (AR or AP), `Quotation Status`, `Unit Price`, `Quantity Quoted`, `Location`, `Description` and `Expiry Date`; `listQuotations`, `markQuotationSent`, `acceptQuotation` (a change of status only: the commitment was made when it was drafted) and `rejectQuotation` (its entry reversed, so the order has nothing left; once accepted it cannot be rejected); and an employee clocked on and off a project (`clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`: the open clock's order, project expense account and when it began). `ASSEMBLY_CALLS`: an item's bill of materials is its recipe's Material lines (`listAssemblyItems`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`), `previewAssembly` and `assembleFromBom`. |
 | `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
-Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCoreAsync` over HTTP, and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
+Outside `core/`: `backend/src/routes/core-call.ts` (`coreCallRouter`) serves `callCoreAsync` over HTTP; `backend/src/password.ts` hashes a password with scrypt and a salt of its own (`hashPassword`) and checks one in constant time (`verifyPassword`), for users and self-registered customers alike; `backend/src/recording.ts` writes down what a user does while they record (`startRecording`, `isRecording`, `recordRequest`, `stopRecording`) as steps the step runner reads; and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of it.
 
 ## Foreign currency (`currency.ts`)
 
-The same rules as the original middleware's (*Reports API*, "Reports by
-currency", "Currency trading", "Year-end translation";
-`docs/multicurrency-design.md`), in the core's own terms: an account in a
+The rules of `docs/multicurrency-design.md`, in the core's own terms: an
+account in a
 foreign currency is one whose `Unit` is the currency, so `post` already
 requires each entry to add up to zero in it, as for any quantity, and a
 report reads one unit: `''` (money) for the home currency, the
@@ -139,7 +137,10 @@ currency's code for another (`reports.unitFor`; `trialBalance`,
 - A till (`createPosTerminal`, kind `Terminal`, under the location's
   `Terminals`) may take a currency (its `Unit`). `sell` with a `Trade`'s
   `currency` puts the cash, revenue and tax in it; the cost of what is
-  sold stays in the currency the stock was bought in.
+  sold stays in the currency the stock was bought in. A till may instead
+  have a cash drawer for each currency (its `Drawers`, `terminalDrawers`):
+  a sale there is in the currency it is paid in (`saleCurrency`; refused
+  when the till has no drawer for it).
 - Currencies apart from bank accounts: `addCurrency` records a foreign
   currency as traded (the business's `Secondary Currencies`), refusing a
   code that is not three letters, the home currency, or one already
@@ -156,6 +157,7 @@ currency's code for another (`reports.unitFor`; `trialBalance`,
   its currency.
 
 Tests (*Testing: Unit*, "Running the tests"):
+- "two cash drawers: a till with a drawer for each currency takes the currency each sale is paid in" (`backend/test/core.test.ts`)
 - "currencies and bank accounts: a currency traded apart from any bank account; any number of bank accounts, several in one currency" (`backend/test/core.test.ts`)
 
 - Rates (`setExchangeRate`, kind `Exchange Rate`, `<from> in <to>` under
@@ -185,8 +187,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## Bank reconciliation (`reconcile.ts`)
 
-The same rules as the original middleware's (*Reports API*, "Bank
-reconciliation"), in the core's own terms. Both read the statement with
+The statement is read with
 `backend/src/bank-statement.ts`: `parseStatement` (a header row, then a
 line per transaction; `StatementRow`, `StatementError`),
 `classifyStatementLine`, `BANK_ITEM_CATEGORY`, `statementKey`,
@@ -225,9 +226,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 An item's levels at a location are a relation of the item, `Levels:
 <location>`, to the location, holding `Min`, `Max` and `Reorder`
-(`setItemLocationLevels`, `itemLevels`). `proposePurchaseOrders` follows
-the original middleware's rule (*Stock API*, "Reorder, lead times, and
-stock-out risk"): for each item at or below its reorder level at a
+(`setItemLocationLevels`, `itemLevels`). `proposePurchaseOrders` proposes, for each item at or below its reorder level at a
 location, enough to bring it to its maximum (twice the reorder level
 when it has none), less what is on order for the item (`ops.onOrder`,
 shared across locations), in whole packages of its source: its
@@ -261,8 +260,8 @@ accounts; a sale with the order's reference (`Trade.order`) delivers it.
 sales orders that no invoice other than a void one carries;
 `generateSalesInvoices` writes each as `INV-AUTO-<date>-<n>`, a line
 per delivery (`Dispatch`), recorded as posted (`Posted By` the first
-delivery) rather than posted again, as the original middleware does
-(*Journal API*, `proposeSalesInvoices`).
+delivery) rather than posted again: the delivery already posted the
+sale.
 
 Over the frontend API: `createSalesInvoiceSimple`,
 `postSalesInvoiceSimple`, `createPurchaseInvoiceSimple`,
@@ -286,7 +285,7 @@ frontend API: `shipDispatchSimple`, `markDeliveredSimple` and
 `listShipments`.
 
 Tests (*Testing: Unit*, "Running the tests"):
-- "shipping" (`shared-fixtures/tests/shipping.csv`, on the core by `make test-steps-core`)
+- "shipping" (`shared-fixtures/tests/shipping.csv`, by `make test-steps`)
 
 ## Goods & Services (`catalog.ts`)
 
@@ -303,7 +302,7 @@ frontend API: `saveCatalogItem` (the screens'), `saveCatalogItemSimple` (the ste
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "catalog: goods and services with their group in an item hierarchy of the business, unit, barcode and price; a barcode is one entry only, and a blank field is left as it is" (`backend/test/core.test.ts`)
-- "goods-services" (`shared-fixtures/tests/goods-services.csv`, on the core by `make test-steps-core`)
+- "goods-services" (`shared-fixtures/tests/goods-services.csv`, by `make test-steps`)
 
 ## Jobs (`jobs.ts`)
 
@@ -322,7 +321,7 @@ cost to Job Costs (`JOB-<job>-CLOSE`). Over the frontend API:
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "jobs: stores cards and time cards gather the cost of a job in its own account; closing moves it to Job Costs and takes no more cards" (`backend/test/core.test.ts`)
-- "jobs" (`shared-fixtures/tests/jobs.csv`, on the core by `make test-steps-core`)
+- "jobs" (`shared-fixtures/tests/jobs.csv`, by `make test-steps`)
 
 ## Tax rates (`tax.ts`)
 
@@ -337,7 +336,7 @@ frontend API: `addTaxRateSimple`, `createTaxedSalesInvoiceSimple`, and
 `listInvoices` with each invoice's `tax_code`.
 
 Tests (*Testing: Unit*, "Running the tests"):
-- "tax-rates" (`shared-fixtures/tests/tax-rates.csv`, on the core by `make test-steps-core`)
+- "tax-rates" (`shared-fixtures/tests/tax-rates.csv`, by `make test-steps`)
 
 ## Operations (`ops.ts`)
 
@@ -378,9 +377,7 @@ and every quantity unit each adding up to zero on their own.
   `costOf`): each entry that brings quantity into On Hand with value into
   Inventory is one layer, a transfer arrives as the source's layers (its
   `From Location` relation), and stock found at a count is valued at the
-  newest layer's unit cost (`costOfFound`). The rules, and how they compare
-  with the original middleware's, are in *Stock API*, "First-in, first-out
-  cost".
+  newest layer's unit cost (`costOfFound`).
 - The year-end stock take (`stockTake` with `StockTakeOptions.yearEnd`) is
   the count the year's accounts rest on. It is recorded even when it agrees
   with the books (with the count as its `Counted` relation, and marked
@@ -415,8 +412,8 @@ and every quantity unit each adding up to zero on their own.
   item's stock at each location arrives as one layer at its average cost:
   the cost the year-end stock take established.
 
-The legacy helper `ensureServiceItem` in `db.ts` has the same purpose as the
-core's own lazily created `Labour` and `Plant Hire` service items.
+The `Labour` and `Plant Hire` service items are created the first time
+they are needed.
 
 ## The frontend API
 
@@ -451,9 +448,9 @@ year-end count is confirmed with `confirmStockCount` (an empty count
 confirms the books' quantity) and `completeYearEndStockTake` (the
 automatic option).
 
-The server always mounts it at `/api/core/call`; started with
-`MIDDLEWARE=core` it also serves `/api/call`, otherwise `/api/call` stays
-on the original middleware. `PORT` sets the server's port (default 3001).
+The server (`backend/src/server.ts`) mounts it at `/api/call`, beside
+`/api/health` (the running version). `PORT` sets the server's port
+(default 3001).
 
 ## Running it
 
@@ -469,134 +466,11 @@ set they go over HTTP to a running server.
   API. This is the default for `test-e2e-tutorial`,
   `test-e2e-manufacturing-tutorial`, `test-e2e-project-builder-tutorial`
   and `test-e2e-border-tutorial`.
-- `make test-e2e-tutorials-http` starts the backend with `MIDDLEWARE=core`
-  on `CORE_HTTP_PORT` (default 3101), runs the same fixtures over HTTP, and
-  stops the server.
-- `MIDDLEWARE=legacy` runs the fixtures on the original middleware, which
-  also needs the storage engine server started by `ensure-storage-engine`.
-- `make test-storage-engine` runs the Gleam storage engine's own tests.
+- `make test-e2e-tutorials-http` starts a backend on `CORE_HTTP_PORT`
+  (default 3101), runs the same fixtures over HTTP, and stops the server.
 
 The core keeps its own database, `backend/data/core.sqlite`, removed by
 `make reset-db`. A run with any failed step exits non-zero.
-
-## The storage engine
-
-The Gleam storage engine lives in the repository at `storage_engine/`
-(build output, its databases and `deps/` are ignored by git). It is Gleam
-compiled to Erlang and runs on the BEAM, as an HTTP service on port 8090
-(`make ensure-storage-engine`). It writes SQLite through the `sqlite3`
-command-line program (`sqlite_cli.gleam`, `sqlite_cli_ffi.erl`), and one
-actor per database file serialises every call (`ledger.gleam`). Its Gleam
-dependencies are cloned at pinned commits into `storage_engine/deps/` by
-`storage_engine/fetch_deps.sh`, which `make storage-engine-deps` runs
-before `test-storage-engine` and `ensure-storage-engine`.
-
-It holds two schemas:
-
-- **The original middleware's schema** (`priv/schema.sql`, embedded as
-  `schema_sql.gleam`). This has the same tables and the same guard
-  triggers as `backend/schema/00-core.sql`, on the same file,
-  `backend/data/entities.sqlite`. It serves the entity driver
-  (`/entities...`) and has its own posting calls (`POST /journal`,
-  `POST /journal/<id>/reverse`, `GET /accounts/<id>/balance`).
-- **The core's two-store schema and four calls**
-  (`storage_engine/src/core_schema.gleam`, `storage_engine/src/core.gleam`).
-
-### Its rules, and where each is enforced
-
-| Rule | Enforced by | So it holds for |
-|---|---|---|
-| `entities` is append-only: no UPDATE or DELETE; a rename or move is a new row for the same `entity_id`, and the old row stays | SQLite triggers `entities_no_update`, `entities_no_delete` | every writer of the file |
-| A live name is unique under its parent | trigger `entities_name_unique` | every writer |
-| `journal` and `journal_line` are append-only; a mistake is corrected by reversing the entry | triggers `journal_no_update`, `journal_no_delete`, `journal_line_no_update`, `journal_line_no_delete` | every writer |
-| The one permitted change to a posted entry: `journal.reversal_of`, set once | trigger `journal_reversal_of_write_once` | every writer |
-| A reference is posted once | `journal.reference UNIQUE` | every writer |
-| An entry has lines, and each currency in it adds up to zero (one currency never absorbs another's difference) | code, before any SQL is run: the engine's `accounting.validate_balanced` (and, in the core, per unit in `core.post`); the backend's `db-journal.ts` | posts through that code. SQLite cannot check a whole entry inside a trigger, so a raw INSERT bypassing both would not be refused |
-| An entry is written whole or not at all | one transaction per post (`storage.post_journal_entry`, `core.post`) | posts through that code |
-| The core: no posting in the Global Business, on or before `Locked Through`, or to an account outside the ledger | `core.post` | the core's posts |
-
-`account.balance_minor` is a running total kept beside the journal (it is
-updated on every post), not part of the append-only record; the journal
-lines are the record it is checked against.
-
-The engine's tests, by file: `accounting_test` (the per-currency balance
-rule), `ledger_test` (posting, reversal and renaming through the actor),
-`core_test` (the four calls and the core's refusals), `constraints_test`
-(raw UPDATE and DELETE refused by the triggers in both schemas, a
-reference posted once, `reversal_of` set once, an entry unbalanced in one
-currency writes nothing) and `entities_test` (names unique under their
-parent). `storage_engine_test` is the runner (`main`).
-
-Tests (*Testing: Unit*, "Running the tests"):
-- "a_balanced_pair_is_ok_test" (`storage_engine/test/accounting_test.gleam`)
-- "an_unbalanced_pair_is_rejected_with_the_real_shortfall_test" (`storage_engine/test/accounting_test.gleam`)
-- "no_lines_at_all_is_rejected_test" (`storage_engine/test/accounting_test.gleam`)
-- "each_currency_must_independently_balance_test" (`storage_engine/test/accounting_test.gleam`)
-- "balance_deltas_sum_per_account_test" (`storage_engine/test/accounting_test.gleam`)
-- "reversing_lines_negates_every_amount_and_keeps_the_same_accounts_test" (`storage_engine/test/accounting_test.gleam`)
-- "reversing_an_already_balanced_entry_is_itself_always_balanced_test" (`storage_engine/test/accounting_test.gleam`)
-- "an_entity_row_can_never_be_updated_or_deleted_test" (`storage_engine/test/constraints_test.gleam`)
-- "a_rename_is_a_new_version_and_the_old_one_stays_test" (`storage_engine/test/constraints_test.gleam`)
-- "a_posted_entry_can_never_be_edited_or_deleted_test" (`storage_engine/test/constraints_test.gleam`)
-- "a_reference_is_posted_once_test" (`storage_engine/test/constraints_test.gleam`)
-- "a_reversal_is_stamped_once_and_only_on_reversal_of_test" (`storage_engine/test/constraints_test.gleam`)
-- "an_unbalanced_entry_in_any_currency_writes_nothing_test" (`storage_engine/test/constraints_test.gleam`)
-- "the_core_stores_refuse_every_update_and_delete_test" (`storage_engine/test/constraints_test.gleam`)
-- "the_ice_trader_needs_only_a_business_and_two_postings_test" (`storage_engine/test/core_test.gleam`)
-- "the_global_business_never_trades_test" (`storage_engine/test/core_test.gleam`)
-- "only_the_global_business_creates_businesses_test" (`storage_engine/test/core_test.gleam`)
-- "a_user_of_one_business_cannot_open_another_test" (`storage_engine/test/core_test.gleam`)
-- "an_entry_that_does_not_balance_writes_nothing_test" (`storage_engine/test/core_test.gleam`)
-- "a_reference_is_unique_within_a_ledger_not_across_businesses_test" (`storage_engine/test/core_test.gleam`)
-- "a_locked_ledger_refuses_dates_on_or_before_the_lock_test" (`storage_engine/test/core_test.gleam`)
-- "a_relation_holds_a_value_another_entity_or_yes_test" (`storage_engine/test/core_test.gleam`)
-- "a_business_renames_its_own_instance_and_nobody_elses_test" (`storage_engine/test/core_test.gleam`)
-- "a_renamed_account_is_still_the_same_account_test" (`storage_engine/test/core_test.gleam`)
-- "money_and_quantities_balance_separately_in_one_entry_test" (`storage_engine/test/core_test.gleam`)
-- "an_entry_carries_its_own_relations_test" (`storage_engine/test/core_test.gleam`)
-- "copy_makes_an_independent_instance_of_a_prototype_test" (`storage_engine/test/core_test.gleam`)
-- "create_with_free_name_is_ok_test" (`storage_engine/test/entities_test.gleam`)
-- "create_with_taken_name_under_same_parent_is_rejected_test" (`storage_engine/test/entities_test.gleam`)
-- "same_name_is_fine_under_a_different_parent_test" (`storage_engine/test/entities_test.gleam`)
-- "two_translations_may_share_a_word_under_a_language_test" (`storage_engine/test/entities_test.gleam`)
-- "renaming_an_entity_to_its_own_current_name_never_collides_with_itself_test" (`storage_engine/test/entities_test.gleam`)
-- "renaming_onto_a_different_entitys_live_name_is_rejected_test" (`storage_engine/test/entities_test.gleam`)
-- "create_and_list_entities_test" (`storage_engine/test/ledger_test.gleam`)
-- "creating_a_duplicate_name_under_the_same_parent_is_rejected_test" (`storage_engine/test/ledger_test.gleam`)
-- "renaming_carries_the_same_entity_id_forward_test" (`storage_engine/test/ledger_test.gleam`)
-- "posting_a_balanced_entry_vivifies_accounts_and_updates_balances_test" (`storage_engine/test/ledger_test.gleam`)
-- "posting_an_unbalanced_entry_writes_nothing_test" (`storage_engine/test/ledger_test.gleam`)
-- "reversing_a_posted_entry_undoes_its_balances_and_is_write_once_test" (`storage_engine/test/ledger_test.gleam`)
-
-### The backend on the engine (`ENTITY_DRIVER=gleam`)
-
-Under `ENTITY_DRIVER=gleam`, only the backend's **entity** reads and
-writes go to the engine. Its **accounting** (journal headers, lines and
-account balances) is still written by the backend's own better-sqlite3
-connection to the same file. That accounting is held by the triggers
-above and by `db-journal.ts`'s balance check, not by the engine's posting
-calls, which the backend does not use.
-
-The default is `sql` (`backend/src/entity-driver-select.ts`) because the
-two clients deadlock. Several backend functions write accounting rows
-inside one better-sqlite3 transaction and then write an entity through
-the engine. With the database in WAL mode, there is one writer at a
-time: the transaction holds the write lock while the engine waits for
-it, until SQLite's busy timeout gives up with "database is locked".
-
-Measured on 21 November 2026 (`ENTITY_DRIVER=gleam make
-test-e2e-tutorial MIDDLEWARE=legacy`):
-- 18 of the Retail tutorial's 75 steps fail.
-- 7 of them fail on the lock: Create Business, Create Location, Cash
-  Purchase (twice), Add Location and Delete Department through the
-  structure popup, and Receive Into Storage.
-- The other 11 follow from those: stock that was never received, so P&L
-  checks that cannot pass.
-- The commit before that day's work (`6cde7b4`) fails the same 18 steps.
-
-The way out is to restructure each such function so its entity writes
-happen before its transaction opens, or to route the backend's posting
-through the engine as well. Neither is done yet.
 
 The languages, the menu and the types of contacts (with each type's
 header account), locations, addresses, phones and contact people are
@@ -604,28 +478,17 @@ application data (`application/application.entities`), loaded at
 installation with the business types (`APPLICATION_BRANCHES`); the
 translations are the vocabulary's `Translation: <language>` relations.
 
-## What is not yet served by the core
+## Steps only the tests use
 
-- The screens are being moved onto the core: the calls in
-  `calls-session.ts`, `calls-businesses.ts`, `calls-ledger.ts`,
-  `calls-reports.ts`, `calls-structure.ts`, `calls-contacts.ts`,
-  `calls-entities.ts`, `calls-invoices.ts`, `calls-banking.ts` and
-  `calls-operations.ts` serve them, and every page opens on the core; the rest of the
-  screens' calls are still the original middleware's, so the server serves
-  `/api/call` from the original unless started with `MIDDLEWARE=core`
-  (`make test-steps-browser-core` runs the browser tests that way).
-- The core runs on an in-process SQLite store, not through the Gleam
-  storage engine.
-- Menu access by role, recurring entries, and translations beyond a single
-  relation per language.
-
-Every standalone test (`make test-steps-core`, part of `make test`)
-runs on the core as well as on the original middleware. Besides the
-calls above, the core serves for them `approveStagedEntrySimple`,
-`stagePaymentSimple`, `setEmployeeSalarySimple` and
-`setItemStorageOriginSimple`; `setTranslationSimple` makes a text not
-yet in the Vocabulary a word of the business when it is first
-translated; and `Check Entity Exists` finds a ledger by name.
+Besides the screens' calls, the core serves calls only the steps use
+(each a screen of `shared-fixtures/screens.csv` with no page of its own),
+among them `approveStagedEntrySimple`, `stagePaymentSimple`,
+`setEmployeeSalarySimple` and `setItemStorageOriginSimple`;
+`setTranslationSimple` and `createEntitySimple` change the vocabulary as
+the Translations screen does (`addWord`: the application's own in the
+Global Business, else the business's); and `Check Entity Exists` finds a
+ledger by name. Menu access by role, and translations beyond one relation
+per language, are not served.
 
 ## Tests
 
@@ -635,6 +498,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "using locations adds the second dimension, and nothing else changes" (`backend/test/core.test.ts`)
 - "the Global Business creates businesses and never trades" (`backend/test/core.test.ts`)
 - "users and roles belong to a business" (`backend/test/core.test.ts`)
+- "user-roles-change-again" (`shared-fixtures/tests/user-roles-change-again.csv`): a user's roles changed again and again, through `setUserRolesApi`
 - "lookup is local first; renaming is renaming the local instance" (`backend/test/core.test.ts`)
 - "a relation holds a value, another entity, or yes; setting one touches no other" (`backend/test/core.test.ts`)
 - "an entry must add up to zero within each unit, and a refused entry leaves nothing behind" (`backend/test/core.test.ts`)

@@ -20,39 +20,36 @@ adds a translation for it.
 `make check-translations` (`backend/scripts/check-translations.ts`), a
 manual gate, checks the rule.
 
-A text in the code is spelled exactly as its concept: the Vocabulary
-refuses two words that differ only in case (`createEntityRaw`), so
-`'Reorder level'` in a page must not be written `'Reorder Level'`.
+A text in the code is spelled exactly as its concept: a word is found by
+its exact name, so `'Reorder level'` in a page must not be written
+`'Reorder Level'`.
 
 ## The model
 
-A text is a **concept**: an entity under `Application` › `Vocabulary`,
-named by its English text. A **translation** is an entity under the
-language (`Application` › `Languages` › `German`), named by the
-translated text, whose `relation_id` is the concept (*The Entity
-Model*, "What `relation_id` is used for"). `setTranslation(concept, language, text)` makes
-or renames it. Two concepts may have the same word in one language
-(Italian `Attivo` for both `Asset` and `Active`): names under a
-language may repeat, the one exception to sibling uniqueness
-(`entities_name_unique`, `createEntityRaw`, and the Gleam engine's
-`validate_write`).
+A text is a **concept**: a `Word` under `Application` › `Vocabulary`,
+named by its English text. A **translation** is the word's `Translation:
+<language>` relation, holding the translated text (`setTranslation`,
+`VOCABULARY_CALLS`, `backend/src/core/calls-session.ts`). Two concepts
+may have the same text in one language (Italian `Attivo` for both
+`Asset` and `Active`), since a translation is a value, not a name. A
+business may have its own `Vocabulary`, whose words come before the
+application's (`addWord` writes the application's vocabulary from the
+Global Business, the business's own otherwise).
 
 English has three roles:
 
 1. **The implementation language.** A concept's name is its English
    text, and the code names texts in English
    (`translations.current['Continue'] ?? 'Continue'`).
-2. **A translation like any other.** Every concept has an entry under
-   `English`; `schema/00-core.sql` creates one for each of its 418
-   concepts, spelled as the key.
+2. **Every concept's own language.** A word's name is its English text,
+   so every concept is defined in English.
 3. **The fallback** where a translation is missing, in two places: the
-   `localized_text` view gives a concept with no translation in a
-   language its English name (`COALESCE(tr.name, e.name)`), and every
-   page shows the English literal when the map has no entry (`?? 'X'`).
+   core's `translations` (read by `getLocalizedText`) leaves out a word
+   with no translation in the language, and every page shows the English
+   literal when the map has no entry (`?? 'X'`).
 
 So a missing translation is never visible on a screen; only
-`check-translations` shows it. It reads the translation entities
-themselves, not `localized_text`.
+`check-translations` shows it.
 
 A chart of accounts in another language (German CoA, French CoA, …) is
 separate from this: its accounts are entities named in that language,
@@ -61,10 +58,8 @@ differently for a business type.
 
 ## Where the translations come from
 
-- `schema/00-core.sql`: the English entry of each of its concepts.
-  Creating a Vocabulary word creates its English entry too.
-- `db-seed.ts`: chart-of-accounts names, the days of the week and some
-  screen words.
+- the core's install (`Core`, `backend/src/core/core.ts`): the
+  application's `Vocabulary`, with its first words.
 - `shared-fixtures/translations-steps.csv`, loaded by `make
   load-translations-api` (or `-ui`): the translations people wrote, and
   two included files written by Claude, in which every translation ends
@@ -83,9 +78,9 @@ translation in every language.
 ## The check
 
 `check-translations` builds a database in a temporary file, loads every
-translation the project defines (the seed in `db-seed.ts`, then
+translation the project defines (the installed core's words, then
 `shared-fixtures/translations-steps.csv` through the step runner's API
-path), collects the texts above, and for each language lists every text
+path, into the application's vocabulary), collects the texts above, and for each language lists every text
 with no translation entity. A text that is not a Vocabulary concept is
 missing in every language, English included, since nothing can
 translate it. The summary is printed per language and kind; the full
@@ -106,6 +101,6 @@ Mitarbeiter kann tatsächlich eine reale, geplante Schicht…"). The cure
 is to rewrite the English texts first, since each translation is keyed
 by its English text, then their translations.
 
-Text direction is stored under the language like a translation:
-`Arabic — Text Direction` and `Hebrew — Text Direction` under each
-language, related to `RTL`. `check-translations` does not count them.
+Text direction is the language's own `Direction` relation, `LTR` or
+`RTL` (`getLanguageDirection`, `setLanguageDirection`).
+`check-translations` does not count it.

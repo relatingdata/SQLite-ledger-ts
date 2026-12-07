@@ -103,6 +103,15 @@ function vocabularyWord(here: Instance, word: string): Node | undefined {
   return here.lookup('Vocabulary', word) ? here.localise('Vocabulary', word, 'Word') : undefined;
 }
 
+/** A word of the vocabulary a session changes (the application's in the
+ * Global Business, else the business's own), made if it is not one yet. */
+export function addWord(here: Instance, word: string): Node {
+  const found = vocabularyWord(here, word);
+  if (found) return found;
+  const vocabulary = here.business.name === GLOBAL_BUSINESS ? here.core.ensure('Vocabulary', here.core.at(['Application']).id, here.id) : here.branch('Vocabulary');
+  return here.core.thing(word, vocabulary.id, 'Word', here.id);
+}
+
 export const VOCABULARY_CALLS: Record<string, CoreCall> = {
   // One row per word and language it is translated into; a word with none, one row with no language.
   getVocabularyWords: {
@@ -121,11 +130,7 @@ export const VOCABULARY_CALLS: Record<string, CoreCall> = {
     run: (a, s) => {
       const here = inst(a, s);
       language(a.language);
-      here.store.tx(() => {
-        const vocabulary = here.business.name === GLOBAL_BUSINESS ? here.core.ensure('Vocabulary', here.core.at(['Application']).id, here.id) : here.branch('Vocabulary');
-        const word = vocabularyWord(here, a.entity) ?? here.core.thing(a.entity, vocabulary.id, 'Word', here.id);
-        here.core.relate(word.id, `Translation: ${a.language}`, a.text.trim() || null, here.id);
-      });
+      here.store.tx(() => here.core.relate(addWord(here, a.entity).id, `Translation: ${a.language}`, a.text.trim() || null, here.id));
     },
   },
   // A word no language translates.

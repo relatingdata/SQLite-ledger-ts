@@ -1,4 +1,4 @@
-.PHONY: manual-terminal terminal-pictures all install clean seed seed-pivot-demo print-screen dev dev-verbose backend load-translations-api load-translations-ui backend-verbose frontend web-frontend text-frontend tui-renderer test test-unit test-unit-frontend test-unit-store test-unit-core test-unit-backend test-unit-calls check-unit-levels check-translations check-hierarchy-names check-screens-described test-e2e test-e2e-tutorial test-e2e-tutorials test-e2e-tutorials-http test-storage-engine storage-engine-deps generator generate format-application-config test-e2e-tutorial-browser test-e2e-tutorial-text test-e2e-tutorial-docs test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-manufacturing-full test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-project-builder-full reset-db manual programmer-manual historical-manual entity-tree-svg entity-tree-sample-svg check-db-consistency check-node-refs verify-fresh checkpoint untrack search list-menu-labels add-menu-translations add-journal-translations check-frontend add-journal-remaining-translations add-header-translations check-backend-types check-unused add-brand-translation branch proof-year-end check-docs-coverage call-graph svelte-call-trace source-reference manual-diagrams servers-status ensure-servers stop-servers check-schema-table-count screens-inventory role-routes-matrix check-no-python analyze-classification measure-comments show-comments find-symbols find-uses function-inventory check-function-inventory explain-function comment-out-functions rename-identifiers sim-golden check-sim-unchanged knip check-cycles analyze-vocabulary strip-comments check-test-docs check-manual test-steps test-steps-core test-steps-browser test-one release check-manual-pictures check-step-tests
+.PHONY: all analyze-classification analyze-vocabulary backend call-graph check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-unit test-unit-calls test-unit-core test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -84,36 +84,8 @@ dev: generate
 	  wait \
 	)
 
-# The two, genuinely foreign demo businesses this project once seeded
-# at boot (BMW M GmbH / Peugeot Citroën Sochaux SNC via the deleted
-# 20-demo-bmw-peugeot.sql, and Ditta Italiana Srl / Schweizer KMU AG
-# via the deleted 20-demo-italian-swiss.sql) have no builder at all
-# any more — their schema files and db.ts's SEED_FOREIGN_BUSINESSES
-# flag were deleted outright per direct instruction, and no
-# simulate-*-style TypeScript script was written to replace them (the
-# pattern scripts/simulate-wine-retail-month.ts already proves for
-# Wine Retail Business). This is a known, intentionally undecided
-# gap — see docs/api-e2e-readiness-and-seed-separation-plan.md §2.6 —
-# not something `make dev-with-foreign` can paper over any more, so
-# that target has been removed rather than left pointing at a flag
-# that no longer does anything.
-
-dev-verbose: generate
-	@echo "Starting backend (:3001, every SQL statement printed) and frontend (:5173) — Ctrl+C stops both."
-	@( \
-	  cd backend && DB_VERBOSE=1 $(RUN_NPM_SCRIPT) dev & \
-	  BACKEND_PID=$$!; \
-	  cd frontend && $(RUN_NPM_SCRIPT) dev & \
-	  FRONTEND_PID=$$!; \
-	  trap "kill $$BACKEND_PID $$FRONTEND_PID 2>/dev/null" EXIT INT TERM; \
-	  wait \
-	)
-
 backend:
 	cd backend && $(RUN_NPM_SCRIPT) dev
-
-backend-verbose:
-	cd backend && DB_VERBOSE=1 $(RUN_NPM_SCRIPT) dev
 
 # The real, SvelteKit, browser frontend — renamed from the original,
 # bare `frontend` for symmetry with `text-frontend` below, now that
@@ -159,12 +131,9 @@ tui/.vendor/built: tui/vendor/svelte.patch tui/vendor/svelterm.patch
 UNIT_FRONTEND = frontend/test/format.test.ts frontend/test/journalGrid.test.ts frontend/test/entityTree.test.ts frontend/test/org-chart-layout.test.ts
 UNIT_STORE    = backend/test/application-config.test.ts
 UNIT_CORE     = backend/test/core.test.ts backend/test/core-api.test.ts
-UNIT_BACKEND  = backend/test/memory-entity-driver.test.ts backend/test/db.test.ts backend/test/cube.test.ts backend/test/auth.test.ts
-UNIT_CALLS    = backend/test/call-dispatch.test.ts backend/scripts/step-runner.test.ts
+UNIT_CALLS    = backend/scripts/step-runner.test.ts
 
-# Each test file opens its own temporary database (DB_PATH), which the
-# in-process sql driver follows and the storage engine's one shared
-# server cannot, so the backend levels run with ENTITY_DRIVER=sql.
+# Each test file opens its own temporary core database (CORE_DB_PATH).
 test-unit-frontend:
 	cd frontend && $(RUN_TEST) $(UNIT_FRONTEND:frontend/%=%)
 
@@ -174,16 +143,13 @@ test-unit-store: test-unit-frontend
 test-unit-core: test-unit-store
 	cd backend && $(RUN_TEST) $(UNIT_CORE:backend/%=%)
 
-test-unit-backend: test-unit-core
-	cd backend && ENTITY_DRIVER=sql $(RUN_TEST) $(UNIT_BACKEND:backend/%=%)
-
-test-unit-calls: test-unit-backend
-	cd backend && ENTITY_DRIVER=sql $(RUN_TEST) $(UNIT_CALLS:backend/%=%)
+test-unit-calls: test-unit-core
+	cd backend && $(RUN_TEST) $(UNIT_CALLS:backend/%=%)
 
 test-unit: test-unit-calls
 
 # No hierarchy a business names for itself (Division, Category, ...) is
-# named in the code (docs/pm-domain-reference.md).
+# named in the code (docs/pm-domain-concepts.md).
 check-hierarchy-names:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-hierarchy-names.ts
 
@@ -198,68 +164,31 @@ check-translations: generate
 	cd backend && $(RUN_SCRIPT) scripts/check-translations.ts
 
 check-unit-levels:
-	@$(RUN_SCRIPT) scripts/check-unit-levels.ts $(UNIT_FRONTEND) -- $(UNIT_STORE) -- $(UNIT_CORE) -- $(UNIT_BACKEND) -- $(UNIT_CALLS)
+	@$(RUN_SCRIPT) scripts/check-unit-levels.ts $(UNIT_FRONTEND) -- $(UNIT_STORE) -- $(UNIT_CORE) -- $(UNIT_CALLS)
 
 test: generate
 	$(MAKE) test-unit
 	$(MAKE) test-steps
-	$(MAKE) test-steps-core
 	$(MAKE) check-manual
 
 # The manual and the code may not differ. Every gate runs and reports, and
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-translations check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-journal-staging-only check-step-tests check-manual-pictures
+MANUAL_GATES = check-translations check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \
 	done; exit $$fail
 
-# End-to-end verification against real, deterministic business data —
-# genuinely different from `test` above (which only exercises small,
-# synthetic scenarios). Resets the database, runs the real Wine Retail
-# Company simulation (a seeded PRNG, never Math.random() — always
-# produces exactly the same numbers), then checks the result against
-# exact, documented expected figures (see docs/testing.md). A real
-# regression in a posting path, closeBooks, or a report silently
-# excluding real accounts fails loudly here with a non-zero exit code.
-test-e2e: reset-db
-	@echo "Running the real Wine Retail Business simulation (deterministic — same numbers every time)..."
-	cd backend && $(RUN_SCRIPT) scripts/simulate-wine-retail-month.ts
-	@echo ""
-	@echo "Verifying against exact, documented expected results..."
-	cd backend && $(RUN_SCRIPT) scripts/verify-simulation.ts
-
-# The real, augmented tutorial fixture (shared-fixtures/tutorial-steps.csv),
-# run via the fast, direct API path - no browser, no running servers
-# needed, since runStepViaApi calls the real backend functions directly.
-# This fixture creates its own, real "Tutorial Wine Retail Business"
-# from scratch and genuinely never wants any other demo business
-# pre-seeded alongside it (boot seeds no business).
-# Which middleware serves the three API-path tutorial targets below:
-# `core` (the default) is the simplified middleware - two stores, three
-# instance globals, four calls (backend/src/core/, docs/pm-core-
-# middleware.md); `legacy` is the original db.ts. The fixtures and
-# screens.csv are identical for both. The core keeps its own database
-# (backend/data/core.sqlite) and needs neither the legacy schema nor the
-# storage_engine server; the legacy path still needs both.
-#   make test-e2e-tutorial                     # the core
-#   make test-e2e-tutorial MIDDLEWARE=legacy   # the original
-# The browser-path targets always run against the original, because the
-# running backend server and the web frontend are not yet served by the
-# core.
-MIDDLEWARE ?= core
+# The tutorial fixture (shared-fixtures/tutorial-steps.csv) through the
+# core's frontend API in process: no browser, no running servers. The
+# fixture builds its own business from scratch on a fresh database.
 comma := ,
-ifeq ($(MIDDLEWARE),core)
-TUTORIAL_API_PREREQS := reset-db
-else
-TUTORIAL_API_PREREQS := reset-db ensure-storage-engine
-endif
 
-test-e2e-tutorial: $(TUTORIAL_API_PREREQS)
-	@echo "Running the real, augmented tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
-	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path api --non-interactive
+test-e2e-tutorial: reset-db
+	@echo "Running the real, augmented tutorial fixture via the API path..."
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path api --non-interactive
 
 # Every standalone test in shared-fixtures/tests/, each on a fresh
 # database of its own: on the API path (in process), and in the browser
@@ -268,18 +197,8 @@ test-e2e-tutorial: $(TUTORIAL_API_PREREQS)
 test-steps: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts api $(subst $(comma), ,$(TEST))
 
-# The same standalone tests on the core middleware, through its frontend
-# API in process, each on a fresh core database of its own.
-test-steps-core: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts core $(subst $(comma), ,$(TEST))
-
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))
-
-# The standalone tests in the browser, on the core middleware: the
-# servers run MIDDLEWARE=core on a fresh database for each test.
-test-steps-browser-core: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts core-ui $(subst $(comma), ,$(TEST))
 
 # All four tutorial fixtures, one after another, via the API path.
 test-e2e-tutorials:
@@ -298,10 +217,10 @@ CORE_HTTP_PID = $(PID_DIR)/core-http-backend.pid
 test-e2e-tutorials-http: reset-db
 	@mkdir -p $(PID_DIR)
 	@echo "starting a backend for the core frontend API on port $(CORE_HTTP_PORT)..."
-	@( cd backend && PORT=$(CORE_HTTP_PORT) MIDDLEWARE=core setsid nohup $(RUN_SCRIPT) src/server.ts > /tmp/sql-ledger-ts-core-http.log 2>&1 < /dev/null & echo $$! > $(CORE_HTTP_PID) )
+	@( cd backend && PORT=$(CORE_HTTP_PORT) setsid nohup $(RUN_SCRIPT) src/server.ts > /tmp/sql-ledger-ts-core-http.log 2>&1 < /dev/null & echo $$! > $(CORE_HTTP_PID) )
 	@for i in $$(seq 1 40); do curl -sf http://localhost:$(CORE_HTTP_PORT)/api/health > /dev/null 2>&1 && break; sleep 1; done
 	@status=0; for f in tutorial manufacturing-tutorial project-builder-tutorial border-tutorial; do \
-	  ( cd backend && STEP_RUNNER_API_URL=http://localhost:$(CORE_HTTP_PORT) MIDDLEWARE=core $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/$$f-steps.csv --path api --non-interactive ) || status=1; \
+	  ( cd backend && STEP_RUNNER_API_URL=http://localhost:$(CORE_HTTP_PORT) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/$$f-steps.csv --path api --non-interactive ) || status=1; \
 	done; \
 	kill -- -$$(cat $(CORE_HTTP_PID)) 2>/dev/null || true; rm -f $(CORE_HTTP_PID); exit $$status
 
@@ -332,11 +251,6 @@ application/.generated: $(APPLICATION_CONFIG) $(GENERATOR_BEAMS)
 	$(GENERATOR_ERL) -eval "'app-generate':main([\"$(APPLICATION_CONFIG)\", \"frontend\"]), halt()."
 	@touch $@
 
-# Demo data for the pivots (Sales and Margin, Stock on Hand): adds "Pivot
-# Demo Wines" to the dev database. See docs/pm-application-config.md.
-seed-pivot-demo:
-	cd backend && $(RUN_SCRIPT) scripts/seed-pivot-demo.ts
-
 # A screen's configuration as Lisp: make print-screen SCREENS="/arap/cash-sale /arap/ar-sale"
 print-screen: $(GENERATOR_BEAMS)
 	@$(GENERATOR_ERL) -eval "'app-generate':main([\"print\", \"$(APPLICATION_CONFIG)\" $(foreach r,$(SCREENS),, \"$(r)\")]), halt()."
@@ -345,23 +259,12 @@ print-screen: $(GENERATOR_BEAMS)
 format-application-config:
 	cd backend && $(RUN_SCRIPT) scripts/entities-format.ts ../$(APPLICATION_CONFIG)
 
-# The Gleam storage engine's own suite (storage_engine/, in this
-# repository), including its implementation of the core's two stores and
-# four calls.
-test-storage-engine: storage-engine-deps
-	cd storage_engine && gleam test
-
-# The engine's Gleam dependencies, cloned at pinned commits into
-# storage_engine/deps/ (ignored by git) the first time they are needed.
-storage-engine-deps:
-	@sh storage_engine/fetch_deps.sh
-
 # The exact, same, real tutorial fixture, driven through an actual,
 # real, live browser instead - genuinely proving the real UI screens
 # themselves, not just the backend functions behind them.
 test-e2e-tutorial-browser: reset-db ensure-servers
 	@echo "Running the real, augmented tutorial fixture via the real, driven UI path..."
-	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path ui --non-interactive --fallback-to-api
 
 # The Manufacturing tutorial (Stage 6 of the three-tutorial-chapters
 # plan, docs/user-manual-ch4-manufacturing-tutorial.md) - a wholly
@@ -372,16 +275,16 @@ test-e2e-tutorial-browser: reset-db ensure-servers
 # business. Same real step-runner.ts/screens.csv mechanism as
 # test-e2e-tutorial, a wholly separate fixture file.
 # The border trading tutorial (a CAD business trading in USD), through
-# the API path on either middleware (MIDDLEWARE, as the other tutorials).
-test-e2e-border-tutorial: $(TUTORIAL_API_PREREQS)
-	@echo "Running the border trading tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
-	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
+# the API path, as the other tutorials.
+test-e2e-border-tutorial: reset-db
+	@echo "Running the border trading tutorial fixture via the API path..."
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
 
 # The same border fixture through a real browser, and through the
 # terminal front end.
 test-e2e-border-tutorial-browser: reset-db ensure-servers
 	@echo "Running the border trading tutorial fixture via the real, driven UI path..."
-	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
 
 test-e2e-border-tutorial-text: generate reset-db tui-renderer
 	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
@@ -389,9 +292,9 @@ test-e2e-border-tutorial-text: generate reset-db tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path text --non-interactive
 
-test-e2e-manufacturing-tutorial: $(TUTORIAL_API_PREREQS)
-	@echo "Running the real Manufacturing tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
-	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path api --non-interactive
+test-e2e-manufacturing-tutorial: reset-db
+	@echo "Running the real Manufacturing tutorial fixture via the API path..."
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path api --non-interactive
 
 # The exact, same, real Manufacturing tutorial fixture, driven through
 # an actual, real, live browser - genuinely proving the real
@@ -399,20 +302,7 @@ test-e2e-manufacturing-tutorial: $(TUTORIAL_API_PREREQS)
 # unmodified, Material-only), not just the backend functions behind it.
 test-e2e-manufacturing-tutorial-browser: reset-db ensure-servers
 	@echo "Running the real Manufacturing tutorial fixture via the real, driven UI path..."
-	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
-
-# The Manufacturing chapter's own "full" tier, per the user's own
-# "lighter now" answer: a real, looped simulation (3 repeated
-# purchase/assemble/sell cycles against one fresh db), verified via
-# computed invariants (trial balance balanced, raw-material
-# consumption matches each BOM's own real ratio, no negative
-# inventory) - never a hardcoded golden figure. A bespoke, Retail-
-# style golden-figure volume simulation for Manufacturing is
-# explicitly deferred, future work (see the plan's own "Open,
-# deliberately deferred" section).
-test-e2e-manufacturing-full: reset-db
-	@echo "Running the real, looped Manufacturing simulation (3 cycles) with computed-invariant checks..."
-	cd backend && $(RUN_SCRIPT) scripts/simulate-manufacturing-cycles.ts
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
 
 # The Project Builder tutorial (Stage 7 of the three-tutorial-chapters
 # plan, docs/user-manual-ch5-project-builder-tutorial.md /
@@ -426,9 +316,9 @@ test-e2e-manufacturing-full: reset-db
 # Profit-Center-scoped cost tracking, and one bounded, human-driven
 # prototype revision. Same real step-runner.ts/screens.csv mechanism as
 # the other two tutorials, a wholly separate fixture file.
-test-e2e-project-builder-tutorial: $(TUTORIAL_API_PREREQS)
-	@echo "Running the real Project Builder tutorial fixture via the API path ($(MIDDLEWARE) middleware)..."
-	cd backend && MIDDLEWARE=$(MIDDLEWARE) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path api --non-interactive
+test-e2e-project-builder-tutorial: reset-db
+	@echo "Running the real Project Builder tutorial fixture via the API path..."
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path api --non-interactive
 
 # The exact, same, real Project Builder tutorial fixture, driven through
 # an actual, real, live browser. Every new Stage 2-7 entity (Plant,
@@ -441,20 +331,7 @@ test-e2e-project-builder-tutorial: $(TUTORIAL_API_PREREQS)
 # Item, Post, the three report pages).
 test-e2e-project-builder-tutorial-browser: reset-db ensure-servers
 	@echo "Running the real Project Builder tutorial fixture via the real, driven UI path..."
-	cd backend && MIDDLEWARE=legacy $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
-
-# The Project Builder chapter's own "full" tier, per the user's own
-# "lighter now" answer: a real, looped simulation (2-3 repeated
-# overlapping-project-pair cycles against one fresh db), verified via
-# computed invariants (every Profit Center's own totals reconcile to
-# its own project's postings only, a Schedule Risk is raised if and
-# only if a real overlap was genuinely engineered, no Milestone is ever
-# silently skipped) - never a hardcoded golden figure. A bespoke,
-# Retail-style golden-figure volume simulation for Project Builder is
-# explicitly deferred, future work.
-test-e2e-project-builder-full: reset-db
-	@echo "Running the real, looped Project Builder simulation (3 overlapping project-pair cycles) with computed-invariant checks..."
-	cd backend && $(RUN_SCRIPT) scripts/simulate-project-builder-cycles.ts
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
 
 # The tutorial's first step (Login) through the terminal UI: builds tui/
 # and runs step-runner.ts --path text (docs/pm-testing-e2e.md, "`--path
@@ -486,15 +363,6 @@ load-translations-ui: reset-db ensure-servers
 	@echo "Loading every real translation via the real, driven UI path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/translations-steps.csv --path ui --non-interactive
 
-# A real, minimal, fast, backend-only proof of a complete business
-# lifecycle: locations of each real type, staff, an assembly, a full
-# order->receive->transfer->sell->stocktake->year-end-close cycle. No
-# browser - per backend-first-testing, this is the right level to
-# prove this at.
-proof-year-end: reset-db
-	@echo "Running the real, minimal year-end lifecycle proof..."
-	cd backend && $(RUN_SCRIPT) scripts/proof-year-end-lifecycle.ts
-
 # A real, direct, explicit way to know whether the real backend/
 # frontend dev servers are already up and genuinely healthy - not
 # just "a process happens to exist," but a real pid file recording
@@ -507,9 +375,6 @@ proof-year-end: reset-db
 PID_DIR ?= /tmp/sql-ledger-ts-pids
 BACKEND_PID := $(PID_DIR)/backend.pid
 FRONTEND_PID := $(PID_DIR)/frontend.pid
-STORAGE_ENGINE_PID := $(PID_DIR)/storage-engine.pid
-STORAGE_ENGINE_PORT ?= 8090
-STORAGE_ENGINE_DB_PATH := $(CURDIR)/backend/data/entities.sqlite
 
 define BACKEND_HEALTHY
 [ -f $(BACKEND_PID) ] && kill -0 $$(cat $(BACKEND_PID)) 2>/dev/null && curl -sf http://localhost:3001/api/health > /dev/null 2>&1
@@ -517,20 +382,11 @@ endef
 define FRONTEND_HEALTHY
 [ -f $(FRONTEND_PID) ] && kill -0 $$(cat $(FRONTEND_PID)) 2>/dev/null && curl -sf http://localhost:5173 > /dev/null 2>&1
 endef
-# No /health route of its own (the smallest-possible HTTP server this
-# engine deliberately is, per its own README) — GET /entities answering
-# with ANY real HTTP response (200, or 404 before the schema exists yet)
-# is a genuine, live sign the server itself is up; only a connection
-# failure means it isn't.
-define STORAGE_ENGINE_HEALTHY
-[ -f $(STORAGE_ENGINE_PID) ] && kill -0 $$(cat $(STORAGE_ENGINE_PID)) 2>/dev/null && [ "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://localhost:$(STORAGE_ENGINE_PORT)/entities)" != "000" ]
-endef
 
 servers-status:
 	@mkdir -p $(PID_DIR)
 	@if $(BACKEND_HEALTHY); then echo "backend: healthy (pid $$(cat $(BACKEND_PID)))"; else echo "backend: not running/healthy"; fi
 	@if $(FRONTEND_HEALTHY); then echo "frontend: healthy (pid $$(cat $(FRONTEND_PID)))"; else echo "frontend: not running/healthy"; fi
-	@if $(STORAGE_ENGINE_HEALTHY); then echo "storage_engine: healthy (pid $$(cat $(STORAGE_ENGINE_PID)))"; else echo "storage_engine: not running/healthy"; fi
 
 # Starts only whichever real server (if either) isn't already up and
 # healthy - a perfectly good, already-running server is never
@@ -555,27 +411,6 @@ ensure-servers: generate
 	  ( cd frontend && setsid nohup $(RUN_NPM_SCRIPT) dev > /tmp/sql-ledger-ts-frontend.log 2>&1 < /dev/null & echo $$! > $(FRONTEND_PID) ); \
 	  for i in $$(seq 1 30); do curl -sf http://localhost:5173 > /dev/null 2>&1 && break; sleep 1; done; \
 	fi
-	$(MAKE) ensure-storage-engine
-
-# Starts storage_engine (the Gleam/BEAM storage engine backing
-# ENTITY_DRIVER=gleam, the real backend's own default) pointed at the
-# SAME, real, live backend/data/entities.sqlite file the backend itself
-# uses — never a separate file. Deliberately run AFTER the backend
-# block above (inside ensure-servers) or after reset-db's own schema
-# bootstrap (for the API-path e2e targets, which call this directly
-# without ensure-servers): db.ts's full schema+seed must always be the
-# first thing to ever touch a freshly-reset database file, never
-# storage_engine's own, much smaller one (see bootstrap-schema.ts's
-# header for exactly why that ordering is load-bearing, not cosmetic).
-ensure-storage-engine: storage-engine-deps
-	@mkdir -p $(PID_DIR)
-	@if $(STORAGE_ENGINE_HEALTHY); then \
-	  echo "storage_engine already healthy, reusing (pid $$(cat $(STORAGE_ENGINE_PID)))"; \
-	else \
-	  echo "starting storage_engine (db=$(STORAGE_ENGINE_DB_PATH), port=$(STORAGE_ENGINE_PORT))..."; \
-	  ( cd $(CURDIR)/storage_engine && STORAGE_ENGINE_DB_PATH=$(STORAGE_ENGINE_DB_PATH) STORAGE_ENGINE_PORT=$(STORAGE_ENGINE_PORT) setsid nohup gleam run > /tmp/sql-ledger-ts-storage-engine.log 2>&1 < /dev/null & echo $$! > $(STORAGE_ENGINE_PID) ); \
-	  for i in $$(seq 1 30); do [ "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://localhost:$(STORAGE_ENGINE_PORT)/entities)" != "000" ] && break; sleep 1; done; \
-	fi
 
 stop-servers:
 	@if [ -f $(BACKEND_PID) ]; then \
@@ -588,37 +423,10 @@ stop-servers:
 	  kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; \
 	  rm -f $(FRONTEND_PID); echo "frontend stopped"; \
 	fi
-	@if [ -f $(STORAGE_ENGINE_PID) ]; then \
-	  PID=$$(cat $(STORAGE_ENGINE_PID)); \
-	  kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; \
-	  rm -f $(STORAGE_ENGINE_PID); echo "storage_engine stopped"; \
-	fi
 	@sh scripts/safe-pkill.sh "tsx watch src/server.ts"
 	@sh scripts/safe-pkill.sh "vite dev"
-	@sh scripts/safe-pkill.sh "storage_engine.main" 2>/dev/null || true
-
-# The full, real demo dataset: one detailed month (as above) plus a
-# real, 12-month Budget and 11 more real, summary-level Actual months
-# either side of it, so a full year's real Budget vs. Actual
-# comparison exists. Kept as its own, separate target — not part of
-# test-e2e above — since it changes real, exact figures test-e2e's own
-# verify-simulation.ts checks against; run this when you want the
-# fuller dataset to explore, not as part of routine verification.
-demo-full-year: reset-db
-	@echo "Running the real Wine Retail Business simulation..."
-	cd backend && $(RUN_SCRIPT) scripts/simulate-wine-retail-month.ts
-	@echo ""
-	@echo "Adding a real Budget and 11 more real Actual months..."
-	cd backend && $(RUN_SCRIPT) scripts/add-wine-retail-budget-and-year.ts
-	@echo ""
-	@echo "Setting real, varied payment terms and credit limits..."
-	cd backend && $(RUN_SCRIPT) scripts/set-wine-retail-credit-terms.ts
-	@echo ""
 
 	@echo "Checking database consistency (balanced entries, no orphans, referential integrity)..."
-	cd backend && $(RUN_SCRIPT) scripts/verify-db-consistency.ts
-
-check-db-consistency:
 	cd backend && $(RUN_SCRIPT) scripts/verify-db-consistency.ts
 
 # A real, permanent, repeatable check - per direct, absolute
@@ -660,9 +468,6 @@ check-docs-coverage:
 # for exactly what it checks and why each check is shaped the way it is.
 check-docs-staleness:
 	$(RUN_SCRIPT) scripts/check-docs-staleness.ts
-
-check-journal-staging-only:
-	$(RUN_SCRIPT) scripts/check-journal-staging-only.ts
 
 # A real, direct, static call-graph analysis - per direct request, to
 # replace ad-hoc grepping with one, real, comprehensive tool. Every
@@ -707,24 +512,6 @@ manual-diagrams:
 	done; \
 	rm -f .puppeteer-config.generated.json
 
-list-menu-labels:
-	cd backend && $(RUN_SCRIPT) scripts/list-menu-labels.ts
-
-add-menu-translations:
-	$(RUN_SCRIPT) shared-fixtures/add-menu-translations.ts
-
-add-journal-translations:
-	$(RUN_SCRIPT) shared-fixtures/add-journal-translations.ts
-
-add-journal-remaining-translations:
-	$(RUN_SCRIPT) shared-fixtures/add-journal-remaining-translations.ts
-
-add-header-translations:
-	$(RUN_SCRIPT) shared-fixtures/add-header-translations.ts
-
-add-brand-translation:
-	$(RUN_SCRIPT) shared-fixtures/add-brand-translation.ts
-
 check-frontend: generate
 	cd frontend && $(RUN_NPM_SCRIPT) check
 
@@ -744,15 +531,6 @@ check-unused:
 # Regenerates docs/screens-inventory.md from the frontend routes.
 screens-inventory:
 	$(RUN_SCRIPT) scripts/generate-screens-inventory.ts
-
-# Regenerates docs/role-routes-matrix.md directly from every real
-# requireRole(...)/requireGlobalRole(...) call in backend/src/routes -
-# the real, enforced "screens v roles" question's own, honest answer
-# (see the generator's own header comment for why a true per-screen
-# matrix is not built here). Run after adding or changing a route's
-# own role guard.
-role-routes-matrix:
-	$(RUN_SCRIPT) scripts/generate-role-routes-matrix.ts
 
 # Fails if the project contains any .py file or any build file invoking
 # python. This project ships no Python - see scripts/check-no-python.ts.
@@ -833,23 +611,6 @@ comment-out-functions:
 	@if [ -z "$(FILE)" ] || [ -z "$(NAMES)" ]; then echo "Usage: make comment-out-functions FILE=<path.ts> NAMES=a,b,c [DRY=1]"; exit 1; fi
 	$(RUN_SCRIPT) scripts/comment-out-functions.ts --file $(FILE) --names '$(NAMES)' $(if $(DRY),--dry-run)
 
-# The simulation's expected numbers are stale (20 checks fail, and did at
-# checkpoint 408 too), so it cannot gate as it stands. But its output is
-# deterministic, so it works as a regression signal: the PASS/FAIL lines,
-# with expected and actual numbers, must stay IDENTICAL to a recorded golden
-# file. Use it before and after a rename. See docs/bulk-rename-plan.md.
-SIM_GOLDEN = backend/test/golden/simulation-results.txt
-
-sim-golden:
-	mkdir -p backend/test/golden
-	-$(MAKE) test-e2e 2>&1 | grep -E '^(PASS|FAIL)' > $(SIM_GOLDEN)
-	@echo "Recorded $$(wc -l < $(SIM_GOLDEN)) result lines in $(SIM_GOLDEN)"
-
-check-sim-unchanged:
-	-$(MAKE) test-e2e 2>&1 | grep -E '^(PASS|FAIL)' > /tmp/sim-now.txt
-	diff -u $(SIM_GOLDEN) /tmp/sim-now.txt
-	@echo "Simulation output is unchanged from the golden file."
-
 # Applies a rename map (lines "old new") by whole-word replacement over the
 # tracked text files. Refuses if a new name already exists. DRY=1 previews.
 # See docs/bulk-rename-plan.md, "How a rename is applied". Maps live in renames/.
@@ -881,44 +642,18 @@ test-one:
 	@if [ -z "$(TEST)" ]; then echo "Usage: make test-one TEST=<part of a test title>"; exit 1; fi
 	cd backend && $(RUN_TEST) --test-name-pattern="$(TEST)" test/*.test.ts
 
-# Real, confirmed second bug, found directly while this exact branch
-# finally started running on every real invocation (it never had before -
-# a real backend simply was never already running when reset-db ran, until
-# ensure-servers started leaving one up between runs): a plain
-# `pkill -9 -f "tsx watch src/server.ts"` matches against every real
-# process's own, full command line - including the real shell CURRENTLY
-# RUNNING this very recipe line, since make passes the whole recipe
-# (pattern string included) to one real `sh -c` invocation, whose own
-# command line genuinely contains that exact text. Confirmed directly:
-# `bash -c 'echo tsx watch src/server.ts; pgrep -f "tsx watch
-# src/server.ts"'` matches and would kill its own, real, running shell.
-# Fixed generically, once, in scripts/safe-pkill.sh (walks each real
-# candidate's own ancestor/descendant chain, never kills this recipe's
-# own real shell or anything above or below it) - used here and by
-# ensure-servers/stop-servers, replacing the three further,
-# real, same-shaped, latent instances of this exact bug found alongside
-# it.
+# Removes the core's database, stopping a running backend first (it holds
+# the file open). scripts/safe-pkill.sh never kills the shell running the
+# recipe, whose own command line names the same pattern.
 reset-db:
 	@if [ -f $(BACKEND_PID) ] && kill -0 $$(cat $(BACKEND_PID)) 2>/dev/null; then \
-		echo "A real backend is still running and holds entities.sqlite open - stopping it first, so deleting the file below can't leave it serving a stale, now-deleted inode (the real, confirmed cause of repeated 'business already exists on a supposedly fresh db' failures)."; \
+		echo "Stopping the running backend first: it holds core.sqlite open."; \
 		PID=$$(cat $(BACKEND_PID)); kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; rm -f $(BACKEND_PID); \
 		sh scripts/safe-pkill.sh "tsx watch src/server.ts"; \
 		sleep 1; \
 	fi
-	@if [ -f backend/data/entities.sqlite ]; then \
-		mkdir -p backend/data/archive; \
-		cp backend/data/entities.sqlite backend/data/archive/entities-$$(date +%Y%m%d-%H%M%S).sqlite; \
-		echo "Preserved the outgoing database at backend/data/archive/ before removing it."; \
-	fi
-	rm -f backend/data/entities.sqlite backend/data/entities.sqlite-wal backend/data/entities.sqlite-shm
 	rm -f backend/data/core.sqlite backend/data/core.sqlite-wal backend/data/core.sqlite-shm
-	@if [ -f $(STORAGE_ENGINE_PID) ]; then \
-		PID=$$(cat $(STORAGE_ENGINE_PID)); \
-		kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; \
-		rm -f $(STORAGE_ENGINE_PID); echo "storage_engine stopped (file it had open is gone now anyway)."; \
-	fi
-	cd backend && $(RUN_SCRIPT) scripts/bootstrap-schema.ts
-	@echo "Database removed and reinitialized fresh from backend/schema/*.sql."
+	@echo "Database removed; the core installs itself fresh when it is next opened."
 
 # Builds the User Manual PDF from its own, single, real Markdown
 # source (docs/user-manual.md) — pandoc + xelatex, real, automatic
@@ -953,29 +688,6 @@ USER_MANUAL_CHAPTERS := \
 # screenshot" step that ran regardless of which chapters actually
 # needed one. Touching this list only when a real, new screenshot
 # reference is added to a chapter keeps it honest.
-# Per direct instruction: the real, plain-ASCII data files these
-# fixture *.ts "programs" genuinely load at runtime (fs.readFileSync,
-# never a compile step) - the exact, same, real relationship a .c
-# file has to the .o a suffix rule builds it into, just running the
-# other direction (a real .ts program reading real data, not being
-# generated from it). Anything whose own, real output depends on the
-# seeded demo database - a screenshot showing real wine-retail data,
-# most directly - should list these as real, direct prerequisites too,
-# so a real, direct change to the underlying ASCII data is never
-# silently missed by Make's own staleness check.
-SEED_DATA_FILES := \
-	shared-fixtures/wine-retail.csv \
-	shared-fixtures/categories.csv \
-	shared-fixtures/locations.csv \
-	shared-fixtures/pricing.csv \
-	shared-fixtures/products.csv \
-	shared-fixtures/stock-levels.csv \
-	shared-fixtures/upcs.csv \
-	shared-fixtures/translations.csv \
-	shared-fixtures/wine-retail.ts \
-	shared-fixtures/wine-retail-demo-data.ts \
-	shared-fixtures/csv.ts
-
 USER_MANUAL_SCREENSHOTS := \
 	docs/manual-images/ap_payment.png \
 	docs/manual-images/ap_purchase.png \
@@ -1071,6 +783,12 @@ manual-terminal: $(TERMINAL_CHAPTERS) terminal-pictures
 # chapter genuinely makes this target stale - not just the assembler
 # script itself.
 HISTORICAL_MANUAL_CHAPTERS := \
+	docs/old/original-middleware-entity-model.md \
+	docs/old/original-middleware-domain-reference.md \
+	docs/old/original-middleware-journal-api.md \
+	docs/old/original-middleware-stock-api.md \
+	docs/old/original-middleware-reports-reference.md \
+	docs/old/original-middleware-project-builder.md \
 	docs/business-evolution-plan.md \
 	docs/cash-flow-and-growth-planning.md \
 	docs/chart-of-accounts-hierarchy-editor-plan.md \
@@ -1308,7 +1026,7 @@ tutorial-section-user-manual: test-e2e-tutorial-browser
 # The tutorial is seeded with the legacy middleware: the backend the TUI
 # talks to (ensure-servers) serves the legacy database, not core.sqlite.
 tutorial-section-user-manual-tui: generate
-	@$(MAKE) --no-print-directory test-e2e-tutorial MIDDLEWARE=legacy
+	@$(MAKE) --no-print-directory test-e2e-tutorial
 	@$(MAKE) --no-print-directory ensure-servers
 	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
 	@$(MAKE) --no-print-directory tui-renderer
@@ -1330,7 +1048,7 @@ tutorial-section-user-manual-tui: generate
 # one tutorial's own business may be seeded in the database a given
 # capture run actually reads from.
 tutorial-section-user-manual-manufacturing-tui: generate
-	@$(MAKE) --no-print-directory test-e2e-manufacturing-tutorial MIDDLEWARE=legacy
+	@$(MAKE) --no-print-directory test-e2e-manufacturing-tutorial
 	@$(MAKE) --no-print-directory ensure-servers
 	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
 	@$(MAKE) --no-print-directory tui-renderer
@@ -1347,7 +1065,7 @@ tutorial-section-user-manual-manufacturing-tui: generate
 # docs/manual-images-project-builder-tutorial-tui/, embedded by
 # docs/user-manual-ch5b-project-builder-tutorial-tui.md.
 tutorial-section-user-manual-project-builder-tui: generate
-	@$(MAKE) --no-print-directory test-e2e-project-builder-tutorial MIDDLEWARE=legacy
+	@$(MAKE) --no-print-directory test-e2e-project-builder-tutorial
 	@$(MAKE) --no-print-directory ensure-servers
 	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
 	@$(MAKE) --no-print-directory tui-renderer
@@ -1375,28 +1093,6 @@ tutorial-section-user-manual-project-builder-tui: generate
 test-e2e-tutorial-docs: test-e2e-tutorial tutorial-section-user-manual check-docs-coverage
 	@echo "Tutorial verified end to end (API + driven-browser paths); Chapter 3 PDF and the Programmer's Manual both rebuilt from this exact run."
 
-# Renders a real, complete, vector (SVG) illustration of the entire,
-# live entity tree -- every real (id, name, parent_id) triple, plus
-# every real, labelled relationship link, overlaid as dashed edges.
-# Requires `dot` (graphviz) on PATH; run against whatever database is
-# currently loaded, so a genuinely minimal, freshly-reset database
-# produces a genuinely minimal tree.
-entity-tree-svg:
-	cd backend && $(RUN_SCRIPT) scripts/generate-entity-tree-svg.ts ../entity_tree.svg
-	@echo "Built entity_tree.svg"
-
-# Same as above, but keeps only the first SAMPLE children (default 2)
-# of every real parent, plus one synthetic "... (K more)" node per
-# truncated parent — a genuinely small, readable illustration of every
-# real entity TYPE (every set of siblings under one parent) instead of
-# the whole, sprawling tree. Optionally scoped to one real business
-# (BUSINESS=<name>) so the sample descends into that business's own
-# Items/Locations/Plant/Skills/Projects instead of getting lost in the
-# global Application root's own, alphabetically-earlier siblings.
-# Usage: make entity-tree-sample-svg [SAMPLE=2] [BUSINESS="<name>"].
-entity-tree-sample-svg:
-	cd backend && $(RUN_SCRIPT) scripts/generate-entity-tree-svg.ts ../entity_tree_sample.svg --sample $(if $(SAMPLE),$(SAMPLE),2) $(if $(BUSINESS),--business "$(BUSINESS)",) $(if $(MAXDEPTH),--max-depth $(MAXDEPTH),)
-	@echo "Built entity_tree_sample.svg"
 # A real, generic, reusable search across real source files, per the
 # absolute Makefile-only-execution rule - replaces ad-hoc grep.
 # Usage: make search PATTERN=foo [DIR=frontend/src]
@@ -1421,7 +1117,6 @@ untrack:
 checkpoint:
 	@if [ -z "$(CHECKPOINT)" ]; then echo "Usage: make checkpoint CHECKPOINT=<number> (after writing COMMIT_MSG.txt)"; exit 1; fi
 	@if [ ! -f COMMIT_MSG.txt ]; then echo "Write the real, detailed commit message to COMMIT_MSG.txt first."; exit 1; fi
-	rm -f backend/data/entities.sqlite backend/data/entities.sqlite-wal backend/data/entities.sqlite-shm
 	rm -f backend/data/core.sqlite backend/data/core.sqlite-wal backend/data/core.sqlite-shm
 	git add -A
 	git commit -F COMMIT_MSG.txt

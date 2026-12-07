@@ -20,9 +20,9 @@
 //    exist on disk. Catches "this doc still points at a deleted file."
 // 2. Dead HTTP route references: any `VERB /path` pattern (the shape
 //    every doc in this repo uses to describe a real HTTP call) whose
-//    path isn't one of the three real, current mounts
-//    (/api/call, /api/health, /api/recording/...). Since the whole app
-//    now runs through those three mounts and nothing else, any other
+//    path isn't one of the two real, current mounts
+//    (/api/call, /api/health). Since the whole app
+//    now runs through those two mounts and nothing else, any other
 //    VERB+path combination is almost certainly a leftover description
 //    of a route that was deleted in the ASCII-CSV migration.
 //
@@ -96,26 +96,13 @@ for (const chapter of chapters) {
 
 // --- Check 2: dead HTTP route references -------------------------------
 const routePattern = /\b(GET|POST|PUT|PATCH|DELETE)\s+(\/[\w/:_-]*)/g;
-const liveMounts = ['/api/call', '/api/core/call', '/api/health', '/api/recording'];
-// The storage engine's own HTTP routes (storage_engine/src/http_api.gleam,
-// port 8090): `["journal", id, "reverse"], "POST"` is POST /journal/<id>/reverse.
-const engineRoutes = [...fs.readFileSync(path.join(root, "storage_engine/src/http_api.gleam"), 'utf-8').matchAll(/\[([^\]]*)\],\s*"(GET|POST|PUT|PATCH|DELETE)"/g)].map(
-  ([, segments, verb]) => ({ verb, segments: segments.split(',').map((seg) => seg.trim()).map((seg) => (seg.startsWith('"') ? seg.slice(1, -1) : null)) })
-);
-const isEngineRoute = (verb: string, routePath: string) => {
-  const parts = routePath.replace(/\/$/, '').split('/').slice(1);
-  return engineRoutes.some(
-    (r) => r.verb === verb && (r.segments.length === parts.length || (routePath.endsWith('/') && r.segments.length > parts.length)) && parts.every((p, i) => r.segments[i] === null || r.segments[i] === p)
-  );
-};
-
+const liveMounts = ['/api/call', '/api/health'];
 for (const chapter of chapters) {
   const content = fs.readFileSync(path.join(docsDir, chapter), 'utf-8');
   for (const m of content.matchAll(routePattern)) {
     const [, verb, routePath] = m;
     if (liveMounts.some((mount) => routePath === mount || routePath.startsWith(mount + '/'))) continue;
-    if (isEngineRoute(verb, routePath)) continue;
-    console.error(`❌ ${chapter}: references \`${verb} ${routePath}\`, which is not one of the app's three real, current HTTP mounts (/api/call, /api/health, /api/recording/...). Every other route was deleted in the ASCII-CSV migration — if this is describing real, current behavior, it should name a BACKEND_FUNCTIONS dispatch key via /api/call instead.`);
+    console.error(`❌ ${chapter}: references \`${verb} ${routePath}\`, which is not one of the app's two HTTP mounts (/api/call, /api/health). If this describes current behaviour, it should name a call of the core's frontend API (CORE_CALLS) via /api/call instead.`);
     failures++;
   }
 }

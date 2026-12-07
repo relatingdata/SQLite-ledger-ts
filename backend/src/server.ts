@@ -3,54 +3,22 @@ import cors from 'cors';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { getDbVersion } from './db.js';
-import { callRouter } from './routes/call.js';
 import { coreCallRouter } from './routes/core-call.js';
-import { recordingRouter } from './routes/recording.js';
-import { recordingMiddleware } from './recording.js';
-import { attachUser, requireAuth } from './auth-middleware.js';
 
+// The backend serves the core middleware's frontend API (core/api.ts):
+// every screen's call is one request of its protocol, POSTed to
+// /api/call. A call checks its own session; a few (signing in, a
+// customer registering at the terminal) need none.
 const app = express();
 app.use(cors());
-app.use(attachUser);
-app.use(recordingMiddleware);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 function getAppVersion(): string {
   return readFileSync(join(__dirname, '../../VERSION'), 'utf-8').trim();
 }
 
-// Every real screen now goes through the one ASCII-CSV call protocol
-// below (see routes/call.ts, call-dispatch.ts) — the per-path JSON
-// Express routers this backend used to mount (entities/reports/menu/
-// i18n/businesses/journal/contacts/items/products/invoices/stock-lots/
-// locations/hierarchy/departments/pos/arap/quotations/
-// customer-registration/auth/stock/invoice/period/projects, 24 files in
-// all) are deleted, per task #239/#245 — their last endpoints
-// (locations.ts's getLocationTypes/createLocationType/
-// openStorageContainer, matrix-reports.ts's getProfitAndLossByAxis,
-// invoice.ts's /pdf) were confirmed converted and verified live
-// immediately before this deletion. express.json() goes with them: the
-// only two things still mounted that take a request body at all are
-// /api/call (its own express.text(), never JSON) and the recording
-// start/stop endpoints below, which take no body either. health and
-// recording stay on their own small routes — infrastructure/tooling,
-// not business "screens", so never in scope for this protocol.
-app.get('/api/health', (_req, res) => res.json({ ok: true, appVersion: getAppVersion(), dbVersion: getDbVersion() }));
-app.use('/api/recording', requireAuth, recordingRouter);
-// Deliberately NOT mounted with requireAuth: some real functions
-// (customer self-registration/login at a self-service terminal) must
-// stay public, same as the old authRouter/i18nRouter mixed public and
-// gated routes on one mount. attachUser (above) still sets req.user
-// whenever a valid token is present; every function that needs one
-// calls requireAuth/requireRole/requireGlobalRole itself
-// (call-dispatch.ts), the same checks the old per-path middleware made,
-// just explicit per call instead of implicit per mount.
-// The core middleware's frontend API (core/api.ts) is always served at
-// /api/core/call. Started with MIDDLEWARE=core, the server also serves it
-// at /api/call in place of the original dispatcher.
-app.use('/api/core/call', express.text({ type: () => true }), coreCallRouter);
-app.use('/api/call', express.text({ type: () => true }), process.env.MIDDLEWARE === 'core' ? coreCallRouter : callRouter);
+app.get('/api/health', (_req, res) => res.json({ ok: true, appVersion: getAppVersion() }));
+app.use('/api/call', express.text({ type: () => true }), coreCallRouter);
 
 const PORT = Number(process.env.PORT ?? 3001);
 const server = app.listen(PORT, () => {

@@ -1,6 +1,6 @@
 // Tax rates in the core: the business's own list of taxes, each with its
 // rate, its jurisdiction and its liability account. The same rules as the
-// original middleware's (docs/pm-journal-api.md, "Tax rates"), in the
+// original middleware's (docs/pm-core-middleware.md, "Tax rates"), in the
 // core's own terms. Docs: docs/pm-core-middleware.md, "Tax rates".
 import { Instance, NotFound, Refused } from './core.js';
 import type { Node } from './store.js';

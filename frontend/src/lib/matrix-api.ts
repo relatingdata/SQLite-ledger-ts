@@ -91,7 +91,7 @@ async function matrixCallRow(name: string, values: (string | undefined)[]): Prom
   return lines[0].slice(1);
 }
 
-// Matches call-dispatch/reports.ts's own encodeRecordList/decodeRecordList
+// Matches the core's encodeRecordList/decodeRecordList
 // — a nested array of records, encoded by reusing the same CSV codec one
 // level deeper.
 function decodeRecordList(fields: string[], encoded: string): Record<string, string>[] {
@@ -132,7 +132,7 @@ interface CategoryTreeNode {
   is_contra: boolean;
   children: CategoryTreeNode[];
 }
-// Matches call-dispatch.ts's own encodeCategoryTree/decodeCategoryTree —
+// Matches the core's encodeCategoryTree/decodeCategoryTree —
 // a genuine, arbitrary-depth recursive tree, decoded by calling itself
 // again on each node's own encoded children. Duplicated here rather than
 // cross-imported from api.ts, same reasoning as this file's own CSV codec
@@ -144,7 +144,7 @@ function decodeCategoryTree(encoded: string): CategoryTreeNode[] {
   });
 }
 
-// Matches call-dispatch/reports.ts's own encodeProfitAndLoss exactly — the
+// Matches the core's encodeProfitAndLoss exactly — the
 // same ProfitAndLoss shape imported (as a type only) from api.ts, decoded
 // locally for the same self-contained-module reason as everything else in
 // this file.
@@ -172,7 +172,7 @@ export interface ProfitAndLossByAxisNode {
   profitAndLoss: ProfitAndLoss;
   children: ProfitAndLossByAxisNode[];
 }
-// Matches call-dispatch/matrix-reports.ts's own encodeProfitAndLossByAxis —
+// Matches the core's encodeProfitAndLossByAxis —
 // the same self-recursive technique as decodeCategoryTree above, applied
 // to a tree whose every node also carries a full ProfitAndLoss.
 function decodeProfitAndLossByAxis(encoded: string): ProfitAndLossByAxisNode[] {
@@ -200,7 +200,8 @@ export const getProfitAndLossByAxis = async (
 /** The general report cube: for each row value x column value, a total per
  * measure. Measures are configuration: `postings:-Sales Revenue`,
  * `postings:+Cost of Goods Sold|#COGS`, `onHand`, `onHandAt:cost`,
- * `onHandAt:retail` (see db-matrix-reports.ts, getCube). */
+ * `onHandAt:retail` (see the core's calls-matrix.ts, getCube; a `#` root
+ * is passed over). */
 export interface CubeCell {
   rowKey: string;
   colKey: string;

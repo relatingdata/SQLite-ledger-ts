@@ -427,13 +427,13 @@ Every financial event is a journal posting to an account, and every
 account resolves to an Item, a Location, a Category and the business's own
 hierarchies. So a report on sales, cost of goods sold or stock is a set of
 measures broken down by two axes, and the backend answers all of them with
-one call, `getCube` (`backend/src/db-matrix-reports.ts`; tests in
-`backend/test/cube.test.ts`). A measure is configuration, sent as text
-(`name=source`) and read by `parseCubeMeasure`:
+one call, `getCube` (`MATRIX_CALLS`, `backend/src/core/calls-matrix.ts`).
+A measure is configuration, sent as text (`name=source`, up to twelve, in
+`measure1`..`measure12`) and read by `measureOf`:
 
 | Source | Totals |
 |---|---|
-| `postings:-Sales Revenue` | journal postings to every account under the named roots, sign flipped (`+` keeps it); several roots with `\|`; `#TAG` for accounts tagged TAG (`#COGS`, each item's own cost of goods sold account) |
+| `postings:-Sales Revenue` | journal postings to every account under the named roots, sign flipped (`+` keeps it); several roots with `\|`. A root starting `#` is passed over: each item's own cost of goods sold account sits under Cost of Goods Sold, so that root reaches it |
 | `onHand` | stock on hand now, per item and location |
 | `stockValue` | what that stock cost, as the books hold it (its first-in, first-out layers) |
 | `onHandAt:cost`, `onHandAt:retail` | on-hand quantity at the preferred source's unit cost, or the retail price |
@@ -465,17 +465,9 @@ A pivot's own `Field`s (a period's dates, the `Currency`) are its
 parameters above the grid; a field with `Choices` (`Control=choose`) has
 them loaded when the page opens, `Default=first` starting on the first.
 
-Its tests (`backend/test/cube.test.ts`), on a business with two items
-bought at a cost and sold unevenly at two locations:
-
-- "getCube: sales by item and location, positive, each in its own cell"
-- "getCube: on-hand quantity is what was received less what was sold, per item and location"
-- "getCube: stock on hand at what it cost, as the books hold it"
-- "getCube: swapping the axes transposes the cells, and Consolidated totals them"
-- "getCube: a period counts only the postings in it"
-- "getCube: cost of goods sold per item and location, at what the units sold cost"
-- "getCube agrees with getStockOnHandMatrix"
-- "parseCubeMeasure: rejects what it cannot read"
+The core's frontend API test (`backend/test/core-api.test.ts`) asks it
+for sales by item, and the standalone test
+`profit-and-loss-by-division-and-category` drives the pivot screens.
 
 Stock measures count only the business's own locations. Cost of goods
 sold is posted per item and location when a POS sale is made, at what the
@@ -484,16 +476,15 @@ units cost first in, first out (below), so margin shows per location.
 `getCube` tells sales from cost of goods sold by where the account sits
 (under Sales Revenue or Cost of Goods Sold), not by its name.
 
-### First in, first out (default middleware)
+### First in, first out
 
 `stockValue` and the cost of goods sold in these cubes are first in,
-first out: `stockCostLayers` and `fifoCostMinor` (`backend/src/db-stock.ts`)
-read an item's stock at a location back from the journal as the layers it
-arrived in, oldest first, each at its cost, a transferred-in batch arriving
-as the layers it left with. The rules, a worked example and how the two
-middlewares compare are in *Stock API*, "First-in, first-out cost".
-`make seed-pivot-demo` adds a demo business, Pivot Demo Wines, with three
-wines bought at two prices and sold unevenly at three shops.
+first out: the core reads an item's stock at a location back from the
+journal as the layers it arrived in (`stockLayers`, `backend/src/core/ops.ts`),
+oldest first, each at its cost, a transferred-in batch arriving as the
+layers it left with; stock leaving takes the oldest layers first. Its
+test: "stock leaves first in, first out, at the cost each receipt was
+bought at" (`backend/test/core.test.ts`).
 
 ### The Paged trait
 
@@ -633,8 +624,8 @@ here, and `make check-screens-described`
 (`scripts/check-screens-described.ts`, part of `make check-manual`) fails
 on a hand-written screen not listed here, on a listed screen that no
 longer exists (so the list only shrinks), on a route that is both
-generated and hand-written, and on a menu link (`backend/src/db-seed.ts`)
-marked `notImplemented` whose screen is built, or not marked whose
+generated and hand-written, and on a menu link (a `Menu Link` of the
+application's `Menu`) marked `Not Implemented` whose screen is built, or not marked whose
 screen's template is `not-implemented`.
 
 Hand-written web pages (`frontend/src/routes`, by route): none.

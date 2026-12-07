@@ -1,5 +1,5 @@
 // Reorder levels and purchase orders generated from them, in the core.
-// The same rules as the original middleware's (docs/pm-stock-api.md,
+// The same rules as the original middleware's (docs/pm-core-middleware.md,
 // "Reorder, lead times, and stock-out risk"), in the core's own terms.
 // Docs: docs/pm-core-middleware.md, "Reorder levels".
 import { Instance, Refused } from './core.js';

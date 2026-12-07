@@ -2,10 +2,10 @@
 // field labels, placeholders and help texts, and the frontend's own words)
 // is defined in every language, English included (docs/pm-translations.md).
 //
-// Builds a new database in a temporary file, loads every translation the
-// project defines (the seed, then shared-fixtures/translations-steps.csv
-// through the step runner's API path), and compares, per language, the
-// texts with getLocalizedText(language). Prints a summary per language and
+// Installs the core in a temporary database, loads every translation the
+// project defines (shared-fixtures/translations-steps.csv through the
+// step runner's API path, into the application's vocabulary), and
+// compares, per language, the texts with the vocabulary's translations. Prints a summary per language and
 // kind and writes the full list to backend/data/missing-translations.csv.
 // Exits 1 when anything is missing.
 //
@@ -19,8 +19,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-translations-'));
-process.env.DB_PATH = path.join(tmp, 'entities.sqlite');
-process.env.ENTITY_DRIVER = 'sql';
+process.env.CORE_DB_PATH = path.join(tmp, 'core.sqlite');
 
 type Kind = 'menu' | 'screen title' | 'heading' | 'field' | 'help text' | 'screen text' | 'shared text';
 interface Text { text: string; kind: Kind; where: string }
@@ -86,37 +85,41 @@ for (const file of walk(path.join(root, 'frontend/src'))) {
   for (const m of fs.readFileSync(file, 'utf-8').matchAll(formLabel)) add(unquote(m[1]), 'field', route ? `page ${route || '/'}` : rel);
 }
 
-// --- 3. A database with every translation the project defines ---
-const db = await import('../src/db.ts');
-const { loadScreens, loadSteps, runStepViaApi } = await import('./step-runner.ts');
+// --- 3. A core with every translation the project defines ---
+const { loadScreens, loadSteps } = await import('./step-runner.ts');
+const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
+const { resetCore } = await import('../src/core/api.ts');
+const { openCore } = await import('../src/core/context.ts');
+resetCore(true);
+const api = new CoreApiClient();
 const fixtures = path.join(root, 'shared-fixtures');
 const screens = loadScreens(path.join(fixtures, 'screens.csv'));
 let fixtureFailures = 0;
 for (const step of loadSteps(path.join(fixtures, 'translations-steps.csv'))) {
   if (step.skip) continue;
-  if (!runStepViaApi(step, screens).ok) fixtureFailures++;
+  if (!(await runStepViaFrontendApi(step, screens, api)).ok) fixtureFailures++;
 }
+const core = openCore();
+const application = core.at(['Application']);
 
 // --- 4. The menus ---
-for (const section of db.getMenuTree()) {
-  add(section.label, 'menu', 'menu');
-  for (const link of section.links) add(link.label, 'menu', `menu "${section.label}"`);
+const menu = core.at(['Application', 'Menu']);
+for (const section of core.things(menu.id, 'Menu Section')) {
+  const label = core.value(section.id, 'Label') ?? section.name;
+  add(label, 'menu', 'menu');
+  for (const link of core.things(section.id, 'Menu Link')) add(core.value(link.id, 'Label') ?? link.name, 'menu', `menu "${label}"`);
 }
 
 // --- 5. Compare, per language ---
-// Read the translations themselves, not localized_text: that view gives
-// every concept with no translation its English key as the text.
-const raw = db.db;
-const languages = db.getLanguages().map((l: { name: string }) => l.name);
-const concepts = new Set(
-  (raw.prepare(`SELECT name FROM current_entities WHERE parent_id = (SELECT id FROM current_entities WHERE name = 'Vocabulary' AND parent_id = (SELECT id FROM current_entities WHERE name = 'Application'))`).all() as { name: string }[]).map((r) => r.name)
-);
-const translatedIn = raw.prepare(
-  `SELECT DISTINCT c.name FROM current_entities t JOIN current_entities c ON c.id = t.relation_id WHERE t.parent_id = (SELECT id FROM current_entities WHERE name = ? AND parent_id = (SELECT id FROM current_entities WHERE name = 'Languages'))`
-);
+// Read the translations themselves: a word with none has no text in that
+// language. English is the words' own language: a word is its English text.
+const languages = core.things(core.at(['Application', 'Languages']).id, 'Language').map((l) => l.name);
+const vocabulary = core.store.child(application.id, 'Vocabulary');
+const words = vocabulary ? core.things(vocabulary.id, 'Word') : [];
+const concepts = new Set(words.map((w) => w.name));
 const missing: { language: string; t: Text; reason: string }[] = [];
 for (const language of languages) {
-  const defined = new Set((translatedIn.all(language) as { name: string }[]).map((r) => r.name));
+  const defined = new Set(words.filter((w) => language === 'English' || core.value(w.id, `Translation: ${language}`)).map((w) => w.name));
   for (const t of texts.values()) {
     if (defined.has(t.text)) continue;
     missing.push({ language, t, reason: concepts.has(t.text) ? 'no translation' : 'not a Vocabulary concept' });

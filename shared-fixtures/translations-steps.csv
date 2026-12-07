@@ -1,7 +1,7 @@
-# Logs in and works in a business of its own, as every fixture does: the
-# translation screens need a session.
+# Logs in and stays in the Global Business: the translations made there
+# are the application's own, every business's words.
 "Set","business","Translations"
-"Include","common/business.csv"
+"Include","common/login.csv"
 # New concepts and their translations, written by Claude, each ending in " (C)"
 # (docs/pm-translations.md). They come first, so a translation a person
 # wrote below replaces one of them.
@@ -133,8 +133,7 @@
 "Add Vocabulary Word","falls within a closed period (through","Vocabulary"
 "Add Vocabulary Word","this will be rejected unless the period is reopened first.","Vocabulary"
 "Add Vocabulary Word","Business:","Vocabulary"
-# Every real, non-English translation shared-fixtures/translations.csv
-# carries - "English" rows are deliberately excluded (both paths, not
+# Every non-English translation - no "English" rows (both paths, not
 # just the UI): a word's own name already IS its own English text,
 # and /setup/translations itself never renders an editable English
 # fieldset at all, so there is no real UI target. Per direct

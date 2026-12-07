@@ -28,7 +28,7 @@ import { loadEntitiesText } from '../entities/entities-text.js';
 export class Refused extends Error {}
 export class NotFound extends Error {}
 
-/** What a hierarchy of the business groups (docs/pm-domain-reference.md). */
+/** What a hierarchy of the business groups (docs/pm-core-middleware.md). */
 export type HierarchyKind = 'Items' | 'Locations';
 export const HIERARCHY_KINDS: readonly HierarchyKind[] = ['Items', 'Locations'];
 
@@ -485,7 +485,7 @@ export class Instance {
   // --- hierarchy -------------------------------------------------------------
 
   /** A hierarchy of the business; one of its own records what it is of,
-   * its Items or its Locations (docs/pm-domain-reference.md). */
+   * its Items or its Locations (docs/pm-core-middleware.md). */
   hierarchy(name: string, of?: HierarchyKind): Node {
     const hierarchy = this.thingIn('Hierarchy', name, 'Hierarchy');
     if (of) {

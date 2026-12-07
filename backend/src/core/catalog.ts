@@ -1,7 +1,7 @@
 // Goods & Services in the core: the business's catalog of what it sells,
 // goods it stocks and services it does not, each with its group (a value
 // of an item hierarchy the business chooses), unit, barcode and price. The same rules as the original middleware's
-// (docs/pm-stock-api.md, "Goods & Services").
+// (docs/pm-core-middleware.md, "Goods & Services").
 // Docs: docs/pm-core-middleware.md, "Goods & Services".
 import { Instance, NotFound, Refused } from './core.js';
 import { createItem, groupOf, isStorable, setGroup } from './ops.js';

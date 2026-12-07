@@ -25,19 +25,14 @@ const PARTS: Parts = [
   ]],
   ['Part 2 --- The Entity Model', [
     'storage-model-specification.md',
-    'pm-entity-model.md',
     'pm-core-middleware.md',
     'pm-application-config.md',
   ]],
   ['Part 3 --- Core Domain Reference', [
-    'pm-domain-reference.md',
     'pm-domain-concepts.md',
     'pm-project-builder.md',
   ]],
-  ['Part 4 --- Backend API Reference', [
-    'pm-journal-api.md',
-    'pm-stock-api.md',
-    'pm-reports-reference.md',
+  ['Part 4 --- Function Inventory', [
     'function-inventory.md',
   ]],
   ['Part 5 --- Frontend Reference', [

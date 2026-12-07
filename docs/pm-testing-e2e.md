@@ -177,12 +177,13 @@ it). A dialog the page opens (a confirm before a delete) is accepted.
   `Default`, `${name}`).
 - `lintSteps(steps, screens)` lists every problem it finds: a screen
   name with no registry entry, a value count that differs from the
-  registry, an `api_function` with no `API_REGISTRY` entry, and a
+  registry, an `api_function` that is no call of the core
+  (`CORE_CALLS`), a verify that is no check of `CORE_API_VERIFY`, and a
   data-submitting screen with no `api_function` at all (it would do
   nothing). A correct fixture has none.
-- `runStepViaApi(step, screens)` runs one step in-process, through its
-  `API_REGISTRY` entry, and reports failure when its verify does not
-  hold.
+- `runStepViaFrontendApi(step, screens, api)` (`core-api-client.ts`)
+  runs one step through the core's frontend API and reports failure when
+  its verify does not hold.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "parseCsvLine: plain fields" (`backend/scripts/step-runner.test.ts`)
@@ -196,11 +197,11 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "loadSteps: an unset ${name} and a file that includes itself are errors" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: flags a screen_name with no real registry entry" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: flags a real value-count mismatch against the registry" (`backend/scripts/step-runner.test.ts`)
-- "lintSteps: flags an api_function with no real API_REGISTRY entry" (`backend/scripts/step-runner.test.ts`)
+- "lintSteps: flags an api_function that is no call of the core" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: a genuinely correct fixture reports zero real problems" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: flags a real, data-submitting screen with no real api_function as a real, silent no-op waiting to happen" (`backend/scripts/step-runner.test.ts`)
-- "runStepViaApi: a real createBusiness step, run through the real, live backend, genuinely creates the business" (`backend/scripts/step-runner.test.ts`)
-- "runStepViaApi: a real, deliberately-wrong verify correctly reports failure, not a false pass" (`backend/scripts/step-runner.test.ts`)
+- "runStepViaFrontendApi: a createBusiness step, run through the core, creates the business" (`backend/scripts/step-runner.test.ts`)
+- "runStepViaFrontendApi: a deliberately wrong verify reports failure, not a false pass" (`backend/scripts/step-runner.test.ts`)
 
 ### Field types and action sequences
 
@@ -245,53 +246,33 @@ POS Sale, run twice per `tutorial-steps.csv`: `/pos`'s own post-sale
 "Sale complete" receipt view replaces the register form, including its
 location `<select>`, until "New sale" is clicked).
 
-### `API_REGISTRY` and the real HTTP layer
+### The api path: the frontend API
 
-`API_REGISTRY` (`backend/scripts/step-runner.ts`) is `Record<string,
-(args) => unknown>` — one entry per screen name, each calling the real
-backend function directly, in-process. **`--path api` issues no real
-HTTP request at all** — it is a deliberate shortcut around the real
-HTTP shape, for testing speed.
+Every step goes through the core's frontend API, the same plain-text
+protocol a frontend speaks (*The Core Middleware*, "The frontend API"):
+`runStepViaFrontendApi` (`backend/scripts/core-api-client.ts`) turns
+the Login, Select Business and Switch Session screens into `login`,
+`selectBusiness` and `switchSession`, and every other screen into a call
+of its `api_function` with the step's values in `screens.csv` field
+order. Every verify is answered by API reads (`CORE_API_VERIFY`), never
+by reading the database directly. `CoreApiClient` sends the calls to
+`callCoreAsync` in process by default, or over HTTP to
+`<STEP_RUNNER_API_URL>/api/call` when that variable is set (`make
+test-e2e-tutorials-http`, and the browser path, whose checks go to the
+running server). So `--path api` tests the real request shape, without
+a browser.
 
-The HTTP layer, which a browser session uses, is the Express app
-(`backend/src/server.ts`): `cors()` → `attachUser` →
-`recordingMiddleware`, then `POST /api/call` (`backend/src/routes/call.ts`)
-with a plain-text body parser; there is no JSON body parser. The body
-is one CSV line, `functionName,value1,value2,...`, followed by more
-lines for a variable-length argument (line items). The dispatcher looks
-the name up in `BACKEND_FUNCTIONS` (`backend/src/call-dispatch/*.ts`,
-one file per domain) and calls it with the positional values; each
-function makes its own auth and role check (`requireAuth`,
-`requireRole`, `requireGlobalRole` from `call-dispatch.ts`), since the
-mount itself blocks nothing (customer self-registration is public). The
-other mounts are `/api/core/call` (the core middleware, below),
-`/api/recording` (`routes/recording.ts`) and `/api/health`. A logged-in
-`POST /api/call` with body `createLedger,Wine Retail Business,Budget 2027`
-is what a backend action looks like.
-
-### The core middleware path: the frontend API
-
-On the core middleware (`MIDDLEWARE=core`, the default for
-`make test-e2e-tutorials`) the API path does **not** use
-`API_REGISTRY`. Every step goes through the core's frontend API, the same
-plain-text protocol a frontend speaks: `runStepViaFrontendApi`
-(`backend/scripts/core-api-client.ts`) turns the Login, Select Business
-and Switch Session screens into `login`, `selectBusiness` and
-`switchSession`, and every other screen into a call of its
-`api_function` with the step's values in `screens.csv` field order.
-Every verify is answered by API reads (`CORE_API_VERIFY`), never by
-reading the database directly. `CoreApiClient` sends the calls to
-`callCore` in-process by default, or over HTTP to
-`<STEP_RUNNER_API_URL>/api/core/call` when that variable is set
-(`make test-e2e-tutorials-http`). So on the core, `--path api` tests the
-real request shape after all.
+The HTTP layer the pages use is the Express app
+(`backend/src/server.ts`): `POST /api/call` (`routes/core-call.ts`,
+`coreCallRouter`) with a plain-text body, and `GET /api/health`. Each
+call checks its own session; the mount itself blocks nothing (signing in
+and customer self-registration need no session).
 
 ### The api and ui paths assert at different moments
 
 - **`--path api`**: every row is a call that stands alone. A
-  `Stage Journal Line` row calls `stageJournalLine` (its `API_REGISTRY`
-  entry), and the staged line is stored when it returns, so a check
-  between rows can read it (`getStagedLines`).
+  `Stage Journal Line` row stages its line in the ledger when it
+  returns, so a check between rows can read it.
 - **`--path ui`**: the General Journal page (`/post`) keeps the lines
   in the page until Save; the server gets no call for an unbalanced
   entry. On Save the page calls `stageLine` once a line and then
@@ -304,29 +285,20 @@ real request shape after all.
 
 ### The recording feature records nothing today
 
-`recordingRouter` (`routes/recording.ts`, behind `requireAuth`):
-`GET /api/recording` answers `{ recording: isRecording(user) }`;
-`POST /api/recording/start` calls `startRecording(user, username)`,
-which opens `<username>.recording` for appending and writes an opening
-comment line (409 when that user is already recording);
-`POST /api/recording/stop` calls `stopRecording(user)`, which writes a
-closing comment line and closes the file (409 when nothing was being
-recorded).
-
-While a user is recording, `recordingMiddleware` (`recording.ts`)
-appends one row per successful (2xx) request that carries an
-`X-Screen-Name` header: the screen name, then each of that screen's
-`screens.csv` fields, read by `recordRequest` from the request's
-params, query or JSON body (`REAL_FIELD_SOURCE_OVERRIDES` names the
-exceptions), blank when absent.
+`startRecording` opens `<username>.recording` for appending and writes
+an opening comment line (refused when that user is already recording);
+`stopRecording` writes a closing comment line and closes the file. While
+a user is recording, `callCore` writes one row per call that came with
+an `X-Screen-Name` header (`routes/core-call.ts` passes it on): the
+screen name, then each of that screen's `screens.csv` fields, read by
+`recordRequest` from the call's arguments, blank when absent.
 
 The frontend sends `X-Screen-Name` only from `request(path, init,
 screenName)` (`frontend/src/lib/api.ts`), which only `/health` uses,
-and no call passes a screen name; every screen uses `POST /api/call`,
-whose body is CSV, not JSON. So a recording holds only its two comment
-lines, and `--verify-via-recording` (`step-runner.ts`) reports every UI
-step as unmatched. Making it work needs the call functions to send the
-screen name and `recordRequest` to read the call's positional values.
+and no call passes a screen name. So a recording holds only its two
+comment lines, and `--verify-via-recording` (`step-runner.ts`) reports
+every UI step as unmatched. Making it work needs the call functions to
+send the screen name.
 
 ### `runStepViaUi` fails loudly when a screen has no UI wiring
 
@@ -399,67 +371,27 @@ is in no gate and not in CI.
 
 ### Structural verification, not golden figures — the ledger-isolation checks
 
-The Tutorial fixture's own `VERIFY_REGISTRY` (`backend/scripts/step-runner.ts`)
-includes a set of checks against pre/post year-end reports, read from
-both the old and a brand-new ledger after a rollover, that assert
-*structural* truths rather than a hand-computed expected figure that
-would go stale the moment an earlier step's own numbers change: a
-trial balance must always balance; closing the books must never
-change the P&L already reported for that same period
-(`closeBooks`'s own closing entry is deliberately excluded from this
-read, via `excludeCloseEntries`); a brand-new ledger's own P&L is
-genuinely zero until something is posted into it (Income/Expense are
-never carried forward across a rollover — see the Domain Reference
-chapter's ledger-scoping section); and the OLD ledger's own trial
-balance total must stay identical after a sale posts into the NEW
-ledger — "nothing ever posts across ledgers" is meaningless unless
-something checks it stays true. Two small in-memory maps
-(`recordedTrialBalanceTotals`, `recordedNetIncome`) hold the
-"before" figure within one run, for the "after" step to compare
-against — never persisted, never meant to be.
+The tutorial's checks (`CORE_API_VERIFY`) against the reports before and
+after a year end assert structural truths rather than hand-computed
+figures that go stale when an earlier step's numbers change: a trial
+balance always balances; closing the books never changes the Profit and
+Loss already reported for the period (the closing entry is left out of
+that read); a new ledger's Profit and Loss is zero until something is
+posted into it; and the old ledger's trial balance total stays the same
+after a sale posts into the new one. The "before" figure is held in
+memory within one run for the "after" step to compare against.
 
-### Ad hoc entity-tree diagnosis — `backend/scripts/inspect-entities.ts`
+### Steps that do what a page does
 
-`VERIFY_REGISTRY`'s own entity-tree checks (`business_exists`,
-`location_exists`, `entity_named_exists`, ...) are narrow, one-shot
-assertions baked into a fixture run — not a tool for exploring *why*
-a check failed. `inspect-entities.ts` is a separate, small, read-only
-CLI for exactly that: `tree`/`search`/`show` subcommands over the
-same, real `db.getEntityTree()`/`getEntityLinksPointingAt()`
-primitives, useful standalone against any seeded database (`tsx
-scripts/inspect-entities.ts show "Riverside Restaurant"`), not tied
-to a step-runner run at all. See `docs/tui-design.md`'s "Entity-tree
-inspection" section for the full rationale and usage.
-
-### `API_REGISTRY` — notable, non-obvious mappings
-
-A handful of `API_REGISTRY` entries (`backend/scripts/step-runner.ts`)
-mirror frontend mapping logic that would otherwise go unexercised by
-the API path, rather than calling a backend function 1:1:
-
-- **`createBusiness`** maps the data file's plain-text
-  `coaPrototype`/`businessType` labels (`"German"`, `"Sole Trader"`)
-  to the backend's own prototype names and `entityStructure` values,
-  the same mapping the real new-business page applies
-  (`frontend/src/routes/setup/new-business/+page.svelte`). Without a
-  `coaPrototype`, `copyChartOfAccountsInto` copies no universal
-  CoA-tagged leaves at all, so this step must mirror the frontend's
-  default exactly, not take an API shortcut.
-- **`createAndConfigureLocation`** passes capacity at creation time,
-  atomically, rather than as a later, separate step — the real
-  `createAndConfigureLocation` design calls
-  `ensureLocationCapacityAccount` immediately so the opening balance
-  is known and posted at creation, never lazily.
-- **`createItemInGroup`** creates the item flat, directly under the
-  business's own `Items` root (`createItem`), then tags it with a
-  value of the item hierarchy the step names
-  (`setHierarchyParent(itemName, hierarchyName, valueName, userId)`).
-  No step names a hierarchy itself: each fixture creates the hierarchies
-  it uses ("Create Hierarchy", or the Business Structure
-  screen's "Create Location Hierarchy Via Structure Popup" / "Create Item
-  Hierarchy Via Structure Popup"), saying what each is of, and passes
-  the hierarchy's name to every step that uses it (*Core Domain
-  Reference*, "No hierarchy name is in the code").
+A few screens' calls do in one call what the page does in several, so
+the api path exercises the same rules: `Create Business` takes the
+business type by name, as the New Business page's choice does;
+`createAndConfigureLocation` takes the location's capacities when it is
+made; `createItemInGroup` makes the item and tags it with a value of the
+hierarchy the step names. No step names a hierarchy itself: each fixture
+creates the hierarchies it uses and passes the hierarchy's name to every
+step that uses it (*Domain Concepts*, "No hierarchy name is in the
+code").
 
 ### Current limits
 
@@ -565,121 +497,6 @@ Chapter 3 describes more than the fixture does: no step sets a
 location's capacity, creates a warehouse through Business Setup, or
 receives a purchase order (`docs/realistic-tutorial-e2e-plan.md`).
 
-## Full / volume — the Wine Retail Business simulation
-
-```
-make test-e2e
-```
-
-The month-long simulation checks the whole system against exact,
-deterministic figures.
-
-### Why exact numbers, not ranges
-
-The simulation (`backend/scripts/simulate-wine-retail-month.ts`) uses
-a seeded pseudo-random number generator, never `Math.random()`. Given
-the same code, it produces exactly the same purchases, sales,
-breakages, and returns, every run, on any machine — so its output is
-a precise, reproducible fact that can be checked exactly, the same way
-a unit test checks an exact expected value.
-
-`make test-e2e` runs, in order:
-
-1. `make reset-db`: a new database from `backend/schema/00-core.sql`
-   and `30-coa-links.sql` plus `seedRemainingData()` (`db-seed.ts`),
-   with no business.
-2. The simulation: it creates Wine Retail Business and trades for a
-   month through the functions the frontend calls (never raw SQL). See `docs/simulation-prompt.md` for the full
-   specification of what it models (realistic carton-based purchasing
-   with per-category carton sizes, cold-chain routing for sparkling
-   wine and lager/stout beer, vendor bills actually paid on net terms,
-   breakages, several thousand retail sales a month across
-   bottle/six-pack/carton tiers with per-product-per-tier Sales and
-   COGS accounts, customer returns, a month-end stocktake, and a real
-   year-end close zeroing every non-zero Income/Expense account in one
-   balanced entry).
-3. `verify-simulation.ts` — checks the resulting database against the
-   exact expected values below, failing loudly (non-zero exit code)
-   on any difference.
-
-### The exact expected results
-
-| Check | Expected value |
-|---|---|
-| **Trial Balance @ 2027-03-28** | |
-| Total debit | $397,932.04 |
-| Total credit | $397,932.04 (must equal debit) |
-| Row count | 601 |
-| **Balance Sheet (all time)** | |
-| Total assets | $314,644.73 |
-| Total liabilities | $153,848.08 |
-| Total equity | $160,796.65 |
-| Balanced | true |
-| **Profit & Loss, 2027-03-01 to 2027-03-28** | |
-| Total income | $131,123.69 |
-| Total expenses | $70,333.44 |
-| Gross profit | $60,838.05 |
-| Net income | $60,790.25 |
-| Per-product income accounts | 212 |
-| Per-product-per-tier COGS accounts | 209 |
-| **Cash movement** | |
-| Cash and Bank balance (ledger-scoped) | $75,922.54 |
-| Vendor (Boutique Wine Importers) balance | -$141,181.20 (partially paid, not zero, not never-paid) |
-| **Sales Report, 2027-03-01 to 2027-03-28** | |
-| Detailed line count | 1,385 |
-| Category count | 9 |
-| Total quantity | 4,986 units |
-| Total amount | $131,219.26 |
-
-Cost of goods sold is first in, first out (*The Stock API*, "The cost of
-stock leaving"). The opening stock is received as a quantity with no
-value, so the first sales from it cost nothing; three products sold only
-from opening stock have no COGS account, hence 209 against 212. The
-three customer returns are credit notes that reverse the original sale's
-own Sales account, which is why income is below the sales report's total.
-
-Cash and Bank is read through `getTrialBalance` for the ledger, not
-from `account.balance_minor`, which sums the account's postings in
-every ledger (*Reports*, "The core rule").
-
-### If a check fails
-
-- **Not intended**: find the cause in the data; neither the old nor
-  the new figure is right until explained.
-- **Intended**: run `make test-e2e`, and update `verify-simulation.ts`
-  and this table together with the new figures.
-
-### Full-year simulation data generation — `make demo-full-year`
-
-```
-make demo-full-year
-```
-
-A fuller demo dataset, built in order:
-
-1. `reset-db`.
-2. The same one-month simulation (`simulate-wine-retail-month.ts`).
-3. `add-wine-retail-budget-and-year.ts` — adds a 12-month Budget and
-   11 more summary-level Actual months either side of the simulated
-   one, so a full year's Budget-vs-Actual comparison exists.
-4. `set-wine-retail-credit-terms.ts` — sets varied, realistic payment
-   terms and credit limits.
-5. `verify-db-consistency.ts` — checks balanced entries, no orphans,
-   referential integrity.
-
-It is not part of `test-e2e`: it changes the figures
-`verify-simulation.ts` checks.
-
-### A minimal, backend-only business-lifecycle proof
-
-```
-make proof-year-end
-```
-
-`backend/scripts/proof-year-end-lifecycle.ts`, backend only: locations
-of each type, staff, an assembly, and order, receive, transfer, sell,
-stock take and year-end close.
-
 ## Manufacturing tutorial — a second, real business
 
 A second business, "Tutorial Window & Door Manufacturing", run by the
@@ -690,46 +507,18 @@ User Manual narrates it in `docs/user-manual-ch4-manufacturing-tutorial.md`.
 ```
 make test-e2e-manufacturing-tutorial          # fast — API path only, no browser
 make test-e2e-manufacturing-tutorial-browser  # same fixture, driven through a real browser
-make test-e2e-manufacturing-full              # the "full" tier — see below
 ```
 
 Fixture: `shared-fixtures/manufacturing-tutorial-steps.csv` and its
-control file. Its `API_REGISTRY` entries: `ensureItemInventoryAccountSimple`,
-`setBomComponentSimple` (the `stageBomComponent`/`postBomComponents`
-pair the Items page's Bill of Materials card calls), and
-`receiveStockQuantitySimple`/`dispatchStockQuantitySimple`
-(`receiveItems`/`dispatchItems`, one line at a time). Its verifies:
-`bom_components_recorded`, `stock_on_hand_nonnegative`.
-
-Assembly is a dispatch of raw materials from "Raw Materials Store" and a
-receipt of finished assemblies into "Finished Goods Store", with a
-journal entry per assembly moving the BOM cost from the materials'
-accounts to the assembly's (an item is a postable account,
-`asAccountName(staged.item)`, as in `postOrderReceipt` and
-`postOrderDispatch`). There is no separate assemble action.
-
-Each item gets its Inventory account (`ensureItemInventoryAccount(itemName,
-userId, undefined, business)`) right after it is created and before
-anything is posted to it. A line posted to an item with no account
-parent still balances the Trial Balance, but the item is not under the
-business's Inventory, so the Balance Sheet stops balancing; calling it
-afterwards makes a second entity of the same name rather than fixing
-the first. The fixture and `simulate-manufacturing-cycles.ts` both call
-it first.
-
-### Full / volume — the Manufacturing cycle simulation
-
-`backend/scripts/simulate-manufacturing-cycles.ts` runs three
-purchase, assemble and sell cycles on one new database and checks
-computed invariants, not fixed figures: the Trial Balance balances; no on-hand
-quantity anywhere ever goes negative; each raw material's own real
-leftover buffer stock, after 3 cycles, exactly matches
-`(purchased − consumed) × cycles`, computed from the same, real BOM
-ratios the fixture itself uses; every assembly produced across all 3
-cycles was also sold, so Finished Goods Store holds none of it
-afterward; net income is positive. Run via `make test-e2e-manufacturing-
-full` (which resets the database first) or directly via `node --import
-tsx backend/scripts/simulate-manufacturing-cycles.ts`.
+control file. Its steps' calls include `ensureItemInventoryAccountSimple`,
+`setBomComponentSimple` (a Material line of the item's recipe, as the
+Items page's Bill of Materials card makes) and
+`receiveStockQuantitySimple`/`dispatchStockQuantitySimple`, one line at
+a time. Its verifies: `bom_components_recorded`,
+`stock_on_hand_nonnegative`. Assembly moves the materials out of "Raw
+Materials Store" and the assemblies into "Finished Goods Store" at the
+materials' cost (*Project Builder*, "Assembling from a bill of
+materials").
 
 ## Project Builder tutorial — a third, real business
 
@@ -741,18 +530,17 @@ scheduling (*Project Builder*). The User Manual narrates it in
 ```
 make test-e2e-project-builder-tutorial          # fast — API path only, no browser
 make test-e2e-project-builder-tutorial-browser  # same fixture, driven through a real browser
-make test-e2e-project-builder-full              # the "full" tier — see below
 ```
 
 Fixture: `shared-fixtures/project-builder-tutorial-steps.csv` and its
-control file (87 steps). Its `API_REGISTRY` entries: `createPlantItemSimple`/
+control file (87 steps). Its steps' calls: `createPlantItemSimple`/
 `ensureSkillSimple`/`tagSkillSimple`/`setEmployeeWageSimple` (Plant and
 Skill setup); `createPrototypeSimple`/`addPrototypeLineSimple`/
 `updatePrototypeLineSimple` (the Prototype library); `instantiateProjectProposalSimple`/
 `acceptProjectProposalSimple` (turning a Prototype into a real, accepted
 Live Project); `clockInToProjectSimple`/`clockOutOfProjectSimple`/
 `clockPlantInSimple`/`clockPlantOutSimple` (real labour/plant cost posted
-against a project). New `VERIFY_REGISTRY` entries: `schedule_risk_absent`/
+against a project). Its verifies: `schedule_risk_absent`/
 `schedule_risk_flagged` (the real, computed Schedule Risk check),
 `project_margin_sign` (a project's quoted-vs-actual cost comparison),
 `prototype_line_updated` (confirms a bounded, explicit prototype revision
@@ -772,20 +560,6 @@ Project A a positive margin and Project B a negative one
 Medium Dwelling template's own Tower Crane line is confirmed via
 `prototype_line_updated`.
 
-### Full / volume — the Project Builder cycle simulation
-
-`backend/scripts/simulate-project-builder-cycles.ts` runs three cycles
-of an overlapping pair of projects, each cycle in its own two-year
-window, on one new database, and checks computed invariants: the
-Trial Balance balances; every Profit Center's own totals reconcile to its
-own project's postings only; a real Schedule Risk is raised exactly where
-a real resource double-booking was engineered in that cycle, and nowhere
-else; every accepted Project Proposal has at least its own real Invoicing
-Milestone; net income across all 3 cycles is positive. Run via `make
-test-e2e-project-builder-full` (which resets the database first) or
-directly via `node --import tsx
-backend/scripts/simulate-project-builder-cycles.ts`.
-
 ## Border trading tutorial — a fourth business, in two currencies
 
 "Tutorial Border Trading", a Canadian business on the US border: its
@@ -800,7 +574,7 @@ today (the screen has no date), so its `transdate` is the API path's
 only.
 
 ```
-make test-e2e-border-tutorial          # API path (MIDDLEWARE: core, or legacy)
+make test-e2e-border-tutorial          # API path
 make test-e2e-border-tutorial-browser  # the same fixture through a real browser
 make test-e2e-border-tutorial-text     # and through the terminal front end
 ```
@@ -859,18 +633,15 @@ screenshot. Each one:
 `scripts/run-step-tests.ts` runs them, each by name:
 
 ```
-make test-steps                 # every test, API path, a new database file each (MIDDLEWARE=legacy)
+make test-steps                 # every test, API path, a new core database each
 make test-steps-browser         # every test in the browser, `make reset-db ensure-servers` before each
-make test-steps-core            # every test, API path, on the core middleware through its frontend API
-make test-steps-browser-core    # every test in the browser on the core: servers run MIDDLEWARE=core, checks through its frontend API
 make test-steps TEST=a,b        # only those
 ```
 
-`make test` runs `make test-steps` and `make test-steps-core`, so every
-standalone test runs on both middlewares. In the browser on the core
-(`run-step-tests.ts core-ui`), a session step is made in the page and
-through the frontend API, and each check (`CORE_API_VERIFY`) reads the
-running server, so the page's own work is what is checked. On the API path the browser-only
+`make test` runs `make test-steps`. In the browser (`run-step-tests.ts
+ui`), a session step is made in the page and through the frontend API,
+and each check (`CORE_API_VERIFY`) reads the running server, so the
+page's own work is what is checked. On the API path the browser-only
 steps are skipped, so a test still builds and checks its data there.
 
 ### The common steps (`shared-fixtures/common/`)

@@ -427,13 +427,13 @@ provides at minimum:
 | Lateral reference | `relation_id` | a direct reference to another box, held in the current version's `relation` field |
 | List current children | `WHERE parent_id = ?` against `current_entities` | `entity-children` (scans the flat `*all-entities*` registry for a matching reference) |
 | Full version history | `WHERE entity_id = ?` against `entities`, ordered | `entity-history` |
-| Withdrawal fact log | the separate `entity_revoke` table | `revoked-by`, a second, non-versioned field on the box itself |
-| Withdraw (reparent under "Withdrawn") | `revokeEntity` (reparents under `Application → Revoked`) | `entity-revoke!` (reparents under a caller-supplied bucket) |
-| Withdrawal precondition: no dangling lateral references | `getEntityLinksPointingAt` | `entity-links-pointing-at` |
-| Dimension / value | a Hierarchy grouping and its values (`ensureHierarchy`/`ensureHierarchyValue`) | not yet built in the experimental mirror |
-| Pattern 1 (classification tag) | `setHierarchyParent` | not yet built in the experimental mirror |
+| Withdrawal fact log | a `Retired` relation, itself a new version of the entity | `revoked-by`, a second, non-versioned field on the box itself |
+| Withdraw | `revokeEntity` (relates it `Retired`; it stays in the history, no longer in the tree) | `entity-revoke!` (reparents under a caller-supplied bucket) |
+| Withdrawal precondition | `revokeEntity` refuses an account with postings, or an entity with things still under it | `entity-links-pointing-at` |
+| Dimension / value | a Hierarchy grouping and its values (`createHierarchy`/`createHierarchyValue`) | not yet built in the experimental mirror |
+| Pattern 1 (classification tag) | `setHierarchyTag` (`ops.setGroup`) | not yet built in the experimental mirror |
 | Pattern 2, Prototype | `defineProductShape` | not yet built in the experimental mirror |
-| Pattern 2, Instance | `ensureProductInstance`, identified by a stored, flat array of the chosen values' own stable ids (`combination_ids`) — satisfying §B.4's stability requirement by construction | not yet built in the experimental mirror |
+| Pattern 2, Instance | an instance: its account found by the chosen values (`Instance.productAccount`) | not yet built in the experimental mirror |
 
 Neither implementation gets to redefine any of the terms on the left —
 this table exists precisely so the next person extending either one can

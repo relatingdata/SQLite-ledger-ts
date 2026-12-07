@@ -575,7 +575,7 @@ export const sources: Record<string, (business: string, ledger: string) => Promi
     return all.filter((l) => l.location_type === 'Retail' && l.city === city).map((l) => ({ value: l.name, label: l.name }));
   },
   /** The currencies this ledger has amounts in, the home currency first
-   * (a money report's Currency: docs/pm-reports-reference.md, "Reports by
+   * (a money report's Currency: docs/pm-core-middleware.md, "Reports by
    * currency"). */
   currencies: async (business, ledger) =>
     (await getReportCurrencies(asBusinessName(business), asLedgerName(ledger))).map((c, i) => ({ value: c, label: i === 0 ? `${c || t('Home currency')} (${t('Home currency').toLowerCase()})` : c })),
@@ -936,8 +936,8 @@ export const actions: Record<string, (c: Context, v: Values, lines: Line[]) => P
     await placeSalesOrder(asBusinessName(c.business), asLedgerName(c.ledger), { reference: v.reference.trim(), party: v.customer, item: v.item, quantity: parseQuantity(v.quantity), price_minor: parseMinorUnits(v.price), location: v.deliveryLocation, transdate: v.transdate, description: v.description });
     return `Sales Order ${v.reference} placed for ${v.customer}.`;
   },
-  /** A quotation (side AR) or a request for quotation (side AP): an order
-   * staged but not posted until it is accepted. */
+  /** A quotation (side AR) or a request for quotation (side AP): a sales
+   * or purchase order placed in draft (the core's QUOTATION_CALLS). */
   quotation: async (c, v) => {
     if (!v.reference?.trim() || !v.party || !v.item || !v.quantity || !v.price) {
       throw new Invalid(`Reference, ${c.side === 'AP' ? 'provider' : 'customer'}, item, quantity, and price are all required.`);
@@ -3492,7 +3492,7 @@ export const proposals: Record<string, (c: Context, v: Values) => Promise<Propos
   },
   /** The whole position as at the year end stated in the home currency:
    * each foreign currency's net assets at its rate, against the
-   * translation reserve (docs/pm-reports-reference.md). */
+   * translation reserve (docs/pm-core-middleware.md). */
   translate: async (c, v) => {
     const p = await previewTranslation(asBusinessName(c.business), asLedgerName(c.ledger), v.asOfDate);
     if (p.postings.length === 0) throw new Error(t('Nothing to translate: the position in the home currency is already as at this date.'));

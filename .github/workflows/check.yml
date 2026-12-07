@@ -1,7 +1,7 @@
 # The manual and the code may not differ. Every push and pull request runs
-# the unit tests and every manual gate (`make test`, which ends with
-# `make check-manual`), the storage engine's own suite, and the Wine Retail
-# simulation against its exact expected figures (`make test-e2e`).
+# the unit tests, the standalone tests through the core's frontend API and
+# every manual gate (`make test`, which ends with `make check-manual`), and
+# the four tutorials (`make test-e2e-tutorials`).
 # Documented in docs/pm-build-and-tooling.md, "Gates".
 name: check
 on:
@@ -18,14 +18,9 @@ jobs:
       - uses: erlef/setup-beam@v1
         with:
           otp-version: '25'
-          gleam-version: '1.17.0'
-      - name: SQLite command-line program (the storage engine writes through it)
-        run: sudo apt-get update && sudo apt-get install -y sqlite3
       - name: Install
         run: make install
       - name: Unit tests and the manual gates
         run: make test
-      - name: Storage engine tests
-        run: make test-storage-engine
-      - name: Wine Retail simulation against its exact figures
-        run: make test-e2e
+      - name: The four tutorials
+        run: make test-e2e-tutorials

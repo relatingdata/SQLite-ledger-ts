@@ -8,7 +8,7 @@ wraps bare values passed where a branded type is expected).
 | Skill | Mandatory? | Purpose |
 |---|---|---|
 | `backend-first-testing` | Yes | Prove a backend bug at the lowest level that shows it (SQL, then a backend call), not in a browser. |
-| `branded-types-not-primitives` | Yes | A parameter or field naming a kind of thing takes its branded type (`ItemName`, `UserId`, `EntityId`), never a bare `string` or `number`. |
+| `branded-types-not-primitives` | Yes | A parameter or field naming a kind of thing takes its branded type (`ItemName`, `AccountName`, `LedgerName`), never a bare `string` or `number`. |
 | `continual-skill-improvement` | No (a practice) | Skills come from incidents, are followed, and are revised when use shows them wrong. |
 | `design-driven-development` | For non-trivial work | Write a plan (`docs/<feature>-plan.md`: scenario, what exists, scope) before code. |
 | `documentation-coverage-enforcement` | Yes | `make check-docs-coverage` fails when an exported backend name, Makefile target or route is not in the manual. |

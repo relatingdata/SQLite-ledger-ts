@@ -123,47 +123,52 @@ gives it a border and embedded legend), never a `<label>`-wrapped
 `<input>` — the same native mechanism as the outer panel, all the way
 down.
 
-### Every transaction-posting screen, its backend calls, and how it posts
+### Every transaction-posting screen and its backend calls
 
-| Screen (route) | Backend calls | Posts via |
-|---|---|---|
-| Invoiced Sale (`/arap/ar-sale`) | `postOnAccountInvoice` | `postJournalEntry` |
-| AR Receipt (`/arap/ar-receipt`) | `stageARReceipt`, `postARReceipt` | `postJournalEntry` |
-| Invoiced Purchase (`/arap/ap-purchase`) | `postOnAccountInvoice` | `postJournalEntry` |
-| AP Payment (`/arap/ap-payment`) | `stageAPPayment`, `postAPPayment` | `postJournalEntry` |
-| Cash Sale (`/arap/cash-sale`) | `completePosSale` | `postJournalEntry` |
-| Cash Purchase (`/arap/cash-purchase`) | `completeCashPurchase` | `postJournalEntry` |
-| POS Terminal (`/pos`) | `completePosSale` | `postJournalEntry` |
-| General Journal (`/post`) | `stageLine`, `postJournalEntry` | `postJournalEntry` |
-| Purchase Order (`/stock/po`) | `placePurchaseOrder` | one entry (On Order) |
-| Sales Order (`/stock/so`) | `placeSalesOrder` | one entry (On Order) |
-| Stock Receipt (`/stock/stock-receipt`) | `receiveOrder` | one entry: the stock, its value and the order released |
-| Stock Dispatch (`/stock/stock-dispatch`) | `dispatchOrder` | one entry: the sale, its cost and the order released |
-| Stock Transfer (`/stock/transfer`) | `transferItems` | `commitStagedQuantityMovement`, then `postJournalEntry` (the value, when it has a cost) |
-| Stock Take (`/stock/stock-take`) | `completeStockTake` | both |
-| Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems` | both |
-| HR wage payment (`/hr`) | `payEmployeeWages` | `postJournalEntry` |
-| Recurring transactions (`/post`, recurring; listed on `/recurring`, `listRecurringJournals`) | `createRecurringJournal` | written directly (*The Journal API*, "The three posting paths") |
-| Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` | `postJournalEntry` |
-| Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` | `postJournalEntry` (the bank's own items) |
-| Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` | `placeOrder` (memo, as a purchase order) |
-| Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` | `createInvoice` (recorded as posted by the dispatch) |
-| Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` | `dispatchItems`, `receiveItems`, `postJournalEntry` |
-| Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` | `SHIP-<dispatch>` (freight) |
-| Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` | none: the catalog posts nothing |
-| Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` | `<card>`, `<card>-OUT`, `JOB-<job>-CLOSE` |
-| Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` | none (opens each tax's account) |
-| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` | none (opens bank accounts) |
-| Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` | `postInvoice` |
-| Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
-| General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` | `postJournalEntry` |
-| Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` | `postJournalEntry` |
+| Screen (route) | Backend calls |
+|---|---|
+| Invoiced Sale (`/arap/ar-sale`) | `postOnAccountInvoice` |
+| AR Receipt (`/arap/ar-receipt`) | `stageARReceipt`, `postARReceipt` |
+| Invoiced Purchase (`/arap/ap-purchase`) | `postOnAccountInvoice` |
+| AP Payment (`/arap/ap-payment`) | `stageAPPayment`, `postAPPayment` |
+| Cash Sale (`/arap/cash-sale`) | `completePosSale` |
+| Cash Purchase (`/arap/cash-purchase`) | `completeCashPurchase` |
+| POS Terminal (`/pos`) | `completePosSale` |
+| General Journal (`/post`) | `stageLine`, `postJournalEntry` |
+| Purchase Order (`/stock/po`) | `placePurchaseOrder` |
+| Sales Order (`/stock/so`) | `placeSalesOrder` |
+| Stock Receipt (`/stock/stock-receipt`) | `receiveOrder` |
+| Stock Dispatch (`/stock/stock-dispatch`) | `dispatchOrder` |
+| Stock Transfer (`/stock/transfer`) | `transferItems` |
+| Stock Take (`/stock/stock-take`) | `completeStockTake` |
+| Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems` |
+| HR wage payment (`/hr`) | `payEmployeeWages` |
+| Recurring transactions (`/post`, recurring; listed on `/recurring`, `listRecurringJournals`) | `createRecurringJournal` |
+| Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` |
+| Reconciliation (`/reconciliation`) | `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation` |
+| Generate Purchase Orders (`/order-entry/generate-po`) | `proposePurchaseOrders`, `generatePurchaseOrders` |
+| Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` |
+| Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` |
+| Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` |
+| Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` |
+| Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` |
+| Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` |
+| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` |
+| Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
+| Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` |
+| General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
+| Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
+
+Each call does its whole operation in one transaction, posting what it
+posts as entries through the core (*The Core Middleware*); a screen
+builds no journal lines of its own.
 
 The Cash screen (`/cash`) is an index of tiles: the cash sale and
 purchase, receipt and payment, Reconciliation and Exchange Rates.
 
-Every one of these stages into the one `journal_entry_staging` table
-(*The Journal API*, "Staging").
+An entry typed a line at a time, or held for a second person to approve,
+is staged in the ledger until posted or discarded (`staging.ts`; *The
+Core Middleware*, "Files").
 
 Every screen is built: none uses the stub template (`not-implemented`,
 marked ⚠️ in the menu) now. The Screens Inventory below would mark one
@@ -187,20 +192,19 @@ further lines are line items (a cart's lines, a journal's lines).
 `auth.current`, turn an `error` response line or an unreachable
 backend into an `ApiError`, and clear the session on a `401`.
 `callRow` reads a one-line result (`ok,value,…`) and `callTable` a
-header row and data rows. Each call's positional order is documented
-at its entry in `backend/src/call-dispatch/`. The one other request,
+header row and data rows. Each call's positional order is its `params`
+in the core's `CORE_CALLS` (`backend/src/core/api.ts`). The one other request,
 `request<T>`, fetches `/health` for `checkVersion`.
 `frontend/src/lib/matrix-api.ts` makes its own `/api/call` requests
 (below).
 
-![A screen's call: api.ts sends one CSV request to /api/call, a call-dispatch entry checks it and calls db.ts, and the reply comes back as a row, a table or an error.](diagrams/frontend-call-flow.svg)
+![A screen's call: api.ts sends one CSV request to /api/call, the core's call entry reads it and runs one operation, and the reply comes back as a row, a table or an error.](diagrams/frontend-call-flow.svg)
 
 **Branded types are declared again here, not imported**: the frontend
 and backend are separate TypeScript projects. `BusinessName`,
 `LedgerName`, `AccountName` and the rest, with `asBusinessName`,
-`asLedgerName` and the other `as…Name()` functions, mirror the
-backend's (*Core Domain Reference*, "Entity identity resolution:
-scoped lookups, and branded types").
+`asLedgerName` and the other `as…Name()` functions, name the
+kinds of thing the core's calls take by name.
 
 **`checkVersion()`** compares the frontend's own build-time
 `__APP_VERSION__` against the backend's live-reported version
@@ -215,8 +219,7 @@ share a name (Open Container's `Remaining`/`Occupied` leaves, one per
 combination), so wherever the backend has resolved an account id
 (`StagedLine.accountId`, `CloseBooksPreview`'s per-line `accountId`,
 the Storage Capacity accounts) the frontend sends that id back when
-staging. The backend's `findLedgerScopedAccount` (`db-journal.ts`)
-applies the same rule (*The Journal API*).
+staging, and the core finds the account by that id.
 
 **What an action posts is the core's to decide.** Open Container
 (`openStorageContainer`), Receive Into Storage (`receiveIntoStorageStock`),
@@ -235,9 +238,7 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
 - `createProvider`/`createCustomer`/`createEmployeeContact` give the
   new entity its Contact Type at once.
 - `saveLocation` and `createLocation` both pass the business, so the
-  backend finds the location under that business, not its same-named
-  Storage node (*Core Domain Reference*, "Locations are found under
-  their business").
+  core finds the location under that business's `Locations`.
 - `getActiveLedger`, `getProfitCenters` and
   `setSessionProfitCenter` back the Session screen's ledger and Profit
   Center pickers.
@@ -251,7 +252,7 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
   combination mechanism, with hierarchies set up on `/setup/hierarchy`.
 - `LocationInput.timezone` is a real IANA identifier, required, since
   a location's transactions record against that location's own local
-  calendar day (see `todayAtLocation` in the Stock API chapter).
+  calendar day.
 - `getLocationCurrencies`/`nominateLocationCurrency`: the further
   currencies a location trades in, usually none.
 - `getStorageSpaceReport`: Storage Capacity accounts live under each
@@ -325,7 +326,7 @@ would risk overflow on a narrow screen).
 
 **Display language on login** sets only the login form's language.
 It is the person's earlier choice if they made one, else the system
-default (`getDefaultLanguage`, *The Entity Model*), else English. If the
+default (`getDefaultLanguage`, the application's `Languages` › `Default`), else English. If the
 language list fails to load, the form stays in English.
 
 RTL mirroring here needs an explicit override because absolute
@@ -354,8 +355,7 @@ Tests (*Testing: Unit*, "Running the tests"):
   `formatAmount`.
 - **`reports/new-stock-on-hand/+page.svelte`**: the axis choices are
   Item, Location and Consolidated, plus the business's hierarchies once
-  they load (*Core Domain Reference*, "Hierarchies and
-  multi-dimensional reporting").
+  they load (`getAxisValues`).
 - **`/setup/bank-accounts`** (generated, list template): a bank account
   can be registered for the business or for any value of its location
   hierarchies (`bankScopes`), from the postable asset accounts not yet
@@ -415,26 +415,36 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 Among the generated pages are `/account/password` (Account Settings:
 the user's own password, page size, number format and date format),
-`/reports/stock-out-risk` (`getStockOutRiskReport`; *The Stock API*,
-"Reorder, lead times, and stock-out risk") and `/setup/tree` (the whole
+`/reports/stock-out-risk` (`getStockOutRiskReport`; *The Core
+Middleware*, "Reorder levels") and `/setup/tree` (the whole
 entity tree, read-only, template `tree`).
 
 Section pages of tiles, one per screen in the section (template
 `tiles`): `/arap`, `/stock` and `/reports`.
 
-Hand-written list pages: `/invoices` (Sales and Purchase Invoices:
-`listInvoices`, `countInvoices`, `getInvoiceById`,
-`getInvoiceOutstanding`; *Core Domain Reference*, "Reading invoices")
+Generated list pages (template `forms`): `/invoices` (Sales and Purchase Invoices:
+`listInvoices`, `getInvoiceById`,
+`getInvoiceOutstanding`; *The Core Middleware*, "Invoices")
 and `/projects` (clocking employees in and out of projects:
-`clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`; *The
-Journal API*, "Employee project-clock functions").
+`clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`; *Core
+Domain Reference*, "Clocking on to a project's expense account").
 
 Generated report pages (template `report`, `screen-runtime.ts`
 `reports.…`): `/reports/sales` (`reports.sales`), `/reports/trial-balance`, `/reports/balance-sheet` and
 `/reports/statement` (next section), `/reports/below-reorder`
 (`reports.belowReorder`), `/reports/business-configuration`
 (`reports.businessConfiguration`), `/reports/cash-flow-forecast`
-(`reports.cashFlow`) and `/reports/reminders` (`reports.reminders`).
+(`reports.cashFlow`), `/reports/reminders` (`reports.reminders`),
+`/reports/storage-space` (`reports.storageSpace`: each location's
+installed, occupied and remaining space per storage unit,
+`getStorageSpaceReport`) and `/journal` (`reports.journalEntries`: the
+ledger's posted entries a page at a time, `listJournalEntries`).
+
+Quotations (`/arap/quotations`, to a customer) and Requests for Quotation
+(`/arap/rfq`, from a provider) are transaction screens (template
+`transaction`) with one action, `actions.quotation`, the screen's `Side`
+(AR or AP) choosing which: `createQuotation` or `createRfq` (*The Core
+Middleware*, "Files", `QUOTATION_CALLS`).
 
 ## Generated transaction and report screens
 
@@ -450,8 +460,7 @@ behaviour in `frontend/src/lib/screen-runtime.ts` it calls:
   required. Otherwise `onAccount` calls `postOnAccountInvoice`, which
   creates the invoice, receives or dispatches the lines whose item is in
   the business's catalogue at the chosen location (then required), and
-  posts it, in one transaction (*Core Domain Reference*, "Cash Sale
-  and Cash Purchase"). Tax comes from the tax-rate field
+  posts it, in one transaction. Tax comes from the tax-rate field
   (`totals.taxRate`).
 - **Purchase Order** (`actions.purchaseOrder`). Choosing an item fetches
   its sources (`reactions.itemSources`): the provider list becomes the
@@ -464,7 +473,7 @@ behaviour in `frontend/src/lib/screen-runtime.ts` it calls:
   the on-hand quantity follows the item and source
   (`reactions.onHand`, `reactions.fromLocationChanged`). One call,
   `transferItems`, moves the stock and its value at first-in-first-out
-  cost, as every other caller does (*Stock API*).
+  cost (*Application Configuration*, "First in, first out").
 - **Statement** (`reports.statement`): the customer's invoices as of a
   date, with total, paid and outstanding, from `getCustomerStatement`.
 - **Trial Balance** (`reports.trialBalance`): one group per currency,
@@ -618,9 +627,8 @@ on account to a named customer. A scan (Enter in the product field,
 that name, then the first whose name contains it, and adds one of it
 to the cart (a `Lines` section: quantity, unit price, tax, each
 editable); `states.posSale` totals the cart and the change due.
-A combination item's price comes from the server
-(`getItemPriceForCurrency`, its exact combination first); the screen
-never falls back to the item's base retail price or to 0.
+A line's price, when the screen sends none, is the item's `Retail
+Price` (`completePosSale`); an item with none is refused, never sold at 0.
 `formActions.completePosSale` completes the sale (`completePosSale`,
 tax to Sales Tax Payable) and says its reference, total and change.
 
@@ -641,8 +649,7 @@ retained earnings account (`equityAccounts`: the postable accounts
 under Equity, Owner's Equity first and chosen). Picking a period
 (`periodChosen`) sets the as-of date to its end and, when the rollover
 goes into a new ledger not yet named, names it `Actual <period label>`,
-which the person can change (*Core Domain Reference*, "Reporting
-periods").
+which the person can change (`getReportingPeriods`).
 
 **Close Books** (`proposals.closeBooks`, `accepts.closeBooks`): the
 proposal is `previewCloseBooks`'s lines, broken down by Location and
@@ -740,11 +747,10 @@ closed period. Cancel clears the entry.
 
 **Accounts offered** (`sources.journalAccounts`): postable accounts with no
 children, of the business's own Chart of Accounts prototype (the
-relation each prototype account and each business carries,
-`backend/schema/00-core.sql`), plus accounts with no prototype at all
+relation each prototype account and each business carries), plus accounts with no prototype at all
 (contacts, and the business's own copied accounts). A child that a
 rollover made, named after the new ledger and related to it
-(*Reports*, "Rollover"), does not count as a child: the account it
+(`rolloverToNewPeriod`), does not count as a child: the account it
 carries forward is still offered, and the ledger node is not.
 
 **One side per line**: typing a debit clears the line's credit, and the
@@ -890,8 +896,8 @@ with `saveBusinessTypeAnswers`.
 and its start from `formInitials.newBusiness`; the frequency, annual by
 default, a parameter, as is the business type) are passed to
 `createBusiness` by `formOutcomes.createBusiness`, which stores them
-with `setBusinessReportingPeriod` (*Core Domain Reference*, "Reporting
-periods"); further currencies taken as cash are optional. The home
+as the business's `Financial Year Start` and `Reporting Frequency`
+(`getReportingPeriods` reads them back); further currencies taken as cash are optional. The home
 currency (`homeCurrency`, AUD by default) is entered before creation and
 passed to `createBusiness`, which records it with the business. The outcome
 names the ledgers and the business's own admin user and password,
@@ -955,9 +961,8 @@ hierarchy's value ↔ its parent value, and Employee ↔
 Department/Manager:
 
 - **A Location's value of the location hierarchy** is a tag on the Location
-  (`setHierarchyTag`/`deleteHierarchyTag`, `frontend/src/lib/api.ts` —
-  `setHierarchyParent`/`deleteHierarchyParent` on the backend,
-  `backend/src/db.ts`). A location's real `parent_id` never changes —
+  (`setHierarchyTag`/`deleteHierarchyTag`, `frontend/src/lib/api.ts`,
+  the core's calls of the same names). A location's real `parent_id` never changes —
   it stays under the business's `Locations` root forever. "Moving" a
   location between values, or to "Unassigned", only changes or clears
   this tag.
@@ -975,11 +980,7 @@ Department/Manager:
   Model*, "Departments and the Org Chart").
 
 **Entry point**: a tile on New Business, and a "Business Structure"
-entry under Configuration (`migrateForMenuEntities`,
-`backend/src/db-seed.ts`). A new location's capacity account goes in
-the business's active ledger (`getActiveLedger(business) ?? 'Actual'`,
-in `createAndConfigureLocation` and `postLocation`), so a location
-added after a rollover is not filed in the closed ledger.
+entry under Configuration (a `Menu Link` of the application's `Menu`).
 
 ## `/locations` — Locations setup and storage actions
 
@@ -1028,10 +1029,9 @@ Tests (*Testing: Unit*, "Running the tests"):
 Generated transaction screens, each a variant of AP Purchase or AR Sale
 (`Variant Of`) with the party fixed (`Party=Cash`).
 
-**The party is always `Cash`**: the provider under `Accounts Payable`
-and the customer under `Customers`
-(`migrateForCashCustomerAndProvider`, `backend/src/db-seed.ts`), shown
-as a label. A purchase or sale paid at once to a named party is an AP
+**The party is always `Cash`**, shown as a label: a purchase from it is
+`completeCashPurchase` and a sale to it `completePosSale`, each paid at
+once (`actions.purchase`/`actions.sale`, `screen-runtime.ts`). A purchase or sale paid at once to a named party is an AP
 Purchase or AR Sale.
 
 **Lines**: when every line has an item, an empty one is added at the
@@ -1041,8 +1041,7 @@ submitting.
 **Submitting** makes one call, `completeCashPurchase` or
 `completePosSale` (as the POS Terminal does), which in one transaction
 posts an invoice to `Cash`, receives or dispatches the stock, and
-allocates the payment (*Core Domain Reference*, "Cash Sale and Cash
-Purchase").
+allocates the payment.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "cash-sale-storage-origin" (`shared-fixtures/tests/cash-sale-storage-origin.csv`)
@@ -1079,10 +1078,9 @@ value is never moved within itself.
 Retail, in the browser's time zone) is created under the business's
 `Locations` root and tagged with its group (`setHierarchyTag`), which
 the reports that group by location read (Stock Listing, Stock
-Movement, Bank Accounts, Year-End). `getBusinessHierarchy` never lists
-`User` and `Role`, the role matrix's hierarchies
-(`ROLE_MATRIX_HIERARCHIES`, *Core Domain Reference*, "Access
-control"), so nothing groups locations by them.
+Movement, Bank Accounts, Year-End). `getHierarchyTree` never lists
+the users and roles of the role matrix, which are not hierarchies, so
+nothing groups locations by them.
 
 **Insert/Delete on the tree**: with a group selected, Insert adds a
 location in it; with a location, an employee at it
@@ -1129,8 +1127,7 @@ Items tree. Every item is created directly under the business's
 the business's Hierarchy registry (`createHierarchyValue`). Every
 hierarchy control is optional: a business with one item and no
 hierarchy works the same way, Insert then adding an unassigned item
-(*Core Domain Reference*, "Hierarchies and multi-dimensional
-reporting").
+(*Core Domain Reference*, "No hierarchy name is in the code").
 
 The tree is built from the chosen hierarchy's values (`getHierarchy`,
 so an empty value still shows) and every `Hierarchy: <hierarchy>` link
@@ -1262,7 +1259,8 @@ All shared application state, as runes:
 - **Translations** (`translations`): each vocabulary word's English name
   to its text in the session's language (`translations.current['Save']`
   may be `'Speichern'`), falling back to the English name, as the
-  backend's `localized_text` view does. The layout reloads it when the
+  core's `translations` does (the business's own vocabulary first, then
+  the application's). The layout reloads it when the
   language changes.
 
 ## `frontend/src/lib/pagination.ts` — the shared paginator

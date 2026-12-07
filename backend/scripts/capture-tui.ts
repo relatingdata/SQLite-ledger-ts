@@ -12,7 +12,7 @@
 // web chapter shows them (a capture's `then` only chooses what is shown).
 import { writeFileSync, mkdirSync } from 'fs';
 import { chromium, type Browser } from 'playwright';
-import * as db from '../src/db.js';
+import { openCore } from '../src/core/context.js';
 import { TERMINAL_SIZE, TerminalPage } from './terminal-page.js';
 
 /** A screen to capture: its menu label and the transcript's name; with
@@ -24,12 +24,14 @@ export interface Capture {
   then?: { after: string; act: (page: TerminalPage) => Promise<void> }[];
 }
 
-/** The route the menu's link with this label opens (getMenuTree, as the sidebar shows it). */
+/** The route the menu's link with this label opens (the application's Menu, as the sidebar shows it). */
 function routeOf(label: string): string {
   if (label === 'New Business') return '/setup/new-business';
-  const link = db.getMenuTree().flatMap((section) => section.links).find((l) => l.label === label);
+  const core = openCore();
+  const menu = core.at(['Application', 'Menu']);
+  const link = core.things(menu.id, 'Menu Section').flatMap((section) => core.things(section.id, 'Menu Link')).find((l) => (core.value(l.id, 'Label') ?? l.name) === label);
   if (!link) throw new Error(`The menu has no link "${label}".`);
-  return link.href;
+  return core.value(link.id, 'Href') ?? '';
 }
 
 export async function captureTutorialScreens(business: string, outDir: string, screens: Capture[], ledger = 'Actual'): Promise<void> {

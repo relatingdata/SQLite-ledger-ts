@@ -1,6 +1,6 @@
 // Invoices in the core: a sales (AR) or purchase (AP) invoice kept as a
 // thing of the business, written as a draft and posted once. The same
-// rules as the original middleware's (docs/pm-domain-reference.md,
+// rules as the original middleware's (docs/pm-core-middleware.md,
 // "Invoices — AR and AP share one mechanism"), in the core's own terms.
 // Docs: docs/pm-core-middleware.md, "Invoices".
 import { Instance, NotFound, Refused, today } from './core.js';

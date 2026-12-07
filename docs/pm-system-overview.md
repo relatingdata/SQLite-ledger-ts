@@ -10,33 +10,23 @@ Decision Log** (`make historical-manual`).
 A double-entry ledger application ("Better Brighter Multi-Ledger") on
 a small SQLite schema: the `entities` table holds the whole tree
 (businesses, accounts, locations, items, vocabulary, translations,
-users), and `account`, `journal` and `journal_line` hold balances and
-postings, with `journal_entry_staging` for entries being built
-(*Build, Run & Tooling*, "The four permanent tables"). See Part
-II, "The Entity Model," for the one mechanism everything else in this
-system is built on.
+users), and `journal` and `journal_line` hold the postings (*Build, Run
+& Tooling*, "The three tables"). See Part II, "The Entity Model," for
+the one mechanism everything else in this system is built on.
 
 ## The two halves, and how they talk
 
-- **Backend** — `backend/src/`, Express + `better-sqlite3`, runs
+- **Backend** — `backend/src/`, Express + SQLite, runs
   identically under Node, Bun, or Deno (see "Build, Run & Tooling").
   Owns the database; the frontend never touches SQLite directly.
 - **Frontend** — `frontend/src/`, SvelteKit 5 + Svelte 5 (runes) + Vite,
   talks to the backend only over its HTTP API.
 - **Middleware** — the business rules that turn what a form carries into
-  journal entries and records — exists twice in the backend today: the
-  original (`db*.ts`, dispatched through `call-dispatch/`), which the web
-  and terminal frontends use, and the simplified **core**
-  (`backend/src/core/`), which the step runner and all three tutorials
-  use through its frontend API, and which serves `/api/call` when the
-  backend is started with `MIDDLEWARE=core`. See "The Core Middleware."
-- **Storage engine** — `storage_engine/`, a Gleam service compiled to
-  Erlang and run on the BEAM (not compiled to TypeScript), serving HTTP
-  on port 8090. It holds the same schema and its rules. The original
-  middleware's entity driver can use it (`ENTITY_DRIVER=gleam`), but the
-  backend's default driver is still `sql`, in-process better-sqlite3:
-  under `gleam` the tutorials fail on database locks (see "The Core
-  Middleware", "The storage engine").
+  journal entries and records — is the **core** (`backend/src/core/`):
+  two stores and four calls, reached through its frontend API at
+  `/api/call` by the web and terminal frontends and by the step runner.
+  See "The Core Middleware." (The original middleware it replaced is
+  described, as history, in the Historical Design & Decision Log.)
 - **Terminal UI** — `tui/`, the web front end's own pages rendered in
   a terminal by svelterm, so another client of `/api/call` through the
   web's own code (`docs/tui-design.md`).
@@ -59,8 +49,8 @@ way this manual has.
 ```
 make install              # one install, all three workspaces
 make dev                  # backend :3001, frontend :5173, together
-make test                 # unit/sanity tests - see "Testing: Unit & Compile-Level"
-make test-e2e             # full simulation + exact-figure check - see "Testing: The Test-Runner..."
+make test                 # unit tests, standalone tests and the gates - see "Testing: Unit & Compile-Level"
+make test-e2e-tutorials   # the four tutorials - see "Testing: The Test-Runner..."
 make manual                     # User Manual PDF
 make programmer-manual          # this manual
 make historical-manual          # the full design/decision archive

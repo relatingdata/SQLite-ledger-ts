@@ -1,7 +1,7 @@
 // Bank reconciliation in the core: a bank statement matched against the
 // ledger's postings to one bank account, the bank's own items posted, and
 // the reconciliation closed. The same rules as the original middleware's
-// (docs/pm-reports-reference.md, "Bank reconciliation"), in the core's own
+// (docs/pm-core-middleware.md, "Bank reconciliation"), in the core's own
 // terms. Docs: docs/pm-core-middleware.md, "Bank reconciliation".
 import { Instance, NotFound, Refused } from './core.js';
 import type { Node } from './store.js';

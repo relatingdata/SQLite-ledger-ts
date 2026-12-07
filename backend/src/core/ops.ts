@@ -262,7 +262,7 @@ export function itemSource(inst: Instance, itemName: string, providerName: strin
 
 /** Puts a thing in a group: one relation, named after the hierarchy. An
  * item goes only in an item hierarchy, a location only in a location
- * hierarchy (docs/pm-domain-reference.md). */
+ * hierarchy (docs/pm-core-middleware.md). */
 export function setGroup(inst: Instance, thingName: string, hierarchy: string, value: string): void {
   inst.store.tx(() => {
     // A value nests under another value of its hierarchy, never under
@@ -299,8 +299,8 @@ function valueNode(inst: Instance, hierarchy: string, name: string): Node | unde
 }
 
 /** A hierarchy of the business as a tree: every value, then every item or
- * location in one, each with the value it is within (docs/pm-domain-reference.md,
- * "Values nest to any depth"). */
+ * location in one, each with the value it is within (docs/pm-core-middleware.md,
+ * "Files"). */
 export function hierarchyTree(inst: Instance, hierarchy: string): { name: string; kind: 'value' | 'location' | 'item'; parent: string | null }[] {
   const node = inst.existing('Hierarchy', hierarchy);
   if (!node) return [];
@@ -318,7 +318,7 @@ export function hierarchyTree(inst: Instance, hierarchy: string): { name: string
 }
 
 /** Hierarchy prototypes, kept under the global instance's Application
- * (docs/pm-domain-reference.md, "Hierarchy prototypes"): a prototype
+ * (docs/pm-core-middleware.md, "Hierarchy prototypes"): a prototype
  * records what it is of and keeps each value under its parent. */
 function prototypesRoot(inst: Instance): Node {
   return inst.core.ensure('Hierarchy Prototypes', inst.core.at(['Application']).id, inst.id);

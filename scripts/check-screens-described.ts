@@ -9,8 +9,9 @@
 //   frontend/src/routes) is listed;
 // - every listed one exists, so deleting a screen removes it from the list;
 // - no route is both generated (has a Template) and hand-written;
-// - a menu link (backend/src/db-seed.ts) is marked notImplemented exactly
-//   when its screen's template is `not-implemented`.
+// - a menu link (application/application.entities, Menu) is marked
+//   "Not Implemented"=yes exactly when its screen's template is
+//   `not-implemented`.
 //
 // Run via `make check-screens-described`; part of `make check-manual`.
 import { execSync } from 'node:child_process';
@@ -49,14 +50,13 @@ for (const line of entities.split('\n')) {
   screens.add(m[1]);
   if (/Template=not-implemented\b/.test(line)) stubs.add(m[1]);
 }
-const seed = readFileSync(join(ROOT, 'backend/src/db-seed.ts'), 'utf8');
-const menuLinks = [...seed.matchAll(/href: '([^']+)'(, notImplemented: true)?/g)].map((m) => ({ href: m[1], flagged: m[2] !== undefined }));
+const menuLinks = [...entities.matchAll(/:"Menu Link" Href="([^"]+)"([^\n]*)/g)].map((m) => ({ href: m[1].replace(/\?.*$/, ''), flagged: /"Not Implemented"=yes/.test(m[2]) }));
 
 const failures: string[] = [];
 for (const link of menuLinks) {
   if (!screens.has(link.href)) continue;
-  if (link.flagged && !stubs.has(link.href)) failures.push(`Menu link ${link.href} is marked notImplemented in backend/src/db-seed.ts, but its screen is built: remove the flag.`);
-  if (!link.flagged && stubs.has(link.href)) failures.push(`Menu link ${link.href} leads to a not-implemented screen: mark it notImplemented in backend/src/db-seed.ts.`);
+  if (link.flagged && !stubs.has(link.href)) failures.push(`Menu link ${link.href} is marked "Not Implemented" in the Menu, but its screen is built: remove the flag.`);
+  if (!link.flagged && stubs.has(link.href)) failures.push(`Menu link ${link.href} leads to a not-implemented screen: mark it "Not Implemented"=yes in the Menu.`);
 }
 const compare = (what: string, actual: string[], list: string[]) => {
   for (const a of actual) if (!list.includes(a)) failures.push(`${what} ${a} is written by hand but not listed in docs/pm-application-config.md: describe it in application/application.entities instead.`);

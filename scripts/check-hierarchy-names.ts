@@ -1,7 +1,7 @@
 // Fails if a hierarchy the business names for itself is named in the code.
 //
 // A business names its own hierarchies of its items and its locations
-// (docs/pm-domain-reference.md, "No hierarchy name is in the code"). The
+// (docs/pm-domain-concepts.md, "No hierarchy name is in the code"). The
 // names the fixtures give them (Division, Category, Size, ...) are
 // collected from every step that creates one, and none may appear as a
 // string literal in the application's code: backend/src (the Vocabulary
@@ -45,13 +45,13 @@ for (const file of walk(join(ROOT, 'shared-fixtures'))) {
 // Names the application also gives an entity of its own, with what that
 // entity is: a literal there names it, not the business's hierarchy.
 const APPLICATION_NAMES: Record<string, string> = {
-  Storage: "the Chart of Accounts branch holding each location's storage-space accounts (db.ts, ensureLocationStorageRoot)",
+  Storage: "the Chart of Accounts branch holding each location's storage-space accounts",
 };
 for (const name of Object.keys(APPLICATION_NAMES)) names.delete(name);
 
 // --- the code ----------------------------------------------------------------------
 const CODE = /\.(ts|svelte)$/;
-const EXCEPT = new Set(['backend/src/db-seed.ts']);
+const EXCEPT = new Set<string>();
 const files = [
   ...['backend/src', 'frontend/src', 'tui/src'].flatMap((d) => walk(join(ROOT, d))).filter((f) => CODE.test(f) && !EXCEPT.has(rel(f))),
   join(ROOT, 'backend/scripts/step-runner.ts'),
@@ -91,7 +91,7 @@ console.log(`Hierarchy names the fixtures create: ${[...names].sort().join(', ')
 if (found.length > 0) {
   console.error(`❌ ${found.length} hierarchy name(s) in the code:`);
   for (const f of found) console.error(`   ${f}`);
-  console.error('A business names its own hierarchies; take the name from the data (docs/pm-domain-reference.md).');
+  console.error('A business names its own hierarchies; take the name from the data (docs/pm-domain-concepts.md).');
   process.exit(1);
 }
 console.log(`✅ PASS: no hierarchy name in ${files.length} code files or application/application.entities.`);

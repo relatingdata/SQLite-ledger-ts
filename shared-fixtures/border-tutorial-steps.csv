@@ -13,7 +13,7 @@
 "Include","common/bank-account.csv"
 # The owner's capital, in CAD.
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","1000000"
-"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-1000000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-1000000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 # One store on the border, one item, bought in CAD.
 "Create Location","${business}","Border Store","Stanstead","Retail","120","10"

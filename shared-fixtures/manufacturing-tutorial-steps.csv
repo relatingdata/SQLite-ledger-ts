@@ -10,7 +10,7 @@
 # cash, before any real trading - the same real, two-staged-lines-
 # then-one-post sequence the Retail tutorial uses.
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","2000000"
-"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-2000000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-2000000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 # Two real, distinct storage locations - raw materials in one,
 # finished assemblies in the other - genuinely different from
@@ -118,7 +118,7 @@
 # per assembly moves its own, real, BOM-computed cost from the
 # consumed raw materials' own accounts into the assembly's own
 # account - the exact, same "an item is itself a real, postable
-# account" convention db-journal.ts's own postOrderReceipt/
+# account" convention the original middleware's postOrderReceipt/
 # postOrderDispatch already use (asAccountName(staged.item)) - so the
 # real dollar value of inventory on hand tracks the real physical
 # movement, never a hardcoded, invented pair of inventory accounts.

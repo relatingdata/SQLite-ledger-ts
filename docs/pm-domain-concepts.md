@@ -3,6 +3,26 @@
 Where the app models four things people expect an ERP to have, and
 what it does not have.
 
+## No hierarchy name is in the code
+
+A business names its own hierarchies; "Division" and "Category" are only
+suggestions in the User Manual and words in the Vocabulary. A business
+can have none, or several of each kind (Region and Store Format for its
+locations, Category and Bottle Size for its items). Each hierarchy under
+`{business} › Hierarchy` records what it is of (`Hierarchy Of`, its
+`Items` or `Locations`). `make check-hierarchy-names`
+(`scripts/check-hierarchy-names.ts`) collects every hierarchy name the
+fixtures create and fails if one appears as a string literal in
+`backend/src`, `frontend/src`, `tui/src`, the step runner and its
+frontend API client, or the code of `application/application.entities`.
+Comments and a word shown through a translation lookup are not code that
+names a hierarchy; nor is a literal naming an entity of the application's
+own that a tutorial's hierarchy happens to share a name with (the gate's
+`APPLICATION_NAMES`: `Storage`, the Chart of Accounts branch of each
+location's storage accounts). The hierarchies the application defines for
+itself (Department, Profit Center, Storage Tier) are described where they
+are used.
+
 ## Sale and purchase of services (non-inventory items)
 
 A service is an item that is not stored (Storable = no; Goods & Services
@@ -19,69 +39,49 @@ marks it "Service"). It is received and dispatched like any other item.
   in every financial one (Trial Balance, P&L, Balance Sheet, Sales
   Report).
 
-Tests (*Testing: Unit*, "Running the tests"):
-- "a service dispatch (no item, no item_qty, no unit_cost) skips COGS and quantity movement entirely — matches the exact worked example: 10 hours @ 150.00 with 10% tax" (`backend/test/db.test.ts`)
-- "a service receipt (no item_qty) skips the quantity movement, still posts the monetary and tax legs correctly" (`backend/test/db.test.ts`)
+Test (*Testing: Unit*, "Running the tests"):
+- "a service item is ordered and sold, never stocked" (`backend/test/core.test.ts`)
 
 ## Projects
 
-Two mechanisms answer to "project".
+A project in the core (*Project Builder*) is a thing under the
+business's `Projects` branch, made when a proposal is accepted
+(`ops.acceptProposal`): its `Client`, `Requested Start`, `Target
+Completion Date`, `Proposal`, an Invoicing `Milestone`, its own `Profit
+Center` and its own expense account, `<project> — Labour & Plant`
+(`Project Expense Account`), and a copy of the proposal's lines.
 
-### A project as an expense account
+### Clocking on to a project's expense account
 
-`clockInToProject`, `clockOutOfProject` and
-`getOpenProjectClockForEmployee` (`backend/src/db-journal.ts`;
-dispatched by `call-dispatch/projects.ts` as `clockInToProject`,
-`clockOutOfProject` and `getOpenProjectClock`) take a project as the
-name of an Expense account (`projectExpenseAccount: AccountName`). The
-page is `/projects` (generated, forms template: `states.projectClock`,
-`formActions.clockIn`/`clockOut`): pick an employee and an
-account, clock in or out.
+`clockInToProject`, `clockOutOfProject` and `getOpenProjectClock`
+(`OPERATION_CALLS`, `backend/src/core/calls-operations.ts`; `ops.ts`)
+take a project as the name of its expense account. Clocking on is an
+order for an hour of the `Labour` service item at the employee's `Wage
+Per Hour`, related from the employee as its `Open Clock`; clocking off
+is a purchase on credit delivering that order, the hours worked charged
+to the expense account and owed to the employee. Plant clocks on and off
+the same way (`clockPlantIn`, `clockPlantOut`). Any expense account can
+be clocked on to: the call does not check that it belongs to a project.
 
-- The employee is a vendor selling their time: clocking in stages a
-  purchase order against the account; clocking out posts hours ×
-  the employee's wage rate against it.
-- The open clock is a child entity of the employee, `Clocked In — <PO
-  reference> — <project account> — <timestamp>`, related to `Active`.
-- There is no project record: no dates, budget, status or site.
-
-### Live Project
-
-A Live Project (*Project Builder*) is an entity under the business's
-`Live Projects` root (`PER_BUSINESS_ROOTS`, `db.ts`), with `Client`,
-`Requested Start`, `Target Completion Date`, `Schedule Risk`, `Profit
-Center` and `Project Expense Account`, and `Milestone` children
-(`Plans Submission`, `Inspection`, `Invoicing`, each with a `Due Date`).
-Accepting a Project Proposal (a quotation with recipe lines) creates
-one, with its own Profit Center and Expense account.
-
-The two meet at the account: `clockInToProject` and `clockPlantIn`
-take the Live Project's `Project Expense Account`, so time clocked
-against it is the project's cost (`getProjectCostReport`).
-`clockInToProject` does not check that an account belongs to a project.
-
-- **Where**: `backend/src/db-projects.ts` (`createLiveProject`,
-  `getLiveProject`, `listLiveProjects`, `createMilestone`,
-  `getMilestones`, `getResourceBookings`, `findNextAvailableWindow`,
-  `scheduleProjectRecipeLines`, `checkMilestoneAchievability`,
-  `provisionProjectProfitCenter`, `getProjectCostReport`), dispatched
-  by `call-dispatch/projects.ts`, `call-dispatch/plant.ts` and
-  `call-dispatch/prototypes.ts`.
+What the project has cost is that account's balance; `ops.projectMargin`
+sets it against the quoted total, and `ops.scheduleRisk` gives the
+project's `Schedule Risk`.
 
 ## Staff allocation / scheduling beyond project clock-in
 
-`setEmployeeSchedule` and `getEmployeeSchedule` (`db.ts`, dispatched
-by `call-dispatch/locations.ts`) record when an employee works at a
-location. They share nothing with project clocking: an employee's
-clock-ins and location schedule are separate facts.
+`setEmployeeSchedule` and `getEmployeeSchedule` (`SCHEDULE_CALLS`,
+`backend/src/core/calls-contacts.ts`) record when an employee works at a
+location, under the employee's `Schedules`. They share nothing with
+project clocking: an employee's clock-ins and location schedule are
+separate facts.
 
 ## Gantt charts, task dependencies, multi-project overviews
 
 There is no Gantt chart, no task or dependency between tasks, and no
-screen showing more than one project or employee at a time.
-`getResourceBookings` and `findNextAvailableWindow` do look across
-projects: a resource booked on another live project pushes a new
-booking later. That has no screen of its own.
+screen showing more than one project or employee at a time. Scheduling a
+new project's Labour and Plant lines does look across projects: a
+resource booked on another project pushes the new booking later
+(*Project Builder*, "Scheduling"). That has no screen of its own.
 
 `docs/construction-project-management-plan.md` is a design, not
 implemented: sites, tasks and budgets as child entities, a dependency

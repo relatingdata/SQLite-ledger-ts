@@ -295,7 +295,7 @@ export interface TranslationLine {
 
 const RESERVE = 'Foreign Currency Translation Reserve';
 
-/** What the translation as at a date would post (docs/pm-reports-reference.md,
+/** What the translation as at a date would post (docs/pm-core-middleware.md,
  * "Year-end translation"): each foreign currency's net assets, its
  * clearing half left out, at its sell rate (its buy rate when it has
  * none), less what Foreign Net Assets already holds; the home clearing

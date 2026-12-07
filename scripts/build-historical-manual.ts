@@ -134,6 +134,14 @@ const PARTS: Parts = [
     'documentation-coverage-baseline.md',
     'documentation-baseline-report.md',
   ]],
+  ['Part III --- The Original Middleware (retired)', [
+    'old/original-middleware-entity-model.md',
+    'old/original-middleware-domain-reference.md',
+    'old/original-middleware-journal-api.md',
+    'old/original-middleware-stock-api.md',
+    'old/original-middleware-reports-reference.md',
+    'old/original-middleware-project-builder.md',
+  ]],
 ];
 
 buildManual('old/historical-manual.md', 'historical-manual-frontmatter.md', PARTS);

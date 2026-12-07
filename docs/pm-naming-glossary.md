@@ -61,5 +61,4 @@ its qualifier, never by the bare word "receipt" alone.
   report and the restock picking list prepare one.
 - **Vendor → Provider in the backend's data names.** Function names,
   types and labels say Provider; the backend's call fields (`vendor`,
-  `vendorName`, `vendor_id`, `vendor_name`) and the `Vendors` root in
-  `schema/00-core.sql` still say vendor.
+  `vendorName`, `vendor_id`, `vendor_name`) still say vendor.

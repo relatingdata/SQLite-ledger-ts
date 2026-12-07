@@ -2,7 +2,7 @@
 # the books; the bank's statement has the capital, a fee and interest,
 # and not the cheque. The statement is imported and matched, the fee and
 # interest posted, and the reconciliation closed with the cheque
-# unpresented (docs/pm-reports-reference.md, "Bank reconciliation").
+# unpresented (docs/pm-core-middleware.md, "Bank reconciliation").
 "Include","../common/business.csv"
 "Include","../common/bank-account.csv"
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","500000"

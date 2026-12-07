@@ -1,6 +1,6 @@
 // A bank statement as the bank exports it (CSV with a header row), read
 // into lines, and the account a bank's own item is posted to. Shared by
-// both middlewares; it touches no store. Docs: docs/pm-reports-reference.md,
+// both middlewares; it touches no store. Docs: docs/pm-core-middleware.md,
 // "Bank reconciliation".
 
 export class StatementError extends Error {}

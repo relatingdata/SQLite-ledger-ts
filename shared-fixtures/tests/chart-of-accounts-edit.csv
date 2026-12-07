@@ -1,5 +1,5 @@
 # The Chart of Accounts adds an account under the one selected, renames
-# it in place (still under its parent, docs/pm-entity-model.md,
+# it in place (still under its parent, docs/pm-core-middleware.md,
 # renameEntity) and deletes it with the Delete key, after asking.
 "Include","../common/business.csv"
 "Open Page","/setup/chart-of-accounts"

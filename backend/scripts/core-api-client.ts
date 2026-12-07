@@ -3,7 +3,7 @@
 // protocol, sends it, and reads the reply - exactly what a frontend does.
 //
 // With STEP_RUNNER_API_URL set the request goes over HTTP to a running
-// backend (POST <url>/api/core/call). Otherwise the same request text is
+// backend (POST <url>/api/call). Otherwise the same request text is
 // handed to the same handler in this process, with no server needed.
 
 import { splitCsvLine, csvField, unescapeAscii, readCsv } from '../../shared-fixtures/csv.js';
@@ -26,7 +26,7 @@ export class CoreApiClient {
   constructor(private readonly baseUrl: string | undefined = process.env.STEP_RUNNER_API_URL) {}
 
   get transport(): string {
-    return this.baseUrl ? `HTTP ${this.baseUrl}/api/core/call` : 'in-process';
+    return this.baseUrl ? `HTTP ${this.baseUrl}/api/call` : 'in-process';
   }
 
   async call(name: string, values: string[] = []): Promise<ApiReply> {
@@ -34,7 +34,7 @@ export class CoreApiClient {
     let status: number;
     let text: string;
     if (this.baseUrl) {
-      const response = await fetch(`${this.baseUrl}/api/core/call`, {
+      const response = await fetch(`${this.baseUrl}/api/call`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
         body,

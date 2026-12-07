@@ -12,14 +12,14 @@
 "Include","common/business.csv"
 "Include","common/bank-account.csv"
 # Moved up, ahead of any real trading: the owner's own opening capital
-# (DR Cash and Bank, CR Owner's Equity, $5,000.00 / 500000 minor units)
+# (DR Cash and Bank, CR Owner's Capital, $5,000.00 / 500000 minor units)
 # - a business needs real cash on hand before it can buy anything, so
 # this genuinely comes first now, not after a warehouse and an
 # employee already exist. Still the real, separate sequence of calls a
 # genuine browser session actually makes - two real staged lines, then
 # one real post - never one, combined, artificial row.
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Cash and Bank","500000"
-"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Equity","-500000"
+"Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-500000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 # A business starts with one location selling one item. Main Street
 # Cellar is created alone here, with real street/shelf/carton capacity
@@ -67,7 +67,7 @@
 # The simplest possible two-axis breakdown: one item, in one location,
 # with zero hierarchy configured at all (no Category, no Division -
 # see "the application should work fine with a single item in a
-# single location" in docs/pm-domain-reference.md). Reached on the
+# single location" in docs/pm-core-middleware.md). Reached on the
 # real Profit and Loss screen by setting Inner to Consolidated first - the
 # one, real, always-selectable value on either side, per the
 # "Hierarchy redundancy guard" (docs/pm-frontend-reference.md) - which
@@ -134,10 +134,10 @@
 # The further capital the owner puts in, in this new financial year,
 # to fund the real build-out below into a proper multi-location wine
 # retailer - a second, real $20,000.00 (2000000 minor units) DR Cash
-# and Bank / CR Owner's Equity, posted into "Actual 2027-28" this
+# and Bank / CR Owner's Capital, posted into "Actual 2027-28" this
 # time, not "Actual".
 "Stage Journal Line","JE-OWNER-CAPITAL-2","${business}","Actual 2027-28","Cash and Bank","2000000"
-"Stage Journal Line","JE-OWNER-CAPITAL-2","${business}","Actual 2027-28","Owner's Equity","-2000000"
+"Stage Journal Line","JE-OWNER-CAPITAL-2","${business}","Actual 2027-28","Owner's Capital","-2000000"
 "Post Journal Entry","JE-OWNER-CAPITAL-2","${business}","Actual 2027-28"
 
 # Now the business grows - entirely through the Business Structure
@@ -234,7 +234,7 @@
 # form), and reusing that name for a genuinely different concept
 # (glass vs. aluminium) would be exactly the kind of name collision
 # this codebase has already found and fixed once before (see
-# getHierarchy's id-based fix in docs/pm-domain-reference.md). A
+# getHierarchy's id-based fix in docs/pm-core-middleware.md). A
 # Sales Item's full real identity is a Cartesian product of its base
 # product against every such dimension - see
 # docs/sales-item-cartesian-product.md for the full design, including
@@ -272,7 +272,7 @@
 # (4 cartons x 24), paid in full on the spot, at the real per-bottle
 # cost (350 minor units). Always posts to the one real "Cash" provider
 # now, not Highland Brewing Co by name - see "Cash Sale and Cash
-# Purchase" in pm-domain-reference.md.
+# Purchase" in docs/pm-core-middleware.md.
 "Cash Purchase","${business}","Head Office","Amber Ale 330ml","96","350","Actual 2027-28"
 # Stock Transfer: 24 bottles (1 whole carton) warehouse to retail,
 # leaving 72 at the warehouse, per Chapter 3's own numbers.
@@ -291,7 +291,7 @@
 # facing flow) for their own records, but the sale itself now goes
 # through the ordinary Cash Sale screen, which always posts to the
 # one real "Cash" customer - see "Cash Sale and Cash Purchase" in
-# pm-domain-reference.md. A sale actually invoiced to Riverside
+# docs/pm-core-middleware.md. A sale actually invoiced to Riverside
 # Restaurant's own account would be an AR Sale instead, not currently
 # exercised by this tutorial.
 "Create Customer","${business}","Riverside Restaurant","Customer"

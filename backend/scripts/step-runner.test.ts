@@ -9,19 +9,18 @@ function tempDir(): string {
   return mkdtempSync(join(tmpdir(), 'step-runner-test-'));
 }
 
-// step-runner.ts statically imports db.ts, so (unlike a plain top-level
-// `process.env.DB_PATH = ...`, which would run too late — ES module
-// imports are hoisted/evaluated before this file's own top-level code)
-// this file must set DB_PATH *before* dynamically importing step-runner.ts,
-// the same pattern db.test.ts uses, or runStepViaApi's "real createBusiness"
-// test below writes "StepRunnerUnitTest Co" into the real, shared
-// backend/data/entities.sqlite — harmless the first time, but a second run
-// then fails with "already exists under this real, same parent."
+// The API-path tests below run steps through the core's frontend API in
+// process, on a database of their own: CORE_DB_PATH is set before
+// step-runner.ts (and so the core) is first imported.
 const tmpDbPath = join(tmpdir(), `sql-ledger-ts-step-runner-test-${process.pid}-${Date.now()}.sqlite`);
-process.env.DB_PATH = tmpDbPath;
+process.env.CORE_DB_PATH = tmpDbPath;
 
-const { parseCsvLine, loadScreens, loadSteps, lintSteps, runStepViaApi } = await import('./step-runner.ts');
-const { getEntityTree } = await import('../src/db.ts');
+const { parseCsvLine, loadScreens, loadSteps, lintSteps } = await import('./step-runner.ts');
+const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
+const { resetCore } = await import('../src/core/api.ts');
+resetCore(true);
+const api = new CoreApiClient();
+await api.call('login', ['admin', 'changeme123']).then((r) => (api.token = r.row[0]));
 
 after(() => {
   try {
@@ -138,13 +137,13 @@ test('lintSteps: flags a real value-count mismatch against the registry', () => 
   assert.ok(problems.some((p) => p.includes('real value(s)') && p.includes('real field(s)')));
 });
 
-test('lintSteps: flags an api_function with no real API_REGISTRY entry', () => {
+test('lintSteps: flags an api_function that is no call of the core', () => {
   const screens = new Map<string, Screen>([
     ['Made Up', { screen_name: 'Made Up', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'notARealFunction', submit_selector: '', fields: [] }],
   ]);
   const steps = [{ index: 1, screen_name: 'Made Up', values: [], path: '', verify: '', screenshot: '', file_line: 1, skip: false, comment: '' }];
   const problems = lintSteps(steps, screens);
-  assert.ok(problems.some((p) => p.includes('no real API_REGISTRY entry')));
+  assert.ok(problems.some((p) => p.includes('is no call of the core')));
 });
 
 test('lintSteps: a genuinely correct fixture reports zero real problems', () => {
@@ -166,10 +165,10 @@ test('lintSteps: flags a real, data-submitting screen with no real api_function 
   assert.ok(problems.some((p) => p.includes('silently do nothing at all')));
 });
 
-test('runStepViaApi: a real createBusiness step, run through the real, live backend, genuinely creates the business', () => {
+test('runStepViaFrontendApi: a createBusiness step, run through the core, creates the business', async () => {
   const screens = new Map<string, Screen>([
     ['Create Business', {
-      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'createBusiness', submit_selector: '',
+      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '',
       fields: [
         { position: 1, field_name: 'businessName', field_selector: '', field_type: 'text' },
         { position: 2, field_name: 'financialYearLabel', field_selector: '', field_type: 'text' },
@@ -177,15 +176,15 @@ test('runStepViaApi: a real createBusiness step, run through the real, live back
     }],
   ]);
   const step = { index: 1, screen_name: 'Create Business', values: ['StepRunnerUnitTest Co', '2027-28'], path: 'api', verify: 'business_exists', screenshot: '', file_line: 1, skip: false, comment: '' };
-  const result = runStepViaApi(step, screens);
+  const result = await runStepViaFrontendApi(step, screens, api);
   assert.equal(result.ok, true, result.error);
-  assert.ok(getEntityTree().some((e) => e.name === 'StepRunnerUnitTest Co'), 'the real business must genuinely exist after the real step runs');
+  assert.ok((await api.call('getBusinesses', [])).table.some((b) => b.name === 'StepRunnerUnitTest Co'), 'the business must exist after the step runs');
 });
 
-test('runStepViaApi: a real, deliberately-wrong verify correctly reports failure, not a false pass', () => {
+test('runStepViaFrontendApi: a deliberately wrong verify reports failure, not a false pass', async () => {
   const screens = new Map<string, Screen>([
     ['Create Business', {
-      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'createBusiness', submit_selector: '',
+      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '',
       fields: [
         { position: 1, field_name: 'businessName', field_selector: '', field_type: 'text' },
         { position: 2, field_name: 'financialYearLabel', field_selector: '', field_type: 'text' },
@@ -193,6 +192,6 @@ test('runStepViaApi: a real, deliberately-wrong verify correctly reports failure
     }],
   ]);
   const step = { index: 1, screen_name: 'Create Business', values: ['StepRunnerUnitTest Co Two', '2027-28'], path: 'api', verify: 'location_exists', screenshot: '', file_line: 1, skip: false, comment: '' };
-  const result = runStepViaApi(step, screens);
-  assert.equal(result.ok, false, 'verify checks a locationName that was never provided, so this must genuinely fail, not silently pass');
+  const result = await runStepViaFrontendApi(step, screens, api);
+  assert.equal(result.ok, false, 'verify checks a locationName that was never provided, so this must fail, not silently pass');
 });

@@ -32,7 +32,7 @@ import * as shipping from './shipping.js';
 import * as jobs from './jobs.js';
 import * as catalog from './catalog.js';
 import * as staging from './staging.js';
-import { SESSION_CALLS, USER_CALLS, VOCABULARY_CALLS } from './calls-session.js';
+import { SESSION_CALLS, USER_CALLS, VOCABULARY_CALLS, addWord } from './calls-session.js';
 import { isRecording, recordRequest } from '../recording.js';
 import { BUSINESS_CALLS } from './calls-businesses.js';
 import { LEDGER_CALLS } from './calls-ledger.js';
@@ -424,24 +424,18 @@ export const CORE_CALLS: Record<string, CoreCall> = {
     params: ['businessName', 'oldName', 'newName', 'parentName'],
     run: (a, s) => ops.renameByName(inst(a, s), a.oldName, a.newName, a.parentName || undefined),
   },
+  // A word added to the vocabulary the session changes.
   createEntitySimple: {
     params: ['name', 'parent'],
     run: (a, s) => {
       const i = inst(a, s);
-      i.store.tx(() => i.core.thing(a.name, i.branch(a.parent || 'Vocabulary').id, 'Word', i.id));
+      i.store.tx(() => (!a.parent || a.parent === 'Vocabulary' ? addWord(i, a.name) : i.core.thing(a.name, i.branch(a.parent).id, 'Word', i.id)));
     },
   },
-  // A text not yet in the Vocabulary becomes a word of the business when
-  // it is first translated.
+  // A text not yet in the vocabulary becomes a word when it is first translated.
   setTranslationSimple: {
     params: ['concept', 'language', 'translationText'],
-    run: (a, s) => {
-      const i = inst(a, s);
-      i.store.tx(() => {
-        const word = i.lookup('Vocabulary', a.concept) ? i.localise('Vocabulary', a.concept, 'Word') : i.thingIn('Vocabulary', a.concept, 'Word');
-        i.relate(word.id, `Translation: ${a.language}`, a.translationText);
-      });
-    },
+    run: (a, s, t, lines) => VOCABULARY_CALLS.setTranslation.run({ entity: a.concept, language: a.language, text: a.translationText }, s, t, lines),
   },
   setItemCostAndPackSize: {
     params: ['businessName', 'itemName', 'providerName', 'unitCostMinor', 'packageQuantity'],
