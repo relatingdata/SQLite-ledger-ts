@@ -6,7 +6,11 @@
 %%
 %% The four writes, each one transaction, on an instance (a user, a
 %% business and a ledger, fixed for its life): create/3, relate/4, copy/3
-%% and post/4. The reads take the core or an instance. A refusal is thrown
+%% and post/4. Entities are written, never changed: a new version of an
+%% entity keeps its name and parent and changes only what it relates to,
+%% and every read is of the current_entities view. The entity rule (a
+%% name once under a parent) and the accounting rule (an entry adds up to
+%% zero within each unit) are enforced here. The reads take the core or an instance. A refusal is thrown
 %% as {refused, Message}; a name that is not there as {not_found, Message}.
 %%
 %% The schema is the TypeScript core's (backend/src/core/store.ts), so
@@ -194,28 +198,23 @@ post(#instance{core = Core, user = By, ledger = Ledger}, Reference, Lines, Optio
 
 %% An entity as it is now: #{id, name, parent, relation}, undefined for none.
 get(C, Id) ->
-    case q(C, <<"SELECT entity_id, name, parent_id, relation_id FROM entities
-                 WHERE entity_id = ?1 ORDER BY row_id DESC LIMIT 1">>, [Id]) of
+    case q(C, <<"SELECT id, name, parent_id, relation_id FROM current_entities WHERE id = ?1">>, [Id]) of
         [Row] -> entity(Row);
         [] -> throw({not_found, <<"No entity ", (integer_to_binary(Id))/binary, ".">>})
     end.
 
 %% The entity of that name directly under Parent (undefined for the top).
 child(C, Parent, Name) ->
-    case q(C, <<"SELECT e.entity_id, e.name, e.parent_id, e.relation_id FROM entities e
-                 WHERE e.parent_id IS ?1 AND e.name = ?2
-                   AND e.row_id = (SELECT MAX(row_id) FROM entities WHERE entity_id = e.entity_id)">>,
-           [Parent, Name]) of
+    case q(C, <<"SELECT id, name, parent_id, relation_id FROM current_entities
+                 WHERE parent_id IS ?1 AND name = ?2">>, [Parent, Name]) of
         [Row | _] -> entity(Row);
         [] -> undefined
     end.
 
 %% The entities directly under Parent, oldest first.
 children(C, Parent) ->
-    [entity(Row) || Row <- q(C, <<"SELECT e.entity_id, e.name, e.parent_id, e.relation_id FROM entities e
-                                  WHERE e.parent_id IS ?1
-                                    AND e.row_id = (SELECT MAX(row_id) FROM entities WHERE entity_id = e.entity_id)
-                                  ORDER BY e.entity_id">>, [Parent])].
+    [entity(Row) || Row <- q(C, <<"SELECT id, name, parent_id, relation_id FROM current_entities
+                                  WHERE parent_id IS ?1 ORDER BY id">>, [Parent])].
 
 %% The entity a relation of a thing now relates it to, or undefined.
 related(C, Thing, Relation) ->
@@ -279,7 +278,13 @@ ensure(Core, Name, Parent, By) ->
 ensure_path(Core, Names, By) ->
     lists:foldl(fun(Name, Parent) -> ensure(Core, Name, maps:get(id, Parent, undefined), By) end, #{}, Names).
 
+%% The entity rule: a name is written once, and no two current entities
+%% under one parent share it. (The triggers hold the same rule in SQLite.)
 create_new(Core, Name, Parent, By) ->
+    case child(Core, Parent, Name) of
+        undefined -> ok;
+        _ -> throw({refused, <<"\"", Name/binary, "\" already exists under that parent.">>})
+    end,
     Id = next_row(Core),
     w(Core,
         <<"INSERT INTO entities (row_id, entity_id, name, parent_id, relation_id, created_by, created_at)

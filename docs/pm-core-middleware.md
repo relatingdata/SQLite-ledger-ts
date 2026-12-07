@@ -124,9 +124,15 @@ what the other wrote. SQLite is reached through esqlite 0.10.0, which
   `account_lines`, `balance` and `sums` (by date range, leaving out some
   entries).
 
-Not in it: renaming an entity, which the TypeScript store also does
-(`Store.rename`), and installation (the application data, the Global
-Business); both are to be decided with the rest.
+Entities are written, never changed: a new version of an entity keeps
+its name and parent and changes only what it relates to, and every read
+is of the `current_entities` view. There is no renaming: a business
+shows another name for a thing through a local instance, a new entity
+related `Instance Of` it. The core enforces the entity rule (a name once
+under a parent: `create` of a name already there gives the one there,
+and writing it again is refused) and the accounting rule (an entry adds
+up to zero within each unit). Installation (the application data, the
+Global Business) is not in it.
 
 Tests (`core/core_tests.erl`, `make test-unit-core-erlang`):
 - "create is get or create"
