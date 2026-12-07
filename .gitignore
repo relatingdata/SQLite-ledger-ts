@@ -42,6 +42,8 @@ docs/diagrams/.puppeteer-config.generated.json
 # The Gleam storage engine: build output and its own scratch databases.
 generator/deps/
 generator/ebin/
+core/deps/
+core/ebin/
 erl_crash.dump
 # Generated from application/application.entities by the generator (make generate)
 frontend/src/routes/arap/cash-purchase/+page.svelte

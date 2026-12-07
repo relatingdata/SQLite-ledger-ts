@@ -1,7 +1,8 @@
 # The Core Middleware
 
 `backend/src/core/` is the middleware: the layer that turns a form into
-rows in two stores, using four calls. The server serves every screen of
+rows in two stores, using four calls. The core itself is moving to one
+Erlang file, `core/core.erl` ("The core in Erlang", below). The server serves every screen of
 the web and terminal frontends from it, and the step runner drives every
 test and tutorial through it.
 
@@ -82,6 +83,59 @@ first posting that needs it. Quantities live beside the money under
 `Quantities` (`Instance.quantityAccount`), in the item's own unit, and
 commitments under `Memorandum` (`Instance.memoAccount`); neither appears on
 a statement. `ACCOUNT_TYPES` names the five statement types.
+
+## The core in Erlang (`core/core.erl`)
+
+The core is to be one file implementing the core calls, in Erlang, with
+SQLite; what is built on it (operations, reports, the calls the screens
+make) is to become entity data run on those calls, and how is not yet
+decided. `core/core.erl` is that one file. Today the server and every
+operation still run on the TypeScript core above (`store.ts`, `core.ts`):
+nothing calls the Erlang core yet but its tests.
+
+It keeps the same two stores in the same schema, so either core reads
+what the other wrote. SQLite is reached through esqlite 0.10.0, which
+`core/fetch_deps.sh` fetches and builds with SQLite compiled in
+(`make core-erlang`).
+
+- **Opening.** `core:open(Path)` opens or creates the database, with
+  `Root` and `Active`; `core:close(Core)`. `core:instance(Core, User,
+  Business, Ledger)` is an instance: the user must be a user of the
+  business and not retired, and the ledger must exist (none for the
+  Global Business); otherwise `{not_found, Message}` is thrown, with the
+  TypeScript core's messages. `core:installer(Core)` is the installation's
+  own instance, in no business and no ledger.
+- **The four writes**, each one transaction on an instance, stamped with
+  its user: `create(I, Name, Parent)` (get-or-create), `relate(I, Thing,
+  Relation, Target)` (a value as a binary, an entity by its id, `true` for
+  Active, `false` or `null` for none), `copy(I, Prototype, Under)` (a
+  relation to one of the prototype's own children repointed at the copy),
+  and `post(I, Reference, [{Account, Amount}], #{date, relations})`, which
+  adds lines to one account together, leaves out a line of nothing, and
+  throws `{refused, Message}` as `Instance.post` does: in the Global
+  Business or for the installer, on or before the ledger's `Locked
+  Through`, for an account outside the ledger, when the lines do not add
+  up to zero within each unit (an account's own `Unit`, else its
+  prototype's), and for a reference the ledger already has. A refused
+  write leaves nothing behind.
+- **The reads**, on the core or an instance: `get` (an entity as it is
+  now, `#{id, name, parent, relation}`), `child`, `children`, `related`,
+  `value`, `kind_of`, `within`, and on the journal `entry_lines`,
+  `account_lines`, `balance` and `sums` (by date range, leaving out some
+  entries).
+
+Not in it: renaming an entity, which the TypeScript store also does
+(`Store.rename`), and installation (the application data, the Global
+Business); both are to be decided with the rest.
+
+Tests (`core/core_tests.erl`, `make test-unit-core-erlang`):
+- "create is get or create"
+- "relate holds a value, an entity, yes or nothing"
+- "copy repoints a relation to the prototype's own child"
+- "post records an entry that adds up to zero in each unit"
+- "post refuses and leaves nothing behind"
+- "the installer and the global business never post"
+- "an instance needs a user of the business and its ledger"
 
 ## Files
 

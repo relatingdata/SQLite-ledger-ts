@@ -65,15 +65,16 @@ title"` runs only the backend tests whose titles hold it.
 
 ### Levels
 
-`make test-unit` runs the unit tests in four levels, from the least
+`make test-unit` runs the unit tests in five levels, from the least
 code under test to the most. Each level's target depends on the one
-before, so `make test-unit-core` runs the first three, and a level
+before, so `make test-unit-core` runs the first four, and a level
 runs only once everything beneath it passes:
 
 | Target | Files (`UNIT_*` in the Makefile) | What they exercise |
 |---|---|---|
 | `test-unit-frontend` | `frontend/test/format.test.ts`, `journalGrid.test.ts`, `entityTree.test.ts`, `org-chart-layout.test.ts` | pure functions; no database, no server |
 | `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its Lisp form, in memory |
+| `test-unit-core-erlang` | `core/core_tests.erl` (eunit) | the core in Erlang: its two stores, four writes and reads (*The Core Middleware*, "The core in Erlang") |
 | `test-unit-core` | `backend/test/core.test.ts`, `core-api.test.ts` | the core middleware on its own store, then its call API |
 | `test-unit-calls` | `backend/scripts/step-runner.test.ts` | the step runner, through the frontend API, on top of everything above |
 

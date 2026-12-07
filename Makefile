@@ -1,4 +1,4 @@
-.PHONY: all analyze-classification analyze-vocabulary backend call-graph check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-unit test-unit-calls test-unit-core test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
+.PHONY: all analyze-classification analyze-vocabulary backend call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -140,7 +140,24 @@ test-unit-frontend:
 test-unit-store: test-unit-frontend
 	cd backend && $(RUN_TEST) $(UNIT_STORE:backend/%=%)
 
-test-unit-core: test-unit-store
+# The core in Erlang (core/core.erl), its tests (core/core_tests.erl)
+# run by eunit, on esqlite built by core/fetch_deps.sh.
+CORE_ERL_DEPS := core/deps/esqlite/ebin/esqlite3.beam
+CORE_ERL = erl -noshell -pa $(CURDIR)/core/ebin -pa $(CURDIR)/core/deps/esqlite/ebin
+
+$(CORE_ERL_DEPS):
+	sh core/fetch_deps.sh
+
+core/ebin/%.beam: core/%.erl | $(CORE_ERL_DEPS)
+	@mkdir -p core/ebin
+	erlc -o core/ebin $<
+
+core-erlang: core/ebin/core.beam
+
+test-unit-core-erlang: test-unit-store core/ebin/core.beam core/ebin/core_tests.beam
+	$(CORE_ERL) -eval "case eunit:test(core_tests, []) of ok -> halt(0); _ -> halt(1) end."
+
+test-unit-core: test-unit-core-erlang
 	cd backend && $(RUN_TEST) $(UNIT_CORE:backend/%=%)
 
 test-unit-calls: test-unit-core
