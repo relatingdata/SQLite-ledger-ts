@@ -16,7 +16,9 @@
 //
 // A test never relies on another test or on demo data: it builds what it
 // needs, mostly through shared-fixtures/common/*.csv. With names, only
-// those tests run. Exits non-zero when any test fails.
+// those tests run. A name that is a tutorial (shared-fixtures/NAME-steps.csv,
+// such as tutorial or border-tutorial) runs that tutorial; `tutorials` runs
+// all four. Exits non-zero when any test fails.
 // Documented in docs/pm-testing-e2e.md, "Standalone tests".
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, readdirSync, rmSync } from 'node:fs';
@@ -32,11 +34,17 @@ if (mode !== 'api' && mode !== 'ui' && mode !== 'erl') {
   process.exit(2);
 }
 const runtime = process.env.RUN_SCRIPT ?? 'npx tsx';
+const TUTORIALS = ['tutorial', 'manufacturing-tutorial', 'project-builder-tutorial', 'border-tutorial'];
+const named = only.flatMap((name) => (name === 'tutorials' ? TUTORIALS : [name]));
 const tests = readdirSync(testsDir)
   .filter((f) => f.endsWith('.csv') && !f.endsWith('.control.csv'))
   .map((f) => f.replace(/\.csv$/, ''))
-  .filter((name) => only.length === 0 || only.includes(name))
-  .sort();
+  .filter((name) => named.length === 0 || named.includes(name))
+  .sort()
+  .concat(named.filter((name) => TUTORIALS.includes(name)));
+// The fixture a test or tutorial runs, relative to backend/.
+const fixture = (name: string) =>
+  TUTORIALS.includes(name) ? `../shared-fixtures/${name}-steps.csv` : `../shared-fixtures/tests/${name}.csv`;
 
 // The Erlang backend on a database, until it says it is listening.
 const ERL_PORT = 3201;
@@ -87,7 +95,7 @@ for (const name of tests) {
       continue;
     }
     const [cmd, ...cmdArgs] = runtime.split(' ');
-    const run = spawnSync(cmd, [...cmdArgs, 'scripts/step-runner.ts', `../shared-fixtures/tests/${name}.csv`, '--path', 'api', '--non-interactive', '--delay', '0'], {
+    const run = spawnSync(cmd, [...cmdArgs, 'scripts/step-runner.ts', fixture(name), '--path', 'api', '--non-interactive', '--delay', '0'], {
       cwd: path.join(root, 'backend'),
       env,
       stdio: 'inherit',
@@ -104,13 +112,13 @@ for (const name of tests) {
   const [cmd, ...cmdArgs] = runtime.split(' ');
   const run = spawnSync(
     cmd,
-    [...cmdArgs, 'scripts/step-runner.ts', `../shared-fixtures/tests/${name}.csv`, '--path', mode, '--non-interactive', '--delay', '0'],
+    [...cmdArgs, 'scripts/step-runner.ts', fixture(name), '--path', mode, '--non-interactive', '--delay', '0'],
     { cwd: path.join(root, 'backend'), env, stdio: 'inherit' }
   );
   if (run.status !== 0) failed.push(name);
 }
 
-console.log(`\n${tests.length - failed.length} of ${tests.length} standalone test(s) passed on the ${mode} path.`);
+console.log(`\n${tests.length - failed.length} of ${tests.length} test(s) passed on the ${mode} path.`);
 for (const name of failed) console.log(`  FAILED: ${name}`);
 process.exit(failed.length > 0 ? 1 : 0);
 })();

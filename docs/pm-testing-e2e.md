@@ -636,7 +636,18 @@ screenshot. Each one:
 make test-steps                 # every test, API path, a new core database each
 make test-steps-browser         # every test in the browser, `make reset-db ensure-servers` before each
 make test-steps TEST=a,b        # only those
+make test-steps-erlang          # every test and the four tutorials on the Erlang backend
 ```
+
+On the Erlang backend (`run-step-tests.ts erl`), the runner first starts
+`make backend-erlang` once on a new database, so it installs itself, and
+then, for each test, starts it again on a copy of that database and
+sends each step over HTTP (`STEP_RUNNER_API_URL`) on the API path. A
+name that is a tutorial (`tutorial`, `manufacturing-tutorial`,
+`project-builder-tutorial`, `border-tutorial`, run from
+`shared-fixtures/NAME-steps.csv`) runs that tutorial, and `tutorials`
+runs all four; `make test-steps-erlang` runs every test and then
+`tutorials`.
 
 `make test` runs `make test-steps`. In the browser (`run-step-tests.ts
 ui`), a session step is made in the page and through the frontend API,
