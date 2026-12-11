@@ -21,7 +21,7 @@
 -export([open/1, close/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
          create/3, relate/4, copy/3, post/4,
          get/2, child/3, children/2, related/3, value/3, kind_of/2, within/3,
-         entry_lines/2, account_lines/2, balance/2, sums/3]).
+         entry_lines/2, account_lines/2, balance/2, has_lines/2, entry_date/2, sums/3]).
 
 -record(core, {db, active}).
 -record(instance, {core, user, business, ledger}).
@@ -255,6 +255,17 @@ account_lines(C, Accounts) ->
                                FROM journal_line l JOIN journal j ON j.entry_id = l.entry_id
                                WHERE l.account_id IN (">>, Marks, <<") ORDER BY j.date, l.entry_id, l.id">>]),
     [#{entry => E, date => D, account => A, amount => N} || [E, D, A, N] <- q(C, Sql, Accounts)].
+
+%% Whether anything has been posted to an account.
+has_lines(C, Account) ->
+    q(C, <<"SELECT 1 FROM journal_line WHERE account_id = ?1 LIMIT 1">>, [Account]) =/= [].
+
+%% An entry's date, or undefined.
+entry_date(C, Entry) ->
+    case q(C, <<"SELECT date FROM journal WHERE entry_id = ?1">>, [Entry]) of
+        [[Date]] -> Date;
+        [] -> undefined
+    end.
 
 balance(C, Account) ->
     [[N]] = q(C, <<"SELECT COALESCE(SUM(amount), 0) FROM journal_line WHERE account_id = ?1">>, [Account]),

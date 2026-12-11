@@ -21,13 +21,16 @@
 %% Documented in docs/pm-core-middleware.md, "The backend".
 -module(loader).
 
--export([load/2]).
+-export([load/2, check/1]).
 
 load(Core, File) ->
     Store = 'app-entities':read(File),
     {Micro, ok} = timer:tc(fun() -> core:transaction(Core, fun() -> install(Core, Store) end) end),
     io:format("Loaded ~s into the core in ~p ms.~n", [File, Micro div 1000]),
     compile(Store).
+
+%% Compiles the file's code without loading anything: `ok`, or the errors.
+check(File) -> compile('app-entities':read(File)).
 
 %% --- the entities into the core --------------------------------------------------
 
@@ -86,14 +89,23 @@ compile(Store) ->
     case lfe_comp:forms([[defmodule, app, [export, all]] | Defs], [binary, return]) of
         {ok, [{ok, app, Bin, _}], _} ->
             {module, app} = code:load_binary(app, "app.lfe", Bin),
+            missing(Bin),
             persistent_term:put(calls, maps:from_list(
                 [{Name, {length(Args), Open}} || {Name, {Args, _}, Open} <- Calls])),
             io:format("Compiled ~p functions and ~p calls.~n", [length(Functions), length(Calls)]),
             ok;
-        {error, Errors, _} ->
-            io:format("The entities' code does not compile:~n~p~n", [Errors]),
+        Failed ->
+            io:format("The entities' code does not compile:~n~p~n", [Failed]),
             erlang:error(code_does_not_compile)
     end.
+
+%% Says which functions of other modules the code calls that do not exist.
+missing(Bin) ->
+    {ok, {app, [{imports, Imports}]}} = beam_lib:chunks(Bin, [imports]),
+    [io:format("The entities' code calls ~p:~p/~p, which does not exist.~n", [M, F, A])
+     || {M, F, A} <- Imports, M =/= erlang, code:ensure_loaded(M) =:= {module, M} orelse true,
+        not erlang:function_exported(M, F, A)],
+    ok.
 
 %% The entities under Application/BRANCH holding code: {Name, {Args, Body}, Open}.
 coded(Store, App, Branch) ->

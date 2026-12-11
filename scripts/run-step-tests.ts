@@ -8,13 +8,18 @@
 //                                   servers, `make reset-db ensure-servers`
 //                                   before each test, each check made
 //                                   through the frontend API
+//   run-step-tests.ts erl [name…]   through the frontend API over HTTP to
+//                                   the Erlang backend (`make
+//                                   backend-erlang`), started for each
+//                                   test on a copy of a freshly installed
+//                                   database
 //
 // A test never relies on another test or on demo data: it builds what it
 // needs, mostly through shared-fixtures/common/*.csv. With names, only
 // those tests run. Exits non-zero when any test fails.
 // Documented in docs/pm-testing-e2e.md, "Standalone tests".
-import { spawnSync } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { copyFileSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +27,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testsDir = path.join(root, 'shared-fixtures', 'tests');
 const [mode = 'api', ...only] = process.argv.slice(2);
-if (mode !== 'api' && mode !== 'ui') {
-  console.error('Usage: run-step-tests.ts api|ui [test-name …]');
+if (mode !== 'api' && mode !== 'ui' && mode !== 'erl') {
+  console.error('Usage: run-step-tests.ts api|ui|erl [test-name …]');
   process.exit(2);
 }
 const runtime = process.env.RUN_SCRIPT ?? 'npx tsx';
@@ -33,6 +38,34 @@ const tests = readdirSync(testsDir)
   .filter((name) => only.length === 0 || only.includes(name))
   .sort();
 
+// The Erlang backend on a database, until it says it is listening.
+const ERL_PORT = 3201;
+function startErlang(db: string): Promise<ChildProcess> {
+  const child = spawn('make', ['-s', 'backend-erlang', `PORT=${ERL_PORT}`, `CORE_DB_PATH=${db}`], { cwd: root, detached: true });
+  return new Promise((resolve, reject) => {
+    let out = '';
+    child.stdout!.on('data', (d) => {
+      out += d;
+      if (out.includes('listening')) resolve(child);
+    });
+    child.stderr!.on('data', (d) => (out += d));
+    child.on('exit', () => reject(new Error(`The Erlang backend stopped:\n${out}`)));
+  });
+}
+const stopErlang = (child: ChildProcess) => {
+  try {
+    process.kill(-child.pid!, 'SIGKILL');
+  } catch {
+    /* already stopped */
+  }
+};
+const template = path.join(os.tmpdir(), `step-test-erl-template-${process.pid}.sqlite`);
+void (async () => {
+if (mode === 'erl') {
+  rmSync(template, { force: true });
+  stopErlang(await startErlang(template));
+}
+
 const failed: string[] = [];
 for (const name of tests) {
   console.log(`\n=== ${name} (${mode}) ===`);
@@ -41,6 +74,28 @@ for (const name of tests) {
     const corePath = path.join(os.tmpdir(), `step-test-core-${name}-${process.pid}.sqlite`);
     for (const suffix of ['', '-wal', '-shm']) rmSync(corePath + suffix, { force: true });
     env.CORE_DB_PATH = corePath;
+  } else if (mode === 'erl') {
+    const db = path.join(os.tmpdir(), `step-test-erl-${name}-${process.pid}.sqlite`);
+    copyFileSync(template, db);
+    env.STEP_RUNNER_API_URL = `http://localhost:${ERL_PORT}`;
+    let backend: ChildProcess | undefined;
+    try {
+      backend = await startErlang(db);
+    } catch (err) {
+      console.error(String(err));
+      failed.push(name);
+      continue;
+    }
+    const [cmd, ...cmdArgs] = runtime.split(' ');
+    const run = spawnSync(cmd, [...cmdArgs, 'scripts/step-runner.ts', `../shared-fixtures/tests/${name}.csv`, '--path', 'api', '--non-interactive', '--delay', '0'], {
+      cwd: path.join(root, 'backend'),
+      env,
+      stdio: 'inherit',
+    });
+    stopErlang(backend);
+    rmSync(db, { force: true });
+    if (run.status !== 0) failed.push(name);
+    continue;
   } else {
     env.STEP_RUNNER_API_URL = 'http://localhost:3001';
     const reset = spawnSync('make', ['-s', 'reset-db', 'ensure-servers'], { cwd: root, stdio: 'inherit', env });
@@ -58,3 +113,4 @@ for (const name of tests) {
 console.log(`\n${tests.length - failed.length} of ${tests.length} standalone test(s) passed on the ${mode} path.`);
 for (const name of failed) console.log(`  FAILED: ${name}`);
 process.exit(failed.length > 0 ? 1 : 0);
+})();
