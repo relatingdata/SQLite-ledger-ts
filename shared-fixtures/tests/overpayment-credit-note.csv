@@ -3,7 +3,9 @@
 # left over becomes a credit note. The credit note is used on the next
 # invoice before the next receipt, and the statement shows it while any
 # of it is left. A payment to a provider with nothing outstanding
-# becomes a credit note from them.
+# becomes a credit note from them. On AR Receipt, typing an amount fills
+# in the proposal, with a last row for what is left over, and saving it
+# writes the credit note.
 "Include","../common/business.csv"
 "Create Customer","${business}","Credit Customer","Customer"
 "Set","customer","Credit Customer"
@@ -28,3 +30,14 @@
 "Create Provider","${business}","Credit Provider","Provider"
 "Record Settlement","AP","${business}","Actual","Credit Provider","PMT-1","2500","",""
 "Check Credit Note Open","${business}","Actual","AP","CN-PMT-1","2500"
+"Create Sales Invoice","${business}","${customer}","INV-4","2000","manual"
+"Post Sales Invoice","${business}","INV-4"
+"Open Page","/arap/ar-receipt"
+"Select Option",".controls select","${customer}"
+"Fill",".generic-form fieldset:has(> legend:text-is('Reference')) input","RCT-4"
+"Fill",".generic-form fieldset:has(> legend:text-is('Amount')) input","30.00"
+"Page Value",".each-table tbody tr:has-text('INV-3') input","5.00"
+"Page Value",".each-table tbody tr:has-text('INV-4') input","20.00"
+"Page Shows",".each-table tbody tr.credit-note","5.00"
+"Click",".generic-form button:has-text('Save')"
+"Page Shows",".success","CN-RCT-4"

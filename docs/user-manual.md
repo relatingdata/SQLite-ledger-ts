@@ -181,6 +181,15 @@ Setup then walks through the business's own real banking arrangement, in order:
 
 **The exact, same real bank-accounts-by-currencies nomination applies to each real partner's own drawing account**, for a business structured as a partnership --- each partner's own drawing account is set up the same way, bank(s) and currenc(y/ies) ticked the same way, since a partner can genuinely be paid out through more than one real bank account or in more than one real currency exactly as the business itself can.
 
+The business type chosen is the business's chart of accounts, because the
+owners' side of the balance sheet differs (a business created without a
+type is a sole trader): a
+**sole trader** has Owner's Capital and Owner's Drawings; a
+**partnership** has Partners' Capital, Partners' Current Accounts and
+Partners' Drawings; a **company** (Pty Ltd or incorporated) has Share
+Capital, Reserves and Dividends. All of them have Retained Earnings and
+the same assets, liabilities, income and expenses.
+
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 
 ## Business Setup --- divisions, locations, employees
@@ -1145,6 +1154,32 @@ In the example, one customer's two dispatches (10 at 15.00 plus 15.00
 tax, and 2 at 10.00) become one invoice for 185.00:
 
 ![The invoice written](manual-images/generate_sales_invoices.png)
+
+## Receiving and making payments
+
+On AR Receipt (money from a customer) or AP Payment (money to a
+provider), choose the customer or provider and type the amount. The
+screen proposes at once how it settles their invoices: first any credit
+notes they have, then the amount, each on the oldest invoice first, in
+full while it lasts and then in part. The proposed amounts are filled
+in beside each invoice. Check them, change any you like, and **Save**:
+the payment and its allocation are recorded together.
+
+In the example, a customer owes 5.00 on one invoice and 20.00 on a
+later one, and pays 30.00: both are paid in full, and 5.00 is left over.
+
+![A receipt's proposed allocation](manual-images/ar_receipt_proposal.png)
+
+If the amount is more than the invoices take, the last row shows what
+is left over. Saving turns it into a credit note (`CN-` and the
+payment's reference), and the message names it. The next payment from
+that customer or to that provider uses the credit note first, before
+any of the new amount.
+
+The Customer Statement lists a customer's credit notes with their
+invoices, as negative amounts with what is left of each, and the total
+owed is what the invoices have outstanding less the credit left. It is
+negative when the business owes the customer.
 
 ## Shipping what was dispatched
 

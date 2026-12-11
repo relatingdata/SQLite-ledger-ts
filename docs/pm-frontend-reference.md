@@ -128,9 +128,9 @@ down.
 | Screen (route) | Backend calls |
 |---|---|
 | Invoiced Sale (`/arap/ar-sale`) | `postOnAccountInvoice` |
-| AR Receipt (`/arap/ar-receipt`) | `stageARReceipt`, `postARReceipt` |
+| AR Receipt (`/arap/ar-receipt`) | `proposeAllocation`, `recordSettlement` |
 | Invoiced Purchase (`/arap/ap-purchase`) | `postOnAccountInvoice` |
-| AP Payment (`/arap/ap-payment`) | `stageAPPayment`, `postAPPayment` |
+| AP Payment (`/arap/ap-payment`) | `proposeAllocation`, `recordSettlement` |
 | Cash Sale (`/arap/cash-sale`) | `completePosSale` |
 | Cash Purchase (`/arap/cash-purchase`) | `completeCashPurchase` |
 | POS Terminal (`/pos`) | `completePosSale` |
@@ -474,8 +474,10 @@ behaviour in `frontend/src/lib/screen-runtime.ts` it calls:
   (`reactions.onHand`, `reactions.fromLocationChanged`). One call,
   `transferItems`, moves the stock and its value at first-in-first-out
   cost (*Application Configuration*, "First in, first out").
-- **Statement** (`reports.statement`): the customer's invoices as of a
-  date, with total, paid and outstanding, from `getCustomerStatement`.
+- **Statement** (`reports.statement`): the customer's invoices and
+  credit notes as of a date, with total, paid and outstanding (a credit
+  note's as negatives, its status `Credit note`), and the total
+  outstanding, from `getCustomerStatement`.
 - **Trial Balance** (`reports.trialBalance`): one group per currency,
   each flagged when out of balance; a `SPACE-` currency is shown as a
   whole-number count, every other as money; an account with quantity
@@ -684,24 +686,34 @@ the page reloads, so every screen shows the new word.
 Both are generated `forms` screens: the party (a provider or a
 customer) is the screen's parameter, the payment's form (date,
 reference, amount, description) saves through `recordPayment` or
-`recordReceipt`, and an `Each` table under it lists the party's posted
-invoices with something outstanding (`outstandingPurchases`,
-`outstandingSales`), an amount to allocate to each.
+`recordReceipt`, and an `Each` table under it (`outstandingPurchases`,
+`outstandingSales`) shows the allocation proposed for the amount
+(`proposeAllocation`, *Core Middleware*, "Receipts, payments and credit
+notes"): each of the party's posted invoices with something
+outstanding, the oldest first, with the credit notes used on it
+(`credit`) and the amount to allocate filled in, which can be changed
+before saving. If the amount is more than the invoices take, a last
+row, not editable, shows what is left over as a credit note.
 
-**Outstanding invoices** are read again whenever the party changes and
-after each save. If they cannot be read, the table is empty and the
+**The proposal** is read again whenever the party or the amount
+changes (the Amount field `Sets` the hidden parameter `amount`) and
+after each save. If it cannot be read, the table is empty and the
 payment can still be recorded.
 
-**Allocation** to invoices is optional and done per invoice after the
-payment posts: a failed allocation does not undo the payment. Each
-allocation has its own reference (`<reference>-alloc-<invoice id>`),
-since the payment's reference is already used by its journal entry.
-More allocated than paid is refused before anything is posted. The
-choices are the parties directly under Accounts Payable or Accounts
-Receivable, as on AP Purchase and AR Sale.
+**Saving** sends the payment and the table's allocations in one call
+(`recordSettlement`), which posts the payment, uses the credit notes,
+allocates and writes any credit note in one transaction. Each row keeps
+the amount it was proposed for (`proposedFor`); if any row was
+proposed for another amount than the one saved (the amount changed and
+the proposal has not been read again yet), no allocations are sent and
+the backend allocates as it proposes. More allocated than paid is
+refused before anything is sent. The message names the credit note
+written, if any. The choices are the parties directly under Accounts
+Payable or Accounts Receivable, as on AP Purchase and AR Sale.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "ar-receipt-allocated-to-invoice" (`shared-fixtures/tests/ar-receipt-allocated-to-invoice.csv`)
+- "overpayment-credit-note" (`shared-fixtures/tests/overpayment-credit-note.csv`)
 
 ## `/setup/translations` — the translator screen
 

@@ -256,7 +256,6 @@ import {
   createInvoice,
   getInvoiceById,
   postInvoiceById,
-  getInvoiceOutstanding,
   getMenuTree,
   createDepartment,
   listDepartments,
@@ -267,9 +266,9 @@ import {
   setEmployeeManager,
   deleteEmployeeManager,
   stageAPPayment,
-  postAPPayment,
-  stageARReceipt,
-  postARReceipt,
+  getInvoiceOutstanding,
+  proposeAllocation,
+  recordSettlement as postSettlement,
   allocatePaymentToInvoice,
   exportInvoiceAsEInvoice,
   importEInvoice,
@@ -1757,56 +1756,55 @@ export const sameGroup = (axes: Axes, a: string, b: string): boolean =>
 // its Initial gives its first values, its Preview a line shown under it.
 
 /** A form's first values. */
-/** A party's posted invoices on one side with something outstanding:
- * reference, date and outstanding amount, and an amount to allocate. None
- * when they cannot be read: the payment can still be recorded. */
-async function outstandingInvoices(c: Context, side: 'AP' | 'AR', party: string): Promise<FormRecord[]> {
+/** A party's posted invoices on one side with something outstanding,
+ * the oldest first, with the allocation proposed for the amount being paid
+ * (amount): the credit notes used on each (credit) and the amount to
+ * allocate, for confirmation; then, if the amount is more than they owe, a
+ * row for the credit note it leaves. None when they cannot be read: the
+ * payment can still be recorded, and is then allocated as proposed. */
+async function outstandingInvoices(c: Context, side: 'AP' | 'AR', party: string, amount: string): Promise<FormRecord[]> {
   if (!party) return [];
   try {
-    const { rows } = await listInvoices(asBusinessName(c.business), asLedgerName(c.ledger), side, 'manual', 500);
-    const own = rows.filter((inv) => inv.counterparty === party && inv.status === 'posted');
-    const withOutstanding = await Promise.all(own.map(async (inv) => ({ inv, outstanding: (await getInvoiceOutstanding(inv.id)).outstanding_minor })));
-    return withOutstanding
-      .filter((x) => x.outstanding > 0)
-      .map(({ inv, outstanding }) => ({
-        key: String(inv.id),
-        title: inv.reference,
-        values: { allocate: '' },
-        options: {},
-        cells: { reference: inv.reference, date: inv.invoice_date, outstanding: (outstanding / 100).toFixed(2) },
-      }));
+    const minor = amount.trim() ? parseMinorUnits(amount) || 0 : 0;
+    const proposal = await proposeAllocation(asBusinessName(c.business), asLedgerName(c.ledger), side, party, minor);
+    const money = (m: number) => (m / 100).toFixed(2);
+    const rows: FormRecord[] = proposal.map((p) => ({
+      key: String(p.invoice_id),
+      title: p.reference,
+      values: { allocate: p.allocate_minor > 0 ? money(p.allocate_minor) : '', proposedFor: amount },
+      options: {},
+      cells: { reference: p.reference, date: p.invoice_date, outstanding: money(p.outstanding_minor), credit: p.credit_minor > 0 ? money(p.credit_minor) : '' },
+    }));
+    const left = minor - proposal.reduce((t, p) => t + p.allocate_minor, 0);
+    if (left > 0)
+      rows.push({ key: 'credit-note', title: t('Credit note'), values: { allocate: money(left), proposedFor: amount }, options: {}, readonly: true, mark: 'credit-note', cells: { reference: t('Left over: a credit note'), date: '', outstanding: '', credit: '' } });
+    return rows;
   } catch {
     return [];
   }
 }
 
-/** A payment to a provider (AP) or a receipt from a customer (AR): staged
- * and posted, then each allocation (allocations, as JSON) to an invoice
- * made after it, each with its own reference. */
+/** A payment to a provider (AP) or a receipt from a customer (AR), posted
+ * and allocated in one transaction as the allocations table says (as
+ * JSON). If the table was proposed for another amount than the one being
+ * saved, none is sent and the backend allocates as it proposes. */
 async function recordSettlement(c: Context, v: Values, side: 'AP' | 'AR'): Promise<Values> {
   const isPayment = side === 'AP';
   const reference = (v.reference ?? '').trim();
   const party = v.party ?? '';
   if (!reference || !party || !v.amount) throw new Invalid(t(isPayment ? 'Reference, provider, and amount are all required.' : 'Reference, customer, and amount are all required.'));
   const amount_minor = parseMinorUnits(v.amount);
-  const allocations = (JSON.parse(v.allocations || '[]') as { key: string; values: Values }[])
-    .map((r) => ({ invoiceId: Number(r.key), minor: parseMinorUnits(r.values.allocate || '0') || 0 }))
-    .filter((a) => a.minor > 0);
+  const rows = (JSON.parse(v.allocations || '[]') as { key: string; values: Values }[]).filter((r) => /^\d+$/.test(r.key));
+  const current = rows.every((r) => (r.values.proposedFor ?? '') === v.amount);
+  const allocations = current ? rows.map((r) => ({ invoiceId: Number(r.key), minor: parseMinorUnits(r.values.allocate || '0') || 0 })) : [];
   const allocated = allocations.reduce((sum, a) => sum + a.minor, 0);
   if (allocated > amount_minor) throw new Invalid(t(isPayment ? 'More is allocated to invoices than is being paid.' : 'More is allocated to invoices than is being received.'));
-  const business = asBusinessName(c.business);
-  const ledger = asLedgerName(c.ledger);
-  const transdate = v.transdate || todayIsoDate();
-  const description = v.description || undefined;
-  if (isPayment) {
-    await stageAPPayment({ reference, business, ledger, vendor: asProviderName(party), amount_minor, transdate, description });
-    await postAPPayment(reference, business, ledger);
-  } else {
-    await stageARReceipt({ reference, business, ledger, customer: asCustomerName(party), amount_minor, transdate, description });
-    await postARReceipt(reference, business, ledger);
-  }
-  for (const a of allocations) await allocatePaymentToInvoice(a.invoiceId, `${reference}-alloc-${a.invoiceId}`, a.minor, transdate, 'Cash and Bank');
-  return { message: `${t(isPayment ? 'Payment recorded.' : 'Receipt recorded.')} ${reference}` };
+  const done = await postSettlement(
+    { side, business: asBusinessName(c.business), ledger: asLedgerName(c.ledger), counterparty: party, reference, amount_minor, transdate: v.transdate || todayIsoDate(), description: v.description || undefined },
+    allocations
+  );
+  const note = done.credit_note ? ` ${t('Credit note')} ${done.credit_note}.` : '';
+  return { message: `${t(isPayment ? 'Payment recorded.' : 'Receipt recorded.')} ${reference}${note}` };
 }
 
 export const formInitials: Record<string, () => Values> = {
@@ -3094,9 +3092,9 @@ export interface FormRecord {
 export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>> = {
   /** The provider's (party) posted purchases with something outstanding,
    * an amount to allocate to each. */
-  outstandingPurchases: (c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? ''),
+  outstandingPurchases: (c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? '', v?.amount ?? ''),
   /** The customer's (party) posted sales with something outstanding. */
-  outstandingSales: (c, _p, v) => outstandingInvoices(c, 'AR', v?.party ?? ''),
+  outstandingSales: (c, _p, v) => outstandingInvoices(c, 'AR', v?.party ?? '', v?.amount ?? ''),
   /** The business's other location hierarchies (but the one shown,
    * hierarchy), each with the value of it the location picked (picked) is
    * tagged with. */

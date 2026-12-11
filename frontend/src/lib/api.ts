@@ -1767,6 +1767,39 @@ export const postOnAccountInvoice = (
     input.lines.map((l) => [l.description, l.quantity != null ? String(l.quantity) : undefined, l.unitPriceMinor != null ? String(l.unitPriceMinor) : undefined, String(l.amountMinor), l.taxMinor != null ? String(l.taxMinor) : undefined, l.itemName ?? undefined]),
     (f): { id: number } => ({ id: Number(f[0]) })
   );
+/** How an amount would settle a counterparty's posted invoices of a side
+ * (AR or AP): their credit notes first, then the amount, the oldest
+ * invoice first. Changes nothing. */
+export interface ProposedAllocation {
+  invoice_id: number;
+  reference: string;
+  invoice_date: string;
+  outstanding_minor: number;
+  credit_minor: number;
+  allocate_minor: number;
+}
+export const proposeAllocation = (business: BusinessName, ledger: LedgerName, side: 'AR' | 'AP', counterparty: string, amountMinor: number) =>
+  callTable('proposeAllocation', [business, ledger, side, counterparty, String(amountMinor)], (r): ProposedAllocation => ({
+    invoice_id: Number(r.invoice_id),
+    reference: r.reference,
+    invoice_date: r.invoice_date,
+    outstanding_minor: Number(r.outstanding_minor),
+    credit_minor: Number(r.credit_minor),
+    allocate_minor: Number(r.allocate_minor),
+  }));
+/** A receipt (AR) or payment (AP) posted and allocated in one transaction:
+ * credit notes used first, then the amount as the allocations say (the
+ * proposal when there are none), what is left a credit note. */
+export const recordSettlement = (
+  input: { side: 'AR' | 'AP'; business: BusinessName; ledger: LedgerName; counterparty: string; reference: string; amount_minor: number; transdate: string; description?: string },
+  allocations: { invoiceId: number; minor: number }[]
+) =>
+  callRowWithLines(
+    'recordSettlement',
+    [input.side, input.business, input.ledger, input.counterparty, input.reference, String(input.amount_minor), input.transdate, input.description],
+    allocations.map((a) => [String(a.invoiceId), String(a.minor)]),
+    (f) => ({ credit_used_minor: Number(f[0]), allocated_minor: Number(f[1]), credit_note: f[2] ?? '' })
+  );
 export const getInvoiceOutstanding = (id: number) => callRow('getInvoiceOutstanding', [String(id)], (f): { outstanding_minor: number } => ({ outstanding_minor: Number(f[0]) }));
 export const allocatePaymentToInvoice = (id: number, paymentReference: string, allocatedMinor: number, allocationDate: string, paymentAccount: string) =>
   callRow('allocatePaymentToInvoice', [String(id), paymentReference, String(allocatedMinor), allocationDate, paymentAccount], () => undefined);

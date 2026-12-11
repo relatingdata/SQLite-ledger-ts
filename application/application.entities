@@ -1456,7 +1456,10 @@
                 (tuple 'table (list #"reference" #"counterparty" #"date" #"amount_minor" #"used_minor" #"open_minor" #"payment_reference")
                        (lists:map (lambda (c) (list (map-get c 'reference) (map-get c 'counterparty) (map-get c 'date) (map-get c 'amount)
                                                     (map-get c 'used) (- (map-get c 'amount) (map-get c 'used)) (map-get c 'payment)))
-                                  (credit-notes (inst session businessName ledger) invoiceType 'any 'undefined))))))
+                                  (credit-notes (inst session businessName ledger) invoiceType 'any 'undefined)))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . invoiceType)))
       (listDepartments :Call (Client . listDepartments)
         (- :Parameter (Name . business)))
       (listDraftInvoices :Call
@@ -1758,7 +1761,12 @@
                 (tuple 'table (list #"invoice_id" #"reference" #"invoice_date" #"outstanding_minor" #"credit_minor" #"allocate_minor")
                        (lists:map (lambda (p) (let (((tuple inv outstanding credit allocate) p))
                                                 (list (map-get inv 'id) (map-get inv 'reference) (map-get inv 'date) outstanding credit allocate)))
-                                  (propose-allocation (inst session businessName ledger) invoiceType counterparty (n amountMinor)))))))
+                                  (propose-allocation (inst session businessName ledger) invoiceType counterparty (n amountMinor))))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . invoiceType))
+        (- :Parameter (Name . counterparty))
+        (- :Parameter (Name . amountMinor)))
       (proposePurchaseOrders :Call
         (Client . proposePurchaseOrders)
         (Do . (lambda (businessName)
@@ -1857,7 +1865,15 @@
                 (let (((tuple used total note)
                        (record-settlement (inst session businessName ledger) invoiceType counterparty reference (n amountMinor)
                                           (if (blank? transdate) (today) transdate) description lines)))
-                  (tuple 'row (list used total note))))))
+                  (tuple 'row (list used total note)))))
+        (- :Parameter (Name . invoiceType))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . counterparty))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . transdate))
+        (- :Parameter (Name . description)))
       (recordShipment :Call (Client . recordShipment))
       (recordStockTakeCount :Call (Client . recordStockTakeCount)
         (- :Parameter (Name . "String(id)"))
@@ -2635,11 +2651,11 @@
                   (relate i (id node) #"Date" date)))))
       (add-bank-account :Function
         (Do . (lambda (i bank-name currency)
-                ;; Cash at Bank — <bank> (<currency>), in the currency.
+                ;; Cash at Bank, a dash, <bank> (<currency>), in the currency.
                 (let* ((bank (string:trim bank-name))
                        (home (home-currency i))
                        (code (if (blank? currency) home (currency-code currency)))
-                       (leaf (cat (list #"Cash at Bank — " bank #" (" code #")"))))
+                       (leaf (cat (list #"Cash at Bank " (em-dash) #" " bank #" (" code #")"))))
                   (if (=:= bank #"") (refuse #"The bank account needs a name."))
                   (if (=/= (child (id (cash-at-bank i)) leaf) 'undefined) (refuse (cat (list leaf #" is already open."))))
                   (if (andalso (=/= code home) (not (lists:member code (secondary-currencies i)))) (add-currency i code))
@@ -3469,6 +3485,10 @@
       (due-date :Function
         (Do . (lambda (i inv)
                 (add-days (map-get inv 'date) (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))))
+      (em-dash :Function
+        (Do . (lambda ()
+                ;; The em dash, as UTF-8: the file itself is ASCII.
+                (unicode:characters_to_binary (list 8212)))))
       (employee-clock :Function
         (Do . (lambda (i who)
                 ;; #(Node Rate ServiceItem Payee): a person clocks on as Labour.
@@ -4090,9 +4110,9 @@
                 (if (=/= (existing i #"Projects" project-name) 'undefined)
                   (refuse (cat (list #"A project named \"" project-name #"\" already exists."))))
                 (let* ((project (thing-in i #"Projects" project-name #"Project"))
-                       (milestone (thing i (cat (list project-name #" — Invoicing — " target)) (id project) #"Milestone"))
-                       (profit-center (group-value i #"Profit Center" (cat (list project-name #" — Profit Center"))))
-                       (expense (thing i (cat (list project-name #" — Labour & Plant")) (id (chart-account i #"Expense")) #"Account")))
+                       (milestone (thing i (cat (list project-name #" " (em-dash) #" Invoicing " (em-dash) #" " target)) (id project) #"Milestone"))
+                       (profit-center (group-value i #"Profit Center" (cat (list project-name #" " (em-dash) #" Profit Center"))))
+                       (expense (thing i (cat (list project-name #" " (em-dash) #" Labour & Plant")) (id (chart-account i #"Expense")) #"Account")))
                   (relate i (id project) #"Client" (id client))
                   (relate i (id project) #"Requested Start" date)
                   (relate i (id project) #"Target Completion Date" target)
@@ -4639,7 +4659,7 @@
                                    ((=/= location 'undefined) (list (name location)))
                                    ('true '())))
                        (parts (++ head (lists:map (lambda (e) (name (element 2 e))) (lists:sort (map-get product 'extra))))))
-                  (if (=:= parts '()) #"General" (cat (lists:join #" — " parts)))))))
+                  (if (=:= parts '()) #"General" (cat (lists:join (cat (list #" " (em-dash) #" ")) parts)))))))
       (product-under :Function
         (Do . (lambda (i parent product unit)
                 ;; The one account under a parent for a product, made by the
@@ -5918,7 +5938,7 @@
       (wip-account :Function
         (Do . (lambda (i job-name)
                 (let ((header (thing i #"Work in Progress" (id (chart-account i #"Asset")) #"Account")))
-                  (thing i (cat (list #"Work in Progress — " job-name)) (id header) #"Account")))))
+                  (thing i (cat (list #"Work in Progress " (em-dash) #" " job-name)) (id header) #"Account")))))
       (write-off :Function
         (Do . (lambda (i item-name quantity location-name reference)
                 ;; Damaged, lost or expired stock: its cost to Write-offs.
@@ -6250,7 +6270,7 @@
           (Href . "/arap/ap-payment")
           (Title . "AP Payment")))
       ("/arap/ap-payment" :Screen
-        (Intro . "A payment to a provider \u2014 debits their Accounts Payable balance, credits Cash and Bank.")
+        (Intro . "A payment to a provider \u2014 debits their Accounts Payable balance, credits Cash and Bank. Their open credit notes are used first, then the amount pays their invoices, the oldest first, as proposed below: check it and save. Anything left over becomes a credit note.")
         (Template . forms)
         (Title . "AP Payment")
         (- :Field
@@ -6258,6 +6278,7 @@
           (Empty . "Select provider\u2026")
           (Label . Provider)
           (Name . party))
+        (- :Field (Control . hidden) (Name . amount))
         (- :Section
           (Action . recordPayment)
           (Initial . settlement)
@@ -6269,18 +6290,23 @@
             (Name . reference)
             (Placeholder . "e.g. PMT-1001")
             (Reset . yes))
-          (a2 :Field (Label . Amount) (Name . amount) (Placeholder . "0.00") (Reset . yes))
+          (a2 :Field
+            (Label . Amount)
+            (Name . amount)
+            (Placeholder . "0.00")
+            (Reset . yes)
+            (Sets . amount))
           (a3 :Field
             (Label . Description)
             (Name . description)
             (Placeholder . optional)
             (Reset . yes)))
         (- :Section
-          (Columns . "reference=Reference date=Invoice_Date outstanding=Outstanding")
+          (Columns . "reference=Reference date=Invoice_Date outstanding=Outstanding credit=Credit_note")
           (Each . outstandingPurchases)
           ("Empty Text" . "No real, outstanding invoices for this vendor.")
           (Name . allocations)
-          (Title . "Allocate to outstanding invoices (optional)")
+          (Title . "Allocation proposed, the oldest invoice first")
           ("When Param" . party)
           (a0 :Field (Label . Allocate) (Name . allocate) (Placeholder . "0.00"))))
       ("/arap/ap-purchase" :Screen
@@ -6342,7 +6368,7 @@
         (- :Column (Control . money) (Label . "Unit price") (Name . unitPriceMinor))
         (- :Column (Control . storage-badge) (Label . Storage) (Name . storage)))
       ("/arap/ar-receipt" :Screen
-        (Intro . "A receipt from a customer \u2014 debits Cash and Bank, credits their Accounts Receivable balance.")
+        (Intro . "A receipt from a customer \u2014 debits Cash and Bank, credits their Accounts Receivable balance. Their open credit notes are used first, then the amount pays their invoices, the oldest first, as proposed below: check it and save. Anything left over becomes a credit note.")
         (Template . forms)
         (Title . "AR Receipt")
         (- :Field
@@ -6350,6 +6376,7 @@
           (Empty . "Select customer\u2026")
           (Label . Customer)
           (Name . party))
+        (- :Field (Control . hidden) (Name . amount))
         (- :Section
           (Action . recordReceipt)
           (Initial . settlement)
@@ -6361,18 +6388,23 @@
             (Name . reference)
             (Placeholder . "e.g. RCT-1001")
             (Reset . yes))
-          (a2 :Field (Label . Amount) (Name . amount) (Placeholder . "0.00") (Reset . yes))
+          (a2 :Field
+            (Label . Amount)
+            (Name . amount)
+            (Placeholder . "0.00")
+            (Reset . yes)
+            (Sets . amount))
           (a3 :Field
             (Label . Description)
             (Name . description)
             (Placeholder . optional)
             (Reset . yes)))
         (- :Section
-          (Columns . "reference=Reference date=Invoice_Date outstanding=Outstanding")
+          (Columns . "reference=Reference date=Invoice_Date outstanding=Outstanding credit=Credit_note")
           (Each . outstandingSales)
           ("Empty Text" . "No real, outstanding invoices for this customer.")
           (Name . allocations)
-          (Title . "Allocate to outstanding invoices (optional)")
+          (Title . "Allocation proposed, the oldest invoice first")
           ("When Param" . party)
           (a0 :Field (Label . Allocate) (Name . allocate) (Placeholder . "0.00"))))
       ("/arap/ar-sale" :Screen
@@ -8247,7 +8279,7 @@
           (Name . marginPercent)))
       ("/reports/statement" :Screen
         ("Empty Text" . "No invoices for this customer as of this date.")
-        (Intro . "Every real, posted invoice for one customer as of a date \u2014 paid, partially paid, and still outstanding \u2014 not just the unpaid subset the Aged Receivables report shows. A real, printable document a customer could actually be handed or sent.")
+        (Intro . "Every posted invoice for one customer as of a date \u2014 paid, partially paid and still outstanding \u2014 and their credit notes with what is left of each, not just the unpaid invoices the Aged Receivables report shows. A printable document a customer can be handed or sent.")
         ("Print Label" . Print)
         (Report . statement)
         (Template . report)
