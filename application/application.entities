@@ -2005,15 +2005,99 @@
                 (case (under (id (root)) names)
                   ('undefined (not-found (cat (list #"No \"" (lists:join #" / " names) #"\"."))))
                   (n n)))))
+      (auto-match :Function
+        (Do . (lambda (i account statement-date)
+                ;; Matches each unmatched statement line to the bank
+                ;; account's posting of the same amount within a week, one
+                ;; whose reference or description names it first.
+                (let* ((bank (account-named i account))
+                       (locked (locked-through i account))
+                       (lines (statement-lines i account))
+                       (taken (lists:filtermap (lambda (l) (case (map-get l 'matched) ('undefined 'false) (m (tuple 'true m)))) lines))
+                       (open (ledger-lines i bank statement-date)))
+                  (core:transaction (core)
+                    (lambda ()
+                      (element 2
+                        (lists:foldl
+                          (lambda (s acc)
+                            (let (((tuple used n) acc))
+                              (if (orelse (=/= (map-get s 'matched) 'undefined) (> (map-get s 'date) statement-date) (=< (map-get s 'date) locked))
+                                acc
+                                (let ((picks (lists:sort
+                                               (lambda (a b) (=< (element 1 a) (element 1 b)))
+                                               (lists:filtermap
+                                                 (lambda (l)
+                                                   (if (andalso (not (lists:member (map-get l 'entry) used))
+                                                                (=:= (map-get l 'amount) (map-get s 'amount))
+                                                                (=< (abs (days-between (map-get l 'date) (map-get s 'date))) 7))
+                                                     (let ((named (andalso (=/= (map-get s 'reference) #"")
+                                                                           (orelse (=/= (string:find (map-get l 'reference) (map-get s 'reference)) 'nomatch)
+                                                                                   (=/= (string:find (map-get l 'description) (map-get s 'reference)) 'nomatch)))))
+                                                       (tuple 'true (tuple (tuple (if named 0 1) (abs (days-between (map-get l 'date) (map-get s 'date))) (map-get l 'entry)) l)))
+                                                     'false))
+                                                 open))))
+                                  (case picks
+                                    ('() acc)
+                                    ((cons (tuple _ pick) _)
+                                     (relate i (map-get s 'id) #"Matched" (map-get pick 'entry))
+                                     (tuple (cons (map-get pick 'entry) used) (+ n 1))))))))
+                          (tuple taken 0) lines))))))))
+      (axis-value :Function
+        (Do . (lambda (account axis)
+                ;; Where an account falls along an axis: Consolidated, Item,
+                ;; Location, or a hierarchy of its item, location or itself.
+                (let ((item (related (id account) #"Item"))
+                      (location (related (id account) #"Location")))
+                  (cond ((=:= axis #"Consolidated") #"Consolidated")
+                        ((=:= axis #"Item") (if (=:= item 'undefined) (unassigned) (name item)))
+                        ((=:= axis #"Location") (if (=:= location 'undefined) (unassigned) (name location)))
+                        ('true (lists:foldl (lambda (holder found)
+                                              (cond ((=/= found (unassigned)) found)
+                                                    ((=:= holder 'undefined) found)
+                                                    ('true (case (related (id holder) axis) ('undefined found) (v (name v))))))
+                                            (unassigned) (list item location account))))))))
       (balance :Function (Do . (lambda (account) (core:balance (core) account))))
+      (balance-sheet :Function
+        (Do . (lambda (i as-of currency)
+                ;; #(Assets Liabilities Equity Earnings Balanced).
+                (let* ((balances (money-balances i (range 'undefined as-of) '() currency))
+                       (of (lambda (type) (sum (lambda (b) (if (=:= (element 2 b) type) (element 3 b) 0)) balances)))
+                       (assets (funcall of #"Asset"))
+                       (liabilities (- (funcall of #"Liability")))
+                       (equity (- (funcall of #"Equity")))
+                       (earnings (- (sum (lambda (b) (if (lists:member (element 2 b) (list #"Asset" #"Liability" #"Equity")) 0 (element 3 b))) balances))))
+                  (tuple assets liabilities equity earnings (=:= assets (+ liabilities equity earnings)))))))
       (bank-accounts-in :Function
         (Do . (lambda (i currency)
                 (let* ((home (home-currency i))
                        (under (lists:filtermap (lambda (a) (if (=:= (case (unit-of (id a)) (#"" home) (u u)) currency) (tuple 'true (name a)) 'false))
                                                (things (id (cash-at-bank i)) #"Account"))))
                   (if (=:= currency home) (cons #"Cash and Bank" under) under)))))
+      (bank-item-account :Function
+        (Do . (lambda (i account-name)
+                (try (chart-account i account-name)
+                  (catch ((tuple 'throw (tuple 'not_found _) _)
+                          (thing i account-name (id (chart-account i (bank-item-category account-name))) #"Account")))))))
+      (bank-item-category :Function
+        (Do . (lambda (n)
+                (case n (#"Bank Charges" #"Expense") (#"Interest Received" #"Income") (#"Interest Paid" #"Expense") (_ #"Liability")))))
       ("blank?" :Function
         (Do . (lambda (text) (orelse (=:= text 'undefined) (=:= (string:trim text) #"")))))
+      (book-time :Function
+        (Do . (lambda (i job-name reference employee hours date)
+                (if (not (> hours 0)) (refuse #"The hours worked must be positive."))
+                (let ((wage (number-of (id (contact i employee)) #"Wage Per Hour")))
+                  (if (orelse (=:= wage 'undefined) (== wage 0)) (refuse (cat (list employee #" has no hourly wage."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((node (require-open-job i job-name))
+                            (cost (round-half-up (* hours wage))))
+                        (require-new-card i node reference #"time card")
+                        (post i reference
+                              (list (tuple (id (wip-account i job-name)) cost)
+                                    (tuple (id (thing i #"Wages Payable" (id (chart-account i #"Liability")) #"Account")) (- cost)))
+                              (map 'date date 'relations '()))
+                        (record-card i node (tuple #"time" reference date employee hours cost)))))))))
       (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
       (build-bank-currency-structure :Function
         (Do . (lambda (i bank-name currency)
@@ -2069,6 +2153,23 @@
                                 (relate i (id a) #"Unit" currency)
                                 a))))))))
       (cat :Function (Do . (lambda (parts) (iolist_to_binary parts))))
+      (catalog :Function
+        (Do . (lambda (i hierarchy-name)
+                ;; Each item: #(Name Kind Group Unit Barcode Price), Price
+                ;; undefined when none, by group then name.
+                (case (existing-branch i #"Items")
+                  ('undefined '())
+                  (root
+                   (lists:sort
+                     (lambda (a b) (=< (tuple (element 3 a) (element 1 a)) (tuple (element 3 b) (element 1 b))))
+                     (lists:map
+                       (lambda (it)
+                         (tuple (name it) (if (storable? it) #"goods" #"service")
+                                (if (andalso (not (blank? hierarchy-name)) (=/= (existing i #"Hierarchy" hierarchy-name) 'undefined))
+                                  (or-blank (group-of i (name it) hierarchy-name)) #"")
+                                (value-or (id it) #"Unit Of Measure" #"") (value-or (id it) #"Barcode" #"")
+                                (number-of (id it) #"Retail Price")))
+                       (things (id root) #"Item"))))))))
       (chart-account :Function
         (Do . (lambda (i wanted)
                 ;; A chart account by its global name: the business's own
@@ -2109,6 +2210,11 @@
                   home))))
       (child :Function (Do . (lambda (parent name) (core:child (core) parent name))))
       (children :Function (Do . (lambda (parent) (core:children (core) parent))))
+      (classify-statement-line :Function
+        (Do . (lambda (description amount)
+                (cond ((=/= (re:run description #"fee|charge|commission" '(caseless)) 'nomatch) #"Bank Charges")
+                      ((=/= (re:run description #"interest" '(caseless)) 'nomatch) (if (> amount 0) #"Interest Received" #"Interest Paid"))
+                      ('true #"Bank Suspense")))))
       (clearing :Function
         (Do . (lambda (i currency)
                 (in-currency i (thing i #"FX Conversion Clearing" (id (chart-account i #"Asset")) #"Account") currency))))
@@ -2117,6 +2223,29 @@
                 (let (((tuple lines _) (closing-lines i as-of retained)))
                   (post i (free-reference i (cat (list #"CLOSE-" as-of))) lines
                         (map 'date as-of 'relations (list (tuple #"Closing" 'true))))))))
+      (close-job :Function
+        (Do . (lambda (i job-name date)
+                (core:transaction (core)
+                  (lambda ()
+                    (let ((node (require-open-job i job-name))
+                          (cost (map-get (job i job-name) 'cost)))
+                      (if (> cost 0)
+                        (post i (cat (list #"JOB-" job-name #"-CLOSE"))
+                              (list (tuple (id (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account")) cost)
+                                    (tuple (id (wip-account i job-name)) (- cost)))
+                              (map 'date date 'relations '())))
+                      (relate i (id node) #"Status" #"closed")
+                      (job i job-name)))))))
+      (close-reconciliation :Function
+        (Do . (lambda (i account statement-date statement-balance)
+                (let ((preview (preview-reconciliation i account statement-date statement-balance)))
+                  (if (=/= (map-get preview 'bank-items) '())
+                    (refuse (cat (list (integer_to_binary (length (map-get preview 'bank-items))) #" of the bank's own items are not posted yet."))))
+                  (if (=/= (map-get preview 'difference) 0)
+                    (refuse (cat (list #"The reconciliation is out by " (money (map-get preview 'difference)) #"."))))
+                  (let ((closed (thing i (cat (list #"Reconciled " statement-date)) (id (statements-of i account)) #"Reconciliation")))
+                    (relate i (id closed) #"Statement Balance" (num statement-balance)))
+                  preview))))
       (closing-lines :Function
         (Do . (lambda (i as-of retained)
                 ;; The lines bringing every Income and Expense account to zero
@@ -2135,6 +2264,11 @@
                   (if (=:= lines '())
                     (refuse (cat (list #"Nothing to close as of " as-of #": every Income and Expense account is already zero."))))
                   (tuple (++ (lists:reverse lines) (list (tuple (id (account-named i retained)) net))) net)))))
+      (column-of :Function
+        (Do . (lambda (header names n)
+                (case header
+                  ('() -1)
+                  ((cons h more) (if (lists:member h names) n (column-of more names (+ n 1))))))))
       (contact :Function (Do . (lambda (i wanted) (require i #"Contacts" wanted #"contact"))))
       (contact-account :Function
         (Do . (lambda (i contact)
@@ -2274,6 +2408,36 @@
                     (refuse (cat (list #"There is already a hierarchy named \"" hierarchy-name #"\"."))))
                   (hierarchy i hierarchy-name of)
                   (copy-from-prototype i hierarchy-name (id source) 'undefined)))))
+      (create-invoice :Function
+        (Do . (lambda (i type reference counterparty date source lines tax-code)
+                ;; A draft invoice. Each line a map: description, amount, tax,
+                ;; and optionally quantity, unit-price, item.
+                (if (=:= lines '()) (refuse #"An invoice needs at least one line."))
+                (let ((contact (contact i counterparty)))
+                  (if (=/= (existing i #"Invoices" reference) 'undefined)
+                    (refuse (cat (list #"An invoice \"" reference #"\" already exists."))))
+                  (let ((node (thing-in i #"Invoices" reference #"Invoice"))
+                        (rate (if (blank? tax-code) 'undefined (tax-rate i tax-code))))
+                    (relate i (id node) #"Invoice Type" type)
+                    (relate i (id node) #"Counterparty" (id contact))
+                    (relate i (id node) #"Date" (if (blank? date) (today) date))
+                    (relate i (id node) #"Source" (if (blank? source) #"manual" source))
+                    (relate i (id node) #"Status" #"draft")
+                    (if (=/= rate 'undefined) (relate i (id node) #"Tax Code" (id (existing i #"Tax Rates" (element 1 rate)))))
+                    (lists:foldl
+                      (lambda (l n)
+                        (let* ((tax (or-zero (maps:get 'tax l 0)))
+                               (line-tax (if (andalso (=:= tax 0) (=/= rate 'undefined)) (tax-on (map-get l 'amount) (element 2 rate)) tax))
+                               (line (thing i (cat (list #"Line " (integer_to_binary n))) (id node) #"Invoice Line")))
+                          (relate i (id line) #"Description" (map-get l 'description))
+                          (relate i (id line) #"Amount" (num (map-get l 'amount)))
+                          (if (=/= line-tax 0) (relate i (id line) #"Tax" (num line-tax)))
+                          (case (maps:get 'quantity l 'undefined) ('undefined 'ok) (q (relate i (id line) #"Quantity" (num q))))
+                          (case (maps:get 'unit-price l 'undefined) ('undefined 'ok) (p (relate i (id line) #"Unit Price" (num p))))
+                          (case (maps:get 'item l 'undefined) ('undefined 'ok) (it (relate i (id line) #"Item" (id (require i #"Items" it #"item")))))
+                          (+ n 1)))
+                      1 lines)
+                    (read-invoice i node))))))
       (create-item :Function
         (Do . (lambda (i item-name storable)
                 (let ((item (thing-in i #"Items" item-name #"Item")))
@@ -2326,6 +2490,10 @@
                   (relate i (id user) #"Password Hash" (hash-password password))
                   (set-user-roles i username roles)
                   user))))
+      (csv-fields :Function
+        (Do . (lambda (line)
+                ;; A statement line's fields, trimmed.
+                (lists:map (lambda (f) (string:trim f)) (split-csv line #"" '() 'false)))))
       (currencies :Function
         (Do . (lambda (i)
                 ;; The foreign currencies the business uses: its secondary
@@ -2359,6 +2527,11 @@
                              (++ held (list (tuple q (or-zero (number-of (id e) #"Trade Cost")))))
                              (element 2 (take-lots held q))))))
                      '() (things (id entries) #"Entry")))))))
+      (days :Function
+        (Do . (lambda (date)
+                (let (((list y m d) (lists:map (fun erlang binary_to_integer 1) (binary:split date #"-" '(global)))))
+                  (calendar:date_to_gregorian_days y m d)))))
+      (days-between :Function (Do . (lambda (a b) (- (days a) (days b)))))
       (delete-department :Function
         (Do . (lambda (i department-name)
                 (let* ((v (department-value i department-name))
@@ -2389,6 +2562,19 @@
                 (case (value-node i #"Department" department-name)
                   ('undefined (not-found (cat (list #"No department named \"" department-name #"\"."))))
                   (v v)))))
+      (discard-draft-invoice :Function
+        (Do . (lambda (i reference)
+                (case (existing i #"Invoices" reference)
+                  ('undefined (not-found (cat (list #"No invoice named \"" reference #"\"."))))
+                  (node (let ((status (map-get (read-invoice i node) 'status)))
+                          (if (=/= status #"draft")
+                            (refuse (cat (list #"Invoice " reference #" is " status #", not a draft: only a draft can be discarded."))))
+                          (relate i (id node) #"Status" #"void")))))))
+      (discard-staged :Function
+        (Do . (lambda (i reference)
+                (case (staged-node i reference)
+                  ('undefined (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
+                  (e (relate i (id e) #"Retired" 'true))))))
       (dispatch-stock :Function
         (Do . (lambda (i reference item-name location-name quantity date)
                 ;; Stock leaves: a quantity only.
@@ -2454,6 +2640,13 @@
         (Do . (lambda (under match)
                 ;; Depth first through things only.
                 (find-in (things under 'any) match))))
+      (find-by-barcode :Function
+        (Do . (lambda (i barcode)
+                (let ((code (if (blank? barcode) #"" (string:trim barcode))))
+                  (if (=:= code #"") 'undefined
+                    (case (lists:search (lambda (e) (=:= (element 5 e) code)) (catalog i 'undefined))
+                      ((tuple 'value e) e)
+                      ('false 'undefined)))))))
       (find-in :Function
         (Do . (lambda (nodes match)
                 (case nodes
@@ -2474,17 +2667,56 @@
       (for-ledger :Function
         (Do . (lambda (i ledger-name)
                 (instance (name (user-of i)) (name (business-of i)) ledger-name))))
+      (free-bank-reference :Function
+        (Do . (lambda (i date n)
+                (let ((r (cat (list #"BANK-" date #"-" (integer_to_binary n)))))
+                  (if (=:= (entry i r) 'undefined) r (free-bank-reference i date (+ n 1)))))))
+      (free-invoice-reference :Function
+        (Do . (lambda (i date n)
+                (let ((r (cat (list #"INV-AUTO-" date #"-" (integer_to_binary n)))))
+                  (if (=:= (existing i #"Invoices" r) 'undefined) r (free-invoice-reference i date (+ n 1)))))))
       (free-name :Function
         (Do . (lambda (parent base candidate n)
                 ;; CANDIDATE, or BASE (n), the first free under a parent.
                 (if (=:= (child parent candidate) 'undefined) candidate
                   (free-name parent base (cat (list base #" (" (integer_to_binary n) #")")) (+ n 1))))))
+      (free-po-reference :Function
+        (Do . (lambda (i date n)
+                (let ((r (cat (list #"PO-AUTO-" date #"-" (integer_to_binary n)))))
+                  (if (=:= (entry i r) 'undefined) r (free-po-reference i date (+ n 1)))))))
       (free-reference :Function
         (Do . (lambda (i reference) (free-reference-from i reference reference 2))))
       (free-reference-from :Function
         (Do . (lambda (i base candidate n)
                 (if (=:= (entry i candidate) 'undefined) candidate
                   (free-reference-from i base (cat (list base #"-" (integer_to_binary n))) (+ n 1))))))
+      (generate-purchase-orders :Function
+        (Do . (lambda (i date)
+                (if (blank? date) (refuse #"The order date is required."))
+                (core:transaction (core)
+                  (lambda ()
+                    (lists:map (lambda (p)
+                                 (let ((reference (free-po-reference i date 1)))
+                                   (place-order i 'purchase reference (map-get p 'provider) (map-get p 'item) (map-get p 'quantity)
+                                                (* (map-get p 'quantity) (map-get p 'unit-price)) date)
+                                   reference))
+                               (propose-purchase-orders i)))))))
+      (generate-sales-invoices :Function
+        (Do . (lambda (i date)
+                (if (blank? date) (refuse #"The invoice date is required."))
+                (lists:map
+                  (lambda (p)
+                    (let* (((tuple customer ds _ _) p)
+                           (reference (free-invoice-reference i date 1))
+                           (inv (create-invoice i #"AR" reference customer date 'undefined
+                                                (lists:map (lambda (d) (map 'description (cat (list #"Dispatch " (map-get d 'reference)))
+                                                                            'amount (map-get d 'amount) 'tax (map-get d 'tax))) ds)
+                                                'undefined)))
+                      (lists:zipwith (lambda (l d) (relate i (id (map-get l 'node)) #"Dispatch" (map-get d 'entry))) (map-get inv 'lines) ds)
+                      (relate i (map-get inv 'id) #"Status" #"posted")
+                      (relate i (map-get inv 'id) #"Posted By" (map-get (hd ds) 'entry))
+                      reference))
+                  (propose-sales-invoices i)))))
       (generated :Function
         (Do . (lambda (prefix)
                 (cat (list prefix #"-" (integer_to_binary (erlang:system_time 'millisecond))
@@ -2510,6 +2742,18 @@
         (Do . (lambda (session) (instance (map-get session 'user) (global-business) #"Actual"))))
       (global-business :Function (Do . (lambda () #"Global Business")))
       ("global?" :Function (Do . (lambda (i) (=:= (core:ledger i) 'undefined))))
+      (group-by :Function
+        (Do . (lambda (key-of values)
+                ;; VALUES grouped by KEY-OF, in the order each key is first
+                ;; met: [#(Key Values)].
+                (lists:reverse
+                  (lists:foldl
+                    (lambda (v acc)
+                      (let ((k (funcall key-of v)))
+                        (case (lists:keyfind k 1 acc)
+                          ('false (cons (tuple k (list v)) acc))
+                          ((tuple _ vs) (lists:keyreplace k 1 acc (tuple k (++ vs (list v))))))))
+                    '() values)))))
       (group-of :Function
         (Do . (lambda (i thing-name hierarchy-name)
                 (let ((t (case (value-node i hierarchy-name thing-name) ('undefined (anything i thing-name)) (v v))))
@@ -2571,6 +2815,31 @@
       (home-currency :Function
         (Do . (lambda (i) (value-or (core:business i) #"Home Currency" #""))))
       (id :Function (Do . (lambda (n) (map-get n 'id))))
+      (import-statement :Function
+        (Do . (lambda (i account csv)
+                ;; #(Imported Skipped): a line already there is skipped.
+                (account-named i account)
+                (let ((rows (parse-statement csv)))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let* ((node (statements-of i account))
+                             (key (lambda (d a desc r) (tuple d a desc r)))
+                             (existing (lists:map (lambda (l) (funcall key (map-get l 'date) (map-get l 'amount) (map-get l 'description) (map-get l 'reference)))
+                                                  (statement-lines i account))))
+                        (element 2
+                          (lists:foldl
+                            (lambda (row acc)
+                              (let (((tuple seen (tuple imported skipped)) acc))
+                                (if (lists:member row seen) (tuple seen (tuple imported (+ skipped 1)))
+                                  (let* (((tuple date amount description reference) row)
+                                         (line (thing i (cat (list #"Line " (integer_to_binary (+ 1 (length (things (id node) #"Statement Line"))))))
+                                                      (id node) #"Statement Line")))
+                                    (relate i (id line) #"Date" date)
+                                    (relate i (id line) #"Amount" (num amount))
+                                    (if (=/= description #"") (relate i (id line) #"Description" description))
+                                    (if (=/= reference #"") (relate i (id line) #"Reference" reference))
+                                    (tuple (cons row seen) (tuple (+ imported 1) skipped))))))
+                            (tuple existing (tuple 0 0)) rows)))))))))
       (in-currency :Function
         (Do . (lambda (i account currency)
                 ;; An account's sibling in a currency, <name> (<currency>),
@@ -2630,6 +2899,37 @@
                            made))
                         (local local)))
                     root steps)))))
+      (inventory-listing :Function
+        (Do . (lambda (i)
+                ;; Each location's stock: [#(Location [#(Item Quantity)])].
+                (case (under (id (accounts-root i)) (list #"Quantities" #"On Hand"))
+                  ('undefined '())
+                  (on-hand
+                   (let ((rows (lists:filtermap
+                                 (lambda (a)
+                                   (let ((item (related (id a) #"Item")) (location (related (id a) #"Location")))
+                                     (if (orelse (=:= item 'undefined) (=:= location 'undefined)) 'false
+                                       (tuple 'true (tuple (name location) (name item) (balance (id a)))))))
+                                 (things (id on-hand) #"Account"))))
+                     (lists:map (lambda (g)
+                                  (tuple (element 1 g)
+                                         (lists:map (lambda (g2) (tuple (element 1 g2) (sum (lambda (r) (element 3 r)) (element 2 g2))))
+                                                    (group-by (lambda (r) (element 2 r)) (element 2 g)))))
+                                (group-by (lambda (r) (element 1 r)) rows))))))))
+      (invoice :Function
+        (Do . (lambda (i reference) (read-invoice i (require i #"Invoices" reference #"invoice")))))
+      (invoices :Function
+        (Do . (lambda (i type source)
+                ;; The invoices of a type (AR, AP, or 'any) and source ('all
+                ;; for every source), newest first.
+                (case (existing-branch i #"Invoices")
+                  ('undefined '())
+                  (root (lists:sort
+                          (lambda (a b) (>= (tuple (map-get a 'date) (map-get a 'id)) (tuple (map-get b 'date) (map-get b 'id))))
+                          (lists:filter
+                            (lambda (inv) (andalso (orelse (=:= type 'any) (=:= (map-get inv 'type) type))
+                                                   (orelse (=:= source 'all) (=:= (map-get inv 'source) source))))
+                            (lists:map (lambda (n) (read-invoice i n)) (things (id root) #"Invoice")))))))))
       (is :Function
         (Do . (lambda (thing relation)
                 ;; Whether RELATION relates a thing to Active: yes.
@@ -2653,7 +2953,31 @@
                                 '()))
                           (options date (about of)))
                     cost)))))
+      (issue-to-job :Function
+        (Do . (lambda (i job-name reference item-name location-name quantity date)
+                (core:transaction (core)
+                  (lambda ()
+                    (let ((node (require-open-job i job-name)))
+                      (require-new-card i node reference #"stores card")
+                      (let ((cost (issue-stock i reference item-name location-name quantity (wip-account i job-name) date)))
+                        (record-card i node (tuple #"stores" reference date item-name quantity cost)))))))))
       (item :Function (Do . (lambda (i wanted) (require i #"Items" wanted #"item"))))
+      (item-levels :Function
+        (Do . (lambda (i)
+                ;; [#(Item Location Min Max Reorder)].
+                (case (existing-branch i #"Items")
+                  ('undefined '())
+                  (items
+                   (lists:flatmap
+                     (lambda (it)
+                       (lists:filtermap
+                         (lambda (c)
+                           (if (andalso (=/= (string:prefix (name c) #"Levels: ") 'nomatch) (=/= (map-get c 'relation) 'undefined))
+                             (tuple 'true (tuple (name it) (name (core:get (core) (map-get c 'relation)))
+                                                 (number-of (id c) #"Min") (number-of (id c) #"Max") (number-of (id c) #"Reorder")))
+                             'false))
+                         (children (id it))))
+                     (things (id items) #"Item")))))))
       (item-source :Function
         (Do . (lambda (i item-name provider-name)
                 ;; #(Price Pack) a provider sells an item at, or undefined.
@@ -2661,10 +2985,50 @@
                   (if (orelse (=:= source 'undefined) (=:= (map-get source 'relation) 'undefined)) 'undefined
                     (tuple (or-zero (number-of (id source) #"Price"))
                            (case (number-of (id source) #"Package Quantity") ('undefined 1) (n n))))))))
+      (job :Function
+        (Do . (lambda (i job-name)
+                ;; A job: map name, customer, status, cards, materials,
+                ;; labour, cost.
+                (let* ((node (job-node i job-name))
+                       (v (lambda (n r) (value-or n r #"")))
+                       (cards (lists:sort
+                                (lambda (a b) (=< (tuple (element 3 a) (element 2 a)) (tuple (element 3 b) (element 2 b))))
+                                (lists:map (lambda (c)
+                                             (tuple (funcall v (id c) #"Card") (name c) (funcall v (id c) #"Date") (funcall v (id c) #"What")
+                                                    (or-zero (number-of (id c) #"Quantity")) (or-zero (number-of (id c) #"Cost"))))
+                                           (things (id node) #"Job Card"))))
+                       (materials (lists:foldl (lambda (c s) (if (=:= (element 1 c) #"stores") (+ s (element 6 c)) s)) 0 cards))
+                       (labour (lists:foldl (lambda (c s) (if (=:= (element 1 c) #"time") (+ s (element 6 c)) s)) 0 cards)))
+                  (map 'name job-name 'customer (funcall v (id node) #"Customer")
+                       'status (case (funcall v (id node) #"Status") (#"" #"open") (s s))
+                       'cards cards 'materials materials 'labour labour 'cost (+ materials labour))))))
+      (job-node :Function
+        (Do . (lambda (i job-name)
+                (case (existing i #"Jobs" job-name)
+                  ('undefined (not-found (cat (list #"No job named \"" job-name #"\"."))))
+                  (j j)))))
+      (jobs :Function
+        (Do . (lambda (i)
+                (case (existing-branch i #"Jobs")
+                  ('undefined '())
+                  (root (lists:sort (lambda (a b) (=< (map-get a 'name) (map-get b 'name)))
+                                    (lists:map (lambda (j) (job i (name j))) (things (id root) #"Job"))))))))
       (kind-id :Function (Do . (lambda (kind) (id (at (list #"Application" #"Kinds" kind))))))
       (kind-of :Function (Do . (lambda (thing) (core:kind_of (core) thing))))
       (layers-value :Function
         (Do . (lambda (layers) (lists:foldl (lambda (l t) (+ t (element 2 l))) 0 layers))))
+      (ledger-lines :Function
+        (Do . (lambda (i account up-to)
+                ;; The bank account's postings to a date, each a map: entry,
+                ;; date, reference, description, amount.
+                (lists:filtermap
+                  (lambda (l)
+                    (if (> (map-get l 'date) up-to) 'false
+                      (tuple 'true (map 'entry (map-get l 'entry) 'date (map-get l 'date)
+                                        'reference (name (core:get (core) (map-get l 'entry)))
+                                        'description (value-or (map-get l 'entry) #"Description" #"")
+                                        'amount (map-get l 'amount)))))
+                  (core:account_lines (core) (list (id account)))))))
       (ledger-of :Function
         (Do . (lambda (i)
                 (case (core:ledger i)
@@ -2694,6 +3058,13 @@
                      (relate i (id made) #"Instance Of" (id n))
                      made))))))
       (location :Function (Do . (lambda (i wanted) (require i #"Locations" wanted #"location"))))
+      (locked-through :Function
+        (Do . (lambda (i account)
+                (case (under (core:business i) (list #"Bank Statements" account))
+                  ('undefined #"")
+                  (node (case (lists:sort (lists:map (lambda (r) (string:prefix (name r) #"Reconciled ")) (things (id node) #"Reconciliation")))
+                          ('() #"")
+                          (dates (lists:last dates))))))))
       (lookup :Function
         (Do . (lambda (i branch-name wanted)
                 ;; A name in one of the business's branches, local first,
@@ -2709,6 +3080,13 @@
                             ('true (case (instance-of (id local-root) (id global))
                                      ('undefined (tuple global 'false))
                                      (renamed (tuple renamed 'true)))))))))))
+      (mark-delivered :Function
+        (Do . (lambda (i dispatch date)
+                (case (existing i #"Shipments" dispatch)
+                  ('undefined (not-found (cat (list #"Dispatch " dispatch #" has not been shipped."))))
+                  (node (if (=/= (value (id node) #"Delivered") 'undefined)
+                          (refuse (cat (list #"Dispatch " dispatch #" is already delivered."))))
+                        (relate i (id node) #"Delivered" date))))))
       (memo-account :Function
         (Do . (lambda (i group product) (product-under i (folder i (list #"Memorandum" group)) product 'undefined))))
       (mirror :Function
@@ -2730,6 +3108,24 @@
                            made))
                         (found found)))
                     (accounts-root to) (path-below account root '()))))))
+      (money :Function
+        (Do . (lambda (minor)
+                ;; Cents as 12.34.
+                (let ((sign (if (< minor 0) #"-" #""))
+                      (a (abs minor)))
+                  (cat (list sign (integer_to_binary (div a 100)) #"." (string:pad (integer_to_binary (rem a 100)) 2 'leading #"0")))))))
+      (money-balances :Function
+        (Do . (lambda (i range exclude currency)
+                ;; The statement accounts' balances in a currency over a
+                ;; range: [#(Node Type Amount)], none of nothing.
+                (let ((sums (core:sums (core) range exclude))
+                      (unit (unit-for i currency)))
+                  (lists:filtermap
+                    (lambda (p)
+                      (let* (((tuple n type) p)
+                             (amount (maps:get (id n) sums 0)))
+                        (if (andalso (=/= amount 0) (=:= (unit-of (id n)) unit)) (tuple 'true (tuple n type amount)) 'false)))
+                    (statement-accounts i))))))
       (name :Function (Do . (lambda (n) (map-get n 'name))))
       (nominate-bank-account :Function
         (Do . (lambda (i bank-name routing number)
@@ -2765,6 +3161,17 @@
                   (if (=:= lines '()) (refuse (cat (list #"\"" location-name #"\" has no storage capacity recorded."))))
                   (post i (generated (cat (list #"STORAGE-OPEN-" location-name))) lines
                         (map 'relations (list (tuple #"Item" (id item)) (tuple #"Location" (id location)))))))))
+      (open-job :Function
+        (Do . (lambda (i job-name customer)
+                (let ((n (string:trim job-name)))
+                  (if (=:= n #"") (refuse #"A job needs a name."))
+                  (if (=/= (existing i #"Jobs" n) 'undefined) (refuse (cat (list #"A job named \"" n #"\" already exists."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((j (thing-in i #"Jobs" n #"Job")))
+                        (relate i (id j) #"Status" #"open")
+                        (if (not (blank? customer)) (relate i (id j) #"Customer" (string:trim customer)))
+                        (wip-account i n))))))))
       (optional :Function
         (Do . (lambda (text)
                 ;; Text, or undefined when it is blank.
@@ -2773,7 +3180,29 @@
         (Do . (lambda (date relations)
                 ;; A post's options: its date when given, and its relations.
                 (if (blank? date) (map 'relations relations) (map 'date date 'relations relations)))))
+      (or-blank :Function (Do . (lambda (v) (if (=:= v 'undefined) #"" v))))
       (or-zero :Function (Do . (lambda (n) (if (=:= n 'undefined) 0 n))))
+      (order-deliveries :Function
+        (Do . (lambda (i)
+                ;; Each delivery on account of an order to a customer:
+                ;; map entry, reference, date, amount, tax, customer.
+                (case (child (id (ledger-of i)) #"Entries")
+                  ('undefined '())
+                  (entries
+                   (lists:filtermap
+                     (lambda (e)
+                       (let ((customer (related (id e) #"Counterparty")))
+                         (if (orelse (=:= (related (id e) #"Order") 'undefined) (=:= customer 'undefined)) 'false
+                           (let ((account (contact-account i customer)))
+                             (if (=/= (type-of i (id account)) #"Asset") 'false
+                               (let* ((lines (core:entry_lines (core) (id e)))
+                                      (owed (lists:foldl (lambda (l s) (if (=:= (element 1 l) (id account)) (+ s (element 2 l)) s)) 0 lines)))
+                                 (if (=< owed 0) 'false
+                                   (let* ((tax-account (id (account-named i #"Sales Tax Payable")))
+                                          (tax (- (lists:foldl (lambda (l s) (if (=:= (element 1 l) tax-account) (+ s (element 2 l)) s)) 0 lines))))
+                                     (tuple 'true (map 'entry (id e) 'reference (name e) 'date (or-blank (core:entry_date (core) (id e)))
+                                                       'amount (- owed tax) 'tax tax 'customer (name customer)))))))))))
+                     (things (id entries) #"Entry")))))))
       (order-lines :Function
         (Do . (lambda (i side item quantity value-minor)
                 ;; An order is a commitment: it posts only to accounts on no
@@ -2785,6 +3214,51 @@
                         (tuple (id (quantity-account i ordered p 'undefined)) (- quantity))
                         (tuple (id (memo-account i (cat (list on-order #" Value")) p)) value-minor)
                         (tuple (id (memo-account i (if (=:= side 'purchase) #"Order Commitments" #"Sales Commitments") p)) (- value-minor)))))))
+      (pad-date :Function
+        (Do . (lambda (y m d)
+                (cat (list y #"-" (string:pad m 2 'leading #"0") #"-" (string:pad d 2 'leading #"0"))))))
+      (parse-statement :Function
+        (Do . (lambda (csv)
+                ;; [#(Date Amount Description Reference)].
+                (let ((rows (lists:filter (lambda (l) (=/= (string:trim l) #"")) (re:split csv #"\\r?\\n" '(#(return binary))))))
+                  (if (< (length rows) 2) (statement-error #"A statement needs a header row and at least one line."))
+                  (let* ((header (lists:map (fun string lowercase 1) (csv-fields (hd rows))))
+                         (col (lambda (names) (column-of header names 0)))
+                         (date (funcall col (list #"date")))
+                         (description (funcall col (list #"description" #"narrative" #"details" #"memo")))
+                         (amount (funcall col (list #"amount")))
+                         (debit (funcall col (list #"debit")))
+                         (credit (funcall col (list #"credit")))
+                         (reference (funcall col (list #"reference" #"cheque" #"ref"))))
+                    (if (orelse (< date 0) (andalso (< amount 0) (orelse (< debit 0) (< credit 0))))
+                      (statement-error #"A statement needs a Date column, and an Amount column or Debit and Credit columns."))
+                    (lists:map
+                      (lambda (row)
+                        (let* ((f (csv-fields row))
+                               (at (lambda (n) (if (andalso (>= n 0) (< n (length f))) (lists:nth (+ n 1) f) #""))))
+                          (tuple (parse-statement-date (funcall at date))
+                                 (if (>= amount 0) (parse-statement-amount (funcall at amount))
+                                   (- (parse-statement-amount (funcall at credit)) (abs (parse-statement-amount (funcall at debit)))))
+                                 (if (>= description 0) (funcall at description) #"")
+                                 (if (>= reference 0) (funcall at reference) #""))))
+                      (tl rows)))))))
+      (parse-statement-amount :Function
+        (Do . (lambda (text)
+                ;; Cents; (1.00) or -1.00 is negative.
+                (let ((t (re:replace text #"[,\\s$]" #"" '(global #(return binary)))))
+                  (if (=:= t #"") 0
+                    (let* ((negative (orelse (=/= (re:run t #"^\\(.*\\)$") 'nomatch) (=/= (string:prefix t #"-") 'nomatch)))
+                           (n (to-number (re:replace t #"[()\\-+]" #"" '(global #(return binary))))))
+                      (if (=:= n 'undefined) (statement-error (cat (list #"\"" text #"\" is not an amount."))))
+                      (* (round-half-up (* n 100)) (if negative -1 1))))))))
+      (parse-statement-date :Function
+        (Do . (lambda (text)
+                (case (re:run text #"^(\\d{4})-(\\d{1,2})-(\\d{1,2})$" '(#(capture all_but_first binary)))
+                  ((tuple 'match (list y m d)) (pad-date y m d))
+                  ('nomatch
+                   (case (re:run text #"^(\\d{1,2})/(\\d{1,2})/(\\d{4})$" '(#(capture all_but_first binary)))
+                     ((tuple 'match (list d m y)) (pad-date y m d))
+                     ('nomatch (statement-error (cat (list #"\"" text #"\" is not a date (YYYY-MM-DD or DD/MM/YYYY)."))))))))))
       (path-below :Function
         (Do . (lambda (at root acc)
                 (if (=:= (id at) root) acc (path-below (core:get (core) (map-get at 'parent)) root (cons at acc))))))
@@ -2845,6 +3319,71 @@
         (Do . (lambda (i reference lines options)
                 ;; One entry: [#(Account Amount)], options date and relations.
                 (core:post i reference lines options))))
+      (post-bank-items :Function
+        (Do . (lambda (i account statement-date)
+                ;; #(Reference Posted): the bank's own items as one entry.
+                (let ((preview (preview-reconciliation i account statement-date 0)))
+                  (if (=:= (map-get preview 'bank-items) '()) (tuple 'undefined 0)
+                    (core:transaction (core)
+                      (lambda ()
+                        (let* ((reference (free-bank-reference i statement-date 1))
+                               (e (post i reference
+                                        (lists:map (lambda (p) (tuple (id (if (=:= (element 1 p) account) (account-named i account) (bank-item-account i (element 1 p))))
+                                                                      (element 2 p)))
+                                                   (map-get preview 'postings))
+                                        (map 'date statement-date 'relations (list (tuple #"Description" (cat (list #"Bank statement items to " statement-date))))))))
+                          (lists:foreach (lambda (b) (relate i (map-get b 'id) #"Matched" (id e))) (map-get preview 'bank-items))
+                          (tuple reference (length (map-get preview 'bank-items)))))))))))
+      (post-invoice :Function
+        (Do . (lambda (i reference account tax-account-given)
+                (let* ((node (require i #"Invoices" reference #"invoice"))
+                       (inv (read-invoice i node)))
+                  (if (=/= (map-get inv 'status) #"draft")
+                    (refuse (cat (list #"Invoice " reference #" is " (map-get inv 'status) #", not a draft."))))
+                  (let* ((tax-account (cond ((not (blank? tax-account-given)) tax-account-given)
+                                            ((=/= (map-get inv 'tax-code) #"") (element 4 (tax-rate i (map-get inv 'tax-code))))
+                                            ('true #"Sales Tax Payable")))
+                         (contact (contact i (map-get inv 'counterparty)))
+                         (sign (if (=:= (map-get inv 'type) #"AR") 1 -1))
+                         (counterparty (contact-account i contact))
+                         (unit (case (unit-of (id counterparty)) (#"" 'undefined) (u u)))
+                         (total (map-get inv 'total))
+                         (tax (map-get inv 'tax))
+                         (e (post i reference
+                                  (++ (list (tuple (id counterparty) (* sign (+ total tax)))
+                                            (tuple (id (in-currency i (account-named i account) unit)) (- (* sign total))))
+                                      (if (=/= tax 0) (list (tuple (id (in-currency i (account-named i tax-account) unit)) (- (* sign tax)))) '()))
+                                  (map 'date (map-get inv 'date)
+                                       'relations (list (tuple #"Counterparty" (id contact)) (tuple #"Invoice" (id node)))))))
+                    (relate i (id node) #"Status" #"posted")
+                    e)))))
+      (post-staged :Function
+        (Do . (lambda (i reference)
+                (core:transaction (core)
+                  (lambda ()
+                    (let ((e (staged-node i reference))
+                          (staged (lists:search (lambda (s) (=:= (map-get s 'reference) reference)) (staged-entries i))))
+                      (case (tuple e staged)
+                        ((tuple 'undefined _) (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
+                        ((tuple _ 'false) (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
+                        ((tuple _ (tuple 'value s))
+                         (if (=:= (map-get s 'lines) '()) (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
+                         (let ((posted (post i reference
+                                             (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) (map-get s 'lines))
+                                             (options (map-get s 'date)
+                                                      (if (=:= (map-get s 'description) #"") '() (list (tuple #"Description" (map-get s 'description))))))))
+                           (relate i (id e) #"Retired" 'true)
+                           posted)))))))))
+      (preferred-source :Function
+        (Do . (lambda (i item-name)
+                (let ((it (item i item-name)))
+                  (case (related (id it) #"Preferred Source")
+                    ('undefined (case (lists:search (lambda (c) (andalso (=/= (string:prefix (name c) #"Source: ") 'nomatch)
+                                                                         (=/= (map-get c 'relation) 'undefined)))
+                                                    (children (id it)))
+                                  ((tuple 'value c) (string:prefix (name c) #"Source: "))
+                                  ('false 'undefined)))
+                    (p (name p)))))))
       (preview-assembly :Function
         (Do . (lambda (i assembly-name quantity from-name)
                 ;; What assembling would use of each material and its cost:
@@ -2855,6 +3394,36 @@
                                    (used (* (map-get m 'quantity) quantity)))
                                (tuple (map-get m 'component) used (cost-of i of used))))
                            (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (item i assembly-name)))))))
+      (preview-reconciliation :Function
+        (Do . (lambda (i account statement-date statement-balance)
+                ;; A map: matched, bank-items, postings, unpresented,
+                ;; uncredited, ledger-balance, statement-balance, difference.
+                (auto-match i account statement-date)
+                (let* ((bank (account-named i account))
+                       (all (statement-lines i account))
+                       (lines (lists:filter (lambda (l) (=< (map-get l 'date) statement-date)) all))
+                       (matched-entries (lists:filtermap (lambda (l) (case (map-get l 'matched) ('undefined 'false) (m (tuple 'true m)))) all))
+                       (bank-items (lists:filtermap (lambda (l) (if (=:= (map-get l 'matched) 'undefined)
+                                                                  (tuple 'true (maps:put 'account (classify-statement-line (map-get l 'description) (map-get l 'amount)) l))
+                                                                  'false))
+                                                    lines))
+                       (items-total (sum (lambda (b) (map-get b 'amount)) bank-items))
+                       (by-account (group-by (lambda (b) (map-get b 'account)) bank-items))
+                       (postings (if (=:= bank-items '()) '()
+                                   (lists:filter (lambda (p) (=/= (element 2 p) 0))
+                                                 (cons (tuple account items-total)
+                                                       (lists:map (lambda (g) (tuple (element 1 g) (- (sum (lambda (b) (map-get b 'amount)) (element 2 g))))) by-account)))))
+                       (posted (ledger-lines i bank statement-date))
+                       (open (lists:filter (lambda (l) (not (lists:member (map-get l 'entry) matched-entries))) posted))
+                       (aged (lambda (l) (maps:put 'age-days (days-between statement-date (map-get l 'date)) l)))
+                       (ledger-balance (sum (lambda (l) (map-get l 'amount)) posted))
+                       (outstanding (sum (lambda (l) (map-get l 'amount)) open)))
+                  (map 'matched (- (length lines) (length bank-items))
+                       'bank-items bank-items 'postings postings
+                       'unpresented (lists:map aged (lists:filter (lambda (l) (< (map-get l 'amount) 0)) open))
+                       'uncredited (lists:map aged (lists:filter (lambda (l) (> (map-get l 'amount) 0)) open))
+                       'ledger-balance ledger-balance 'statement-balance statement-balance
+                       'difference (- statement-balance (+ (- ledger-balance outstanding) items-total)))))))
       (preview-rollover :Function
         (Do . (lambda (i new-ledger as-of)
                 ;; What a rollover would post, without posting it:
@@ -2903,6 +3472,69 @@
                      (lists:foreach (lambda (e) (relate i (id account) (element 1 e) (id (element 2 e)))) extra)
                      (if (=/= unit 'undefined) (relate i (id account) #"Unit" unit))
                      account))))))
+      (profit-and-loss :Function
+        (Do . (lambda (i from to currency)
+                (summarise (money-balances i (range from to) (entries-marked i #"Closing") currency)))))
+      (profit-and-loss-by-axis :Function
+        (Do . (lambda (i from to outer inner)
+                ;; [#(Key ProfitAndLoss Children)].
+                (let ((balances (lists:filter (lambda (b) (lists:member (element 2 b) (list #"Income" #"Expense")))
+                                              (money-balances i (range from to) (entries-marked i #"Closing") 'undefined))))
+                  (lists:map
+                    (lambda (g)
+                      (let (((tuple key rows) g))
+                        (tuple key (summarise rows)
+                               (if (=:= inner #"Consolidated") '()
+                                 (lists:map (lambda (g2) (tuple (element 1 g2) (summarise (element 2 g2)) '()))
+                                            (group-by (lambda (b) (axis-value (element 1 b) inner)) rows))))))
+                    (group-by (lambda (b) (axis-value (element 1 b) outer)) balances))))))
+      (propose-purchase-orders :Function
+        (Do . (lambda (i)
+                ;; Stock at or below its reorder level, each a map: item,
+                ;; location, provider, quantity, unit-price, on-hand,
+                ;; on-order, reorder, target.
+                (let* ((held (lists:flatmap (lambda (g) (lists:map (lambda (r) (tuple (tuple (element 1 r) (element 1 g)) (element 2 r))) (element 2 g)))
+                                            (inventory-listing i)))
+                       (levels (lists:sort (lists:filter (lambda (l) (=/= (element 5 l) 'undefined)) (item-levels i)))))
+                  (element 2
+                    (lists:foldl
+                      (lambda (l acc)
+                        (let* (((tuple left out) acc)
+                               ((tuple it loc _ max reorder) l)
+                               (on-hand (case (lists:keyfind (tuple it loc) 1 held) ('false 0) ((tuple _ q) q))))
+                          (if (> on-hand reorder) acc
+                            (let* ((provider (preferred-source i it))
+                                   (source (if (=:= provider 'undefined) 'undefined (item-source i it provider))))
+                              (if (orelse (=:= source 'undefined) (== (element 1 source) 0)) acc
+                                (let* ((target (if (=:= max 'undefined) (* reorder 2) max))
+                                       (pack (if (> (element 2 source) 0) (element 2 source) 1))
+                                       (on-order (maps:get it left (max 0 (on-order i it))))
+                                       (short (max 0 (- target on-hand)))
+                                       (covered (min short on-order))
+                                       (quantity (* (ceil (/ (- short covered) pack)) pack)))
+                                  (tuple (maps:put it (- on-order covered) left)
+                                         (if (== quantity 0) out
+                                           (++ out (list (map 'item it 'location loc 'provider provider 'quantity quantity
+                                                              'unit-price (round-half-up (/ (element 1 source) pack)) 'on-hand on-hand
+                                                              'on-order covered 'reorder reorder 'target target)))))))))))
+                      (tuple (map) '()) levels))))))
+      (propose-sales-invoices :Function
+        (Do . (lambda (i)
+                ;; The deliveries not yet invoiced, by customer:
+                ;; #(Customer Deliveries Amount Tax).
+                (let* ((invoiced (lists:flatmap
+                                   (lambda (inv)
+                                     (if (=:= (map-get inv 'status) #"void") '()
+                                       (lists:filtermap (lambda (l) (case (related (id (map-get l 'node)) #"Dispatch") ('undefined 'false) (d (tuple 'true (id d)))))
+                                                        (map-get inv 'lines))))
+                                   (invoices i #"AR" 'all)))
+                       (open (lists:filter (lambda (d) (not (lists:member (map-get d 'entry) invoiced))) (order-deliveries i)))
+                       (customers (lists:usort (lists:map (lambda (d) (map-get d 'customer)) open))))
+                  (lists:map (lambda (c)
+                               (let ((ds (lists:filter (lambda (d) (=:= (map-get d 'customer) c)) open)))
+                                 (tuple c ds (lists:foldl (lambda (d s) (+ s (map-get d 'amount))) 0 ds)
+                                        (lists:foldl (lambda (d s) (+ s (map-get d 'tax))) 0 ds))))
+                             customers)))))
       (prototype-of :Function (Do . (lambda (account) (related account #"Instance Of"))))
       (prototypes-root :Function
         (Do . (lambda (i) (ensure i #"Hierarchy Prototypes" (id (at (list #"Application")))))))
@@ -2937,6 +3569,35 @@
                                (cond ((=/= unit 'undefined) unit)
                                      ((=/= (map-get product 'item) 'undefined) (unit-of-item (map-get product 'item)))
                                      ('true #"UNITS"))))))
+      (range :Function
+        (Do . (lambda (from to)
+                ;; A date range for the sums: from and to when given.
+                (maps:from_list (++ (if (blank? from) '() (list (tuple 'from from)))
+                                    (if (blank? to) '() (list (tuple 'to to))))))))
+      (read-invoice :Function
+        (Do . (lambda (i node)
+                ;; An invoice as a map: id, reference, type, counterparty, date,
+                ;; source, status, tax-code, lines, total, tax.
+                (let ((lines (lists:map
+                               (lambda (l)
+                                 (map 'description (value-or (id l) #"Description" #"")
+                                      'amount (or-zero (number-of (id l) #"Amount"))
+                                      'tax (or-zero (number-of (id l) #"Tax"))
+                                      'quantity (number-of (id l) #"Quantity")
+                                      'unit-price (number-of (id l) #"Unit Price")
+                                      'item (case (related (id l) #"Item") ('undefined 'undefined) (n (name n)))
+                                      'node l))
+                               (things (id node) #"Invoice Line"))))
+                  (map 'id (id node) 'reference (name node)
+                       'type (value-or (id node) #"Invoice Type" #"AR")
+                       'counterparty (case (related (id node) #"Counterparty") ('undefined #"") (c (name c)))
+                       'date (value-or (id node) #"Date" #"")
+                       'source (value-or (id node) #"Source" #"manual")
+                       'status (value-or (id node) #"Status" #"draft")
+                       'tax-code (case (related (id node) #"Tax Code") ('undefined #"") (t (name t)))
+                       'lines lines
+                       'total (lists:foldl (lambda (l s) (+ s (map-get l 'amount))) 0 lines)
+                       'tax (lists:foldl (lambda (l s) (+ s (map-get l 'tax))) 0 lines))))))
       (receive-stock :Function
         (Do . (lambda (i reference item-name location-name quantity date)
                 ;; Stock arrives: a quantity only.
@@ -2965,6 +3626,20 @@
                                    (lambda () (if (global? i) 'undefined (entry i owner-name))))))))
       (recipe-total :Function
         (Do . (lambda (lines) (lists:foldl (lambda (l sum) (+ sum (or-zero (map-get l 'price)))) 0 lines))))
+      (reconcilable-accounts :Function
+        (Do . (lambda (i)
+                (lists:usort (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))))))
+      (record-card :Function
+        (Do . (lambda (i job card)
+                ;; CARD: #(Kind Reference Date What Quantity Cost).
+                (let* (((tuple kind reference date what quantity cost) card)
+                       (node (thing i reference (id job) #"Job Card")))
+                  (relate i (id node) #"Card" kind)
+                  (relate i (id node) #"Date" date)
+                  (relate i (id node) #"What" what)
+                  (relate i (id node) #"Quantity" (num quantity))
+                  (relate i (id node) #"Cost" (num cost))
+                  card))))
       (refuse :Function (Do . (lambda (message) (throw (tuple 'refused message)))))
       (relate :Function
         (Do . (lambda (i thing relation target) (core:relate i thing relation target))))
@@ -2975,6 +3650,10 @@
                   (case (if (=:= lines 'undefined) 'false (lists:search (lambda (l) (=:= (name l) component)) (things (id lines) #"Line")))
                     ('false (not-found (cat (list #"\"" (name owner) #"\" has no line \"" component #"\"."))))
                     ((tuple 'value n) (relate i (id n) #"Retired" 'true)))))))
+      (remove-tax-rate :Function
+        (Do . (lambda (i tax-name)
+                (tax-rate i tax-name)
+                (relate i (id (existing i #"Tax Rates" tax-name)) #"Removed" #"yes"))))
       (replay-layers :Function
         (Do . (lambda (i of before moves layers unplaced)
                 (case moves
@@ -3004,6 +3683,11 @@
                 (case (existing i branch-name wanted)
                   ('undefined (not-found (cat (list #"No " what #" named \"" wanted #"\"."))))
                   (n n)))))
+      (require-new-card :Function
+        (Do . (lambda (i job reference what)
+                (if (blank? reference) (refuse (cat (list #"A " what #" needs a reference."))))
+                (if (lists:any (lambda (c) (=:= (name c) reference)) (things (id job) #"Job Card"))
+                  (refuse (cat (list #"Card " reference #" is already booked.")))))))
       (require-on-hand :Function
         (Do . (lambda (i of quantity verb)
                 (let ((available (on-hand i of)))
@@ -3011,6 +3695,11 @@
                     (refuse (cat (list #"Only " (num available) #" of \"" (name (map-get of 'item)) #"\" on hand"
                                        (case (map-get of 'location) ('undefined #"") (l (cat (list #" at \"" (name l) #"\""))))
                                        #": cannot " verb #" " (num quantity) #"."))))))))
+      (require-open-job :Function
+        (Do . (lambda (i job-name)
+                (let ((j (job-node i job-name)))
+                  (if (=:= (value (id j) #"Status") #"closed") (refuse (cat (list #"Job " job-name #" is closed."))))
+                  j))))
       (require-positive :Function
         (Do . (lambda (quantity) (if (not (> quantity 0)) (refuse #"The quantity must be positive.")))))
       (require-storable :Function
@@ -3096,6 +3785,43 @@
                            (=:= (value-or account #"Dimensions" #"")
                                 (cat (lists:join #"," (lists:map (lambda (e) (element 1 e)) extra))))
                            (lists:all (lambda (e) (funcall same (element 1 e) (element 2 e))) extra))))))
+      (save-catalog-item :Function
+        (Do . (lambda (i entry hierarchy-name)
+                ;; An entry added or changed (map: name, kind, group, unit,
+                ;; barcode, price, each 'undefined to leave it as it is).
+                (let ((n (string:trim (map-get entry 'name)))
+                      (group (if (blank? (map-get entry 'group)) 'undefined (string:trim (map-get entry 'group))))
+                      (barcode (if (=:= (map-get entry 'barcode) 'undefined) 'undefined (string:trim (map-get entry 'barcode))))
+                      (price (map-get entry 'price)))
+                  (if (=:= n #"") (refuse #"A catalog entry needs a name."))
+                  (if (andalso (is_number price) (< price 0)) (refuse #"A price cannot be negative."))
+                  (if (=/= group 'undefined)
+                    (progn
+                      (if (blank? hierarchy-name) (refuse #"Choose the hierarchy the catalog is grouped by first."))
+                      (if (=:= (existing i #"Hierarchy" hierarchy-name) 'undefined)
+                        (not-found (cat (list #"No hierarchy named \"" hierarchy-name #"\"."))))
+                      (if (=:= (hierarchy-kind i hierarchy-name) #"Locations")
+                        (refuse (cat (list #"\"" hierarchy-name #"\" is a hierarchy of locations, not of items."))))))
+                  (if (andalso (=/= barcode 'undefined) (=/= barcode #""))
+                    (case (find-by-barcode i barcode)
+                      ('undefined 'ok)
+                      (holder (if (=/= (element 1 holder) n)
+                                (refuse (cat (list #"Barcode " barcode #" is already " (element 1 holder) #"'s.")))))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((it (case (existing i #"Items" n)
+                                  ('undefined (create-item i n (=/= (map-get entry 'kind) #"service")))
+                                  (found found))))
+                        (case (map-get entry 'unit)
+                          ('undefined 'ok)
+                          (u (relate i (id it) #"Unit Of Measure" (if (=:= (string:trim u) #"") 'null (string:trim u)))))
+                        (if (=/= barcode 'undefined) (relate i (id it) #"Barcode" (if (=:= barcode #"") 'null barcode)))
+                        (case price
+                          ('undefined 'ok)
+                          ('null (relate i (id it) #"Retail Price" 'null))
+                          (p (relate i (id it) #"Retail Price" (num p))))
+                        (if (=/= group 'undefined) (set-group i n hierarchy-name group)))))
+                  (case (lists:keyfind n 1 (catalog i hierarchy-name)) ('false 'undefined) (e e))))))
       (save-hierarchy-prototype :Function
         (Do . (lambda (i hierarchy-name prototype)
                 (let ((of (hierarchy-kind i hierarchy-name))
@@ -3224,6 +3950,15 @@
                      (if (=:= parent 'undefined) (not-found (cat (list #"No value \"" v #"\" in " hierarchy-name #"."))))
                      (check-not-within own parent hierarchy-name thing-name v)
                      (relate i (id own) hierarchy-name (id parent))))))))
+      (set-item-location-levels :Function
+        (Do . (lambda (i item-name location-name min max reorder)
+                (let* ((item (item i item-name))
+                       (location (location i location-name))
+                       (relation (cat (list #"Levels: " location-name))))
+                  (relate i (id item) relation (id location))
+                  (let ((levels (child (id item) relation)))
+                    (lists:foreach (lambda (p) (relate i (id levels) (element 1 p) (if (=:= (element 2 p) 'undefined) 'null (num (element 2 p)))))
+                                   (list (tuple #"Min" min) (tuple #"Max" max) (tuple #"Reorder" reorder))))))))
       (set-item-source :Function
         (Do . (lambda (i item-name provider-name price pack)
                 (let* ((item (item i item-name))
@@ -3254,6 +3989,21 @@
                 (instance (map-get session 'user) business ledger)
                 (server:put_session (map-get session 'token)
                                     (map 'user (map-get session 'user) 'business business 'ledger ledger)))))
+      (set-tax-rate :Function
+        (Do . (lambda (i tax-name rate jurisdiction)
+                ;; A tax rate in hundredths of a percent, with its own
+                ;; <name> Payable account: #(Name Rate Jurisdiction Account).
+                (let ((n (string:trim tax-name))
+                      (j (if (blank? jurisdiction) #"" (string:trim jurisdiction))))
+                  (if (=:= n #"") (refuse #"A tax rate needs a name."))
+                  (if (orelse (not (is_integer rate)) (< rate 0) (> rate 10000)) (refuse #"A tax rate is between 0% and 100%."))
+                  (let ((node (thing-in i #"Tax Rates" n #"Tax Rate"))
+                        (account (cat (list n #" Payable"))))
+                    (thing i account (id (chart-account i #"Liability")) #"Account")
+                    (relate i (id node) #"Rate" (num rate))
+                    (relate i (id node) #"Jurisdiction" (if (=:= j #"") 'null j))
+                    (relate i (id node) #"Removed" 'null)
+                    (tuple n rate j account))))))
       (set-user-roles :Function
         (Do . (lambda (i username roles)
                 ;; A user holds exactly the roles named, each the business's
@@ -3268,6 +4018,94 @@
                     (lambda (role)
                       (relate i (id user) (cat (list #"Role: " role)) (id (localise i #"Roles" role #"Role"))))
                     roles)))))
+      (ship :Function
+        (Do . (lambda (i dispatch carrier tracking shipped freight)
+                (if (blank? carrier) (refuse #"A shipment needs its carrier."))
+                (if (< freight 0) (refuse #"Freight cannot be negative."))
+                (if (not (lists:any (lambda (d) (=:= (map-get d 'reference) dispatch)) (order-deliveries i)))
+                  (not-found (cat (list #"No dispatch \"" dispatch #"\"."))))
+                (if (=/= (existing i #"Shipments" dispatch) 'undefined) (refuse (cat (list #"Dispatch " dispatch #" is already shipped."))))
+                (core:transaction (core)
+                  (lambda ()
+                    (let ((node (thing-in i #"Shipments" dispatch #"Shipment")))
+                      (relate i (id node) #"Carrier" (string:trim carrier))
+                      (if (not (blank? tracking)) (relate i (id node) #"Tracking" (string:trim tracking)))
+                      (relate i (id node) #"Shipped" shipped)
+                      (if (> freight 0)
+                        (progn
+                          (relate i (id node) #"Freight" (num freight))
+                          (post i (cat (list #"SHIP-" dispatch))
+                                (list (tuple (id (thing i #"Freight Out" (id (chart-account i #"Expense")) #"Account")) freight)
+                                      (tuple (id (account-named i #"Cash and Bank")) (- freight)))
+                                (map 'date shipped 'relations '()))))))))))
+      (shipments :Function
+        (Do . (lambda (i)
+                ;; Each shipment: #(Dispatch Customer Carrier Tracking Shipped
+                ;; Status Delivered Freight), newest first.
+                (case (existing-branch i #"Shipments")
+                  ('undefined '())
+                  (root
+                   (let ((customers (lists:map (lambda (d) (tuple (map-get d 'reference) (map-get d 'customer))) (order-deliveries i))))
+                     (lists:sort
+                       (lambda (a b) (>= (tuple (element 5 a) (element 1 a)) (tuple (element 5 b) (element 1 b))))
+                       (lists:map
+                         (lambda (n)
+                           (let ((v (lambda (r) (value-or (id n) r #""))))
+                             (tuple (name n)
+                                    (case (lists:keyfind (name n) 1 customers) ('false #"") ((tuple _ c) c))
+                                    (funcall v #"Carrier") (funcall v #"Tracking") (funcall v #"Shipped")
+                                    (if (=:= (funcall v #"Delivered") #"") #"shipped" #"delivered")
+                                    (funcall v #"Delivered") (or-zero (number-of (id n) #"Freight")))))
+                         (things (id root) #"Shipment")))))))))
+      (split-csv :Function
+        (Do . (lambda (line cur acc quoted)
+                (case line
+                  (#"" (lists:reverse (cons cur acc)))
+                  ((binary "\"\"" (rest binary)) (when quoted) (split-csv rest (cat (list cur #"\"")) acc 'true))
+                  ((binary "\"" (rest binary)) (split-csv rest cur acc (not quoted)))
+                  ((binary "," (rest binary)) (when (not quoted)) (split-csv rest #"" (cons cur acc) 'false))
+                  ((binary c (rest binary)) (split-csv rest (cat (list cur (list c))) acc quoted))))))
+      (stage-line :Function
+        (Do . (lambda (i reference account amount memo date description)
+                ;; One line of an entry kept in the ledger until it is posted.
+                (if (blank? reference) (refuse #"A staged entry needs a reference."))
+                (core:transaction (core)
+                  (lambda ()
+                    (account-named i account)
+                    (let* ((root (staged-root i))
+                           (old (child (id root) reference)))
+                      (if (andalso (=/= old 'undefined) (is (id old) #"Retired"))
+                        (progn
+                          (relate i (id old) #"Retired" 'null)
+                          (lists:foreach (lambda (l) (relate i (id l) #"Retired" 'true)) (things (id old) #"Staged Line"))))
+                      (let ((e (if (=:= old 'undefined) (thing i reference (id root) #"Staged Entry") old)))
+                        (if (not (blank? date)) (relate i (id e) #"Date" date))
+                        (if (not (blank? description)) (relate i (id e) #"Description" description))
+                        (let ((node (thing i account (id e) #"Staged Line")))
+                          (relate i (id node) #"Retired" 'null)
+                          (relate i (id node) #"Amount" (num amount))
+                          (relate i (id node) #"Memo" (if (blank? memo) 'null memo))))))))))
+      (staged-entries :Function
+        (Do . (lambda (i)
+                ;; Each staged entry, a map: reference, date, description,
+                ;; lines [#(Account Amount Memo)], debit, credit, balanced.
+                (lists:sort
+                  (lambda (a b) (=< (map-get a 'reference) (map-get b 'reference)))
+                  (lists:map
+                    (lambda (e)
+                      (let* ((lines (lists:map (lambda (l) (tuple (name l) (or-zero (number-of (id l) #"Amount")) (value-or (id l) #"Memo" #"")))
+                                               (things (id e) #"Staged Line")))
+                             (debit (sum (lambda (l) (max 0 (element 2 l))) lines))
+                             (credit (sum (lambda (l) (max 0 (- (element 2 l)))) lines)))
+                        (map 'reference (name e) 'date (value-or (id e) #"Date" #"") 'description (value-or (id e) #"Description" #"")
+                             'lines lines 'debit debit 'credit credit 'balanced (=:= debit credit))))
+                    (things (id (staged-root i)) #"Staged Entry"))))))
+      (staged-node :Function
+        (Do . (lambda (i reference)
+                (case (child (id (staged-root i)) reference)
+                  ('undefined 'undefined)
+                  (n (if (is (id n) #"Retired") 'undefined n))))))
+      (staged-root :Function (Do . (lambda (i) (ensure i #"Staged" (id (ledger-of i))))))
       (statement-accounts :Function
         (Do . (lambda (i)
                 ;; Every account of the ledger of the five statement types,
@@ -3279,6 +4117,24 @@
                         (cons (tuple top type) (lists:map (lambda (n) (tuple n type)) (all (id top) #"Account")))
                         '())))
                   (things (id (accounts-root i)) #"Account")))))
+      (statement-error :Function (Do . (lambda (message) (refuse message))))
+      (statement-lines :Function
+        (Do . (lambda (i account)
+                ;; Each line, a map: id, date, amount, description, reference,
+                ;; matched (an entry's id or undefined).
+                (case (under (core:business i) (list #"Bank Statements" account))
+                  ('undefined '())
+                  (node
+                   (lists:sort
+                     (lambda (a b) (=< (tuple (map-get a 'date) (map-get a 'id)) (tuple (map-get b 'date) (map-get b 'id))))
+                     (lists:map
+                       (lambda (l)
+                         (map 'id (id l) 'date (value-or (id l) #"Date" #"") 'amount (or-zero (number-of (id l) #"Amount"))
+                              'description (value-or (id l) #"Description" #"") 'reference (value-or (id l) #"Reference" #"")
+                              'matched (case (related (id l) #"Matched") ('undefined 'undefined) (m (id m)))))
+                       (things (id node) #"Statement Line"))))))))
+      (statements-of :Function
+        (Do . (lambda (i account) (ensure i account (id (branch i #"Bank Statements"))))))
       (stock-layers :Function
         (Do . (lambda (i of before)
                 ;; The stock of an item (at a location) still on hand, as the
@@ -3340,6 +4196,14 @@
                                          (tuple (name location) tier installed (funcall read #"Occupied") (funcall read #"Remaining"))))))))
                          (list #"Bottle" #"Carton")))
                      (things (id root) #"Location")))))))
+      (sum :Function
+        (Do . (lambda (f values) (lists:foldl (lambda (v s) (+ s (funcall f v))) 0 values))))
+      (summarise :Function
+        (Do . (lambda (balances)
+                ;; #(Income Expense Net).
+                (let ((income (sum (lambda (b) (if (=:= (element 2 b) #"Income") (- (element 3 b)) 0)) balances))
+                      (expense (sum (lambda (b) (if (=:= (element 2 b) #"Expense") (element 3 b) 0)) balances)))
+                  (tuple income expense (- income expense))))))
       (tag-skill :Function
         (Do . (lambda (i contact-name skill-name rate)
                 ;; A contact's skill, its own Rate per hour on the relation.
@@ -3372,6 +4236,26 @@
                          (left (if (=:= n q) more (cons (tuple (- q n) (- c share)) more)))
                          ((tuple cost rest) (take-lots left (- quantity n))))
                     (tuple (+ share cost) rest))))))
+      (tax-on :Function
+        (Do . (lambda (amount rate)
+                (let ((t (round-half-up (/ (* (abs amount) rate) 10000))))
+                  (if (< amount 0) (- t) t)))))
+      (tax-rate :Function
+        (Do . (lambda (i tax-name)
+                (case (lists:keyfind tax-name 1 (tax-rates i))
+                  ('false (not-found (cat (list #"No tax rate named \"" tax-name #"\"."))))
+                  (r r)))))
+      (tax-rates :Function
+        (Do . (lambda (i)
+                (case (existing-branch i #"Tax Rates")
+                  ('undefined '())
+                  (root (lists:sort
+                          (lists:filtermap
+                            (lambda (n)
+                              (if (=/= (value (id n) #"Removed") 'undefined) 'false
+                                (tuple 'true (tuple (name n) (or-zero (number-of (id n) #"Rate")) (value-or (id n) #"Jurisdiction" #"")
+                                                    (cat (list (name n) #" Payable"))))))
+                            (things (id root) #"Tax Rate"))))))))
       (terminal-currency :Function
         (Do . (lambda (i location-name terminal-name) (value (id (terminal-node i location-name terminal-name)) #"Unit"))))
       (terminal-drawers :Function
@@ -3470,6 +4354,13 @@
                                       (tuple (id (product-account i #"Inventory" to-of)) cost))
                                 '()))
                           (map 'relations (list (tuple #"Item" (id item)) (tuple #"Location" (id to)) (tuple #"From Location" (id from))))))))))
+      (trial-balance :Function
+        (Do . (lambda (i as-of currency)
+                ;; #(Debit Credit Rows), each row #(Id Account Type Balance).
+                (let ((balances (money-balances i (range 'undefined as-of) '() currency)))
+                  (tuple (sum (lambda (b) (max 0 (element 3 b))) balances)
+                         (sum (lambda (b) (max 0 (- (element 3 b)))) balances)
+                         (lists:map (lambda (b) (tuple (id (element 1 b)) (name (element 1 b)) (element 2 b) (element 3 b))) balances))))))
       (type-of :Function
         (Do . (lambda (i account)
                 ;; Asset, Liability, Equity, Income or Expense, or the top
@@ -3478,6 +4369,7 @@
                   (case (prototype-of (id top))
                     ('undefined (name top))
                     (p (name p)))))))
+      (unassigned :Function (Do . (lambda () #"(none)")))
       (unauthorised :Function (Do . (lambda (message) (throw (tuple 'unauthorised message)))))
       (under :Function
         (Do . (lambda (from names)
@@ -3488,6 +4380,9 @@
         (Do . (lambda (values)
                 ;; VALUES in order, each once.
                 (lists:reverse (lists:foldl (lambda (v acc) (if (lists:member v acc) acc (cons v acc))) '() values)))))
+      (unit-for :Function
+        (Do . (lambda (i currency)
+                (if (orelse (blank? currency) (=:= currency (home-currency i))) #"" currency))))
       (unit-of :Function
         (Do . (lambda (account)
                 ;; What an account counts: "" is money; anything else a quantity.
@@ -3543,6 +4438,10 @@
                    (=:= (crypto:pbkdf2_hmac 'sha256 password (binary:decode_hex salt) (binary_to_integer rounds) 32)
                         (binary:decode_hex hash)))
                   (_ 'false)))))
+      (wip-account :Function
+        (Do . (lambda (i job-name)
+                (let ((header (thing i #"Work in Progress" (id (chart-account i #"Asset")) #"Account")))
+                  (thing i (cat (list #"Work in Progress — " job-name)) (id header) #"Account")))))
       (write-off :Function
         (Do . (lambda (i item-name quantity location-name reference)
                 ;; Damaged, lost or expired stock: its cost to Write-offs.
