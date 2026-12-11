@@ -17,8 +17,8 @@
 // (Ordered > /Root/Active). Names, keys, values and path segments are bare
 // symbols (a letter or _, then [A-Za-z0-9_.+$@-]) or JSON strings with
 // everything outside printable ASCII escaped, so LFE's own reader reads
-// the file. A value may be code, an LFE lambda, (KEY . (lambda ...)),
-// kept as its text. A ; starts a comment to the end of the line.
+// the file. A value may be code, an LFE lambda, (KEY . (lambda ...)), or
+// a posting rule, (KEY . (posting ...)), kept as its text. A ; starts a comment to the end of the line.
 // Only the current state is written: no history, nothing hidden.
 
 import { generateKeyBetween } from 'fractional-indexing';
@@ -107,7 +107,7 @@ export function dumpEntitiesText(store: Store, from?: Node): string {
 type Atom = { sym: string } | { str: string } | { kind: string } | { path: string[] } | { code: string };
 
 /** A value that is code: an LFE lambda, kept as its text. */
-const isCode = (value: string) => value.startsWith('(lambda');
+const isCode = (value: string) => value.startsWith('(lambda') || value.startsWith('(posting');
 
 /** The end of the LFE form starting at `from` (an open paren): strings,
  * comments, character literals (#\x) and |quoted symbols| are skipped. */
@@ -185,7 +185,7 @@ function read(text: string): Form[] {
       stack.at(-1)!.push({ sym: s });
       let j = i;
       while (text[j] === ' ' || text[j] === '\n') j += 1;
-      if (s === '.' && text.startsWith('(lambda', j)) {
+      if (s === '.' && (text.startsWith('(lambda', j) || text.startsWith('(posting', j))) {
         // (KEY . (lambda ...)): the code as written, its later lines
         // without the indentation of its first.
         const end = formEnd(text, j);

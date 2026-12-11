@@ -9,6 +9,9 @@
 %%     and its administrator) only into a new database;
 %%   - every Function (Application/Functions/NAME, its (Do . (lambda ARGS
 %%     BODY ...))) becomes (defun NAME ARGS BODY ...);
+%%   - every Posting (Application/Postings/NAME, its (Do . (posting ...)))
+%%     becomes (defun NAME (i fields) ...): the posting rule expanded
+%%     (`posting/2`, below);
 %%   - every Call (Application/Calls/NAME, its Do) becomes
 %%     (defun |call NAME| (session lines . ARGS) BODY ...): the call's
 %%     positional values are its lambda's arguments, and `session` (a map
@@ -83,8 +86,9 @@ id(#{id := Id}) -> Id.
 compile(Store) ->
     App = 'app-entities':path(Store, [<<"Root">>, <<"Application">>]),
     Functions = coded(Store, App, <<"Functions">>),
+    Postings = coded(Store, App, <<"Postings">>),
     Calls = coded(Store, App, <<"Calls">>),
-    Defs = [[defun, binary_to_atom(Name), Args | Body] || {Name, {Args, Body}, _} <- Functions]
+    Defs = [[defun, binary_to_atom(Name), Args | Body] || {Name, {Args, Body}, _} <- Functions ++ Postings]
         ++ [[defun, binary_to_atom(<<"call ", Name/binary>>), [session, lines | Args] | Body] || {Name, {Args, Body}, _} <- Calls],
     case lfe_comp:forms([[defmodule, app, [export, all]] | Defs], [binary, return]) of
         {ok, [{ok, app, Bin, _}], _} ->
@@ -92,7 +96,7 @@ compile(Store) ->
             missing(Bin),
             persistent_term:put(calls, maps:from_list(
                 [{Name, {length(Args), Open}} || {Name, {Args, _}, Open} <- Calls])),
-            io:format("Compiled ~p functions and ~p calls.~n", [length(Functions), length(Calls)]),
+            io:format("Compiled ~p functions, ~p posting rules and ~p calls.~n", [length(Functions), length(Postings), length(Calls)]),
             ok;
         Failed ->
             io:format("The entities' code does not compile:~n~p~n", [Failed]),
@@ -119,5 +123,50 @@ read(Store, E) ->
     Text = 'app-entities':value(Store, E, <<"Do">>),
     case lfe_io:read_string(unicode:characters_to_list(Text)) of
         {ok, [[lambda, Args | Body]]} when is_list(Args) -> {Args, Body};
+        {ok, [[posting, Fields | Clauses]]} when is_list(Fields) -> posting(Fields, Clauses);
         Other -> erlang:error({not_a_lambda, 'app-entities':name(Store, E), Other})
     end.
+
+%% --- posting rules ----------------------------------------------------------------
+%%
+%% (posting (FIELD ... &optional FIELD ...) CLAUSE ...) is a function of
+%% the instance `i` and a map of the fields, `fields`, that posts one
+%% journal entry and returns it. Each field is bound by its name: a field
+%% before &optional is refused when it is missing, one after it is
+%% `undefined`. The clauses, each at most once, in this order of running:
+%%
+%%   (check FORM ...)         run first, for what they refuse;
+%%   (where (NAME FORM) ...)  further names, bound in turn (let*);
+%%   (reference FORM)         the entry's reference;
+%%   (date FORM)              its date (none: today);
+%%   (lines LINE ...)         its lines;
+%%   (relations FORM ...)     each a list of #(Relation Target), joined.
+%%
+%% A LINE is (debit ACCOUNT AMOUNT) or (credit ACCOUNT AMOUNT): the
+%% account (an entity) debited or credited the amount. A line whose amount
+%% is 0 or undefined is left out, and its account is then not looked up.
+%% (when TEST LINE ...) gives its lines only when TEST holds. Any other
+%% form is a list of #(Account Amount) lines, the account by its id. The core
+%% refuses an entry that does not balance.
+posting(Fields, Clauses) ->
+    {Required, Optional} = lists:splitwith(fun(F) -> F =/= '&optional' end, Fields),
+    Clause = fun(Key) -> case lists:keyfind(Key, 1, [{K, Rest} || [K | Rest] <- Clauses]) of false -> []; {_, Rest} -> Rest end end,
+    One = fun(Key) -> case Clause(Key) of [] -> [quote, undefined]; [Form] -> Form end end,
+    Bound = [[F, ['case', ['maps:get', [quote, F], fields, [quote, undefined]],
+                  [[quote, undefined], [refuse, [cat, [list, <<"A posting needs its ">>, atom_to_binary(F), <<".">>]]]],
+                  [v, v]]] || F <- Required]
+        ++ [[F, ['maps:get', [quote, F], fields, [quote, undefined]]] || F <- Optional, F =/= '&optional'],
+    Post = [post, i, One(reference), ['lists:append', [list | [line(L) || L <- Clause(lines)]]],
+            [options, One(date), ['lists:append', [list | Clause(relations)]]]],
+    {[i, fields], [['let*', Bound, ['progn' | Clause(check) ++ [['let*', Clause(where), Post]]]]]}.
+
+line([debit, Account, Amount]) -> amount_line(Account, Amount, 1);
+line([credit, Account, Amount]) -> amount_line(Account, Amount, -1);
+line(['when', Test | Lines]) -> ['if', Test, ['lists:append', [list | [line(L) || L <- Lines]]], [quote, []]];
+line(Form) -> Form.
+
+amount_line(Account, Amount, Sign) ->
+    ['let', [['|posting amount|', Amount]],
+     ['if', ['orelse', ['=:=', '|posting amount|', [quote, undefined]], ['==', '|posting amount|', 0]],
+      [quote, []],
+      [list, [tuple, [id, Account], ['*', Sign, '|posting amount|']]]]].

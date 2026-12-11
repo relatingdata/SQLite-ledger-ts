@@ -4400,18 +4400,6 @@
                             (if paid (list (tuple owed net) (tuple (id (account-named i #"Cash and Bank")) (- net))) '()))
                         (map 'relations (list (tuple #"Counterparty" (id employee)))))
                   (tuple gross levy super net)))))
-      (payment :Function
-        (Do . (lambda (i contact-name amount reference)
-                ;; Money received from a customer, or paid to anyone else.
-                (let* ((contact (contact i contact-name))
-                       (account (contact-account i contact))
-                       (received (=:= (type-of i (id account)) #"Asset"))
-                       (cash (id (account-named i #"Cash and Bank"))))
-                  (if (not (> amount 0)) (refuse #"The amount must be positive."))
-                  (post i (if (blank? reference) (generated #"PAYMENT") reference)
-                        (list (tuple cash (if received amount (- amount)))
-                              (tuple (id account) (if received (- amount) amount)))
-                        (map 'relations (list (tuple #"Counterparty" (id contact)))))))))
       (periods-from :Function
         (Do . (lambda (fy-start cursor limit frequency months n guard)
                 (if (>= guard 1000) '()
@@ -4767,29 +4755,6 @@
       (prototype-of :Function (Do . (lambda (account) (related account #"Instance Of"))))
       (prototypes-root :Function
         (Do . (lambda (i) (ensure i #"Hierarchy Prototypes" (id (at (list #"Application")))))))
-      (purchase :Function
-        (Do . (lambda (i trade)
-                (let* ((of (trade-product i (map-get trade 'item) (map-get trade 'location)))
-                       (quantity (map-get trade 'quantity))
-                       (cost (* quantity (map-get trade 'unit)))
-                       (tax (or-zero (map-get trade 'tax)))
-                       (payee (if (blank? (map-get trade 'counterparty)) 'undefined (contact i (map-get trade 'counterparty))))
-                       (item (map-get of 'item)))
-                  (require-positive quantity)
-                  (let (((tuple released order-relations) (delivery i 'purchase trade item cost)))
-                    (post i (if (blank? (map-get trade 'reference)) (generated #"PURCHASE") (map-get trade 'reference))
-                          (++ (list (tuple (id (if (=:= payee 'undefined) (account-named i #"Cash and Bank") (contact-account i payee))) (- (+ cost tax))))
-                              (if (=/= tax 0) (list (tuple (id (account-named i #"Purchases Tax Claimed")) tax)) '())
-                              (if (storable? item)
-                                (++ (list (tuple (id (product-account i #"Inventory" of)) cost)
-                                          (tuple (id (quantity-account i #"On Hand" of 'undefined)) quantity)
-                                          (tuple (id (quantity-account i #"Units Bought" (product item 'undefined) 'undefined)) (- quantity)))
-                                    (capacity-lines i (map-get of 'location) #"Bottle" quantity))
-                                (list (tuple (id (product-account i #"Cost of Goods Sold" of)) cost)))
-                              released)
-                          (options (map-get trade 'date)
-                                   (++ (about of) order-relations
-                                       (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))))))
       (quantity-account :Function
         (Do . (lambda (i group product unit)
                 ;; On Hand, Units Bought, Units Sold, On Order...: for an item,
@@ -4902,8 +4867,7 @@
                 (if (not (lists:member type (list #"AR" #"AP"))) (refuse #"A settlement is a receipt (AR) or a payment (AP)."))
                 (core:transaction (core)
                   (lambda ()
-                    (stage-settlement i reference counterparty amount date description (=:= type #"AR"))
-                    (post-staged i reference)
+                    (settlement i (map 'side type 'counterparty counterparty 'amount amount 'reference reference 'date date 'description description))
                     (let* ((used (use-credits i type counterparty date))
                            (open (open-invoices i type counterparty))
                            (given (if (=/= lines '())
@@ -5178,39 +5142,6 @@
         (Do . (lambda (i)
                 (lists:filter (lambda (c) (=/= c #""))
                               (re:split (value-or (core:business i) #"Secondary Currencies" #"") #"[|,\\s]+" '(#(return binary)))))))
-      (sell :Function
-        (Do . (lambda (i trade)
-                ;; One entry carrying the sale and, for stock, the cost of
-                ;; what was sold and the quantity leaving.
-                (let* ((of (trade-product i (map-get trade 'item) (map-get trade 'location)))
-                       (quantity (map-get trade 'quantity))
-                       (revenue (* quantity (map-get trade 'unit)))
-                       (tax (or-zero (map-get trade 'tax)))
-                       (currency (map-get trade 'currency))
-                       (payer (if (blank? (map-get trade 'counterparty)) 'undefined (contact i (map-get trade 'counterparty))))
-                       (item (map-get of 'item)))
-                  (require-positive quantity)
-                  (let* ((head (++ (list (tuple (id (if (=:= payer 'undefined) (cash-in i currency) (in-currency i (contact-account i payer) currency))) (+ revenue tax))
-                                         (tuple (id (in-currency i (product-account i #"Sales Revenue" of) currency)) (- revenue)))
-                                   (if (=/= tax 0) (list (tuple (id (in-currency i (account-named i #"Sales Tax Payable") currency)) (- tax))) '())))
-                         (stock (if (storable? item)
-                                  (progn
-                                    (require-on-hand i of quantity #"sell")
-                                    (let ((cost (cost-of i of quantity)))
-                                      (++ (if (> cost 0)
-                                            (list (tuple (id (product-account i #"Cost of Goods Sold" of)) cost)
-                                                  (tuple (id (product-account i #"Inventory" of)) (- cost)))
-                                            '())
-                                          (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- quantity))
-                                                (tuple (id (quantity-account i #"Units Sold" (product item 'undefined) 'undefined)) quantity))
-                                          (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))))
-                                  '()))
-                         ((tuple released order-relations) (delivery i 'sales trade item revenue)))
-                    (post i (if (blank? (map-get trade 'reference)) (generated #"SALE") (map-get trade 'reference))
-                          (++ head stock released)
-                          (options (map-get trade 'date)
-                                   (++ (about of) order-relations
-                                       (if (=:= payer 'undefined) '() (list (tuple #"Counterparty" (id payer))))))))))))
       (sell-currency :Function
         (Do . (lambda (i currency quantity total date)
                 ;; Sells from what was bought first; the difference from its
@@ -5995,6 +5926,7 @@
       (Parameter)
       ("Phone Type")
       (Plant)
+      (Posting)
       ("Product Shape")
       (Project)
       (Prototype)
@@ -6180,6 +6112,112 @@
       (Landline :"Phone Type")
       (Mobile :"Phone Type")
       (Toll-Free :"Phone Type"))
+    (Postings
+      (payment :Posting
+        (Do . (posting (counterparty amount &optional reference date)
+                ;; Money received from a customer (whose account is an
+                ;; asset): Cash and Bank debited, the customer credited. Money
+                ;; paid to anyone else: the other way round.
+                (check (if (not (> amount 0)) (refuse #"The amount must be positive.")))
+                (where (party (contact i counterparty))
+                       (account (contact-account i party))
+                       (received (=:= (type-of i (id account)) #"Asset")))
+                (reference (if (blank? reference) (generated #"PAYMENT") reference))
+                (date date)
+                (lines
+                  (when received
+                    (debit (account-named i #"Cash and Bank") amount)
+                    (credit account amount))
+                  (when (not received)
+                    (debit account amount)
+                    (credit (account-named i #"Cash and Bank") amount)))
+                (relations (list (tuple #"Counterparty" (id party)))))))
+      (purchase :Posting
+        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
+                ;; A purchase. The payee (the provider, or Cash and Bank) is
+                ;; credited the cost and its tax; Purchases Tax Claimed is
+                ;; debited the tax. Stock is debited to Inventory at its cost,
+                ;; a new layer, and its quantity to On Hand; anything else
+                ;; is debited to Cost of Goods Sold. A delivery against an
+                ;; order releases that part of it.
+                (check (require-positive quantity))
+                (where (of (trade-product i item location))
+                       (stock (map-get of 'item))
+                       (storable (storable? stock))
+                       (cost (* quantity unit))
+                       (tax-paid (or-zero tax))
+                       (payee (if (blank? counterparty) 'undefined (contact i counterparty)))
+                       (order-part (delivery i 'purchase fields stock cost)))
+                (reference (if (blank? reference) (generated #"PURCHASE") reference))
+                (date date)
+                (lines
+                  (credit (if (=:= payee 'undefined) (account-named i #"Cash and Bank") (contact-account i payee)) (+ cost tax-paid))
+                  (debit (account-named i #"Purchases Tax Claimed") tax-paid)
+                  (when storable
+                    (debit (product-account i #"Inventory" of) cost)
+                    (debit (quantity-account i #"On Hand" of 'undefined) quantity)
+                    (credit (quantity-account i #"Units Bought" (product stock 'undefined) 'undefined) quantity)
+                    (capacity-lines i (map-get of 'location) #"Bottle" quantity))
+                  (when (not storable)
+                    (debit (product-account i #"Cost of Goods Sold" of) cost))
+                  (element 1 order-part))
+                (relations (about of)
+                           (element 2 order-part)
+                           (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
+      (sell :Posting
+        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
+                ;; A sale. The payer (the customer, or the cash in the
+                ;; sale's currency) is debited the price and its tax; Sales
+                ;; Revenue is credited the price and Sales Tax Payable the
+                ;; tax. For stock, the cost of what was sold, oldest first,
+                ;; moves from Inventory to Cost of Goods Sold, and the
+                ;; quantity leaves On Hand. A delivery against an order
+                ;; releases that part of it.
+                (check (require-positive quantity))
+                (where (of (trade-product i item location))
+                       (stock (map-get of 'item))
+                       (storable (storable? stock))
+                       (revenue (* quantity unit))
+                       (tax-due (or-zero tax))
+                       (payer (if (blank? counterparty) 'undefined (contact i counterparty)))
+                       (cost (if storable (progn (require-on-hand i of quantity #"sell") (cost-of i of quantity)) 0))
+                       (order-part (delivery i 'sales fields stock revenue)))
+                (reference (if (blank? reference) (generated #"SALE") reference))
+                (date date)
+                (lines
+                  (debit (if (=:= payer 'undefined) (cash-in i currency) (in-currency i (contact-account i payer) currency)) (+ revenue tax-due))
+                  (credit (in-currency i (product-account i #"Sales Revenue" of) currency) revenue)
+                  (credit (in-currency i (account-named i #"Sales Tax Payable") currency) tax-due)
+                  (when storable
+                    (debit (product-account i #"Cost of Goods Sold" of) cost)
+                    (credit (product-account i #"Inventory" of) cost)
+                    (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                    (debit (quantity-account i #"Units Sold" (product stock 'undefined) 'undefined) quantity)
+                    (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
+                  (element 1 order-part))
+                (relations (about of)
+                           (element 2 order-part)
+                           (if (=:= payer 'undefined) '() (list (tuple #"Counterparty" (id payer))))))))
+      (settlement :Posting
+        (Do . (posting (side counterparty amount reference &optional date description)
+                ;; A receipt from a customer (side AR): the cash in the
+                ;; customer's currency debited, the customer credited. A
+                ;; payment to a provider (side AP): the provider debited, the
+                ;; cash credited.
+                (check (if (not (> amount 0)) (refuse #"The amount must be positive.")))
+                (where (cash (cash-in i (contact-currency i counterparty)))
+                       (party-account (account-named i counterparty))
+                       (receipt (=:= side #"AR")))
+                (reference reference)
+                (date date)
+                (lines
+                  (when receipt
+                    (debit cash amount)
+                    (credit party-account amount))
+                  (when (not receipt)
+                    (debit party-account amount)
+                    (credit cash amount)))
+                (relations (if (blank? description) '() (list (tuple #"Description" description))))))))
     (Roles
       (Accountant :Role)
       (Administrator :Role)

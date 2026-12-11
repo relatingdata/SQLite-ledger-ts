@@ -683,11 +683,11 @@ what was read gives back the same text. The generator reads the same form
   `_ . + $ @ -`, and are otherwise JSON strings, with every character
   outside printable ASCII escaped (`\u00d7`); so LFE's own reader reads
   the file too.
-- A value may be code: `(KEY . (lambda ARGS BODY …))`, an LFE lambda,
-  kept as its text exactly as written (a string, a comment or a `#\(`
+- A value may be code: `(KEY . (lambda ARGS BODY …))`, an LFE lambda, or
+  `(KEY . (posting FIELDS CLAUSE …))`, a posting rule, kept as its text exactly as written (a string, a comment or a `#\(`
   inside it does not end it), its later lines written under its first.
-  The calls and functions of the backend are such values (*The Core
-  Middleware*, "The backend").
+  The calls, functions and posting rules of the backend are such values
+  (*The Core Middleware*, "The backend").
 - A `;` starts a comment that runs to the end of its line; the writer
   writes none, so `make format-application-config` drops them.
 - Only the current version of each entity is written; hidden entities

@@ -183,11 +183,13 @@
                    ((binary (text binary (size len)) (rest binary)) code))
               (tokenise rest (cons (tuple 'code text) (cons (tuple 'sym w) acc))))))))))
 
-;; The text from a (lambda that follows only spaces and newlines, or false.
+;; The text from a (lambda or a (posting that follows only spaces and
+;; newlines, or false.
 (defun code-start (bin)
   (case bin
     ((binary c (rest binary)) (when (orelse (== c 32) (== c 10))) (code-start rest))
     ((binary "(lambda" (_ binary)) bin)
+    ((binary "(posting" (_ binary)) bin)
     (_ 'false)))
 
 ;; The length of the LFE form at the start of bin: strings, comments,

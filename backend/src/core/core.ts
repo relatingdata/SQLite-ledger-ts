@@ -64,7 +64,7 @@ function applicationData(): { store: Store; application: Node } {
 
 const KINDS = [
   'Business', 'Ledger', 'Account', 'Entry', 'User', 'Role', 'Contact', 'Contact Type', 'Location', 'Location Type',
-  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question', 'Staged Entry', 'Staged Line', 'Address Type', 'Phone Type', 'Contact Person Type', 'Stock Take', 'Count Line', 'Product Shape', 'Recurring Journal', 'Recurring Line', 'Credit Note',
+  'Item', 'Plant', 'Skill', 'Hierarchy', 'Value', 'Prototype', 'Line', 'Project', 'Milestone', 'Bank Account', 'Word', 'Terminal', 'Exchange Rate', 'Statement Line', 'Reconciliation', 'Invoice', 'Invoice Line', 'Tax Rate', 'Shipment', 'Job', 'Job Card', 'Business Type', 'Language', 'Menu Section', 'Menu Link', 'Question', 'Staged Entry', 'Staged Line', 'Address Type', 'Phone Type', 'Contact Person Type', 'Stock Take', 'Count Line', 'Product Shape', 'Recurring Journal', 'Recurring Line', 'Credit Note', 'Posting',
 ];
 
 const ROLES = ['Administrator', 'Security Administrator', 'Bookkeeper', 'Accountant', 'Read-Only', 'Developer'];

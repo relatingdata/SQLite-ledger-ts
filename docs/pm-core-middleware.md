@@ -149,10 +149,10 @@ The backend that is replacing the TypeScript server: the Erlang core,
 the application's entities loaded into it when it starts, and the calls
 the screens make written as LFE code inside those entities. `make
 backend-erlang` runs it (`PORT`, `CORE_DB_PATH`, `APPLICATION_ENTITIES`).
-It serves the same protocol, so the frontends do not change. Today it
-serves signing in, the session and creating a business; the TypeScript
-backend still serves everything, and the tests run against it, until
-every call is moved.
+It serves the same protocol, so the frontends do not change. It makes
+every call the step runner makes, so every standalone test and the four
+tutorials pass on it (`make test-steps-erlang`); the screens still use
+the TypeScript backend until every call they make is moved.
 
 - **`server/loader.erl`** (`loader:load`) reads `application.entities`
   with the generator's own reader and writes its `Application` into the
@@ -169,6 +169,11 @@ every call is moved.
   `relate`), the business's branches (`lookup`, `localise`, `existing`,
   `require`), the session's instance (`inst`), and the refusals
   (`refuse`, `not-found`, `unauthorised`).
+- **Posting rules**: `Application/Postings/NAME`, kind `Posting`, its
+  `(Do . (posting (FIELD … &optional FIELD …) CLAUSE …))`, becomes
+  `(defun NAME (i fields) …)`: given the instance and a map of the
+  fields, it posts one journal entry and returns it (*Posting rules*,
+  below).
 - **Calls**: `Application/Calls/NAME`, kind `Call`, its `Do`, becomes the
   function `call NAME` taking `session` (the user, business, ledger and
   token) and `lines` (the request's line items) before the lambda's own
@@ -184,6 +189,47 @@ every call is moved.
 
 Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
 `verify-password`); the installed administrator's hash is in the file.
+
+### Posting rules
+
+A posting rule says which accounts an event debits and credits, and by
+how much, as data the loader compiles (`loader:posting`). Each field
+is bound by its name: one before `&optional` is refused when missing
+("A posting needs its FIELD."), one after it is `undefined`; `fields`
+is the whole map. The clauses, each at most once, run in this order:
+
+| Clause | Is |
+|---|---|
+| `(check FORM …)` | run first, for what they refuse |
+| `(where (NAME FORM) …)` | further names, bound in turn |
+| `(reference FORM)` | the entry's reference |
+| `(date FORM)` | its date; none, today |
+| `(lines LINE …)` | its lines |
+| `(relations FORM …)` | each a list of `#(Relation Target)`, joined |
+
+A line is `(debit ACCOUNT AMOUNT)` or `(credit ACCOUNT AMOUNT)`, the
+account an entity. A line whose amount is 0 or `undefined` is left
+out, and its account is then not looked up (so no account is opened
+for it). `(when TEST LINE …)` gives its lines only when the test
+holds. Any other form is a list of `#(Account Amount)` lines (the account by its id) as they
+are (the space a location has in use, `capacity-lines`; the part of an
+order a delivery releases, `delivery`). The core refuses an entry that
+does not balance.
+
+| Rule | Fields (optional after the bar) | Debits | Credits |
+|---|---|---|---|
+| `sell` | item, quantity, unit \| location, counterparty, tax, currency, reference (`SALE-…`), date, order | the customer, or the cash in the currency: price and tax; for stock, Cost of Goods Sold at the first-in, first-out cost and Units Sold the quantity | Sales Revenue the price; Sales Tax Payable the tax; for stock, Inventory the cost and On Hand the quantity |
+| `purchase` | the same (`PURCHASE-…`) | stock: Inventory the cost (a new layer) and On Hand the quantity; anything else: Cost of Goods Sold; Purchases Tax Claimed the tax | the provider, or Cash and Bank: cost and tax; for stock, Units Bought the quantity |
+| `payment` | counterparty, amount \| reference (`PAYMENT-…`), date | from a customer (an asset account): Cash and Bank; to anyone else: them | the other |
+| `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider | the other |
+
+`sell` and `purchase` refuse a quantity that is not positive, and
+`sell` refuses more stock than the location holds. Both relate the
+entry to the item, the location and the counterparty, and a delivery
+to its order. `payment` and `settlement` refuse an amount that is
+not positive; `settlement` relates the entry to its description, and
+is what `recordSettlement` posts (*Receipts, payments and credit
+notes*).
 
 ## Files
 
