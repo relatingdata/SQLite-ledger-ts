@@ -180,7 +180,7 @@
            (code
             ;; (KEY . (lambda ...)): the code, as its text.
             (let* ((len (form-end code 0 0))
-                   ((binary text (binary (size len)) (rest binary)) code))
+                   ((binary (text binary (size len)) (rest binary)) code))
               (tokenise rest (cons (tuple 'code text) (cons (tuple 'sym w) acc))))))))))
 
 ;; The text from a (lambda that follows only spaces and newlines, or false.

@@ -44,6 +44,7 @@ generator/deps/
 generator/ebin/
 core/deps/
 core/ebin/
+server/ebin/
 erl_crash.dump
 # Generated from application/application.entities by the generator (make generate)
 frontend/src/routes/arap/cash-purchase/+page.svelte

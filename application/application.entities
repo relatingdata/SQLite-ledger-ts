@@ -168,7 +168,30 @@
         (Questions
           (a0 :Question (Text . "Owner name")))))
     (Calls
-      ("Create Business" :Call (Client . createBusiness)
+      ("Create Business" :Call
+        (Client . createBusiness)
+        (Do . (lambda (businessName financialYearLabel businessType secondaryCurrencies partnerNames financialYearStart reportingFrequency homeCurrency)
+                (let* ((global (global session))
+                       (business-name (string:trim businessName))
+                       (admin (cat (list business-name #" Admin")))
+                       (password (binary:part (base64:encode (crypto:strong_rand_bytes 24)) 0 16)))
+                  (if (orelse (=:= business-name #"") (blank? financialYearLabel)) (refuse #"A business needs a name and a financial year."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((business (create-business global business-name (string:trim financialYearLabel) (optional businessType)
+                                                       (optional homeCurrency)
+                                                       (if (blank? secondaryCurrencies) 'undefined
+                                                         (cat (lists:join #" " (binary:split secondaryCurrencies #"|" '(global))))))))
+                        (lists:foreach (lambda (fact)
+                                         (let (((tuple relation v) fact))
+                                           (if (not (blank? v)) (relate global (id business) relation v))))
+                                       (list (tuple #"Financial Year Start" financialYearStart)
+                                             (tuple #"Reporting Frequency" (if (blank? reportingFrequency) #"annual" reportingFrequency))
+                                             (tuple #"Partners" partnerNames)))
+                        (thing global #"Budget" (id (ensure global #"Ledgers" (id business))) #"Ledger")
+                        (create-user global admin password '())
+                        (create-user (instance (map-get session 'user) business-name #"Actual") admin password (list #"Administrator")))))
+                  (tuple 'row (list business-name #"Actual" #"Budget" admin password)))))
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . financialYearLabel))
         (- :Parameter (Name . businessType))
@@ -723,7 +746,10 @@
         (- :Parameter (Name . ledger) (Type . text))
         (- :Parameter (Name . invoiceDate) (Type . text))
         (- :Parameter (Name . expected) (Type . text)))
-      (getActiveLedger :Call (Client . getActiveLedger)
+      (getActiveLedger :Call
+        (Client . getActiveLedger)
+        (Do . (lambda (businessName)
+                (tuple 'row (list (if (=:= (map-get session 'business) businessName) (map-get session 'ledger) #"Actual")))))
         (- :Parameter (Name . businessName)))
       (getAgedInvoices :Call (Client . getAgedInvoices)
         (- :Parameter (Name . business))
@@ -750,7 +776,20 @@
       (getBusinessTypeAccounts :Call (Client . getBusinessTypeAccounts)
         (- :Parameter (Name . language)))
       (getBusinessTypes :Call (Client . getBusinessTypes))
-      (getBusinesses :Call (Client . getBusinesses))
+      (getBusinesses :Call
+        (Client . getBusinesses)
+        (Do . (lambda ()
+                ;; The businesses the user belongs to, the Global Business left out.
+                (let ((user (map-get session 'user)))
+                  (tuple 'table (list #"id" #"name")
+                         (lists:filtermap
+                           (lambda (b)
+                             (let ((users (child (id b) #"Users")))
+                               (if (andalso (=/= (name b) (global-business)) (=/= users 'undefined)
+                                            (=/= (child (id users) user) 'undefined))
+                                 (tuple 'true (list (id b) (name b)))
+                                 'false)))
+                           (things (id (at (list #"Businesses"))) #"Business")))))))
       (getCashFlowForecast :Call (Client . getCashFlowForecast)
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
@@ -817,7 +856,14 @@
       (getLedgerDateRange :Call (Client . getLedgerDateRange)
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
-      (getLedgers :Call (Client . getLedgers)
+      (getLedgers :Call
+        (Client . getLedgers)
+        (Do . (lambda (businessName)
+                (let* ((i (instance (map-get session 'user) businessName #"Actual"))
+                       (ledgers (existing-branch i #"Ledgers")))
+                  (tuple 'table (list #"id" #"name")
+                         (if (=:= ledgers 'undefined) '()
+                           (lists:map (lambda (l) (list (id l) (name l))) (things (id ledgers) #"Ledger")))))))
         (- :Parameter (Name . businessName)))
       (getLocalizedText :Call (Client . getLocalizedText)
         (- :Parameter (Name . language))
@@ -829,6 +875,7 @@
       (getLocationOpenHours :Call (Client . getLocationOpenHours)
         (- :Parameter (Name . locationName)))
       (getLocationTypes :Call (Client . getLocationTypes))
+      (getMe :Call (Do . (lambda () (tuple 'row (tl (user-row #"" (map-get session 'user)))))))
       (getMenuTree :Call (Client . getMenuTree)
         (- :Parameter (Name . businessName)))
       (getOpenProjectClock :Call (Client . getOpenProjectClock)
@@ -998,10 +1045,24 @@
       (listStagedPayments :Call (Client . listStagedPayments))
       (listTaxRates :Call (Client . listTaxRates))
       (listUnshippedDispatches :Call (Client . listUnshippedDispatches))
-      (login :Call (Client . apiLogin)
+      (login :Call
+        (Client . apiLogin)
+        (Do . (lambda (username password)
+                (let ((user (try (user-of (instance username (global-business) #"Actual"))
+                              (catch ((tuple 'throw (tuple 'not_found _) _) 'undefined)))))
+                  (if (orelse (=:= user 'undefined)
+                              (not (verify-password password (value (id user) #"Password Hash"))))
+                    (unauthorised #"Wrong username or password."))
+                  (if (is (id user) #"Inactive") (unauthorised #"This user is not active."))
+                  (let ((t (token)))
+                    (server:put_session t (map 'user username 'business (global-business) 'ledger #"Actual"))
+                    (tuple 'row (user-row t username))))))
+        (Open . yes)
         (- :Parameter (Name . username))
         (- :Parameter (Name . password)))
-      (logout :Call (Client . apiLogout))
+      (logout :Call
+        (Client . apiLogout)
+        (Do . (lambda () (server:drop_session (map-get session 'token)))))
       (lookupByUpc :Call (Client . lookupItemByUpc)
         (- :Parameter (Name . upc)))
       (markDelivered :Call (Client . markDelivered))
@@ -1321,6 +1382,8 @@
         (- :Parameter (Name . "input.bottle_capacity == null ? '' : String(input.bottle_capacity)"))
         (- :Parameter (Name . "input.carton_capacity == null ? '' : String(input.carton_capacity)"))
         (- :Parameter (Name . input.timezone)))
+      (selectBusiness :Call
+        (Do . (lambda (businessName) (set-session session businessName #"Actual"))))
       (sellCurrency :Call (Client . sellCurrency)
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
@@ -1452,7 +1515,13 @@
         (- :Parameter (Name . numberFormat)))
       (setOwnPageSize :Call (Client . setOwnPageSize)
         (- :Parameter (Name . "String(pageSize)")))
-      (setSessionProfitCenter :Call (Client . setSessionProfitCenter)
+      (setSessionBusiness :Call
+        (Do . (lambda (businessName)
+                (set-session session businessName
+                             (if (=:= businessName (map-get session 'business)) (map-get session 'ledger) #"Actual")))))
+      (setSessionProfitCenter :Call
+        (Client . setSessionProfitCenter)
+        (Do . (lambda (profitCenterName) 'ok))
         (- :Parameter (Name . "profitCenterName ?? undefined")))
       (setTaxRate :Call (Client . setTaxRate))
       (setTranslation :Call (Client . setTranslation)
@@ -1613,6 +1682,9 @@
         (- :Parameter (Name . "data.parent ?? undefined"))
         (- :Parameter (Name . "data.relation ?? undefined"))
         (- :Parameter (Name . "data.accountnumber ?? undefined")))
+      (switchSession :Call
+        (Do . (lambda (businessName ledger)
+                (set-session session businessName (if (blank? ledger) #"Actual" ledger)))))
       (tagItemHierarchy :Call
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . itemName) (Type . text))
@@ -1662,6 +1734,9 @@
       (verifyCustomer :Call (Client . verifyCustomer)
         (- :Parameter (Name . name))
         (- :Parameter (Name . "String(approve)")))
+      (whoAmI :Call
+        (Do . (lambda ()
+                (tuple 'row (list (map-get session 'user) (map-get session 'business) (map-get session 'ledger))))))
       (writeOffItems :Call (Client . writeOffItems)
         (- :Parameter (Name . input.business))
         (- :Parameter (Name . input.ledger))
@@ -1824,6 +1899,285 @@
       (Employee :"Contact Type" ("Header Account" . "Accounts Payable"))
       (Manufacturer :"Contact Type" ("Header Account" . "Accounts Payable"))
       (Provider :"Contact Type" ("Header Account" . "Accounts Payable")))
+    (Functions
+      (active :Function (Do . (lambda () (id (core:child (core) (id (root)) #"Active")))))
+      (all :Function
+        (Do . (lambda (under kind)
+                ;; Every thing beneath, depth first (of a kind, or 'any).
+                (lists:flatmap (lambda (c)
+                                 (++ (if (orelse (=:= kind 'any) (=:= (kind-of (id c)) kind)) (list c) '())
+                                     (all (id c) kind)))
+                               (things under 'any)))))
+      (at :Function
+        (Do . (lambda (names)
+                ;; The entity at Root/NAMES..., or not found.
+                (case (under (id (root)) names)
+                  ('undefined (not-found (cat (list #"No \"" (lists:join #" / " names) #"\"."))))
+                  (n n)))))
+      ("blank?" :Function
+        (Do . (lambda (text) (orelse (=:= text 'undefined) (=:= (string:trim text) #"")))))
+      (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
+      (business-of :Function (Do . (lambda (i) (core:get (core) (core:business i)))))
+      (cat :Function (Do . (lambda (parts) (iolist_to_binary parts))))
+      (child :Function (Do . (lambda (parent name) (core:child (core) parent name))))
+      (children :Function (Do . (lambda (parent) (core:children (core) parent))))
+      (contact :Function (Do . (lambda (i wanted) (require i #"Contacts" wanted #"contact"))))
+      (core :Function (Do . (lambda () (server:core))))
+      (create-business :Function
+        (Do . (lambda (i businessName financialYear businessType homeCurrency secondaryCurrencies)
+                ;; A business, its Actual ledger, and the user creating it as
+                ;; its administrator; only from the Global Business.
+                (if (not (global? i)) (refuse #"A business can only be created from the Global Business."))
+                (let ((businesses (at (list #"Businesses"))))
+                  (if (=/= (child (id businesses) businessName) 'undefined)
+                    (refuse (cat (list #"A business named \"" businessName #"\" already exists."))))
+                  (let* ((type (if (=:= businessType 'undefined) 'undefined
+                                 (case (lists:search (lambda (t) (=:= (string:lowercase (name t)) (string:lowercase businessType)))
+                                                     (things (id (at (list #"Application" #"Business Types"))) #"Business Type"))
+                                   ((tuple 'value t) (name t))
+                                   ('false (refuse (cat (list #"No business type \"" businessType #"\".")))))))
+                         (business (thing i businessName (id businesses) #"Business"))
+                         (username (name (user-of i))))
+                    (lists:foreach (lambda (fact)
+                                     (let (((tuple relation v) fact))
+                                       (if (=/= v 'undefined) (relate i (id business) relation v))))
+                                   (list (tuple #"Financial Year" financialYear) (tuple #"Business Type" type)
+                                         (tuple #"Home Currency" homeCurrency) (tuple #"Secondary Currencies" secondaryCurrencies)))
+                    (thing i #"Actual" (id (ensure i #"Ledgers" (id business))) #"Ledger")
+                    (let ((user (thing i username (id (ensure i #"Users" (id business))) #"User"))
+                          (hash (value (core:user i) #"Password Hash")))
+                      (if (=/= hash 'undefined) (relate i (id user) #"Password Hash" hash))
+                      (set-user-roles (instance username businessName #"Actual") username (list #"Administrator"))
+                      business))))))
+      (create-user :Function
+        (Do . (lambda (i username password roles)
+                (if (=/= (child (id (branch i #"Users")) username) 'undefined)
+                  (refuse (cat (list #"A user named \"" username #"\" already exists."))))
+                (let ((user (thing i username (id (branch i #"Users")) #"User")))
+                  (relate i (id user) #"Password Hash" (hash-password password))
+                  (set-user-roles i username roles)
+                  user))))
+      (encode-list :Function
+        (Do . (lambda (values)
+                ;; A list of texts in one field, as the frontend decodes it.
+                (cat (lists:join #"," (lists:map (fun server field 1) values))))))
+      (ensure :Function (Do . (lambda (i name parent) (core:create i name parent))))
+      (existing :Function
+        (Do . (lambda (i branch-name wanted)
+                ;; A thing of the business in a branch, not retired, or undefined.
+                (case (existing-branch i branch-name)
+                  ('undefined 'undefined)
+                  (b (case (child (id b) wanted)
+                       ('undefined 'undefined)
+                       (n (if (andalso (=/= (kind-of (id n)) 'undefined) (not (is (id n) #"Retired"))) n 'undefined))))))))
+      (existing-branch :Function
+        (Do . (lambda (i branch-name) (child (core:business i) branch-name))))
+      (find :Function
+        (Do . (lambda (under match)
+                ;; Depth first through things only.
+                (find-in (things under 'any) match))))
+      (find-in :Function
+        (Do . (lambda (nodes match)
+                (case nodes
+                  ('() 'undefined)
+                  ((cons n more)
+                   (if (funcall match n)
+                     n
+                     (case (find (id n) match)
+                       ('undefined (find-in more match))
+                       (deeper deeper))))))))
+      (find-named :Function
+        (Do . (lambda (under wanted kind)
+                (find under (lambda (n) (andalso (=:= (name n) wanted)
+                                                 (orelse (=:= kind 'any) (=:= (kind-of (id n)) kind))))))))
+      (global :Function
+        (Do . (lambda (session) (instance (map-get session 'user) (global-business) #"Actual"))))
+      (global-business :Function (Do . (lambda () #"Global Business")))
+      ("global?" :Function (Do . (lambda (i) (=:= (core:ledger i) 'undefined))))
+      (hash-password :Function
+        (Do . (lambda (password)
+                (let* ((salt (crypto:strong_rand_bytes 16))
+                       (hash (crypto:pbkdf2_hmac 'sha256 password salt 100000 32)))
+                  (cat (list #"pbkdf2-sha256$100000$" (binary:encode_hex salt) #"$" (binary:encode_hex hash)))))))
+      (id :Function (Do . (lambda (n) (map-get n 'id))))
+      (inst :Function
+        (Do . (lambda (session business ledger)
+                ;; The instance a call is served by: the business and ledger
+                ;; its form names, else the session's; the session's user.
+                (let* ((b (if (blank? business) (map-get session 'business) business))
+                       (l (cond ((not (blank? ledger)) ledger)
+                                ((=:= b (map-get session 'business)) (map-get session 'ledger))
+                                ('true #"Actual"))))
+                  (instance (map-get session 'user) b l)))))
+      (instance :Function
+        (Do . (lambda (user business ledger) (core:instance (core) user business ledger))))
+      (instance-of :Function
+        (Do . (lambda (under prototype)
+                ;; The thing beneath that is an instance of the prototype,
+                ;; whatever the business calls it.
+                (find under (lambda (n) (case (related (id n) #"Instance Of")
+                                          ('undefined 'false)
+                                          (p (=:= (id p) prototype))))))))
+      (is :Function
+        (Do . (lambda (thing relation)
+                ;; Whether RELATION relates a thing to Active: yes.
+                (case (related thing relation)
+                  ('undefined 'false)
+                  (n (=:= (id n) (active)))))))
+      (item :Function (Do . (lambda (i wanted) (require i #"Items" wanted #"item"))))
+      (kind-id :Function (Do . (lambda (kind) (id (at (list #"Application" #"Kinds" kind))))))
+      (kind-of :Function (Do . (lambda (thing) (core:kind_of (core) thing))))
+      (ledger-of :Function
+        (Do . (lambda (i)
+                (case (core:ledger i)
+                  ('undefined (refuse #"The Global Business has no ledger and never trades."))
+                  (l (core:get (core) l))))))
+      (localise :Function
+        (Do . (lambda (i branch-name wanted kind)
+                ;; The business's own instance of something in a branch, made
+                ;; now if it was only the application's.
+                (case (lookup i branch-name wanted)
+                  ('undefined (not-found (cat (list #"No \"" wanted #"\" in " branch-name #"."))))
+                  ((tuple n 'true) n)
+                  ((tuple n 'false)
+                   (let ((made (thing i (name n) (id (branch i branch-name)) kind)))
+                     (relate i (id made) #"Instance Of" (id n))
+                     made))))))
+      (location :Function (Do . (lambda (i wanted) (require i #"Locations" wanted #"location"))))
+      (lookup :Function
+        (Do . (lambda (i branch-name wanted)
+                ;; A name in one of the business's branches, local first,
+                ;; then under Application: #(Node Local) or undefined.
+                (let* ((local-root (existing-branch i branch-name))
+                       (local (if (=:= local-root 'undefined) 'undefined (find-named (id local-root) wanted 'any))))
+                  (if (=/= local 'undefined)
+                    (tuple local 'true)
+                    (let* ((global-root (child (id (at (list #"Application"))) branch-name))
+                           (global (if (=:= global-root 'undefined) 'undefined (find-named (id global-root) wanted 'any))))
+                      (cond ((=:= global 'undefined) 'undefined)
+                            ((=:= local-root 'undefined) (tuple global 'false))
+                            ('true (case (instance-of (id local-root) (id global))
+                                     ('undefined (tuple global 'false))
+                                     (renamed (tuple renamed 'true)))))))))))
+      (name :Function (Do . (lambda (n) (map-get n 'name))))
+      (not-found :Function (Do . (lambda (message) (throw (tuple 'not_found message)))))
+      (num :Function
+        (Do . (lambda (n)
+                ;; A number as text.
+                (cond ((is_integer n) (integer_to_binary n))
+                      ((is_float n) (float_to_binary n '(short)))
+                      ('true n)))))
+      (number-of :Function (Do . (lambda (thing relation) (to-number (value thing relation)))))
+      (optional :Function
+        (Do . (lambda (text)
+                ;; Text, or undefined when it is blank.
+                (if (blank? text) 'undefined (string:trim text)))))
+      (refuse :Function (Do . (lambda (message) (throw (tuple 'refused message)))))
+      (relate :Function
+        (Do . (lambda (i thing relation target) (core:relate i thing relation target))))
+      (related :Function (Do . (lambda (thing relation) (core:related (core) thing relation))))
+      (require :Function
+        (Do . (lambda (i branch-name wanted what)
+                (case (existing i branch-name wanted)
+                  ('undefined (not-found (cat (list #"No " what #" named \"" wanted #"\"."))))
+                  (n n)))))
+      (root :Function (Do . (lambda () (core:child (core) 'undefined #"Root"))))
+      (set-session :Function
+        (Do . (lambda (session business ledger)
+                ;; The session now in BUSINESS and LEDGER, which must be the
+                ;; user's.
+                (instance (map-get session 'user) business ledger)
+                (server:put_session (map-get session 'token)
+                                    (map 'user (map-get session 'user) 'business business 'ledger ledger)))))
+      (set-user-roles :Function
+        (Do . (lambda (i username roles)
+                ;; A user holds exactly the roles named, each the business's
+                ;; own instance of the application's role.
+                (let ((user (require i #"Users" username #"user")))
+                  (lists:foreach
+                    (lambda (held)
+                      (if (not (lists:member held roles))
+                        (relate i (id user) (cat (list #"Role: " held)) 'null)))
+                    (user-roles i username))
+                  (lists:foreach
+                    (lambda (role)
+                      (relate i (id user) (cat (list #"Role: " role)) (id (localise i #"Roles" role #"Role"))))
+                    roles)))))
+      (thing :Function
+        (Do . (lambda (i name parent kind)
+                ;; A thing of a kind under a parent: the one there, or made now.
+                (case (child parent name)
+                  ('undefined
+                   (let ((made (core:create i name parent)))
+                     (core:relate i (id made) #"Kind" (kind-id kind))
+                     made))
+                  (found found)))))
+      (thing-in :Function
+        (Do . (lambda (i branch-name wanted kind) (thing i wanted (id (branch i branch-name)) kind))))
+      (things :Function
+        (Do . (lambda (parent kind)
+                ;; The things under a parent (of a kind, or 'any), not retired.
+                (lists:filter (lambda (c)
+                                (let ((k (kind-of (id c))))
+                                  (andalso (=/= k 'undefined)
+                                           (orelse (=:= kind 'any) (=:= k kind))
+                                           (not (is (id c) #"Retired")))))
+                              (children parent)))))
+      (to-number :Function
+        (Do . (lambda (text)
+                ;; Text as a number, or undefined.
+                (case text
+                  ('undefined 'undefined)
+                  (#"" 'undefined)
+                  (_ (case (string:to_integer text)
+                       ((tuple n #"") n)
+                       (_ (case (string:to_float text)
+                            ((tuple f #"") f)
+                            (_ 'undefined)))))))))
+      (today :Function
+        (Do . (lambda ()
+                (let (((tuple (tuple y m d) _) (calendar:universal_time)))
+                  (iolist_to_binary (io_lib:format "~4..0B-~2..0B-~2..0B" (list y m d)))))))
+      (token :Function
+        (Do . (lambda () (string:lowercase (binary:encode_hex (crypto:strong_rand_bytes 24))))))
+      (unauthorised :Function (Do . (lambda (message) (throw (tuple 'unauthorised message)))))
+      (under :Function
+        (Do . (lambda (from names)
+                ;; The entity at FROM/NAMES..., or undefined.
+                (lists:foldl (lambda (n at) (if (=:= at 'undefined) 'undefined (core:child (core) (id at) n)))
+                             (core:get (core) from) names))))
+      (user-of :Function (Do . (lambda (i) (core:get (core) (core:user i)))))
+      (user-roles :Function
+        (Do . (lambda (i username)
+                ;; The names of the roles a user of the business holds.
+                (let ((user (require i #"Users" username #"user")))
+                  (lists:filtermap
+                    (lambda (c)
+                      (case (string:prefix (name c) #"Role: ")
+                        ('nomatch 'false)
+                        (role (if (=:= (map-get c 'relation) 'undefined) 'false (tuple 'true role)))))
+                    (children (id user)))))))
+      (user-row :Function
+        (Do . (lambda (token username)
+                ;; The user as login reports it: token, id, name, roles, page
+                ;; size, number format, date format.
+                (let* ((i (instance username (global-business) #"Actual"))
+                       (user (user-of i)))
+                  (list token (id user) username (encode-list (user-roles i username))
+                        (value-or (id user) #"Page Size" #"50")
+                        (value-or (id user) #"Number Format" #"1,234.56")
+                        (value-or (id user) #"Date Format" #"YYYY-MM-DD"))))))
+      (value :Function (Do . (lambda (thing relation) (core:value (core) thing relation))))
+      (value-or :Function
+        (Do . (lambda (thing relation default)
+                (case (value thing relation) ('undefined default) (v v)))))
+      (verify-password :Function
+        (Do . (lambda (password stored)
+                (case (if (is_binary stored) (binary:split stored #"$" '(global)) '())
+                  ((list #"pbkdf2-sha256" rounds salt hash)
+                   (=:= (crypto:pbkdf2_hmac 'sha256 password (binary:decode_hex salt) (binary_to_integer rounds) 32)
+                        (binary:decode_hex hash)))
+                  (_ 'false))))))
     (Hierarchies)
     (Kinds
       (Account)

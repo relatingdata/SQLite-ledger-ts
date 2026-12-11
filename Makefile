@@ -1,4 +1,4 @@
-.PHONY: all analyze-classification analyze-vocabulary backend call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
+.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -153,6 +153,19 @@ core/ebin/%.beam: core/%.erl | $(CORE_ERL_DEPS)
 	erlc -o core/ebin $<
 
 core-erlang: core/ebin/core.beam
+
+# The backend in Erlang (server/): the core, the application's entities
+# loaded into it at startup and their code compiled by LFE, served on
+# /api/call (docs/pm-core-middleware.md, "The backend").
+SERVER_BEAMS := server/ebin/server.beam server/ebin/loader.beam
+BACKEND_ERL = erl -noshell -pa $(CURDIR)/core/ebin $(CURDIR)/core/deps/esqlite/ebin $(CURDIR)/server/ebin $(CURDIR)/generator/ebin $(CURDIR)/generator/deps/lfe/ebin
+
+server/ebin/%.beam: server/%.erl
+	@mkdir -p server/ebin
+	erlc -o server/ebin $<
+
+backend-erlang: core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
+	$(BACKEND_ERL) -eval "server:main()"
 
 test-unit-core-erlang: test-unit-store core/ebin/core.beam core/ebin/core_tests.beam
 	$(CORE_ERL) -eval "case eunit:test(core_tests, []) of ok -> halt(0); _ -> halt(1) end."

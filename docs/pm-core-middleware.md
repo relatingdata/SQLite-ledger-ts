@@ -143,6 +143,48 @@ Tests (`core/core_tests.erl`, `make test-unit-core-erlang`):
 - "the installer and the global business never post"
 - "an instance needs a user of the business and its ledger"
 
+## The backend (`server/`)
+
+The backend that is replacing the TypeScript server: the Erlang core,
+the application's entities loaded into it when it starts, and the calls
+the screens make written as LFE code inside those entities. `make
+backend-erlang` runs it (`PORT`, `CORE_DB_PATH`, `APPLICATION_ENTITIES`).
+It serves the same protocol, so the frontends do not change. Today it
+serves signing in, the session and creating a business; the TypeScript
+backend still serves everything, and the tests run against it, until
+every call is moved.
+
+- **`server/loader.erl`** (`loader:load`) reads `application.entities`
+  with the generator's own reader and writes its `Application` into the
+  core on every start, as the installer, in one transaction: a name is
+  created once and a relation written only when it changes, so loading
+  the same file again changes nothing. The rest of the file (the Global
+  Business and its administrator, `admin`) goes only into a new
+  database. It then compiles the code the entities hold into one
+  module, `app`, with LFE's compiler: there is no interpreter.
+- **Functions**: `Application/Functions/NAME`, kind `Function`, its
+  `(Do . (lambda ARGS BODY …))`, becomes `(defun NAME ARGS BODY …)`. They
+  are the library every call uses: the core's reads and writes by name
+  (`child`, `value`, `thing`, `things`, `find-named`, `instance-of`,
+  `relate`), the business's branches (`lookup`, `localise`, `existing`,
+  `require`), the session's instance (`inst`), and the refusals
+  (`refuse`, `not-found`, `unauthorised`).
+- **Calls**: `Application/Calls/NAME`, kind `Call`, its `Do`, becomes the
+  function `call NAME` taking `session` (the user, business, ledger and
+  token) and `lines` (the request's line items) before the lambda's own
+  arguments, which are the call's positional values. A call returns
+  `(tuple 'row VALUES)`, `(tuple 'table HEADER ROWS)` or anything else
+  for a plain `ok`, and refuses by throwing `refused`, `not_found` or
+  `unauthorised`. `(Open . yes)` marks a call needing no session
+  (`login`).
+- **`server/server.erl`** (`server:main`) serves `POST /api/call` and
+  `GET /api/health` with inets, keeps the sessions in an ETS table
+  (`put_session`, `drop_session`), and writes each value of a reply as
+  one field of the protocol's CSV (`field`).
+
+Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
+`verify-password`); the installed administrator's hash is in the file.
+
 ## Files
 
 | File | What it holds |
