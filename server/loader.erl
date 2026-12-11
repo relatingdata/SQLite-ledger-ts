@@ -12,6 +12,8 @@
 %%   - every Posting (Application/Postings/NAME, its (Do . (posting ...)))
 %%     becomes (defun NAME (i fields) ...): the posting rule expanded
 %%     (`posting/2`, below);
+%%     only posting rules post: a function or call that posts directly is
+%%     refused (`only_rules_post/1`);
 %%   - every Call (Application/Calls/NAME, its Do) becomes
 %%     (defun |call NAME| (session lines . ARGS) BODY ...): the call's
 %%     positional values are its lambda's arguments, and `session` (a map
@@ -88,6 +90,7 @@ compile(Store) ->
     Functions = coded(Store, App, <<"Functions">>),
     Postings = coded(Store, App, <<"Postings">>),
     Calls = coded(Store, App, <<"Calls">>),
+    only_rules_post(Functions ++ Calls),
     Defs = [[defun, binary_to_atom(Name), Args | Body] || {Name, {Args, Body}, _} <- Functions ++ Postings]
         ++ [[defun, binary_to_atom(<<"call ", Name/binary>>), [session, lines | Args] | Body] || {Name, {Args, Body}, _} <- Calls],
     case lfe_comp:forms([[defmodule, app, [export, all]] | Defs], [binary, return]) of
@@ -102,6 +105,22 @@ compile(Store) ->
             io:format("The entities' code does not compile:~n~p~n", [Failed]),
             erlang:error(code_does_not_compile)
     end.
+
+%% Every journal entry is posted by a posting rule: a function (other than
+%% `post` itself, which the rules call) or a call that posts directly is
+%% refused, naming it.
+only_rules_post(Coded) ->
+    case [Name || {Name, {_, Body}, _} <- Coded, Name =/= <<"post">>, posts(Body)] of
+        [] -> ok;
+        Names ->
+            io:format("Only posting rules post; these post directly: ~s~n", [lists:join(", ", Names)]),
+            erlang:error(posts_outside_a_rule)
+    end.
+
+posts([post | _]) -> true;
+posts(['core:post' | _]) -> true;
+posts([H | T]) -> posts(H) orelse posts(T);
+posts(_) -> false.
 
 %% Says which functions of other modules the code calls that do not exist.
 missing(Bin) ->

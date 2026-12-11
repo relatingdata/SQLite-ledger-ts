@@ -1786,8 +1786,7 @@
                 (let* ((i (inst session businessName 'undefined))
                        (c (contact i customerName))
                        (amount (n amountMinor)))
-                  (post i reference (list (tuple (id (cash-in i (contact-currency i customerName))) amount) (tuple (id (contact-account i c)) (- amount)))
-                        (map 'relations (list (tuple #"Counterparty" (id c)))))
+                  (settlement i (map 'side #"AR" 'counterparty (name c) 'amount amount 'reference reference))
                   'ok)))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . customerName) (Type . select))
@@ -2888,23 +2887,14 @@
       (carry-forward :Function
         (Do . (lambda (i correction of difference v)
                 ;; A year-end correction after the new year opened is made in
-                ;; the new ledger's opening stock too.
+                ;; the new ledger's opening stock too (the opening-correction
+                ;; posting rule).
                 (case (related (core:ledger i) #"Carried Forward To")
                   ('undefined 'ok)
                   (to
-                   (let* ((next (for-ledger i (name to)))
-                          (opened-on (value (id to) #"Opened On"))
-                          (lines (++ (if (=/= difference 0)
-                                       (++ (list (tuple (id (quantity-account next #"On Hand" of 'undefined)) difference)
-                                                 (tuple (id (quantity-account next #"Brought Forward" (product (map-get of 'item) 'undefined) 'undefined)) (- difference)))
-                                           (capacity-lines next (map-get of 'location) #"Bottle" difference))
-                                       '())
-                                     (if (=/= v 0)
-                                       (list (tuple (id (product-account next #"Inventory" of)) v) (tuple (id (account-named next #"Retained Earnings")) (- v)))
-                                       '()))))
-                     (post next (free-reference next (cat (list #"OPENING-" opened-on #"-" (name correction)))) lines
-                           (map 'date opened-on 'relations (++ (about of) (list (tuple #"Opening" 'true) (tuple #"Year End Count" 'true)
-                                                                                (tuple #"Correction Of" (id correction)) (tuple #"Carried From" (core:ledger i))))))))))))
+                   (opening-correction (for-ledger i (name to))
+                                       (map 'correction correction 'of of 'difference difference 'value v
+                                            'opened-on (value (id to) #"Opened On") 'carried-from (core:ledger i))))))))
       (cash-at-bank :Function
         (Do . (lambda (i) (thing i #"Cash at Bank" (id (chart-account i #"Asset")) #"Account"))))
       (cash-in :Function
@@ -3011,9 +3001,8 @@
                         order)))))))
       (close-books :Function
         (Do . (lambda (i as-of retained)
-                (let (((tuple lines _) (closing-lines i as-of retained)))
-                  (post i (free-reference i (cat (list #"CLOSE-" as-of))) lines
-                        (map 'date as-of 'relations (list (tuple #"Closing" 'true))))))))
+                ;; The closing posting rule.
+                (closing i (map 'as-of as-of 'retained retained)))))
       (close-job :Function
         (Do . (lambda (i job-name date)
                 ;; A job closed: its cost to Job Costs (the job-close posting
@@ -3117,7 +3106,8 @@
       (convert-space :Function
         (Do . (lambda (i location-name from-name to-name quantity reference)
                 ;; Free space in one tier converted into space in another at
-                ;; the sell rate between them.
+                ;; the sell rate between them (the space-conversion posting
+                ;; rule), the location's capacities changed to match.
                 (require-positive quantity)
                 (let* ((location (location i location-name))
                        (from (tier-named from-name))
@@ -3133,13 +3123,8 @@
                       (if (> quantity free) (refuse (cat (list #"\"" location-name #"\" has only " (num free) #" " from #" space free."))))
                       (relate i (id location) (tier-relation from) (num (- (or-zero (number-of (id location) (tier-relation from))) quantity)))
                       (relate i (id location) (tier-relation to) (num (+ (or-zero (number-of (id location) (tier-relation to))) to-quantity)))
-                      (post i (if (blank? reference) (generated (cat (list #"STORAGE-CONVERT-" location-name))) reference)
-                            (++ installs
-                                (list (tuple remaining-from (- quantity))
-                                      (tuple (id (capacity-account i #"Installed" location from)) quantity)
-                                      (tuple (id (capacity-account i #"Installed" location to)) (- to-quantity))
-                                      (tuple (id (capacity-account i #"Remaining" location to)) to-quantity)))
-                            (map 'relations (list (tuple #"Location" (id location)))))))))))
+                      (space-conversion i (map 'location location 'from from 'to to 'quantity quantity 'to-quantity to-quantity
+                                               'installs installs 'reference reference))))))))
       (copy-from-prototype :Function
         (Do . (lambda (i hierarchy-name from parent)
                 (lists:foreach
@@ -4318,19 +4303,15 @@
                 (core:post i reference lines options))))
       (post-bank-items :Function
         (Do . (lambda (i account statement-date)
-                ;; #(Reference Posted): the bank's own items as one entry.
+                ;; #(Reference Posted): the bank's own items as one entry
+                ;; (the bank-items posting rule), each marked matched.
                 (let ((preview (preview-reconciliation i account statement-date 0)))
                   (if (=:= (map-get preview 'bank-items) '()) (tuple 'undefined 0)
                     (core:transaction (core)
                       (lambda ()
-                        (let* ((reference (free-bank-reference i statement-date 1))
-                               (e (post i reference
-                                        (lists:map (lambda (p) (tuple (id (if (=:= (element 1 p) account) (account-named i account) (bank-item-account i (element 1 p))))
-                                                                      (element 2 p)))
-                                                   (map-get preview 'postings))
-                                        (map 'date statement-date 'relations (list (tuple #"Description" (cat (list #"Bank statement items to " statement-date))))))))
+                        (let ((e (bank-items i (map 'account account 'statement-date statement-date 'postings (map-get preview 'postings)))))
                           (lists:foreach (lambda (b) (relate i (map-get b 'id) #"Matched" (id e))) (map-get preview 'bank-items))
-                          (tuple reference (length (map-get preview 'bank-items)))))))))))
+                          (tuple (name e) (length (map-get preview 'bank-items)))))))))))
       (post-invoice :Function
         (Do . (lambda (i reference account tax-account)
                 ;; A draft invoice posted once (the invoicing posting rule),
@@ -4366,20 +4347,16 @@
                             (+ k 1)))
                         1 items)
                       (if (=/= rest '())
-                        (let* ((c (contact i counterparty))
-                               (sign (if (=:= type #"AR") 1 -1))
-                               (amount (sum (lambda (l) (map-get l 'amount)) rest))
+                        (let* ((amount (sum (lambda (l) (map-get l 'amount)) rest))
                                (taxed (sum (lambda (l) (map-get l 'tax)) rest)))
-                          (post i (free-reference i reference)
-                                (++ (list (tuple (id (contact-account i c)) (* sign (+ amount taxed)))
-                                          (tuple (id (account-named i (cond ((not (blank? revenue-account)) revenue-account) ((=:= type #"AR") #"Sales Revenue") ('true #"Expense"))))
-                                                 (- (* sign amount))))
-                                    (if (=/= taxed 0) (list (tuple (id (account-named i (if (blank? tax-account) #"Sales Tax Payable" tax-account))) (- (* sign taxed)))) '()))
-                                (options date (list (tuple #"Counterparty" (id c)) (tuple #"Invoice" (map-get created 'id)))))))
+                          (on-account i (map 'side type 'counterparty counterparty 'amount amount 'tax taxed 'reference reference
+                                             'invoice (map-get created 'id) 'revenue-account revenue-account 'tax-account tax-account 'date date))))
                       (relate i (map-get created 'id) #"Status" #"posted")
                       (invoice i reference)))))))
       (post-staged :Function
         (Do . (lambda (i reference)
+                ;; A staged entry posted (the staged-entry posting rule) and
+                ;; retired.
                 (core:transaction (core)
                   (lambda ()
                     (let ((e (staged-node i reference))
@@ -4389,10 +4366,8 @@
                         ((tuple _ 'false) (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
                         ((tuple _ (tuple 'value s))
                          (if (=:= (map-get s 'lines) '()) (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
-                         (let ((posted (post i reference
-                                             (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) (map-get s 'lines))
-                                             (options (map-get s 'date)
-                                                      (if (=:= (map-get s 'description) #"") '() (list (tuple #"Description" (map-get s 'description))))))))
+                         (let ((posted (staged-entry i (map 'reference reference 'lines (map-get s 'lines)
+                                                            'date (map-get s 'date) 'description (map-get s 'description)))))
                            (relate i (id e) #"Retired" 'true)
                            posted)))))))))
       (preferred-source :Function
@@ -4674,15 +4649,14 @@
       (reclose :Function
         (Do . (lambda (i correction of v)
                 ;; A year-end correction after the books were closed is closed
-                ;; to Retained Earnings too.
+                ;; to Retained Earnings too (the closing-correction posting
+                ;; rule), on the latest closing date on or after it.
                 (if (=/= v 0)
                   (let* ((date (core:entry_date (core) (id correction)))
                          (closings (lists:filter (lambda (e) (>= (core:entry_date (core) e) date)) (entries-marked i #"Closing"))))
                     (if (=/= closings '())
-                      (let ((closed-on (lists:last (lists:sort (lists:map (lambda (e) (core:entry_date (core) e)) closings)))))
-                        (post i (free-reference i (cat (list #"CLOSE-" closed-on #"-" (name correction))))
-                              (list (tuple (id (product-account i #"Write-offs" of)) v) (tuple (id (account-named i #"Retained Earnings")) (- v)))
-                              (map 'date closed-on 'relations (list (tuple #"Closing" 'true) (tuple #"Correction Of" (id correction))))))))))))
+                      (closing-correction i (map 'correction correction 'of of 'value v
+                                                 'closed-on (lists:last (lists:sort (lists:map (lambda (e) (core:entry_date (core) e)) closings)))))))))))
       (reconcilable-accounts :Function
         (Do . (lambda (i)
                 (lists:usort (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))))))
@@ -4846,14 +4820,12 @@
                   (refuse (cat (list #"\"" (name item) #"\" is a service item, not a stored item, and cannot be " verb #".")))))))
       (reverse-entry :Function
         (Do . (lambda (i reference date)
-                ;; A posted entry is corrected by a new one with every amount
-                ;; negated, related to the one it reverses.
+                ;; A posted entry reversed (the reversal posting rule), once.
                 (let ((e (entry i reference)))
                   (if (=:= e 'undefined) (not-found (cat (list #"No entry named \"" reference #"\"."))))
                   (if (=/= (related (id e) #"Reversed By") 'undefined)
                     (refuse (cat (list #"\"" reference #"\" has already been reversed."))))
-                  (let ((reversal (post i (cat (list reference #"-REVERSAL")) (reversed (core:entry_lines (core) (id e)))
-                                        (options date (list (tuple #"Reversal Of" (id e)))))))
+                  (let ((reversal (reversal i (map 'entry e 'date date))))
                     (relate i (id e) #"Reversed By" (id reversal))
                     reversal)))))
       (reversed :Function
@@ -4893,8 +4865,7 @@
                   (if (=:= all-lines '()) (refuse #"There are no balances to carry forward."))
                   (relate i (core:ledger i) #"Carried Forward To" (core:ledger next))
                   (relate i (core:ledger next) #"Opened On" as-of)
-                  (post next (cat (list #"OPENING-" as-of)) all-lines
-                        (map 'date as-of 'relations (list (tuple #"Opening" 'true) (tuple #"Carried From" (core:ledger i)))))))))
+                  (opening next (map 'as-of as-of 'lines all-lines 'carried-from (core:ledger i)))))))
       (root :Function (Do . (lambda () (core:child (core) 'undefined #"Root"))))
       (round-half-up :Function
         (Do . (lambda (x)
@@ -5298,9 +5269,11 @@
                      (element 1 (replay-layers i of before ordered '() 0))))))))
       (stock-take :Function
         (Do . (lambda (i item-name counted location-name reference year-end date)
-                ;; A count that differs from the books: on hand set to what was
-                ;; counted, the difference in value to Write-offs. At year end
-                ;; it is posted anyway, at the average cost held.
+                ;; A count that differs from the books (the count posting
+                ;; rule): the difference in value is the cost of what is
+                ;; missing, oldest first, or the value of what was found. At
+                ;; year end it is posted anyway, at the average cost held,
+                ;; closed to Retained Earnings and carried forward.
                 (let ((of (trade-product i item-name location-name)))
                   (require-storable (map-get of 'item) #"counted")
                   (if (< counted 0) (refuse #"A count cannot be negative."))
@@ -5310,17 +5283,8 @@
                       (let* ((v (cond (year-end (if (> held 0) (round-half-up (/ (* (layers-value (stock-layers i of 'undefined)) difference) held)) 0))
                                       ((< difference 0) (- (cost-of i of (- difference))))
                                       ('true (cost-of-found i of difference))))
-                             (lines (++ (if (=/= difference 0)
-                                          (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) difference)
-                                                    (tuple (id (quantity-account i #"Count Adjustment" (product (map-get of 'item) 'undefined) 'undefined)) (- difference)))
-                                              (capacity-lines i (map-get of 'location) #"Bottle" difference))
-                                          '())
-                                        (if (=/= v 0)
-                                          (list (tuple (id (product-account i #"Inventory" of)) v) (tuple (id (product-account i #"Write-offs" of)) (- v)))
-                                          '())))
-                             (e (post i (if (blank? reference) (generated (if year-end #"YEAR-END-COUNT" #"STOCKTAKE")) reference) lines
-                                      (options date (++ (about of) (list (tuple #"Counted" (num counted)))
-                                                        (if year-end (list (tuple #"Year End Count" 'true)) '()))))))
+                             (e (count i (map 'of of 'counted counted 'difference difference 'value v 'year-end year-end
+                                              'reference reference 'date date))))
                         (if (andalso year-end (orelse (=/= difference 0) (=/= v 0)))
                           (progn (reclose i e of v) (carry-forward i e of difference v)))
                         e)))))))
@@ -5510,13 +5474,13 @@
                 (free-reference i (cat (list #"FX-" side #"-" currency (if (blank? date) #"" (cat (list #"-" date)))))))))
       (translate :Function
         (Do . (lambda (i date)
+                ;; The translation posting rule, when there is anything to
+                ;; translate.
                 (core:transaction (core)
                   (lambda ()
                     (let (((tuple _ postings) (preview-translation i date)))
                       (if (=:= postings '()) 'undefined
-                        (post i (free-translate-reference i date 1)
-                              (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) postings)
-                              (map 'date date 'relations '())))))))))
+                        (translation i (map 'date date 'postings postings)))))))))
       (tree-build :Function
         (Do . (lambda (nodes k)
                 (let (((tuple n own kids) (maps:get k nodes)))
@@ -5927,6 +5891,17 @@
                   (debit (product-account i #"Inventory" made) cost))
                 (relations (about made))
                 (returns (tuple entry cost)))))
+      (bank-items :Posting
+        (Do . (posting (account statement-date postings)
+                ;; The bank's own items on a statement (fees, interest) as
+                ;; one entry: each #(AccountName Amount), the bank account
+                ;; itself or the item's category account, as BANK-<date>[-n].
+                (reference (free-bank-reference i statement-date 1))
+                (date statement-date)
+                (lines (lists:map (lambda (p) (tuple (id (if (=:= (element 1 p) account) (account-named i account) (bank-item-account i (element 1 p))))
+                                                     (element 2 p)))
+                                  postings))
+                (relations (list (tuple #"Description" (cat (list #"Bank statement items to " statement-date))))))))
       (clocking-off :Posting
         (Do . (posting (order resource cost hours payee)
                 ;; A resource clocked off: a purchase on credit delivering
@@ -5953,6 +5928,26 @@
                 (relations (list (tuple #"Counterparty" (id resource)) (tuple #"Item" (id stock))
                                  (tuple #"Project Expense Account" (id account))
                                  (tuple #"Clocked On At" (timestamp)))))))
+      (closing :Posting
+        (Do . (posting (as-of retained)
+                ;; The books closed on a date: each income and expense
+                ;; account's balance to the retained earnings account
+                ;; (closing-lines), as CLOSE-<date>, marked Closing.
+                (reference (free-reference i (cat (list #"CLOSE-" as-of))))
+                (date as-of)
+                (lines (element 1 (closing-lines i as-of retained)))
+                (relations (list (tuple #"Closing" 'true))))))
+      (closing-correction :Posting
+        (Do . (posting (correction of value closed-on)
+                ;; A year-end correction made after the books were closed,
+                ;; closed to Retained Earnings too: Write-offs credited the
+                ;; value, Retained Earnings debited, on the closing date.
+                (reference (free-reference i (cat (list #"CLOSE-" closed-on #"-" (name correction)))))
+                (date closed-on)
+                (lines
+                  (debit (product-account i #"Write-offs" of) value)
+                  (credit (account-named i #"Retained Earnings") value))
+                (relations (list (tuple #"Closing" 'true) (tuple #"Correction Of" (id correction)))))))
       (container-opening :Posting
         (Do . (posting (location item containers units)
                 ;; A container opened at a location: carton space freed and
@@ -5964,6 +5959,22 @@
                 (reference (generated (cat (list #"STORAGE-OPEN-" location))))
                 (lines space)
                 (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id place)))))))
+      (count :Posting
+        (Do . (posting (of counted difference value year-end &optional reference date)
+                ;; A count: On Hand set to what was counted (the difference
+                ;; against Count Adjustment), and the difference in value
+                ;; between Inventory and Write-offs.
+                (reference (if (blank? reference) (generated (if year-end #"YEAR-END-COUNT" #"STOCKTAKE")) reference))
+                (date date)
+                (lines
+                  (debit (quantity-account i #"On Hand" of 'undefined) difference)
+                  (credit (quantity-account i #"Count Adjustment" (product (map-get of 'item) 'undefined) 'undefined) difference)
+                  (if (=/= difference 0) (capacity-lines i (map-get of 'location) #"Bottle" difference) '())
+                  (debit (product-account i #"Inventory" of) value)
+                  (credit (product-account i #"Write-offs" of) value))
+                (relations (about of)
+                           (list (tuple #"Counted" (num counted)))
+                           (if year-end (list (tuple #"Year End Count" 'true)) '())))))
       (currency-purchase :Posting
         (Do . (posting (currency quantity total &optional date)
                 ;; A foreign currency bought: its quantity into the cash in
@@ -6048,6 +6059,49 @@
                 (lines
                   (debit (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account") cost)
                   (credit (wip-account i job) cost)))))
+      (on-account :Posting
+        (Do . (posting (side counterparty amount tax reference invoice &optional revenue-account tax-account date)
+                ;; The lines of an on-account invoice that are not stock: a
+                ;; sale (AR) debits the customer the amount and tax and
+                ;; credits the revenue account (Sales Revenue if none) and
+                ;; the tax account (Sales Tax Payable if none); a purchase
+                ;; (AP) credits the provider and debits the expense account
+                ;; (Expense if none) and the tax account.
+                (where (party (contact i counterparty))
+                       (sign (if (=:= side #"AR") 1 -1)))
+                (reference (free-reference i reference))
+                (date date)
+                (lines
+                  (debit (contact-account i party) (* sign (+ amount tax)))
+                  (credit (account-named i (cond ((not (blank? revenue-account)) revenue-account) ((=:= side #"AR") #"Sales Revenue") ('true #"Expense")))
+                          (* sign amount))
+                  (credit (account-named i (if (blank? tax-account) #"Sales Tax Payable" tax-account)) (* sign tax)))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" invoice))))))
+      (opening :Posting
+        (Do . (posting (as-of lines carried-from)
+                ;; A new ledger's opening entry, posted in it: every balance
+                ;; carried forward (rollover's lines), as OPENING-<date>.
+                (reference (cat (list #"OPENING-" as-of)))
+                (date as-of)
+                (lines lines)
+                (relations (list (tuple #"Opening" 'true) (tuple #"Carried From" carried-from))))))
+      (opening-correction :Posting
+        (Do . (posting (correction of difference value opened-on carried-from)
+                ;; A year-end correction made after the new ledger opened,
+                ;; made in its opening stock too, posted in it: On Hand
+                ;; against Brought Forward the difference, Inventory against
+                ;; Retained Earnings the value.
+                (reference (free-reference i (cat (list #"OPENING-" opened-on #"-" (name correction)))))
+                (date opened-on)
+                (lines
+                  (debit (quantity-account i #"On Hand" of 'undefined) difference)
+                  (credit (quantity-account i #"Brought Forward" (product (map-get of 'item) 'undefined) 'undefined) difference)
+                  (if (=/= difference 0) (capacity-lines i (map-get of 'location) #"Bottle" difference) '())
+                  (debit (product-account i #"Inventory" of) value)
+                  (credit (account-named i #"Retained Earnings") value))
+                (relations (about of)
+                           (list (tuple #"Opening" 'true) (tuple #"Year End Count" 'true)
+                                 (tuple #"Correction Of" (id correction)) (tuple #"Carried From" carried-from))))))
       (order :Posting
         (Do . (posting (side reference counterparty item quantity value &optional date)
                 ;; A purchase order (side purchase) or sales order (side
@@ -6136,6 +6190,15 @@
                 (relations (about of)
                            (element 2 order-part)
                            (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
+      (reversal :Posting
+        (Do . (posting (entry &optional date)
+                ;; A posted entry corrected by a new one with every amount
+                ;; negated, as <reference>-REVERSAL, related to the one it
+                ;; reverses.
+                (reference (cat (list (name entry) #"-REVERSAL")))
+                (date date)
+                (lines (reversed (core:entry_lines (core) (id entry))))
+                (relations (list (tuple #"Reversal Of" (id entry)))))))
       (sell :Posting
         (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
                 ;; A sale. The payer (the customer, or the cash in the
@@ -6177,8 +6240,9 @@
                 ;; payment to a provider (side AP): the provider debited, the
                 ;; cash credited.
                 (check (if (not (> amount 0)) (refuse #"The amount must be positive.")))
-                (where (cash (cash-in i (contact-currency i counterparty)))
-                       (party-account (account-named i counterparty))
+                (where (party (contact i counterparty))
+                       (cash (cash-in i (contact-currency i counterparty)))
+                       (party-account (contact-account i party))
                        (receipt (=:= side #"AR")))
                 (reference reference)
                 (date date)
@@ -6189,7 +6253,31 @@
                   (when (not receipt)
                     (debit party-account amount)
                     (credit cash amount)))
-                (relations (if (blank? description) '() (list (tuple #"Description" description)))))))
+                (relations (list (tuple #"Counterparty" (id party)))
+                           (if (blank? description) '() (list (tuple #"Description" description)))))))
+      (space-conversion :Posting
+        (Do . (posting (location from to quantity to-quantity installs &optional reference)
+                ;; Free space in one tier of a location converted into space
+                ;; in another: the first tier's Remaining credited and
+                ;; Installed debited the quantity, the second's Installed
+                ;; credited and Remaining debited what it converts to, after
+                ;; any first installation of either (installs).
+                (reference (if (blank? reference) (generated (cat (list #"STORAGE-CONVERT-" (name location)))) reference))
+                (lines
+                  installs
+                  (credit (capacity-account i #"Remaining" location from) quantity)
+                  (debit (capacity-account i #"Installed" location from) quantity)
+                  (credit (capacity-account i #"Installed" location to) to-quantity)
+                  (debit (capacity-account i #"Remaining" location to) to-quantity))
+                (relations (list (tuple #"Location" (id location)))))))
+      (staged-entry :Posting
+        (Do . (posting (reference lines &optional date description)
+                ;; An entry kept in the ledger until it is approved, posted
+                ;; as it was staged: each line #(AccountName Amount).
+                (reference reference)
+                (date date)
+                (lines (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) lines))
+                (relations (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description)))))))
       (stock-dispatch :Posting
         (Do . (posting (item location quantity reference &optional date)
                 ;; Stock leaves as a quantity only: On Hand credited, Units
@@ -6279,6 +6367,14 @@
                 (lines
                   (debit (wip-account i job) cost)
                   (credit (thing i #"Wages Payable" (id (chart-account i #"Liability")) #"Account") cost)))))
+      (translation :Posting
+        (Do . (posting (date postings)
+                ;; Foreign balances translated into the reporting currency
+                ;; on a date (preview-translation's postings: #(Account
+                ;; Amount), the account an entity), as TRANSLATE-<date>[-n].
+                (reference (free-translate-reference i date 1))
+                (date date)
+                (lines (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) postings)))))
       (wages :Posting
         (Do . (posting (employee &optional hours paid)
                 ;; Pays an employee by the hour (their Wage Per Hour times the

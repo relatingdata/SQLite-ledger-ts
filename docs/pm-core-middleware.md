@@ -194,7 +194,11 @@ Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
 ### Posting rules
 
 A posting rule says which accounts an event debits and credits, and by
-how much, as data the loader compiles (`loader:posting`). Each field
+how much, as data the loader compiles (`loader:posting`). Every journal
+entry the Erlang backend posts is posted by one: the loader refuses to
+compile a function (other than `post`, which the rules call) or a call
+that posts directly, naming it (`loader:only_rules_post`). A rule may
+be given another ledger's instance (`for-ledger`) to post there. Each field
 is bound by its name: one before `&optional` is refused when missing
 ("A posting needs its FIELD."), one after it is `undefined`; `fields`
 is the whole map. `check` and `where` clauses run in the order they
@@ -225,7 +229,7 @@ does not balance.
 | `sell` | item, quantity, unit \| location, counterparty, tax, currency, reference (`SALE-…`), date, order | the customer, or the cash in the currency: price and tax; for stock, Cost of Goods Sold at the first-in, first-out cost and Units Sold the quantity | Sales Revenue the price; Sales Tax Payable the tax; for stock, Inventory the cost and On Hand the quantity |
 | `purchase` | the same (`PURCHASE-…`) | stock: Inventory the cost (a new layer) and On Hand the quantity; anything else: Cost of Goods Sold; Purchases Tax Claimed the tax | the provider, or Cash and Bank: cost and tax; for stock, Units Bought the quantity |
 | `payment` | counterparty, amount \| reference (`PAYMENT-…`), date | from a customer (an asset account): Cash and Bank; to anyone else: them | the other |
-| `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider | the other |
+| `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider's account | the other |
 | `invoicing` | invoice (the entity), account \| tax-account | a sale (AR): the customer, total and tax; a purchase (AP): the account and the tax account | a sale: the account the total, the tax account the tax; a purchase: the provider |
 | `stock-receipt` | item, location, quantity, reference \| date, extra | On Hand the quantity (kept under extra's dimension values when given) | Units Bought the quantity |
 | `stock-dispatch` | the same | Units Sold the quantity | On Hand the quantity |
@@ -245,6 +249,17 @@ does not balance.
 | `clocking-off` | order, resource, cost, hours, payee | the project's expense account the cost | the payee the cost; the order released |
 | `proposal` | reference, prototype, client, item, total \| date, target | the order counter accounts: a sales order for the item at the total, a draft | |
 | `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released |
+| `on-account` | side, counterparty, amount, tax, reference, invoice \| revenue-account, tax-account, date | a sale (AR): the customer, amount and tax; a purchase (AP): the expense account (Expense if none) and the tax account | a sale: the revenue account (Sales Revenue if none) the amount and the tax account (Sales Tax Payable if none) the tax; a purchase: the provider |
+| `count` | of, counted, difference, value, year-end \| reference, date | On Hand the difference; Inventory the value | Count Adjustment the difference; Write-offs the value |
+| `closing` | as-of, retained | each income and expense account's balance, closed (`closing-lines`) to the retained earnings account | |
+| `closing-correction` | correction, of, value, closed-on | Write-offs the value | Retained Earnings the value |
+| `opening` | as-of, lines, carried-from | every balance carried into the new ledger (`rollover`'s lines) | |
+| `opening-correction` | correction, of, difference, value, opened-on, carried-from | in the new ledger: On Hand the difference; Inventory the value | Brought Forward the difference; Retained Earnings the value |
+| `reversal` | entry \| date | every line of the entry, negated | |
+| `staged-entry` | reference, lines \| date, description | each staged line, its account by name | |
+| `bank-items` | account, statement-date, postings | the bank's own items on a statement, each to the bank account or its category's account | |
+| `translation` | date, postings | foreign balances translated into the reporting currency (`preview-translation`) | |
+| `space-conversion` | location, from, to, quantity, to-quantity, installs \| reference | the first tier's Installed the quantity; the second's Remaining what it converts to | the first tier's Remaining; the second's Installed |
 
 `invoicing` posts under the invoice's reference and date; for a
 counterparty in a foreign currency the account and the tax account are
@@ -283,11 +298,25 @@ was bought first, refuses more than is held and returns
 `instantiate-proposal` and `accept-proposal` post `proposal` and
 `proposal-acceptance` (as `<reference>-ACCEPTED`).
 
+The rules from `on-account` down are posted by the functions that work
+out their figures: `post-on-account` (the lines of an invoice that are
+not stock, as `<reference>` or the next free one), `stock-take` (a count,
+as `STOCKTAKE-…` or `YEAR-END-COUNT-…`; the value is the cost of what is
+missing, oldest first, or the value of what was found, and at year end
+the average cost held, then `reclose` and `carry-forward`),
+`close-books` (`CLOSE-<date>`, marked `Closing`), `reclose`
+(`CLOSE-<date>-<correction>`), `rollover` (`OPENING-<date>` in the new
+ledger), `carry-forward` (`OPENING-<date>-<correction>` there),
+`reverse-entry` (`<reference>-REVERSAL`, once), `post-staged`,
+`post-bank-items` (`BANK-<date>`), `translate` (`TRANSLATE-<date>`)
+and `convert-space` (`STORAGE-CONVERT-…`). `receiveFromCustomerSimple`
+posts `settlement`.
+
 `sell` and `purchase` refuse a quantity that is not positive, and
 `sell` refuses more stock than the location holds. Both relate the
 entry to the item, the location and the counterparty, and a delivery
 to its order. `payment` and `settlement` refuse an amount that is
-not positive; `settlement` relates the entry to its description, and
+not positive; `settlement` relates the entry to the counterparty and its description, and
 is what `recordSettlement` posts (*Receipts, payments and credit
 notes*).
 
