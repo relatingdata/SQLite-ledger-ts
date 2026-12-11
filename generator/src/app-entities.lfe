@@ -118,7 +118,8 @@
 
 (defun word
   (((tuple 'sym b)) b)
-  (((tuple 'str b)) b))
+  (((tuple 'str b)) b)
+  (((tuple 'code b)) b))
 
 (defun attach-kind
   ((id kind (tuple store links next))
@@ -173,7 +174,44 @@
      (let (((tuple str more) (quoted rest '()))) (tokenise more (cons (tuple 'str str) acc))))
     ((binary ch (rest binary)) (when (orelse (== ch 32) (== ch 10) (== ch 13) (== ch 9)))
      (tokenise rest acc))
-    (_ (let (((tuple w more) (bare bin #b()))) (tokenise more (cons (tuple 'sym w) acc))))))
+    (_ (let (((tuple w more) (bare bin #b())))
+         (case (andalso (== w #".") (code-start more))
+           ('false (tokenise more (cons (tuple 'sym w) acc)))
+           (code
+            ;; (KEY . (lambda ...)): the code, as its text.
+            (let* ((len (form-end code 0 0))
+                   ((binary text (binary (size len)) (rest binary)) code))
+              (tokenise rest (cons (tuple 'code text) (cons (tuple 'sym w) acc))))))))))
+
+;; The text from a (lambda that follows only spaces and newlines, or false.
+(defun code-start (bin)
+  (case bin
+    ((binary c (rest binary)) (when (orelse (== c 32) (== c 10))) (code-start rest))
+    ((binary "(lambda" (_ binary)) bin)
+    (_ 'false)))
+
+;; The length of the LFE form at the start of bin: strings, comments,
+;; character literals (#\x) and |quoted symbols| are skipped.
+(defun form-end (bin n depth)
+  (case bin
+    ((binary "\"" (rest binary)) (form-end-in rest (+ n 1) depth 34))
+    ((binary "|" (rest binary)) (form-end-in rest (+ n 1) depth 124))
+    ((binary ";" (rest binary)) (form-end-comment rest (+ n 1) depth))
+    ((binary "#\\" _ (rest binary)) (form-end rest (+ n 3) depth))
+    ((binary c (rest binary)) (when (orelse (== c 40) (== c 91))) (form-end rest (+ n 1) (+ depth 1)))
+    ((binary c (rest binary)) (when (orelse (== c 41) (== c 93)))
+     (if (== depth 1) (+ n 1) (form-end rest (+ n 1) (- depth 1))))
+    ((binary _ (rest binary)) (form-end rest (+ n 1) depth))))
+
+(defun form-end-in (bin n depth close)
+  (case bin
+    ((binary "\\" _ (rest binary)) (form-end-in rest (+ n 2) depth close))
+    ((binary c (rest binary)) (if (== c close) (form-end rest (+ n 1) depth) (form-end-in rest (+ n 1) depth close)))))
+
+(defun form-end-comment (bin n depth)
+  (case bin
+    ((binary "\n" (rest binary)) (form-end rest (+ n 1) depth))
+    ((binary _ (rest binary)) (form-end-comment rest (+ n 1) depth))))
 
 (defun skip-line (bin)
   (case bin

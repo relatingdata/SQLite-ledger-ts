@@ -18,7 +18,7 @@
 %% docs/pm-core-middleware.md, "The core in Erlang".
 -module(core).
 
--export([open/1, close/1, installer/1, instance/4,
+-export([open/1, close/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
          create/3, relate/4, copy/3, post/4,
          get/2, child/3, children/2, related/3, value/3, kind_of/2, within/3,
          entry_lines/2, account_lines/2, balance/2, sums/3]).
@@ -127,6 +127,11 @@ instance(Core, User, Business, Ledger) ->
                 end
         end,
     #instance{core = Core, user = U, business = B, ledger = L}.
+
+%% An instance's user, business and ledger (undefined for none), by id.
+user(#instance{user = U}) -> U.
+business(#instance{business = B}) -> B.
+ledger(#instance{ledger = L}) -> L.
 
 not_a_user(User, Business) ->
     throw({not_found, <<"\"", User/binary, "\" is not a user of \"", Business/binary, "\".">>}).
@@ -393,14 +398,29 @@ q(C, Sql, Args) ->
 %% A statement that returns no rows.
 w(C, Sql, Args) -> [] = q(C, Sql, Args), ok.
 
-%% Runs Fun as one transaction: if it throws, nothing it wrote remains.
+%% Runs Fun as one transaction: if it throws, nothing it wrote remains. A
+%% transaction inside another is part of it.
 tx(Core, Fun) ->
-    Db = Core#core.db,
-    ok = esqlite3:exec(Db, <<"BEGIN">>),
-    try Fun() of
-        Result -> ok = esqlite3:exec(Db, <<"COMMIT">>), Result
-    catch
-        Class:Reason:Stack ->
-            esqlite3:exec(Db, <<"ROLLBACK">>),
-            erlang:raise(Class, Reason, Stack)
+    case get(core_transaction) of
+        true -> Fun();
+        _ ->
+            Db = Core#core.db,
+            ok = esqlite3:exec(Db, <<"BEGIN">>),
+            put(core_transaction, true),
+            try Fun() of
+                Result -> ok = esqlite3:exec(Db, <<"COMMIT">>), Result
+            catch
+                Class:Reason:Stack ->
+                    esqlite3:exec(Db, <<"ROLLBACK">>),
+                    erlang:raise(Class, Reason, Stack)
+            after
+                erase(core_transaction)
+            end
     end.
+
+%% Several writes as one transaction (loading the entities, a call that
+%% writes more than once): if any throws, none remains.
+transaction(C, Fun) -> tx(core_of(C), Fun).
+
+core_of(#core{} = Core) -> Core;
+core_of(#instance{core = Core}) -> Core.

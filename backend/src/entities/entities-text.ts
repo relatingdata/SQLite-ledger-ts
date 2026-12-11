@@ -15,8 +15,10 @@
 //
 // An entity's things are ordered when it, or its kind, has the relation
 // (Ordered > /Root/Active). Names, keys, values and path segments are bare
-// symbols ([A-Za-z0-9_.+$@-]) or JSON strings with everything outside
-// printable ASCII escaped. A ; starts a comment to the end of the line.
+// symbols (a letter or _, then [A-Za-z0-9_.+$@-]) or JSON strings with
+// everything outside printable ASCII escaped, so LFE's own reader reads
+// the file. A value may be code, an LFE lambda, (KEY . (lambda ...)),
+// kept as its text. A ; starts a comment to the end of the line.
 // Only the current state is written: no history, nothing hidden.
 
 import { generateKeyBetween } from 'fractional-indexing';
@@ -24,12 +26,13 @@ import type { Store, Node } from '../core/store.js';
 
 // --- writing ---------------------------------------------------------------
 
-const BARE = /^[A-Za-z0-9_.+$@-]+$/;
+// Bare when LFE reads it back as the same symbol: a letter or _ first.
+const BARE = /^[A-Za-z_][A-Za-z0-9_.+$@-]*$/;
 /** The widest line an entity's relations are kept on before each goes on its own. */
 const WIDTH = 100;
 
 function token(s: string): string {
-  if (BARE.test(s) && s !== '-' && s !== '.') return s;
+  if (BARE.test(s)) return s;
   return JSON.stringify(s).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 }
 
@@ -78,12 +81,18 @@ export function dumpEntitiesText(store: Store, from?: Node): string {
     for (const c of inl) {
       if (c === kindRel) continue;
       const t = target(c)!;
-      rels.push('(' + token(c.name) + (t.parent === c.id ? ' . ' + token(t.name) : ' > ' + path(t)) + ')');
+      if (t.parent === c.id && isCode(t.name)) {
+        // Code is written as it was read, its later lines under its first.
+        const open = '(' + token(c.name) + ' . ';
+        const indent = ' '.repeat(pad.length + 2 + open.length);
+        rels.push(open + t.name.split('\n').join('\n' + indent) + ')');
+      } else rels.push('(' + token(c.name) + (t.parent === c.id ? ' . ' + token(t.name) : ' > ' + path(t)) + ')');
     }
     const inner = ordered(n.id);
     const under = rest.flatMap((c) => write(c, depth + 1, inner));
     const oneLine = pad + [head, ...rels].join(' ');
-    const lines = oneLine.length + 1 <= WIDTH || rels.length === 0 ? [oneLine] : [pad + head, ...rels.map((r) => pad + '  ' + r)];
+    const lines =
+      (oneLine.length + 1 <= WIDTH && !oneLine.includes('\n')) || rels.length === 0 ? [oneLine] : [pad + head, ...rels.map((r) => pad + '  ' + r)];
     lines.push(...under);
     lines[lines.length - 1] += ')';
     return lines;
@@ -95,7 +104,32 @@ export function dumpEntitiesText(store: Store, from?: Node): string {
 
 // --- reading ---------------------------------------------------------------
 
-type Atom = { sym: string } | { str: string } | { kind: string } | { path: string[] };
+type Atom = { sym: string } | { str: string } | { kind: string } | { path: string[] } | { code: string };
+
+/** A value that is code: an LFE lambda, kept as its text. */
+const isCode = (value: string) => value.startsWith('(lambda');
+
+/** The end of the LFE form starting at `from` (an open paren): strings,
+ * comments, character literals (#\x) and |quoted symbols| are skipped. */
+function formEnd(text: string, from: number): number {
+  let depth = 0;
+  let i = from;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"' || ch === '|') {
+      i += 1;
+      while (i < text.length && text[i] !== ch) i += text[i] === '\\' ? 2 : 1;
+    } else if (ch === ';') while (i < text.length && text[i] !== '\n') i += 1;
+    else if (ch === '#' && text[i + 1] === '\\') i += 2;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+    i += 1;
+  }
+  throw new Error('application entities: a lambda is not closed');
+}
 type Form = Atom | Form[];
 
 /** The text's forms: lists, symbols, strings, :kinds and /paths. */
@@ -149,6 +183,22 @@ function read(text: string): Form[] {
       const s = bare();
       if (!s) fail(`unexpected ${JSON.stringify(ch)}`);
       stack.at(-1)!.push({ sym: s });
+      let j = i;
+      while (text[j] === ' ' || text[j] === '\n') j += 1;
+      if (s === '.' && text.startsWith('(lambda', j)) {
+        // (KEY . (lambda ...)): the code as written, its later lines
+        // without the indentation of its first.
+        const end = formEnd(text, j);
+        const column = j - (text.lastIndexOf('\n', j - 1) + 1);
+        const code = text
+          .slice(j, end)
+          .split('\n')
+          .map((l, n) => (n === 0 ? l : l.slice(Math.min(column, l.length - l.trimStart().length))))
+          .join('\n');
+        line += text.slice(i, end).split('\n').length - 1;
+        stack.at(-1)!.push({ code });
+        i = end;
+      }
     }
   }
   if (stack.length > 1) fail('a ( is not closed');
@@ -159,6 +209,7 @@ const isSym = (f: Form | undefined, s: string) => !!f && !Array.isArray(f) && 's
 function text(f: Form | undefined): string {
   if (f && !Array.isArray(f) && 'sym' in f) return f.sym;
   if (f && !Array.isArray(f) && 'str' in f) return f.str;
+  if (f && !Array.isArray(f) && 'code' in f) return f.code;
   throw new Error(`application entities: expected a name, got ${JSON.stringify(f)}`);
 }
 function pathOf(f: Form | undefined): string[] {

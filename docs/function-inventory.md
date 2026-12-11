@@ -20,7 +20,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 
 ## Summary
 
-- **Backend:** 460 functions (264 exported); 451 are called from production code; 9 only from tests or tooling; 0 from nowhere the compiler could find.
+- **Backend:** 462 functions (264 exported); 453 are called from production code; 9 only from tests or tooling; 0 from nowhere the compiler could find.
 - **Frontend library:** 776 functions (673 exported); 139 are called from production code; 9 only from tests or tooling; 628 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
@@ -3649,7 +3649,7 @@ Called from: production: core/invoices.ts (createInvoice ×1)
 token(s: string): string
 ```
 
-Called from: production: entities/entities-text.ts (path ×1, write ×4)
+Called from: production: entities/entities-text.ts (path ×1, write ×5)
 
 **`dumpEntitiesText`** *(exported)*
 
@@ -3658,6 +3658,22 @@ dumpEntitiesText(store: Store, from?: Node): string
 ```
 
 Called from: tests: 2 call(s) in 1 file(s) · tooling: 3 call(s) in 3 file(s)
+
+**`isCode`**
+
+```
+isCode(value: string): boolean
+```
+
+Called from: production: entities/entities-text.ts (write ×1)
+
+**`formEnd`**
+
+```
+formEnd(text: string, from: number): number
+```
+
+Called from: production: entities/entities-text.ts (read ×1)
 
 **`read`**
 
