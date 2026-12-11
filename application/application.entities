@@ -280,7 +280,19 @@
         (- :Parameter (Name . taxName) (Type . text))
         (- :Parameter (Name . percent) (Type . text))
         (- :Parameter (Name . jurisdiction) (Type . text)))
-      (allocatePaymentToInvoice :Call (Client . allocatePaymentToInvoice)
+      (allocatePaymentToInvoice :Call
+        (Client . allocatePaymentToInvoice)
+        (Do . (lambda (invoiceId paymentReference allocatedMinor allocationDate paymentAccount)
+                ;; A payment already posted, allocated to an invoice it settles.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (inv (invoice-by-id i invoiceId))
+                       (amount (n allocatedMinor)))
+                  (if (not (> amount 0)) (refuse #"The amount allocated must be positive."))
+                  (if (> amount (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv 'undefined)))
+                    (refuse (cat (list #"More than " (map-get inv 'reference) #" has outstanding."))))
+                  (let ((node (ensure i paymentReference (id (ensure i #"Allocations" (map-get inv 'id))))))
+                    (relate i (id node) #"Amount" (num amount))
+                    (relate i (id node) #"Date" (if (blank? allocationDate) 'null allocationDate))))))
         (- :Parameter (Name . "String(id)"))
         (- :Parameter (Name . paymentReference))
         (- :Parameter (Name . "String(allocatedMinor)"))
@@ -595,7 +607,11 @@
         (- :Parameter (Name . hierarchyName) (Type . text))
         (- :Parameter (Name . valueName) (Type . text))
         (- :Parameter (Name . entityName) (Type . text)))
-      (createInvoice :Call (Client . createInvoice)
+      (createInvoice :Call
+        (Client . createInvoice)
+        (Do . (lambda (invoiceType businessName ledger reference counterpartyName invoiceDate description taxCode)
+                (tuple 'row (list (map-get (create-invoice (inst session businessName ledger) invoiceType reference counterpartyName (optional invoiceDate)
+                                                           'undefined (invoice-lines lines) (optional taxCode)) 'id)))))
         (- :Parameter (Name . input.invoiceType))
         (- :Parameter (Name . input.business))
         (- :Parameter (Name . input.ledger))
@@ -811,7 +827,11 @@
         (- :Parameter (Name . "String(scopeId)")))
       (deleteVocabularyWord :Call (Client . deleteVocabularyWord)
         (- :Parameter (Name . word)))
-      (discardDraftInvoice :Call (Client . discardDraftInvoice))
+      (discardDraftInvoice :Call
+        (Client . discardDraftInvoice)
+        (Do . (lambda (invoiceId)
+                (let ((i (inst session 'undefined 'undefined)))
+                  (discard-draft-invoice i (map-get (invoice-by-id i invoiceId) 'reference))))))
       (discardStagedEntry :Call (Client . discardStagedEntry)
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
@@ -874,7 +894,10 @@
                 (case (find-by-barcode (inst session businessName 'undefined) barcode)
                   ('undefined (not-found (cat (list #"No entry with barcode " barcode #"."))))
                   (e (tuple 'row (tuple_to_list e)))))))
-      (generatePurchaseOrders :Call (Client . generatePurchaseOrders)
+      (generatePurchaseOrders :Call
+        (Client . generatePurchaseOrders)
+        (Do . (lambda (businessName ledger date)
+                (tuple 'table (list #"reference") (lists:map (lambda (r) (list r)) (generate-purchase-orders (inst session businessName ledger) date)))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
       (generatePurchaseOrdersSimple :Call
@@ -884,7 +907,10 @@
         (- :Parameter (Name . ledger) (Type . text))
         (- :Parameter (Name . orderDate) (Type . text))
         (- :Parameter (Name . expected) (Type . text)))
-      (generateSalesInvoices :Call (Client . generateSalesInvoices))
+      (generateSalesInvoices :Call
+        (Client . generateSalesInvoices)
+        (Do . (lambda (businessName ledger date)
+                (tuple 'table (list #"reference") (lists:map (lambda (r) (list r)) (generate-sales-invoices (inst session businessName ledger) date))))))
       (generateSalesInvoicesSimple :Call
         (Do . (lambda (businessName ledger invoiceDate expected)
                 (tuple 'table (list #"reference") (lists:map (lambda (r) (list r)) (generate-sales-invoices (inst session businessName ledger) invoiceDate)))))
@@ -904,12 +930,23 @@
         (Do . (lambda (businessName)
                 (tuple 'row (list (if (=:= (map-get session 'business) businessName) (map-get session 'ledger) #"Actual")))))
         (- :Parameter (Name . businessName)))
-      (getAgedInvoices :Call (Client . getAgedInvoices)
+      (getAgedInvoices :Call
+        (Client . getAgedInvoices)
+        (Do . (lambda (businessName ledger invoiceType asOfDate)
+                (tuple 'table (list #"invoice_id" #"reference" #"counterparty" #"invoice_date" #"due_date" #"outstanding_minor" #"days_overdue" #"bucket")
+                       (lists:map (lambda (r) (let ((inv (map-get r 'invoice)))
+                                                (list (map-get inv 'id) (map-get inv 'reference) (map-get inv 'counterparty) (map-get inv 'date)
+                                                      (map-get r 'due) (map-get r 'outstanding) (map-get r 'overdue) (map-get r 'bucket))))
+                                  (aged (inst session businessName ledger) invoiceType (as-of-date asOfDate))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType))
         (- :Parameter (Name . asOfDate)))
-      (getAgedSummary :Call (Client . getAgedSummary)
+      (getAgedSummary :Call
+        (Client . getAgedSummary)
+        (Do . (lambda (businessName ledger invoiceType asOfDate)
+                (tuple 'table (list #"counterparty" #"outstanding_minor" #"oldest_days_overdue")
+                       (lists:map (fun erlang tuple_to_list 1) (aged-by-counterparty (aged (inst session businessName ledger) invoiceType (as-of-date asOfDate)))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType))
@@ -964,13 +1001,47 @@
       (getConceptsWithAlternates :Call (Client . getConceptsWithAlternates))
       (getContact :Call (Client . getContact)
         (- :Parameter (Name . name)))
-      (getCounterpartyHistory :Call (Client . getCounterpartyHistory)
+      (getCounterpartyHistory :Call
+        (Client . getCounterpartyHistory)
+        (Do . (lambda (businessName ledger counterparty)
+                (tuple 'table (list #"invoice_reference" #"invoice_date" #"document_type" #"description" #"quantity" #"unit_price_minor" #"amount_minor")
+                       (lists:flatmap
+                         (lambda (inv) (lists:map (lambda (l) (list (map-get inv 'reference) (map-get inv 'date) #"invoice" (map-get l 'description)
+                                                                    (num-or-blank (map-get l 'quantity)) (num-or-blank (map-get l 'unit-price)) (map-get l 'amount)))
+                                                  (map-get inv 'lines)))
+                         (lists:sort (lambda (x y) (>= (map-get x 'date) (map-get y 'date)))
+                                     (lists:filter (lambda (inv) (andalso (=:= (map-get inv 'counterparty) counterparty) (=:= (map-get inv 'status) #"posted")))
+                                                   (invoices (inst session businessName ledger) 'any 'all)))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . counterparty)))
-      (getCreditStatus :Call (Client . getCreditStatus)
+      (getCreditStatus :Call
+        (Client . getCreditStatus)
+        (Do . (lambda (contactName)
+                (let* ((i (inst session 'undefined 'undefined))
+                       (b (abs (balance (id (contact i contactName)))))
+                       (limit (number-of (id (contact i contactName)) #"Credit Limit")))
+                  (tuple 'row (list b (num-or-blank limit) (atom_to_binary (andalso (=/= limit 'undefined) (> b limit)))
+                                    (if (=:= limit 'undefined) #"" (- limit b)))))))
         (- :Parameter (Name . name)))
-      (getCustomerStatement :Call (Client . getCustomerStatement)
+      (getCustomerStatement :Call
+        (Client . getCustomerStatement)
+        (Do . (lambda (businessName ledger customer asOfDate)
+                (let* ((i (inst session businessName ledger))
+                       (as-of (as-of-date asOfDate))
+                       (rows (lists:map
+                               (lambda (inv)
+                                 (let* ((total (+ (map-get inv 'total) (map-get inv 'tax)))
+                                        (paid (allocated i inv as-of))
+                                        (outstanding (- total paid)))
+                                   (list (num (map-get inv 'id)) (map-get inv 'reference) (map-get inv 'date) (due-date i inv) (num total) (num paid) (num outstanding)
+                                         (cond ((=< outstanding 0) #"Paid") ((> paid 0) #"Partially paid") ('true #"Outstanding")))))
+                               (lists:sort (lambda (x y) (=< (map-get x 'date) (map-get y 'date)))
+                                           (lists:filter (lambda (inv) (andalso (=:= (map-get inv 'counterparty) customer) (=:= (map-get inv 'status) #"posted")
+                                                                                (=< (map-get inv 'date) as-of)))
+                                                         (invoices i #"AR" 'all))))))
+                  (tuple 'row (list customer as-of (encode-list (lists:map (fun encode-list 1) rows))
+                                    (sum (lambda (r) (max 0 (n (lists:nth 7 r)))) rows))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . customer))
@@ -1013,9 +1084,17 @@
       (getInventoryListingByLocation :Call (Client . getInventoryListingByLocation)
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . hierarchyName)))
-      (getInvoiceById :Call (Client . getInvoiceById)
+      (getInvoiceById :Call
+        (Client . getInvoiceById)
+        (Do . (lambda (invoiceId)
+                (let ((i (inst session 'undefined 'undefined))) (tuple 'row (list #"1" (encode-invoice i (invoice-by-id i invoiceId)))))))
         (- :Parameter (Name . "String(id)")))
-      (getInvoiceOutstanding :Call (Client . getInvoiceOutstanding)
+      (getInvoiceOutstanding :Call
+        (Client . getInvoiceOutstanding)
+        (Do . (lambda (invoiceId)
+                (let* ((i (inst session 'undefined 'undefined))
+                       (inv (invoice-by-id i invoiceId)))
+                  (tuple 'row (list (if (=:= (map-get inv 'status) #"posted") (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv 'undefined)) 0))))))
         (- :Parameter (Name . "String(id)")))
       (getItem :Call (Client . getItem)
         (- :Parameter (Name . name)))
@@ -1173,7 +1252,14 @@
                 (let ((p (preview-reconciliation (inst session businessName ledger) account statementDate (n statementBalance))))
                   (tuple 'row (list (map-get p 'matched) (length (map-get p 'bank-items)) (length (map-get p 'unpresented)) (length (map-get p 'uncredited))
                                     (map-get p 'ledger-balance) (map-get p 'statement-balance) (map-get p 'difference)))))))
-      (getReminderCandidates :Call (Client . getReminderCandidates)
+      (getReminderCandidates :Call
+        (Client . getReminderCandidates)
+        (Do . (lambda (businessName ledger asOfDate)
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"counterparty" #"current_level" #"next_level" #"outstanding_minor" #"oldest_days_overdue")
+                         (lists:map (lambda (r) (let ((level (or-zero (number-of (id (contact i (element 1 r))) #"Reminder Level"))))
+                                                  (list (element 1 r) level (min 3 (+ level 1)) (element 2 r) (element 3 r))))
+                                    (aged-by-counterparty (lists:filter (lambda (r) (> (map-get r 'overdue) 0)) (aged i #"AR" (as-of-date asOfDate)))))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . asOfDate)))
@@ -1196,7 +1282,31 @@
         (- :Parameter (Name . runReference))
         (- :Parameter (Name . warehouseName)))
       (getRoles :Call (Client . getRoles))
-      (getSalesReport :Call (Client . getSalesReport)
+      (getSalesReport :Call
+        (Client . getSalesReport)
+        (Do . (lambda (businessName ledger fromDate toDate itemHierarchy)
+                (let* ((i (inst session businessName ledger))
+                       (posted (lists:sort (lambda (x y) (=< (tuple (map-get x 'date) (map-get x 'reference)) (tuple (map-get y 'date) (map-get y 'reference))))
+                                           (lists:filter (lambda (inv) (andalso (=:= (map-get inv 'status) #"posted")
+                                                                                (orelse (blank? fromDate) (>= (map-get inv 'date) fromDate))
+                                                                                (orelse (blank? toDate) (=< (map-get inv 'date) toDate))))
+                                                         (invoices i #"AR" 'all))))
+                       (lines (lists:flatmap (lambda (inv) (lists:map (lambda (l) (tuple inv l)) (map-get inv 'lines))) posted))
+                       (detailed (lists:map (lambda (p) (let (((tuple inv l) p))
+                                                          (encode-list (list (map-get inv 'date) (map-get inv 'reference) (or-blank (map-get l 'item)) (map-get l 'description)
+                                                                             (num-or-blank (map-get l 'quantity)) (num-or-blank (map-get l 'unit-price)) (num (map-get l 'amount))))))
+                                            lines))
+                       (groups (if (blank? itemHierarchy) '()
+                                 (lists:sort (lambda (x y) (locale=< (element 1 x) (element 1 y)))
+                                   (group-by (lambda (p) (let ((it (map-get (element 2 p) 'item)))
+                                                           (if (=:= it 'undefined) #"" (or-blank (group-of i it itemHierarchy)))))
+                                             lines))))
+                       (summary (lists:map (lambda (g) (encode-list (list (element 1 g) (num (sum (lambda (p) (or-zero (map-get (element 2 p) 'quantity))) (element 2 g)))
+                                                                          (num (sum (lambda (p) (map-get (element 2 p) 'amount)) (element 2 g))))))
+                                           groups)))
+                  (tuple 'row (list (encode-list detailed) (encode-list summary)
+                                    (sum (lambda (p) (or-zero (map-get (element 2 p) 'quantity))) lines)
+                                    (sum (lambda (p) (map-get (element 2 p) 'amount)) lines) (or-blank itemHierarchy))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . fromDate))
@@ -1336,12 +1446,25 @@
       (listContactPersonTypes :Call (Client . listContactPersonTypes))
       (listDepartments :Call (Client . listDepartments)
         (- :Parameter (Name . business)))
-      (listDraftInvoices :Call (Client . listDraftInvoices))
+      (listDraftInvoices :Call
+        (Client . listDraftInvoices)
+        (Do . (lambda (businessName ledger invoiceType)
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (encode-list (lists:map (lambda (inv) (encode-invoice i inv))
+                                                            (lists:reverse (lists:filter (lambda (x) (=:= (map-get x 'status) #"draft")) (invoices i invoiceType 'all)))))))))))
       (listHierarchyPrototypes :Call
         (Client . listHierarchyPrototypes)
         (Do . (lambda (businessName)
                 (tuple 'table (list #"prototype" #"of" #"values") (lists:map (fun erlang tuple_to_list 1) (list-hierarchy-prototypes (inst session businessName 'undefined)))))))
-      (listInvoices :Call (Client . listInvoices)
+      (listInvoices :Call
+        (Client . listInvoices)
+        (Do . (lambda (businessName ledger invoiceType source limit offset)
+                (let* ((i (inst session businessName ledger))
+                       (all (invoices i (if (blank? invoiceType) 'any invoiceType) (cond ((blank? source) #"manual") ((=:= source #"all") 'all) ('true source))))
+                       (from (n offset))
+                       (size (case (n limit) (0 50) (x x)))
+                       (page (lists:sublist (lists:nthtail (min from (length all)) all) size)))
+                  (tuple 'row (list (length all) (encode-list (lists:map (lambda (inv) (encode-invoice i inv)) page)))))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType))
@@ -1383,7 +1506,10 @@
                        (lists:map (fun erlang tuple_to_list 1) (shipments (inst session businessName ledger)))))))
       (listStagedEntries :Call (Client . listStagedEntries))
       (listStagedPayments :Call (Client . listStagedPayments))
-      (listTaxRates :Call (Client . listTaxRates))
+      (listTaxRates :Call
+        (Client . listTaxRates)
+        (Do . (lambda (businessName)
+                (tuple 'table (list #"name" #"rate" #"jurisdiction" #"account") (lists:map (fun erlang tuple_to_list 1) (tax-rates (inst session businessName 'undefined)))))))
       (listUnshippedDispatches :Call (Client . listUnshippedDispatches))
       (login :Call
         (Client . apiLogin)
@@ -1514,11 +1640,15 @@
         (- :Parameter (Name . quantity) (Type . text))
         (- :Parameter (Name . unitPriceMinor) (Type . money))
         (- :Parameter (Name . ledger) (Type . text)))
-      (postAPPayment :Call (Client . postAPPayment)
+      (postAPPayment :Call
+        (Client . postAPPayment)
+        (Do . (lambda (reference businessName ledger) (post-staged (inst session businessName ledger) reference) 'ok))
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
-      (postARReceipt :Call (Client . postARReceipt)
+      (postARReceipt :Call
+        (Client . postARReceipt)
+        (Do . (lambda (reference businessName ledger) (post-staged (inst session businessName ledger) reference) 'ok))
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
@@ -1527,7 +1657,12 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . account))
         (- :Parameter (Name . statementDate)))
-      (postInvoiceById :Call (Client . postInvoiceById)
+      (postInvoiceById :Call
+        (Client . postInvoiceById)
+        (Do . (lambda (invoiceId revenueOrExpenseAccount taxAccount restockInventory)
+                (let ((i (inst session 'undefined 'undefined)))
+                  (post-invoice i (map-get (invoice-by-id i invoiceId) 'reference) revenueOrExpenseAccount (optional taxAccount))
+                  'ok)))
         (- :Parameter (Name . "String(id)"))
         (- :Parameter (Name . revenueOrExpenseAccount))
         (- :Parameter (Name . taxAccount))
@@ -1541,7 +1676,11 @@
         (- :Parameter (Name . reference) (Type . text))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text)))
-      (postOnAccountInvoice :Call (Client . postOnAccountInvoice)
+      (postOnAccountInvoice :Call
+        (Client . postOnAccountInvoice)
+        (Do . (lambda (invoiceType businessName ledger reference counterpartyName invoiceDate description locationName revenueOrExpenseAccount taxAccount)
+                (tuple 'row (list (map-get (post-on-account (inst session businessName ledger) invoiceType reference counterpartyName (optional invoiceDate)
+                                                            locationName revenueOrExpenseAccount taxAccount (invoice-lines lines)) 'id)))))
         (- :Parameter (Name . input.invoiceType))
         (- :Parameter (Name . input.business))
         (- :Parameter (Name . input.ledger))
@@ -1718,7 +1857,9 @@
         (- :Parameter (Name . "input.card_label ?? undefined")))
       (rejectQuotation :Call (Client . rejectQuotation)
         (- :Parameter (Name . reference)))
-      (removeTaxRate :Call (Client . removeTaxRate))
+      (removeTaxRate :Call
+        (Client . removeTaxRate)
+        (Do . (lambda (businessName taxName) (remove-tax-rate (inst session businessName 'undefined) taxName))))
       (renameEntitySimple :Call
         (Do . (lambda (businessName oldName newName parentName) (rename-by-name (inst session businessName 'undefined) oldName newName parentName) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
@@ -1728,7 +1869,10 @@
       (reopenPeriod :Call (Client . reopenPeriod)
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
-      (resetReminder :Call (Client . resetReminder)
+      (resetReminder :Call
+        (Client . resetReminder)
+        (Do . (lambda (counterparty)
+                (let ((i (inst session 'undefined 'undefined))) (relate i (id (contact i counterparty)) #"Reminder Level" 'null))))
         (- :Parameter (Name . counterparty)))
       (resolveOpenContainerAccounts :Call (Client . resolveOpenContainerAccounts)
         (- :Parameter (Name . input.business))
@@ -1834,7 +1978,13 @@
         (- :Parameter (Name . quantityMinor) (Type . text))
         (- :Parameter (Name . totalMinor) (Type . text))
         (- :Parameter (Name . transdate) (Type . text)))
-      (sendReminder :Call (Client . sendReminder)
+      (sendReminder :Call
+        (Client . sendReminder)
+        (Do . (lambda (counterparty)
+                (let* ((i (inst session 'undefined 'undefined))
+                       (level (min 3 (+ (or-zero (number-of (id (contact i counterparty)) #"Reminder Level")) 1))))
+                  (relate i (id (contact i counterparty)) #"Reminder Level" (num level))
+                  (tuple 'row (list level)))))
         (- :Parameter (Name . counterparty)))
       (setBomComponent :Call (Client . setBomComponent)
         (- :Parameter (Name . itemName))
@@ -1983,7 +2133,10 @@
         (Client . setSessionProfitCenter)
         (Do . (lambda (profitCenterName) 'ok))
         (- :Parameter (Name . "profitCenterName ?? undefined")))
-      (setTaxRate :Call (Client . setTaxRate))
+      (setTaxRate :Call
+        (Client . setTaxRate)
+        (Do . (lambda (businessName taxName rate jurisdiction)
+                (tuple 'row (list (element 4 (set-tax-rate (inst session businessName 'undefined) taxName (n rate) jurisdiction)))))))
       (setTranslation :Call (Client . setTranslation)
         (- :Parameter (Name . entity))
         (- :Parameter (Name . language))
@@ -2041,7 +2194,10 @@
         (- :Parameter (Name . carrier) (Type . text))
         (- :Parameter (Name . tracking) (Type . text))
         (- :Parameter (Name . freightMinor) (Type . money)))
-      (stageAPPayment :Call (Client . stageAPPayment)
+      (stageAPPayment :Call
+        (Client . stageAPPayment)
+        (Do . (lambda (reference businessName ledger vendor amountMinor transdate description)
+                (stage-settlement (inst session businessName ledger) reference vendor (n amountMinor) transdate description 'false)))
         (- :Parameter (Name . input.reference))
         (- :Parameter (Name . input.business))
         (- :Parameter (Name . input.ledger))
@@ -2049,7 +2205,10 @@
         (- :Parameter (Name . "String(input.amount_minor)"))
         (- :Parameter (Name . input.transdate))
         (- :Parameter (Name . input.description)))
-      (stageARReceipt :Call (Client . stageARReceipt)
+      (stageARReceipt :Call
+        (Client . stageARReceipt)
+        (Do . (lambda (reference businessName ledger customer amountMinor transdate description)
+                (stage-settlement (inst session businessName ledger) reference customer (n amountMinor) transdate description 'true)))
         (- :Parameter (Name . input.reference))
         (- :Parameter (Name . input.business))
         (- :Parameter (Name . input.ledger))
@@ -2469,6 +2628,7 @@
                        (n (+ (calendar:date_to_gregorian_days y m d) (ceil days)))
                        ((tuple y2 m2 d2) (calendar:gregorian_days_to_date n)))
                   (iolist_to_binary (io_lib:format "~4..0B-~2..0B-~2..0B" (list y2 m2 d2)))))))
+      (add-days-from :Function (Do . (lambda (date days) (add-days date days))))
       (add-word :Function
         (Do . (lambda (i word)
                 ;; A word of the vocabulary the session changes: the
@@ -2477,6 +2637,36 @@
                 (case (vocabulary-word i word)
                   ('undefined (thing i word (id (if (global? i) (ensure i #"Vocabulary" (id (at (list #"Application")))) (branch i #"Vocabulary"))) #"Word"))
                   (found found)))))
+      (age-bucket :Function
+        (Do . (lambda (overdue terms)
+                (if (=:= terms 0)
+                  (if (=< overdue 0) #"Due immediately" #"Over 0")
+                  (case (lists:search (lambda (k) (=< overdue (* terms k))) (list 1 2 3))
+                    ((tuple 'value k) (cat (list (num (+ (* terms (- k 1)) 1)) #"-" (num (* terms k)))))
+                    ('false (cat (list #"Over " (num (* terms 3))))))))))
+      (aged :Function
+        (Do . (lambda (i type as-of)
+                ;; Each posted invoice with something outstanding on a date:
+                ;; map invoice, due, outstanding, overdue, bucket.
+                (lists:sort (lambda (a b) (>= (map-get a 'overdue) (map-get b 'overdue)))
+                  (lists:filtermap
+                    (lambda (inv)
+                      (if (orelse (=/= (map-get inv 'status) #"posted") (> (map-get inv 'date) as-of)) 'false
+                        (let* ((outstanding (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv as-of)))
+                               (due (due-date i inv))
+                               (overdue (max 0 (days-between as-of due)))
+                               (terms (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))
+                          (if (> outstanding 0)
+                            (tuple 'true (map 'invoice inv 'due due 'outstanding outstanding 'overdue overdue 'bucket (age-bucket overdue terms)))
+                            'false))))
+                    (invoices i type 'all))))))
+      (aged-by-counterparty :Function
+        (Do . (lambda (rows)
+                ;; [#(Counterparty Outstanding Oldest)], most owed first.
+                (lists:sort (lambda (a b) (>= (element 2 a) (element 2 b)))
+                  (lists:map (lambda (g) (tuple (element 1 g) (sum (lambda (r) (map-get r 'outstanding)) (element 2 g))
+                                                (lists:max (cons 0 (lists:map (lambda (r) (map-get r 'overdue)) (element 2 g))))))
+                             (group-by (lambda (r) (map-get (map-get r 'invoice) 'counterparty)) rows))))))
       (all :Function
         (Do . (lambda (under kind)
                 ;; Every thing beneath, depth first (of a kind, or 'any).
@@ -2484,12 +2674,21 @@
                                  (++ (if (orelse (=:= kind 'any) (=:= (kind-of (id c)) kind)) (list c) '())
                                      (all (id c) kind)))
                                (things under 'any)))))
+      (allocated :Function
+        (Do . (lambda (i inv as-of)
+                ;; What has been allocated to an invoice (by a date, or all).
+                (case (child (map-get inv 'id) #"Allocations")
+                  ('undefined 0)
+                  (folder (sum (lambda (a) (if (orelse (=:= as-of 'undefined) (=< (value-or (id a) #"Date" #"") as-of))
+                                             (or-zero (number-of (id a) #"Amount")) 0))
+                               (children (id folder))))))))
       (anything :Function
         (Do . (lambda (i wanted)
                 ;; Anything of the business that can be put in a group, by name.
                 (lists:foldl (lambda (b found) (if (=/= found 'undefined) found (existing i b wanted)))
                              'undefined
                              (list #"Items" #"Locations" #"Contacts" #"Plant" #"Projects" #"Prototypes" #"Ledgers")))))
+      (as-of-date :Function (Do . (lambda (text) (if (blank? text) (today) text))))
       (assemble :Function
         (Do . (lambda (i assembly-name quantity from-name to-name reference date)
                 ;; Assembles from the recipe's Material lines in one entry:
@@ -3204,6 +3403,9 @@
                                   (tuple (id (quantity-account i #"Units Sold" (product (map-get of 'item) 'undefined) 'undefined)) quantity))
                             (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
                         (options date (about of)))))))
+      (due-date :Function
+        (Do . (lambda (i inv)
+                (add-days (map-get inv 'date) (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))))
       (employee-clock :Function
         (Do . (lambda (i who)
                 ;; #(Node Rate ServiceItem Payee): a person clocks on as Labour.
@@ -3211,6 +3413,22 @@
                        (rate (number-of (id node) #"Wage Per Hour")))
                   (if (=:= rate 'undefined) (refuse (cat (list #"\"" who #"\" has no hourly wage set and cannot clock on."))))
                   (tuple node rate #"Labour" (lambda () (contact-account i node)))))))
+      (encode-invoice :Function
+        (Do . (lambda (i inv)
+                ;; An invoice as the screens decode it, then its tax code.
+                (let ((lines (element 2 (lists:foldl
+                                          (lambda (l acc)
+                                            (let (((tuple k out) acc))
+                                              (tuple (+ k 1)
+                                                     (++ out (list (encode-list (list (num k) (map-get l 'description)
+                                                                                      (or-blank (num-or-blank (map-get l 'quantity)))
+                                                                                      (or-blank (num-or-blank (map-get l 'unit-price)))
+                                                                                      (num (map-get l 'amount)) (num (map-get l 'tax))
+                                                                                      (or-blank (map-get l 'item)) #"")))))))
+                                          (tuple 1 '()) (map-get inv 'lines)))))
+                  (encode-list (list (num (map-get inv 'id)) (map-get inv 'type) #"invoice" #"" (name (business-of i)) (name (ledger-of i))
+                                     (map-get inv 'reference) (map-get inv 'counterparty) (map-get inv 'date) #"" #"" (map-get inv 'status) #""
+                                     (map-get inv 'source) (encode-list lines) (num (map-get inv 'total)) (num (map-get inv 'tax)) (map-get inv 'tax-code)))))))
       (encode-list :Function
         (Do . (lambda (values)
                 ;; A list of texts in one field, as the frontend decodes it.
@@ -3603,6 +3821,20 @@
                                 (group-by (lambda (r) (element 1 r)) rows))))))))
       (invoice :Function
         (Do . (lambda (i reference) (read-invoice i (require i #"Invoices" reference #"invoice")))))
+      (invoice-by-id :Function
+        (Do . (lambda (i invoice-id)
+                (case (lists:search (lambda (x) (=:= (num (map-get x 'id)) invoice-id)) (invoices i 'any 'all))
+                  ((tuple 'value inv) inv)
+                  ('false (not-found (cat (list #"No invoice " invoice-id #"."))))))))
+      (invoice-lines :Function
+        (Do . (lambda (lines)
+                ;; A request's line items: description, quantity, unit price,
+                ;; amount, tax, item.
+                (lists:map (lambda (l)
+                             (let ((at (lambda (k) (if (> (length l) k) (lists:nth (+ k 1) l) #""))))
+                               (map 'description (funcall at 0) 'quantity (to-number (funcall at 1)) 'unit-price (to-number (funcall at 2))
+                                    'amount (n (funcall at 3)) 'tax (n (funcall at 4)) 'item (optional (funcall at 5)))))
+                           lines))))
       (invoices :Function
         (Do . (lambda (i type source)
                 ;; The invoices of a type (AR, AP, or 'any) and source ('all
@@ -3917,6 +4149,7 @@
                 (cond ((is_integer n) (integer_to_binary n))
                       ((is_float n) (float_to_binary n '(short)))
                       ('true n)))))
+      (num-or-blank :Function (Do . (lambda (v) (if (=:= v 'undefined) #"" (num v)))))
       (number-of :Function (Do . (lambda (thing relation) (to-number (value thing relation)))))
       (on-hand :Function
         (Do . (lambda (i of)
@@ -4164,6 +4397,42 @@
                                        'relations (list (tuple #"Counterparty" (id contact)) (tuple #"Invoice" (id node)))))))
                     (relate i (id node) #"Status" #"posted")
                     e)))))
+      (post-on-account :Function
+        (Do . (lambda (i type reference counterparty date location revenue-account tax-account lines)
+                ;; An invoice and its stock movement together: each item line
+                ;; a purchase into, or a sale from, the location on account;
+                ;; any other line to the revenue or expense account.
+                (if (not (lists:member type (list #"AR" #"AP"))) (refuse #"An invoice is a sale (AR) or a purchase (AP)."))
+                (if (=:= lines '()) (refuse #"An invoice needs at least one line."))
+                (core:transaction (core)
+                  (lambda ()
+                    (let* ((created (create-invoice i type reference counterparty date 'undefined lines 'undefined))
+                           (items (lists:filter (lambda (l) (andalso (=/= (map-get l 'item) 'undefined) (=/= (existing i #"Items" (map-get l 'item)) 'undefined))) lines))
+                           (rest (lists:filter (lambda (l) (not (lists:member l items))) lines)))
+                      (lists:foldl
+                        (lambda (l k)
+                          (let* ((q (case (map-get l 'quantity) ('undefined 1) (x x)))
+                                 (t (trade (map 'item (map-get l 'item) 'quantity q
+                                                'unit (case (map-get l 'unit-price) ('undefined (round-half-up (/ (map-get l 'amount) q))) (p p))
+                                                'location (optional location) 'counterparty counterparty 'tax (map-get l 'tax)
+                                                'reference (cat (list reference #"-" (num k))) 'date (optional date))))
+                                 (e (if (=:= type #"AP") (purchase i t) (sell i t))))
+                            (relate i (id e) #"Invoice" (map-get created 'id))
+                            (+ k 1)))
+                        1 items)
+                      (if (=/= rest '())
+                        (let* ((c (contact i counterparty))
+                               (sign (if (=:= type #"AR") 1 -1))
+                               (amount (sum (lambda (l) (map-get l 'amount)) rest))
+                               (taxed (sum (lambda (l) (map-get l 'tax)) rest)))
+                          (post i (free-reference i reference)
+                                (++ (list (tuple (id (contact-account i c)) (* sign (+ amount taxed)))
+                                          (tuple (id (account-named i (cond ((not (blank? revenue-account)) revenue-account) ((=:= type #"AR") #"Sales Revenue") ('true #"Expense"))))
+                                                 (- (* sign amount))))
+                                    (if (=/= taxed 0) (list (tuple (id (account-named i (if (blank? tax-account) #"Sales Tax Payable" tax-account))) (- (* sign taxed)))) '()))
+                                (options date (list (tuple #"Counterparty" (id c)) (tuple #"Invoice" (map-get created 'id)))))))
+                      (relate i (map-get created 'id) #"Status" #"posted")
+                      (invoice i reference)))))))
       (post-staged :Function
         (Do . (lambda (i reference)
                 (core:transaction (core)
@@ -5013,6 +5282,14 @@
                           (relate i (id node) #"Retired" 'null)
                           (relate i (id node) #"Amount" (num amount))
                           (relate i (id node) #"Memo" (if (blank? memo) 'null memo))))))))))
+      (stage-settlement :Function
+        (Do . (lambda (i reference contact-name amount date description receipt)
+                ;; A receipt or payment staged against the cash in the
+                ;; contact's currency.
+                (if (not (> amount 0)) (refuse #"The amount must be positive."))
+                (let ((cash (cash-in i (contact-currency i contact-name))))
+                  (stage-line i reference (name cash) (if receipt amount (- amount)) #"" date description)
+                  (stage-line i reference contact-name (if receipt (- amount) amount) #"" date description)))))
       (staged-entries :Function
         (Do . (lambda (i)
                 ;; Each staged entry, a map: reference, date, description,
