@@ -144,7 +144,9 @@ read(Store, E) ->
 %%   (reference FORM)         the entry's reference;
 %%   (date FORM)              its date (none: today);
 %%   (lines LINE ...)         its lines;
-%%   (relations FORM ...)     each a list of #(Relation Target), joined.
+%%   (relations FORM ...)     each a list of #(Relation Target), joined;
+%%   (returns FORM)           what the rule returns, `entry` (the entry
+%%                            posted) in scope; none, the entry.
 %%
 %% A LINE is (debit ACCOUNT AMOUNT) or (credit ACCOUNT AMOUNT): the
 %% account (an entity) debited or credited the amount. A line whose amount
@@ -162,10 +164,12 @@ posting(Fields, Clauses) ->
         ++ [[F, ['maps:get', [quote, F], fields, [quote, undefined]]] || F <- Optional, F =/= '&optional'],
     Post = [post, i, One(reference), ['lists:append', [list | [line(L) || L <- Clause(lines)]]],
             [options, One(date), ['lists:append', [list | Clause(relations)]]]],
+    Returns = case Clause(returns) of [] -> entry; [R] -> R end,
+    Posted = ['let', [[entry, Post]], Returns],
     Run = lists:foldr(fun([check | Forms], Inner) -> ['progn' | Forms ++ [Inner]];
                          ([where | Binds], Inner) -> ['let*', Binds, Inner];
                          (_, Inner) -> Inner
-                      end, Post, Clauses),
+                      end, Posted, Clauses),
     {[i, fields], [['let*', Bound, Run]]}.
 
 line([debit, Account, Amount]) -> amount_line(Account, Amount, 1);

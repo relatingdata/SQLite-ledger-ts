@@ -172,7 +172,8 @@ the TypeScript backend until every call they make is moved.
 - **Posting rules**: `Application/Postings/NAME`, kind `Posting`, its
   `(Do . (posting (FIELD … &optional FIELD …) CLAUSE …))`, becomes
   `(defun NAME (i fields) …)`: given the instance and a map of the
-  fields, it posts one journal entry and returns it (*Posting rules*,
+  fields, it posts one journal entry and returns it, or what its
+  `returns` says (*Posting rules*,
   below).
 - **Calls**: `Application/Calls/NAME`, kind `Call`, its `Do`, becomes the
   function `call NAME` taking `session` (the user, business, ledger and
@@ -208,6 +209,7 @@ describe the entry, each at most once:
 | `(date FORM)` | its date; none, today |
 | `(lines LINE …)` | its lines |
 | `(relations FORM …)` | each a list of `#(Relation Target)`, joined |
+| `(returns FORM)` | what the rule returns, with `entry` (the entry posted) in scope; none, the entry |
 
 A line is `(debit ACCOUNT AMOUNT)` or `(credit ACCOUNT AMOUNT)`, the
 account an entity. A line whose amount is 0 or `undefined` is left
@@ -229,6 +231,12 @@ does not balance.
 | `stock-dispatch` | the same | Units Sold the quantity | On Hand the quantity |
 | `stock-transfer` | item, from, to, quantity, reference | the destination's On Hand the quantity and Inventory the cost | the source's |
 | `write-off` | item, quantity \| location, reference (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand the quantity; Inventory the cost |
+| `stock-issue` | item, location, quantity, into (an account), reference \| date | Issued the quantity; the account the cost | On Hand the quantity; Inventory the cost |
+| `order` | side (purchase or sales), reference, counterparty, item, quantity, value \| date | the order counter accounts (`order-lines`): nothing is owed yet | |
+| `wages` | employee \| hours, paid | Wages the gross; the employee the levy; Superannuation Expense the super; when paid, the employee the net | the employee the gross; Medicare Levy Payable the levy; Superannuation Payable the super; when paid, Cash and Bank the net |
+| `freight` | dispatch, freight \| date | Freight Out (opened under Expense) | Cash and Bank |
+| `time-card` | job, cost, reference \| date | the job's Work in Progress | Wages Payable (opened under Liability) |
+| `job-close` | job, cost \| date | Job Costs (opened under Expense) | the job's Work in Progress |
 
 `invoicing` posts under the invoice's reference and date; for a
 counterparty in a foreign currency the account and the tax account are
@@ -241,6 +249,18 @@ than the location holds, and `stock-transfer` refuses two locations in
 different cities, carrying the stock's first-in, first-out layers to
 the destination. The cost is the first-in, first-out cost of what
 leaves (`cost-of`).
+
+`stock-issue` returns the cost it issued. `order` relates the entry
+to the counterparty and the item, with its `Status` placed. `wages`
+pays by the hour (the employee's `Wage Per Hour` times the hours, which
+must be given) or a month of salary (`Salary Per Year` over 12, no
+hours), refuses an employee with neither, takes the Medicare levy at the
+business's `Medicare Levy Rate` (1.5% if none) and superannuation at its
+`Superannuation Rate` (12% if none), rounding half up, posts as
+`WAGES-…` and returns `#(Gross Levy Super Net)`; `pay-wages` calls
+it. `freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
+`time-card` a job's time at the employee's hourly wage (`book-time`)
+and `job-close` `JOB-<job>-CLOSE` (`close-job`, *Jobs*).
 
 `sell` and `purchase` refuse a quantity that is not positive, and
 `sell` refuses more stock than the location holds. Both relate the

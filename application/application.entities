@@ -702,7 +702,7 @@
         (Do . (lambda (businessName providerName itemName cartons pricePerCartonMinor reference ledger)
                 (let* ((i (inst session businessName ledger))
                        (pack (case (item-source i itemName providerName) ('undefined 1) ((tuple _ p) p))))
-                  (place-order i 'purchase reference providerName itemName (* (n cartons) pack) (* (n cartons) (n pricePerCartonMinor)) 'undefined)
+                  (order i (map 'side 'purchase 'reference reference 'counterparty providerName 'item itemName 'quantity (* (n cartons) pack) 'value (* (n cartons) (n pricePerCartonMinor))))
                   'ok)))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . providerName) (Type . select))
@@ -849,7 +849,7 @@
                 (let ((i (inst session businessName 'undefined))
                       (q (n quantity)) (p (n priceMinor)))
                   (if (=:= (existing i #"Items" #"Services") 'undefined) (create-item i #"Services" 'false))
-                  (place-order i 'sales salesOrder customerName #"Services" q (* q p) 'undefined)
+                  (order i (map 'side 'sales 'reference salesOrder 'counterparty customerName 'item #"Services" 'quantity q 'value (* q p)))
                   (sell i (trade (map 'item #"Services" 'quantity q 'unit p 'counterparty customerName 'tax (n taxMinor)
                                       'order salesOrder 'reference dispatch)))
                   'ok)))
@@ -2871,6 +2871,8 @@
         (Do . (lambda (text) (orelse (=:= text 'undefined) (=:= (string:trim text) #"")))))
       (book-time :Function
         (Do . (lambda (i job-name reference employee hours date)
+                ;; Time booked to an open job at the employee's hourly wage
+                ;; (the time-card posting rule), and its card.
                 (if (not (> hours 0)) (refuse #"The hours worked must be positive."))
                 (let ((wage (number-of (id (contact i employee)) #"Wage Per Hour")))
                   (if (orelse (=:= wage 'undefined) (== wage 0)) (refuse (cat (list employee #" has no hourly wage."))))
@@ -2879,10 +2881,7 @@
                       (let ((node (require-open-job i job-name))
                             (cost (round-half-up (* hours wage))))
                         (require-new-card i node reference #"time card")
-                        (post i reference
-                              (list (tuple (id (wip-account i job-name)) cost)
-                                    (tuple (id (thing i #"Wages Payable" (id (chart-account i #"Liability")) #"Account")) (- cost)))
-                              (map 'date date 'relations '()))
+                        (time-card i (map 'job job-name 'cost cost 'reference reference 'date date))
                         (record-card i node (tuple #"time" reference date employee hours cost)))))))))
       (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
       (build-bank-currency-structure :Function
@@ -3067,15 +3066,13 @@
                         (map 'date as-of 'relations (list (tuple #"Closing" 'true))))))))
       (close-job :Function
         (Do . (lambda (i job-name date)
+                ;; A job closed: its cost to Job Costs (the job-close posting
+                ;; rule) when it has any.
                 (core:transaction (core)
                   (lambda ()
                     (let ((node (require-open-job i job-name))
                           (cost (map-get (job i job-name) 'cost)))
-                      (if (> cost 0)
-                        (post i (cat (list #"JOB-" job-name #"-CLOSE"))
-                              (list (tuple (id (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account")) cost)
-                                    (tuple (id (wip-account i job-name)) (- cost)))
-                              (map 'date date 'relations '())))
+                      (if (> cost 0) (job-close i (map 'job job-name 'cost cost 'date date)))
                       (relate i (id node) #"Status" #"closed")
                       (job i job-name)))))))
       (close-reconciliation :Function
@@ -3656,8 +3653,8 @@
                   (lambda ()
                     (lists:map (lambda (p)
                                  (let ((reference (free-po-reference i date 1)))
-                                   (place-order i 'purchase reference (map-get p 'provider) (map-get p 'item) (map-get p 'quantity)
-                                                (* (map-get p 'quantity) (map-get p 'unit-price)) date)
+                                   (order i (map 'side 'purchase 'reference reference 'counterparty (map-get p 'provider) 'item (map-get p 'item)
+                                               'quantity (map-get p 'quantity) 'value (* (map-get p 'quantity) (map-get p 'unit-price)) 'date date))
                                    reference))
                                (propose-purchase-orders i)))))))
       (generate-sales-invoices :Function
@@ -3928,30 +3925,13 @@
       (iso-date :Function
         (Do . (lambda (date)
                 (let (((tuple y m d) date)) (iolist_to_binary (io_lib:format "~4..0B-~2..0B-~2..0B" (list y m d)))))))
-      (issue-stock :Function
-        (Do . (lambda (i reference item-name location-name quantity into date)
-                ;; Stock issued into an account (a job's) at its cost; the cost.
-                (let ((of (trade-product i item-name location-name)))
-                  (require-storable (map-get of 'item) #"issued")
-                  (require-positive quantity)
-                  (require-on-hand i of quantity #"issue")
-                  (let ((cost (cost-of i of quantity)))
-                    (post i reference
-                          (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- quantity))
-                                    (tuple (id (quantity-account i #"Issued" (product (map-get of 'item) 'undefined) 'undefined)) quantity))
-                              (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
-                              (if (> cost 0)
-                                (list (tuple (id into) cost) (tuple (id (product-account i #"Inventory" of)) (- cost)))
-                                '()))
-                          (options date (about of)))
-                    cost)))))
       (issue-to-job :Function
         (Do . (lambda (i job-name reference item-name location-name quantity date)
                 (core:transaction (core)
                   (lambda ()
                     (let ((node (require-open-job i job-name)))
                       (require-new-card i node reference #"stores card")
-                      (let ((cost (issue-stock i reference item-name location-name quantity (wip-account i job-name) date)))
+                      (let ((cost (stock-issue i (map 'item item-name 'location location-name 'quantity quantity 'into (wip-account i job-name) 'reference reference 'date date))))
                         (record-card i node (tuple #"stores" reference date item-name quantity cost)))))))))
       (item :Function (Do . (lambda (i wanted) (require i #"Items" wanted #"item"))))
       (item-levels :Function
@@ -4364,31 +4344,8 @@
                 (if (=:= (id at) root) acc (path-below (core:get (core) (map-get at 'parent)) root (cons at acc))))))
       (pay-wages :Function
         (Do . (lambda (i employee-name hours paid)
-                ;; Pays by the hour, or a month of salary: #(Gross Levy Super Net).
-                (let* ((employee (contact i employee-name))
-                       (wage (number-of (id employee) #"Wage Per Hour"))
-                       (salary (number-of (id employee) #"Salary Per Year"))
-                       (gross (cond ((=/= wage 'undefined)
-                                     (if (orelse (=:= hours 'undefined) (=< hours 0))
-                                       (refuse (cat (list #"\"" employee-name #"\" is paid by the hour: the hours worked must be given.")))
-                                       (round-half-up (* hours wage))))
-                                    ((=/= salary 'undefined)
-                                     (if (andalso (=/= hours 'undefined) (=/= hours 0))
-                                       (refuse (cat (list #"\"" employee-name #"\" is on a salary: hours worked do not apply.")))
-                                       (round-half-up (/ salary 12))))
-                                    ('true (refuse (cat (list #"\"" employee-name #"\" has no wage or salary set."))))))
-                       (levy (round-half-up (* gross (case (number-of (core:business i) #"Medicare Levy Rate") ('undefined 0.015) (r r)))))
-                       (super (round-half-up (* gross (case (number-of (core:business i) #"Superannuation Rate") ('undefined 0.12) (r r)))))
-                       (net (- gross levy))
-                       (owed (id (contact-account i employee))))
-                  (post i (generated #"WAGES")
-                        (++ (list (tuple (id (account-named i #"Wages")) gross) (tuple owed (- gross))
-                                  (tuple owed levy) (tuple (id (account-named i #"Medicare Levy Payable")) (- levy))
-                                  (tuple (id (account-named i #"Superannuation Expense")) super)
-                                  (tuple (id (account-named i #"Superannuation Payable")) (- super)))
-                            (if paid (list (tuple owed net) (tuple (id (account-named i #"Cash and Bank")) (- net))) '()))
-                        (map 'relations (list (tuple #"Counterparty" (id employee)))))
-                  (tuple gross levy super net)))))
+                ;; The wages posting rule: #(Gross Levy Super Net).
+                (wages i (map 'employee employee-name 'hours hours 'paid paid)))))
       (periods-from :Function
         (Do . (lambda (fy-start cursor limit frequency months n guard)
                 (if (>= guard 1000) '()
@@ -4405,13 +4362,6 @@
                     (if (>= end limit) (list period)
                       (cons period (periods-from fy-start next limit frequency months
                                                  (if (>= n (div 12 months)) 1 (+ n 1)) (+ guard 1)))))))))
-      (place-order :Function
-        (Do . (lambda (i side reference contact-name item-name quantity value-minor date)
-                (let ((item (item i item-name))
-                      (party (contact i contact-name)))
-                  (require-positive quantity)
-                  (post i reference (order-lines i side item quantity value-minor)
-                        (options date (list (tuple #"Counterparty" (id party)) (tuple #"Item" (id item)) (tuple #"Status" #"placed"))))))))
       (place-value :Function
         (Do . (lambda (layers unplaced v)
                 ;; Value with no quantity stays with the newest layer.
@@ -5263,6 +5213,8 @@
                     roles)))))
       (ship :Function
         (Do . (lambda (i dispatch carrier tracking shipped freight)
+                ;; A dispatch shipped: its shipment, and its freight posted
+                ;; (the freight posting rule).
                 (if (blank? carrier) (refuse #"A shipment needs its carrier."))
                 (if (< freight 0) (refuse #"Freight cannot be negative."))
                 (if (not (lists:any (lambda (d) (=:= (map-get d 'reference) dispatch)) (order-deliveries i)))
@@ -5277,10 +5229,7 @@
                       (if (> freight 0)
                         (progn
                           (relate i (id node) #"Freight" (num freight))
-                          (post i (cat (list #"SHIP-" dispatch))
-                                (list (tuple (id (thing i #"Freight Out" (id (chart-account i #"Expense")) #"Account")) freight)
-                                      (tuple (id (account-named i #"Cash and Bank")) (- freight)))
-                                (map 'date shipped 'relations '()))))))))))
+                          (freight i (map 'dispatch dispatch 'freight freight 'date shipped))))))))))
       (shipments :Function
         (Do . (lambda (i)
                 ;; Each shipment: #(Dispatch Customer Carrier Tracking Shipped
@@ -6038,6 +5987,15 @@
       (Mobile :"Phone Type")
       (Toll-Free :"Phone Type"))
     (Postings
+      (freight :Posting
+        (Do . (posting (dispatch freight &optional date)
+                ;; Freight paid to ship a dispatch: Freight Out (an expense)
+                ;; debited, Cash and Bank credited, as SHIP-<dispatch>.
+                (reference (cat (list #"SHIP-" dispatch)))
+                (date date)
+                (lines
+                  (debit (thing i #"Freight Out" (id (chart-account i #"Expense")) #"Account") freight)
+                  (credit (account-named i #"Cash and Bank") freight)))))
       (invoicing :Posting
         (Do . (posting (invoice account &optional tax-account)
                 ;; An invoice (an entity) posted under its reference. A sale
@@ -6063,6 +6021,28 @@
                   (credit (in-currency i (account-named i account) unit) (* sign (map-get inv 'total)))
                   (credit (in-currency i (account-named i taxed-to) unit) (* sign (map-get inv 'tax))))
                 (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice)))))))
+      (job-close :Posting
+        (Do . (posting (job cost &optional date)
+                ;; A job closed: its cost from its Work in Progress to Job
+                ;; Costs, as JOB-<job>-CLOSE.
+                (reference (cat (list #"JOB-" job #"-CLOSE")))
+                (date date)
+                (lines
+                  (debit (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account") cost)
+                  (credit (wip-account i job) cost)))))
+      (order :Posting
+        (Do . (posting (side reference counterparty item quantity value &optional date)
+                ;; A purchase order (side purchase) or sales order (side
+                ;; sales) placed: its quantity and value on the order counter
+                ;; accounts only (order-lines), nothing owed yet; the entry is
+                ;; placed until deliveries release it.
+                (where (stock (item i item))
+                       (party (contact i counterparty)))
+                (check (require-positive quantity))
+                (reference reference)
+                (date date)
+                (lines (order-lines i side stock quantity value))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Item" (id stock)) (tuple #"Status" #"placed"))))))
       (payment :Posting
         (Do . (posting (counterparty amount &optional reference date)
                 ;; Money received from a customer (whose account is an
@@ -6183,6 +6163,26 @@
                   (debit (quantity-account i #"Units Sold" (product (map-get of 'item) 'undefined) 'undefined) quantity)
                   (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
                 (relations (about of)))))
+      (stock-issue :Posting
+        (Do . (posting (item location quantity into reference &optional date)
+                ;; Stock issued into an account (a job's): its cost, oldest
+                ;; first, from Inventory to that account, and its quantity
+                ;; from On Hand to Issued. Returns the cost.
+                (where (of (trade-product i item location)))
+                (check (require-storable (map-get of 'item) #"issued")
+                       (require-positive quantity)
+                       (require-on-hand i of quantity #"issue"))
+                (where (cost (cost-of i of quantity)))
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Issued" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
+                  (debit into cost)
+                  (credit (product-account i #"Inventory" of) cost))
+                (relations (about of))
+                (returns cost))))
       (stock-receipt :Posting
         (Do . (posting (item location quantity reference &optional date)
                 ;; Stock arrives as a quantity only, its cost recorded apart:
@@ -6224,6 +6224,55 @@
                   (credit (product-account i #"Inventory" from-of) cost)
                   (debit (product-account i #"Inventory" to-of) cost))
                 (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id destination)) (tuple #"From Location" (id source)))))))
+      (time-card :Posting
+        (Do . (posting (job cost reference &optional date)
+                ;; Time booked to a job at the employee's wage: the job's
+                ;; Work in Progress debited, Wages Payable credited.
+                (reference reference)
+                (date date)
+                (lines
+                  (debit (wip-account i job) cost)
+                  (credit (thing i #"Wages Payable" (id (chart-account i #"Liability")) #"Account") cost)))))
+      (wages :Posting
+        (Do . (posting (employee &optional hours paid)
+                ;; Pays an employee by the hour (their Wage Per Hour times the
+                ;; hours) or a month of salary (their Salary Per Year over
+                ;; 12): Wages debited the gross and the employee credited it;
+                ;; the Medicare levy (the business's Medicare Levy Rate, 1.5%
+                ;; if none) withheld from the employee to Medicare Levy
+                ;; Payable; superannuation (its Superannuation Rate, 12% if
+                ;; none) to Superannuation Expense and Payable; and when paid,
+                ;; the net from Cash and Bank to the employee. Returns
+                ;; #(Gross Levy Super Net).
+                (where (person (contact i employee))
+                       (wage (number-of (id person) #"Wage Per Hour"))
+                       (salary (number-of (id person) #"Salary Per Year"))
+                       (gross (cond ((=/= wage 'undefined)
+                                     (if (orelse (=:= hours 'undefined) (=< hours 0))
+                                       (refuse (cat (list #"\"" employee #"\" is paid by the hour: the hours worked must be given.")))
+                                       (round-half-up (* hours wage))))
+                                    ((=/= salary 'undefined)
+                                     (if (andalso (=/= hours 'undefined) (=/= hours 0))
+                                       (refuse (cat (list #"\"" employee #"\" is on a salary: hours worked do not apply.")))
+                                       (round-half-up (/ salary 12))))
+                                    ('true (refuse (cat (list #"\"" employee #"\" has no wage or salary set."))))))
+                       (levy (round-half-up (* gross (case (number-of (core:business i) #"Medicare Levy Rate") ('undefined 0.015) (r r)))))
+                       (super (round-half-up (* gross (case (number-of (core:business i) #"Superannuation Rate") ('undefined 0.12) (r r)))))
+                       (net (- gross levy))
+                       (owed (contact-account i person)))
+                (reference (generated #"WAGES"))
+                (lines
+                  (debit (account-named i #"Wages") gross)
+                  (credit owed gross)
+                  (debit owed levy)
+                  (credit (account-named i #"Medicare Levy Payable") levy)
+                  (debit (account-named i #"Superannuation Expense") super)
+                  (credit (account-named i #"Superannuation Payable") super)
+                  (when (=:= paid 'true)
+                    (debit owed net)
+                    (credit (account-named i #"Cash and Bank") net)))
+                (relations (list (tuple #"Counterparty" (id person))))
+                (returns (tuple gross levy super net)))))
       (write-off :Posting
         (Do . (posting (item quantity &optional location reference)
                 ;; Damaged, lost or expired stock: its cost, oldest first,
