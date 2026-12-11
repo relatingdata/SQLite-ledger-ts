@@ -534,3 +534,24 @@ Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('S
 Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),6,unit,"input[placeholder='e.g. metre']",text
 Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),7,barcode,"input[placeholder='e.g. 9300000000017']",text
 Save Catalog Item,data,/goods-services,,saveCatalogItemSimple,button:has-text('Save entry'),8,price,".form-card:has-text('Add or change an entry') input[placeholder='0.00']",money
+Record Settlement,api,,,recordSettlement,,1,invoiceType,,text
+Record Settlement,api,,,recordSettlement,,2,businessName,,text
+Record Settlement,api,,,recordSettlement,,3,ledger,,text
+Record Settlement,api,,,recordSettlement,,4,counterparty,,text
+Record Settlement,api,,,recordSettlement,,5,reference,,text
+Record Settlement,api,,,recordSettlement,,6,amountMinor,,text
+Record Settlement,api,,,recordSettlement,,7,transdate,,text
+Record Settlement,api,,,recordSettlement,,8,description,,text
+Check Invoice Outstanding,api,,,,,1,businessName,,text
+Check Invoice Outstanding,api,,,,,2,ledger,,text
+Check Invoice Outstanding,api,,,,,3,reference,,text
+Check Invoice Outstanding,api,,,,,4,outstandingMinor,,text
+Check Credit Note Open,api,,,,,1,businessName,,text
+Check Credit Note Open,api,,,,,2,ledger,,text
+Check Credit Note Open,api,,,,,3,invoiceType,,text
+Check Credit Note Open,api,,,,,4,reference,,text
+Check Credit Note Open,api,,,,,5,openMinor,,text
+Check Statement Owed,api,,,,,1,businessName,,text
+Check Statement Owed,api,,,,,2,ledger,,text
+Check Statement Owed,api,,,,,3,customer,,text
+Check Statement Owed,api,,,,,4,owedMinor,,text

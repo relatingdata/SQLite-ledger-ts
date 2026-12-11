@@ -213,7 +213,7 @@ Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
 | `calls-entities.ts` | `ENTITY_CALLS`, for the Entity Editor and the entity tree: `getEntityTree` (the store's things and folders, a business's or all, with an account's balance and unit; relations are shown on their thing, not as entities), `createEntity`, `supersedeEntity` (rename and relation; an entity is not moved to another parent), `renameEntity` and `revokeEntity` (retires it; refused with postings or things under it). |
 | `calls-matrix.ts` | `MATRIX_CALLS`, the reports that break the business down along two axes at once (`frontend/src/lib/matrix-api.ts`); an axis is Item, Location, Consolidated or one of the business's hierarchies. `getAxisValues` gives each axis's values and the side it groups (item or location); `getProfitAndLossByAxis` a full Profit and Loss (`encodeProfitAndLoss`, from `calls-reports.ts`, which the Profit and Loss itself uses) for each value of an outer axis and, within it, of an inner one, either narrowed to one value, closing entries left out (an account falls along an axis by `reports.axisValue`, `reports.UNASSIGNED` when it has no value there); `getCube` a total per measure for each row value and column value, the measures given one a field (`postings:±<account>|<account>`, the balances of the accounts under those named, signed; `onHand`; `stockValue`, the value held; `onHandAt:cost` or `onHandAt:retail`). |
 | `calls-banking.ts` | `BANK_CALLS`: an account of the chart is registered as a bank account with a `Bank Scope` (the business or a group of it) and an optional `Overdraft Limit` (`getBankAccounts`, `registerBankAccount`, `unregisterBankAccount`); the bank accounts a business banks with (`nominateBankAccount`) and its Cash at Bank accounts for each bank account and currency (`buildBankCurrencyStructure`, `addBankAccount`, which keeps the routing detail and account number); currencies (`addBusinessCurrency`, `setContactCurrency`, `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency`, `previewTranslation`, `translateToReportingCurrency`, and a location's further `Currencies`: `getLocationCurrencies`, `nominateLocationCurrency`); the cash position (`getCashPosition`: the registered accounts' balances and overdraft limits by currency, and the headroom) and `getCashFlowForecast` (home-currency cash from the registered accounts, what customers owe coming in and what is owed to providers going out on their due dates, and each recurring entry's future occurrences for what they move in those accounts, the lowest balance and the first date it falls below the overdraft limit); and bank reconciliation (`previewReconciliation`, `postBankItems`, `closeReconciliation`). |
-| `calls-invoices.ts` | `INVOICE_CALLS`: invoices as the invoice screens read them (`listInvoices`, `getInvoiceById`, each followed by its tax code), written and posted (`createInvoice` from its line items, `postInvoiceById`), the drafts awaiting approval (`listDraftInvoices`, `discardDraftInvoice`), `generateSalesInvoices`, `generatePurchaseOrders`, tax rates (`listTaxRates`, `setTaxRate`, `removeTaxRate`), `getInvoiceOutstanding` (what is left after allocations), `allocatePaymentToInvoice` (kept on the invoice, `Allocations`), and receipts and payments staged and posted against the cash in the contact's currency (`stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`). `RECEIVABLE_CALLS`: an invoice falls due (`dueDate`) its counterparty's `Payment Terms Days` (30 if none) after its date; `getAgedInvoices` lists each posted invoice with something outstanding on a date, its days overdue bucketed by those terms (1–30, 31–60, 61–90, over 90 for 30 days), `getAgedSummary` sums them by counterparty; `getCustomerStatement` gives a customer's invoices to a date with what each has been paid (allocations dated by then) and what is owed (`outstandingOn`); `getCounterpartyHistory` every line of a counterparty's posted invoices; `getCreditStatus` a contact's balance against its `Credit Limit`; `getReminderCandidates`, `sendReminder` (the `Reminder Level` goes up, to at most 3) and `resetReminder`; and `getSalesReport`, each posted sales line in a period and the lines summed by a hierarchy of their items. `EINVOICE_CALLS`: `postOnAccountInvoice` (an invoice and its stock movement together: each item line a purchase into, or a sale from, the location on account with the counterparty; any other line to the revenue or expense account and the tax account; the invoice then posted), `exportInvoiceAsEInvoice`, `importEInvoice` and `exportInvoicePdf` (base64), which answers later and so is served by `callCoreAsync`. `getInvoiceById` replies `1` and the invoice. |
+| `calls-invoices.ts` | `INVOICE_CALLS`: invoices as the invoice screens read them (`listInvoices`, `getInvoiceById`, each followed by its tax code), written and posted (`createInvoice` from its line items, `postInvoiceById`), the drafts awaiting approval (`listDraftInvoices`, `discardDraftInvoice`), `generateSalesInvoices`, `generatePurchaseOrders`, tax rates (`listTaxRates`, `setTaxRate`, `removeTaxRate`), `getInvoiceOutstanding` (what is left after allocations), `allocatePaymentToInvoice` (kept on the invoice, `Allocations`), receipts and payments staged and posted against the cash in the contact's currency (`stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`), and receipts and payments recorded with their allocation and credit notes in one transaction (`proposeAllocation`, `recordSettlement`, `listCreditNotes`; *Receipts, payments and credit notes*). `RECEIVABLE_CALLS`: an invoice falls due (`dueDate`) its counterparty's `Payment Terms Days` (30 if none) after its date; `getAgedInvoices` lists each posted invoice with something outstanding on a date, its days overdue bucketed by those terms (1–30, 31–60, 61–90, over 90 for 30 days), `getAgedSummary` sums them by counterparty; `getCustomerStatement` gives a customer's invoices and credit notes to a date with what each has been paid (allocations dated by then) and what is owed (`outstandingOn`); `getCounterpartyHistory` every line of a counterparty's posted invoices; `getCreditStatus` a contact's balance against its `Credit Limit`; `getReminderCandidates`, `sendReminder` (the `Reminder Level` goes up, to at most 3) and `resetReminder`; and `getSalesReport`, each posted sales line in a period and the lines summed by a hierarchy of their items. `EINVOICE_CALLS`: `postOnAccountInvoice` (an invoice and its stock movement together: each item line a purchase into, or a sale from, the location on account with the counterparty; any other line to the revenue or expense account and the tax account; the invoice then posted), `exportInvoiceAsEInvoice`, `importEInvoice` and `exportInvoicePdf` (base64), which answers later and so is served by `callCoreAsync`. `getInvoiceById` replies `1` and the invoice. |
 | `calls-operations.ts` | `OPERATION_CALLS`: jobs (`createJob`, `issueToJob`, `bookTimeToJob`, `closeJob`, `getJobCards`) and shipping (`listUnshippedDispatches`, `recordShipment`, `markDelivered`); `POS_CALLS`: tills (`getPosTerminals`, `getTerminalDrawers`, `createPosTerminal`) and `completePosSale` (each line sold at its price, else the item's retail price, in the drawer's currency; the change due); `ORDER_CALLS`: `placePurchaseOrder`, `placeSalesOrder`, `getOrderStatus` (the quantity and value not yet delivered), `receiveOrder` (received against a purchase order into a location) and `dispatchOrder` (delivered against a sales order from a location, its cost first in, first out); `RESTOCK_CALLS`: a restock run's picking list (`getRestockPickingList`, `confirmRestockPickedLine`, kept under `Restock Runs`) and `dispatchRestockRun` (its lines transferred), and `getStockMovementReport` (receipts, transfers and sales read from each entry's on-hand lines, with the item's and location's hierarchy values and a sale's revenue). `QUOTATION_CALLS`: a quotation (`createQuotation`) or request for quotation (`createRfq`) is a sales or purchase order placed in draft, the entry marked `Quotation` with its `Direction` (AR or AP), `Quotation Status`, `Unit Price`, `Quantity Quoted`, `Location`, `Description` and `Expiry Date`; `listQuotations`, `markQuotationSent`, `acceptQuotation` (a change of status only: the commitment was made when it was drafted) and `rejectQuotation` (its entry reversed, so the order has nothing left; once accepted it cannot be rejected); and an employee clocked on and off a project (`clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`: the open clock's order, project expense account and when it began). `ASSEMBLY_CALLS`: an item's bill of materials is its recipe's Material lines (`listAssemblyItems`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`), `previewAssembly` and `assembleFromBom`. |
 | `calls-businesses.ts` | `BUSINESS_CALLS`: `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
@@ -374,6 +374,75 @@ Over the frontend API: `createSalesInvoiceSimple`,
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "invoices: a draft posted once or discarded; deliveries against sales orders gathered into one invoice per customer, nothing posted twice" (`backend/test/core.test.ts`)
+
+## Receipts, payments and credit notes (`calls-invoices.ts`)
+
+A receipt from a customer (AR) or a payment to a provider (AP) is
+recorded with its allocation to the counterparty's invoices in one
+transaction (`recordSettlement`), so either all of it is written or
+none of it is.
+
+**The proposal.** `proposeAllocation` proposes how an amount settles a
+counterparty's posted invoices with something outstanding, the oldest
+first (by date, then by id). Their open credit notes are used first:
+each invoice in turn takes as much of the remaining credit as it has
+outstanding (`credit_minor`). The amount then pays what is left on
+each invoice in turn (`allocate_minor`): in full while the amount lasts,
+then in part, then nothing. Whatever of the amount is left over is the
+overpayment. The proposal changes nothing.
+
+**Recording.** `recordSettlement` (the side, the business, the ledger,
+the counterparty, the reference, the amount, the date and a
+description, and a line per invoice: its id and the amount allocated to
+it) does, in order:
+
+1. posts the entry, named by the reference: a receipt debits the cash
+   account in the counterparty's currency and credits the customer; a
+   payment debits the provider and credits the cash. An amount that is
+   not positive is refused.
+2. uses the counterparty's open credit notes on their outstanding
+   invoices, exactly as the proposal does, before anything else.
+3. allocates the amount as the lines say. With no lines, the proposal
+   is used. A line for more than its invoice still has outstanding
+   (after the credit notes), for an invoice not posted or not the
+   counterparty's, or lines for more than the amount, are refused.
+4. writes what is left of the amount, if anything, as a credit note
+   for the counterparty: the overpayment.
+
+It replies with the credit used, the amount allocated and the credit
+note's reference (or nothing).
+
+**A credit note** is a thing (kind `Credit Note`) under the business's
+`Credit Notes`, named `CN-<reference>` after the receipt or payment it
+came from, with its `Invoice Type` (AR or AP), `Counterparty`, `Date`,
+`Amount` and `Payment` (that reference). It posts nothing: the
+overpayment is already on the counterparty's account, a credit a
+customer has with the business or a debit with a provider. Used on an
+invoice, the use is kept on both: under the invoice's `Allocations`,
+named by the credit note, and under the credit note's `Allocations`,
+named by the invoice, each with its `Amount` (added to if used on the
+same invoice again) and `Date`. What is left of a credit note is its
+amount less what has been used. `listCreditNotes` lists a side's
+credit notes: reference, counterparty, date, amount, used, open and the
+payment.
+
+**An allocation** of a payment is kept on the invoice the same way,
+named `<reference>-alloc-<invoice id>`. What an invoice has
+outstanding is its total and tax less everything allocated to it,
+payments and credit notes alike.
+
+**On the statement.** `getCustomerStatement` lists, with the customer's
+posted invoices, their credit notes to the same date: the total is the
+credit note's amount as a negative, paid what has been used of it (as a
+negative), outstanding what is left (as a negative), and the status
+`Credit note`. What is owed is what the invoices have outstanding less
+the credit left; it is negative when the business owes the customer.
+
+Over the frontend API: `proposeAllocation`, `recordSettlement` and
+`listCreditNotes`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "overpayment-credit-note" (`shared-fixtures/tests/overpayment-credit-note.csv`, by `make test-steps`)
 
 ## Shipping (`shipping.ts`)
 

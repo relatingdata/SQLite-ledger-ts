@@ -1,0 +1,30 @@
+# A receipt with no allocation given settles the customer's invoices
+# automatically, the oldest first, in full and then in part; what is
+# left over becomes a credit note. The credit note is used on the next
+# invoice before the next receipt, and the statement shows it while any
+# of it is left. A payment to a provider with nothing outstanding
+# becomes a credit note from them.
+"Include","../common/business.csv"
+"Create Customer","${business}","Credit Customer","Customer"
+"Set","customer","Credit Customer"
+"Create Sales Invoice","${business}","${customer}","INV-1","10000","manual"
+"Post Sales Invoice","${business}","INV-1"
+"Create Sales Invoice","${business}","${customer}","INV-2","5000","manual"
+"Post Sales Invoice","${business}","INV-2"
+"Record Settlement","AR","${business}","Actual","${customer}","RCT-1","12000","",""
+"Check Invoice Outstanding","${business}","Actual","INV-1","0"
+"Check Invoice Outstanding","${business}","Actual","INV-2","3000"
+"Record Settlement","AR","${business}","Actual","${customer}","RCT-2","6000","",""
+"Check Invoice Outstanding","${business}","Actual","INV-2","0"
+"Check Credit Note Open","${business}","Actual","AR","CN-RCT-2","3000"
+"Check Statement Owed","${business}","Actual","${customer}","-3000"
+"Create Sales Invoice","${business}","${customer}","INV-3","4000","manual"
+"Post Sales Invoice","${business}","INV-3"
+"Record Settlement","AR","${business}","Actual","${customer}","RCT-3","500","",""
+"Check Credit Note Open","${business}","Actual","AR","CN-RCT-2","0"
+"Check Invoice Outstanding","${business}","Actual","INV-3","500"
+"Check Statement Owed","${business}","Actual","${customer}","500"
+"Check Trial Balance Balanced","${business}","Actual",""
+"Create Provider","${business}","Credit Provider","Provider"
+"Record Settlement","AP","${business}","Actual","Credit Provider","PMT-1","2500","",""
+"Check Credit Note Open","${business}","Actual","AP","CN-PMT-1","2500"

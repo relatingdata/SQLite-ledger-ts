@@ -44,6 +44,152 @@ function stageSettlement(i: Instance, reference: string, contact: string, amount
   staging.stageLine(i, reference, { account: contact, amount: receipt ? -amount : amount, memo: '' }, about);
 }
 
+// --- receipts, payments and credit notes ------------------------------------
+
+/** A credit note: an overpayment the counterparty can use on invoices. */
+interface CreditNote {
+  id: number;
+  reference: string;
+  type: invoices.InvoiceType;
+  counterparty: string;
+  date: string;
+  amount: number;
+  /** What has been used of it (by a date, when one is given). */
+  used: number;
+  payment: string;
+}
+
+/** What has been allocated under a thing's Allocations (by a date). */
+function allocationsOf(i: Instance, id: number, asOf?: string): number {
+  const folder = i.store.child(id, 'Allocations');
+  return (folder ? i.store.children(folder.id) : [])
+    .filter((a) => asOf === undefined || (i.core.value(a.id, 'Date') ?? '') <= asOf)
+    .reduce((t, a) => t + Number(i.core.value(a.id, 'Amount') ?? 0), 0);
+}
+
+/** A side's credit notes (one counterparty's, when one is given) to a
+ * date, the oldest first. */
+function creditNotes(i: Instance, type: invoices.InvoiceType, counterparty?: string, asOf?: string): CreditNote[] {
+  const root = i.existingBranch('Credit Notes');
+  if (!root) return [];
+  return i.core
+    .things(root.id, 'Credit Note')
+    .map((n) => ({
+      id: n.id,
+      reference: n.name,
+      type: (i.core.value(n.id, 'Invoice Type') ?? 'AR') as invoices.InvoiceType,
+      counterparty: i.core.related(n.id, 'Counterparty')?.name ?? '',
+      date: i.core.value(n.id, 'Date') ?? '',
+      amount: i.core.number(n.id, 'Amount') ?? 0,
+      used: allocationsOf(i, n.id, asOf),
+      payment: i.core.value(n.id, 'Payment') ?? '',
+    }))
+    .filter((c) => c.type === type && (counterparty === undefined || c.counterparty === counterparty) && (asOf === undefined || c.date <= asOf))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+}
+
+/** A counterparty's posted invoices of a side with something
+ * outstanding, the oldest first. */
+function openInvoices(i: Instance, type: invoices.InvoiceType, counterparty: string): { inv: invoices.CoreInvoice; outstanding: number }[] {
+  return invoices
+    .invoices(i, type, 'all')
+    .filter((inv) => inv.counterparty === counterparty && inv.status === 'posted')
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    .map((inv) => ({ inv, outstanding: inv.total + inv.tax - allocated(i, inv) }))
+    .filter((x) => x.outstanding > 0);
+}
+
+interface Proposed {
+  inv: invoices.CoreInvoice;
+  outstanding: number;
+  /** Credit notes used on it. */
+  credit: number;
+  /** The amount allocated to it. */
+  allocate: number;
+}
+
+/** How an amount settles a counterparty's open invoices: their credit
+ * notes first, then the amount, each the oldest invoice first. */
+function propose(i: Instance, type: invoices.InvoiceType, counterparty: string, amount: number): Proposed[] {
+  let credit = creditNotes(i, type, counterparty).reduce((t, c) => t + c.amount - c.used, 0);
+  let left = amount;
+  return openInvoices(i, type, counterparty).map(({ inv, outstanding }) => {
+    const usedCredit = Math.min(outstanding, credit);
+    credit -= usedCredit;
+    const allocate = Math.max(0, Math.min(outstanding - usedCredit, left));
+    left -= allocate;
+    return { inv, outstanding, credit: usedCredit, allocate };
+  });
+}
+
+/** Adds an amount under a thing's Allocations, named; dated. */
+function addAllocation(i: Instance, id: number, name: string, amount: number, date: string): void {
+  const node = i.core.ensure(name, i.core.ensure('Allocations', id, i.id).id, i.id);
+  i.core.relate(node.id, 'Amount', String(Number(i.core.value(node.id, 'Amount') ?? 0) + amount), i.id);
+  i.core.relate(node.id, 'Date', date, i.id);
+}
+
+/** Uses a counterparty's open credit notes on their open invoices, the
+ * oldest of each first. Returns the credit used. */
+function useCredits(i: Instance, type: invoices.InvoiceType, counterparty: string, date: string): number {
+  const notes = creditNotes(i, type, counterparty).map((c) => ({ ...c, left: c.amount - c.used }));
+  let used = 0;
+  for (const { inv, outstanding } of openInvoices(i, type, counterparty)) {
+    let owing = outstanding;
+    for (const note of notes) {
+      const take = Math.min(owing, note.left);
+      if (take <= 0) continue;
+      addAllocation(i, inv.id, note.reference, take, date);
+      addAllocation(i, note.id, inv.reference, take, date);
+      note.left -= take;
+      owing -= take;
+      used += take;
+    }
+  }
+  return used;
+}
+
+/** A receipt (AR) or payment (AP) posted and allocated, in one
+ * transaction: credit notes used first, then the amount as the lines say
+ * (invoice id, amount; the proposal when there are none), what is left a
+ * credit note. */
+function recordSettlement(i: Instance, a: Args, lines: string[][]): { used: number; allocated: number; creditNote: string } {
+  const type = a.invoiceType as invoices.InvoiceType;
+  if (type !== 'AR' && type !== 'AP') throw new Refused('A settlement is a receipt (AR) or a payment (AP).');
+  const amount = Number(a.amountMinor);
+  const date = a.transdate || today();
+  return i.store.tx(() => {
+    stageSettlement(i, a.reference, a.counterparty, amount, date, a.description, type === 'AR');
+    staging.postStaged(i, a.reference);
+    const used = useCredits(i, type, a.counterparty, date);
+    const open = new Map(openInvoices(i, type, a.counterparty).map((x) => [String(x.inv.id), x]));
+    const given = lines.length > 0
+      ? lines.map(([id, minor]) => ({ id, minor: Number(minor) || 0 }))
+      : propose(i, type, a.counterparty, amount).map((p) => ({ id: String(p.inv.id), minor: p.allocate }));
+    let allocatedTotal = 0;
+    for (const { id, minor } of given.filter((g) => g.minor !== 0)) {
+      const x = open.get(id);
+      if (!x) throw new Refused(`Invoice ${id} is not an outstanding invoice of ${a.counterparty}.`);
+      if (minor < 0 || minor > x.outstanding) throw new Refused(`More than ${x.inv.reference} has outstanding.`);
+      allocatedTotal += minor;
+      if (allocatedTotal > amount) throw new Refused('More is allocated to invoices than the amount.');
+      addAllocation(i, x.inv.id, `${a.reference}-alloc-${x.inv.id}`, minor, date);
+    }
+    let creditNote = '';
+    if (amount > allocatedTotal) {
+      creditNote = `CN-${a.reference}`;
+      if (i.existing('Credit Notes', creditNote)) throw new Refused(`A credit note "${creditNote}" already exists.`);
+      const node = i.thingIn('Credit Notes', creditNote, 'Credit Note');
+      i.core.relate(node.id, 'Invoice Type', type, i.id);
+      i.core.relate(node.id, 'Counterparty', i.contact(a.counterparty).id, i.id);
+      i.core.relate(node.id, 'Date', date, i.id);
+      i.core.relate(node.id, 'Amount', String(amount - allocatedTotal), i.id);
+      i.core.relate(node.id, 'Payment', a.reference, i.id);
+    }
+    return { used, allocated: allocatedTotal, creditNote };
+  });
+}
+
 const settlementParams = (who: string) => ['reference', 'businessName', 'ledger', who, 'amountMinor', 'transdate', 'description'];
 
 /** An invoice's lines from the request's line items: description,
@@ -144,6 +290,30 @@ export const INVOICE_CALLS: Record<string, CoreCall> = {
         i.core.relate(node.id, 'Date', a.allocationDate || null, i.id);
       });
     },
+  },
+  // How an amount would settle a counterparty's open invoices: credit
+  // notes first, then the amount, the oldest invoice first.
+  proposeAllocation: {
+    params: ['businessName', 'ledger', 'invoiceType', 'counterparty', 'amountMinor'],
+    run: (a, s) => ({
+      header: ['invoice_id', 'reference', 'invoice_date', 'outstanding_minor', 'credit_minor', 'allocate_minor'],
+      rows: propose(inst(a, s), a.invoiceType as invoices.InvoiceType, a.counterparty, Number(a.amountMinor) || 0).map((p) => [p.inv.id, p.inv.reference, p.inv.date, p.outstanding, p.credit, p.allocate]),
+    }),
+  },
+  // A receipt or payment posted and allocated in one transaction.
+  recordSettlement: {
+    params: ['invoiceType', 'businessName', 'ledger', 'counterparty', 'reference', 'amountMinor', 'transdate', 'description'],
+    run: (a, s, _t, lines) => {
+      const r = recordSettlement(inst(a, s), a, lines);
+      return { row: [r.used, r.allocated, r.creditNote] };
+    },
+  },
+  listCreditNotes: {
+    params: ['businessName', 'ledger', 'invoiceType'],
+    run: (a, s) => ({
+      header: ['reference', 'counterparty', 'date', 'amount_minor', 'used_minor', 'open_minor', 'payment_reference'],
+      rows: creditNotes(inst(a, s), a.invoiceType as invoices.InvoiceType).map((c) => [c.reference, c.counterparty, c.date, c.amount, c.used, c.amount - c.used, c.payment]),
+    }),
   },
   stageARReceipt: { params: settlementParams('customer'), run: (a, s) => stageSettlement(inst(a, s), a.reference, a.customer, Number(a.amountMinor), a.transdate, a.description, true) },
   postARReceipt: { params: ['reference', 'businessName', 'ledger'], run: (a, s) => void staging.postStaged(inst(a, s), a.reference) },
@@ -263,7 +433,10 @@ export const RECEIVABLE_CALLS: Record<string, CoreCall> = {
           const status = outstanding <= 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Outstanding';
           return [String(inv.id), inv.reference, inv.date, dueDate(i, inv), String(total), String(paid), String(outstanding), status];
         });
-      const owed = lines.reduce((t, l) => t + Math.max(0, Number(l[6])), 0);
+      const credits = creditNotes(i, 'AR', a.customer, asOf).map((c) => [String(c.id), c.reference, c.date, '', String(-c.amount), String(-c.used), String(c.used - c.amount), 'Credit note']);
+      const owed = lines.reduce((t, l) => t + Math.max(0, Number(l[6])), 0) + credits.reduce((t, l) => t + Number(l[6]), 0);
+      lines.push(...credits);
+      lines.sort((x, y) => x[2].localeCompare(y[2]));
       return { row: [a.customer, asOf, encodeList(lines.map(encodeList)), owed] };
     },
   },

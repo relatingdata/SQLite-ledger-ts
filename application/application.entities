@@ -1039,9 +1039,15 @@
                                (lists:sort (lambda (x y) (=< (map-get x 'date) (map-get y 'date)))
                                            (lists:filter (lambda (inv) (andalso (=:= (map-get inv 'counterparty) customer) (=:= (map-get inv 'status) #"posted")
                                                                                 (=< (map-get inv 'date) as-of)))
-                                                         (invoices i #"AR" 'all))))))
-                  (tuple 'row (list customer as-of (encode-list (lists:map (fun encode-list 1) rows))
-                                    (sum (lambda (r) (max 0 (n (lists:nth 7 r)))) rows))))))
+                                                         (invoices i #"AR" 'all)))))
+                       (credits (lists:map (lambda (c) (list (num (map-get c 'id)) (map-get c 'reference) (map-get c 'date) #""
+                                                             (num (- (map-get c 'amount))) (num (- (map-get c 'used)))
+                                                             (num (- (map-get c 'used) (map-get c 'amount))) #"Credit note"))
+                                           (credit-notes i #"AR" customer as-of)))
+                       (owed (+ (sum (lambda (r) (max 0 (n (lists:nth 7 r)))) rows) (sum (lambda (r) (n (lists:nth 7 r))) credits))))
+                  (tuple 'row (list customer as-of
+                                    (encode-list (lists:map (fun encode-list 1) (lists:sort (lambda (x y) (=< (lists:nth 3 x) (lists:nth 3 y))) (++ rows credits))))
+                                    owed)))))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . customer))
@@ -1444,6 +1450,13 @@
                 (tuple 'table (list #"name" #"kind" #"group" #"unit" #"barcode" #"price_minor")
                        (lists:map (fun erlang tuple_to_list 1) (catalog (inst session businessName 'undefined) (optional hierarchy)))))))
       (listContactPersonTypes :Call (Client . listContactPersonTypes))
+      (listCreditNotes :Call
+        (Client . listCreditNotes)
+        (Do . (lambda (businessName ledger invoiceType)
+                (tuple 'table (list #"reference" #"counterparty" #"date" #"amount_minor" #"used_minor" #"open_minor" #"payment_reference")
+                       (lists:map (lambda (c) (list (map-get c 'reference) (map-get c 'counterparty) (map-get c 'date) (map-get c 'amount)
+                                                    (map-get c 'used) (- (map-get c 'amount) (map-get c 'used)) (map-get c 'payment)))
+                                  (credit-notes (inst session businessName ledger) invoiceType 'any 'undefined))))))
       (listDepartments :Call (Client . listDepartments)
         (- :Parameter (Name . business)))
       (listDraftInvoices :Call
@@ -1739,6 +1752,13 @@
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . date)))
+      (proposeAllocation :Call
+        (Client . proposeAllocation)
+        (Do . (lambda (businessName ledger invoiceType counterparty amountMinor)
+                (tuple 'table (list #"invoice_id" #"reference" #"invoice_date" #"outstanding_minor" #"credit_minor" #"allocate_minor")
+                       (lists:map (lambda (p) (let (((tuple inv outstanding credit allocate) p))
+                                                (list (map-get inv 'id) (map-get inv 'reference) (map-get inv 'date) outstanding credit allocate)))
+                                  (propose-allocation (inst session businessName ledger) invoiceType counterparty (n amountMinor)))))))
       (proposePurchaseOrders :Call
         (Client . proposePurchaseOrders)
         (Do . (lambda (businessName)
@@ -1831,6 +1851,13 @@
         (- :Parameter (Name . statementDate) (Type . text))
         (- :Parameter (Name . statementBalance) (Type . money))
         (- :Parameter (Name . statement) (Type . text)))
+      (recordSettlement :Call
+        (Client . recordSettlement)
+        (Do . (lambda (invoiceType businessName ledger counterparty reference amountMinor transdate description)
+                (let (((tuple used total note)
+                       (record-settlement (inst session businessName ledger) invoiceType counterparty reference (n amountMinor)
+                                          (if (blank? transdate) (today) transdate) description lines)))
+                  (tuple 'row (list used total note))))))
       (recordShipment :Call (Client . recordShipment))
       (recordStockTakeCount :Call (Client . recordStockTakeCount)
         (- :Parameter (Name . "String(id)"))
@@ -2600,6 +2627,12 @@
         (Do . (lambda () (list #"Asset" #"Liability" #"Equity" #"Income" #"Expense"))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
       (active :Function (Do . (lambda () (id (core:child (core) (id (root)) #"Active")))))
+      (add-allocation :Function
+        (Do . (lambda (i thing allocation-name amount date)
+                ;; Adds an amount under a thing's Allocations, named; dated.
+                (let ((node (ensure i allocation-name (id (ensure i #"Allocations" thing)))))
+                  (relate i (id node) #"Amount" (num (+ (or-zero (number-of (id node) #"Amount")) amount)))
+                  (relate i (id node) #"Date" date)))))
       (add-bank-account :Function
         (Do . (lambda (i bank-name currency)
                 ;; Cash at Bank — <bank> (<currency>), in the currency.
@@ -2678,6 +2711,15 @@
         (Do . (lambda (i inv as-of)
                 ;; What has been allocated to an invoice (by a date, or all).
                 (case (child (map-get inv 'id) #"Allocations")
+                  ('undefined 0)
+                  (folder (sum (lambda (a) (if (orelse (=:= as-of 'undefined) (=< (value-or (id a) #"Date" #"") as-of))
+                                             (or-zero (number-of (id a) #"Amount")) 0))
+                               (children (id folder))))))))
+      (allocations-of :Function
+        (Do . (lambda (thing as-of)
+                ;; What has been allocated under a thing's Allocations (by a
+                ;; date, or all).
+                (case (child thing #"Allocations")
                   ('undefined 0)
                   (folder (sum (lambda (a) (if (orelse (=:= as-of 'undefined) (=< (value-or (id a) #"Date" #"") as-of))
                                              (or-zero (number-of (id a) #"Amount")) 0))
@@ -3306,6 +3348,27 @@
                   (relate i (id user) #"Password Hash" (hash-password password))
                   (set-user-roles i username roles)
                   user))))
+      (credit-notes :Function
+        (Do . (lambda (i type counterparty as-of)
+                ;; A side's credit notes (one counterparty's, or 'any) to a
+                ;; date (or 'undefined), the oldest first: maps reference,
+                ;; counterparty, date, amount, used, payment, id.
+                (case (existing-branch i #"Credit Notes")
+                  ('undefined '())
+                  (root
+                    (lists:sort
+                      (lambda (a b) (=< (tuple (map-get a 'date) (map-get a 'id)) (tuple (map-get b 'date) (map-get b 'id))))
+                      (lists:filter
+                        (lambda (c) (andalso (=:= (map-get c 'type) type)
+                                             (orelse (=:= counterparty 'any) (=:= (map-get c 'counterparty) counterparty))
+                                             (orelse (=:= as-of 'undefined) (=< (map-get c 'date) as-of))))
+                        (lists:map
+                          (lambda (n)
+                            (map 'id (id n) 'reference (name n) 'type (value-or (id n) #"Invoice Type" #"AR")
+                                 'counterparty (case (related (id n) #"Counterparty") ('undefined #"") (c (name c)))
+                                 'date (value-or (id n) #"Date" #"") 'amount (or-zero (number-of (id n) #"Amount"))
+                                 'used (allocations-of (id n) as-of) 'payment (value-or (id n) #"Payment" #"")))
+                          (things (id root) #"Credit Note")))))))))
       (csv-fields :Function
         (Do . (lambda (line)
                 ;; A statement line's fields, trimmed.
@@ -4171,6 +4234,18 @@
                   (if (=:= lines '()) (refuse (cat (list #"\"" location-name #"\" has no storage capacity recorded."))))
                   (post i (generated (cat (list #"STORAGE-OPEN-" location-name))) lines
                         (map 'relations (list (tuple #"Item" (id item)) (tuple #"Location" (id location)))))))))
+      (open-invoices :Function
+        (Do . (lambda (i type counterparty)
+                ;; A counterparty's posted invoices of a side with something
+                ;; outstanding, the oldest first: #(Invoice Outstanding).
+                (lists:filtermap
+                  (lambda (inv)
+                    (let ((outstanding (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv 'undefined))))
+                      (if (> outstanding 0) (tuple 'true (tuple inv outstanding)) 'false)))
+                  (lists:sort
+                    (lambda (a b) (=< (tuple (map-get a 'date) (map-get a 'id)) (tuple (map-get b 'date) (map-get b 'id))))
+                    (lists:filter (lambda (inv) (andalso (=:= (map-get inv 'counterparty) counterparty) (=:= (map-get inv 'status) #"posted")))
+                                  (invoices i type 'all)))))))
       (open-job :Function
         (Do . (lambda (i job-name customer)
                 (let ((n (string:trim job-name)))
@@ -4607,6 +4682,21 @@
                        (actual (case (related (id project) #"Project Expense Account") ('undefined 0) (e (abs (balance (id e)))))))
                   (tuple quoted actual (- quoted actual))))))
       (projects :Function (Do . (lambda (i) (things (id (branch i #"Projects")) #"Project"))))
+      (propose-allocation :Function
+        (Do . (lambda (i type counterparty amount)
+                ;; How an amount settles a counterparty's open invoices: credit
+                ;; notes first, then the amount, the oldest invoice first:
+                ;; #(Invoice Outstanding Credit Allocate).
+                (let ((credit (sum (lambda (c) (- (map-get c 'amount) (map-get c 'used))) (credit-notes i type counterparty 'undefined))))
+                  (element 3 (lists:foldl
+                               (lambda (open acc)
+                                 (let* (((tuple inv outstanding) open)
+                                        ((tuple credit-left left out) acc)
+                                        (used (min outstanding credit-left))
+                                        (allocate (max 0 (min (- outstanding used) left))))
+                                   (tuple (- credit-left used) (- left allocate) (++ out (list (tuple inv outstanding used allocate))))))
+                               (tuple credit amount '())
+                               (open-invoices i type counterparty)))))))
       (propose-purchase-orders :Function
         (Do . (lambda (i)
                 ;; Stock at or below its reorder level, each a map: item,
@@ -4783,6 +4873,48 @@
                   (relate i (id node) #"Quantity" (num quantity))
                   (relate i (id node) #"Cost" (num cost))
                   card))))
+      (record-settlement :Function
+        (Do . (lambda (i type counterparty reference amount date description lines)
+                ;; A receipt (AR) or payment (AP) posted and allocated in one
+                ;; transaction: credit notes used first, then the amount as the
+                ;; lines say (invoice id, amount; the proposal when there are
+                ;; none), what is left a credit note. #(Used Allocated Note).
+                (if (not (lists:member type (list #"AR" #"AP"))) (refuse #"A settlement is a receipt (AR) or a payment (AP)."))
+                (core:transaction (core)
+                  (lambda ()
+                    (stage-settlement i reference counterparty amount date description (=:= type #"AR"))
+                    (post-staged i reference)
+                    (let* ((used (use-credits i type counterparty date))
+                           (open (open-invoices i type counterparty))
+                           (given (if (=/= lines '())
+                                    (lists:map (lambda (l) (tuple (lists:nth 1 l) (if (> (length l) 1) (n (lists:nth 2 l)) 0))) lines)
+                                    (lists:map (lambda (p) (tuple (num (map-get (element 1 p) 'id)) (element 4 p)))
+                                               (propose-allocation i type counterparty amount))))
+                           (total (lists:foldl
+                                    (lambda (g so-far)
+                                      (let (((tuple invoice-id minor) g))
+                                        (if (=:= minor 0) so-far
+                                          (case (lists:search (lambda (o) (=:= (num (map-get (element 1 o) 'id)) invoice-id)) open)
+                                            ('false (refuse (cat (list #"Invoice " invoice-id #" is not an outstanding invoice of " counterparty #"."))))
+                                            ((tuple 'value (tuple inv outstanding))
+                                             (if (orelse (< minor 0) (> minor outstanding)) (refuse (cat (list #"More than " (map-get inv 'reference) #" has outstanding."))))
+                                             (if (> (+ so-far minor) amount) (refuse #"More is allocated to invoices than the amount."))
+                                             (add-allocation i (map-get inv 'id) (cat (list reference #"-alloc-" invoice-id)) minor date)
+                                             (+ so-far minor))))))
+                                    0 given))
+                           (note (if (> amount total)
+                                   (let ((note-name (cat (list #"CN-" reference))))
+                                     (if (=/= (existing i #"Credit Notes" note-name) 'undefined)
+                                       (refuse (cat (list #"A credit note \"" note-name #"\" already exists."))))
+                                     (let ((node (thing-in i #"Credit Notes" note-name #"Credit Note")))
+                                       (relate i (id node) #"Invoice Type" type)
+                                       (relate i (id node) #"Counterparty" (id (contact i counterparty)))
+                                       (relate i (id node) #"Date" date)
+                                       (relate i (id node) #"Amount" (num (- amount total)))
+                                       (relate i (id node) #"Payment" reference)
+                                       note-name))
+                                   #"")))
+                      (tuple used total note)))))))
       (refuse :Function (Do . (lambda (message) (throw (tuple 'refused message)))))
       (relate :Function
         (Do . (lambda (i thing relation target) (core:relate i thing relation target))))
@@ -5698,6 +5830,33 @@
                   (u u)))))
       (unit-of-item :Function
         (Do . (lambda (item) (string:uppercase (value-or (id item) #"Unit Of Measure" #"UNITS")))))
+      (use-credits :Function
+        (Do . (lambda (i type counterparty date)
+                ;; Uses a counterparty's open credit notes on their open
+                ;; invoices, the oldest of each first; returns the credit used.
+                (let ((notes (lists:map (lambda (c) (tuple c (- (map-get c 'amount) (map-get c 'used))))
+                                        (credit-notes i type counterparty 'undefined))))
+                  (element 2
+                    (lists:foldl
+                      (lambda (open acc)
+                        (let* (((tuple inv outstanding) open)
+                               ((tuple left-notes used) acc)
+                               ((tuple _ after taken)
+                                (lists:foldl
+                                  (lambda (note state)
+                                    (let* (((tuple c left) note)
+                                           ((tuple owing done took) state)
+                                           (take (min owing left)))
+                                      (if (=< take 0)
+                                        (tuple owing (++ done (list note)) took)
+                                        (progn
+                                          (add-allocation i (map-get inv 'id) (map-get c 'reference) take date)
+                                          (add-allocation i (map-get c 'id) (map-get inv 'reference) take date)
+                                          (tuple (- owing take) (++ done (list (tuple c (- left take)))) (+ took take))))))
+                                  (tuple outstanding '() 0) left-notes)))
+                          (tuple after (+ used taken))))
+                      (tuple notes 0)
+                      (open-invoices i type counterparty)))))))
       (user-of :Function (Do . (lambda (i) (core:get (core) (core:user i)))))
       (user-roles :Function
         (Do . (lambda (i username)
@@ -5793,6 +5952,7 @@
       ("Contact Person Type")
       ("Contact Type")
       ("Count Line")
+      ("Credit Note")
       (Entry)
       ("Exchange Rate")
       (Field)

@@ -279,6 +279,18 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   location_in_hierarchy_group: async (a, api) => (await api.must('getGroup', [a.businessName, a.locationName, a.hierarchyName])).row[0] === a.valueName,
   in_hierarchy_value: async (a, api) => (await api.must('getGroup', [a.businessName, a.entityName, a.hierarchyName])).row[0] === a.valueName,
   hierarchy_prototype_exists: async (a, api) => (await api.must('listHierarchyPrototypes', [a.businessName])).table.some((r) => r.prototype === a.prototypeName),
+  // What an invoice (either side) has outstanding.
+  invoice_outstanding: async (a, api) => {
+    const row = (await api.must('listInvoices', [a.businessName, a.ledger, '', 'all', '500', '0'])).row;
+    const list = (field: string) => (field === '' ? [] : splitCsvLine(field).map(unescapeAscii));
+    const found = list(row[1]).map(list).find((f) => f[6] === a.reference);
+    return !!found && (await api.must('getInvoiceOutstanding', [found[0]])).row[0] === a.outstandingMinor;
+  },
+  // What is left of a credit note.
+  credit_note_open: async (a, api) =>
+    (await api.must('listCreditNotes', [a.businessName, a.ledger, a.invoiceType])).table.some((r) => r.reference === a.reference && r.open_minor === a.openMinor),
+  // What a customer's statement says is owed today.
+  statement_owed: async (a, api) => (await api.must('getCustomerStatement', [a.businessName, a.ledger, a.customer, ''])).row[3] === a.owedMinor,
 };
 
 /** The API function a session screen maps to. */
