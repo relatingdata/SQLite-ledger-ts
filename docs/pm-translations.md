@@ -89,7 +89,7 @@ reason, where, text). It takes about 15 seconds.
 
 ## Current state
 
-`make check-translations` passes: 949 texts, each defined in every
+`make check-translations` passes: 1121 texts, each defined in every
 language. Two texts are marked To be Translated in every language,
 `home` and `Every`: each is a fragment whose sense depends on the words
 around it on its screen.

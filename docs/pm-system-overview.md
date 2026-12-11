@@ -27,6 +27,14 @@ the one mechanism everything else in this system is built on.
   `/api/call` by the web and terminal frontends and by the step runner.
   See "The Core Middleware." (The original middleware it replaced is
   described, as history, in the Historical Design & Decision Log.)
+- **The Erlang backend** — `core/` (the core in one Erlang file) and
+  `server/` (the HTTP server and the loader that compiles the calls
+  kept as LFE in `application/application.entities`), started with
+  `make backend-erlang`. It answers the same `/api/call` protocol and
+  makes every call the step runner makes (`make test-steps-erlang`),
+  but not yet every call the screens make, so the screens still use
+  the backend above. See *Core Middleware*, "The core in Erlang" and
+  "The backend".
 - **Terminal UI** — `tui/`, the web front end's own pages rendered in
   a terminal by svelterm, so another client of `/api/call` through the
   web's own code (`docs/tui-design.md`).

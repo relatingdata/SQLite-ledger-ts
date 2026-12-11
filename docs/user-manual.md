@@ -967,13 +967,8 @@ only, or stock whose cost was entered separately as a general journal
 entry against the item's Inventory account. Such a layer holds the units
 but no value.
 
-- In the **original middleware** (the screens), when none of a location's
-  layers holds any value, a sale is costed at the item's registered unit
-  cost (its preferred provider's price, see Chapter 2) instead; with no
-  registered cost either, the sale has no cost of goods sold. A transfer
-  of such stock moves no value.
-- In the **new middleware**, stock with no cost recorded leaves at no
-  cost.
+Such stock leaves at no cost: a sale of it has no cost of goods sold,
+and a transfer of it moves no value.
 
 So record the price with the delivery (a purchase, or a receipt against a
 purchase order) whenever you can: the layers are then right from the
@@ -1268,23 +1263,19 @@ statement, and the lines already reconciled are never matched again.
 
 ![The reconciliation closed](manual-images/reconciliation_closed.png)
 
-## Which middleware runs
+## Which backend runs
 
-The middleware is the set of business rules that turns what you enter on
-a form into journal entries and records. There are two. The new one is
-used by the step runner and by a backend started with `MIDDLEWARE=core`;
-the web and terminal screens otherwise still use the original one.
+The business rules that turn what you enter on a form into journal
+entries and records are one set, used alike by the web and terminal
+screens and by the step runner. They run in either of two backends. The
+screens use the original one. The new one, written in Erlang and
+reading its rules from the application's configuration file, makes
+every call the step runner makes, so every standalone test and all four
+tutorials pass on it, but not yet every call the screens make.
 
-Both cost stock first in, first out, and in both a transfer carries its
-layers to the location it arrives at. In the original middleware this
-covers point-of-sale sales (cash sales included) and transfers between
-locations. Write-offs, deliveries against sales orders, and sales of items
-set up in sizes or other variants still use the item's registered unit
-cost (its preferred provider's price), and so does stock that arrived
-with no cost recorded ("Stock with no cost recorded", above).
-The year-end count is available through the new middleware's calls —
-`getStockTakeSheet`, `confirmStockCount` and `completeYearEndStockTake` —
-ready for a terminal or phone screen; those screens are still to be built.
+The year-end count is available through the calls `getStockTakeSheet`,
+`confirmStockCount` and `completeYearEndStockTake`, ready for a
+terminal or phone screen; those screens are still to be built.
 
 \clearpage
 
