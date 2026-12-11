@@ -313,7 +313,7 @@
       (assembleFromBom :Call (Client . assembleFromBom))
       (assembleFromBomSimple :Call
         (Do . (lambda (businessName ledger assembly quantity fromLocation toLocation reference)
-                (let (((tuple e cost) (assemble (inst session businessName ledger) assembly (n quantity) fromLocation toLocation reference 'undefined)))
+                (let (((tuple e cost) (assembly (inst session businessName ledger) (map 'assembly assembly 'quantity (n quantity) 'from fromLocation 'to toLocation 'reference reference))))
                   (tuple 'row (list (name e) cost)))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
@@ -358,7 +358,7 @@
         (- :Parameter (Name . date)))
       (buyCurrencySimple :Call
         (Do . (lambda (businessName ledger currency quantityMinor totalMinor transdate)
-                (buy-currency (inst session businessName ledger) currency (n quantityMinor) (n totalMinor) (optional transdate)) 'ok))
+                (currency-purchase (inst session businessName ledger) (map 'currency currency 'quantity (n quantityMinor) 'total (n totalMinor) 'date (optional transdate))) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
         (- :Parameter (Name . currency) (Type . text))
@@ -1576,7 +1576,7 @@
                     (lambda ()
                       (value-of i hierarchyName containerValue)
                       (value-of i hierarchyName unitValue)
-                      (open-container i locationName itemName (n cartonsOpened) (n unitsProduced))))
+                      (container-opening i (map 'location locationName 'item itemName 'containers (n cartonsOpened) 'units (n unitsProduced)))))
                   'ok)))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . locationName) (Type . text))
@@ -1837,8 +1837,9 @@
                   (core:transaction (core)
                     (lambda ()
                       (let ((v (value-of i hierarchyName storageValue)))
-                        (receive-stock-with i (free-reference i (cat (list #"RECEIVE-" itemName #"-" storageValue))) itemName locationName (n quantity)
-                                            (list (tuple hierarchyName v))))))
+                        (stock-receipt i (map 'item itemName 'location locationName 'quantity (n quantity)
+                                                    'reference (free-reference i (cat (list #"RECEIVE-" itemName #"-" storageValue)))
+                                                    'extra (list (tuple hierarchyName v)))))))
                   'ok)))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . itemName) (Type . text))
@@ -2014,7 +2015,7 @@
         (- :Parameter (Name . date)))
       (sellCurrencySimple :Call
         (Do . (lambda (businessName ledger currency quantityMinor totalMinor transdate)
-                (sell-currency (inst session businessName ledger) currency (n quantityMinor) (n totalMinor) (optional transdate)) 'ok))
+                (currency-sale (inst session businessName ledger) (map 'currency currency 'quantity (n quantityMinor) 'total (n totalMinor) 'date (optional transdate))) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
         (- :Parameter (Name . currency) (Type . text))
@@ -2591,10 +2592,11 @@
                     (if (=:= (map-get of 'location) 'undefined) '() (list (tuple #"Location" (id (map-get of 'location)))))))))
       (accept-proposal :Function
         (Do . (lambda (i reference project-name target-given)
-                ;; The sale: the client invoiced the quoted total, the order
-                ;; released; with a project name, the project made, with its
-                ;; own expense account and milestone, its labour and plant
-                ;; lines each given a free window.
+                ;; The sale (the proposal-acceptance posting rule): the client
+                ;; invoiced the quoted total, the order released; with a
+                ;; project name, the project made, with its own expense
+                ;; account and milestone, its labour and plant lines each
+                ;; given a free window.
                 (let ((proposal (entry i reference)))
                   (if (orelse (=:= proposal 'undefined) (=:= (value (id proposal) #"Status") 'undefined))
                     (not-found (cat (list #"No proposal named \"" reference #"\"."))))
@@ -2609,11 +2611,7 @@
                              (total (recipe-total lines))
                              (date (core:entry_date (core) (id proposal))))
                         (relate i (id proposal) #"Status" #"accepted")
-                        (post i (cat (list reference #"-ACCEPTED"))
-                              (++ (list (tuple (id (contact-account i client)) total)
-                                        (tuple (id (product-account i #"Sales Revenue" (product item 'undefined))) (- total)))
-                                  (reversed (core:entry_lines (core) (id proposal))))
-                              (map 'date date 'relations (list (tuple #"Order" (id proposal)) (tuple #"Counterparty" (id client)))))
+                        (proposal-acceptance i (map 'proposal proposal 'client client 'item item 'total total 'date date))
                         (if (andalso (=/= lines '()) (not (blank? project-name)))
                           (make-project i proposal project-name client date
                                         (cond ((not (blank? target-given)) target-given)
@@ -2748,35 +2746,6 @@
                              'undefined
                              (list #"Items" #"Locations" #"Contacts" #"Plant" #"Projects" #"Prototypes" #"Ledgers")))))
       (as-of-date :Function (Do . (lambda (text) (if (blank? text) (today) text))))
-      (assemble :Function
-        (Do . (lambda (i assembly-name quantity from-name to-name reference date)
-                ;; Assembles from the recipe's Material lines in one entry:
-                ;; #(Entry Cost).
-                (require-positive quantity)
-                (let* ((made (trade-product i assembly-name to-name))
-                       (materials (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (map-get made 'item)))))
-                  (require-storable (map-get made 'item) #"assembled")
-                  (if (=:= materials '()) (refuse (cat (list #"\"" assembly-name #"\" has no bill of materials."))))
-                  (let* ((parts (lists:map
-                                  (lambda (m)
-                                    (let* ((of (trade-product i (map-get m 'component) from-name))
-                                           (used (* (map-get m 'quantity) quantity)))
-                                      (require-on-hand i of used (cat (list #"assemble " (num quantity) #" " assembly-name #" from")))
-                                      (let ((c (cost-of i of used)))
-                                        (tuple c (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- used))
-                                                           (tuple (id (quantity-account i #"Assembled" (product (map-get of 'item) 'undefined) 'undefined)) used))
-                                                     (capacity-lines i (map-get of 'location) #"Bottle" (- used))
-                                                     (if (> c 0) (list (tuple (id (product-account i #"Inventory" of)) (- c))) '()))))))
-                                  materials))
-                         (cost (lists:foldl (lambda (p t) (+ t (element 1 p))) 0 parts))
-                         (e (post i (if (blank? reference) (generated #"ASSEMBLY") reference)
-                                  (++ (lists:flatmap (lambda (p) (element 2 p)) parts)
-                                      (list (tuple (id (quantity-account i #"On Hand" made 'undefined)) quantity)
-                                            (tuple (id (quantity-account i #"Assembled" (product (map-get made 'item) 'undefined) 'undefined)) (- quantity)))
-                                      (capacity-lines i (map-get made 'location) #"Bottle" quantity)
-                                      (if (> cost 0) (list (tuple (id (product-account i #"Inventory" made)) cost)) '()))
-                                  (options date (about made)))))
-                    (tuple e cost))))))
       (at :Function
         (Do . (lambda (names)
                 ;; The entity at Root/NAMES..., or not found.
@@ -2896,14 +2865,6 @@
                   (if (andalso (=/= home 'undefined) (=/= currency home)) (relate i (id account) #"Unit" currency))
                   account))))
       (business-of :Function (Do . (lambda (i) (core:get (core) (core:business i)))))
-      (buy-currency :Function
-        (Do . (lambda (i currency quantity total date)
-                (let ((home (check-trade i currency quantity total)))
-                  (post i (trade-reference i #"BUY" currency date)
-                        (list (tuple (id (cash-in i home)) (- total)) (tuple (id (clearing i home)) total)
-                              (tuple (id (cash-in i currency)) quantity) (tuple (id (clearing i currency)) (- quantity)))
-                        (options date (list (tuple #"Currency Traded" currency) (tuple #"Trade Side" #"Bought")
-                                            (tuple #"Trade Quantity" (num quantity)) (tuple #"Trade Cost" (num total)))))))))
       (capacity-account :Function
         (Do . (lambda (i group location tier)
                 (let ((v (group-value i #"Storage Tier" tier)))
@@ -3025,38 +2986,27 @@
                 (in-currency i (thing i #"FX Conversion Clearing" (id (chart-account i #"Asset")) #"Account") currency))))
       (clock-off :Function
         (Do . (lambda (i clock)
-                ;; A purchase on credit delivering the order: the hours worked
-                ;; at the rate, charged to the project's expense account.
+                ;; A resource clocked off (the clocking-off posting rule): the
+                ;; hours since it clocked on, at its rate, rounded half up.
                 (let (((tuple node rate _ payee) clock))
                   (core:transaction (core)
                     (lambda ()
                       (let ((order (related (id node) #"Open Clock")))
                         (if (=:= order 'undefined) (refuse (cat (list #"\"" (name node) #"\" is not clocked on."))))
                         (let* ((started (calendar:rfc3339_to_system_time (binary_to_list (value (id order) #"Clocked On At")) '(#(unit millisecond))))
-                               (hours (/ (- (erlang:system_time 'millisecond) started) 3600000))
-                               (cost (round-half-up (* hours rate)))
-                               (expense (related (id order) #"Project Expense Account")))
-                          (post i (cat (list (name order) #"-RECEIPT"))
-                                (++ (list (tuple (id expense) cost) (tuple (id (funcall payee)) (- cost)))
-                                    (reversed (core:entry_lines (core) (id order))))
-                                (map 'relations (list (tuple #"Order" (id order)) (tuple #"Counterparty" (id node))
-                                                      (tuple #"Hours" (list_to_binary (io_lib:format "~.4f" (list (float hours))))))))
+                               (hours (/ (- (erlang:system_time 'millisecond) started) 3600000)))
+                          (clocking-off i (map 'order order 'resource node 'cost (round-half-up (* hours rate)) 'hours hours 'payee (funcall payee)))
                           (relate i (id node) #"Open Clock" 'null)))))))))
       (clock-on :Function
         (Do . (lambda (i clock expense-account)
-                ;; An order for an hour of the service item at the rate: the
+                ;; A resource clocked on (the clocking-on posting rule): its
                 ;; open clock, related from the resource.
                 (let (((tuple node rate service _) clock))
                   (core:transaction (core)
                     (lambda ()
                       (if (=/= (related (id node) #"Open Clock") 'undefined)
                         (refuse (cat (list #"\"" (name node) #"\" is already clocked on."))))
-                      (let* ((expense (account-named i expense-account))
-                             (item (service-item i service))
-                             (order (post i (generated #"CLOCK") (order-lines i 'purchase item 1 rate)
-                                          (map 'relations (list (tuple #"Counterparty" (id node)) (tuple #"Item" (id item))
-                                                                (tuple #"Project Expense Account" (id expense))
-                                                                (tuple #"Clocked On At" (timestamp)))))))
+                      (let ((order (clocking-on i (map 'resource node 'rate rate 'service service 'expense expense-account))))
                         (relate i (id node) #"Open Clock" (id order))
                         order)))))))
       (close-books :Function
@@ -3857,18 +3807,13 @@
                     root steps)))))
       (instantiate-proposal :Function
         (Do . (lambda (i prototype-name reference client-name header-item date target)
-                ;; A proposal to a client from a prototype: a sales order for
-                ;; the header item at the prototype's total, with its lines.
+                ;; A proposal from a prototype (the proposal posting rule),
+                ;; with a copy of its lines.
                 (let* ((prototype (require i #"Prototypes" prototype-name #"prototype"))
                        (lines (get-lines i prototype)))
                   (if (=:= lines '()) (refuse (cat (list #"Prototype \"" prototype-name #"\" has no lines to copy."))))
-                  (let* ((item (item i header-item))
-                         (client (contact i client-name))
-                         (e (post i reference (order-lines i 'sales item 1 (recipe-total lines))
-                                  (options date (++ (list (tuple #"Counterparty" (id client)) (tuple #"Item" (id item)) (tuple #"Status" #"draft")
-                                                          (tuple #"Instance Of" (id prototype))
-                                                          (tuple #"Description" (cat (list #"Instantiated from prototype \"" prototype-name #"\"."))))
-                                                    (if (blank? target) '() (list (tuple #"Target Completion Date" target))))))))
+                  (let ((e (proposal i (map 'reference reference 'prototype prototype 'client (contact i client-name) 'item (item i header-item)
+                                            'total (recipe-total lines) 'date date 'target target))))
                     (core:copy i (id (child (id prototype) #"Lines")) (id (ensure i #"Lines" (id e))))
                     e)))))
       (inventory-listing :Function
@@ -4213,16 +4158,6 @@
                 (case (existing-quantity-account i #"On Order" (product (item i item-name) 'undefined))
                   ('undefined 0)
                   (a (balance (id a)))))))
-      (open-container :Function
-        (Do . (lambda (i location-name item-name containers units)
-                ;; Opening a container frees carton space and takes up
-                ;; bottle space, at one location.
-                (let* ((location (location i location-name))
-                       (item (item i item-name))
-                       (lines (++ (capacity-lines i location #"Carton" (- containers)) (capacity-lines i location #"Bottle" units))))
-                  (if (=:= lines '()) (refuse (cat (list #"\"" location-name #"\" has no storage capacity recorded."))))
-                  (post i (generated (cat (list #"STORAGE-OPEN-" location-name))) lines
-                        (map 'relations (list (tuple #"Item" (id item)) (tuple #"Location" (id location)))))))))
       (open-invoices :Function
         (Do . (lambda (i type counterparty)
                 ;; A counterparty's posted invoices of a side with something
@@ -4719,18 +4654,6 @@
                        'lines lines
                        'total (lists:foldl (lambda (l s) (+ s (map-get l 'amount))) 0 lines)
                        'tax (lists:foldl (lambda (l s) (+ s (map-get l 'tax))) 0 lines))))))
-      (receive-stock-with :Function
-        (Do . (lambda (i reference item-name location-name quantity extra)
-                ;; Stock arriving as a value of a further dimension (a storage
-                ;; hierarchy's): EXTRA is [#(Hierarchy Value)].
-                (let* ((of (maps:put 'extra extra (trade-product i item-name location-name))))
-                  (require-storable (map-get of 'item) #"received")
-                  (require-positive quantity)
-                  (post i reference
-                        (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) quantity)
-                                  (tuple (id (quantity-account i #"Units Bought" (product (map-get of 'item) 'undefined) 'undefined)) (- quantity)))
-                            (capacity-lines i (map-get of 'location) #"Bottle" quantity))
-                        (map 'relations (about of)))))))
       (recipe-line-relations :Function
         (Do . (lambda ()
                 (list (tuple 'kind #"Line Kind") (tuple 'quantity #"Quantity") (tuple 'unit #"Unit")
@@ -5058,24 +4981,6 @@
         (Do . (lambda (i)
                 (lists:filter (lambda (c) (=/= c #""))
                               (re:split (value-or (core:business i) #"Secondary Currencies" #"") #"[|,\\s]+" '(#(return binary)))))))
-      (sell-currency :Function
-        (Do . (lambda (i currency quantity total date)
-                ;; Sells from what was bought first; the difference from its
-                ;; cost is FX Gain/Loss: #(Entry Cost Gain).
-                (let* ((home (check-trade i currency quantity total))
-                       (held (currency-lots i currency))
-                       (available (lists:foldl (lambda (l t) (+ t (element 1 l))) 0 held)))
-                  (if (> quantity available)
-                    (refuse (cat (list #"Only " (num available) #" of " currency #" bought is held: " (num quantity) #" cannot be sold."))))
-                  (let* ((cost (element 1 (take-lots held quantity)))
-                         (gain (- total cost))
-                         (e (post i (trade-reference i #"SELL" currency date)
-                                  (list (tuple (id (cash-in i currency)) (- quantity)) (tuple (id (clearing i currency)) quantity)
-                                        (tuple (id (cash-in i home)) total) (tuple (id (clearing i home)) (- cost))
-                                        (tuple (id (thing i #"FX Gain/Loss" (id (chart-account i #"Income")) #"Account")) (- gain)))
-                                  (options date (list (tuple #"Currency Traded" currency) (tuple #"Trade Side" #"Sold")
-                                                      (tuple #"Trade Quantity" (num quantity)) (tuple #"Trade Cost" (num cost)))))))
-                    (tuple e cost gain))))))
       (service-item :Function
         (Do . (lambda (i item-name)
                 ;; A service item such as Labour or Plant Hire, made the first
@@ -5987,6 +5892,119 @@
       (Mobile :"Phone Type")
       (Toll-Free :"Phone Type"))
     (Postings
+      (assembly :Posting
+        (Do . (posting (assembly quantity from to &optional reference date)
+                ;; An assembly made from its recipe's Material lines in one
+                ;; entry: each material's quantity leaves On Hand at the
+                ;; source for Assembled, and its cost, oldest first, leaves
+                ;; Inventory; the assembly's quantity arrives On Hand at the
+                ;; destination, its cost the materials' cost. Returns
+                ;; #(Entry Cost).
+                (check (require-positive quantity))
+                (where (made (trade-product i assembly to))
+                       (materials (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (map-get made 'item)))))
+                (check (require-storable (map-get made 'item) #"assembled")
+                       (if (=:= materials '()) (refuse (cat (list #"\"" assembly #"\" has no bill of materials.")))))
+                (where (parts (lists:map
+                                (lambda (m)
+                                  (let* ((of (trade-product i (map-get m 'component) from))
+                                         (used (* (map-get m 'quantity) quantity)))
+                                    (require-on-hand i of used (cat (list #"assemble " (num quantity) #" " assembly #" from")))
+                                    (let ((c (cost-of i of used)))
+                                      (tuple c (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- used))
+                                                         (tuple (id (quantity-account i #"Assembled" (product (map-get of 'item) 'undefined) 'undefined)) used))
+                                                   (capacity-lines i (map-get of 'location) #"Bottle" (- used))
+                                                   (if (> c 0) (list (tuple (id (product-account i #"Inventory" of)) (- c))) '()))))))
+                                materials))
+                       (cost (lists:foldl (lambda (p t) (+ t (element 1 p))) 0 parts)))
+                (reference (if (blank? reference) (generated #"ASSEMBLY") reference))
+                (date date)
+                (lines
+                  (lists:flatmap (lambda (p) (element 2 p)) parts)
+                  (debit (quantity-account i #"On Hand" made 'undefined) quantity)
+                  (credit (quantity-account i #"Assembled" (product (map-get made 'item) 'undefined) 'undefined) quantity)
+                  (capacity-lines i (map-get made 'location) #"Bottle" quantity)
+                  (debit (product-account i #"Inventory" made) cost))
+                (relations (about made))
+                (returns (tuple entry cost)))))
+      (clocking-off :Posting
+        (Do . (posting (order resource cost hours payee)
+                ;; A resource clocked off: a purchase on credit delivering
+                ;; its open order, the hours worked at the rate debited to the
+                ;; project's expense account and credited to the payee, the
+                ;; order released.
+                (reference (cat (list (name order) #"-RECEIPT")))
+                (lines
+                  (debit (related (id order) #"Project Expense Account") cost)
+                  (credit payee cost)
+                  (reversed (core:entry_lines (core) (id order))))
+                (relations (list (tuple #"Order" (id order)) (tuple #"Counterparty" (id resource))
+                                 (tuple #"Hours" (list_to_binary (io_lib:format "~.4f" (list (float hours))))))))))
+      (clocking-on :Posting
+        (Do . (posting (resource rate service expense)
+                ;; A resource (an employee or plant) clocked on: an order for
+                ;; an hour of its service item at its rate, on the order
+                ;; counter accounts, remembering the project's expense
+                ;; account and when.
+                (where (stock (service-item i service))
+                       (account (account-named i expense)))
+                (reference (generated #"CLOCK"))
+                (lines (order-lines i 'purchase stock 1 rate))
+                (relations (list (tuple #"Counterparty" (id resource)) (tuple #"Item" (id stock))
+                                 (tuple #"Project Expense Account" (id account))
+                                 (tuple #"Clocked On At" (timestamp)))))))
+      (container-opening :Posting
+        (Do . (posting (location item containers units)
+                ;; A container opened at a location: carton space freed and
+                ;; bottle space taken up.
+                (where (place (location i location))
+                       (stock (item i item))
+                       (space (++ (capacity-lines i place #"Carton" (- containers)) (capacity-lines i place #"Bottle" units))))
+                (check (if (=:= space '()) (refuse (cat (list #"\"" location #"\" has no storage capacity recorded.")))))
+                (reference (generated (cat (list #"STORAGE-OPEN-" location))))
+                (lines space)
+                (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id place)))))))
+      (currency-purchase :Posting
+        (Do . (posting (currency quantity total &optional date)
+                ;; A foreign currency bought: its quantity into the cash in
+                ;; that currency, the home currency's total out of its cash,
+                ;; each through its currency's clearing account, so each
+                ;; currency balances. As BUY-<currency>[-<date>].
+                (where (home (check-trade i currency quantity total)))
+                (reference (trade-reference i #"BUY" currency date))
+                (date date)
+                (lines
+                  (credit (cash-in i home) total)
+                  (debit (clearing i home) total)
+                  (debit (cash-in i currency) quantity)
+                  (credit (clearing i currency) quantity))
+                (relations (list (tuple #"Currency Traded" currency) (tuple #"Trade Side" #"Bought")
+                                 (tuple #"Trade Quantity" (num quantity)) (tuple #"Trade Cost" (num total)))))))
+      (currency-sale :Posting
+        (Do . (posting (currency quantity total &optional date)
+                ;; A foreign currency sold from what was bought first: its
+                ;; quantity out of its cash, the home total into the home
+                ;; cash at the cost of what was sold, the difference to FX
+                ;; Gain/Loss (opened under Income). Returns
+                ;; #(Entry Cost Gain).
+                (where (home (check-trade i currency quantity total))
+                       (held (currency-lots i currency))
+                       (available (lists:foldl (lambda (l t) (+ t (element 1 l))) 0 held)))
+                (check (if (> quantity available)
+                         (refuse (cat (list #"Only " (num available) #" of " currency #" bought is held: " (num quantity) #" cannot be sold.")))))
+                (where (cost (element 1 (take-lots held quantity)))
+                       (gain (- total cost)))
+                (reference (trade-reference i #"SELL" currency date))
+                (date date)
+                (lines
+                  (credit (cash-in i currency) quantity)
+                  (debit (clearing i currency) quantity)
+                  (debit (cash-in i home) total)
+                  (credit (clearing i home) cost)
+                  (credit (thing i #"FX Gain/Loss" (id (chart-account i #"Income")) #"Account") gain))
+                (relations (list (tuple #"Currency Traded" currency) (tuple #"Trade Side" #"Sold")
+                                 (tuple #"Trade Quantity" (num quantity)) (tuple #"Trade Cost" (num cost))))
+                (returns (tuple entry cost gain)))))
       (freight :Posting
         (Do . (posting (dispatch freight &optional date)
                 ;; Freight paid to ship a dispatch: Freight Out (an expense)
@@ -6062,6 +6080,30 @@
                     (debit account amount)
                     (credit (account-named i #"Cash and Bank") amount)))
                 (relations (list (tuple #"Counterparty" (id party)))))))
+      (proposal :Posting
+        (Do . (posting (reference prototype client item total &optional date target)
+                ;; A proposal to a client from a prototype: a sales order for
+                ;; the header item at the prototype's total, on the order
+                ;; counter accounts, a draft.
+                (reference reference)
+                (date date)
+                (lines (order-lines i 'sales item 1 total))
+                (relations (list (tuple #"Counterparty" (id client)) (tuple #"Item" (id item)) (tuple #"Status" #"draft")
+                                 (tuple #"Instance Of" (id prototype))
+                                 (tuple #"Description" (cat (list #"Instantiated from prototype \"" (name prototype) #"\"."))))
+                           (if (blank? target) '() (list (tuple #"Target Completion Date" target)))))))
+      (proposal-acceptance :Posting
+        (Do . (posting (proposal client item total &optional date)
+                ;; A proposal accepted: the client debited the quoted total,
+                ;; Sales Revenue credited, the order released, as
+                ;; <reference>-ACCEPTED.
+                (reference (cat (list (name proposal) #"-ACCEPTED")))
+                (date date)
+                (lines
+                  (debit (contact-account i client) total)
+                  (credit (product-account i #"Sales Revenue" (product item 'undefined)) total)
+                  (reversed (core:entry_lines (core) (id proposal))))
+                (relations (list (tuple #"Order" (id proposal)) (tuple #"Counterparty" (id client)))))))
       (purchase :Posting
         (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
                 ;; A purchase. The payee (the provider, or Cash and Bank) is
@@ -6184,10 +6226,14 @@
                 (relations (about of))
                 (returns cost))))
       (stock-receipt :Posting
-        (Do . (posting (item location quantity reference &optional date)
+        (Do . (posting (item location quantity reference &optional date extra)
                 ;; Stock arrives as a quantity only, its cost recorded apart:
-                ;; On Hand debited, Units Bought credited.
-                (where (of (trade-product i item location)))
+                ;; On Hand debited, Units Bought credited. EXTRA, when given,
+                ;; is the value of each further dimension the stock is kept
+                ;; under (a storage hierarchy's): [#(Hierarchy Value)].
+                (where (of (if (=:= extra 'undefined)
+                             (trade-product i item location)
+                             (maps:put 'extra extra (trade-product i item location)))))
                 (check (require-storable (map-get of 'item) #"received")
                        (require-positive quantity))
                 (reference reference)

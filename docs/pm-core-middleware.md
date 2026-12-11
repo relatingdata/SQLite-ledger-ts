@@ -227,7 +227,7 @@ does not balance.
 | `payment` | counterparty, amount \| reference (`PAYMENT-…`), date | from a customer (an asset account): Cash and Bank; to anyone else: them | the other |
 | `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider | the other |
 | `invoicing` | invoice (the entity), account \| tax-account | a sale (AR): the customer, total and tax; a purchase (AP): the account and the tax account | a sale: the account the total, the tax account the tax; a purchase: the provider |
-| `stock-receipt` | item, location, quantity, reference \| date | On Hand the quantity | Units Bought the quantity |
+| `stock-receipt` | item, location, quantity, reference \| date, extra | On Hand the quantity (kept under extra's dimension values when given) | Units Bought the quantity |
 | `stock-dispatch` | the same | Units Sold the quantity | On Hand the quantity |
 | `stock-transfer` | item, from, to, quantity, reference | the destination's On Hand the quantity and Inventory the cost | the source's |
 | `write-off` | item, quantity \| location, reference (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand the quantity; Inventory the cost |
@@ -237,6 +237,14 @@ does not balance.
 | `freight` | dispatch, freight \| date | Freight Out (opened under Expense) | Cash and Bank |
 | `time-card` | job, cost, reference \| date | the job's Work in Progress | Wages Payable (opened under Liability) |
 | `job-close` | job, cost \| date | Job Costs (opened under Expense) | the job's Work in Progress |
+| `assembly` | assembly, quantity, from, to \| reference (`ASSEMBLY-…`), date | the assembly's On Hand at the destination the quantity and Inventory the materials' cost; each material's Assembled | each material's On Hand at the source and Inventory its cost; the assembly's Assembled |
+| `container-opening` | location, item, containers, units | the location's carton space freed | its bottle space taken up |
+| `currency-purchase` | currency, quantity, total \| date | the currency's cash the quantity; the home currency's clearing account the total | the home cash the total; the currency's clearing account the quantity |
+| `currency-sale` | the same | the home cash the total; the currency's clearing account the quantity | the currency's cash the quantity; the home clearing account the cost; FX Gain/Loss (opened under Income) the gain |
+| `clocking-on` | resource, rate, service, expense | the order counter accounts for an hour of the service item at the rate | |
+| `clocking-off` | order, resource, cost, hours, payee | the project's expense account the cost | the payee the cost; the order released |
+| `proposal` | reference, prototype, client, item, total \| date, target | the order counter accounts: a sales order for the item at the total, a draft | |
+| `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released |
 
 `invoicing` posts under the invoice's reference and date; for a
 counterparty in a foreign currency the account and the tax account are
@@ -261,6 +269,19 @@ business's `Medicare Levy Rate` (1.5% if none) and superannuation at its
 it. `freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
 `time-card` a job's time at the employee's hourly wage (`book-time`)
 and `job-close` `JOB-<job>-CLOSE` (`close-job`, *Jobs*).
+
+`assembly` takes the recipe's Material lines, refuses an assembly
+with none or more of a material than the source holds, and returns
+`#(Entry Cost)`. `container-opening` refuses a location with no
+storage capacity recorded. The currency rules each relate the entry to
+the currency, the side, the quantity and the cost, as
+`BUY-<currency>[-<date>]` or `SELL-…`; `currency-sale` sells what
+was bought first, refuses more than is held and returns
+`#(Entry Cost Gain)`. `clock-on` and `clock-off` (*Project Builder*) post
+`clocking-on` (as `CLOCK-…`) and `clocking-off` (as
+`<order>-RECEIPT`, the hours since it clocked on at the rate);
+`instantiate-proposal` and `accept-proposal` post `proposal` and
+`proposal-acceptance` (as `<reference>-ACCEPTED`).
 
 `sell` and `purchase` refuse a quantity that is not positive, and
 `sell` refuses more stock than the location holds. Both relate the
