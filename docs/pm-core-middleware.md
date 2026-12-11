@@ -196,11 +196,13 @@ A posting rule says which accounts an event debits and credits, and by
 how much, as data the loader compiles (`loader:posting`). Each field
 is bound by its name: one before `&optional` is refused when missing
 ("A posting needs its FIELD."), one after it is `undefined`; `fields`
-is the whole map. The clauses, each at most once, run in this order:
+is the whole map. `check` and `where` clauses run in the order they
+are written, any number of each, before the entry is posted; the others
+describe the entry, each at most once:
 
 | Clause | Is |
 |---|---|
-| `(check FORM …)` | run first, for what they refuse |
+| `(check FORM …)` | run for what they refuse |
 | `(where (NAME FORM) …)` | further names, bound in turn |
 | `(reference FORM)` | the entry's reference |
 | `(date FORM)` | its date; none, today |
@@ -222,6 +224,23 @@ does not balance.
 | `purchase` | the same (`PURCHASE-…`) | stock: Inventory the cost (a new layer) and On Hand the quantity; anything else: Cost of Goods Sold; Purchases Tax Claimed the tax | the provider, or Cash and Bank: cost and tax; for stock, Units Bought the quantity |
 | `payment` | counterparty, amount \| reference (`PAYMENT-…`), date | from a customer (an asset account): Cash and Bank; to anyone else: them | the other |
 | `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider | the other |
+| `invoicing` | invoice (the entity), account \| tax-account | a sale (AR): the customer, total and tax; a purchase (AP): the account and the tax account | a sale: the account the total, the tax account the tax; a purchase: the provider |
+| `stock-receipt` | item, location, quantity, reference \| date | On Hand the quantity | Units Bought the quantity |
+| `stock-dispatch` | the same | Units Sold the quantity | On Hand the quantity |
+| `stock-transfer` | item, from, to, quantity, reference | the destination's On Hand the quantity and Inventory the cost | the source's |
+| `write-off` | item, quantity \| location, reference (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand the quantity; Inventory the cost |
+
+`invoicing` posts under the invoice's reference and date; for a
+counterparty in a foreign currency the account and the tax account are
+their siblings in that currency, and with no tax account it uses the
+invoice's tax rate's account, or Sales Tax Payable. `post-invoice`
+refuses an invoice that is not a draft, posts it with `invoicing` and
+marks it posted. The stock rules refuse an item that is not stock and a
+quantity that is not positive; those that take stock away refuse more
+than the location holds, and `stock-transfer` refuses two locations in
+different cities, carrying the stock's first-in, first-out layers to
+the destination. The cost is the first-in, first-out cost of what
+leaves (`cost-of`).
 
 `sell` and `purchase` refuse a quantity that is not positive, and
 `sell` refuses more stock than the location holds. Both relate the

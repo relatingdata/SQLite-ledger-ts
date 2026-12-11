@@ -862,7 +862,7 @@
         (- :Parameter (Name . taxMinor) (Type . text)))
       (dispatchStockQuantitySimple :Call
         (Do . (lambda (reference businessName ledger itemName locationName quantity)
-                (dispatch-stock (inst session businessName ledger) reference itemName locationName (n quantity) 'undefined) 'ok))
+                (stock-dispatch (inst session businessName ledger) (map 'item itemName 'location locationName 'quantity (n quantity) 'reference reference)) 'ok))
         (- :Parameter (Name . reference) (Type . text))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
@@ -1824,7 +1824,7 @@
         (- :Parameter (Name . "String(input.quantity)")))
       (receiveStockQuantitySimple :Call
         (Do . (lambda (reference businessName ledger itemName locationName quantity)
-                (receive-stock (inst session businessName ledger) reference itemName locationName (n quantity) 'undefined) 'ok))
+                (stock-receipt (inst session businessName ledger) (map 'item itemName 'location locationName 'quantity (n quantity) 'reference reference)) 'ok))
         (- :Parameter (Name . reference) (Type . text))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
@@ -2378,8 +2378,9 @@
         (- :Parameter (Name . undefined)))
       (transferItemsSimple :Call
         (Do . (lambda (businessName itemName fromLocationName toLocationName quantity reference ledger)
-                (transfer-stock (inst session businessName ledger) (if (blank? reference) (cat (list #"TRANSFER-" itemName)) reference)
-                                itemName fromLocationName toLocationName (n quantity))
+                (stock-transfer (inst session businessName ledger)
+                                (map 'item itemName 'from fromLocationName 'to toLocationName 'quantity (n quantity)
+                                     'reference (if (blank? reference) (cat (list #"TRANSFER-" itemName)) reference)))
                 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . itemName) (Type . select))
@@ -3470,18 +3471,6 @@
                 (case (staged-node i reference)
                   ('undefined (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
                   (e (relate i (id e) #"Retired" 'true))))))
-      (dispatch-stock :Function
-        (Do . (lambda (i reference item-name location-name quantity date)
-                ;; Stock leaves: a quantity only.
-                (let ((of (trade-product i item-name location-name)))
-                  (require-storable (map-get of 'item) #"dispatched")
-                  (require-positive quantity)
-                  (require-on-hand i of quantity #"dispatch")
-                  (post i reference
-                        (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- quantity))
-                                  (tuple (id (quantity-account i #"Units Sold" (product (map-get of 'item) 'undefined) 'undefined)) quantity))
-                            (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
-                        (options date (about of)))))))
       (due-date :Function
         (Do . (lambda (i inv)
                 (add-days (map-get inv 'date) (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))))
@@ -4458,26 +4447,14 @@
                           (lists:foreach (lambda (b) (relate i (map-get b 'id) #"Matched" (id e))) (map-get preview 'bank-items))
                           (tuple reference (length (map-get preview 'bank-items)))))))))))
       (post-invoice :Function
-        (Do . (lambda (i reference account tax-account-given)
-                (let* ((node (require i #"Invoices" reference #"invoice"))
-                       (inv (read-invoice i node)))
-                  (if (=/= (map-get inv 'status) #"draft")
-                    (refuse (cat (list #"Invoice " reference #" is " (map-get inv 'status) #", not a draft."))))
-                  (let* ((tax-account (cond ((not (blank? tax-account-given)) tax-account-given)
-                                            ((=/= (map-get inv 'tax-code) #"") (element 4 (tax-rate i (map-get inv 'tax-code))))
-                                            ('true #"Sales Tax Payable")))
-                         (contact (contact i (map-get inv 'counterparty)))
-                         (sign (if (=:= (map-get inv 'type) #"AR") 1 -1))
-                         (counterparty (contact-account i contact))
-                         (unit (case (unit-of (id counterparty)) (#"" 'undefined) (u u)))
-                         (total (map-get inv 'total))
-                         (tax (map-get inv 'tax))
-                         (e (post i reference
-                                  (++ (list (tuple (id counterparty) (* sign (+ total tax)))
-                                            (tuple (id (in-currency i (account-named i account) unit)) (- (* sign total))))
-                                      (if (=/= tax 0) (list (tuple (id (in-currency i (account-named i tax-account) unit)) (- (* sign tax)))) '()))
-                                  (map 'date (map-get inv 'date)
-                                       'relations (list (tuple #"Counterparty" (id contact)) (tuple #"Invoice" (id node)))))))
+        (Do . (lambda (i reference account tax-account)
+                ;; A draft invoice posted once (the invoicing posting rule),
+                ;; then marked posted.
+                (let ((node (require i #"Invoices" reference #"invoice")))
+                  (let ((status (map-get (read-invoice i node) 'status)))
+                    (if (=/= status #"draft")
+                      (refuse (cat (list #"Invoice " reference #" is " status #", not a draft.")))))
+                  (let ((e (invoicing i (map 'invoice node 'account account 'tax-account tax-account))))
                     (relate i (id node) #"Status" #"posted")
                     e)))))
       (post-on-account :Function
@@ -4792,17 +4769,6 @@
                        'lines lines
                        'total (lists:foldl (lambda (l s) (+ s (map-get l 'amount))) 0 lines)
                        'tax (lists:foldl (lambda (l s) (+ s (map-get l 'tax))) 0 lines))))))
-      (receive-stock :Function
-        (Do . (lambda (i reference item-name location-name quantity date)
-                ;; Stock arrives: a quantity only.
-                (let ((of (trade-product i item-name location-name)))
-                  (require-storable (map-get of 'item) #"received")
-                  (require-positive quantity)
-                  (post i reference
-                        (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) quantity)
-                                  (tuple (id (quantity-account i #"Units Bought" (product (map-get of 'item) 'undefined) 'undefined)) (- quantity)))
-                            (capacity-lines i (map-get of 'location) #"Bottle" quantity))
-                        (options date (about of)))))))
       (receive-stock-with :Function
         (Do . (lambda (i reference item-name location-name quantity extra)
                 ;; Stock arriving as a value of a further dimension (a storage
@@ -5688,30 +5654,6 @@
       (trade-reference :Function
         (Do . (lambda (i side currency date)
                 (free-reference i (cat (list #"FX-" side #"-" currency (if (blank? date) #"" (cat (list #"-" date)))))))))
-      (transfer-stock :Function
-        (Do . (lambda (i reference item-name from-name to-name quantity)
-                (let* ((item (item i item-name))
-                       (from (location i from-name))
-                       (to (location i to-name))
-                       (from-of (product item from))
-                       (to-of (product item to)))
-                  (require-storable item #"transferred")
-                  (require-positive quantity)
-                  (let ((from-city (value (id from) #"City")) (to-city (value (id to) #"City")))
-                    (if (andalso (=/= from-city 'undefined) (=/= to-city 'undefined) (=/= from-city to-city))
-                      (refuse (cat (list #"\"" from-name #"\" and \"" to-name #"\" are in different cities.")))))
-                  (require-on-hand i from-of quantity #"transfer")
-                  (let ((cost (cost-of i from-of quantity)))
-                    (post i (free-reference i reference)
-                          (++ (list (tuple (id (quantity-account i #"On Hand" from-of 'undefined)) (- quantity))
-                                    (tuple (id (quantity-account i #"On Hand" to-of 'undefined)) quantity))
-                              (capacity-lines i from #"Bottle" (- quantity))
-                              (capacity-lines i to #"Bottle" quantity)
-                              (if (> cost 0)
-                                (list (tuple (id (product-account i #"Inventory" from-of)) (- cost))
-                                      (tuple (id (product-account i #"Inventory" to-of)) cost))
-                                '()))
-                          (map 'relations (list (tuple #"Item" (id item)) (tuple #"Location" (id to)) (tuple #"From Location" (id from))))))))))
       (translate :Function
         (Do . (lambda (i date)
                 (core:transaction (core)
@@ -5869,24 +5811,7 @@
       (wip-account :Function
         (Do . (lambda (i job-name)
                 (let ((header (thing i #"Work in Progress" (id (chart-account i #"Asset")) #"Account")))
-                  (thing i (cat (list #"Work in Progress " (em-dash) #" " job-name)) (id header) #"Account")))))
-      (write-off :Function
-        (Do . (lambda (i item-name quantity location-name reference)
-                ;; Damaged, lost or expired stock: its cost to Write-offs.
-                (let ((of (trade-product i item-name location-name)))
-                  (require-storable (map-get of 'item) #"written off")
-                  (require-positive quantity)
-                  (require-on-hand i of quantity #"write off")
-                  (let ((cost (cost-of i of quantity)))
-                    (post i (if (blank? reference) (generated #"WRITEOFF") reference)
-                          (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- quantity))
-                                    (tuple (id (quantity-account i #"Written Off" (product (map-get of 'item) 'undefined) 'undefined)) quantity))
-                              (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
-                              (if (> cost 0)
-                                (list (tuple (id (product-account i #"Write-offs" of)) cost)
-                                      (tuple (id (product-account i #"Inventory" of)) (- cost)))
-                                '()))
-                          (map 'relations (about of)))))))))
+                  (thing i (cat (list #"Work in Progress " (em-dash) #" " job-name)) (id header) #"Account"))))))
     (Hierarchies)
     (Kinds
       (Account)
@@ -6113,6 +6038,31 @@
       (Mobile :"Phone Type")
       (Toll-Free :"Phone Type"))
     (Postings
+      (invoicing :Posting
+        (Do . (posting (invoice account &optional tax-account)
+                ;; An invoice (an entity) posted under its reference. A sale
+                ;; (AR) debits the customer the total and tax and credits the
+                ;; revenue account the total and the tax account the tax; a
+                ;; purchase (AP) credits the provider and debits the expense
+                ;; and tax accounts. A counterparty in a foreign currency is
+                ;; invoiced in it: the revenue or expense and the tax go to
+                ;; their siblings in that currency. With no tax account: the
+                ;; invoice's tax rate's account, or Sales Tax Payable.
+                (where (inv (read-invoice i invoice))
+                       (party (contact i (map-get inv 'counterparty)))
+                       (party-account (contact-account i party))
+                       (unit (case (unit-of (id party-account)) (#"" 'undefined) (u u)))
+                       (sign (if (=:= (map-get inv 'type) #"AR") 1 -1))
+                       (taxed-to (cond ((not (blank? tax-account)) tax-account)
+                                       ((=/= (map-get inv 'tax-code) #"") (element 4 (tax-rate i (map-get inv 'tax-code))))
+                                       ('true #"Sales Tax Payable"))))
+                (reference (name invoice))
+                (date (map-get inv 'date))
+                (lines
+                  (debit party-account (* sign (+ (map-get inv 'total) (map-get inv 'tax))))
+                  (credit (in-currency i (account-named i account) unit) (* sign (map-get inv 'total)))
+                  (credit (in-currency i (account-named i taxed-to) unit) (* sign (map-get inv 'tax))))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice)))))))
       (payment :Posting
         (Do . (posting (counterparty amount &optional reference date)
                 ;; Money received from a customer (whose account is an
@@ -6217,7 +6167,81 @@
                   (when (not receipt)
                     (debit party-account amount)
                     (credit cash amount)))
-                (relations (if (blank? description) '() (list (tuple #"Description" description))))))))
+                (relations (if (blank? description) '() (list (tuple #"Description" description)))))))
+      (stock-dispatch :Posting
+        (Do . (posting (item location quantity reference &optional date)
+                ;; Stock leaves as a quantity only: On Hand credited, Units
+                ;; Sold debited.
+                (where (of (trade-product i item location)))
+                (check (require-storable (map-get of 'item) #"dispatched")
+                       (require-positive quantity)
+                       (require-on-hand i of quantity #"dispatch"))
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Units Sold" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
+                (relations (about of)))))
+      (stock-receipt :Posting
+        (Do . (posting (item location quantity reference &optional date)
+                ;; Stock arrives as a quantity only, its cost recorded apart:
+                ;; On Hand debited, Units Bought credited.
+                (where (of (trade-product i item location)))
+                (check (require-storable (map-get of 'item) #"received")
+                       (require-positive quantity))
+                (reference reference)
+                (date date)
+                (lines
+                  (debit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (credit (quantity-account i #"Units Bought" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (capacity-lines i (map-get of 'location) #"Bottle" quantity))
+                (relations (about of)))))
+      (stock-transfer :Posting
+        (Do . (posting (item from to quantity reference)
+                ;; Stock moves between two locations of one city: its
+                ;; quantity from one On Hand to the other, and its cost,
+                ;; oldest first, from one Inventory to the other, carrying
+                ;; its layers.
+                (where (stock (item i item))
+                       (source (location i from))
+                       (destination (location i to))
+                       (from-of (product stock source))
+                       (to-of (product stock destination)))
+                (check (require-storable stock #"transferred")
+                       (require-positive quantity)
+                       (let ((from-city (value (id source) #"City")) (to-city (value (id destination) #"City")))
+                         (if (andalso (=/= from-city 'undefined) (=/= to-city 'undefined) (=/= from-city to-city))
+                           (refuse (cat (list #"\"" from #"\" and \"" to #"\" are in different cities.")))))
+                       (require-on-hand i from-of quantity #"transfer"))
+                (where (cost (cost-of i from-of quantity)))
+                (reference (free-reference i reference))
+                (lines
+                  (credit (quantity-account i #"On Hand" from-of 'undefined) quantity)
+                  (debit (quantity-account i #"On Hand" to-of 'undefined) quantity)
+                  (capacity-lines i source #"Bottle" (- quantity))
+                  (capacity-lines i destination #"Bottle" quantity)
+                  (credit (product-account i #"Inventory" from-of) cost)
+                  (debit (product-account i #"Inventory" to-of) cost))
+                (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id destination)) (tuple #"From Location" (id source)))))))
+      (write-off :Posting
+        (Do . (posting (item quantity &optional location reference)
+                ;; Damaged, lost or expired stock: its cost, oldest first,
+                ;; from Inventory to Write-offs, and its quantity from On
+                ;; Hand to Written Off.
+                (where (of (trade-product i item location)))
+                (check (require-storable (map-get of 'item) #"written off")
+                       (require-positive quantity)
+                       (require-on-hand i of quantity #"write off"))
+                (where (cost (cost-of i of quantity)))
+                (reference (if (blank? reference) (generated #"WRITEOFF") reference))
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Written Off" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
+                  (debit (product-account i #"Write-offs" of) cost)
+                  (credit (product-account i #"Inventory" of) cost))
+                (relations (about of))))))
     (Roles
       (Accountant :Role)
       (Administrator :Role)

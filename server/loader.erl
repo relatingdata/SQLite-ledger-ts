@@ -133,10 +133,14 @@ read(Store, E) ->
 %% the instance `i` and a map of the fields, `fields`, that posts one
 %% journal entry and returns it. Each field is bound by its name: a field
 %% before &optional is refused when it is missing, one after it is
-%% `undefined`. The clauses, each at most once, in this order of running:
+%% `undefined`. The clauses `check` and `where` run in the order they are
+%% written, any number of times, before the entry is posted:
 %%
-%%   (check FORM ...)         run first, for what they refuse;
+%%   (check FORM ...)         run for what they refuse;
 %%   (where (NAME FORM) ...)  further names, bound in turn (let*);
+%%
+%% and these describe the entry, each at most once:
+%%
 %%   (reference FORM)         the entry's reference;
 %%   (date FORM)              its date (none: today);
 %%   (lines LINE ...)         its lines;
@@ -158,7 +162,11 @@ posting(Fields, Clauses) ->
         ++ [[F, ['maps:get', [quote, F], fields, [quote, undefined]]] || F <- Optional, F =/= '&optional'],
     Post = [post, i, One(reference), ['lists:append', [list | [line(L) || L <- Clause(lines)]]],
             [options, One(date), ['lists:append', [list | Clause(relations)]]]],
-    {[i, fields], [['let*', Bound, ['progn' | Clause(check) ++ [['let*', Clause(where), Post]]]]]}.
+    Run = lists:foldr(fun([check | Forms], Inner) -> ['progn' | Forms ++ [Inner]];
+                         ([where | Binds], Inner) -> ['let*', Binds, Inner];
+                         (_, Inner) -> Inner
+                      end, Post, Clauses),
+    {[i, fields], [['let*', Bound, Run]]}.
 
 line([debit, Account, Amount]) -> amount_line(Account, Amount, 1);
 line([credit, Account, Amount]) -> amount_line(Account, Amount, -1);
