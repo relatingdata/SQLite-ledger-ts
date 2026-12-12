@@ -1488,8 +1488,19 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType)))
-      (listDepartments :Call (Client . listDepartments)
-        (- :Parameter (Name . business)))
+      (listDepartments :Call
+        (Client . listDepartments)
+        (Do . (lambda (businessName)
+                ;; The business's departments (the values of its Department
+                ;; hierarchy), by name.
+                (let* ((i (inst session businessName 'undefined))
+                       (names (case (existing i #"Hierarchy" #"Department")
+                                ('undefined '())
+                                (h (lists:sort (lists:map (fun name 1) (things (id h) #"Value")))))))
+                  (tuple 'table (list #"id" #"name")
+                         (element 2 (lists:foldl (lambda (n acc) (tuple (+ (element 1 acc) 1) (++ (element 2 acc) (list (list (element 1 acc) n)))))
+                                                 (tuple 1 '()) names))))))
+        (- :Parameter (Name . businessName)))
       (listDraftInvoices :Call
         (Client . listDraftInvoices)
         (Do . (lambda (businessName ledger invoiceType)

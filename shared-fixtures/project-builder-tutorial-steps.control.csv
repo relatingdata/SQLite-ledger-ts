@@ -9,9 +9,9 @@ path,verify,screenshot,skip
 ,,,false
 ,,,false
 ,,,false
-,,,false
-,,,false
-,,,false
+,provider_exists,,false
+,customer_exists,,false
+,customer_exists,,false
 ,,,false
 ,,,false
 ,,,false

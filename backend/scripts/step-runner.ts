@@ -392,6 +392,9 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
       console.log(`  [load] open_selector ${screen.open_selector}: ${Date.now() - openStart}ms`);
     }
     if (screen) {
+      // The fields typed into, with what each must hold when the form is
+      // submitted (see below).
+      const typed: { locator: ReturnType<Page['locator']>; value: string }[] = [];
       for (const field of screen.fields) {
         if (!field.field_selector) continue;
         const value = step.values[field.position - 1] ?? '';
@@ -428,13 +431,25 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
         else if (field.field_type === 'select_value') await locator.selectOption({ value });
         else if (field.field_type === 'radio') await page.locator(`${resolvedSelector}[value="${value}"]`).check();
         else if (field.field_type === 'check') await (value === 'true' ? locator.check() : locator.uncheck());
-        else if (field.field_type === 'money') await locator.fill((Number(value) / 100).toFixed(2));
-        else if (field.field_type === 'rate') await locator.fill(value === '' ? '' : (Number(value) / 10000).toFixed(4));
+        else if (field.field_type === 'money') typed.push({ locator, value: (Number(value) / 100).toFixed(2) });
+        else if (field.field_type === 'rate') typed.push({ locator, value: value === '' ? '' : (Number(value) / 10000).toFixed(4) });
         else if (field.field_type === 'text_enter') {
           await locator.fill(value);
           await locator.press('Enter');
-        } else await locator.fill(value);
+        } else typed.push({ locator, value });
+        if (typed.at(-1)?.locator === locator) await locator.fill(typed.at(-1)!.value);
         await page.waitForTimeout(200);
+      }
+      // A form drawn again after it was typed into (a panel opened anew
+      // when the page caught up) has lost what was typed: before it is
+      // submitted, each field typed into is read back and typed again when
+      // it no longer holds its value, as a person would see and retype it.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const lost = [];
+        for (const t of typed) if ((await t.locator.inputValue().catch(() => t.value)) !== t.value) lost.push(t);
+        if (lost.length === 0) break;
+        for (const t of lost) await t.locator.fill(t.value);
+        await page.waitForTimeout(300);
       }
       if (screen.submit_selector) {
         const resolvedSubmitSelector = resolveSelectorTemplate(screen.submit_selector, args);

@@ -121,6 +121,11 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   location_exists: (a, api) => exists(api, 'Location', a.locationName, a.businessName),
   cash_at_bank_exists: (a, api) => exists(api, 'Account', 'Cash at Bank', a.businessName),
   entity_named_exists: (a, api) => exists(api, 'Anything', a.name, a.businessName ?? ''),
+  // A customer or provider made.
+  customer_exists: (a, api) => exists(api, 'Anything', a.customerName, a.businessName ?? ''),
+  provider_exists: (a, api) => exists(api, 'Anything', a.providerName, a.businessName ?? ''),
+  // A department made (through the Business Structure popup, say).
+  department_exists: async (a, api) => (await api.must('listDepartments', [a.businessName ?? ''])).table.some((r) => r.name === a.departmentName),
   transfer_landed: async (a, api) => (await stock(a, api)).some((r) => r.location === a.toLocationName && r.item === a.itemName && Number(r.quantity_on_hand) > 0),
   stock_on_hand_nonnegative: async (a, api) => (await stock(a, api)).every((r) => Number(r.quantity_on_hand) >= 0),
   purchase_order_posted: async (a, api) => {

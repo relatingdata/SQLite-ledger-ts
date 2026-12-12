@@ -224,6 +224,15 @@ per-screen special case:
 | `search_and_select` | fills a search input, then clicks the one visible list item whose text is an exact (anchored-regex) match — not Playwright's own substring `hasText`, which was found to silently select the wrong row (e.g. "Account" matching "Bank Account") |
 | `text_enter` | fills the field, then presses Enter — for a field that only commits on Enter, not on a separate submit click |
 
+Before the form is submitted, each field filled as `text`, `money` or
+`rate` is read back (`inputValue`) and filled again if it no longer
+holds its value, up to three times: a form drawn again after it was
+typed into (a panel opened anew when the page caught up, as the entity
+editor's new-entity panel can be in the terminal) has lost what was
+typed, which a person would see and type again. Without it, a second
+Create Customer in a row in the terminal submitted an empty name and
+made nothing.
+
 `field_selector` and `submit_selector` can reference a sibling
 field's own value by name, `"{{fieldName}}"`, resolved from the
 step's own already-built args before being handed to Playwright — for
