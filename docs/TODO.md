@@ -36,7 +36,20 @@ from this list.
 - **CSV import of AR/AP batches** (bank statements can be imported;
   invoices cannot).
 - **Price lists** as their own concept (an item has a price per
-  currency, nothing more).
+  currency, nothing more), dated, per customer group or channel.
+- **A specials magazine**, weekly or monthly: a dated selection of items
+  at special prices (a price list of its own, valid from and to), laid
+  out as a printable and emailable catalogue from the item pictures and
+  descriptions, the specials applied automatically at the till, on
+  orders and in the web store while it runs, and its sales reported
+  against the same weeks before.
+- **A web store with home delivery**: customers browse the catalogue
+  (with the current specials), see stock at their nearest location,
+  order and pay online, and choose delivery (or click and collect); an
+  order becomes a sales order, picked, dispatched and shipped through
+  the existing order, dispatch and shipping steps, with a delivery fee,
+  delivery areas and slots, and the customer told as it moves. The
+  customer terminal's self-registration is a starting point.
 - **Credit notes**: used only when the next payment is recorded, not
   when an invoice is posted; Aged Receivables and Payables ignore them;
   no refund of one; no credit note for goods returned.
