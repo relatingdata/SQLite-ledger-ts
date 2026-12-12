@@ -9,6 +9,7 @@ import type { Node } from './store.js';
 import { encodeList } from './calls-session.js';
 import * as ops from './ops.js';
 import * as staging from './staging.js';
+import * as currency from './currency.js';
 import * as recurring from './recurring.js';
 import { accounts, openAccount, renameAccount, closeAccount } from './accounts.js';
 import { type CoreCall, type Args, inst } from './context.js';
@@ -22,6 +23,9 @@ function stagedRows(i: Instance, keep: (e: staging.CoreStagedEntry) => boolean) 
     rows: staging.stagedEntries(i).filter(keep).map((e) => [e.reference, e.date, e.description, e.lines.length, e.debit, e.credit, String(e.balanced)]),
   };
 }
+
+/** A staged entry's lines, their accounts found by name. */
+const stagedLines = (i: Instance, e: staging.CoreStagedEntry) => e.lines.map((l) => ({ account: i.accountNamed(l.account).id, amount: l.amount }));
 
 /** Whether an account is a provider's own. */
 function isProvider(i: Instance, name: string): boolean {
@@ -76,7 +80,32 @@ export const LEDGER_CALLS: Record<string, CoreCall> = {
     params: ['reference', 'businessName', 'ledger', 'description', 'transdate', 'account', 'accountId', 'amountMinor', 'memo'],
     run: (a, s) => staging.stageLine(inst(a, s), a.reference, { account: a.account, amount: amount(a, 'amountMinor'), memo: a.memo }, { date: a.transdate || undefined, description: a.description || undefined }),
   },
-  postJournalEntry: { params: ['reference', 'businessName', 'ledger'], run: (a, s) => void staging.postStaged(inst(a, s), a.reference) },
+  // A staged entry posted, buying first, at the approved cost, whatever
+  // foreign currency it pays out that is not held.
+  postJournalEntry: {
+    params: ['reference', 'businessName', 'ledger', 'approvedFxCostMinor'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      i.store.tx(() => {
+        const staged = staging.stagedEntries(i).find((e) => e.reference === a.reference);
+        if (staged) currency.coverShortfalls(i, stagedLines(i, staged), a.approvedFxCostMinor ? Number(a.approvedFxCostMinor) : undefined, a.reference, staged.date || undefined);
+        staging.postStaged(i, a.reference);
+      });
+    },
+  },
+  // The staged entries that pay out more of a foreign currency than is
+  // held: each currency short, what is held, the shortfall, the sell rate
+  // and its cost.
+  stagedShortfalls: {
+    params: ledgerParams(),
+    run: (a, s) => {
+      const i = inst(a, s);
+      return {
+        header: ['reference', 'currency', 'held', 'short', 'rate', 'cost'],
+        rows: staging.stagedEntries(i).flatMap((e) => currency.entryShortfalls(i, stagedLines(i, e)).map((x) => [e.reference, x.currency, x.held, x.short, x.rate ?? '', x.cost])),
+      };
+    },
+  },
   listStagedEntries: { params: ledgerParams(), run: (a, s) => stagedRows(inst(a, s), () => true) },
   listStagedPayments: {
     params: ledgerParams(),

@@ -508,11 +508,14 @@ test('foreign currency: a USD till, USD bought and sold like an item, each curre
   assert.equal(reports.balanceSheet(b, undefined, 'USD').total_assets_minor, 1998, 'the USD sale is in the USD books');
   assert.equal(reports.profitAndLoss(b).net_income_minor, -1300, 'its cost stays in CAD, the currency the syrup was bought in');
 
-  assert.throws(() => currency.sellCurrency(b, 'USD', 100, 100), Refused, 'nothing bought, nothing to sell');
+  assert.throws(() => currency.sellCurrency(b, 'USD', 1999, 100), Refused, 'no more than is held: the USD 19.98 the till took');
   currency.buyCurrency(b, 'USD', 100000, 137200, '2027-02-10');
   const sold = currency.sellCurrency(b, 'USD', 40000, 55200, '2027-04-15');
-  assert.equal(sold.costMinor, 54880);
-  assert.equal(sold.gainMinor, 320);
+  // Oldest first: the till's USD 19.98, of no known cost (no rate when it
+  // came in), at the price sold for (2757), then USD 380.02 of what was
+  // bought (52139).
+  assert.equal(sold.costMinor, 54896);
+  assert.equal(sold.gainMinor, 304);
   for (const c of ['CAD', 'USD']) assert.ok(reports.balanceSheet(b, '2027-06-30', c).balanced, `${c} balances on its own`);
 
   assert.throws(() => currency.translate(b, '2027-06-30'), Refused, 'no rate, no translation');

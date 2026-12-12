@@ -354,8 +354,10 @@ export const CORE_CALLS: Record<string, CoreCall> = {
   stagePaymentSimple: {
     params: ['businessName', 'ledger', 'providerName', 'transdate', 'reference', 'amountMinor'],
     run: (a, s) => {
+      // Out of the bank account in the provider's currency.
+      const cash = currency.cashIn(inst(a, s), currency.contactCurrency(inst(a, s), a.providerName)).name;
       stageLine({ ...a, account: a.providerName, amountMinor: a.amountMinor }, s);
-      stageLine({ ...a, account: 'Cash and Bank', amountMinor: String(-Number(a.amountMinor)) }, s);
+      stageLine({ ...a, account: cash, amountMinor: String(-Number(a.amountMinor)) }, s);
     },
   },
   setEmployeeWageSimple: {
@@ -650,7 +652,10 @@ export const CORE_CALLS: Record<string, CoreCall> = {
         const contact = i.contact(a.customerName);
         const amount = Number(a.amountMinor);
         const bank = currency.cashIn(i, currency.contactCurrency(i, a.customerName));
-        i.post(a.reference, [{ account: bank.id, amount }, { account: i.contactAccount(contact).id, amount: -amount }], { relations: { Counterparty: contact.id } });
+        const value = currency.homeValue(i, currency.contactCurrency(i, a.customerName), amount);
+        i.post(a.reference, [{ account: bank.id, amount }, { account: i.contactAccount(contact).id, amount: -amount }], {
+          relations: { Counterparty: contact.id, ...(value === undefined ? {} : { 'Home Value': String(value) }) },
+        });
       });
     },
   },

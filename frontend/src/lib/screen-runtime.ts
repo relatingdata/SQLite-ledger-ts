@@ -268,6 +268,8 @@ import {
   stageAPPayment,
   getInvoiceOutstanding,
   proposeAllocation,
+  currencyShortfall,
+  stagedShortfalls,
   recordSettlement as postSettlement,
   allocatePaymentToInvoice,
   exportInvoiceAsEInvoice,
@@ -1775,6 +1777,14 @@ async function outstandingInvoices(c: Context, side: 'AP' | 'AR', party: string,
       options: {},
       cells: { reference: p.reference, date: p.invoice_date, outstanding: money(p.outstanding_minor), credit: p.credit_minor > 0 ? money(p.credit_minor) : '' },
     }));
+    // A payment in a foreign currency with less of it held: the shortfall
+    // bought first, its price shown for approval (saving approves it).
+    if (side === 'AP' && minor > 0) {
+      const fx = await currencyShortfall(asBusinessName(c.business), asLedgerName(c.ledger), party, minor);
+      if (fx.short_minor > 0)
+        rows.push({ key: 'fx', title: t('Currency to buy'), values: { allocate: fx.rate === undefined ? '' : money(fx.cost_minor), fxCost: String(fx.cost_minor), proposedFor: amount }, options: {}, readonly: true, mark: 'fx',
+          cells: { reference: t('Currency to buy'), date: '', outstanding: `${fx.currency} ${money(fx.short_minor)}`, credit: fx.rate === undefined ? '' : `@ ${(fx.rate / 10000).toFixed(4)}` } });
+    }
     const left = minor - proposal.reduce((t, p) => t + p.allocate_minor, 0);
     if (left > 0)
       rows.push({ key: 'credit-note', title: t('Credit note'), values: { allocate: money(left), proposedFor: amount }, options: {}, readonly: true, mark: 'credit-note', cells: { reference: t('Left over: a credit note'), date: '', outstanding: '', credit: '' } });
@@ -1794,14 +1804,19 @@ async function recordSettlement(c: Context, v: Values, side: 'AP' | 'AR'): Promi
   const party = v.party ?? '';
   if (!reference || !party || !v.amount) throw new Invalid(t(isPayment ? 'Reference, provider, and amount are all required.' : 'Reference, customer, and amount are all required.'));
   const amount_minor = parseMinorUnits(v.amount);
-  const rows = (JSON.parse(v.allocations || '[]') as { key: string; values: Values }[]).filter((r) => /^\d+$/.test(r.key));
-  const current = rows.every((r) => (r.values.proposedFor ?? '') === v.amount);
+  const table = JSON.parse(v.allocations || '[]') as { key: string; values: Values }[];
+  const rows = table.filter((r) => /^\d+$/.test(r.key));
+  const current = table.every((r) => (r.values.proposedFor ?? '') === v.amount);
+  // The price shown for currency to buy, approved by saving.
+  const fx = table.find((r) => r.key === 'fx');
+  const approvedFx = current && fx ? Number(fx.values.fxCost) : undefined;
   const allocations = current ? rows.map((r) => ({ invoiceId: Number(r.key), minor: parseMinorUnits(r.values.allocate || '0') || 0 })) : [];
   const allocated = allocations.reduce((sum, a) => sum + a.minor, 0);
   if (allocated > amount_minor) throw new Invalid(t(isPayment ? 'More is allocated to invoices than is being paid.' : 'More is allocated to invoices than is being received.'));
   const done = await postSettlement(
     { side, business: asBusinessName(c.business), ledger: asLedgerName(c.ledger), counterparty: party, reference, amount_minor, transdate: v.transdate || todayIsoDate(), description: v.description || undefined },
-    allocations
+    allocations,
+    approvedFx
   );
   const note = done.credit_note ? ` ${t('Credit note')} ${done.credit_note}.` : '';
   return { message: `${t(isPayment ? 'Payment recorded.' : 'Receipt recorded.')} ${reference}${note}` };
@@ -2337,7 +2352,7 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   },
   /** Approves a staged entry (key: its reference): posts it. */
   postStagedEntry: async (c, v) => {
-    await postJournalEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger));
+    await postJournalEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger), v.fxCost ? Number(v.fxCost) : undefined);
   },
   /** Discards a staged entry (key: its reference), posting nothing. */
   discardStagedEntry: async (c, v) => {
@@ -3180,11 +3195,22 @@ export const formRecords: Record<string, (c: Context, parent?: Row, v?: Values) 
     })),
   /** The payments to providers staged in the session's ledger, awaiting
    * approval. */
-  stagedPayments: async (c) =>
-    (await listStagedPayments(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => ({
-      key: e.reference, title: e.reference, values: {}, options: {}, readonly: false,
-      cells: { reference: e.reference, date: e.transdate, description: e.description, amount: amount(e.debit_minor) },
-    })),
+  stagedPayments: async (c) => {
+    const short = await stagedShortfalls(asBusinessName(c.business), asLedgerName(c.ledger));
+    return (await listStagedPayments(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => {
+      // A foreign currency it pays out that is not held, bought first at
+      // the price shown when it is approved.
+      const fx = short.filter((x) => x.reference === e.reference);
+      const fxCost = fx.reduce((t, x) => t + x.cost_minor, 0);
+      return {
+        key: e.reference, title: e.reference, values: (fx.length ? { fxCost: String(fxCost) } : {}) as Values, options: {}, readonly: false,
+        cells: {
+          reference: e.reference, date: e.transdate, description: e.description, amount: amount(e.debit_minor),
+          fx: fx.map((x) => `${x.currency} ${amount(x.short_minor)}${x.rate === undefined ? '' : ` @ ${(x.rate / 10000).toFixed(4)} = ${amount(x.cost_minor)}`}`).join('; '),
+        },
+      };
+    });
+  },
   /** The draft purchase invoices in the session's ledger, awaiting
    * approval. */
   draftPayables: async (c) =>

@@ -286,6 +286,10 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
     const found = list(row[1]).map(list).find((f) => f[6] === a.reference);
     return !!found && (await api.must('getInvoiceOutstanding', [found[0]])).row[0] === a.outstandingMinor;
   },
+  // How much of a counterparty's currency the business holds.
+  currency_held: async (a, api) => (await api.must('currencyShortfall', [a.businessName, a.ledger, a.counterparty, '0'])).row[1] === a.heldMinor,
+  // An account's balance, by name.
+  account_balance_is: async (a, api) => (await api.must('getAccountBalance', [a.businessName, a.ledger, a.account, ''])).row[0] === a.balanceMinor,
   // What is left of a credit note.
   credit_note_open: async (a, api) =>
     (await api.must('listCreditNotes', [a.businessName, a.ledger, a.invoiceType])).table.some((r) => r.reference === a.reference && r.open_minor === a.openMinor),

@@ -1,0 +1,34 @@
+# Foreign currency held is every amount received in it, at the buy rate
+# when it came in, used oldest first: USD a customer paid can be sold,
+# its cost what it was worth when received. A payment in USD with less
+# held is preceded by buying the shortfall at the sell rate, at the price
+# approved; so is a staged payment, when it is approved. On AP Payment
+# the price of the currency to buy is shown before saving.
+"Include","../common/business.csv"
+"Add Currency","${business}","USD"
+"Set Exchange Rate","${business}","USD","AUD","15000","16000"
+"Open Bank Account","${business}","Chase Operating","USD","1"
+"Create Customer","${business}","Buffalo Diner","Customer"
+"Set Contact Currency","${business}","Buffalo Diner","USD"
+"Create Sales Invoice","${business}","Buffalo Diner","INV-USD-1","50000","manual"
+"Post Sales Invoice","${business}","INV-USD-1"
+"Receive From Customer","${business}","Buffalo Diner","RCT-USD-1","50000"
+"Check Currency Held","${business}","Actual","Buffalo Diner","50000"
+"Sell Currency","${business}","Actual","USD","20000","32000",""
+"Check Account Balance","${business}","Actual","FX Gain/Loss","-2000"
+"Check Currency Held","${business}","Actual","Buffalo Diner","30000"
+"Create Provider","${business}","Acme USA","Provider"
+"Set Contact Currency","${business}","Acme USA","USD"
+"Record Settlement","AP","${business}","Actual","Acme USA","PMT-USD-1","90000","","","96000"
+"Check Currency Held","${business}","Actual","Acme USA","0"
+"Stage Payment","${business}","Actual","Acme USA","","PMT-USD-2","10000"
+"Approve Payment At Price","PMT-USD-2","${business}","Actual","16000"
+"Check Currency Held","${business}","Actual","Acme USA","0"
+"Check Account Balance","${business}","Actual","Cash and Bank","-80000"
+"Open Page","/arap/ap-payment"
+"Select Option",".controls select","Acme USA"
+"Fill",".generic-form fieldset:has(> legend:text-is('Reference')) input","PMT-USD-3"
+"Fill",".generic-form fieldset:has(> legend:text-is('Amount')) input","50.00"
+"Page Shows",".each-table tbody tr.fx","80.00"
+"Click",".generic-form button:has-text('Save')"
+"Page Shows",".success","PMT-USD-3"

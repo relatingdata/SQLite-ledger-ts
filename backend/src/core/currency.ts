@@ -199,38 +199,98 @@ export function exchangeRate(inst: Instance, from: string, to: string, side: 'bu
 const clearing = (inst: Instance, currency: string): Node =>
   inCurrency(inst, inst.core.thing('FX Conversion Clearing', inst.chartAccount('Asset').id, 'Account', inst.id), currency);
 
-/** What is still held of a currency's purchases, first in first out:
- * each purchase's quantity and cost left, replayed from the trades. */
-function lots(inst: Instance, currency: string): { quantity: number; cost: number }[] {
-  const entries = inst.store.child(inst.ledger.id, 'Entries');
-  const held: { quantity: number; cost: number }[] = [];
-  for (const entry of entries ? inst.core.things(entries.id, 'Entry') : []) {
-    if (inst.core.value(entry.id, 'Currency Traded') !== currency) continue;
-    const quantity = inst.core.number(entry.id, 'Trade Quantity') ?? 0;
-    if (inst.core.value(entry.id, 'Trade Side') === 'Bought') {
-      held.push({ quantity, cost: inst.core.number(entry.id, 'Trade Cost') ?? 0 });
-      continue;
-    }
-    take(held, quantity);
+/** A quantity of a currency held, and what it cost in the home currency
+ * (undefined when that is not known). */
+interface Lot {
+  quantity: number;
+  cost: number | undefined;
+}
+
+/** What is held of a currency: every amount into its bank accounts (the
+ * accounts under Cash at Bank in it), oldest first, a lot at its cost (a
+ * purchase's Trade Cost, else its entry's Home Value, else unknown); every
+ * amount out takes from the oldest lots. */
+export function currencyLots(inst: Instance, currency: string): Lot[] {
+  const accounts = inst.core.things(cashAtBank(inst).id, 'Account').filter((a) => inst.unitOf(a.id) === currency).map((a) => a.id);
+  const held: Lot[] = [];
+  for (const line of inst.store.accountLines(accounts)) {
+    if (line.amount > 0) {
+      const bought = inst.core.value(line.entry, 'Trade Side') === 'Bought';
+      held.push({ quantity: line.amount, cost: inst.core.number(line.entry, bought ? 'Trade Cost' : 'Home Value') });
+    } else take(held, -line.amount);
   }
   return held;
 }
 
-/** Takes a quantity from the lots, first in first out: what it cost. */
-function take(held: { quantity: number; cost: number }[], quantity: number): number {
+const heldOf = (held: Lot[]) => held.reduce((t, l) => t + l.quantity, 0);
+
+/** Takes a quantity from the lots, oldest first: what it cost, a lot of
+ * unknown cost at `price` (home minor units per unit, when given). */
+function take(held: Lot[], quantity: number, price?: number): number {
   let left = quantity;
   let cost = 0;
   while (left > 0 && held.length > 0) {
     const lot = held[0];
     const n = Math.min(left, lot.quantity);
-    const share = Math.round((lot.cost * n) / lot.quantity);
-    cost += share;
+    if (lot.cost === undefined) cost += price === undefined ? 0 : Math.round(n * price);
+    else {
+      const share = Math.round((lot.cost * n) / lot.quantity);
+      cost += share;
+      lot.cost -= share;
+    }
     lot.quantity -= n;
-    lot.cost -= share;
     left -= n;
     if (lot.quantity === 0) held.shift();
   }
   return cost;
+}
+
+/** A receipt of a currency's amount in the home currency, at its buy
+ * rate, rounded half up; undefined for the home currency or no rate. */
+export function homeValue(inst: Instance, currency: string | undefined, amount: number): number | undefined {
+  const home = homeCurrency(inst);
+  if (!currency || currency === home) return undefined;
+  const rate = exchangeRate(inst, currency, home, 'buy');
+  return rate === undefined ? undefined : Math.round((amount * rate) / 10000);
+}
+
+/** What paying an amount in a currency would need bought first: what is
+ * held, the shortfall, the sell rate and the shortfall's cost at it. */
+export function currencyShortfall(inst: Instance, currency: string, amount: number): { held: number; short: number; rate: number | undefined; cost: number } {
+  const home = homeCurrency(inst);
+  if (!currency || currency === home) return { held: 0, short: 0, rate: undefined, cost: 0 };
+  const held = heldOf(currencyLots(inst, currency));
+  const short = Math.max(0, amount - held);
+  const rate = exchangeRate(inst, currency, home, 'sell');
+  return { held, short, rate, cost: rate === undefined ? 0 : Math.round((short * rate) / 10000) };
+}
+
+/** What an entry's lines pay out of each foreign currency's bank
+ * accounts would need bought first: each currency short, with its
+ * shortfall. */
+export function entryShortfalls(inst: Instance, lines: { account: number; amount: number }[]): ({ currency: string } & ReturnType<typeof currencyShortfall>)[] {
+  const cash = cashAtBank(inst).id;
+  const out = new Map<string, number>();
+  for (const l of lines) {
+    const unit = inst.unitOf(l.account);
+    if (l.amount < 0 && unit && inst.store.get(l.account).parent === cash) out.set(unit, (out.get(unit) ?? 0) - l.amount);
+  }
+  return [...out].map(([currency, paid]) => ({ currency, ...currencyShortfall(inst, currency, paid) })).filter((s) => s.short > 0);
+}
+
+/** Buys what a payment is short of in each currency (entryShortfalls), at
+ * the approved cost, all of them together (refused when that is not their
+ * cost now, or a currency has no rate), as <reference>-FX. */
+export function coverShortfalls(inst: Instance, lines: { account: number; amount: number }[], approved: number | undefined, reference: string, date?: string): void {
+  const short = entryShortfalls(inst, lines);
+  if (short.length === 0) return;
+  const home = homeCurrency(inst);
+  const unrated = short.find((s) => s.rate === undefined);
+  if (unrated) throw new Refused(`Only ${unrated.held} of ${unrated.currency} is held and there is no rate to buy the ${unrated.short} short: set the ${unrated.currency} rate first.`);
+  const cost = short.reduce((t, s) => t + s.cost, 0);
+  if (approved !== cost)
+    throw new Refused(`${short.map((s) => `Only ${s.held} of ${s.currency} is held: the ${s.short} short costs ${s.cost} ${home} at ${s.rate}`).join('; ')}; approve that price to pay.`);
+  for (const s of short) buyCurrency(inst, s.currency, s.short, s.cost, date, short.length === 1 ? `${reference}-FX` : `${reference}-FX-${s.currency}`);
 }
 
 function checkTrade(inst: Instance, currency: string, quantity: number, total: number): string {
@@ -242,11 +302,11 @@ function checkTrade(inst: Instance, currency: string, quantity: number, total: n
 }
 
 /** Buys a quantity of a currency for a total in the home currency. */
-export function buyCurrency(inst: Instance, currency: string, quantity: number, total: number, date?: string): Node {
+export function buyCurrency(inst: Instance, currency: string, quantity: number, total: number, date?: string, reference?: string): Node {
   return inst.store.tx(() => {
     const home = checkTrade(inst, currency, quantity, total);
     return inst.post(
-      inst.freeReference(`FX-BUY-${currency}-${date ?? ''}`.replace(/-$/, '')),
+      inst.freeReference(reference ?? `FX-BUY-${currency}-${date ?? ''}`.replace(/-$/, '')),
       [
         { account: cashIn(inst, home).id, amount: -total },
         { account: clearing(inst, home).id, amount: total },
@@ -263,10 +323,10 @@ export function buyCurrency(inst: Instance, currency: string, quantity: number, 
 export function sellCurrency(inst: Instance, currency: string, quantity: number, total: number, date?: string): { entry: Node; costMinor: number; gainMinor: number } {
   return inst.store.tx(() => {
     const home = checkTrade(inst, currency, quantity, total);
-    const held = lots(inst, currency);
-    const available = held.reduce((t, l) => t + l.quantity, 0);
-    if (quantity > available) throw new Refused(`Only ${available} of ${currency} bought is held: ${quantity} cannot be sold.`);
-    const cost = take(held, quantity);
+    const held = currencyLots(inst, currency);
+    const available = heldOf(held);
+    if (quantity > available) throw new Refused(`Only ${available} of ${currency} is held: ${quantity} cannot be sold.`);
+    const cost = take(held, quantity, total / quantity);
     const gain = total - cost;
     const entry = inst.post(
       inst.freeReference(`FX-SELL-${currency}-${date ?? ''}`.replace(/-$/, '')),

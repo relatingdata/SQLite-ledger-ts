@@ -298,6 +298,20 @@ payment's reference), and the message names it. The next payment from
 that customer or to that provider uses the credit note first, before
 any of the new amount.
 
+**Paying in a foreign currency.** Every amount of a foreign currency the
+business receives (from customers, or bought) is held, at what it was
+worth in the home currency when it came in, and is used oldest first:
+so currency a customer paid can be sold, or used to pay a provider.
+When a payment to a provider in their currency needs more of it than is
+held, AP Payment shows, under the proposal, the currency to buy: the
+shortfall, the sell rate and its cost in the home currency. Saving
+approves that price, and the shortfall is bought first, then paid. On
+Payment Batch the same price is shown beside the staged payment, and
+approving it buys first. With no rate set for the currency, the payment
+is refused until one is.
+
+![A payment needing currency bought first](manual-images/ap_payment_currency_to_buy.png)
+
 The Customer Statement lists a customer's credit notes with their
 invoices, as negative amounts with what is left of each, and the total
 owed is what the invoices have outstanding less the credit left. It is

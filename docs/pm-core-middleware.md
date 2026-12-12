@@ -403,16 +403,43 @@ Tests (*Testing: Unit*, "Running the tests"):
 - `buyCurrency` posts the home bank against `FX Conversion Clearing`
   (the cost) and the currency's bank against its clearing (the
   quantity), the entry marked `Currency Traded`, `Trade Side` `Bought`,
-  `Trade Quantity` and `Trade Cost`. `sellCurrency` takes from what was
-  bought first, replaying those marks (no more than is held), posting the
-  difference from its cost to `FX Gain/Loss`.
+  `Trade Quantity` and `Trade Cost`.
+- **What is held of a currency** (`currencyLots`) is every amount that
+  came into its bank accounts (the accounts under Cash at Bank in it),
+  oldest first, read from their lines: each amount in is a lot at its
+  cost in the home currency (a purchase's `Trade Cost`; otherwise its
+  entry's `Home Value`; otherwise none), and each amount out takes from
+  the oldest lots.
+- **A receipt in a foreign currency** (`settlement` for a customer, a
+  sale at a till in it) is marked `Home Value` (`homeValue`): the
+  amount at the currency's buy rate in the home currency, rounded half
+  up, when there is one.
+- `sellCurrency` takes from what is held, oldest first, no more than is
+  held. Its cost is what the lots cost (a lot with no cost at the price
+  it is sold for), and the difference is posted to `FX Gain/Loss`.
+- **Paying in a foreign currency with less of it held than the payment**:
+  the shortfall is bought first (`coverShortfalls`), at the currency's
+  sell rate, as a purchase of it (`buyCurrency`, as `<reference>-FX`),
+  its cost the shortfall at that rate rounded half up. The price must
+  have been approved: the payment carries the cost it was shown, and is
+  refused, giving the shortfall, the rate and the cost, when it does not
+  carry that cost; it is refused when there is no sell rate.
+  `currencyShortfall` (the currency and the amount to be paid) says what
+  is held, the shortfall, the rate and its cost; `entryShortfalls` says
+  it for each currency an entry's lines pay out of its bank accounts,
+  and `coverShortfalls` buys them all, at one approved cost (each as
+  `<reference>-FX-<currency>` when there is more than one). This applies to a
+  payment to a provider (`recordSettlement`, side AP, its
+  `approvedFxCostMinor`) and to approving a staged entry
+  (`postJournalEntry`, its `approvedFxCostMinor`), for each currency
+  the entry pays out of.
 - `previewTranslation` and `translate` (`TRANSLATE-<ledger>-<date>-<n>`)
   state each foreign currency's net assets, its clearing half left out,
   at its sell rate in `Foreign Net Assets (<currency>)`, the home
   clearing balance and the other side in `Foreign Currency Translation
   Reserve`, posting only what changed.
 
-Over the frontend API: the border tutorial's steps
+Over the frontend API: `currencyShortfall`, the border tutorial's steps
 (`createPosTerminalSimple`, `setExchangeRateSimple`,
 `posSaleAtTerminalSimple`, `buyCurrencySimple`, `sellCurrencySimple`,
 `translateToReportingCurrencySimple`), `getBalanceSheet` with a
@@ -421,6 +448,7 @@ Over the frontend API: the border tutorial's steps
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "foreign currency: a USD till, USD bought and sold like an item, each currency on its own, the year end translated into the home currency" (`backend/test/core.test.ts`)
+- "foreign-currency-shortfall" (`shared-fixtures/tests/foreign-currency-shortfall.csv`, by `make test-steps`)
 
 ## Bank reconciliation (`reconcile.ts`)
 

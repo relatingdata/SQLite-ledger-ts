@@ -954,7 +954,40 @@ export const stageLine = (line: StagedLine) =>
 // export const removeStagedLine = (reference: string, business: BusinessName, ledger: LedgerName, account: AccountName) =>
 //   callRow('removeStagedLine', [reference, business, ledger, account], () => undefined);
 
-export const postJournalEntry = (reference: string, business: BusinessName, ledger: LedgerName) => callRow('postJournalEntry', [reference, business, ledger], () => undefined);
+/** Posts a staged entry; a foreign currency it pays out that is not held
+ * is bought first, at the cost approved (stagedShortfalls). */
+export const postJournalEntry = (reference: string, business: BusinessName, ledger: LedgerName, approvedFxCostMinor?: number) =>
+  callRow('postJournalEntry', [reference, business, ledger, approvedFxCostMinor === undefined ? '' : String(approvedFxCostMinor)], () => undefined);
+/** A foreign currency short of what a payment pays out of it: what is held,
+ * the shortfall, its sell rate (four decimals as an integer) and the
+ * shortfall's cost in the home currency. */
+export interface CurrencyShortfall {
+  currency: string;
+  held_minor: number;
+  short_minor: number;
+  rate: number | undefined;
+  cost_minor: number;
+}
+/** The staged entries short of a foreign currency they pay out. */
+export const stagedShortfalls = (business: BusinessName, ledger: LedgerName) =>
+  callTable('stagedShortfalls', [business, ledger], (r): CurrencyShortfall & { reference: string } => ({
+    reference: r.reference,
+    currency: r.currency,
+    held_minor: Number(r.held),
+    short_minor: Number(r.short),
+    rate: r.rate === '' ? undefined : Number(r.rate),
+    cost_minor: Number(r.cost),
+  }));
+/** What paying a counterparty an amount in their currency would need
+ * bought first. */
+export const currencyShortfall = (business: BusinessName, ledger: LedgerName, counterparty: string, amountMinor: number) =>
+  callRow('currencyShortfall', [business, ledger, counterparty, String(amountMinor)], (f): CurrencyShortfall => ({
+    currency: f[0],
+    held_minor: Number(f[1]),
+    short_minor: Number(f[2]),
+    rate: f[3] === '' ? undefined : Number(f[3]),
+    cost_minor: Number(f[4]),
+  }));
 
 export interface JournalSummary {
   journal_id: number;
@@ -1792,11 +1825,13 @@ export const proposeAllocation = (business: BusinessName, ledger: LedgerName, si
  * proposal when there are none), what is left a credit note. */
 export const recordSettlement = (
   input: { side: 'AR' | 'AP'; business: BusinessName; ledger: LedgerName; counterparty: string; reference: string; amount_minor: number; transdate: string; description?: string },
-  allocations: { invoiceId: number; minor: number }[]
+  allocations: { invoiceId: number; minor: number }[],
+  approvedFxCostMinor?: number
 ) =>
   callRowWithLines(
     'recordSettlement',
-    [input.side, input.business, input.ledger, input.counterparty, input.reference, String(input.amount_minor), input.transdate, input.description],
+    [input.side, input.business, input.ledger, input.counterparty, input.reference, String(input.amount_minor), input.transdate, input.description,
+     approvedFxCostMinor === undefined ? '' : String(approvedFxCostMinor)],
     allocations.map((a) => [String(a.invoiceId), String(a.minor)]),
     (f) => ({ credit_used_minor: Number(f[0]), allocated_minor: Number(f[1]), credit_note: f[2] ?? '' })
   );

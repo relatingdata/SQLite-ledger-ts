@@ -159,8 +159,13 @@ function recordSettlement(i: Instance, a: Args, lines: string[][]): { used: numb
   const amount = Number(a.amountMinor);
   const date = a.transdate || today();
   return i.store.tx(() => {
+    const cur = currency.contactCurrency(i, a.counterparty);
+    if (type === 'AP')
+      currency.coverShortfalls(i, [{ account: currency.cashIn(i, cur).id, amount: -amount }], a.approvedFxCostMinor ? Number(a.approvedFxCostMinor) : undefined, a.reference, date);
     stageSettlement(i, a.reference, a.counterparty, amount, date, a.description, type === 'AR');
-    staging.postStaged(i, a.reference);
+    const posted = staging.postStaged(i, a.reference);
+    const value = type === 'AR' ? currency.homeValue(i, cur, amount) : undefined;
+    if (value !== undefined) i.core.relate(posted.id, 'Home Value', String(value), i.id);
     const used = useCredits(i, type, a.counterparty, date);
     const open = new Map(openInvoices(i, type, a.counterparty).map((x) => [String(x.inv.id), x]));
     const given = lines.length > 0
@@ -302,10 +307,21 @@ export const INVOICE_CALLS: Record<string, CoreCall> = {
   },
   // A receipt or payment posted and allocated in one transaction.
   recordSettlement: {
-    params: ['invoiceType', 'businessName', 'ledger', 'counterparty', 'reference', 'amountMinor', 'transdate', 'description'],
+    params: ['invoiceType', 'businessName', 'ledger', 'counterparty', 'reference', 'amountMinor', 'transdate', 'description', 'approvedFxCostMinor'],
     run: (a, s, _t, lines) => {
       const r = recordSettlement(inst(a, s), a, lines);
       return { row: [r.used, r.allocated, r.creditNote] };
+    },
+  },
+  // What paying a counterparty an amount in their currency would need
+  // bought first.
+  currencyShortfall: {
+    params: ['businessName', 'ledger', 'counterparty', 'amountMinor'],
+    run: (a, s) => {
+      const i = inst(a, s);
+      const cur = currency.contactCurrency(i, a.counterparty);
+      const r = currency.currencyShortfall(i, cur, Number(a.amountMinor) || 0);
+      return { row: [cur, r.held, r.short, r.rate ?? '', r.cost] };
     },
   },
   listCreditNotes: {

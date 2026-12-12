@@ -130,7 +130,7 @@ down.
 | Invoiced Sale (`/arap/ar-sale`) | `postOnAccountInvoice` |
 | AR Receipt (`/arap/ar-receipt`) | `proposeAllocation`, `recordSettlement` |
 | Invoiced Purchase (`/arap/ap-purchase`) | `postOnAccountInvoice` |
-| AP Payment (`/arap/ap-payment`) | `proposeAllocation`, `recordSettlement` |
+| AP Payment (`/arap/ap-payment`) | `proposeAllocation`, `currencyShortfall`, `recordSettlement` |
 | Cash Sale (`/arap/cash-sale`) | `completePosSale` |
 | Cash Purchase (`/arap/cash-purchase`) | `completeCashPurchase` |
 | POS Terminal (`/pos`) | `completePosSale` |
@@ -155,7 +155,7 @@ down.
 | Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
-| Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `postJournalEntry`, `discardStagedEntry` |
+| Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
 
@@ -694,6 +694,19 @@ outstanding, the oldest first, with the credit notes used on it
 (`credit`) and the amount to allocate filled in, which can be changed
 before saving. If the amount is more than the invoices take, a last
 row, not editable, shows what is left over as a credit note.
+
+**Currency to buy.** On AP Payment, when less of the provider's
+currency is held than the amount (`currencyShortfall`, *Core
+Middleware*, "Foreign currency"), a row, not editable, shows the
+shortfall, the sell rate and its cost: saving approves that price, and
+sends it (its `fxCost`) with the payment, which first buys the
+shortfall. If the row was shown for another amount, no price is sent
+and the backend refuses, giving the price to approve.
+
+On Payment Batch, each staged payment that pays out more of a foreign
+currency than is held (`stagedShortfalls`) shows, under Currency to
+buy, each currency's shortfall, rate and cost; Approve sends their cost
+(its `fxCost`) with `postJournalEntry`, which buys first.
 
 **The proposal** is read again whenever the party or the amount
 changes (the Amount field `Sets` the hidden parameter `amount`) and

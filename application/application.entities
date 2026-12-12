@@ -780,6 +780,19 @@
         (- :Parameter (Name . username) (Type . text))
         (- :Parameter (Name . password) (Type . text))
         (- :Parameter (Name . roles) (Type . check_by_text)))
+      (currencyShortfall :Call
+        (Client . currencyShortfall)
+        (Do . (lambda (businessName ledger counterparty amountMinor)
+                ;; What paying a counterparty an amount in their currency would
+                ;; need bought first: currency, held, short, rate, cost.
+                (let* ((i (inst session businessName ledger))
+                       (currency (contact-currency i counterparty))
+                       ((tuple held short rate cost) (currency-shortfall i currency (n amountMinor))))
+                  (tuple 'row (list currency held short (if (=:= rate 'undefined) #"" rate) cost)))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . counterparty))
+        (- :Parameter (Name . amountMinor)))
       (defineProductShape :Call (Client . defineProductShape)
         (- :Parameter (Name . business))
         (- :Parameter (Name . "encodeShape(dimensions)")))
@@ -1683,10 +1696,25 @@
         (- :Parameter (Name . revenueOrExpenseAccount))
         (- :Parameter (Name . taxAccount))
         (- :Parameter (Name . "String(restockInventory)")))
-      (postJournalEntry :Call (Client . postJournalEntry)
+      (postJournalEntry :Call
+        (Client . postJournalEntry)
+        (Do . (lambda (reference businessName ledger approvedFxCostMinor)
+                ;; A staged entry posted, buying first, at the approved cost,
+                ;; whatever foreign currency it pays out that is not held.
+                (let ((i (inst session businessName ledger)))
+                  (core:transaction (core)
+                    (lambda ()
+                      (case (lists:search (lambda (e) (=:= (map-get e 'reference) reference)) (staged-entries i))
+                        ((tuple 'value e)
+                         (cover-shortfalls i (staged-lines i e) (if (blank? approvedFxCostMinor) 'undefined (n approvedFxCostMinor))
+                                           reference (map-get e 'date)))
+                        ('false 'ok))
+                      (post-staged i reference)
+                      'ok)))))
         (- :Parameter (Name . reference))
-        (- :Parameter (Name . business))
-        (- :Parameter (Name . ledger)))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . approvedFxCostMinor)))
       (postJournalEntrySimple :Call
         (Do . (lambda (reference businessName ledger) (post-staged (inst session businessName ledger) reference) 'ok))
         (- :Parameter (Name . reference) (Type . text))
@@ -1861,10 +1889,11 @@
         (- :Parameter (Name . statement) (Type . text)))
       (recordSettlement :Call
         (Client . recordSettlement)
-        (Do . (lambda (invoiceType businessName ledger counterparty reference amountMinor transdate description)
+        (Do . (lambda (invoiceType businessName ledger counterparty reference amountMinor transdate description approvedFxCostMinor)
                 (let (((tuple used total note)
                        (record-settlement (inst session businessName ledger) invoiceType counterparty reference (n amountMinor)
-                                          (if (blank? transdate) (today) transdate) description lines)))
+                                          (if (blank? transdate) (today) transdate) description lines
+                                          (if (blank? approvedFxCostMinor) 'undefined (n approvedFxCostMinor)))))
                   (tuple 'row (list used total note)))))
         (- :Parameter (Name . invoiceType))
         (- :Parameter (Name . businessName))
@@ -1873,7 +1902,8 @@
         (- :Parameter (Name . reference))
         (- :Parameter (Name . amountMinor))
         (- :Parameter (Name . transdate))
-        (- :Parameter (Name . description)))
+        (- :Parameter (Name . description))
+        (- :Parameter (Name . approvedFxCostMinor)))
       (recordShipment :Call (Client . recordShipment))
       (recordStockTakeCount :Call (Client . recordStockTakeCount)
         (- :Parameter (Name . "String(id)"))
@@ -2310,7 +2340,10 @@
       (stagePaymentSimple :Call
         (Do . (lambda (businessName ledger providerName transdate reference amountMinor)
                 (stage-journal-line session reference businessName ledger providerName amountMinor transdate)
-                (stage-journal-line session reference businessName ledger #"Cash and Bank" (num (- (n amountMinor))) transdate)))
+                ;; Out of the bank account in the provider's currency.
+                (let ((i (inst session businessName ledger)))
+                  (stage-journal-line session reference businessName ledger (name (cash-in i (contact-currency i providerName)))
+                                      (num (- (n amountMinor))) transdate))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . ledger) (Type . text))
         (- :Parameter (Name . providerName) (Type . select))
@@ -2347,6 +2380,21 @@
         (- :Parameter (Name . input.location))
         (- :Parameter (Name . input.transdate))
         (- :Parameter (Name . input.description)))
+      (stagedShortfalls :Call
+        (Client . stagedShortfalls)
+        (Do . (lambda (businessName ledger)
+                ;; The staged entries that pay out more of a foreign currency
+                ;; than is held: each currency short, with its shortfall.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"reference" #"currency" #"held" #"short" #"rate" #"cost")
+                         (lists:flatmap
+                           (lambda (e)
+                             (lists:map (lambda (s) (let (((tuple currency held short rate cost) s))
+                                                      (list (map-get e 'reference) currency held short (if (=:= rate 'undefined) #"" rate) cost)))
+                                        (entry-shortfalls i (staged-lines i e))))
+                           (staged-entries i))))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (supersedeEntity :Call (Client . supersedeEntity)
         (- :Parameter (Name . "String(id)"))
         (- :Parameter (Name . "data.name ?? undefined"))
@@ -3157,6 +3205,34 @@
         (Do . (lambda (at)
                 (lists:foldl (lambda (c n) (if (=:= (name c) #"Hierarchy Of") n (+ n 1 (count-prototype-values (id c)))))
                              0 (children at)))))
+      (cover-shortfalls :Function
+        (Do . (lambda (i lines approved reference date)
+                ;; Buys what lines pay out of each foreign currency and is not
+                ;; held (entry-shortfalls), at the approved cost of them all,
+                ;; as <reference>-FX (-<currency> when more than one); refused
+                ;; when that is not their cost now or a currency has no rate.
+                (let ((short (entry-shortfalls i lines))
+                      (home (home-currency i)))
+                  (if (=/= short '())
+                    (progn
+                      (case (lists:search (lambda (s) (=:= (element 4 s) 'undefined)) short)
+                        ((tuple 'value (tuple currency held missing _ _))
+                         (refuse (cat (list #"Only " (num held) #" of " currency #" is held and there is no rate to buy the " (num missing)
+                                            #" short: set the " currency #" rate first."))))
+                        ('false 'ok))
+                      (let ((cost (lists:foldl (lambda (s t) (+ t (element 5 s))) 0 short)))
+                        (if (=/= approved cost)
+                          (refuse (cat (list (cat (lists:join #"; " (lists:map (lambda (s)
+                                                                                 (let (((tuple currency held missing rate c) s))
+                                                                                   (cat (list #"Only " (num held) #" of " currency #" is held: the " (num missing)
+                                                                                              #" short costs " (num c) #" " home #" at " (num rate)))))
+                                                                               short)))
+                                             #"; approve that price to pay."))))
+                        (lists:foreach
+                          (lambda (s)
+                            (currency-purchase i (map 'currency (element 1 s) 'quantity (element 3 s) 'total (element 5 s) 'date date
+                                                      'reference (if (=:= (length short) 1) (cat (list reference #"-FX")) (cat (list reference #"-FX-" (element 1 s)))))))
+                          short))))))))
       (create-business :Function
         (Do . (lambda (i businessName financialYear businessType homeCurrency secondaryCurrencies)
                 ;; A business, its Actual ledger, and the user creating it as
@@ -3342,19 +3418,31 @@
                     (_ code))))))
       (currency-lots :Function
         (Do . (lambda (i currency)
-                ;; What is held of a currency's purchases, first in first out,
-                ;; replayed from the trades: [#(Quantity Cost)].
-                (case (child (id (ledger-of i)) #"Entries")
-                  ('undefined '())
-                  (entries
-                   (lists:foldl
-                     (lambda (e held)
-                       (if (=/= (value (id e) #"Currency Traded") currency) held
-                         (let ((q (or-zero (number-of (id e) #"Trade Quantity"))))
-                           (if (=:= (value (id e) #"Trade Side") #"Bought")
-                             (++ held (list (tuple q (or-zero (number-of (id e) #"Trade Cost")))))
-                             (element 2 (take-lots held q))))))
-                     '() (things (id entries) #"Entry")))))))
+                ;; What is held of a currency: every amount into its bank
+                ;; accounts (the accounts under Cash at Bank in it), oldest
+                ;; first, a lot at its cost (a purchase's Trade Cost, else its
+                ;; entry's Home Value, else undefined); every amount out takes
+                ;; from the oldest lots. [#(Quantity Cost)].
+                (let ((accounts (lists:filtermap (lambda (a) (if (=:= (unit-of (id a)) currency) (tuple 'true (id a)) 'false))
+                                                 (things (id (cash-at-bank i)) #"Account"))))
+                  (lists:foldl
+                    (lambda (line held)
+                      (let ((q (map-get line 'amount))
+                            (e (map-get line 'entry)))
+                        (if (> q 0)
+                          (++ held (list (tuple q (number-of e (if (=:= (value e #"Trade Side") #"Bought") #"Trade Cost" #"Home Value")))))
+                          (element 2 (take-lots held (- q) 'undefined)))))
+                    '() (core:account_lines (core) accounts))))))
+      (currency-shortfall :Function
+        (Do . (lambda (i currency amount)
+                ;; What paying an amount in a currency would need bought first:
+                ;; #(Held Short Rate Cost), the rate the sell rate.
+                (let ((home (home-currency i)))
+                  (if (orelse (blank? currency) (=:= currency home)) (tuple 0 0 'undefined 0)
+                    (let* ((held (lists:foldl (lambda (l t) (+ t (element 1 l))) 0 (currency-lots i currency)))
+                           (short (max 0 (- amount held)))
+                           (rate (exchange-rate i currency home 'sell)))
+                      (tuple held short rate (if (=:= rate 'undefined) 0 (round-half-up (/ (* short rate) 10000))))))))))
       (days :Function
         (Do . (lambda (date)
                 (let (((list y m d) (lists:map (fun erlang binary_to_integer 1) (binary:split date #"-" '(global)))))
@@ -3475,6 +3563,26 @@
                 (case (child (id (ledger-of i)) #"Entries")
                   ('undefined 'undefined)
                   (entries (child (id entries) reference))))))
+      (entry-shortfalls :Function
+        (Do . (lambda (i lines)
+                ;; What lines [#(AccountId Amount)] pay out of each foreign
+                ;; currency's bank accounts would need bought first:
+                ;; [#(Currency Held Short Rate Cost)], the currencies short.
+                (let* ((cash (id (cash-at-bank i)))
+                       (paid (lists:foldl
+                               (lambda (l acc)
+                                 (let (((tuple account amount) l))
+                                   (let ((unit (unit-of account)))
+                                     (if (andalso (< amount 0) (=/= unit #"") (=:= (map-get (core:get (core) account) 'parent) cash))
+                                       (maps:update_with unit (lambda (t) (- t amount)) (- amount) acc)
+                                       acc))))
+                               (map) lines)))
+                  (lists:filtermap
+                    (lambda (kv)
+                      (let* (((tuple currency amount) kv)
+                             ((tuple held short rate cost) (currency-shortfall i currency amount)))
+                        (if (> short 0) (tuple 'true (tuple currency held short rate cost)) 'false)))
+                    (lists:sort (maps:to_list paid)))))))
       (exchange-rate :Function
         (Do . (lambda (i from to side)
                 (case (existing i #"Exchange Rates" (cat (list from #" in " to)))
@@ -3705,6 +3813,16 @@
                              (list (tuple #"Locations" #"location") (tuple #"Items" #"item"))))))))))
       (home-currency :Function
         (Do . (lambda (i) (value-or (core:business i) #"Home Currency" #""))))
+      (home-value :Function
+        (Do . (lambda (i currency amount)
+                ;; A receipt of an amount of a currency in the home currency, at
+                ;; its buy rate, rounded half up; undefined for the home
+                ;; currency or no rate.
+                (let ((home (home-currency i)))
+                  (if (orelse (blank? currency) (=:= currency home)) 'undefined
+                    (case (exchange-rate i currency home 'buy)
+                      ('undefined 'undefined)
+                      (rate (round-half-up (/ (* amount rate) 10000)))))))))
       (id :Function (Do . (lambda (n) (map-get n 'id))))
       (import-statement :Function
         (Do . (lambda (i account csv)
@@ -4672,7 +4790,7 @@
                   (relate i (id node) #"Cost" (num cost))
                   card))))
       (record-settlement :Function
-        (Do . (lambda (i type counterparty reference amount date description lines)
+        (Do . (lambda (i type counterparty reference amount date description lines approved)
                 ;; A receipt (AR) or payment (AP) posted and allocated in one
                 ;; transaction: credit notes used first, then the amount as the
                 ;; lines say (invoice id, amount; the proposal when there are
@@ -4680,6 +4798,8 @@
                 (if (not (lists:member type (list #"AR" #"AP"))) (refuse #"A settlement is a receipt (AR) or a payment (AP)."))
                 (core:transaction (core)
                   (lambda ()
+                    (if (=:= type #"AP")
+                      (cover-shortfalls i (list (tuple (id (cash-in i (contact-currency i counterparty))) (- amount))) approved reference date))
                     (settlement i (map 'side type 'counterparty counterparty 'amount amount 'reference reference 'date date 'description description))
                     (let* ((used (use-credits i type counterparty date))
                            (open (open-invoices i type counterparty))
@@ -5179,6 +5299,11 @@
                         (map 'reference (name e) 'date (value-or (id e) #"Date" #"") 'description (value-or (id e) #"Description" #"")
                              'lines lines 'debit debit 'credit credit 'balanced (=:= debit credit))))
                     (things (id (staged-root i)) #"Staged Entry"))))))
+      (staged-lines :Function
+        (Do . (lambda (i e)
+                ;; A staged entry's lines, their accounts found by name:
+                ;; [#(AccountId Amount)].
+                (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) (map-get e 'lines)))))
       (staged-node :Function
         (Do . (lambda (i reference)
                 (case (child (id (staged-root i)) reference)
@@ -5365,15 +5490,19 @@
                          ((tuple taken rest) (take-layers left (- wanted units))))
                     (tuple (cons (tuple units value) taken) rest))))))
       (take-lots :Function
-        (Do . (lambda (held quantity)
-                ;; #(Cost Left): what QUANTITY cost, taken oldest first.
+        (Do . (lambda (held quantity price)
+                ;; #(Cost Left): what QUANTITY cost, taken oldest first; a lot
+                ;; of undefined cost at PRICE (home minor units a unit), or
+                ;; nothing when that is undefined too.
                 (if (orelse (=< quantity 0) (=:= held '()))
                   (tuple 0 held)
                   (let* (((cons (tuple q c) more) held)
                          (n (min quantity q))
-                         (share (round-half-up (/ (* c n) q)))
-                         (left (if (=:= n q) more (cons (tuple (- q n) (- c share)) more)))
-                         ((tuple cost rest) (take-lots left (- quantity n))))
+                         (share (cond ((=/= c 'undefined) (round-half-up (/ (* c n) q)))
+                                      ((=/= price 'undefined) (round-half-up (* n price)))
+                                      ('true 0)))
+                         (left (if (=:= n q) more (cons (tuple (- q n) (if (=:= c 'undefined) 'undefined (- c share))) more)))
+                         ((tuple cost rest) (take-lots left (- quantity n) price)))
                     (tuple (+ share cost) rest))))))
       (tax-on :Function
         (Do . (lambda (amount rate)
@@ -5976,13 +6105,13 @@
                            (list (tuple #"Counted" (num counted)))
                            (if year-end (list (tuple #"Year End Count" 'true)) '())))))
       (currency-purchase :Posting
-        (Do . (posting (currency quantity total &optional date)
+        (Do . (posting (currency quantity total &optional date reference)
                 ;; A foreign currency bought: its quantity into the cash in
                 ;; that currency, the home currency's total out of its cash,
                 ;; each through its currency's clearing account, so each
                 ;; currency balances. As BUY-<currency>[-<date>].
                 (where (home (check-trade i currency quantity total)))
-                (reference (trade-reference i #"BUY" currency date))
+                (reference (if (blank? reference) (trade-reference i #"BUY" currency date) (free-reference i reference)))
                 (date date)
                 (lines
                   (credit (cash-in i home) total)
@@ -6002,8 +6131,8 @@
                        (held (currency-lots i currency))
                        (available (lists:foldl (lambda (l t) (+ t (element 1 l))) 0 held)))
                 (check (if (> quantity available)
-                         (refuse (cat (list #"Only " (num available) #" of " currency #" bought is held: " (num quantity) #" cannot be sold.")))))
-                (where (cost (element 1 (take-lots held quantity)))
+                         (refuse (cat (list #"Only " (num available) #" of " currency #" is held: " (num quantity) #" cannot be sold.")))))
+                (where (cost (element 1 (take-lots held quantity (/ total quantity))))
                        (gain (- total cost)))
                 (reference (trade-reference i #"SELL" currency date))
                 (date date)
@@ -6232,7 +6361,11 @@
                   (element 1 order-part))
                 (relations (about of)
                            (element 2 order-part)
-                           (if (=:= payer 'undefined) '() (list (tuple #"Counterparty" (id payer))))))))
+                           (if (=:= payer 'undefined)
+                             (case (home-value i currency (+ revenue tax-due))
+                               ('undefined '())
+                               (v (list (tuple #"Home Value" (num v)))))
+                             (list (tuple #"Counterparty" (id payer))))))))
       (settlement :Posting
         (Do . (posting (side counterparty amount reference &optional date description)
                 ;; A receipt from a customer (side AR): the cash in the
@@ -6254,7 +6387,10 @@
                     (debit party-account amount)
                     (credit cash amount)))
                 (relations (list (tuple #"Counterparty" (id party)))
-                           (if (blank? description) '() (list (tuple #"Description" description)))))))
+                           (if (blank? description) '() (list (tuple #"Description" description)))
+                           (case (if receipt (home-value i (contact-currency i counterparty) amount) 'undefined)
+                             ('undefined '())
+                             (v (list (tuple #"Home Value" (num v)))))))))
       (space-conversion :Posting
         (Do . (posting (location from to quantity to-quantity installs &optional reference)
                 ;; Free space in one tier of a location converted into space
@@ -6523,7 +6659,7 @@
           (Href . "/arap/ap-payment")
           (Title . "AP Payment")))
       ("/arap/ap-payment" :Screen
-        (Intro . "A payment to a provider \u2014 debits their Accounts Payable balance, credits Cash and Bank. Their open credit notes are used first, then the amount pays their invoices, the oldest first, as proposed below: check it and save. Anything left over becomes a credit note.")
+        (Intro . "A payment to a provider \u2014 debits their Accounts Payable balance, credits Cash and Bank. Their open credit notes are used first, then the amount pays their invoices, the oldest first, as proposed below: check it and save. Anything left over becomes a credit note. When less of the provider's currency is held than the amount, the shortfall is bought first at the sell rate: its price is shown below, and saving approves it.")
         (Template . forms)
         (Title . "AP Payment")
         (- :Field
@@ -10188,7 +10324,7 @@
           ("Submit Label" . Approve)
           (Title . "Bills awaiting approval")))
       ("/vouchers/payment" :Screen
-        (Intro . "Payments to providers staged for a second person to approve. Stage one below; Approve posts it (debiting the provider, crediting Cash and Bank); Discard throws it away, posting nothing.")
+        (Intro . "Payments to providers staged for a second person to approve. Stage one below; Approve posts it (debiting the provider, crediting the bank account in their currency, first buying any of that currency not held, at the price shown); Discard throws it away, posting nothing.")
         (Template . forms)
         (Title . "Payment Batch")
         (- :Field
@@ -10215,7 +10351,7 @@
             (Reset . yes)))
         (- :Section
           (Action . postStagedEntry)
-          (Columns . "reference=Reference date=Date description=Description amount=Amount")
+          (Columns . "reference=Reference date=Date description=Description amount=Amount fx=Currency_to_buy")
           (Each . stagedPayments)
           ("Empty Text" . "No payments await approval.")
           (Name . batch)

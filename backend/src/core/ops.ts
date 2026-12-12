@@ -12,13 +12,20 @@
 import { Instance, Refused, NotFound, GLOBAL_BUSINESS, today, type Product, type Target } from './core.js';
 import type { Node, Line } from './store.js';
 import { hashPassword } from '../password.js';
-import { inCurrency, cashIn, exchangeRate } from './currency.js';
+import { inCurrency, cashIn, exchangeRate, homeValue } from './currency.js';
 
 let sequence = 0;
 /** A reference for an event the user did not name. */
 function generated(prefix: string): string {
   sequence += 1;
   return `${prefix}-${Date.now()}-${sequence}`;
+}
+
+/** A cash sale in a foreign currency's Home Value relation (none when
+ * there is no rate, or it is in the home currency). */
+function homeValueOf(inst: Instance, currency: string | undefined, amount: number): Record<string, string> {
+  const value = homeValue(inst, currency, amount);
+  return value === undefined ? {} : { 'Home Value': String(value) };
 }
 
 function optional(text: string | undefined): string | undefined {
@@ -1114,7 +1121,7 @@ export function sell(inst: Instance, trade: Trade): Node {
     const delivered = delivery(inst, 'Sales', trade, of.item, revenue);
     return inst.post(optional(trade.reference) ?? generated('SALE'), [...lines, ...delivered.lines], {
       date: optional(trade.date),
-      relations: { ...about(of), ...delivered.relations, ...(payer ? { Counterparty: payer.id } : {}) },
+      relations: { ...about(of), ...delivered.relations, ...(payer ? { Counterparty: payer.id } : homeValueOf(inst, trade.currency, revenue + tax)) },
     });
   });
 }
