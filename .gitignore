@@ -136,3 +136,5 @@ frontend/src/routes/locations/+page.svelte
 frontend/src/routes/pos/+page.svelte
 frontend/src/routes/editor/+page.svelte
 frontend/src/routes/setup/new-business/+page.svelte
+docs/pictures.mk
+docs/.pictures/

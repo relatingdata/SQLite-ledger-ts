@@ -13,10 +13,17 @@
 //   manual-pictures.ts take <file>   takes that one picture: runs the
 //                                    standalone test (or the tutorial's
 //                                    browser target) that takes it
+//   manual-pictures.ts deps          writes docs/pictures.mk: what each
+//                                    picture is made from, so make retakes
+//                                    it when any of that changes (the
+//                                    application's configuration, the
+//                                    generator, the frontend, the backend,
+//                                    the steps, or the test that takes it),
+//                                    and the pictures the manuals show
 //
 // Documented in docs/pm-testing-e2e.md, "Pictures for the manuals".
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -64,6 +71,16 @@ function takenBy(): Map<string, string> {
   return map;
 }
 
+/** Every picture each chapter of docs/ shows: chapter -> pictures. */
+function shownByChapter(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const f of readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).sort()) {
+    const pictures = [...new Set([...readFileSync(path.join(root, 'docs', f), 'utf-8').matchAll(/\((manual-images[^/\s)]*\/[\w.-]+\.png)\)/g)].map((m) => `docs/${m[1]}`))].sort();
+    if (pictures.length) out.set(`docs/${f}`, pictures);
+  }
+  return out;
+}
+
 /** picture -> the picture a Makefile rule makes it from. */
 function madeFrom(): Map<string, string> {
   const makefile = readFileSync(path.join(root, 'Makefile'), 'utf-8');
@@ -88,6 +105,51 @@ if (command === 'check') {
     process.exit(1);
   }
   console.log('✅ PASS: every picture the manuals show is taken by a test.');
+} else if (command === 'deps') {
+  // One stamp per test, tutorial or terminal capture: running it takes all
+  // its pictures at once, so make runs it once however many are stale.
+  const taken = takenBy();
+  const derived = madeFrom();
+  const chapters = shownByChapter();
+  const stamp = (name: string) => `docs/.pictures/${name}.stamp`;
+  const lines = ['# Made by scripts/manual-pictures.ts deps; see docs/pm-testing-e2e.md, "Pictures for the manuals".', ''];
+  const stamps = new Map<string, { deps: string[]; recipe: string }>();
+  const pictureStamp = new Map<string, string>();
+  const all = new Set([...chapters.values()].flat());
+  for (const picture of [...all].sort()) {
+    const dir = path.dirname(picture);
+    if (dir in TERMINAL_TARGETS) {
+      const t = TERMINAL_TARGETS[dir];
+      const fixture = `shared-fixtures/${dir.replace(/^docs\/manual-images-/, '').replace(/-tui$/, '')}-steps.csv`;
+      stamps.set(stamp(t), { deps: [fixture, '$(PICTURE_INPUTS)', '$(TUI_INPUTS)'], recipe: `$(MAKE) --no-print-directory ${t}` });
+      pictureStamp.set(picture, stamp(t));
+      continue;
+    }
+    const source = taken.get(picture) ?? (derived.has(picture) ? taken.get(derived.get(picture)!) : undefined);
+    if (!source) continue;
+    const base = path.basename(source, '.csv');
+    const control = source.replace(/\.csv$/, '.control.csv');
+    const make = TUTORIAL_TARGETS[source];
+    stamps.set(stamp(base), {
+      deps: [source, control, '$(PICTURE_INPUTS)'],
+      recipe: make ? `$(MAKE) --no-print-directory ${make}` : `$(RUN_SCRIPT) scripts/run-step-tests.ts ui ${base}`,
+    });
+    if (!derived.has(picture)) pictureStamp.set(picture, stamp(base));
+  }
+  for (const [s2, { deps, recipe }] of [...stamps].sort()) {
+    lines.push(`${s2}: ${deps.join(' ')} | ensure-servers`, `\t${recipe}`, '\t@mkdir -p $(@D) && touch $@', '');
+  }
+  for (const [picture, s2] of [...pictureStamp].sort()) {
+    lines.push(`${picture}: ${s2}`, '\t@test -f $@ || { echo "$@ was not taken by its test."; exit 1; }', '\t@touch $@', '');
+  }
+  // No rule makes a chapter depend on its pictures: the chapters are what
+  // this file is made from, so such a rule would take pictures whenever
+  // make reads it. The manuals' targets depend on these lists instead.
+  const of = (keep: (chapter: string) => boolean) => [...new Set([...chapters].filter(([c]) => keep(c)).flatMap(([, p]) => p))].sort().join(' ');
+  lines.push(`USER_MANUAL_PICTURES := ${of((c) => /\/user-manual-ch/.test(c))}`, '');
+  lines.push(`TERMINAL_PICTURES := ${of((c) => /\/user-manual-ch(7-terminal|\d+b-[\w-]+-tui)\.md$/.test(c))}`, '');
+  writeFileSync(path.join(root, 'docs/pictures.mk'), lines.join('\n'));
+  console.log(`Wrote docs/pictures.mk: ${all.size} picture(s), ${stamps.size} test(s) that take them.`);
 } else if (command === 'take' && target && path.dirname(target) in TERMINAL_TARGETS) {
   process.exit(spawnSync('make', [TERMINAL_TARGETS[path.dirname(target)]], { cwd: root, stdio: 'inherit' }).status ?? 1);
 } else if (command === 'take' && target) {
@@ -102,6 +164,6 @@ if (command === 'check') {
     : spawnSync(runtime.split(' ')[0], [...runtime.split(' ').slice(1), 'scripts/run-step-tests.ts', 'ui', path.basename(file, '.csv')], { cwd: root, stdio: 'inherit' });
   process.exit(r.status ?? 1);
 } else {
-  console.error('Usage: manual-pictures.ts check | take <docs/manual-images/x.png>');
+  console.error('Usage: manual-pictures.ts check | deps | take <docs/manual-images/x.png>');
   process.exit(2);
 }

@@ -1,4 +1,4 @@
-.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace terminal-pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-http test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
+.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-e2e-tutorials-http test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -305,9 +305,8 @@ format-application-config:
 # The exact, same, real tutorial fixture, driven through an actual,
 # real, live browser instead - genuinely proving the real UI screens
 # themselves, not just the backend functions behind them.
-test-e2e-tutorial-browser: reset-db ensure-servers
-	@echo "Running the real, augmented tutorial fixture via the real, driven UI path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+test-e2e-tutorial-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui tutorial
 
 # The Manufacturing tutorial (Stage 6 of the three-tutorial-chapters
 # plan, docs/user-manual-ch4-manufacturing-tutorial.md) - a wholly
@@ -325,15 +324,12 @@ test-e2e-border-tutorial: reset-db
 
 # The same border fixture through a real browser, and through the
 # terminal front end.
-test-e2e-border-tutorial-browser: reset-db ensure-servers
-	@echo "Running the border trading tutorial fixture via the real, driven UI path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+test-e2e-border-tutorial-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui border-tutorial
 
-test-e2e-border-tutorial-text: generate reset-db tui-renderer
-	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
-	@$(MAKE) --no-print-directory ensure-servers
+test-e2e-border-tutorial-text: generate tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path text --non-interactive
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text border-tutorial
 
 test-e2e-manufacturing-tutorial: reset-db
 	@echo "Running the real Manufacturing tutorial fixture via the API path..."
@@ -343,9 +339,8 @@ test-e2e-manufacturing-tutorial: reset-db
 # an actual, real, live browser - genuinely proving the real
 # "Bill of Materials" UI card on items/+page.svelte (already live,
 # unmodified, Material-only), not just the backend functions behind it.
-test-e2e-manufacturing-tutorial-browser: reset-db ensure-servers
-	@echo "Running the real Manufacturing tutorial fixture via the real, driven UI path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+test-e2e-manufacturing-tutorial-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui manufacturing-tutorial
 
 # The Project Builder tutorial (Stage 7 of the three-tutorial-chapters
 # plan, docs/user-manual-ch5-project-builder-tutorial.md /
@@ -372,18 +367,34 @@ test-e2e-project-builder-tutorial: reset-db
 # re-proves the handful of real, pre-existing UI screens this fixture
 # also exercises (Create Business, Create Location/Provider/Customer/
 # Item, Post, the three report pages).
-test-e2e-project-builder-tutorial-browser: reset-db ensure-servers
-	@echo "Running the real Project Builder tutorial fixture via the real, driven UI path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path ui --non-interactive --fallback-to-api
+test-e2e-project-builder-tutorial-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui project-builder-tutorial
 
 # The tutorial's first step (Login) through the terminal UI: builds tui/
 # and runs step-runner.ts --path text (docs/pm-testing-e2e.md, "`--path
 # text` — driving the terminal UI", which says why only one step runs).
-test-e2e-tutorial-text: generate reset-db tui-renderer
-	@rm -f $(HOME)/.sql-ledger-ts-tui/local-storage.json
-	@$(MAKE) --no-print-directory ensure-servers
+# Each tutorial in the browser and in the terminal UI, through
+# run-step-tests.ts ui and text: the servers restarted on a fresh database
+# first, every check made through the running server's frontend API. See
+# docs/pm-testing-e2e.md, "The tutorials in the browser and the terminal".
+test-e2e-manufacturing-tutorial-text: generate tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path text --non-interactive
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text manufacturing-tutorial
+
+test-e2e-project-builder-tutorial-text: generate tui-renderer
+	cd tui && $(RUN_NPM_SCRIPT) build
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text project-builder-tutorial
+
+test-e2e-tutorials-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui tutorials
+
+test-e2e-tutorials-text: generate tui-renderer
+	cd tui && $(RUN_NPM_SCRIPT) build
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text tutorials
+
+test-e2e-tutorial-text: generate tui-renderer
+	cd tui && $(RUN_NPM_SCRIPT) build
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text tutorial
 
 # The one, real, test-runner-driven way every non-English translation
 # in shared-fixtures/translations.csv is ever loaded into a running
@@ -731,62 +742,28 @@ USER_MANUAL_CHAPTERS := \
 # screenshot" step that ran regardless of which chapters actually
 # needed one. Touching this list only when a real, new screenshot
 # reference is added to a chapter keeps it honest.
-USER_MANUAL_SCREENSHOTS := \
-	docs/manual-images/ap_payment.png \
-	docs/manual-images/ap_purchase.png \
-	docs/manual-images/ar_receipt.png \
-	docs/manual-images/ar_sale.png \
-	docs/manual-images/cash_purchase.png \
-	docs/manual-images/cash_sale.png \
-	docs/manual-images/general_journal.png \
-	docs/manual-images/hr_wages.png \
-	docs/manual-images/m_balance_sheet.png \
-	docs/manual-images/m_business_setup.png \
-	docs/manual-images/m_choose_business.png \
-	docs/manual-images/m_configuration_landing.png \
-	docs/manual-images/m_contact_persons.png \
-	docs/manual-images/m_home.png \
-	docs/manual-images/m_locations.png \
-	docs/manual-images/m_login.png \
-	docs/manual-images/m_multi_location_schedule.png \
-	docs/manual-images/m_new_business.png \
-	docs/manual-images/m_items_new_category.png \
-	docs/manual-images/m_po_supplier_matching.png \
-	docs/manual-images/pos_terminal.png \
-	docs/manual-images/projects.png \
-	docs/manual-images/purchase_order.png \
-	docs/manual-images/sales_order.png \
-	docs/manual-images/stock_dispatch.png \
-	docs/manual-images/stock_receipt.png \
-	docs/manual-images/stock_take.png \
-	docs/manual-images/stock_transfer.png \
-	docs/manual-images/storage_origin_verified.png \
-	docs/manual-images/write_offs.png
+# The manuals' pictures. docs/pictures.mk (scripts/manual-pictures.ts
+# deps) says what each picture is made from: the test or tutorial that
+# takes it, its steps, and PICTURE_INPUTS, everything a screen is drawn
+# from (the application's configuration, the generator, the frontend and
+# the backend; for the terminal's, TUI_INPUTS too). A picture is retaken
+# when any of that is newer, each test run once for all it takes. It
+# also lists the pictures the User Manual shows (USER_MANUAL_PICTURES)
+# and its terminal part (TERMINAL_PICTURES). See docs/pm-testing-e2e.md,
+# "Pictures for the manuals".
+PICTURE_INPUTS := application/application.entities $(wildcard generator/src/*.lfe) shared-fixtures/screens.csv \
+	$(wildcard shared-fixtures/common/*.csv) $(wildcard frontend/src/lib/*.ts frontend/src/lib/*.svelte frontend/src/*.css frontend/src/*.html) \
+	$(wildcard backend/src/*.ts backend/src/core/*.ts backend/src/entities/*.ts)
+TUI_INPUTS := $(wildcard tui/src/*.ts tui/src/*.svelte tui/src/app/*) $(wildcard backend/scripts/capture-*.ts)
+PICTURE_GOALS := manual manual-terminal pictures docs/%
+ifneq ($(filter $(PICTURE_GOALS),$(MAKECMDGOALS)),)
+include docs/pictures.mk
+endif
+docs/pictures.mk: scripts/manual-pictures.ts $(wildcard docs/*.md) $(wildcard shared-fixtures/tests/*.control.csv) $(wildcard shared-fixtures/*-steps.control.csv)
+	$(RUN_SCRIPT) scripts/manual-pictures.ts deps
 
-# A picture the manual shows is taken by the test whose control file
-# names it in its screenshot column, run in the browser (the tutorials
-# by their own browser targets); scripts/manual-pictures.ts finds that
-# test. `make check-manual-pictures` checks every picture has one. See
-# docs/pm-testing-e2e.md, "Pictures for the manuals".
-docs/manual-images/%.png: | ensure-servers
-	$(RUN_SCRIPT) scripts/manual-pictures.ts take $@
-
-docs/manual-images-tutorial/%.png:
-	$(RUN_SCRIPT) scripts/manual-pictures.ts take $@
-
-# The terminal chapters' pictures, drawn from the terminal's own screens
-# by their chapter's capture target.
-docs/manual-images-tutorial-tui/%.png docs/manual-images-manufacturing-tutorial-tui/%.png docs/manual-images-project-builder-tutorial-tui/%.png:
-	$(RUN_SCRIPT) scripts/manual-pictures.ts take $@
-
-# Every terminal picture the chapters show: for each tutorial with one
-# missing, its capture target is run once, which draws all of its.
-terminal-pictures:
-	@for d in tutorial manufacturing-tutorial project-builder-tutorial; do \
-	  for p in $$(grep -oh "manual-images-$$d-tui/[A-Za-z0-9_.-]*\.png" docs/user-manual-ch*.md | sort -u); do \
-	    if [ ! -f docs/$$p ]; then $(MAKE) --no-print-directory docs/$$p || exit 1; break; fi; \
-	  done; \
-	done
+# Every picture the User Manual shows, taken or retaken as needed.
+pictures: $(USER_MANUAL_PICTURES)
 
 check-manual-pictures:
 	$(RUN_SCRIPT) scripts/manual-pictures.ts check
@@ -796,7 +773,7 @@ check-manual-pictures:
 check-step-tests: generate
 	$(RUN_SCRIPT) scripts/check-step-tests.ts
 
-manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_SCREENSHOTS) terminal-pictures
+manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_PICTURES)
 	$(RUN_SCRIPT) scripts/build-user-manual.ts
 	cd docs && pandoc user-manual.md -o ../sql-ledger-ts_User_Manual.pdf \
 	  --pdf-engine=xelatex -V documentclass=book -V geometry:margin=1in \
@@ -805,9 +782,9 @@ manual: scripts/build-user-manual.ts $(USER_MANUAL_CHAPTERS) $(USER_MANUAL_SCREE
 
 # The User Manual's part on the terminal UI on its own (Chapter 7 and
 # the three tutorials in the terminal, 3b, 4b and 5b), from the pictures
-# the tutorial-section-user-manual-*-tui targets draw (terminal-pictures).
+# the tutorial-section-user-manual-*-tui targets draw (docs/pictures.mk).
 TERMINAL_CHAPTERS = docs/user-manual-ch7-terminal.md docs/user-manual-ch3b-tutorial-tui.md docs/user-manual-ch4b-manufacturing-tutorial-tui.md docs/user-manual-ch5b-project-builder-tutorial-tui.md
-manual-terminal: $(TERMINAL_CHAPTERS) terminal-pictures
+manual-terminal: $(TERMINAL_CHAPTERS) $(TERMINAL_PICTURES)
 	cd docs && pandoc user-manual-ch7-terminal.md user-manual-ch3b-tutorial-tui.md \
 	  user-manual-ch4b-manufacturing-tutorial-tui.md user-manual-ch5b-project-builder-tutorial-tui.md \
 	  -o ../sql-ledger-ts_The_Terminal.pdf \
@@ -906,119 +883,6 @@ HISTORICAL_MANUAL_CHAPTERS := \
 	docs/business-admin-role-and-enforcement-design.md \
 	docs/active-ledger-design.md \
 	docs/role-routes-matrix.md
-
-# docs/screens-staging-triggers-functions.md references 17 specific
-# screenshots directly - a real, explicit Make dependency, so this
-# chapter is genuinely stale if any of them are missing or updated.
-# (Only the Historical Design & Decision Log still compiles this
-# chapter - the lean Programmer's Manual no longer includes it.)
-docs/screens-staging-triggers-functions.md: \
-	docs/manual-images/ar_sale.png \
-	docs/manual-images/ar_receipt.png \
-	docs/manual-images/ap_purchase.png \
-	docs/manual-images/ap_payment.png \
-	docs/manual-images/cash_sale.png \
-	docs/manual-images/cash_purchase.png \
-	docs/manual-images/pos_terminal.png \
-	docs/manual-images/general_journal.png \
-	docs/manual-images/purchase_order.png \
-	docs/manual-images/sales_order.png \
-	docs/manual-images/stock_receipt.png \
-	docs/manual-images/stock_dispatch.png \
-	docs/manual-images/stock_transfer.png \
-	docs/manual-images/stock_take.png \
-	docs/manual-images/write_offs.png \
-	docs/manual-images/hr_wages.png \
-	docs/manual-images/projects.png
-
-# The same, real, explicit treatment for the 5 other real,
-# screenshot-embedding chapters found to be missing it - confirmed
-# directly, per direct request, none of these had individual Make
-# dependencies on their own specific screenshots before this.
-docs/user-manual-ch1-introduction.md: \
-	docs/manual-images/m_login.png \
-	docs/manual-images/m_choose_business.png \
-	docs/manual-images/m_home.png
-
-docs/user-manual-ch2-configuration.md: \
-	docs/manual-images/m_configuration_landing.png \
-	docs/manual-images/m_new_business.png \
-	docs/manual-images/m_business_setup.png \
-	docs/manual-images/m_multi_location_schedule.png \
-	docs/manual-images/m_locations.png \
-	docs/manual-images/m_items_new_category.png \
-	docs/manual-images/storage_origin_verified.png \
-	docs/manual-images/m_po_supplier_matching.png \
-	docs/manual-images/m_balance_sheet.png \
-	docs/manual-images/m_contact_persons.png
-
-# Regenerated to match the real screenshot names this chapter actually
-# embeds (shared-fixtures/tutorial-steps.control.csv's own screenshot
-# column) - the previous t01..t17 list named files this chapter had
-# already stopped referencing, so `make manual` could miss a real,
-# needed rebuild whenever only a screenshot changed. Re-derive with:
-# grep -oE 'manual-images-tutorial/[a-zA-Z0-9_.-]+\.png' docs/user-manual-ch3-tutorial.md | sort -u
-docs/user-manual-ch3-tutorial.md: \
-	docs/manual-images-tutorial/bank_account_nominated.png \
-	docs/manual-images-tutorial/bank_currency_structure_built.png \
-	docs/manual-images-tutorial/cash_purchase_done.png \
-	docs/manual-images-tutorial/cash_purchase_ice_done.png \
-	docs/manual-images-tutorial/cash_sale_ice_done.png \
-	docs/manual-images-tutorial/category_beer_created.png \
-	docs/manual-images-tutorial/employee_created.png \
-	docs/manual-images-tutorial/ice_balance_sheet_after_close.png \
-	docs/manual-images-tutorial/ice_phase_books_closed.png \
-	docs/manual-images-tutorial/ice_profit_and_loss_after_close.png \
-	docs/manual-images-tutorial/ice_trial_balance_after_close.png \
-	docs/manual-images-tutorial/item_amber_ale_created.png \
-	docs/manual-images-tutorial/item_cost_set.png \
-	docs/manual-images-tutorial/item_highland_single_malt_created.png \
-	docs/manual-images-tutorial/item_ice_created.png \
-	docs/manual-images-tutorial/journal_entry_posted.png \
-	docs/manual-images-tutorial/journal_line_1_staged.png \
-	docs/manual-images-tutorial/journal_line_2_staged.png \
-	docs/manual-images-tutorial/login_landing.png \
-	docs/manual-images-tutorial/new_business_created.png \
-	docs/manual-images-tutorial/pl_by_category_detailed.png \
-	docs/manual-images-tutorial/pl_by_division_consolidated.png \
-	docs/manual-images-tutorial/pl_by_item_single_row.png \
-	docs/manual-images-tutorial/provider_created.png \
-	docs/manual-images-tutorial/purchase_order_placed.png \
-	docs/manual-images-tutorial/rent_expense_posted.png \
-	docs/manual-images-tutorial/retail_created.png \
-	docs/manual-images-tutorial/rollover_to_new_period_done.png \
-	docs/manual-images-tutorial/second_capital_investment_posted.png \
-	docs/manual-images-tutorial/session_switched.png \
-	docs/manual-images-tutorial/session_switched_to_new_ledger.png \
-	docs/manual-images-tutorial/structure_popup_category_added.png \
-	docs/manual-images-tutorial/structure_popup_division_added.png \
-	docs/manual-images-tutorial/structure_popup_location_added.png \
-	docs/manual-images-tutorial/structure_popup_move_ho.png \
-	docs/manual-images-tutorial/structure_popup_move_msc.png \
-	docs/manual-images-tutorial/transfer_done.png
-
-docs/user-manual-appendix-screens.md: \
-	docs/manual-images/pos_terminal.png \
-	docs/manual-images/general_journal.png \
-	docs/manual-images/ar_sale.png \
-	docs/manual-images/ar_receipt.png \
-	docs/manual-images/sales_order.png \
-	docs/manual-images/stock_dispatch.png \
-	docs/manual-images/ap_purchase.png \
-	docs/manual-images/ap_payment.png \
-	docs/manual-images/purchase_order.png \
-	docs/manual-images/stock_receipt.png \
-	docs/manual-images/stock_take.png \
-	docs/manual-images/write_offs.png \
-	docs/manual-images/cash_sale.png \
-	docs/manual-images/cash_purchase.png \
-	docs/manual-images/hr_wages.png \
-	docs/manual-images/stock_transfer.png \
-	docs/manual-images/projects.png
-
-docs/scoped-uniqueness-and-location-accounting.md: \
-	docs/manual-images/pm_new_new_pl_location_axis.png \
-	docs/manual-images/pm_translations_add_word.png
 
 historical-manual: scripts/build-historical-manual.ts scripts/manual-builder.ts docs/historical-manual-frontmatter.md $(HISTORICAL_MANUAL_CHAPTERS)
 	$(RUN_SCRIPT) scripts/build-historical-manual.ts

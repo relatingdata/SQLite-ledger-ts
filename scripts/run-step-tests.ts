@@ -8,6 +8,8 @@
 //                                   servers, `make reset-db ensure-servers`
 //                                   before each test, each check made
 //                                   through the frontend API
+//   run-step-tests.ts text [name…]  the terminal UI (tui/, built) against
+//                                   the running servers, as ui
 //   run-step-tests.ts erl [name…]   through the frontend API over HTTP to
 //                                   the Erlang backend (`make
 //                                   backend-erlang`), started for each
@@ -29,8 +31,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testsDir = path.join(root, 'shared-fixtures', 'tests');
 const [mode = 'api', ...only] = process.argv.slice(2);
-if (mode !== 'api' && mode !== 'ui' && mode !== 'erl') {
-  console.error('Usage: run-step-tests.ts api|ui|erl [test-name …]');
+if (mode !== 'api' && mode !== 'ui' && mode !== 'text' && mode !== 'erl') {
+  console.error('Usage: run-step-tests.ts api|ui|text|erl [test-name …]');
   process.exit(2);
 }
 const runtime = process.env.RUN_SCRIPT ?? 'npx tsx';
@@ -108,6 +110,8 @@ for (const name of tests) {
     env.STEP_RUNNER_API_URL = 'http://localhost:3001';
     const reset = spawnSync('make', ['-s', 'reset-db', 'ensure-servers'], { cwd: root, stdio: 'inherit', env });
     if (reset.status !== 0) { failed.push(name); continue; }
+    // The terminal UI starts from nothing it kept from a run before.
+    if (mode === 'text') rmSync(path.join(process.env.HOME ?? '', '.sql-ledger-ts-tui', 'local-storage.json'), { force: true });
   }
   const [cmd, ...cmdArgs] = runtime.split(' ');
   const run = spawnSync(

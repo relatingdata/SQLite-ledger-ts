@@ -364,10 +364,33 @@ terminal chapters' pictures are captured at.
   `STEP_RUNNER_TEXT_SCREENS` names a folder; a failed step's terminal
   text is in `/tmp/step-runner-failures/text/<step>.txt`.
 
-`make test-e2e-tutorial-text` removes the TUI's kept `localStorage`,
-starts the servers (`ensure-servers`, since `reset-db` stops the
-backend), builds the TUI and runs the whole tutorial on this path. It
-is in no gate and not in CI.
+`run-step-tests.ts text` runs a test or tutorial on this path as `ui`
+runs it in the browser (*The tutorials in the browser and the
+terminal*, below), first removing the TUI's kept `localStorage`.
+
+### The tutorials in the browser and the terminal
+
+Each tutorial runs on every path, through `run-step-tests.ts`, which
+restarts the servers on a fresh database first (`make reset-db
+ensure-servers`) and makes every check through the running server's
+frontend API (`STEP_RUNNER_API_URL`), so what is checked is what the
+screens did:
+
+```
+make test-e2e-tutorials              # the four on the API path, in process (CI)
+make test-e2e-tutorials-browser      # the four in the browser (run-step-tests.ts ui tutorials)
+make test-e2e-tutorials-text         # the four in the terminal UI (run-step-tests.ts text tutorials)
+make test-e2e-tutorial-browser       # one of them: also manufacturing-, project-builder-, border-tutorial
+make test-e2e-tutorial-text          # the same, in the terminal UI (also test-e2e-manufacturing-tutorial-text,
+                                     # test-e2e-project-builder-tutorial-text, test-e2e-border-tutorial-text)
+make test-steps-erlang               # every test and the four on the Erlang backend
+```
+
+A step that fails in the browser or the terminal fails the tutorial: it
+is not made again through the frontend API instead. The browser and
+terminal targets build what they need (`generate`; the TUI and its
+renderer for `text`). They are in no gate and not in CI, which runs
+`make test` and the API path.
 
 ### Structural verification, not golden figures — the ledger-isolation checks
 
@@ -827,15 +850,31 @@ line-drawing characters as solid lines with rounded corners.
 `--list-screenshots`:
 
 ```
-make check-manual-pictures                  # every picture shown is taken by a test (a gate)
-make docs/manual-images/m_login.png         # takes one: runs the test that takes it, in the browser
+make check-manual-pictures      # every picture shown is taken by a test (a gate)
+make pictures                   # takes, or retakes, every picture the User Manual shows that is out of date
+make docs/manual-images/m_login.png   # that one, the same way
 ```
 
-`make docs/manual-images/x.png` runs `manual-pictures.ts take`, which
-runs that test through `run-step-tests.ts ui` (a tutorial's picture,
-through the tutorial's browser target; a terminal picture, through its
-chapter's capture target). The pictures are not tracked;
-`make manual` takes any that are missing.
+**What a picture is made from.** `manual-pictures.ts deps` writes
+`docs/pictures.mk` (not tracked; remade when a chapter or a control
+file changes), which `make manual`, `make manual-terminal`, `make
+pictures` and `make docs/…` read. For each test or tutorial that takes
+pictures it has a stamp (`docs/.pictures/<test>.stamp`), made from the
+test's steps and control file and from `PICTURE_INPUTS`: everything a
+screen is drawn from, the application's configuration
+(`application/application.entities`), the generator
+(`generator/src/*.lfe`), `shared-fixtures/screens.csv` and the common
+steps, the frontend (`frontend/src/lib/`, its styles) and the backend
+(`backend/src/`); a terminal capture's stamp also from `TUI_INPUTS`
+(`tui/src/`, the capture scripts). When any of those is newer, the
+stamp's test runs once, in the browser (`run-step-tests.ts ui`, a
+tutorial's browser target, or a terminal chapter's capture target),
+retaking every picture it takes. Each picture depends on its stamp, and
+is refused if its test did not take it. It also lists the pictures the
+User Manual shows (`USER_MANUAL_PICTURES`), which `make manual` and
+`make pictures` depend on, and those of its terminal part
+(`TERMINAL_PICTURES`), which `make manual-terminal` does. The pictures
+are not tracked.
 
 ## Running everything, in CI or before delivering a change
 
