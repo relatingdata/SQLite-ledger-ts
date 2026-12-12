@@ -1,7 +1,7 @@
 # The manual and the code may not differ. Every push and pull request runs
-# the unit tests, the standalone tests through the core's frontend API and
-# every manual gate (`make test`, which ends with `make check-manual`), and
-# the four tutorials (`make test-e2e-tutorials`).
+# the unit tests, every standalone test and the four tutorials on the
+# Erlang backend, and every manual gate (`make test`, which ends with
+# `make check-manual`).
 # Documented in docs/pm-build-and-tooling.md, "Gates".
 name: check
 on:
@@ -20,7 +20,5 @@ jobs:
           otp-version: '25'
       - name: Install
         run: make install
-      - name: Unit tests and the manual gates
+      - name: Unit tests, the tests and tutorials on the Erlang backend, and the manual gates
         run: make test
-      - name: The four tutorials
-        run: make test-e2e-tutorials

@@ -183,6 +183,10 @@ test-unit: test-unit-calls
 check-hierarchy-names:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-hierarchy-names.ts
 
+# The TypeScript backend is retired from maintenance (docs/pm-system-overview.md).
+check-typescript-backend-frozen:
+	cd backend && $(RUN_SCRIPT) ../scripts/check-typescript-backend-frozen.ts
+
 # Every posting rule reached by a test (docs/pm-testing-e2e.md).
 check-posting-rules-tested:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts
@@ -202,14 +206,14 @@ check-unit-levels:
 
 test: generate
 	$(MAKE) test-unit
-	$(MAKE) test-steps
+	$(MAKE) test-steps-erlang
 	$(MAKE) check-manual
 
 # The manual and the code may not differ. Every gate runs and reports, and
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-translations check-typescript-backend-frozen check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \

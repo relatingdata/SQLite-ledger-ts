@@ -16,7 +16,7 @@
 | `make test-unit` | The unit tests in five levels, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core` and `test-unit-calls`, each depending on the one before (*Testing: Unit*, "Levels") |
 | `make core-erlang` | Compiles the core in Erlang (`core/core.erl`) into `core/ebin/`, first fetching and building esqlite (`core/fetch_deps.sh`) when it is not there (*The Core Middleware*, "The core in Erlang") |
 | `make test-steps` / `make test-steps-browser` | The standalone tests in `shared-fixtures/tests/`, through the core's frontend API in process or in the browser, each on a fresh database (`scripts/run-step-tests.ts`; `TEST=a,b` runs only those) — see the Testing: E2E chapter, "Standalone tests" |
-| `make test-e2e-tutorials` | The Retail, Manufacturing, Project Builder and Border Trading fixtures on the API path: every step through the core's frontend API in process (*The Core Middleware*, "Running it") |
+| `make test-e2e-tutorials` | The Retail, Manufacturing, Project Builder and Border Trading fixtures on the frozen TypeScript backend's API path: every step through the core's frontend API in process (*The Core Middleware*, "Running it") |
 | `make test-e2e-tutorials-http` | The same four fixtures over real HTTP: starts a backend on `CORE_HTTP_PORT` (default 3101), runs the step runner with `STEP_RUNNER_API_URL`, stops the server |
 | `make test-e2e-tutorial-text` | Builds the terminal UI and runs the tutorial through it (*Testing: The Test-Runner*, "`--path text` — driving the terminal UI") |
 | `make reset-db` | Stops a running backend and deletes `backend/data/core.sqlite`; the core installs itself afresh when it is next opened |
@@ -118,7 +118,14 @@ committed, pushed or merged unnoticed:
 - before every commit, in `githooks/pre-commit`, which `make install`
   enables (`git config core.hooksPath githooks`);
 - on every push and pull request, in `.github/workflows/check.yml`
-  (`make install`, `make test`, and `make test-e2e-tutorials`).
+  (`make install` and `make test`).
+
+`make test` runs the unit tests (`make test-unit`), every standalone
+test and the four tutorials on the Erlang backend, checking every
+posting rule was posted (`make test-steps-erlang`), then `make
+check-manual`. The frozen TypeScript backend's own runs (`make
+test-steps`, `make test-e2e-tutorials`) stay available while the
+screens use it, but are in neither.
 
 None of them has a baseline or an exception list: each gate passes only
 when the manual and the code agree.
@@ -138,6 +145,7 @@ when the manual and the code agree.
 | `check-translations` | Every menu, screen and frontend text has a translation in every language, English included (*Translations*). |
 | `check-hierarchy-names` | No hierarchy a business names for itself (the fixtures' Division, Category, Size, ...) is a string literal in the code (*Domain Concepts*, "No hierarchy name is in the code"). |
 | `check-unit-levels` | Every unit test file is in exactly one level of `make test-unit` (`scripts/check-unit-levels.ts`). |
+| `check-typescript-backend-frozen` | Every file of `backend/src` but `backend/src/entities/` is as it was when the TypeScript backend was retired from maintenance: their fingerprint (`scripts/check-typescript-backend-frozen.ts`, a SHA-256 over each file's path and contents) is the one *System Overview* states. |
 | `check-backend-types` | `backend/src`, `shared-fixtures` and every script in `backend/scripts` type-check (`tsc --noEmit`, then `tsc -p backend/tsconfig.scripts.json`, which also allows `.ts` import paths as tsx does). A script that calls something the core no longer has fails here. |
 
 Other checks, not part of `check-manual`:

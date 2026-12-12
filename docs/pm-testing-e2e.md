@@ -386,20 +386,20 @@ frontend API (`STEP_RUNNER_API_URL`), so what is checked is what the
 screens did:
 
 ```
-make test-e2e-tutorials              # the four on the API path, in process (CI)
+make test-e2e-tutorials              # the four on the frozen TypeScript backend, in process
 make test-e2e-tutorials-browser      # the four in the browser (run-step-tests.ts ui tutorials)
 make test-e2e-tutorials-text         # the four in the terminal UI (run-step-tests.ts text tutorials)
 make test-e2e-tutorial-browser       # one of them: also manufacturing-, project-builder-, border-tutorial
 make test-e2e-tutorial-text          # the same, in the terminal UI (also test-e2e-manufacturing-tutorial-text,
                                      # test-e2e-project-builder-tutorial-text, test-e2e-border-tutorial-text)
-make test-steps-erlang               # every test and the four on the Erlang backend
+make test-steps-erlang               # every test and the four on the Erlang backend (make test, CI)
 ```
 
 A step that fails in the browser or the terminal fails the tutorial: it
 is not made again through the frontend API instead. The browser and
 terminal targets build what they need (`generate`; the TUI and its
 renderer for `text`). They are in no gate and not in CI, which runs
-`make test` and the API path.
+`make test`.
 
 ### Structural verification, not golden figures — the ledger-isolation checks
 
@@ -888,11 +888,12 @@ are not tracked.
 ## Running everything, in CI or before delivering a change
 
 ```
-make test && make test-e2e && make test-steps-browser && make test-e2e-tutorials
+make test && make test-steps-browser && make test-e2e-tutorials-browser && make test-e2e-tutorials-text
 ```
 
-`make test` runs the unit tests, the standalone tests on the API path
-and every gate. `make test-e2e` is the full simulation's exact
-figures. `make test-steps-browser` runs the standalone tests in the
-browser, and `make test-e2e-tutorials` the three tutorials (each also
-has a `-browser` target).
+`make test` runs the unit tests, every standalone test and the four
+tutorials on the Erlang backend, and every gate (CI runs it). `make
+test-steps-browser` runs the standalone tests in the browser, and the
+last two the four tutorials in the browser and the terminal UI; those
+three still run against the frozen TypeScript backend, which serves the
+screens until the Erlang backend does.
