@@ -578,6 +578,12 @@ export const EINVOICE_CALLS: Record<string, CoreCall> = {
     params: ['invoiceType', 'businessName', 'ledger', 'reference', 'counterpartyName', 'invoiceDate', 'description', 'locationName', 'revenueOrExpenseAccount', 'taxAccount'],
     run: (a, s, _t, lines) => ({ row: [postOnAccount(inst(a, s), a, invoiceLines(lines)).id] }),
   },
+  // An on-account invoice of one line that is not stock (for the step runner).
+  postOnAccountInvoiceSimple: {
+    params: ['invoiceType', 'businessName', 'ledger', 'reference', 'counterpartyName', 'invoiceDate', 'description', 'amountMinor', 'taxMinor'],
+    run: (a, s) =>
+      ({ row: [postOnAccount(inst(a, s), { ...a, locationName: '', revenueOrExpenseAccount: '', taxAccount: '' }, invoiceLines([[a.description, '', '', a.amountMinor, a.taxMinor, '']])).id] }),
+  },
   exportInvoiceAsEInvoice: {
     params: ['id'],
     run: (a, s) => {

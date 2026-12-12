@@ -197,7 +197,11 @@ A posting rule says which accounts an event debits and credits, and by
 how much, as data the loader compiles (`loader:posting`). Every journal
 entry the Erlang backend posts is posted by one: the loader refuses to
 compile a function (other than `post`, which the rules call) or a call
-that posts directly, naming it (`loader:only_rules_post`). A rule may
+that posts directly, naming it (`loader:only_rules_post`). Each rule
+first says it posted (`loader:posted`): with `POSTING_RULES_LOG` set,
+its name is written to that file, a line each time, which is how
+`make test-steps-erlang` checks every rule was posted (*Testing: End
+to End*, "Every posting rule tested"). A rule may
 be given another ledger's instance (`for-ledger`) to post there. Each field
 is bound by its name: one before `&optional` is refused when missing
 ("A posting needs its FIELD."), one after it is `undefined`; `fields`
@@ -228,7 +232,6 @@ does not balance.
 |---|---|---|---|
 | `sell` | item, quantity, unit \| location, counterparty, tax, currency, reference (`SALE-…`), date, order | the customer, or the cash in the currency: price and tax; for stock, Cost of Goods Sold at the first-in, first-out cost and Units Sold the quantity | Sales Revenue the price; Sales Tax Payable the tax; for stock, Inventory the cost and On Hand the quantity |
 | `purchase` | the same (`PURCHASE-…`) | stock: Inventory the cost (a new layer) and On Hand the quantity; anything else: Cost of Goods Sold; Purchases Tax Claimed the tax | the provider, or Cash and Bank: cost and tax; for stock, Units Bought the quantity |
-| `payment` | counterparty, amount \| reference (`PAYMENT-…`), date | from a customer (an asset account): Cash and Bank; to anyone else: them | the other |
 | `settlement` | side, counterparty, amount, reference \| date, description | a receipt (AR): the cash in the customer's currency; a payment (AP): the provider's account | the other |
 | `invoicing` | invoice (the entity), account \| tax-account | a sale (AR): the customer, total and tax; a purchase (AP): the account and the tax account | a sale: the account the total, the tax account the tax; a purchase: the provider |
 | `stock-receipt` | item, location, quantity, reference \| date, extra | On Hand the quantity (kept under extra's dimension values when given) | Units Bought the quantity |
@@ -315,8 +318,7 @@ posts `settlement`.
 `sell` and `purchase` refuse a quantity that is not positive, and
 `sell` refuses more stock than the location holds. Both relate the
 entry to the item, the location and the counterparty, and a delivery
-to its order. `payment` and `settlement` refuse an amount that is
-not positive; `settlement` relates the entry to the counterparty and its description, and
+to its order. `settlement` refuses an amount that is not positive; `settlement` relates the entry to the counterparty and its description, and
 is what `recordSettlement` posts (*Receipts, payments and credit
 notes*).
 

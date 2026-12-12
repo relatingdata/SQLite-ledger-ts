@@ -1,0 +1,33 @@
+# The posting rules no other test reaches, each posted once: stock
+# written off, wages paid, an entry reversed, an invoice on account,
+# storage space converted between tiers, and a year-end count that is
+# short after the books were closed and the new year opened, so it is
+# closed to Retained Earnings and made in the new ledger's opening stock.
+"Include","../common/business.csv"
+"Create Location","${business}","Cellar","Brisbane","Retail","120","10"
+"Create Item No Category","${business}","Lager"
+"Cash Purchase","${business}","Cellar","Lager","10","200","Actual"
+"Write Off Items","${business}","Actual","WO-1","Lager","1","","","","Broken","","Cellar"
+"Check Profit And Loss Totals","${business}","Actual","","","0","200"
+"Create Employee","${business}","Mia Carrington","Cellar"
+"Set Employee Wage","Mia Carrington","3000"
+"Pay Employee Wages","${business}","Actual","Mia Carrington","10","","",""
+"Check Account Balance","${business}","Actual","Wages","30000"
+"Stage Journal Line","JE-RENT","${business}","Actual","Rent","5000"
+"Stage Journal Line","JE-RENT","${business}","Actual","Cash and Bank","-5000"
+"Post Journal Entry","JE-RENT","${business}","Actual"
+"Reverse Entry","${business}","Actual","JE-RENT",""
+"Check Account Balance","${business}","Actual","Rent","0"
+"Create Customer","${business}","Corner Cafe","Customer"
+"Post On Account Invoice","AR","${business}","Actual","OA-1","Corner Cafe","","Consulting","10000","1000"
+"Check Profit And Loss Totals","${business}","Actual","","","10000","33800"
+"Set Exchange Rate","${business}","SPACE-CARTON","SPACE-BOTTLE","120000","120000"
+"Convert Storage Space","${business}","Actual","Cellar","","Carton","Bottle","2",""
+"Check Trial Balance Balanced","${business}","Actual",""
+"Close Books","${business}","Actual","2026-12-31","Retained Earnings"
+"Create Ledger","${business}","Next"
+"Rollover To New Period","${business}","Actual","Next","2027-01-01"
+"Confirm Stock Count","Lager","Cellar","8","2026-12-31","${business}","Actual"
+"Check Profit And Loss Totals","${business}","Actual","","","10000","34000"
+"Check Trial Balance Balanced","${business}","Actual",""
+"Check Trial Balance Balanced","${business}","Next",""

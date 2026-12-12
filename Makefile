@@ -183,6 +183,10 @@ test-unit: test-unit-calls
 check-hierarchy-names:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-hierarchy-names.ts
 
+# Every posting rule reached by a test (docs/pm-testing-e2e.md).
+check-posting-rules-tested:
+	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts
+
 # Every hand-written screen, web or TUI, is listed as debt in the manual
 # (docs/pm-application-config.md, "One description, two front ends").
 check-screens-described:
@@ -205,7 +209,7 @@ test: generate
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-translations check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \
@@ -227,9 +231,14 @@ test-e2e-tutorial: reset-db
 test-steps: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts api $(subst $(comma), ,$(TEST))
 
+# On the Erlang backend, every posting rule must also be posted at least
+# once in the run (the backend writes each it posts to POSTING_RULES_LOG).
+RULES_LOG = $(CURDIR)/backend/data/posting-rules-used.log
 test-steps-erlang: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl tutorials
+	rm -f $(RULES_LOG)
+	POSTING_RULES_LOG=$(RULES_LOG) RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl
+	POSTING_RULES_LOG=$(RULES_LOG) RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl tutorials
+	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts $(RULES_LOG)
 
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))

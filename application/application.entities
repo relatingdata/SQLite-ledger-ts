@@ -506,16 +506,31 @@
         (- :Parameter (Name . ledger)))
       (confirmStockCount :Call
         (Do . (lambda (itemName locationName counted asOfDate businessName ledger)
-                (confirm-count (inst session businessName ledger) itemName (optional locationName) (to-number counted) asOfDate) 'ok)))
-      (convertStorageSpace :Call (Client . convertStorageSpace)
-        (- :Parameter (Name . input.business))
-        (- :Parameter (Name . input.ledger))
-        (- :Parameter (Name . input.itemName))
-        (- :Parameter (Name . "encodeShape(input.definitionDimensions)"))
-        (- :Parameter (Name . "encodeStringList(input.fromValues)"))
-        (- :Parameter (Name . "encodeStringList(input.toValues)"))
-        (- :Parameter (Name . "String(input.quantity)"))
-        (- :Parameter (Name . input.reference)))
+                (confirm-count (inst session businessName ledger) itemName (optional locationName) (to-number counted) asOfDate) 'ok))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . locationName))
+        (- :Parameter (Name . counted))
+        (- :Parameter (Name . asOfDate))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
+      (convertStorageSpace :Call
+        (Client . convertStorageSpace)
+        (Do . (lambda (businessName ledger itemName definitionDimensions fromValues toValues quantity reference)
+                ;; Free space at a location (itemName) converted from one
+                ;; storage tier into another (the space-conversion posting
+                ;; rule).
+                (let ((first (lambda (field) (case (csv-fields field) ((cons v _) v) ('() #"")))))
+                  (convert-space (inst session businessName ledger) itemName (funcall first fromValues) (funcall first toValues)
+                                 (n quantity) (optional reference))
+                  'ok)))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . definitionDimensions))
+        (- :Parameter (Name . fromValues))
+        (- :Parameter (Name . toValues))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . reference)))
       (createAndConfigureLocation :Call
         (Do . (lambda (businessName locationName city locationType bottleCapacity cartonCapacity)
                 (create-location (inst session businessName 'undefined) locationName city locationType bottleCapacity cartonCapacity #"Australia/Adelaide")
@@ -1616,14 +1631,22 @@
         (- :Parameter (Name . "encodeStringList(input.unitValues)"))
         (- :Parameter (Name . "String(input.unitsProduced)"))
         (- :Parameter (Name . input.reference)))
-      (payEmployeeWages :Call (Client . payEmployeeWages)
-        (- :Parameter (Name . input.business))
-        (- :Parameter (Name . input.ledger))
-        (- :Parameter (Name . input.employeeName))
-        (- :Parameter (Name . "input.hours === undefined ? undefined : String(input.hours)"))
-        (- :Parameter (Name . input.wagesExpenseAccount))
-        (- :Parameter (Name . input.paymentMethod))
-        (- :Parameter (Name . input.transdate)))
+      (payEmployeeWages :Call
+        (Client . payEmployeeWages)
+        (Do . (lambda (businessName ledger employeeName hours wagesExpenseAccount paymentMethod transdate)
+                ;; An employee paid (the wages posting rule): by the hour or a
+                ;; month of salary, paid now unless on account.
+                (let (((tuple gross levy super net)
+                       (pay-wages (inst session businessName ledger) employeeName (if (blank? hours) 'undefined (n hours))
+                                  (=/= paymentMethod #"onaccount"))))
+                  (tuple 'row (list 0 #"" gross levy super net)))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . employeeName))
+        (- :Parameter (Name . hours))
+        (- :Parameter (Name . wagesExpenseAccount))
+        (- :Parameter (Name . paymentMethod))
+        (- :Parameter (Name . transdate)))
       (posSaleAtTerminalSimple :Call
         (Do . (lambda (businessName locationName terminalName itemName quantity unitPriceMinor transdate)
                 (let ((i (inst session businessName 'undefined)))
@@ -1735,6 +1758,23 @@
         (- :Parameter (Name . input.locationName))
         (- :Parameter (Name . input.revenueOrExpenseAccount))
         (- :Parameter (Name . input.taxAccount)))
+      (postOnAccountInvoiceSimple :Call
+        (Do . (lambda (invoiceType businessName ledger reference counterpartyName invoiceDate description amountMinor taxMinor)
+                ;; An on-account invoice of one line that is not stock.
+                (tuple 'row (list (map-get (post-on-account (inst session businessName ledger) invoiceType reference counterpartyName (optional invoiceDate)
+                                                            #"" #"" #""
+                                                            (list (map 'description description 'quantity 'undefined 'unit-price 'undefined
+                                                                       'amount (n amountMinor) 'tax (n taxMinor) 'item 'undefined)))
+                                           'id)))))
+        (- :Parameter (Name . invoiceType))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . counterpartyName))
+        (- :Parameter (Name . invoiceDate))
+        (- :Parameter (Name . description))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . taxMinor)))
       (postOrderDispatch :Call (Client . postOrderDispatch)
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
@@ -1969,10 +2009,32 @@
         (- :Parameter (Name . input.oldLedger))
         (- :Parameter (Name . input.newLedger))
         (- :Parameter (Name . input.asOfDate)))
-      (reverseJournalEntry :Call (Client . reverseJournalEntry)
-        (- :Parameter (Name . business))
+      (reverseEntrySimple :Call
+        (Do . (lambda (businessName ledger reference reversalDate)
+                ;; A posted entry reversed by its reference.
+                (reverse-entry (inst session businessName ledger) reference (optional reversalDate))
+                'ok))
+        (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
-        (- :Parameter (Name . "String(journalId)"))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . reversalDate)))
+      (reverseJournalEntry :Call
+        (Client . reverseJournalEntry)
+        (Do . (lambda (businessName ledger journalId occurrenceDate reversalDate)
+                ;; A posted entry of the ledger, by its id, reversed (the
+                ;; reversal posting rule).
+                (let* ((i (inst session businessName ledger))
+                       (e (case (child (id (ledger-of i)) #"Entries")
+                            ('undefined 'undefined)
+                            (entries (case (lists:search (lambda (x) (=:= (num (id x)) journalId)) (things (id entries) #"Entry"))
+                                       ((tuple 'value x) x)
+                                       ('false 'undefined))))))
+                  (if (=:= e 'undefined) (not-found (cat (list #"No entry " journalId #" in this ledger."))))
+                  (reverse-entry i (name e) (optional reversalDate))
+                  'ok)))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . journalId))
         (- :Parameter (Name . occurrenceDate))
         (- :Parameter (Name . reversalDate)))
       (revokeEntity :Call (Client . revokeEntity)
@@ -2470,17 +2532,26 @@
       (whoAmI :Call
         (Do . (lambda ()
                 (tuple 'row (list (map-get session 'user) (map-get session 'business) (map-get session 'ledger))))))
-      (writeOffItems :Call (Client . writeOffItems)
-        (- :Parameter (Name . input.business))
-        (- :Parameter (Name . input.ledger))
-        (- :Parameter (Name . input.reference))
-        (- :Parameter (Name . input.itemName))
-        (- :Parameter (Name . "String(input.quantity)"))
-        (- :Parameter (Name . "String(input.unitCostMinor)"))
-        (- :Parameter (Name . input.writeOffExpenseAccount))
-        (- :Parameter (Name . input.inventoryAccount))
-        (- :Parameter (Name . input.reason))
-        (- :Parameter (Name . input.transdate))))
+      (writeOffItems :Call
+        (Client . writeOffItems)
+        (Do . (lambda (businessName ledger reference itemName quantity unitCostMinor writeOffExpenseAccount inventoryAccount reason transdate locationName)
+                ;; Stock written off at its first-in, first-out cost (the
+                ;; write-off posting rule); the cost and accounts the form
+                ;; names are the core's own to work out.
+                (write-off (inst session businessName ledger)
+                           (map 'item itemName 'quantity (n quantity) 'location (optional locationName) 'reference (optional reference)))
+                'ok))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . unitCostMinor))
+        (- :Parameter (Name . writeOffExpenseAccount))
+        (- :Parameter (Name . inventoryAccount))
+        (- :Parameter (Name . reason))
+        (- :Parameter (Name . transdate))
+        (- :Parameter (Name . locationName))))
     ("Cartesian Products"
       ("Location \u00d7 Item"))
     (Components
@@ -6244,25 +6315,6 @@
                 (date date)
                 (lines (order-lines i side stock quantity value))
                 (relations (list (tuple #"Counterparty" (id party)) (tuple #"Item" (id stock)) (tuple #"Status" #"placed"))))))
-      (payment :Posting
-        (Do . (posting (counterparty amount &optional reference date)
-                ;; Money received from a customer (whose account is an
-                ;; asset): Cash and Bank debited, the customer credited. Money
-                ;; paid to anyone else: the other way round.
-                (check (if (not (> amount 0)) (refuse #"The amount must be positive.")))
-                (where (party (contact i counterparty))
-                       (account (contact-account i party))
-                       (received (=:= (type-of i (id account)) #"Asset")))
-                (reference (if (blank? reference) (generated #"PAYMENT") reference))
-                (date date)
-                (lines
-                  (when received
-                    (debit (account-named i #"Cash and Bank") amount)
-                    (credit account amount))
-                  (when (not received)
-                    (debit account amount)
-                    (credit (account-named i #"Cash and Bank") amount)))
-                (relations (list (tuple #"Counterparty" (id party)))))))
       (proposal :Posting
         (Do . (posting (reference prototype client item total &optional date target)
                 ;; A proposal to a client from a prototype: a sales order for

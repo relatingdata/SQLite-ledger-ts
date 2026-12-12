@@ -649,6 +649,24 @@ name that is a tutorial (`tutorial`, `manufacturing-tutorial`,
 runs all four; `make test-steps-erlang` runs every test and then
 `tutorials`.
 
+### Every posting rule tested
+
+Every posting rule (*Core Middleware*, "Posting rules") must be posted by
+a test, checked twice:
+
+- `make check-posting-rules-tested`, a gate of `make check-manual`
+  (`scripts/check-posting-rules-tested.ts`), follows the calls the
+  standalone tests and the tutorials make (their steps' API functions
+  in `shared-fixtures/screens.csv`) through the calls, functions and
+  rules each names in `application/application.entities`, and fails
+  naming any rule none of them reaches.
+- `make test-steps-erlang` runs the backend with `POSTING_RULES_LOG`
+  (`backend/data/posting-rules-used.log`), where each rule writes its
+  name when it posts, and then fails naming any rule the run did not
+  post.
+
+`posting-rules-coverage` posts the rules no other test reaches.
+
 `make test` runs `make test-steps`. In the browser (`run-step-tests.ts
 ui`), a session step is made in the page and through the frontend API,
 and each check (`CORE_API_VERIFY`) reads the running server, so the
@@ -741,6 +759,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 - "foreign-currency-customer" (`shared-fixtures/tests/foreign-currency-customer.csv`)
+- "posting-rules-coverage" (`shared-fixtures/tests/posting-rules-coverage.csv`)
 - "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)

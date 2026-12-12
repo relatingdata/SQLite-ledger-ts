@@ -568,3 +568,54 @@ Check Account Balance,api,,,,,1,businessName,,text
 Check Account Balance,api,,,,,2,ledger,,text
 Check Account Balance,api,,,,,3,account,,text
 Check Account Balance,api,,,,,4,balanceMinor,,text
+Write Off Items,api,,,writeOffItems,,1,businessName,,text
+Write Off Items,api,,,writeOffItems,,2,ledger,,text
+Write Off Items,api,,,writeOffItems,,3,reference,,text
+Write Off Items,api,,,writeOffItems,,4,itemName,,text
+Write Off Items,api,,,writeOffItems,,5,quantity,,text
+Write Off Items,api,,,writeOffItems,,6,unitCostMinor,,text
+Write Off Items,api,,,writeOffItems,,7,writeOffExpenseAccount,,text
+Write Off Items,api,,,writeOffItems,,8,inventoryAccount,,text
+Write Off Items,api,,,writeOffItems,,9,reason,,text
+Write Off Items,api,,,writeOffItems,,10,transdate,,text
+Write Off Items,api,,,writeOffItems,,11,locationName,,text
+Pay Employee Wages,api,,,payEmployeeWages,,1,businessName,,text
+Pay Employee Wages,api,,,payEmployeeWages,,2,ledger,,text
+Pay Employee Wages,api,,,payEmployeeWages,,3,employeeName,,text
+Pay Employee Wages,api,,,payEmployeeWages,,4,hours,,text
+Pay Employee Wages,api,,,payEmployeeWages,,5,wagesExpenseAccount,,text
+Pay Employee Wages,api,,,payEmployeeWages,,6,paymentMethod,,text
+Pay Employee Wages,api,,,payEmployeeWages,,7,transdate,,text
+Reverse Entry,api,,,reverseEntrySimple,,1,businessName,,text
+Reverse Entry,api,,,reverseEntrySimple,,2,ledger,,text
+Reverse Entry,api,,,reverseEntrySimple,,3,reference,,text
+Reverse Entry,api,,,reverseEntrySimple,,4,reversalDate,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,1,invoiceType,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,2,businessName,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,3,ledger,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,4,reference,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,5,counterpartyName,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,6,invoiceDate,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,7,description,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,8,amountMinor,,text
+Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,9,taxMinor,,text
+Convert Storage Space,api,,,convertStorageSpace,,1,businessName,,text
+Convert Storage Space,api,,,convertStorageSpace,,2,ledger,,text
+Convert Storage Space,api,,,convertStorageSpace,,3,itemName,,text
+Convert Storage Space,api,,,convertStorageSpace,,4,definitionDimensions,,text
+Convert Storage Space,api,,,convertStorageSpace,,5,fromValues,,text
+Convert Storage Space,api,,,convertStorageSpace,,6,toValues,,text
+Convert Storage Space,api,,,convertStorageSpace,,7,quantity,,text
+Convert Storage Space,api,,,convertStorageSpace,,8,reference,,text
+Confirm Stock Count,api,,,confirmStockCount,,1,itemName,,text
+Confirm Stock Count,api,,,confirmStockCount,,2,locationName,,text
+Confirm Stock Count,api,,,confirmStockCount,,3,counted,,text
+Confirm Stock Count,api,,,confirmStockCount,,4,asOfDate,,text
+Confirm Stock Count,api,,,confirmStockCount,,5,businessName,,text
+Confirm Stock Count,api,,,confirmStockCount,,6,ledger,,text
+Check Profit And Loss Totals,api,,,,,1,businessName,,text
+Check Profit And Loss Totals,api,,,,,2,ledger,,text
+Check Profit And Loss Totals,api,,,,,3,fromDate,,text
+Check Profit And Loss Totals,api,,,,,4,toDate,,text
+Check Profit And Loss Totals,api,,,,,5,incomeMinor,,text
+Check Profit And Loss Totals,api,,,,,6,expenseMinor,,text

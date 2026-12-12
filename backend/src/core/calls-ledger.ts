@@ -164,6 +164,11 @@ export const LEDGER_CALLS: Record<string, CoreCall> = {
       return { row: [...summary(i, entry), encodeList(lines)] };
     },
   },
+  // A posted entry reversed by its reference (for the step runner).
+  reverseEntrySimple: {
+    params: ledgerParams('reference', 'reversalDate'),
+    run: (a, s) => void ops.reverseEntry(inst(a, s), a.reference, a.reversalDate || undefined),
+  },
   reverseJournalEntry: {
     params: ledgerParams('journalId', 'occurrenceDate', 'reversalDate'),
     run: (a, s) => {

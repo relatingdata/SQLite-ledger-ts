@@ -244,6 +244,11 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   },
   trial_balance_total_matches_recorded: async (a, api) => recordedTrialBalanceTotals.get(tbKey(a)) === (await trialBalance(a, api)).debit,
   profit_and_loss_positive: async (a, api) => (await profitAndLoss(a, api)).net > 0,
+  // The income and expenses over a period, each as a total.
+  profit_and_loss_totals: async (a, api) => {
+    const p = await profitAndLoss(a, api);
+    return String(p.income) === a.incomeMinor && String(p.expense) === a.expenseMinor;
+  },
   profit_and_loss_zero: async (a, api) => {
     const p = await profitAndLoss(a, api);
     return p.net === 0 && p.income === 0;

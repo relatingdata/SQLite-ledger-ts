@@ -26,7 +26,7 @@
 %% Documented in docs/pm-core-middleware.md, "The backend".
 -module(loader).
 
--export([load/2, check/1]).
+-export([load/2, check/1, posted/1]).
 
 load(Core, File) ->
     Store = 'app-entities':read(File),
@@ -88,7 +88,8 @@ id(#{id := Id}) -> Id.
 compile(Store) ->
     App = 'app-entities':path(Store, [<<"Root">>, <<"Application">>]),
     Functions = coded(Store, App, <<"Functions">>),
-    Postings = coded(Store, App, <<"Postings">>),
+    Postings = [{Name, {Args, [['loader:posted', [quote, binary_to_atom(Name)]] | Body]}, X}
+                || {Name, {Args, Body}, X} <- coded(Store, App, <<"Postings">>)],
     Calls = coded(Store, App, <<"Calls">>),
     only_rules_post(Functions ++ Calls),
     Defs = [[defun, binary_to_atom(Name), Args | Body] || {Name, {Args, Body}, _} <- Functions ++ Postings]
@@ -121,6 +122,16 @@ posts([post | _]) -> true;
 posts(['core:post' | _]) -> true;
 posts([H | T]) -> posts(H) orelse posts(T);
 posts(_) -> false.
+
+%% Every posting rule says it posted, first: with POSTING_RULES_LOG set, its
+%% name is written to that file, a line each time (`make test-steps-erlang`
+%% checks every rule is there).
+posted(Rule) ->
+    case os:getenv("POSTING_RULES_LOG") of
+        false -> ok;
+        "" -> ok;
+        File -> file:write_file(File, [atom_to_list(Rule), $\n], [append])
+    end.
 
 %% Says which functions of other modules the code calls that do not exist.
 missing(Bin) ->
