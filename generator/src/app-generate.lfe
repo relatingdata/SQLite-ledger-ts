@@ -3,9 +3,10 @@
 ;;;   generate <application.entities> <frontend-dir>
 ;;;
 ;;; Writes the page of every screen that has a Template into
-;;; <frontend-dir>/src/routes<route>/+page.svelte, and the stylesheet
-;;; they share; only files whose text has changed are written. The
-;;; terminal front end (tui/) renders these same pages.
+;;; <frontend-dir>/src/routes<route>/+page.svelte, the stylesheet they
+;;; share, and the API module (<frontend-dir>/src/lib/api.ts, app-api);
+;;; only files whose text has changed are written. The terminal front
+;;; end (tui/) renders these same pages.
 
 (defmodule app-generate
   (export (main 1)))
@@ -17,7 +18,9 @@
           (generated (lists:filter (lambda (id) (=/= (app-view:val s id #"Template") 'undefined))
                                    (app-entities:things s screens)))
           (counts0 (lists:foldl (lambda (id acc) (write s id frontend acc)) (tuple 0 0) generated))
-          (counts (write-file (filename:join frontend "src/lib/generated.css") (app-css:stylesheet s) counts0)))
+          (counts1 (write-file (filename:join frontend "src/lib/generated.css") (app-css:stylesheet s) counts0))
+          ((tuple (quote ok) runtime) (file:read_file (filename:join frontend "src/lib/api-runtime.ts")))
+          (counts (write-file (filename:join frontend "src/lib/api.ts") (app-api:module s runtime) counts1)))
      (io:format "Generated ~p screens from ~s: ~p written, ~p unchanged.~n"
                 (list (length generated) entities (element 1 counts) (element 2 counts)))))
   ((args) (io:format "Usage: generate <application.entities> <frontend-dir>~nGot ~p~n" (list args)) (halt 2)))

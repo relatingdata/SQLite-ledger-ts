@@ -12,7 +12,8 @@ vocabulary and translation entities, by key.
 
 | Under `Application/` | One per | Taken from |
 |---|---|---|
-| `Calls` | Backend call | The step runner's screens (`shared-fixtures/screens.csv`, read only): the call's parameters in field order, with their field types. The frontend's API module (`frontend/src/lib/api.ts`): the client function that makes the call (`Client`) and, for calls the step runner does not make, the arguments it passes |
+| `Calls` | Backend call | The step runner's screens (`shared-fixtures/screens.csv`, read only): the call's parameters in field order, with their field types. The frontend's client function for it (see "The frontend's calls" below) |
+| `Records` | Record a client function reads or takes (kind `Record`), named as its TypeScript interface | Its fields in order (kind `Field`): `Name`, `Type` (a TypeScript type; `string` when none), `(Optional . yes)`, `Doc` |
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
@@ -31,7 +32,8 @@ things:
 | `Action` | A button | `Label`, `Handler` |
 | `Column` | A table column | `Label` |
 
-Calls and parameters, components and screens are ordered, through the
+Calls and parameters, components and screens, records and their fields
+are ordered, through the
 `Ordered` relation on their kinds.
 
 `backend/scripts/extract-application-config.ts` wrote the first version of
@@ -39,9 +41,34 @@ the file from what existed then; from here on the file is the source.
 After editing it by hand, `make format-application-config`
 (`backend/scripts/entities-format.ts`) rewrites it in canonical form.
 
+## The frontend's calls
+
+The frontend's API module, `frontend/src/lib/api.ts`, is made from the
+Calls (*Frontend Reference*, "`frontend/src/lib/api.ts`"). A Call with a
+`Client` gets a client function of that name, which sends the call by
+the Call's own name:
+
+| Relation | Is |
+|---|---|
+| `Client` | The client function's name |
+| `Doc` | Its comment, as written above it |
+| `Takes` | Its parameters, as TypeScript (none when absent) |
+| `Sends` | The values it sends, in order, as TypeScript expressions; by default the names in `Takes` |
+| `Values` | Instead of `Sends`, one expression that gives the whole list |
+| `Lines` | The request's further lines (a cart's, a journal's), as an expression |
+| `As` | `table` when the reply is a table; otherwise it is one row |
+| `Column` | The reply read as one column of each row (a table), or one position of the row |
+| `Gives` | The reply read as the Record of that name: each field from the column of its name (a table) or from its position (a row), read as its type (`Number(…)` for `number`, `=== 'true'` for `boolean`, `\|\| null` for `string \| null`, empty as `null` for `number \| null`, a cast for any other) |
+| `Field` things | Without `Gives`, the fields the reply is read as, in order, read in the same way; with `Gives`, a field of that `Name` read by its `Parse` expression instead |
+| `Reads` | Instead of all of these, the function that reads the reply, as TypeScript |
+| `Code` | Instead of everything above, the whole client function, as TypeScript |
+
+With none of `Column`, `Gives`, `Field`, `Reads`, the reply is not read.
+
 ## The generator (`generator/`, LFE)
 
-Screens that have a `Template` relation are generated: their pages are
+Screens that have a `Template` relation are generated, and so is the
+frontend's API module: their pages and `frontend/src/lib/api.ts` are
 build output, ignored by git, written by `make generate`.
 
 - `generator/fetch_deps.sh` fetches LFE, pinned at v2.1.5 (it runs on the
@@ -55,13 +82,17 @@ build output, ignored by git, written by `make generate`.
   share smaller functions (a field, a column's header and cell, a money
   input), and the templates contain no characters outside ASCII (HTML
   entities and `\u` escapes instead).
+- `app-api` writes the API module from the Records and Calls ("The
+  frontend's calls" above).
 - `app-generate` is the command line: `generate <application.entities>
   <frontend-dir>` writes `<frontend-dir>/src/routes<route>/+page.svelte`
-  for each such screen, only when its text changed. The terminal UI
+  for each such screen, and `<frontend-dir>/src/lib/api.ts`, each only
+  when its text changed. The terminal UI
   renders these same pages (see "One description, two front ends"
   below).
 
-`make generate` reruns only when the entities or the generator changed
+`make generate` reruns only when the entities, the generator or the API
+runtime (`frontend/src/lib/api-runtime.ts`) changed
 (stamp: `application/.generated`); `dev`, `dev-verbose`, `web-frontend`,
 `test`, `ensure-servers` and `check-frontend` depend on it.
 

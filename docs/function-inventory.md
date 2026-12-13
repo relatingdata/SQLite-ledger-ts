@@ -21,7 +21,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 ## Summary
 
 - **Backend:** 0 functions (0 exported); 0 are called from production code; 0 only from tests or tooling; 0 from nowhere the compiler could find.
-- **Frontend library:** 780 functions (677 exported); 139 are called from production code; 9 only from tests or tooling; 632 from nowhere the compiler could find.
+- **Frontend library:** 797 functions (730 exported); 138 are called from production code; 9 only from tests or tooling; 650 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
 
@@ -34,7 +34,8 @@ None.
 
 Candidates to review, not proof of dead code: a function may be reached in a way the limits above cannot see.
 
-- `frontend/src/lib/api.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `getEntityTree`, `getAccounts`, `openAccount`, `renameAccount`, `closeAccount`, `getHierarchyLinksPointingAt`, `createEntity`, `listContacts`, `listContactTypes`, `createContact`, `createProvider`, `createCustomer`, `createEmployeeContact`, `supersedeEntity`, `renameEntity`, `revokeEntity`, `getBankAccounts`, `getCashPosition`, `getCashFlowForecast`, `registerBankAccount`, `unregisterBankAccount`, `getTrialBalance`, `getSalesReport`, `getBalanceSheet`, `getReportCurrencies`, `getProfitAndLoss`, `decodeProfitAndLossByGroupTree (not exported)`, `getLanguages`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getConceptsWithAlternates`, `getVocabularyWords`, `deleteVocabularyWord`, `setVocabularyPreference`, `deleteVocabularyPreference`, `setTranslation`, `getHierarchy`, `hierarchiesOf`, `getProductShapes`, `createHierarchy`, `createHierarchyValue`, `defineProductShape`, `deleteHierarchy`, `deleteHierarchyValue`, `setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`, `getHierarchyTree`, `listHierarchyPrototypes`, `saveHierarchyPrototype`, `createHierarchyFromPrototype`, `getBusinesses`, `getBusinessTypes`, `saveBusinessTypeAnswers`, `getActiveLedger`, `getProfitCenters`, `setSessionProfitCenter`, `createBusiness`, `getBusinessTypeAccounts`, `getReportingPeriods`, `nominateBankAccount`, `getBusinessConfigurationReport`, `buildBankCurrencyStructure`, `stageLine`, `postJournalEntry`, `stagedShortfalls`, `currencyShortfall`, `listJournalEntries`, `getJournalEntry`, `getTrialBalanceComparison`, `getProfitAndLossComparison`, `getContact`, `setContact`, `getCreditStatus`, `getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `listContactPersonTypes`, `listAddressTypes`, `getLocationTypes`, `createLocationType`, `listPhoneTypes`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`, `createRecurringJournal`, `stageARReceipt`, `postARReceipt`, `stageAPPayment`, `postAPPayment`, `apiLogin`, `getUsers`, `getRoles`, `createUserAccount`, `setUserRolesApi`, `setUserActiveApi`, `changeUserPassword`, `getUserRoleMatrix`, `setUserRoleInBusiness`, `unsetUserRoleInBusiness`, `reverseJournalEntry`, `listQuotations`, `createQuotation`, `createRfq`, `markQuotationSent`, `acceptQuotation`, `rejectQuotation`, `placePurchaseOrder`, `placeSalesOrder`, `receiveOrder`, `dispatchOrder`, `getOrderStatus`, `getPeriodStatus`, `closePeriod`, `reopenPeriod`, `changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`, `createItem`, `deleteItem`, `getItem`, `setItem`, `listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`, `listInvoices`, `listDraftInvoices`, `proposeSalesInvoices`, `generateSalesInvoices`, `discardDraftInvoice`, `getInvoiceById`, `createInvoice`, `listCatalog`, `findByBarcode`, `saveCatalogItem`, `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob`, `listShipments`, `listUnshippedDispatches`, `recordShipment`, `markDelivered`, `listTaxRates`, `setTaxRate`, `removeTaxRate`, `postInvoiceById`, `postOnAccountInvoice`, `proposeAllocation`, `recordSettlement`, `getInvoiceOutstanding`, `allocatePaymentToInvoice`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `importEInvoice`, `getAgedInvoices`, `getAgedSummary`, `getCustomerStatement`, `getCounterpartyHistory`, `getReminderCandidates`, `sendReminder`, `resetReminder`, `writeOffItems`, `receiveLot`, `getExpiringStock`, `listLocations`, `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`, `getLocationByName`, `saveLocation`, `createLocation`, `deleteLocation`, `listDepartments`, `createDepartment`, `deleteDepartment`, `getOrgChartStructure`, `setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`, `convertStorageSpace`, `openStorageContainer`, `getLocationCurrencies`, `nominateLocationCurrency`, `getPosTerminals`, `getTerminalDrawers`, `createPosTerminal`, `getLocationOpenHours`, `setLocationOpenHours`, `getEmployeeSchedule`, `setEmployeeSchedule`, `getItemLocation`, `setItemLocationLevels`, `receiveItems`, `receiveIntoStorageStock`, `transferItems`, `listAssemblyItems`, `previewAssembly`, `assembleFromBom`, `getBelowReorderStock`, `getStockOutRiskReport`, `getRestockPickingList`, `confirmRestockPickedLine`, `dispatchRestockRun`, `createStockTake`, `getStockTake`, `recordStockTakeCount`, `completeStockTake`, `lookupItemByUpc`, `completePosSale`, `completeCashPurchase`, `payEmployeeWages`, `getOrganizationChart`, `closeBooks`, `listBusinessCurrencies`, `addBusinessCurrency`, `setContactCurrency`, `addBankAccount`, `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency`, `previewTranslation`, `translateToReportingCurrency`, `proposePurchaseOrders`, `generatePurchaseOrders`, `listStagedEntries`, `listStagedPayments`, `discardStagedEntry`, `listRecurringJournals`, `getReconcilableAccounts`, `importStatement`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `previewCloseBooks`, `resolveRolloverLines`, `rolloverToNewPeriod`, `createLedger`, `registerCustomer`, `listPendingCustomers`, `verifyCustomer`, `getInventoryListingByLocation`, `getStorageSpaceReport`, `getStockMovementReport`
+- `frontend/src/lib/api-runtime.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `checkVersion`, `decodeProfitAndLossByGroupTree`, `hierarchiesOf`
+- `frontend/src/lib/api.ts`: `createBusiness`, `acceptQuotation`, `addBankAccount`, `addBusinessCurrency`, `addOrUpdateItemSource`, `allocatePaymentToInvoice`, `assembleFromBom`, `bookTimeToJob`, `buildBankCurrencyStructure`, `buyCurrency`, `changeOwnPassword`, `changeUserPassword`, `clockInToProject`, `clockOutOfProject`, `closeAccount`, `closeBooks`, `closeJob`, `closePeriod`, `closeReconciliation`, `completeCashPurchase`, `completePosSale`, `completeStockTake`, `confirmRestockPickedLine`, `convertStorageSpace`, `createContact`, `createCustomer`, `createDepartment`, `createEmployeeContact`, `createEntity`, `createHierarchy`, `createHierarchyFromPrototype`, `createHierarchyValue`, `createInvoice`, `createItem`, `createJob`, `createLedger`, `createLocation`, `createLocationType`, `createPosTerminal`, `createProfitCenter`, `createProvider`, `createQuotation`, `createRecurringJournal`, `createRfq`, `createStockTake`, `createUserAccount`, `currencyShortfall`, `defineProductShape`, `deleteBomComponent`, `deleteDepartment`, `deleteEmployeeDepartment`, `deleteEmployeeManager`, `deleteHierarchy`, `deleteHierarchyTag`, `deleteHierarchyValue`, `deleteItem`, `deleteItemSource`, `deleteLocation`, `deleteTypedAddress`, `deleteTypedContactPerson`, `deleteTypedPhone`, `deleteVocabularyPreference`, `deleteVocabularyWord`, `discardDraftInvoice`, `discardStagedEntry`, `dispatchOrder`, `dispatchRestockRun`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `findByBarcode`, `generatePurchaseOrders`, `generateSalesInvoices`, `getAccounts`, `getActiveLedger`, `getAgedInvoices`, `getAgedSummary`, `getBalanceSheet`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessConfigurationReport`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getBusinesses`, `getCashFlowForecast`, `getCashPosition`, `getConceptsWithAlternates`, `getContact`, `getCounterpartyHistory`, `getCreditStatus`, `getCustomerStatement`, `getDefaultLanguage`, `getEmployeeSchedule`, `getEntityTree`, `getExpiringStock`, `getHierarchy`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getHierarchyTree`, `getInventoryListingByLocation`, `getInvoiceById`, `getInvoiceOutstanding`, `getItem`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgerDateRange`, `getLocationByName`, `getLocationCurrencies`, `getLocationOpenHours`, `getLocationTypes`, `getOpenProjectClock`, `getOrderStatus`, `getOrgChartStructure`, `getOrganizationChart`, `getPeriodStatus`, `getPosTerminals`, `getProductShapes`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getProfitAndLossComparison`, `getProfitCenters`, `getQuotation`, `getReconcilableAccounts`, `getReminderCandidates`, `getReportCurrencies`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getStockOutRiskReport`, `getStockTake`, `getStorageSpaceReport`, `getTerminalDrawers`, `getTrialBalance`, `getTrialBalanceComparison`, `getTypedAddresses`, `getTypedContactPersons`, `getTypedPhones`, `getUserRoleMatrix`, `getUsers`, `getVocabularyWords`, `importEInvoice`, `importStatement`, `issueToJob`, `listAddressTypes`, `listAssemblyItems`, `listBusinessCurrencies`, `listCatalog`, `listContactPersonTypes`, `listContactTypes`, `listContacts`, `listCreditNotes`, `listDepartments`, `listDraftInvoices`, `listHierarchyPrototypes`, `listInvoices`, `listItemSources`, `listJobs`, `listJournalEntries`, `listLocations`, `listPendingCustomers`, `listPhoneTypes`, `listQuotations`, `listRecurringJournals`, `listShipments`, `listStagedEntries`, `listStagedPayments`, `listTaxRates`, `listUnshippedDispatches`, `apiLogin`, `lookupItemByUpc`, `markDelivered`, `markQuotationSent`, `nominateBankAccount`, `nominateLocationCurrency`, `openAccount`, `openStorageContainer`, `payEmployeeWages`, `placePurchaseOrder`, `placeSalesOrder`, `postAPPayment`, `postARReceipt`, `postBankItems`, `postInvoiceById`, `postJournalEntry`, `postOnAccountInvoice`, `postOrderDispatch`, `postOrderReceipt`, `postPurchaseOrder`, `postSalesOrder`, `previewAssembly`, `previewCloseBooks`, `previewReconciliation`, `previewTranslation`, `proposeAllocation`, `proposePurchaseOrders`, `proposeSalesInvoices`, `receiveIntoStorageStock`, `receiveItems`, `receiveLot`, `receiveOrder`, `recordSettlement`, `recordShipment`, `recordStockTakeCount`, `registerBankAccount`, `registerCustomer`, `rejectQuotation`, `removeTaxRate`, `renameAccount`, `renameEntity`, `reopenPeriod`, `resetReminder`, `resolveOpenContainerAccounts`, `resolveReceiveAccounts`, `resolveRolloverLines`, `reverseJournalEntry`, `revokeEntity`, `rolloverToNewPeriod`, `saveBusinessTypeAnswers`, `saveCatalogItem`, `saveHierarchyPrototype`, `saveLocation`, `sellCurrency`, `sendReminder`, `setBomComponent`, `setContact`, `setContactCurrency`, `setCurrencyExchangeRate`, `setDefaultLanguage`, `setEmployeeDepartment`, `setEmployeeManager`, `setEmployeeSchedule`, `setEntityRelationship`, `setHierarchyTag`, `setItem`, `setItemLocationLevels`, `setLanguageDirection`, `setLocationOpenHours`, `setOwnDateFormat`, `setOwnNumberFormat`, `setOwnPageSize`, `setSessionProfitCenter`, `setTaxRate`, `setTranslation`, `setTypedAddress`, `setTypedContactPerson`, `setTypedPhone`, `setUserActiveApi`, `setUserRoleInBusiness`, `setUserRolesApi`, `setVocabularyPreference`, `stageAPPayment`, `stageARReceipt`, `stageLine`, `stageOrderDispatch`, `stageOrderReceipt`, `stagePurchaseOrder`, `stageSalesOrder`, `stagedShortfalls`, `supersedeEntity`, `transferItems`, `translateToReportingCurrency`, `unregisterBankAccount`, `unsetUserRoleInBusiness`, `verifyCustomer`, `writeOffItems`
 - `frontend/src/lib/canned-journal.ts`: `freshReference`
 - `frontend/src/lib/matrix-api.ts`: `getProfitAndLossByAxis`, `getCube`, `getAxes`
 - `frontend/src/lib/money.ts`: `parseQuantity`
@@ -47,7 +48,7 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 
 ## Frontend library
 
-### `frontend/src/lib/api.ts`
+### `frontend/src/lib/api-runtime.ts`
 
 **`asBusinessName`** *(exported)*
 
@@ -55,7 +56,7 @@ Candidates to review, not proof of dead code: a function may be reached in a way
 asBusinessName(name: string): BusinessName
 ```
 
-Called from: production: state.svelte.ts (loadStoredSession ×1) · Svelte pages (by name in the file's imports): routes/arap/ap-purchase ×1, routes/arap/ar-sale ×1, routes/arap/cash-purchase ×1, routes/arap/cash-sale ×1, routes/arap/quotations ×1, routes/arap/rfq ×1, routes/journal ×0, routes/journal/[id]/[date] ×0, and 18 more
+Called from: production: state.svelte.ts (loadStoredSession ×1)
 
 **`asLedgerName`** *(exported)*
 
@@ -119,7 +120,7 @@ Called from: nowhere the compiler could find.
 compareVersions(a: string, b: string): number
 ```
 
-Called from: production: api.ts (checkVersion ×1)
+Called from: production: api-runtime.ts (checkVersion ×1)
 
 **`checkVersion`** *(exported)*
 
@@ -127,65 +128,65 @@ Called from: production: api.ts (checkVersion ×1)
 checkVersion(): Promise<void>
 ```
 
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+Called from: nowhere the compiler could find.
 
-**`escapeAscii`**
+**`escapeAscii`** *(exported)*
 
 ```
 escapeAscii(text: string): string
 ```
 
-Called from: production: api.ts (csvField ×1)
+Called from: production: api-runtime.ts (csvField ×1)
 
-**`unescapeAscii`**
+**`unescapeAscii`** *(exported)*
 
 ```
 unescapeAscii(text: string): string
 ```
 
-Called from: production: api.ts (callRaw (as a value), callRawWithLines (as a value), decodeStringList (as a value))
+Called from: production: api-runtime.ts (callRaw (as a value), callRawWithLines (as a value), decodeStringList (as a value))
 
-**`csvField`**
+**`csvField`** *(exported)*
 
 ```
 csvField(value: string): string
 ```
 
-Called from: production: api.ts (callRaw (as a value), callRawWithLines ×1 (as a value), encodeStringList (as a value))
+Called from: production: api-runtime.ts (callRaw (as a value), callRawWithLines ×1 (as a value), encodeStringList (as a value))
 
-**`splitCsvLine`**
+**`splitCsvLine`** *(exported)*
 
 ```
 splitCsvLine(line: string): string[]
 ```
 
-Called from: production: api.ts (callRaw ×2, callRawWithLines ×2, decodeStringList ×1)
+Called from: production: api-runtime.ts (callRaw ×2, callRawWithLines ×2, decodeStringList ×1)
 
-**`callRaw`**
+**`callRaw`** *(exported)*
 
 ```
 callRaw(name: string, values: (string | undefined)[]): Promise<string[][]>
 ```
 
-Called from: production: api.ts (callRow ×1, callTable ×1, listItems ×1, listJournalEntries ×1)
+Called from: production: api-runtime.ts (callRow ×1, callTable ×1); api.ts (listItems ×1, listJournalEntries ×1)
 
-**`text_lines`**
+**`text_lines`** *(exported)*
 
 ```
 text_lines(text: string): string[]
 ```
 
-Called from: production: api.ts (callRaw ×1, callRawWithLines ×1)
+Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1)
 
-**`callRow`**
+**`callRow`** *(exported)*
 
 ```
 callRow<T>(name: string, values: (string | undefined)[], parseResult: (fields: string[]) => T): Promise<T>
 ```
 
-Called from: production: api.ts (acceptQuotation ×1, addBankAccount ×1, addBusinessCurrency ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, and 172 more)
+Called from: production: api.ts (acceptQuotation ×1, addBankAccount ×1, addBusinessCurrency ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, and 189 more)
 
-**`callTable`**
+**`callTable`** *(exported)*
 
 ```
 callTable<T>(name: string, values: (string | undefined)[], parseRow: (fields: Record<string, string>) => T): Promise<T[]>
@@ -193,15 +194,15 @@ callTable<T>(name: string, values: (string | undefined)[], parseRow: (fields: Re
 
 Called from: production: api.ts (generatePurchaseOrders ×1, generateSalesInvoices ×1, getAccounts ×1, getAgedInvoices ×1, getAgedSummary ×1, getBankAccounts ×1, and 68 more)
 
-**`callRawWithLines`**
+**`callRawWithLines`** *(exported)*
 
 ```
 callRawWithLines(name: string, values: (string | undefined)[], lineItems: (string | undefined)[][]): Promise<string[][]>
 ```
 
-Called from: production: api.ts (callRowWithLines ×1, getRestockPickingList ×1)
+Called from: production: api-runtime.ts (callRowWithLines ×1); api.ts (getRestockPickingList ×1)
 
-**`callRowWithLines`**
+**`callRowWithLines`** *(exported)*
 
 ```
 callRowWithLines<T>(name: string, values: (string | undefined)[], lineItems: (string | undefined)[][], parseResult: (fields: string[]) => T): Promise<T>
@@ -209,15 +210,15 @@ callRowWithLines<T>(name: string, values: (string | undefined)[], lineItems: (st
 
 Called from: production: api.ts (completeCashPurchase ×1, completePosSale ×1, createInvoice ×1, createRecurringJournal ×1, dispatchRestockRun ×1, postOnAccountInvoice ×1, and 3 more)
 
-**`request`**
+**`request`** *(exported)*
 
 ```
 request<T>(path: string, init?: RequestInit, screenName?: string): Promise<T>
 ```
 
-Called from: production: api.ts (checkVersion ×1)
+Called from: production: api-runtime.ts (checkVersion ×1)
 
-**`parseEntityNode`**
+**`parseEntityNode`** *(exported)*
 
 ```
 parseEntityNode(f: Record<string, string>): EntityNode
@@ -225,47 +226,7 @@ parseEntityNode(f: Record<string, string>): EntityNode
 
 Called from: production: api.ts (getEntityTree (as a value))
 
-**`getEntityTree`** *(exported)*
-
-```
-getEntityTree(business?: string): Promise<EntityNode[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getAccounts`** *(exported)*
-
-```
-getAccounts(business: BusinessName, ledger: LedgerName): Promise<Account[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`openAccount`** *(exported)*
-
-```
-openAccount(business: BusinessName, ledger: LedgerName, name: string, parent: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`renameAccount`** *(exported)*
-
-```
-renameAccount(business: BusinessName, ledger: LedgerName, oldName: string, newName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`closeAccount`** *(exported)*
-
-```
-closeAccount(business: BusinessName, ledger: LedgerName, name: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseHierarchyLinkPointingAt`**
+**`parseHierarchyLinkPointingAt`** *(exported)*
 
 ```
 parseHierarchyLinkPointingAt(f: Record<string, string>): HierarchyLinkPointingAt
@@ -273,15 +234,7 @@ parseHierarchyLinkPointingAt(f: Record<string, string>): HierarchyLinkPointingAt
 
 Called from: production: api.ts (getHierarchyLinksPointingAt (as a value))
 
-**`getHierarchyLinksPointingAt`** *(exported)*
-
-```
-getHierarchyLinksPointingAt(entityId: number): Promise<HierarchyLinkPointingAt[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseEntityNodeRow`**
+**`parseEntityNodeRow`** *(exported)*
 
 ```
 parseEntityNodeRow(f: string[]): EntityNode
@@ -289,298 +242,26 @@ parseEntityNodeRow(f: string[]): EntityNode
 
 Called from: production: api.ts (createEntity (as a value), renameEntity (as a value), supersedeEntity (as a value))
 
-**`createEntity`** *(exported)*
-
-```
-createEntity(data: { name: string; parent?: string | null; parentId?: number | null; relation?: string | null; accountnumber?: string | null; }): Promise<EntityNode>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listContacts`** *(exported)*
-
-```
-listContacts(business: BusinessName, contactType?: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listContactTypes`** *(exported)*
-
-```
-listContactTypes(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createContact`** *(exported)*
-
-```
-createContact(name: string, contactType: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createProvider`** *(exported)*
-
-```
-createProvider(name: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createCustomer`** *(exported)*
-
-```
-createCustomer(name: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createEmployeeContact`** *(exported)*
-
-```
-createEmployeeContact(name: string, placeOfEmployment: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`supersedeEntity`** *(exported)*
-
-```
-supersedeEntity(id: number, data: { name?: string; parent?: string | null; relation?: string | null; accountnumber?: string | null; }): Promise<EntityNode>
-```
-
-Called from: nowhere the compiler could find.
-
-**`renameEntity`** *(exported)*
-
-```
-renameEntity(id: number, name: string): Promise<EntityNode>
-```
-
-Called from: nowhere the compiler could find.
-
-**`revokeEntity`** *(exported)*
-
-```
-revokeEntity(id: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getBankAccounts`** *(exported)*
-
-```
-getBankAccounts(business: BusinessName, ledger: LedgerName): Promise<BankAccountRow[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getCashPosition`** *(exported)*
-
-```
-getCashPosition(business: BusinessName, ledger: LedgerName): Promise<CashPositionByCurrency[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getCashFlowForecast`** *(exported)*
-
-```
-getCashFlowForecast(business: BusinessName, ledger: LedgerName, asOfDate?: string, horizonDays?: number): Promise<CashFlowForecast>
-```
-
-Called from: nowhere the compiler could find.
-
-**`registerBankAccount`** *(exported)*
-
-```
-registerBankAccount(accountName: string, business: BusinessName, scopeName: string, overdraftLimitMinor: number | null): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`unregisterBankAccount`** *(exported)*
-
-```
-unregisterBankAccount(accountName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTrialBalance`** *(exported)*
-
-```
-getTrialBalance(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<TrialBalance>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getSalesReport`** *(exported)*
-
-```
-getSalesReport(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string, itemHierarchy?: string): Promise<SalesReport>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getMenuTree`** *(exported)*
-
-```
-getMenuTree(businessName?: string): Promise<MenuSectionRow[]>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`decodeStatementLines`**
+**`decodeStatementLines`** *(exported)*
 
 ```
 decodeStatementLines(encoded: string): AccountStatementLine[]
 ```
 
-Called from: production: api.ts (decodeProfitAndLoss ×4, getBalanceSheet ×3)
+Called from: production: api-runtime.ts (decodeProfitAndLoss ×4); api.ts (getBalanceSheet ×3)
 
-**`getBalanceSheet`** *(exported)*
-
-```
-getBalanceSheet(business: BusinessName, ledger: LedgerName, asOfDate?: string, currency?: string): Promise<BalanceSheet>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getReportCurrencies`** *(exported)*
-
-```
-getReportCurrencies(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`decodeProfitAndLoss`**
+**`decodeProfitAndLoss`** *(exported)*
 
 ```
 decodeProfitAndLoss(encoded: string): ProfitAndLoss
 ```
 
-Called from: production: api.ts (decodeProfitAndLossByGroupTree ×1, getProfitAndLoss ×1)
+Called from: production: api-runtime.ts (decodeProfitAndLossByGroupTree ×1); api.ts (getProfitAndLoss ×1)
 
-**`getProfitAndLoss`** *(exported)*
-
-```
-getProfitAndLoss(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string, group?: string, hierarchyPath?: string[], hierarchyName?: string): Promise<ProfitAndLoss>
-```
-
-Called from: nowhere the compiler could find.
-
-**`decodeProfitAndLossByGroupTree`**
+**`decodeProfitAndLossByGroupTree`** *(exported)*
 
 ```
 decodeProfitAndLossByGroupTree(encoded: string): ProfitAndLossByGroupNode[]
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLanguages`** *(exported)*
-
-```
-getLanguages(): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLanguageDirection`** *(exported)*
-
-```
-getLanguageDirection(language: string): Promise<{ direction: "LTR" | "RTL"; }>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`setLanguageDirection`** *(exported)*
-
-```
-setLanguageDirection(language: string, direction: "LTR" | "RTL" | null): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getDefaultLanguage`** *(exported)*
-
-```
-getDefaultLanguage(): Promise<{ language: string | null; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setDefaultLanguage`** *(exported)*
-
-```
-setDefaultLanguage(language: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLocalizedText`** *(exported)*
-
-```
-getLocalizedText(language: string, businessName?: string): Promise<Record<string, string>>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`getConceptsWithAlternates`** *(exported)*
-
-```
-getConceptsWithAlternates(): Promise<ConceptWithAlternates[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getVocabularyWords`** *(exported)*
-
-```
-getVocabularyWords(): Promise<VocabularyWord[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteVocabularyWord`** *(exported)*
-
-```
-deleteVocabularyWord(word: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setVocabularyPreference`** *(exported)*
-
-```
-setVocabularyPreference(conceptName: string, scope: "business" | "user", scopeId: number, preferredAlternateName: string): Promise<{ ok: true; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteVocabularyPreference`** *(exported)*
-
-```
-deleteVocabularyPreference(conceptName: string, scope: "business" | "user", scopeId: number): Promise<{ ok: true; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setTranslation`** *(exported)*
-
-```
-setTranslation(entity: string, language: string, text: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getHierarchy`** *(exported)*
-
-```
-getHierarchy(business: string): Promise<HierarchyWithValues[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -593,263 +274,7 @@ hierarchiesOf(hierarchy: HierarchyWithValues[], kind: HierarchyKind): HierarchyW
 
 Called from: nowhere the compiler could find.
 
-**`getProductShapes`** *(exported)*
-
-```
-getProductShapes(business: string): Promise<[string, string][][]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createHierarchy`** *(exported)*
-
-```
-createHierarchy(business: string, hierarchyName: string, of: HierarchyKind): Promise<{ name: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createHierarchyValue`** *(exported)*
-
-```
-createHierarchyValue(business: string, hierarchyName: string, valueName: string, parentValueName?: string | null): Promise<{ name: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`defineProductShape`** *(exported)*
-
-```
-defineProductShape(business: string, dimensions: [string, string][]): Promise<{ dimensions: [string, string][]; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteHierarchy`** *(exported)*
-
-```
-deleteHierarchy(business: string, hierarchyName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteHierarchyValue`** *(exported)*
-
-```
-deleteHierarchyValue(business: string, hierarchyName: string, valueName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setHierarchyTag`** *(exported)*
-
-```
-setHierarchyTag(entityName: string, hierarchyName: string, parentName: string): Promise<{ entityName: string; hierarchyName: string; parentName: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getHierarchyTag`** *(exported)*
-
-```
-getHierarchyTag(entityName: string, hierarchyName: string): Promise<{ parentName: string | null; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteHierarchyTag`** *(exported)*
-
-```
-deleteHierarchyTag(entityName: string, hierarchyName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getHierarchyAssignments`** *(exported)*
-
-```
-getHierarchyAssignments(hierarchyName: string): Promise<Record<string, string>>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getHierarchyTree`** *(exported)*
-
-```
-getHierarchyTree(business: string, hierarchyName: string): Promise<HierarchyTreeNode[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listHierarchyPrototypes`** *(exported)*
-
-```
-listHierarchyPrototypes(): Promise<HierarchyPrototype[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`saveHierarchyPrototype`** *(exported)*
-
-```
-saveHierarchyPrototype(business: string, hierarchyName: string, prototypeName: string): Promise<string>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createHierarchyFromPrototype`** *(exported)*
-
-```
-createHierarchyFromPrototype(business: string, prototypeName: string, hierarchyName: string): Promise<string>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getBusinesses`** *(exported)*
-
-```
-getBusinesses(): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getBusinessTypes`** *(exported)*
-
-```
-getBusinessTypes(): Promise<{ name: string; questions: string[]; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`saveBusinessTypeAnswers`** *(exported)*
-
-```
-saveBusinessTypeAnswers(businessName: string, answers: Record<string, string>): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLedgers`** *(exported)*
-
-```
-getLedgers(businessName: string): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/arap/ap-purchase ×1, routes/arap/ar-sale ×1, routes/arap/cash-purchase ×1, routes/arap/cash-sale ×1, routes/arap/quotations ×1, routes/arap/rfq ×1, routes/journal ×0, routes/journal/[id]/[date] ×0, and 18 more
-
-**`getActiveLedger`** *(exported)*
-
-```
-getActiveLedger(businessName: string): Promise<{ activeLedger: string | null; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getProfitCenters`** *(exported)*
-
-```
-getProfitCenters(businessName: string): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setSessionBusiness`** *(exported)*
-
-```
-setSessionBusiness(businessName: string): Promise<any>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`setSessionProfitCenter`** *(exported)*
-
-```
-setSessionProfitCenter(profitCenterName: string | null): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createBusiness`** *(exported)*
-
-```
-createBusiness(businessName: string, financialYearLabel: string, businessType?: string, secondaryCurrencies?: string[], partnerNames?: string[], financialYearStart?: string, reportingFrequency?: ReportingFrequency, homeCurrency?: string): Promise<{ business: BusinessName; actualLedger: string; budgetLedger: string; businessAdmin: { username: string; password: string; }; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getBusinessTypeAccounts`** *(exported)*
-
-```
-getBusinessTypeAccounts(businessType: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getReportingPeriods`** *(exported)*
-
-```
-getReportingPeriods(businessName: string, asOf?: string): Promise<ReportingPeriod[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`nominateBankAccount`** *(exported)*
-
-```
-nominateBankAccount(businessName: string, bankAccountName: string, routingDetail: string, accountNumber: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getBusinessConfigurationReport`** *(exported)*
-
-```
-getBusinessConfigurationReport(businessName: string): Promise<BusinessConfigurationReport>
-```
-
-Called from: nowhere the compiler could find.
-
-**`buildBankCurrencyStructure`** *(exported)*
-
-```
-buildBankCurrencyStructure(businessName: string, headerName: string, leafKind: "asset" | "equity", selections: { bankAccountName: string; currency: string; }[], homeCurrency: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageLine`** *(exported)*
-
-```
-stageLine(line: StagedLine): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postJournalEntry`** *(exported)*
-
-```
-postJournalEntry(reference: string, business: BusinessName, ledger: LedgerName, approvedFxCostMinor?: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stagedShortfalls`** *(exported)*
-
-```
-stagedShortfalls(business: BusinessName, ledger: LedgerName): Promise<(CurrencyShortfall & { reference: string; })[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`currencyShortfall`** *(exported)*
-
-```
-currencyShortfall(business: BusinessName, ledger: LedgerName, counterparty: string, amountMinor: number): Promise<CurrencyShortfall>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseJournalSummary`**
+**`parseJournalSummary`** *(exported)*
 
 ```
 parseJournalSummary(f: Record<string, string>): JournalSummary
@@ -857,311 +282,7 @@ parseJournalSummary(f: Record<string, string>): JournalSummary
 
 Called from: production: api.ts (getJournalEntry ×1, listJournalEntries (as a value))
 
-**`listJournalEntries`** *(exported)*
-
-```
-listJournalEntries(business: BusinessName, ledger: LedgerName, limit?: number, offset?: number): Promise<{ rows: JournalSummary[]; totalCount: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getJournalEntry`** *(exported)*
-
-```
-getJournalEntry(business: BusinessName, ledger: LedgerName, journalId: number, occurrenceDate: string): Promise<JournalDetail>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTrialBalanceComparison`** *(exported)*
-
-```
-getTrialBalanceComparison(business: BusinessName, a: string, b: string): Promise<TrialBalanceComparison>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getProfitAndLossComparison`** *(exported)*
-
-```
-getProfitAndLossComparison(business: BusinessName, a: string, b: string): Promise<ProfitAndLossComparison>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getContact`** *(exported)*
-
-```
-getContact(name: string): Promise<Contact>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setContact`** *(exported)*
-
-```
-setContact(name: string, contact: Partial<Contact>): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getCreditStatus`** *(exported)*
-
-```
-getCreditStatus(name: string): Promise<CreditStatus>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTypedAddresses`** *(exported)*
-
-```
-getTypedAddresses(name: string): Promise<TypedAddress[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setTypedAddress`** *(exported)*
-
-```
-setTypedAddress(name: string, address: Partial<TypedAddress> & { address_type: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteTypedAddress`** *(exported)*
-
-```
-deleteTypedAddress(name: string, addressType: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTypedPhones`** *(exported)*
-
-```
-getTypedPhones(name: string): Promise<TypedPhone[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setTypedPhone`** *(exported)*
-
-```
-setTypedPhone(name: string, phoneType: string, phone: string, businessName?: string | null): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteTypedPhone`** *(exported)*
-
-```
-deleteTypedPhone(name: string, phoneType: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listContactPersonTypes`** *(exported)*
-
-```
-listContactPersonTypes(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listAddressTypes`** *(exported)*
-
-```
-listAddressTypes(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLocationTypes`** *(exported)*
-
-```
-getLocationTypes(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createLocationType`** *(exported)*
-
-```
-createLocationType(name: string): Promise<{ name: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listPhoneTypes`** *(exported)*
-
-```
-listPhoneTypes(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTypedContactPersons`** *(exported)*
-
-```
-getTypedContactPersons(name: string): Promise<ContactPerson[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setTypedContactPerson`** *(exported)*
-
-```
-setTypedContactPerson(name: string, contactType: string, value: { name: string; phone?: string | null; email?: string | null; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteTypedContactPerson`** *(exported)*
-
-```
-deleteTypedContactPerson(name: string, contactType: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createRecurringJournal`** *(exported)*
-
-```
-createRecurringJournal(business: BusinessName, ledger: LedgerName, reference: string, startDate: string, recurrence: "once" | "weekly" | "monthly" | "yearly", lines: RecurringJournalLine[], description?: string, recurrenceCount?: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageARReceipt`** *(exported)*
-
-```
-stageARReceipt(input: ARAPBaseInput & { customer: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postARReceipt`** *(exported)*
-
-```
-postARReceipt(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageAPPayment`** *(exported)*
-
-```
-stageAPPayment(input: ARAPBaseInput & { vendor: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postAPPayment`** *(exported)*
-
-```
-postAPPayment(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`apiLogin`** *(exported)*
-
-```
-apiLogin(username: string, password: string): Promise<LoginResponse>
-```
-
-Called from: nowhere the compiler could find.
-
-**`apiLogout`** *(exported)*
-
-```
-apiLogout(): Promise<any>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`getUsers`** *(exported)*
-
-```
-getUsers(): Promise<UserSummary[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getRoles`** *(exported)*
-
-```
-getRoles(): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createUserAccount`** *(exported)*
-
-```
-createUserAccount(username: string, password: string, roles: string[]): Promise<UserSummary>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setUserRolesApi`** *(exported)*
-
-```
-setUserRolesApi(userId: number, roles: string[]): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setUserActiveApi`** *(exported)*
-
-```
-setUserActiveApi(userId: number, active: boolean): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`changeUserPassword`** *(exported)*
-
-```
-changeUserPassword(userId: number, password: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getUserRoleMatrix`** *(exported)*
-
-```
-getUserRoleMatrix(business: string): Promise<UserRoleMatrix>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setUserRoleInBusiness`** *(exported)*
-
-```
-setUserRoleInBusiness(business: string, username: string, roleName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`unsetUserRoleInBusiness`** *(exported)*
-
-```
-unsetUserRoleInBusiness(business: string, username: string, roleName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`reverseJournalEntry`** *(exported)*
-
-```
-reverseJournalEntry(business: BusinessName, ledger: LedgerName, journalId: number, occurrenceDate: string, reversalDate?: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseQuotationRecord`**
+**`parseQuotationRecord`** *(exported)*
 
 ```
 parseQuotationRecord(f: Record<string, string>): QuotationRecord
@@ -1169,34 +290,148 @@ parseQuotationRecord(f: Record<string, string>): QuotationRecord
 
 Called from: production: api.ts (listQuotations (as a value))
 
-**`listQuotations`** *(exported)*
+**`orderValues`** *(exported)*
 
 ```
-listQuotations(business: BusinessName, ledger: LedgerName, direction?: QuotationDirection): Promise<QuotationRecord[]>
+orderValues(business: BusinessName, ledger: LedgerName, o: OrderInput): string[]
 ```
 
-Called from: nowhere the compiler could find.
+Called from: production: api.ts (placePurchaseOrder ×1, placeSalesOrder ×1)
 
-**`createQuotation`** *(exported)*
-
-```
-createQuotation(input: SalesOrderInput & { expiryDate?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createRfq`** *(exported)*
+**`parseBomComponent`** *(exported)*
 
 ```
-createRfq(input: PurchaseOrderInput & { expiryDate?: string; }): Promise<any>
+parseBomComponent(f: Record<string, string>): BomComponent
 ```
 
-Called from: nowhere the compiler could find.
+Called from: production: api.ts (getBomComponents (as a value), setBomComponent (as a value))
 
-**`markQuotationSent`** *(exported)*
+**`parseItemSource`** *(exported)*
 
 ```
-markQuotationSent(reference: string): Promise<any>
+parseItemSource(f: Record<string, string>): ItemSource
+```
+
+Called from: production: api.ts (listItemSources (as a value))
+
+**`decodeInvoiceLines`** *(exported)*
+
+```
+decodeInvoiceLines(encoded: string): (InvoiceLine & { id: number; })[]
+```
+
+Called from: production: api-runtime.ts (decodeInvoice ×1)
+
+**`decodeInvoice`** *(exported)*
+
+```
+decodeInvoice(encoded: string): Invoice
+```
+
+Called from: production: api.ts (getInvoiceById ×1, listDraftInvoices (as a value), listInvoices (as a value))
+
+**`parseEmployeeClock`** *(exported)*
+
+```
+parseEmployeeClock(f: string[]): EmployeeClock
+```
+
+Called from: production: api.ts (clockInToProject (as a value), getOpenProjectClock ×1)
+
+**`decodeStringList`** *(exported)*
+
+```
+decodeStringList(encoded: string): string[]
+```
+
+Called from: production: api-runtime.ts (decodeCategoryTree ×2, decodeInvoice ×1, decodeProfitAndLoss ×1, decodeProfitAndLossByGroupTree ×2, decodeRecordList ×2, decodeShape ×1); api.ts (apiLogin ×1, createUserAccount ×1, getBusinessConfigurationReport ×4, getBusinessTypes ×1, getConceptsWithAlternates ×1, getLocationCurrencies ×1, and 6 more)
+
+**`decodeShape`** *(exported)*
+
+```
+decodeShape(encoded: string): [string, string][] | undefined
+```
+
+Called from: production: api-runtime.ts (decodeHierarchyValues ×1); api.ts (defineProductShape ×1, getProductShapes ×1, lookupItemByUpc ×1)
+
+**`encodeStringList`** *(exported)*
+
+```
+encodeStringList(values: string[] | undefined): string
+```
+
+Called from: production: api-runtime.ts (encodeRecordList ×2, encodeShape ×1); api.ts (closeBooks ×1, completePosSale ×1, convertStorageSpace ×2, createUserAccount ×1, exportInvoicePdf ×1, openStorageContainer ×2, and 4 more)
+
+**`encodeShape`** *(exported)*
+
+```
+encodeShape(shape: [string, string][] | undefined): string
+```
+
+Called from: production: api.ts (completePosSale ×1, convertStorageSpace ×1, defineProductShape ×1, openStorageContainer ×1, receiveIntoStorageStock ×1, receiveItems ×1)
+
+**`decodeRecordList`** *(exported)*
+
+```
+decodeRecordList(fields: string[], encoded: string): Record<string, string>[]
+```
+
+Called from: production: api-runtime.ts (decodeInvoiceLines ×1, decodeStatementLines ×1, parseGroupBreakdown ×1, parseProfitCenterBreakdown ×1, reconciliationLines ×1); api.ts (getBusinessConfigurationReport ×6, getCashFlowForecast ×1, getCustomerStatement ×1, getJournalEntry ×1, getProfitAndLossComparison ×2, getSalesReport ×2, and 10 more)
+
+**`encodeRecordList`** *(exported)*
+
+```
+encodeRecordList<T>(fields: (keyof T & string)[], records: T[]): string
+```
+
+Called from: production: api.ts (buildBankCurrencyStructure ×1, completeStockTake ×1, saveBusinessTypeAnswers ×1)
+
+**`decodeCategoryTree`** *(exported)*
+
+```
+decodeCategoryTree(encoded: string): CategoryTreeNode[]
+```
+
+Called from: production: api-runtime.ts (decodeProfitAndLoss ×3); api.ts (getBalanceSheet ×3)
+
+**`parseGroupBreakdown`** *(exported)*
+
+```
+parseGroupBreakdown(f: string): { group: HierarchyGroupName | null; netIncomeMinor: number; }[]
+```
+
+Called from: production: api.ts (closeBooks ×1, previewCloseBooks ×1)
+
+**`parseProfitCenterBreakdown`** *(exported)*
+
+```
+parseProfitCenterBreakdown(f: string): { profitCenter: string | null; netIncomeMinor: number; }[]
+```
+
+Called from: production: api.ts (closeBooks ×1, previewCloseBooks ×1)
+
+**`reconciliationLines`** *(exported)*
+
+```
+reconciliationLines(text: string): ReconciliationLine[]
+```
+
+Called from: production: api.ts (previewReconciliation ×2)
+
+**`decodeHierarchyValues`** *(exported)*
+
+```
+decodeHierarchyValues(encoded: string): Record<string, string | null>
+```
+
+Called from: production: api.ts (getStockMovementReport ×3)
+
+### `frontend/src/lib/api.ts`
+
+**`createBusiness`** *(exported)*
+
+```
+createBusiness(businessName: string, financialYearLabel: string, businessType?: string, secondaryCurrencies?: string[], partnerNames?: string[], financialYearStart?: string, reportingFrequency?: ReportingFrequency, homeCurrency?: string): Promise<{ business: BusinessName; actualLedger: string; budgetLedger: string; businessAdmin: { username: string; password: string; }; }>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1209,226 +444,18 @@ acceptQuotation(reference: string): Promise<any>
 
 Called from: nowhere the compiler could find.
 
-**`rejectQuotation`** *(exported)*
+**`addBankAccount`** *(exported)*
 
 ```
-rejectQuotation(reference: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`orderValues`**
-
-```
-orderValues(business: BusinessName, ledger: LedgerName, o: OrderInput): string[]
-```
-
-Called from: production: api.ts (placePurchaseOrder ×1, placeSalesOrder ×1)
-
-**`placePurchaseOrder`** *(exported)*
-
-```
-placePurchaseOrder(business: BusinessName, ledger: LedgerName, o: OrderInput): Promise<any>
+addBankAccount(business: BusinessName, bankName: string, currency: string, routingDetail: string, accountNumber: string): Promise<string>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`placeSalesOrder`** *(exported)*
+**`addBusinessCurrency`** *(exported)*
 
 ```
-placeSalesOrder(business: BusinessName, ledger: LedgerName, o: OrderInput): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`receiveOrder`** *(exported)*
-
-```
-receiveOrder(business: BusinessName, ledger: LedgerName, r: { reference: string; order: string; provider: string; item: string; location?: string; quantity: number; value_minor: number; tax_minor: number; transdate?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`dispatchOrder`** *(exported)*
-
-```
-dispatchOrder(business: BusinessName, ledger: LedgerName, d: { reference: string; order: string; customer: string; item: string; location?: string; quantity: number; price_minor: number; tax_minor: number; transdate?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getOrderStatus`** *(exported)*
-
-```
-getOrderStatus(reference: string): Promise<{ quantity: number; value_minor: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getPeriodStatus`** *(exported)*
-
-```
-getPeriodStatus(business: BusinessName, ledger: LedgerName): Promise<PeriodLockStatus>
-```
-
-Called from: nowhere the compiler could find.
-
-**`closePeriod`** *(exported)*
-
-```
-closePeriod(business: BusinessName, ledger: LedgerName, throughDate: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`reopenPeriod`** *(exported)*
-
-```
-reopenPeriod(business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`changeOwnPassword`** *(exported)*
-
-```
-changeOwnPassword(currentPassword: string, newPassword: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getRecordingStatus`** *(exported)*
-
-```
-getRecordingStatus(): Promise<{ recording: boolean; }>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`startRecording`** *(exported)*
-
-```
-startRecording(): Promise<{ recording: boolean; }>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`stopRecording`** *(exported)*
-
-```
-stopRecording(): Promise<{ recording: boolean; }>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
-
-**`setOwnPageSize`** *(exported)*
-
-```
-setOwnPageSize(pageSize: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setOwnNumberFormat`** *(exported)*
-
-```
-setOwnNumberFormat(numberFormat: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setOwnDateFormat`** *(exported)*
-
-```
-setOwnDateFormat(dateFormat: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseBomComponent`**
-
-```
-parseBomComponent(f: Record<string, string>): BomComponent
-```
-
-Called from: production: api.ts (getBomComponents (as a value), setBomComponent (as a value))
-
-**`getBomComponents`** *(exported)*
-
-```
-getBomComponents(itemName: string): Promise<{ components: BomComponent[]; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setBomComponent`** *(exported)*
-
-```
-setBomComponent(itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[]; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteBomComponent`** *(exported)*
-
-```
-deleteBomComponent(itemName: string, componentItem: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listItems`** *(exported)*
-
-```
-listItems(business: string, limit?: number, offset?: number): Promise<{ rows: ItemSummary[]; totalCount: number; }>
-```
-
-Called from: Svelte pages (by name in the file's imports): routes/arap/ap-purchase ×1, routes/arap/ar-sale ×1, routes/arap/cash-purchase ×1, routes/arap/cash-sale ×1
-
-**`createItem`** *(exported)*
-
-```
-createItem(business: string, name: string, storable?: boolean): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteItem`** *(exported)*
-
-```
-deleteItem(business: string, name: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getItem`** *(exported)*
-
-```
-getItem(name: string): Promise<Item>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setItem`** *(exported)*
-
-```
-setItem(name: string, item: Partial<Item>): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseItemSource`**
-
-```
-parseItemSource(f: Record<string, string>): ItemSource
-```
-
-Called from: production: api.ts (listItemSources (as a value))
-
-**`listItemSources`** *(exported)*
-
-```
-listItemSources(itemName: ItemName): Promise<ItemSource[]>
+addBusinessCurrency(business: BusinessName, currency: string): Promise<string>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1441,138 +468,18 @@ addOrUpdateItemSource(itemName: ItemName, source: ItemSourceInput): Promise<any>
 
 Called from: nowhere the compiler could find.
 
-**`deleteItemSource`** *(exported)*
+**`allocatePaymentToInvoice`** *(exported)*
 
 ```
-deleteItemSource(id: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`decodeInvoiceLines`**
-
-```
-decodeInvoiceLines(encoded: string): (InvoiceLine & { id: number; })[]
-```
-
-Called from: production: api.ts (decodeInvoice ×1)
-
-**`decodeInvoice`**
-
-```
-decodeInvoice(encoded: string): Invoice
-```
-
-Called from: production: api.ts (getInvoiceById ×1, listDraftInvoices (as a value), listInvoices (as a value))
-
-**`listInvoices`** *(exported)*
-
-```
-listInvoices(business: BusinessName, ledger: LedgerName, invoiceType?: "AR" | "AP", source?: "manual" | "pos" | "all", limit?: number, offset?: number): Promise<{ rows: Invoice[]; totalCount: number; }>
+allocatePaymentToInvoice(id: number, paymentReference: string, allocatedMinor: number, allocationDate: string, paymentAccount: string): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`listDraftInvoices`** *(exported)*
+**`assembleFromBom`** *(exported)*
 
 ```
-listDraftInvoices(business: BusinessName, ledger: LedgerName, invoiceType: "AR" | "AP"): Promise<Invoice[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`proposeSalesInvoices`** *(exported)*
-
-```
-proposeSalesInvoices(business: BusinessName, ledger: LedgerName): Promise<{ customer: string; dispatches: string[]; amount_minor: number; tax_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`generateSalesInvoices`** *(exported)*
-
-```
-generateSalesInvoices(business: BusinessName, ledger: LedgerName, date: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`discardDraftInvoice`** *(exported)*
-
-```
-discardDraftInvoice(id: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getInvoiceById`** *(exported)*
-
-```
-getInvoiceById(id: number): Promise<Invoice>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createInvoice`** *(exported)*
-
-```
-createInvoice(input: InvoiceInput): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listCatalog`** *(exported)*
-
-```
-listCatalog(business: BusinessName, hierarchy: string): Promise<{ name: string; kind: "goods" | "service"; group: string; unit: string; barcode: string; price_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`findByBarcode`** *(exported)*
-
-```
-findByBarcode(business: BusinessName, barcode: string): Promise<{ name: string; kind: "goods" | "service"; group: string; unit: string; barcode: string; price_minor: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`saveCatalogItem`** *(exported)*
-
-```
-saveCatalogItem(business: BusinessName, hierarchy: string, name: string, kind: "goods" | "service", group: string, unit: string, barcode: string, priceMinor: number | null): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listJobs`** *(exported)*
-
-```
-listJobs(business: BusinessName): Promise<{ name: string; customer: string; status: "open" | "closed"; materials_minor: number; labour_minor: number; cost_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getJobCards`** *(exported)*
-
-```
-getJobCards(business: BusinessName, job: string): Promise<{ kind: "stores" | "time"; reference: string; date: string; what: string; quantity: number; cost_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createJob`** *(exported)*
-
-```
-createJob(business: BusinessName, job: string, customer: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`issueToJob`** *(exported)*
-
-```
-issueToJob(business: BusinessName, ledger: LedgerName, job: string, reference: string, item: string, location: string, quantity: number, date: string): Promise<number>
+assembleFromBom(business: BusinessName, ledger: LedgerName, reference: string, assembly: string, quantity: number, fromLocation: string, toLocation: string, date: string): Promise<{ reference: string; cost_minor: number; }>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1585,6 +492,70 @@ bookTimeToJob(business: BusinessName, ledger: LedgerName, job: string, reference
 
 Called from: nowhere the compiler could find.
 
+**`buildBankCurrencyStructure`** *(exported)*
+
+```
+buildBankCurrencyStructure(businessName: string, headerName: string, leafKind: "asset" | "equity", selections: { bankAccountName: string; currency: string; }[], homeCurrency: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`buyCurrency`** *(exported)*
+
+```
+buyCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`changeOwnPassword`** *(exported)*
+
+```
+changeOwnPassword(currentPassword: string, newPassword: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`changeUserPassword`** *(exported)*
+
+```
+changeUserPassword(userId: number, password: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`clockInToProject`** *(exported)*
+
+```
+clockInToProject(employeeName: EmployeeName, projectExpenseAccount: string, business: BusinessName, ledger: LedgerName): Promise<EmployeeClock>
+```
+
+Called from: nowhere the compiler could find.
+
+**`clockOutOfProject`** *(exported)*
+
+```
+clockOutOfProject(employeeName: EmployeeName, business: BusinessName, ledger: LedgerName): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`closeAccount`** *(exported)*
+
+```
+closeAccount(business: BusinessName, ledger: LedgerName, name: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`closeBooks`** *(exported)*
+
+```
+closeBooks(input: { business: BusinessName; ledger: LedgerName; asOfDate: string; retainedEarningsAccount: string; hierarchyPath?: string[]; }): Promise<CloseBooksResult>
+```
+
+Called from: nowhere the compiler could find.
+
 **`closeJob`** *(exported)*
 
 ```
@@ -1593,106 +564,402 @@ closeJob(business: BusinessName, ledger: LedgerName, job: string, date: string):
 
 Called from: nowhere the compiler could find.
 
-**`listShipments`** *(exported)*
+**`closePeriod`** *(exported)*
 
 ```
-listShipments(business: BusinessName, ledger: LedgerName): Promise<{ dispatch: string; customer: string; carrier: string; tracking: string; shipped: string; status: "shipped" | "delivered"; delivered: string; freight_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listUnshippedDispatches`** *(exported)*
-
-```
-listUnshippedDispatches(business: BusinessName, ledger: LedgerName): Promise<{ reference: string; customer: string; transdate: string; }[]>
+closePeriod(business: BusinessName, ledger: LedgerName, throughDate: string): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`recordShipment`** *(exported)*
+**`closeReconciliation`** *(exported)*
 
 ```
-recordShipment(business: BusinessName, ledger: LedgerName, dispatch: string, carrier: string, tracking: string, shipped: string, freightMinor?: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`markDelivered`** *(exported)*
-
-```
-markDelivered(business: BusinessName, dispatch: string, date: string): Promise<any>
+closeReconciliation(business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number): Promise<{ ledgerBalanceMinor: number; unpresented: number; uncredited: number; }>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`listTaxRates`** *(exported)*
+**`completeCashPurchase`** *(exported)*
 
 ```
-listTaxRates(business: BusinessName): Promise<{ name: string; rate: number; jurisdiction: string; account: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setTaxRate`** *(exported)*
-
-```
-setTaxRate(business: BusinessName, name: string, rate: number, jurisdiction: string): Promise<string>
+completeCashPurchase(input: { business: BusinessName; ledger: LedgerName; locationName: LocationName; vendorName: ProviderName; lines: CashPurchaseLineInput[]; taxAccount: string; paymentMethod?: string; transdate?: string; }): Promise<CashPurchaseResult>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`removeTaxRate`** *(exported)*
+**`completePosSale`** *(exported)*
 
 ```
-removeTaxRate(business: BusinessName, name: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postInvoiceById`** *(exported)*
-
-```
-postInvoiceById(id: number, revenueOrExpenseAccount: string, taxAccount: string, restockInventory?: boolean): Promise<any>
+completePosSale(input: { business: BusinessName; ledger: LedgerName; locationName: LocationName; customerName: CustomerName; lines: PosSaleLineInput[]; revenueAccount?: string; taxAccount: string; paymentMethod?: string; cashTenderedMinor?: number; transdate?: string; terminalName?: string; paidIn?: string; }): Promise<PosSaleResult>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`postOnAccountInvoice`** *(exported)*
+**`completeStockTake`** *(exported)*
 
 ```
-postOnAccountInvoice(input: InvoiceInput & { locationName?: LocationName; revenueOrExpenseAccount: string; taxAccount: string; }): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`proposeAllocation`** *(exported)*
-
-```
-proposeAllocation(business: BusinessName, ledger: LedgerName, side: "AR" | "AP", counterparty: string, amountMinor: number): Promise<ProposedAllocation[]>
+completeStockTake(id: number, business: BusinessName, ledger: LedgerName, varianceExpenseAccount: string, inventoryAccount: string, unitCostMinorByItem: Record<string, number>): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`recordSettlement`** *(exported)*
+**`confirmRestockPickedLine`** *(exported)*
 
 ```
-recordSettlement(input: { side: "AR" | "AP"; business: BusinessName; ledger: LedgerName; counterparty: string; reference: string; amount_minor: number; transdate: string; description?: string; }, allocations: { invoiceId: number; minor: number; }[], approvedFxCostMinor?: number): Promise<{ credit_used_minor: number; allocated_minor: number; credit_note: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getInvoiceOutstanding`** *(exported)*
-
-```
-getInvoiceOutstanding(id: number): Promise<{ outstanding_minor: number; }>
+confirmRestockPickedLine(runReference: string, item: string, business: BusinessName, ledger: LedgerName): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`allocatePaymentToInvoice`** *(exported)*
+**`convertStorageSpace`** *(exported)*
 
 ```
-allocatePaymentToInvoice(id: number, paymentReference: string, allocatedMinor: number, allocationDate: string, paymentAccount: string): Promise<any>
+convertStorageSpace(input: { business: string; ledger: string; itemName: string; definitionDimensions: [string, string][]; fromValues: string[]; toValues: string[]; quantity: number; reference?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createContact`** *(exported)*
+
+```
+createContact(name: string, contactType: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createCustomer`** *(exported)*
+
+```
+createCustomer(name: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createDepartment`** *(exported)*
+
+```
+createDepartment(business: string, name: string): Promise<{ id: number; name: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createEmployeeContact`** *(exported)*
+
+```
+createEmployeeContact(name: string, placeOfEmployment: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createEntity`** *(exported)*
+
+```
+createEntity(data: { name: string; parent?: string | null; parentId?: number | null; relation?: string | null; accountnumber?: string | null; }): Promise<EntityNode>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createHierarchy`** *(exported)*
+
+```
+createHierarchy(business: string, hierarchyName: string, of: HierarchyKind): Promise<{ name: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createHierarchyFromPrototype`** *(exported)*
+
+```
+createHierarchyFromPrototype(business: string, prototypeName: string, hierarchyName: string): Promise<string>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createHierarchyValue`** *(exported)*
+
+```
+createHierarchyValue(business: string, hierarchyName: string, valueName: string, parentValueName?: string | null): Promise<{ name: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createInvoice`** *(exported)*
+
+```
+createInvoice(input: InvoiceInput): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createItem`** *(exported)*
+
+```
+createItem(business: string, name: string, storable?: boolean): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createJob`** *(exported)*
+
+```
+createJob(business: BusinessName, job: string, customer: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createLedger`** *(exported)*
+
+```
+createLedger(business: BusinessName, ledger: LedgerName): Promise<{ ledger: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createLocation`** *(exported)*
+
+```
+createLocation(name: string, business: string, input: LocationInput): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createLocationType`** *(exported)*
+
+```
+createLocationType(name: string): Promise<{ name: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createPosTerminal`** *(exported)*
+
+```
+createPosTerminal(locationName: string, terminalName: string, currency?: string, business?: BusinessName): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createProfitCenter`** *(exported)*
+
+```
+createProfitCenter(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createProvider`** *(exported)*
+
+```
+createProvider(name: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createQuotation`** *(exported)*
+
+```
+createQuotation(input: SalesOrderInput & { expiryDate?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createRecurringJournal`** *(exported)*
+
+```
+createRecurringJournal(business: BusinessName, ledger: LedgerName, reference: string, startDate: string, recurrence: "once" | "weekly" | "monthly" | "yearly", lines: RecurringJournalLine[], description?: string, recurrenceCount?: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createRfq`** *(exported)*
+
+```
+createRfq(input: PurchaseOrderInput & { expiryDate?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createStockTake`** *(exported)*
+
+```
+createStockTake(locationName: LocationName, takeDate: string, businessName?: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`createUserAccount`** *(exported)*
+
+```
+createUserAccount(username: string, password: string, roles: string[]): Promise<UserSummary>
+```
+
+Called from: nowhere the compiler could find.
+
+**`currencyShortfall`** *(exported)*
+
+```
+currencyShortfall(business: BusinessName, ledger: LedgerName, counterparty: string, amountMinor: number): Promise<CurrencyShortfall>
+```
+
+Called from: nowhere the compiler could find.
+
+**`defineProductShape`** *(exported)*
+
+```
+defineProductShape(business: string, dimensions: [string, string][]): Promise<{ dimensions: [string, string][]; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteBomComponent`** *(exported)*
+
+```
+deleteBomComponent(itemName: string, componentItem: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteDepartment`** *(exported)*
+
+```
+deleteDepartment(name: string, business: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteEmployeeDepartment`** *(exported)*
+
+```
+deleteEmployeeDepartment(employeeName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteEmployeeManager`** *(exported)*
+
+```
+deleteEmployeeManager(employeeName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteHierarchy`** *(exported)*
+
+```
+deleteHierarchy(business: string, hierarchyName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteHierarchyTag`** *(exported)*
+
+```
+deleteHierarchyTag(entityName: string, hierarchyName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteHierarchyValue`** *(exported)*
+
+```
+deleteHierarchyValue(business: string, hierarchyName: string, valueName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteItem`** *(exported)*
+
+```
+deleteItem(business: string, name: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteItemSource`** *(exported)*
+
+```
+deleteItemSource(id: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteLocation`** *(exported)*
+
+```
+deleteLocation(name: string, business: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteTypedAddress`** *(exported)*
+
+```
+deleteTypedAddress(name: string, addressType: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteTypedContactPerson`** *(exported)*
+
+```
+deleteTypedContactPerson(name: string, contactType: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteTypedPhone`** *(exported)*
+
+```
+deleteTypedPhone(name: string, phoneType: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteVocabularyPreference`** *(exported)*
+
+```
+deleteVocabularyPreference(conceptName: string, scope: "business" | "user", scopeId: number): Promise<{ ok: true; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`deleteVocabularyWord`** *(exported)*
+
+```
+deleteVocabularyWord(word: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`discardDraftInvoice`** *(exported)*
+
+```
+discardDraftInvoice(id: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`discardStagedEntry`** *(exported)*
+
+```
+discardStagedEntry(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`dispatchOrder`** *(exported)*
+
+```
+dispatchOrder(business: BusinessName, ledger: LedgerName, d: { reference: string; order: string; customer: string; item: string; location?: string; quantity: number; price_minor: number; tax_minor: number; transdate?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`dispatchRestockRun`** *(exported)*
+
+```
+dispatchRestockRun(runReference: string, business: BusinessName, ledger: LedgerName, warehouseName: string, retailOutletName: string, lines: RestockLineInput[], transdate?: string): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1713,10 +980,42 @@ exportInvoicePdf(input: { invoiceReference: string; customerName: string; date: 
 
 Called from: nowhere the compiler could find.
 
-**`importEInvoice`** *(exported)*
+**`findByBarcode`** *(exported)*
 
 ```
-importEInvoice(xml: string, business: BusinessName, ledger: LedgerName, vendorName: ProviderName, poReference?: string): Promise<ImportEInvoiceResult>
+findByBarcode(business: BusinessName, barcode: string): Promise<{ name: string; kind: "goods" | "service"; group: string; unit: string; barcode: string; price_minor: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`generatePurchaseOrders`** *(exported)*
+
+```
+generatePurchaseOrders(business: BusinessName, ledger: LedgerName, date: string): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`generateSalesInvoices`** *(exported)*
+
+```
+generateSalesInvoices(business: BusinessName, ledger: LedgerName, date: string): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getAccounts`** *(exported)*
+
+```
+getAccounts(business: BusinessName, ledger: LedgerName): Promise<Account[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getActiveLedger`** *(exported)*
+
+```
+getActiveLedger(businessName: string): Promise<{ activeLedger: string | null; }>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1737,354 +1036,18 @@ getAgedSummary(business: BusinessName, ledger: LedgerName, invoiceType: "AR" | "
 
 Called from: nowhere the compiler could find.
 
-**`getCustomerStatement`** *(exported)*
+**`getBalanceSheet`** *(exported)*
 
 ```
-getCustomerStatement(business: BusinessName, ledger: LedgerName, customer: string, asOfDate?: string): Promise<CustomerStatement>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getCounterpartyHistory`** *(exported)*
-
-```
-getCounterpartyHistory(business: BusinessName, ledger: LedgerName, counterparty: string): Promise<HistoryLine[]>
+getBalanceSheet(business: BusinessName, ledger: LedgerName, asOfDate?: string, currency?: string): Promise<BalanceSheet>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`getReminderCandidates`** *(exported)*
+**`getBankAccounts`** *(exported)*
 
 ```
-getReminderCandidates(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<ReminderCandidate[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`sendReminder`** *(exported)*
-
-```
-sendReminder(counterparty: string): Promise<{ new_level: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`resetReminder`** *(exported)*
-
-```
-resetReminder(counterparty: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`writeOffItems`** *(exported)*
-
-```
-writeOffItems(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; unitCostMinor: number; writeOffExpenseAccount: string; inventoryAccount: string; reason: string; transdate?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`receiveLot`** *(exported)*
-
-```
-receiveLot(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; lotNumber: string; receivedDate: string; expirationDate?: string | null; quantity: number; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getExpiringStock`** *(exported)*
-
-```
-getExpiringStock(asOfDate?: string, withinDays?: number): Promise<{ item: string; lot_number: string; expiration_date: string; quantity_on_hand: number; days_until_expiration: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listLocations`** *(exported)*
-
-```
-listLocations(business: BusinessName): Promise<LocationRecord[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`parseEmployeeClock`**
-
-```
-parseEmployeeClock(f: string[]): EmployeeClock
-```
-
-Called from: production: api.ts (clockInToProject (as a value), getOpenProjectClock ×1)
-
-**`clockInToProject`** *(exported)*
-
-```
-clockInToProject(employeeName: EmployeeName, projectExpenseAccount: string, business: BusinessName, ledger: LedgerName): Promise<EmployeeClock>
-```
-
-Called from: nowhere the compiler could find.
-
-**`clockOutOfProject`** *(exported)*
-
-```
-clockOutOfProject(employeeName: EmployeeName, business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getOpenProjectClock`** *(exported)*
-
-```
-getOpenProjectClock(employeeName: EmployeeName): Promise<EmployeeClock>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLocationByName`** *(exported)*
-
-```
-getLocationByName(name: string): Promise<LocationRecord>
-```
-
-Called from: nowhere the compiler could find.
-
-**`saveLocation`** *(exported)*
-
-```
-saveLocation(name: string, input: LocationInput, business: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createLocation`** *(exported)*
-
-```
-createLocation(name: string, business: string, input: LocationInput): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteLocation`** *(exported)*
-
-```
-deleteLocation(name: string, business: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listDepartments`** *(exported)*
-
-```
-listDepartments(business: string): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createDepartment`** *(exported)*
-
-```
-createDepartment(business: string, name: string): Promise<{ id: number; name: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteDepartment`** *(exported)*
-
-```
-deleteDepartment(name: string, business: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getOrgChartStructure`** *(exported)*
-
-```
-getOrgChartStructure(business: string): Promise<OrgChartStructure>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setEmployeeDepartment`** *(exported)*
-
-```
-setEmployeeDepartment(employeeName: string, departmentName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteEmployeeDepartment`** *(exported)*
-
-```
-deleteEmployeeDepartment(employeeName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setEmployeeManager`** *(exported)*
-
-```
-setEmployeeManager(employeeName: string, managerName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`deleteEmployeeManager`** *(exported)*
-
-```
-deleteEmployeeManager(employeeName: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`convertStorageSpace`** *(exported)*
-
-```
-convertStorageSpace(input: { business: string; ledger: string; itemName: string; definitionDimensions: [string, string][]; fromValues: string[]; toValues: string[]; quantity: number; reference?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`openStorageContainer`** *(exported)*
-
-```
-openStorageContainer(input: { business: string; ledger: string; location: string; item: string; definitionDimensions: [string, string][]; containerValues: string[]; cartonsOpened: number; unitValues: string[]; unitsProduced: number; reference?: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLocationCurrencies`** *(exported)*
-
-```
-getLocationCurrencies(locationName: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`nominateLocationCurrency`** *(exported)*
-
-```
-nominateLocationCurrency(locationName: string, currencyCode: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getPosTerminals`** *(exported)*
-
-```
-getPosTerminals(locationName: string): Promise<{ name: string; currency: string; drawers: string[]; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getTerminalDrawers`** *(exported)*
-
-```
-getTerminalDrawers(terminalName: string): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`createPosTerminal`** *(exported)*
-
-```
-createPosTerminal(locationName: string, terminalName: string, currency?: string, business?: BusinessName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getLocationOpenHours`** *(exported)*
-
-```
-getLocationOpenHours(locationName: LocationName): Promise<OpenHoursLine[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setLocationOpenHours`** *(exported)*
-
-```
-setLocationOpenHours(locationName: LocationName, hours: OpenHoursLine[]): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getEmployeeSchedule`** *(exported)*
-
-```
-getEmployeeSchedule(employeeName: EmployeeName): Promise<EmployeeScheduleLine[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setEmployeeSchedule`** *(exported)*
-
-```
-setEmployeeSchedule(employeeName: EmployeeName, locationName: LocationName, schedule: ScheduleLine[]): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getItemLocation`** *(exported)*
-
-```
-getItemLocation(itemName: ItemName, locationName: LocationName): Promise<ItemLocationLevels>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setItemLocationLevels`** *(exported)*
-
-```
-setItemLocationLevels(itemName: ItemName, locationName: LocationName, levels: { minLevel?: number | null; maxLevel?: number | null; reorderLevel?: number | null; shelfSide?: string | null; rack?: string | null; level?: number | null; }, businessName: string, ledgerName?: string): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`receiveItems`** *(exported)*
-
-```
-receiveItems(locationName: LocationName, input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; transdate?: string; combinationValues?: string[]; combinationShape?: [string, string][]; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`receiveIntoStorageStock`** *(exported)*
-
-```
-receiveIntoStorageStock(locationName: LocationName, input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; transdate?: string; combinationValues?: string[]; combinationShape?: [string, string][]; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`transferItems`** *(exported)*
-
-```
-transferItems(input: { business: BusinessName; ledger: LedgerName; itemName: ItemName; fromLocationName: string; toLocationName: string; quantity: number; reference: string; }): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listAssemblyItems`** *(exported)*
-
-```
-listAssemblyItems(): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`previewAssembly`** *(exported)*
-
-```
-previewAssembly(business: BusinessName, ledger: LedgerName, assembly: string, quantity: number): Promise<{ component: string; quantity: number; cost_minor: number; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`assembleFromBom`** *(exported)*
-
-```
-assembleFromBom(business: BusinessName, ledger: LedgerName, reference: string, assembly: string, quantity: number, fromLocation: string, toLocation: string, date: string): Promise<{ reference: string; cost_minor: number; }>
+getBankAccounts(business: BusinessName, ledger: LedgerName): Promise<BankAccountRow[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2097,154 +1060,330 @@ getBelowReorderStock(): Promise<BelowReorderRow[]>
 
 Called from: nowhere the compiler could find.
 
-**`getStockOutRiskReport`** *(exported)*
+**`getBomComponents`** *(exported)*
 
 ```
-getStockOutRiskReport(windowDays?: number): Promise<StockOutRiskRow[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getRestockPickingList`** *(exported)*
-
-```
-getRestockPickingList(runReference: string, warehouseName: string, lines: RestockLineInput[]): Promise<PickingListLine[]>
+getBomComponents(itemName: string): Promise<{ components: BomComponent[]; }>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`confirmRestockPickedLine`** *(exported)*
+**`getBusinessConfigurationReport`** *(exported)*
 
 ```
-confirmRestockPickedLine(runReference: string, item: string, business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`dispatchRestockRun`** *(exported)*
-
-```
-dispatchRestockRun(runReference: string, business: BusinessName, ledger: LedgerName, warehouseName: string, retailOutletName: string, lines: RestockLineInput[], transdate?: string): Promise<any>
+getBusinessConfigurationReport(businessName: string): Promise<BusinessConfigurationReport>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`createStockTake`** *(exported)*
+**`getBusinessTypeAccounts`** *(exported)*
 
 ```
-createStockTake(locationName: LocationName, takeDate: string, businessName?: string): Promise<{ id: number; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getStockTake`** *(exported)*
-
-```
-getStockTake(id: number): Promise<StockTake>
+getBusinessTypeAccounts(businessType: string): Promise<string[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`recordStockTakeCount`** *(exported)*
+**`getBusinessTypes`** *(exported)*
 
 ```
-recordStockTakeCount(id: number, itemName: ItemName, countedQuantity: number): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`completeStockTake`** *(exported)*
-
-```
-completeStockTake(id: number, business: BusinessName, ledger: LedgerName, varianceExpenseAccount: string, inventoryAccount: string, unitCostMinorByItem: Record<string, number>): Promise<any>
+getBusinessTypes(): Promise<{ name: string; questions: string[]; }[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`decodeStringList`**
+**`getBusinesses`** *(exported)*
 
 ```
-decodeStringList(encoded: string): string[]
-```
-
-Called from: production: api.ts (apiLogin ×1, createUserAccount ×1, decodeCategoryTree ×2, decodeInvoice ×1, decodeProfitAndLoss ×1, decodeProfitAndLossByGroupTree ×2, and 12 more)
-
-**`decodeShape`**
-
-```
-decodeShape(encoded: string): [string, string][] | undefined
-```
-
-Called from: production: api.ts (decodeHierarchyValues ×1, defineProductShape ×1, getProductShapes ×1, lookupItemByUpc ×1)
-
-**`encodeStringList`**
-
-```
-encodeStringList(values: string[] | undefined): string
-```
-
-Called from: production: api.ts (closeBooks ×1, completePosSale ×1, convertStorageSpace ×2, createUserAccount ×1, encodeRecordList ×2, encodeShape ×1, and 6 more)
-
-**`encodeShape`**
-
-```
-encodeShape(shape: [string, string][] | undefined): string
-```
-
-Called from: production: api.ts (completePosSale ×1, convertStorageSpace ×1, defineProductShape ×1, openStorageContainer ×1, receiveIntoStorageStock ×1, receiveItems ×1)
-
-**`decodeRecordList`**
-
-```
-decodeRecordList(fields: string[], encoded: string): Record<string, string>[]
-```
-
-Called from: production: api.ts (decodeInvoiceLines ×1, decodeStatementLines ×1, getBusinessConfigurationReport ×6, getCashFlowForecast ×1, getCustomerStatement ×1, getJournalEntry ×1, and 15 more)
-
-**`encodeRecordList`**
-
-```
-encodeRecordList<T>(fields: (keyof T & string)[], records: T[]): string
-```
-
-Called from: production: api.ts (buildBankCurrencyStructure ×1, completeStockTake ×1, saveBusinessTypeAnswers ×1)
-
-**`decodeCategoryTree`**
-
-```
-decodeCategoryTree(encoded: string): CategoryTreeNode[]
-```
-
-Called from: production: api.ts (decodeProfitAndLoss ×3, getBalanceSheet ×3)
-
-**`lookupItemByUpc`** *(exported)*
-
-```
-lookupItemByUpc(upc: string): Promise<ItemSummary>
+getBusinesses(): Promise<{ id: number; name: string; }[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`completePosSale`** *(exported)*
+**`getCashFlowForecast`** *(exported)*
 
 ```
-completePosSale(input: { business: BusinessName; ledger: LedgerName; locationName: LocationName; customerName: CustomerName; lines: PosSaleLineInput[]; revenueAccount?: string; taxAccount: string; paymentMethod?: string; cashTenderedMinor?: number; transdate?: string; terminalName?: string; paidIn?: string; }): Promise<PosSaleResult>
-```
-
-Called from: nowhere the compiler could find.
-
-**`completeCashPurchase`** *(exported)*
-
-```
-completeCashPurchase(input: { business: BusinessName; ledger: LedgerName; locationName: LocationName; vendorName: ProviderName; lines: CashPurchaseLineInput[]; taxAccount: string; paymentMethod?: string; transdate?: string; }): Promise<CashPurchaseResult>
+getCashFlowForecast(business: BusinessName, ledger: LedgerName, asOfDate?: string, horizonDays?: number): Promise<CashFlowForecast>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`payEmployeeWages`** *(exported)*
+**`getCashPosition`** *(exported)*
 
 ```
-payEmployeeWages(input: { business: BusinessName; ledger: LedgerName; employeeName: EmployeeName; hours?: number; wagesExpenseAccount?: string; paymentMethod?: string; transdate?: string; }): Promise<PayWagesResult>
+getCashPosition(business: BusinessName, ledger: LedgerName): Promise<CashPositionByCurrency[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getConceptsWithAlternates`** *(exported)*
+
+```
+getConceptsWithAlternates(): Promise<ConceptWithAlternates[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getContact`** *(exported)*
+
+```
+getContact(name: string): Promise<Contact>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getCounterpartyHistory`** *(exported)*
+
+```
+getCounterpartyHistory(business: BusinessName, ledger: LedgerName, counterparty: string): Promise<HistoryLine[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getCreditStatus`** *(exported)*
+
+```
+getCreditStatus(name: string): Promise<CreditStatus>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getCustomerStatement`** *(exported)*
+
+```
+getCustomerStatement(business: BusinessName, ledger: LedgerName, customer: string, asOfDate?: string): Promise<CustomerStatement>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getDefaultLanguage`** *(exported)*
+
+```
+getDefaultLanguage(): Promise<{ language: string | null; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getEmployeeSchedule`** *(exported)*
+
+```
+getEmployeeSchedule(employeeName: EmployeeName): Promise<EmployeeScheduleLine[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getEntityTree`** *(exported)*
+
+```
+getEntityTree(business?: string): Promise<EntityNode[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getExpiringStock`** *(exported)*
+
+```
+getExpiringStock(asOfDate?: string, withinDays?: number): Promise<{ item: string; lot_number: string; expiration_date: string; quantity_on_hand: number; days_until_expiration: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getHierarchy`** *(exported)*
+
+```
+getHierarchy(business: string): Promise<HierarchyWithValues[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getHierarchyAssignments`** *(exported)*
+
+```
+getHierarchyAssignments(hierarchyName: string): Promise<Record<string, string>>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getHierarchyLinksPointingAt`** *(exported)*
+
+```
+getHierarchyLinksPointingAt(entityId: number): Promise<HierarchyLinkPointingAt[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getHierarchyTag`** *(exported)*
+
+```
+getHierarchyTag(entityName: string, hierarchyName: string): Promise<{ parentName: string | null; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getHierarchyTree`** *(exported)*
+
+```
+getHierarchyTree(business: string, hierarchyName: string): Promise<HierarchyTreeNode[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getInventoryListingByLocation`** *(exported)*
+
+```
+getInventoryListingByLocation(businessName: string, hierarchyName?: string): Promise<InventoryListingLocationGroup[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getInvoiceById`** *(exported)*
+
+```
+getInvoiceById(id: number): Promise<Invoice>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getInvoiceOutstanding`** *(exported)*
+
+```
+getInvoiceOutstanding(id: number): Promise<{ outstanding_minor: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getItem`** *(exported)*
+
+```
+getItem(name: string): Promise<Item>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getItemLocation`** *(exported)*
+
+```
+getItemLocation(itemName: ItemName, locationName: LocationName): Promise<ItemLocationLevels>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getJobCards`** *(exported)*
+
+```
+getJobCards(business: BusinessName, job: string): Promise<{ kind: "stores" | "time"; reference: string; date: string; what: string; quantity: number; cost_minor: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getJournalEntry`** *(exported)*
+
+```
+getJournalEntry(business: BusinessName, ledger: LedgerName, journalId: number, occurrenceDate: string): Promise<JournalDetail>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLanguageDirection`** *(exported)*
+
+```
+getLanguageDirection(language: string): Promise<{ direction: "LTR" | "RTL"; }>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`getLanguages`** *(exported)*
+
+```
+getLanguages(): Promise<{ id: number; name: string; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLedgerDateRange`** *(exported)*
+
+```
+getLedgerDateRange(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLedgers`** *(exported)*
+
+```
+getLedgers(businessName: string): Promise<{ id: number; name: string; }[]>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/arap/ap-purchase ×1, routes/arap/ar-sale ×1, routes/arap/cash-purchase ×1, routes/arap/cash-sale ×1, routes/arap/quotations ×1, routes/arap/rfq ×1, routes/journal ×0, routes/journal/[id]/[date] ×0, and 18 more
+
+**`getLocalizedText`** *(exported)*
+
+```
+getLocalizedText(language: string, businessName?: string): Promise<Record<string, string>>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`getLocationByName`** *(exported)*
+
+```
+getLocationByName(name: string): Promise<LocationRecord>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLocationCurrencies`** *(exported)*
+
+```
+getLocationCurrencies(locationName: string): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLocationOpenHours`** *(exported)*
+
+```
+getLocationOpenHours(locationName: LocationName): Promise<OpenHoursLine[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getLocationTypes`** *(exported)*
+
+```
+getLocationTypes(): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getMenuTree`** *(exported)*
+
+```
+getMenuTree(businessName?: string): Promise<MenuSectionRow[]>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`getOpenProjectClock`** *(exported)*
+
+```
+getOpenProjectClock(employeeName: EmployeeName): Promise<EmployeeClock>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getOrderStatus`** *(exported)*
+
+```
+getOrderStatus(reference: string): Promise<{ quantity: number; value_minor: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getOrgChartStructure`** *(exported)*
+
+```
+getOrgChartStructure(business: string): Promise<OrgChartStructure>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2257,26 +1396,282 @@ getOrganizationChart(businessName: string): Promise<OrganizationChart>
 
 Called from: nowhere the compiler could find.
 
-**`parseGroupBreakdown`**
+**`getPeriodStatus`** *(exported)*
 
 ```
-parseGroupBreakdown(f: string): { group: HierarchyGroupName | null; netIncomeMinor: number; }[]
+getPeriodStatus(business: BusinessName, ledger: LedgerName): Promise<PeriodLockStatus>
 ```
 
-Called from: production: api.ts (closeBooks ×1, previewCloseBooks ×1)
+Called from: nowhere the compiler could find.
 
-**`parseProfitCenterBreakdown`**
-
-```
-parseProfitCenterBreakdown(f: string): { profitCenter: string | null; netIncomeMinor: number; }[]
-```
-
-Called from: production: api.ts (closeBooks ×1, previewCloseBooks ×1)
-
-**`closeBooks`** *(exported)*
+**`getPosTerminals`** *(exported)*
 
 ```
-closeBooks(input: { business: BusinessName; ledger: LedgerName; asOfDate: string; retainedEarningsAccount: string; hierarchyPath?: string[]; }): Promise<CloseBooksResult>
+getPosTerminals(locationName: string): Promise<{ name: string; currency: string; drawers: string[]; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProductShapes`** *(exported)*
+
+```
+getProductShapes(business: string): Promise<[string, string][][]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProfitAndLoss`** *(exported)*
+
+```
+getProfitAndLoss(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string, group?: string, hierarchyPath?: string[], hierarchyName?: string): Promise<ProfitAndLoss>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProfitAndLossByHierarchy`** *(exported)*
+
+```
+getProfitAndLossByHierarchy(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProfitAndLossByHierarchyTree`** *(exported)*
+
+```
+getProfitAndLossByHierarchyTree(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProfitAndLossComparison`** *(exported)*
+
+```
+getProfitAndLossComparison(business: BusinessName, a: string, b: string): Promise<ProfitAndLossComparison>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getProfitCenters`** *(exported)*
+
+```
+getProfitCenters(businessName: string): Promise<{ id: number; name: string; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getQuotation`** *(exported)*
+
+```
+getQuotation(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getReconcilableAccounts`** *(exported)*
+
+```
+getReconcilableAccounts(business: BusinessName): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getRecordingStatus`** *(exported)*
+
+```
+getRecordingStatus(): Promise<{ recording: boolean; }>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`getReminderCandidates`** *(exported)*
+
+```
+getReminderCandidates(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<ReminderCandidate[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getReportCurrencies`** *(exported)*
+
+```
+getReportCurrencies(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getReportingPeriods`** *(exported)*
+
+```
+getReportingPeriods(businessName: string, asOf?: string): Promise<ReportingPeriod[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getRestockPickingList`** *(exported)*
+
+```
+getRestockPickingList(runReference: string, warehouseName: string, lines: RestockLineInput[]): Promise<PickingListLine[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getRoles`** *(exported)*
+
+```
+getRoles(): Promise<{ id: number; name: string; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getSalesReport`** *(exported)*
+
+```
+getSalesReport(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string, itemHierarchy?: string): Promise<SalesReport>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getStockMovementReport`** *(exported)*
+
+```
+getStockMovementReport(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string): Promise<StockMovementReport>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getStockOutRiskReport`** *(exported)*
+
+```
+getStockOutRiskReport(windowDays?: number): Promise<StockOutRiskRow[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getStockTake`** *(exported)*
+
+```
+getStockTake(id: number): Promise<StockTake>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getStorageSpaceReport`** *(exported)*
+
+```
+getStorageSpaceReport(): Promise<StorageSpaceLocationGroup[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTerminalDrawers`** *(exported)*
+
+```
+getTerminalDrawers(terminalName: string): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTrialBalance`** *(exported)*
+
+```
+getTrialBalance(business: BusinessName, ledger: LedgerName, asOfDate?: string): Promise<TrialBalance>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTrialBalanceComparison`** *(exported)*
+
+```
+getTrialBalanceComparison(business: BusinessName, a: string, b: string): Promise<TrialBalanceComparison>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTypedAddresses`** *(exported)*
+
+```
+getTypedAddresses(name: string): Promise<TypedAddress[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTypedContactPersons`** *(exported)*
+
+```
+getTypedContactPersons(name: string): Promise<ContactPerson[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getTypedPhones`** *(exported)*
+
+```
+getTypedPhones(name: string): Promise<TypedPhone[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getUserRoleMatrix`** *(exported)*
+
+```
+getUserRoleMatrix(business: string): Promise<UserRoleMatrix>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getUsers`** *(exported)*
+
+```
+getUsers(): Promise<UserSummary[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`getVocabularyWords`** *(exported)*
+
+```
+getVocabularyWords(): Promise<VocabularyWord[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`importEInvoice`** *(exported)*
+
+```
+importEInvoice(xml: string, business: BusinessName, ledger: LedgerName, vendorName: ProviderName, poReference?: string): Promise<ImportEInvoiceResult>
+```
+
+Called from: nowhere the compiler could find.
+
+**`importStatement`** *(exported)*
+
+```
+importStatement(business: BusinessName, account: string, csv: string): Promise<{ imported: number; skipped: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`issueToJob`** *(exported)*
+
+```
+issueToJob(business: BusinessName, ledger: LedgerName, job: string, reference: string, item: string, location: string, quantity: number, date: string): Promise<number>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listAddressTypes`** *(exported)*
+
+```
+listAddressTypes(): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listAssemblyItems`** *(exported)*
+
+```
+listAssemblyItems(): Promise<string[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2289,82 +1684,154 @@ listBusinessCurrencies(business: BusinessName): Promise<{ currency: string; home
 
 Called from: nowhere the compiler could find.
 
-**`addBusinessCurrency`** *(exported)*
+**`listCatalog`** *(exported)*
 
 ```
-addBusinessCurrency(business: BusinessName, currency: string): Promise<string>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setContactCurrency`** *(exported)*
-
-```
-setContactCurrency(business: BusinessName, contact: string, currency: string): Promise<any>
+listCatalog(business: BusinessName, hierarchy: string): Promise<{ name: string; kind: "goods" | "service"; group: string; unit: string; barcode: string; price_minor: number; }[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`addBankAccount`** *(exported)*
+**`listContactPersonTypes`** *(exported)*
 
 ```
-addBankAccount(business: BusinessName, bankName: string, currency: string, routingDetail: string, accountNumber: string): Promise<string>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setCurrencyExchangeRate`** *(exported)*
-
-```
-setCurrencyExchangeRate(business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number): Promise<any>
+listContactPersonTypes(): Promise<string[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`buyCurrency`** *(exported)*
+**`listContactTypes`** *(exported)*
 
 ```
-buyCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; }>
-```
-
-Called from: nowhere the compiler could find.
-
-**`sellCurrency`** *(exported)*
-
-```
-sellCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; costMinor: number; gainMinor: number; }>
+listContactTypes(): Promise<string[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`previewTranslation`** *(exported)*
+**`listContacts`** *(exported)*
 
 ```
-previewTranslation(business: BusinessName, ledger: LedgerName, date: string): Promise<TranslationPreview>
-```
-
-Called from: nowhere the compiler could find.
-
-**`translateToReportingCurrency`** *(exported)*
-
-```
-translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string): Promise<string>
+listContacts(business: BusinessName, contactType?: string): Promise<string[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`proposePurchaseOrders`** *(exported)*
+**`listCreditNotes`** *(exported)*
 
 ```
-proposePurchaseOrders(business: BusinessName): Promise<{ item: string; location: string; provider: string; quantity: number; unit_price_minor: number; on_hand: number; on_order: number; reorder_level: number; target: number; }[]>
+listCreditNotes(): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`generatePurchaseOrders`** *(exported)*
+**`listDepartments`** *(exported)*
 
 ```
-generatePurchaseOrders(business: BusinessName, ledger: LedgerName, date: string): Promise<string[]>
+listDepartments(business: string): Promise<{ id: number; name: string; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listDraftInvoices`** *(exported)*
+
+```
+listDraftInvoices(business: BusinessName, ledger: LedgerName, invoiceType: "AR" | "AP"): Promise<Invoice[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listHierarchyPrototypes`** *(exported)*
+
+```
+listHierarchyPrototypes(): Promise<HierarchyPrototype[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listInvoices`** *(exported)*
+
+```
+listInvoices(business: BusinessName, ledger: LedgerName, invoiceType?: "AR" | "AP", source?: "manual" | "pos" | "all", limit?: number, offset?: number): Promise<{ rows: Invoice[]; totalCount: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listItemSources`** *(exported)*
+
+```
+listItemSources(itemName: ItemName): Promise<ItemSource[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listItems`** *(exported)*
+
+```
+listItems(business: string, limit?: number, offset?: number): Promise<{ rows: ItemSummary[]; totalCount: number; }>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/arap/ap-purchase ×1, routes/arap/ar-sale ×1, routes/arap/cash-purchase ×1, routes/arap/cash-sale ×1
+
+**`listJobs`** *(exported)*
+
+```
+listJobs(business: BusinessName): Promise<{ name: string; customer: string; status: "open" | "closed"; materials_minor: number; labour_minor: number; cost_minor: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listJournalEntries`** *(exported)*
+
+```
+listJournalEntries(business: BusinessName, ledger: LedgerName, limit?: number, offset?: number): Promise<{ rows: JournalSummary[]; totalCount: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listLocations`** *(exported)*
+
+```
+listLocations(business: BusinessName): Promise<LocationRecord[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listPendingCustomers`** *(exported)*
+
+```
+listPendingCustomers(): Promise<{ name: string; email: string; phone: string; card_label: string; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listPhoneTypes`** *(exported)*
+
+```
+listPhoneTypes(): Promise<string[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listQuotations`** *(exported)*
+
+```
+listQuotations(business: BusinessName, ledger: LedgerName, direction?: QuotationDirection): Promise<QuotationRecord[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listRecurringJournals`** *(exported)*
+
+```
+listRecurringJournals(business: BusinessName, ledger: LedgerName): Promise<{ journal_id: number; reference: string; description: string; start_date: string; recurrence: string; occurrences: number; next_date: string; amount_minor: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`listShipments`** *(exported)*
+
+```
+listShipments(business: BusinessName, ledger: LedgerName): Promise<{ dispatch: string; customer: string; carrier: string; tracking: string; shipped: string; status: "shipped" | "delivered"; delivered: string; freight_minor: number; }[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2385,50 +1852,130 @@ listStagedPayments(business: BusinessName, ledger: LedgerName): Promise<{ refere
 
 Called from: nowhere the compiler could find.
 
-**`discardStagedEntry`** *(exported)*
+**`listTaxRates`** *(exported)*
 
 ```
-discardStagedEntry(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`listRecurringJournals`** *(exported)*
-
-```
-listRecurringJournals(business: BusinessName, ledger: LedgerName): Promise<{ journal_id: number; reference: string; description: string; start_date: string; recurrence: string; occurrences: number; next_date: string; amount_minor: number; }[]>
+listTaxRates(business: BusinessName): Promise<{ name: string; rate: number; jurisdiction: string; account: string; }[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`getReconcilableAccounts`** *(exported)*
+**`listUnshippedDispatches`** *(exported)*
 
 ```
-getReconcilableAccounts(business: BusinessName): Promise<string[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`importStatement`** *(exported)*
-
-```
-importStatement(business: BusinessName, account: string, csv: string): Promise<{ imported: number; skipped: number; }>
+listUnshippedDispatches(business: BusinessName, ledger: LedgerName): Promise<{ reference: string; customer: string; transdate: string; }[]>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`reconciliationLines`**
+**`apiLogin`** *(exported)*
 
 ```
-reconciliationLines(text: string): ReconciliationLine[]
+apiLogin(username: string, password: string): Promise<LoginResponse>
 ```
 
-Called from: production: api.ts (previewReconciliation ×2)
+Called from: nowhere the compiler could find.
 
-**`previewReconciliation`** *(exported)*
+**`apiLogout`** *(exported)*
 
 ```
-previewReconciliation(business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number): Promise<ReconciliationPreview>
+apiLogout(): Promise<any>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`lookupItemByUpc`** *(exported)*
+
+```
+lookupItemByUpc(upc: string): Promise<ItemSummary>
+```
+
+Called from: nowhere the compiler could find.
+
+**`markDelivered`** *(exported)*
+
+```
+markDelivered(business: BusinessName, dispatch: string, date: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`markQuotationSent`** *(exported)*
+
+```
+markQuotationSent(reference: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`nominateBankAccount`** *(exported)*
+
+```
+nominateBankAccount(businessName: string, bankAccountName: string, routingDetail: string, accountNumber: string): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`nominateLocationCurrency`** *(exported)*
+
+```
+nominateLocationCurrency(locationName: string, currencyCode: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`openAccount`** *(exported)*
+
+```
+openAccount(business: BusinessName, ledger: LedgerName, name: string, parent: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`openStorageContainer`** *(exported)*
+
+```
+openStorageContainer(input: { business: string; ledger: string; location: string; item: string; definitionDimensions: [string, string][]; containerValues: string[]; cartonsOpened: number; unitValues: string[]; unitsProduced: number; reference?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`payEmployeeWages`** *(exported)*
+
+```
+payEmployeeWages(input: { business: BusinessName; ledger: LedgerName; employeeName: EmployeeName; hours?: number; wagesExpenseAccount?: string; paymentMethod?: string; transdate?: string; }): Promise<PayWagesResult>
+```
+
+Called from: nowhere the compiler could find.
+
+**`placePurchaseOrder`** *(exported)*
+
+```
+placePurchaseOrder(business: BusinessName, ledger: LedgerName, o: OrderInput): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`placeSalesOrder`** *(exported)*
+
+```
+placeSalesOrder(business: BusinessName, ledger: LedgerName, o: OrderInput): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postAPPayment`** *(exported)*
+
+```
+postAPPayment(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postARReceipt`** *(exported)*
+
+```
+postARReceipt(reference: string, business: BusinessName, ledger: LedgerName): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2441,10 +1988,66 @@ postBankItems(business: BusinessName, ledger: LedgerName, account: string, state
 
 Called from: nowhere the compiler could find.
 
-**`closeReconciliation`** *(exported)*
+**`postInvoiceById`** *(exported)*
 
 ```
-closeReconciliation(business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number): Promise<{ ledgerBalanceMinor: number; unpresented: number; uncredited: number; }>
+postInvoiceById(id: number, revenueOrExpenseAccount: string, taxAccount: string, restockInventory?: boolean): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postJournalEntry`** *(exported)*
+
+```
+postJournalEntry(reference: string, business: BusinessName, ledger: LedgerName, approvedFxCostMinor?: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postOnAccountInvoice`** *(exported)*
+
+```
+postOnAccountInvoice(input: InvoiceInput & { locationName?: LocationName; revenueOrExpenseAccount: string; taxAccount: string; }): Promise<{ id: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postOrderDispatch`** *(exported)*
+
+```
+postOrderDispatch(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postOrderReceipt`** *(exported)*
+
+```
+postOrderReceipt(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postPurchaseOrder`** *(exported)*
+
+```
+postPurchaseOrder(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`postSalesOrder`** *(exported)*
+
+```
+postSalesOrder(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`previewAssembly`** *(exported)*
+
+```
+previewAssembly(business: BusinessName, ledger: LedgerName, assembly: string, quantity: number): Promise<{ component: string; quantity: number; cost_minor: number; }[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2457,26 +2060,106 @@ previewCloseBooks(input: { business: BusinessName; ledger: LedgerName; asOfDate:
 
 Called from: nowhere the compiler could find.
 
-**`resolveRolloverLines`** *(exported)*
+**`previewReconciliation`** *(exported)*
 
 ```
-resolveRolloverLines(input: { business: BusinessName; oldLedger: LedgerName; newLedger: LedgerName; asOfDate: string; }): Promise<ResolvedRollover>
-```
-
-Called from: nowhere the compiler could find.
-
-**`rolloverToNewPeriod`** *(exported)*
-
-```
-rolloverToNewPeriod(business: BusinessName, oldLedger: LedgerName, newLedger: LedgerName, asOfDate: string): Promise<{ reference: string; }>
+previewReconciliation(business: BusinessName, ledger: LedgerName, account: string, statementDate: string, statementBalanceMinor: number): Promise<ReconciliationPreview>
 ```
 
 Called from: nowhere the compiler could find.
 
-**`createLedger`** *(exported)*
+**`previewTranslation`** *(exported)*
 
 ```
-createLedger(business: BusinessName, ledger: LedgerName): Promise<{ ledger: string; }>
+previewTranslation(business: BusinessName, ledger: LedgerName, date: string): Promise<TranslationPreview>
+```
+
+Called from: nowhere the compiler could find.
+
+**`proposeAllocation`** *(exported)*
+
+```
+proposeAllocation(business: BusinessName, ledger: LedgerName, side: "AR" | "AP", counterparty: string, amountMinor: number): Promise<ProposedAllocation[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`proposePurchaseOrders`** *(exported)*
+
+```
+proposePurchaseOrders(business: BusinessName): Promise<{ item: string; location: string; provider: string; quantity: number; unit_price_minor: number; on_hand: number; on_order: number; reorder_level: number; target: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`proposeSalesInvoices`** *(exported)*
+
+```
+proposeSalesInvoices(business: BusinessName, ledger: LedgerName): Promise<{ customer: string; dispatches: string[]; amount_minor: number; tax_minor: number; }[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`receiveIntoStorageStock`** *(exported)*
+
+```
+receiveIntoStorageStock(locationName: LocationName, input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; transdate?: string; combinationValues?: string[]; combinationShape?: [string, string][]; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`receiveItems`** *(exported)*
+
+```
+receiveItems(locationName: LocationName, input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; transdate?: string; combinationValues?: string[]; combinationShape?: [string, string][]; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`receiveLot`** *(exported)*
+
+```
+receiveLot(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; lotNumber: string; receivedDate: string; expirationDate?: string | null; quantity: number; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`receiveOrder`** *(exported)*
+
+```
+receiveOrder(business: BusinessName, ledger: LedgerName, r: { reference: string; order: string; provider: string; item: string; location?: string; quantity: number; value_minor: number; tax_minor: number; transdate?: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`recordSettlement`** *(exported)*
+
+```
+recordSettlement(input: { side: "AR" | "AP"; business: BusinessName; ledger: LedgerName; counterparty: string; reference: string; amount_minor: number; transdate: string; description?: string; }, allocations: { invoiceId: number; minor: number; }[], approvedFxCostMinor?: number): Promise<{ credit_used_minor: number; allocated_minor: number; credit_note: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`recordShipment`** *(exported)*
+
+```
+recordShipment(business: BusinessName, ledger: LedgerName, dispatch: string, carrier: string, tracking: string, shipped: string, freightMinor?: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`recordStockTakeCount`** *(exported)*
+
+```
+recordStockTakeCount(id: number, itemName: ItemName, countedQuantity: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`registerBankAccount`** *(exported)*
+
+```
+registerBankAccount(accountName: string, business: BusinessName, scopeName: string, overdraftLimitMinor: number | null): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2489,10 +2172,490 @@ registerCustomer(input: CustomerRegistrationInput): Promise<{ status: string; }>
 
 Called from: nowhere the compiler could find.
 
-**`listPendingCustomers`** *(exported)*
+**`rejectQuotation`** *(exported)*
 
 ```
-listPendingCustomers(): Promise<{ name: string; email: string; phone: string; card_label: string; }[]>
+rejectQuotation(reference: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`removeTaxRate`** *(exported)*
+
+```
+removeTaxRate(business: BusinessName, name: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`renameAccount`** *(exported)*
+
+```
+renameAccount(business: BusinessName, ledger: LedgerName, oldName: string, newName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`renameEntity`** *(exported)*
+
+```
+renameEntity(id: number, name: string): Promise<EntityNode>
+```
+
+Called from: nowhere the compiler could find.
+
+**`reopenPeriod`** *(exported)*
+
+```
+reopenPeriod(business: BusinessName, ledger: LedgerName): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`resetReminder`** *(exported)*
+
+```
+resetReminder(counterparty: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`resolveOpenContainerAccounts`** *(exported)*
+
+```
+resolveOpenContainerAccounts(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`resolveReceiveAccounts`** *(exported)*
+
+```
+resolveReceiveAccounts(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`resolveRolloverLines`** *(exported)*
+
+```
+resolveRolloverLines(input: { business: BusinessName; oldLedger: LedgerName; newLedger: LedgerName; asOfDate: string; }): Promise<ResolvedRollover>
+```
+
+Called from: nowhere the compiler could find.
+
+**`reverseJournalEntry`** *(exported)*
+
+```
+reverseJournalEntry(business: BusinessName, ledger: LedgerName, journalId: number, occurrenceDate: string, reversalDate?: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`revokeEntity`** *(exported)*
+
+```
+revokeEntity(id: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`rolloverToNewPeriod`** *(exported)*
+
+```
+rolloverToNewPeriod(business: BusinessName, oldLedger: LedgerName, newLedger: LedgerName, asOfDate: string): Promise<{ reference: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`saveBusinessTypeAnswers`** *(exported)*
+
+```
+saveBusinessTypeAnswers(businessName: string, answers: Record<string, string>): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`saveCatalogItem`** *(exported)*
+
+```
+saveCatalogItem(business: BusinessName, hierarchy: string, name: string, kind: "goods" | "service", group: string, unit: string, barcode: string, priceMinor: number | null): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`saveHierarchyPrototype`** *(exported)*
+
+```
+saveHierarchyPrototype(business: string, hierarchyName: string, prototypeName: string): Promise<string>
+```
+
+Called from: nowhere the compiler could find.
+
+**`saveLocation`** *(exported)*
+
+```
+saveLocation(name: string, input: LocationInput, business: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`sellCurrency`** *(exported)*
+
+```
+sellCurrency(business: BusinessName, ledger: LedgerName, currency: string, quantityMinor: number, totalMinor: number, date: string): Promise<{ reference: string; costMinor: number; gainMinor: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`sendReminder`** *(exported)*
+
+```
+sendReminder(counterparty: string): Promise<{ new_level: number; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setBomComponent`** *(exported)*
+
+```
+setBomComponent(itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[]; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setContact`** *(exported)*
+
+```
+setContact(name: string, contact: Partial<Contact>): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setContactCurrency`** *(exported)*
+
+```
+setContactCurrency(business: BusinessName, contact: string, currency: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setCurrencyExchangeRate`** *(exported)*
+
+```
+setCurrencyExchangeRate(business: BusinessName, fromCurrency: string, toCurrency: string, buyRate?: number, sellRate?: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setDefaultLanguage`** *(exported)*
+
+```
+setDefaultLanguage(language: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setEmployeeDepartment`** *(exported)*
+
+```
+setEmployeeDepartment(employeeName: string, departmentName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setEmployeeManager`** *(exported)*
+
+```
+setEmployeeManager(employeeName: string, managerName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setEmployeeSchedule`** *(exported)*
+
+```
+setEmployeeSchedule(employeeName: EmployeeName, locationName: LocationName, schedule: ScheduleLine[]): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setEntityRelationship`** *(exported)*
+
+```
+setEntityRelationship(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setHierarchyTag`** *(exported)*
+
+```
+setHierarchyTag(entityName: string, hierarchyName: string, parentName: string): Promise<{ entityName: string; hierarchyName: string; parentName: string; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setItem`** *(exported)*
+
+```
+setItem(name: string, item: Partial<Item>): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setItemLocationLevels`** *(exported)*
+
+```
+setItemLocationLevels(itemName: ItemName, locationName: LocationName, levels: { minLevel?: number | null; maxLevel?: number | null; reorderLevel?: number | null; shelfSide?: string | null; rack?: string | null; level?: number | null; }, businessName: string, ledgerName?: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setLanguageDirection`** *(exported)*
+
+```
+setLanguageDirection(language: string, direction: "LTR" | "RTL" | null): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setLocationOpenHours`** *(exported)*
+
+```
+setLocationOpenHours(locationName: LocationName, hours: OpenHoursLine[]): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setOwnDateFormat`** *(exported)*
+
+```
+setOwnDateFormat(dateFormat: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setOwnNumberFormat`** *(exported)*
+
+```
+setOwnNumberFormat(numberFormat: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setOwnPageSize`** *(exported)*
+
+```
+setOwnPageSize(pageSize: number): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setSessionBusiness`** *(exported)*
+
+```
+setSessionBusiness(businessName: string): Promise<any>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`setSessionProfitCenter`** *(exported)*
+
+```
+setSessionProfitCenter(profitCenterName: string | null): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setTaxRate`** *(exported)*
+
+```
+setTaxRate(business: BusinessName, name: string, rate: number, jurisdiction: string): Promise<string>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setTranslation`** *(exported)*
+
+```
+setTranslation(entity: string, language: string, text: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setTypedAddress`** *(exported)*
+
+```
+setTypedAddress(name: string, address: Partial<TypedAddress> & { address_type: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setTypedContactPerson`** *(exported)*
+
+```
+setTypedContactPerson(name: string, contactType: string, value: { name: string; phone?: string | null; email?: string | null; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setTypedPhone`** *(exported)*
+
+```
+setTypedPhone(name: string, phoneType: string, phone: string, businessName?: string | null): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setUserActiveApi`** *(exported)*
+
+```
+setUserActiveApi(userId: number, active: boolean): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setUserRoleInBusiness`** *(exported)*
+
+```
+setUserRoleInBusiness(business: string, username: string, roleName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setUserRolesApi`** *(exported)*
+
+```
+setUserRolesApi(userId: number, roles: string[]): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`setVocabularyPreference`** *(exported)*
+
+```
+setVocabularyPreference(conceptName: string, scope: "business" | "user", scopeId: number, preferredAlternateName: string): Promise<{ ok: true; }>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageAPPayment`** *(exported)*
+
+```
+stageAPPayment(input: ARAPBaseInput & { vendor: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageARReceipt`** *(exported)*
+
+```
+stageARReceipt(input: ARAPBaseInput & { customer: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageLine`** *(exported)*
+
+```
+stageLine(line: StagedLine): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageOrderDispatch`** *(exported)*
+
+```
+stageOrderDispatch(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageOrderReceipt`** *(exported)*
+
+```
+stageOrderReceipt(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stagePurchaseOrder`** *(exported)*
+
+```
+stagePurchaseOrder(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stageSalesOrder`** *(exported)*
+
+```
+stageSalesOrder(): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`stagedShortfalls`** *(exported)*
+
+```
+stagedShortfalls(business: BusinessName, ledger: LedgerName): Promise<(CurrencyShortfall & { reference: string; })[]>
+```
+
+Called from: nowhere the compiler could find.
+
+**`startRecording`** *(exported)*
+
+```
+startRecording(): Promise<{ recording: boolean; }>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`stopRecording`** *(exported)*
+
+```
+stopRecording(): Promise<{ recording: boolean; }>
+```
+
+Called from: Svelte pages (by name in the file's imports): routes/+layout.svelte ×1
+
+**`supersedeEntity`** *(exported)*
+
+```
+supersedeEntity(id: number, data: { name?: string; parent?: string | null; relation?: string | null; accountnumber?: string | null; }): Promise<EntityNode>
+```
+
+Called from: nowhere the compiler could find.
+
+**`transferItems`** *(exported)*
+
+```
+transferItems(input: { business: BusinessName; ledger: LedgerName; itemName: ItemName; fromLocationName: string; toLocationName: string; quantity: number; reference: string; }): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`translateToReportingCurrency`** *(exported)*
+
+```
+translateToReportingCurrency(business: BusinessName, ledger: LedgerName, date: string): Promise<string>
+```
+
+Called from: nowhere the compiler could find.
+
+**`unregisterBankAccount`** *(exported)*
+
+```
+unregisterBankAccount(accountName: string): Promise<any>
+```
+
+Called from: nowhere the compiler could find.
+
+**`unsetUserRoleInBusiness`** *(exported)*
+
+```
+unsetUserRoleInBusiness(business: string, username: string, roleName: string): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2505,34 +2668,10 @@ verifyCustomer(name: string, approve: boolean): Promise<any>
 
 Called from: nowhere the compiler could find.
 
-**`getInventoryListingByLocation`** *(exported)*
+**`writeOffItems`** *(exported)*
 
 ```
-getInventoryListingByLocation(businessName: string, hierarchyName?: string): Promise<InventoryListingLocationGroup[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getStorageSpaceReport`** *(exported)*
-
-```
-getStorageSpaceReport(): Promise<StorageSpaceLocationGroup[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`decodeHierarchyValues`**
-
-```
-decodeHierarchyValues(encoded: string): Record<string, string | null>
-```
-
-Called from: production: api.ts (getStockMovementReport ×3)
-
-**`getStockMovementReport`** *(exported)*
-
-```
-getStockMovementReport(business: BusinessName, ledger: LedgerName, fromDate?: string, toDate?: string): Promise<StockMovementReport>
+writeOffItems(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; quantity: number; unitCostMinor: number; writeOffExpenseAccount: string; inventoryAccount: string; reason: string; transdate?: string; }): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -6235,7 +6374,7 @@ Called from: nowhere the compiler could find.
 auth.clear(): void
 ```
 
-Called from: production: api.ts (callRaw ×1, callRawWithLines ×1, request ×1)
+Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1, request ×1)
 
 **`hasRole`** *(exported)*
 

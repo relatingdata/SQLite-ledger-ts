@@ -183,7 +183,21 @@ whether it is implemented, is generated from the route tree by
 includes it after this chapter. It counts the generated pages too, so
 the manual is built after `make generate`.
 
-## `frontend/src/lib/api.ts` — the request wrapper and its design notes
+## `frontend/src/lib/api.ts` — the API module, made from the entities
+
+`api.ts` is generated, by `make generate` (`generator/src/app-api.lfe`),
+from `application/application.entities`; it is not edited. It holds one
+exported interface for each Record under `Application/Records` (its
+Fields, in order, each with its `Type`, `string` when none is given, and
+`(Optional . yes)` for an optional one) and one client function for each
+Call that has a `Client`, the function's name (*Application
+Configuration*, "The frontend's calls"). Everything the client functions
+share is `frontend/src/lib/api-runtime.ts`, which `api.ts` re-exports, so
+the screens import every name from `$lib/api`: the request wrapper, the
+CSV codec, the branded names, the decoders of encoded lists, and the few
+types that are not plain records (unions, and records built from
+others). The generator imports from the runtime each name the generated
+text uses.
 
 Every backend call is one `POST /api/call` whose body is CSV: the
 first line is the call's name and its positional values, and any
@@ -261,7 +275,7 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
   by location and storage-unit currency (`SPACE-CARTON`,
   `SPACE-BOTTLE`).
 
-Some exports in `api.ts` are commented out with `// UNUSED
+Some exports in `api-runtime.ts` are commented out with `// UNUSED
 (checkpoint N)`; `docs/unused-functions.md` lists them.
 
 ## `frontend/src/lib/canned-journal.ts` — fresh references

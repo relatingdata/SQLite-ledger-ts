@@ -21,8 +21,8 @@ Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLoca
 Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),2,locationName,.generic-form fieldset >> nth=0 >> input,text
 Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),3,city,.generic-form fieldset >> nth=1 >> input,text
 Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),4,locationType,.generic-form fieldset >> nth=2 >> select,select
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),5,bottleCapacity,,text
-Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),6,cartonCapacity,,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),5,bottleCapacity,.generic-form fieldset >> nth=4 >> input,text
+Create Location,data,/locations,.list-toolbar;;key:Insert,createAndConfigureLocation,button:has-text('Create'),6,cartonCapacity,.generic-form fieldset >> nth=5 >> input,text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,1,businessName,,text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,2,employeeName,input[placeholder='Employee name'],text
 Create Employee,data,/setup/business-setup,button.tree-item.location:text-is('{{locationName}}');;key:Insert,createEmployeeAt,key:Enter,3,locationName,,text
@@ -68,9 +68,9 @@ Create Location Hierarchy Via Structure Popup,data,/setup/business-structure,,cr
 Create Item Hierarchy Via Structure Popup,data,/setup/business-structure,button:has-text('Item Hierarchies'),createHierarchySimple,button:has-text('+ New Hierarchy'),1,businessName,,text
 Create Item Hierarchy Via Structure Popup,data,/setup/business-structure,button:has-text('Item Hierarchies'),createHierarchySimple,button:has-text('+ New Hierarchy'),2,hierarchyName,input[placeholder='Name of the hierarchy'],text
 Create Item Hierarchy Via Structure Popup,data,/setup/business-structure,button:has-text('Item Hierarchies'),createHierarchySimple,button:has-text('+ New Hierarchy'),3,of,,text
-Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,1,businessName,,text
-Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,2,hierarchyName,,text
-Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,3,valueName,.hierarchy-layout fieldset.sub-block:last-of-type input[placeholder='New value'],text
+Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,1,businessName,,text
+Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,2,hierarchyName,,text
+Create Hierarchy Value,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;.hierarchy-layout fieldset.sub-block:last-of-type [role=""toolbar""];;key:Insert",createHierarchyValueSimple,key:Enter,3,valueName,.hierarchy-layout fieldset.sub-block:last-of-type input[placeholder='New value'],text
 Receive Into Storage,data,/items,button:has-text('Highland Single Malt 700ml'),receiveStockWithCombination,button:has-text('Receive'),1,businessName,,text
 Receive Into Storage,data,/items,button:has-text('Highland Single Malt 700ml'),receiveStockWithCombination,button:has-text('Receive'),2,itemName,,text
 Receive Into Storage,data,/items,button:has-text('Highland Single Malt 700ml'),receiveStockWithCombination,button:has-text('Receive'),3,locationName,select >> nth=2,select
@@ -378,9 +378,9 @@ Check Value Within,data,/setup/business-setup,,,,1,businessName,,text
 Check Value Within,data,/setup/business-setup,,,,2,entityName,,text
 Check Value Within,data,/setup/business-setup,,,,3,hierarchyName,,text
 Check Value Within,data,/setup/business-setup,,,,4,valueName,,text
-Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,1,businessName,,text
-Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,2,hierarchyName,,text
-Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has-text('{{hierarchyName}}');;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,3,prototypeName,input[placeholder='Name of the prototype'],text
+Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,1,businessName,,text
+Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,2,hierarchyName,,text
+Save Hierarchy As Prototype,data,/setup/hierarchy,".hierarchy-layout fieldset.sub-block:first-of-type .repeat-block:has(.cell:text-is('{{hierarchyName}}'));;button:has-text('Save as prototype')",saveHierarchyPrototypeSimple,key:Enter,3,prototypeName,input[placeholder='Name of the prototype'],text
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),1,businessName,,text
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),2,prototypeName,.prototype-form select,select_value
 Create Hierarchy From Prototype,data,/setup/hierarchy,button:has-text('From a prototype'),createHierarchyFromPrototypeSimple,.prototype-form button:has-text('Create'),3,hierarchyName,.prototype-form input,text

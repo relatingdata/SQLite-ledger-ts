@@ -2129,12 +2129,14 @@ export const formActions: Record<string, (c: Context, v: Values) => Promise<Valu
   removeBomComponent: async (_c, v) => {
     await deleteBomComponent(v.picked, v.key);
   },
-  /** Creates a location (name, city, locationType, timezone) and chooses it. */
+  /** Creates a location (name, city, locationType, timezone, its shelf
+   * bottle and carton capacities when given) and chooses it. */
   createLocationNamed: async (c, v) => {
     const name = v.name?.trim() ?? '';
     const city = v.city?.trim() ?? '';
     if (!name || !city) throw new Error(t('Location name and city are both required.'));
-    await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, bottle_capacity: null, carton_capacity: null, timezone: v.timezone || 'UTC' });
+    const num = (x: string | undefined) => (x ? Number(x) : null);
+    await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, bottle_capacity: num(v.bottleCapacity), carton_capacity: num(v.cartonCapacity), timezone: v.timezone || 'UTC' });
     return { location: name, inserting: '' };
   },
   /** Adds a location type (newType), chosen in the forms it goes into. */
