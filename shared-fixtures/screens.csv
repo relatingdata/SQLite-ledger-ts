@@ -590,6 +590,15 @@ Reverse Entry,api,,,reverseEntrySimple,,1,businessName,,text
 Reverse Entry,api,,,reverseEntrySimple,,2,ledger,,text
 Reverse Entry,api,,,reverseEntrySimple,,3,reference,,text
 Reverse Entry,api,,,reverseEntrySimple,,4,reversalDate,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,1,businessName,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,2,ledger,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,3,reference,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,4,startDate,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,5,recurrence,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,6,debitAccount,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,7,creditAccount,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,8,amountMinor,,text
+Create Recurring Journal,api,,,createRecurringJournalSimple,,9,occurrences,,text
 Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,1,invoiceType,,text
 Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,2,businessName,,text
 Post On Account Invoice,api,,,postOnAccountInvoiceSimple,,3,ledger,,text

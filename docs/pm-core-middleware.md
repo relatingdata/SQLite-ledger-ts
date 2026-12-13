@@ -149,10 +149,18 @@ The backend that is replacing the TypeScript server: the Erlang core,
 the application's entities loaded into it when it starts, and the calls
 the screens make written as LFE code inside those entities. `make
 backend-erlang` runs it (`PORT`, `CORE_DB_PATH`, `APPLICATION_ENTITIES`).
-It serves the same protocol, so the frontends do not change. It makes
-every call the step runner makes, so every standalone test and the four
-tutorials pass on it (`make test-steps-erlang`); the screens still use
-the TypeScript backend until every call they make is moved.
+It serves the same protocol, so the frontends do not change. Every call
+the screens and the step runner make is one of its Calls (all 386 the
+retired TypeScript backend served, and `createRecurringJournalSimple`),
+so every standalone test and the four tutorials pass on it (`make
+test-steps-erlang`).
+
+While a user records their steps (`startRecording`, `stopRecording`,
+`getRecordingStatus`), `server.erl` writes each call a screen makes
+(its `X-Screen-Name` header) to `<user>.recording` as a step: the
+screen's name and the call's values. Making a user inactive ends their
+sessions (`drop_user_sessions`). An invoice's PDF (`exportInvoicePdf`)
+is written by `pdf-document`: Helvetica text on A4 pages, no library.
 
 - **`server/loader.erl`** (`loader:load`) reads `application.entities`
   with the generator's own reader and writes its `Application` into the
@@ -260,6 +268,7 @@ does not balance.
 | `opening-correction` | correction, of, difference, value, opened-on, carried-from | in the new ledger: On Hand the difference; Inventory the value | Brought Forward the difference; Retained Earnings the value |
 | `reversal` | entry \| date | every line of the entry, negated | |
 | `staged-entry` | reference, lines \| date, description | each staged line, its account by name | |
+| `recurring-occurrence` | reference, lines, date, template \| description | each line of the recurring journal, its account by name; related to the journal | |
 | `bank-items` | account, statement-date, postings | the bank's own items on a statement, each to the bank account or its category's account | |
 | `translation` | date, postings | foreign balances translated into the reporting currency (`preview-translation`) | |
 | `space-conversion` | location, from, to, quantity, to-quantity, installs \| reference | the first tier's Installed the quantity; the second's Remaining what it converts to | the first tier's Remaining; the second's Installed |

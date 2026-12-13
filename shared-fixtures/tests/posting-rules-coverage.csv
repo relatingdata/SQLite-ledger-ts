@@ -1,5 +1,6 @@
 # The posting rules no other test reaches, each posted once: stock
-# written off, wages paid, an entry reversed, an invoice on account,
+# written off, wages paid, an entry reversed, a monthly rent recurring
+# twice, an invoice on account,
 # storage space converted between tiers, and a year-end count that is
 # short after the books were closed and the new year opened, so it is
 # closed to Retained Earnings and made in the new ledger's opening stock.
@@ -18,9 +19,11 @@
 "Post Journal Entry","JE-RENT","${business}","Actual"
 "Reverse Entry","${business}","Actual","JE-RENT",""
 "Check Account Balance","${business}","Actual","Rent","0"
+"Create Recurring Journal","${business}","Actual","RENT-M","2026-01-15","monthly","Rent","Cash and Bank","1000","2"
+"Check Account Balance","${business}","Actual","Rent","2000"
 "Create Customer","${business}","Corner Cafe","Customer"
 "Post On Account Invoice","AR","${business}","Actual","OA-1","Corner Cafe","","Consulting","10000","1000"
-"Check Profit And Loss Totals","${business}","Actual","","","10000","33800"
+"Check Profit And Loss Totals","${business}","Actual","","","10000","35800"
 "Set Exchange Rate","${business}","SPACE-CARTON","SPACE-BOTTLE","120000","120000"
 "Convert Storage Space","${business}","Actual","Cellar","","Carton","Bottle","2",""
 "Check Trial Balance Balanced","${business}","Actual",""
@@ -28,6 +31,6 @@
 "Create Ledger","${business}","Next"
 "Rollover To New Period","${business}","Actual","Next","2027-01-01"
 "Confirm Stock Count","Lager","Cellar","8","2026-12-31","${business}","Actual"
-"Check Profit And Loss Totals","${business}","Actual","","","10000","34000"
+"Check Profit And Loss Totals","${business}","Actual","","","10000","36000"
 "Check Trial Balance Balanced","${business}","Actual",""
 "Check Trial Balance Balanced","${business}","Next",""

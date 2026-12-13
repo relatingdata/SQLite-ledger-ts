@@ -23,7 +23,8 @@
 
 -include_lib("inets/include/httpd.hrl").
 
--export([main/0, start/3, do/1, put_session/2, drop_session/1, core/0, field/1]).
+-export([main/0, start/3, do/1, put_session/2, drop_session/1, drop_user_sessions/1, core/0, field/1,
+         recording/1, start_recording/1, stop_recording/1]).
 
 main() ->
     Port = list_to_integer(os:getenv("PORT", "3001")),
@@ -39,6 +40,7 @@ start(Port, Db, Entities) ->
     persistent_term:put(core, Core),
     ok = loader:load(Core, Entities),
     sessions = ets:new(sessions, [named_table, public, set]),
+    recordings = ets:new(recordings, [named_table, public, set]),
     {ok, _} = application:ensure_all_started(inets),
     {ok, _} = inets:start(httpd, [{port, Port}, {server_name, "ledger"}, {server_root, "/tmp"},
                                    {document_root, "/tmp"}, {bind_address, any}, {modules, [server]}]),
@@ -48,6 +50,45 @@ core() -> persistent_term:get(core).
 
 put_session(Token, Session) -> ets:insert(sessions, {Token, Session}), ok.
 drop_session(Token) -> ets:delete(sessions, Token), ok.
+
+%% Every session of a user ends (the user made inactive).
+drop_user_sessions(User) ->
+    [ets:delete(sessions, T) || {T, #{user := U}} <- ets:tab2list(sessions), U =:= User],
+    ok.
+
+%% --- recording a user's steps ------------------------------------------------------
+%% While a user records, each call made from a screen (its X-Screen-Name
+%% header) is written to <user>.recording as a step: the screen's name and
+%% the call's values (docs/pm-testing-e2e.md, "The Admin recording feature").
+
+recording(User) -> ets:member(recordings, User).
+
+start_recording(User) ->
+    case recording(User) of
+        true -> throw({refused, <<"Recording is already active for \"", User/binary, "\".">>});
+        false ->
+            File = <<User/binary, ".recording">>,
+            ok = file:write_file(File, ["# recording commenced on ", now_iso(), "\n"], [append]),
+            ets:insert(recordings, {User, File}), ok
+    end.
+
+stop_recording(User) ->
+    case ets:lookup(recordings, User) of
+        [] -> throw({refused, <<"No active recording for this user.">>});
+        [{_, File}] ->
+            ets:delete(recordings, User),
+            file:write_file(File, ["# recording concluded on ", now_iso(), "\n"], [append])
+    end.
+
+record_step(undefined, _, _) -> ok;
+record_step(_, undefined, _) -> ok;
+record_step(#{user := User}, Screen, Values) ->
+    case ets:lookup(recordings, User) of
+        [] -> ok;
+        [{_, File}] -> file:write_file(File, [lists:join($,, [field(V) || V <- [list_to_binary(Screen) | Values]]), $\n], [append])
+    end.
+
+now_iso() -> calendar:system_time_to_rfc3339(erlang:system_time(second), [{offset, "Z"}]).
 
 %% --- HTTP -------------------------------------------------------------------------
 
@@ -60,7 +101,7 @@ do(#mod{method = "POST", request_uri = "/api/call" ++ _, entity_body = Body, par
                 "Bearer " ++ T -> list_to_binary(T);
                 _ -> undefined
             end,
-    {Status, Reply} = call(list_to_binary(Body), Token),
+    {Status, Reply} = call(list_to_binary(Body), Token, proplists:get_value("x-screen-name", Headers)),
     respond(Status, "text/csv", Reply);
 do(_) -> respond(404, "text/plain", <<"Not found.">>).
 
@@ -74,7 +115,7 @@ respond(Status, Type, Body) ->
 
 %% --- one call -------------------------------------------------------------------------
 
-call(Body, Token) ->
+call(Body, Token, Screen) ->
     case [L || L <- binary:split(Body, <<"\n">>, [global]), L =/= <<>>] of
         [] -> failure(400, <<"Request body must be at least one CSV line: functionName,value1,value2,...">>);
         [First | More] ->
@@ -89,7 +130,7 @@ call(Body, Token) ->
                               end,
                     case {Session, Open} of
                         {undefined, false} -> failure(401, <<"Not signed in.">>);
-                        _ -> run(Name, Arity, Session, Lines, Values)
+                        _ -> record_step(Session, Screen, Values), run(Name, Arity, Session, Lines, Values)
                     end
             end
     end.
