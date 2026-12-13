@@ -4,9 +4,9 @@
 // (docs/pm-domain-concepts.md, "No hierarchy name is in the code"). The
 // names the fixtures give them (Division, Category, Size, ...) are
 // collected from every step that creates one, and none may appear as a
-// string literal in the application's code: backend/src (the Vocabulary
-// seed excepted), frontend/src, tui/src, the step runner and its frontend
-// API client, or the code inside application/application.entities.
+// string literal in the application's code: frontend/src, tui/src, the
+// backend's Erlang (core/, server/), the step runner and its frontend API
+// client, or the code inside application/application.entities.
 // Comments are not code, and a literal inside a translation lookup
 // (translations.current['...'], t('...')) is a word to show, not a
 // hierarchy.
@@ -50,10 +50,10 @@ const APPLICATION_NAMES: Record<string, string> = {
 for (const name of Object.keys(APPLICATION_NAMES)) names.delete(name);
 
 // --- the code ----------------------------------------------------------------------
-const CODE = /\.(ts|svelte)$/;
+const CODE = /\.(ts|svelte|erl)$/;
 const EXCEPT = new Set<string>();
 const files = [
-  ...['backend/src', 'frontend/src', 'tui/src'].flatMap((d) => walk(join(ROOT, d))).filter((f) => CODE.test(f) && !EXCEPT.has(rel(f))),
+  ...['frontend/src', 'tui/src', 'core', 'server'].flatMap((d) => walk(join(ROOT, d))).filter((f) => CODE.test(f) && !EXCEPT.has(rel(f))),
   join(ROOT, 'backend/scripts/step-runner.ts'),
   join(ROOT, 'backend/scripts/core-api-client.ts'),
 ];

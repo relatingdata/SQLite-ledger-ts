@@ -167,8 +167,8 @@ The Cash screen (`/cash`) is an index of tiles: the cash sale and
 purchase, receipt and payment, Reconciliation and Exchange Rates.
 
 An entry typed a line at a time, or held for a second person to approve,
-is staged in the ledger until posted or discarded (`staging.ts`; *The
-Core Middleware*, "Files").
+is staged in the ledger until posted or discarded (*The Core
+Middleware*, "The calls, by area").
 
 Every screen is built: none uses the stub template (`not-implemented`,
 marked ⚠️ in the menu) now. The Screens Inventory below would mark one
@@ -192,8 +192,8 @@ further lines are line items (a cart's lines, a journal's lines).
 `auth.current`, turn an `error` response line or an unreachable
 backend into an `ApiError`, and clear the session on a `401`.
 `callRow` reads a one-line result (`ok,value,…`) and `callTable` a
-header row and data rows. Each call's positional order is its `params`
-in the core's `CORE_CALLS` (`backend/src/core/api.ts`). The one other request,
+header row and data rows. Each call's positional order is its lambda's
+arguments in the entities (its Call in `application/application.entities`). The one other request,
 `request<T>`, fetches `/health` for `checkVersion`.
 `frontend/src/lib/matrix-api.ts` makes its own `/api/call` requests
 (below).
@@ -217,7 +217,7 @@ console warning is the most this call can do.
 **Pass the resolved account id, not only the name.** Two accounts can
 share a name (Open Container's `Remaining`/`Occupied` leaves, one per
 combination), so wherever the backend has resolved an account id
-(`StagedLine.accountId`, `CloseBooksPreview`'s per-line `accountId`,
+(`StagedLine.accountId`, the per-line `accountId` of `CloseBooksPreview`,
 the Storage Capacity accounts) the frontend sends that id back when
 staging, and the core finds the account by that id.
 
@@ -1036,7 +1036,7 @@ their values `sources.hierarchyValues`). Open Container is one call,
 `openStorageContainer`: carton space is freed and bottle space taken
 (`ops.openContainer`); it moves no stock quantity. Convert Storage
 Space (`convertStorageSpace`) turns free space in one tier into space
-in the other at the rate between them (`ops.convertSpace`).
+in the other at the rate between them (`convert-space`).
 
 **Nominated currencies** (`tables.locationCurrencies`,
 `formActions.nominateLocationCurrency`, `docs/multicurrency-design.md`)
@@ -1186,7 +1186,7 @@ stock into a storage combination (such as Secure), using the
 hierarchies from Setup → Hierarchies. It is one call,
 `receiveIntoStorageStock`: the quantity arrives in the item's on-hand
 account for that location and storage value, with no money, as any
-receipt of stock alone (`ops.receiveStock`).
+receipt of stock alone (`stock-receipt`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "items-categories-insert-delete" (`shared-fixtures/tests/items-categories-insert-delete.csv`)

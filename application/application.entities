@@ -170,10 +170,14 @@
     (Calls
       (closeAccount :Call
         (Do . (lambda (businessName ledger name)
+                ;; An account the business opened (or renamed), with no postings
+                ;; and nothing under it, closed.
                 (let* ((i (inst session businessName ledger))
                        (local (find-named (id (accounts-root i)) name #"Account")))
                   (if (=:= local 'undefined) (not-found (cat (list #"The business has not opened an account named \"" name #"\"."))))
-                  (if (=/= (prototype-of (id local)) 'undefined) (refuse (cat (list #"\"" name #"\" is part of the business type's chart of accounts."))))
+                  (if (lists:any (lambda (p) (=/= (find-named (id (chart-root i)) (name p) #"Account") 'undefined))
+                                 (case (prototype-of (id local)) ('undefined '()) (p (list p))))
+                    (refuse (cat (list #"\"" name #"\" is part of the business type's chart of accounts."))))
                   (if (core:has_lines (core) (id local)) (refuse (cat (list #"\"" name #"\" has postings and cannot be closed."))))
                   (if (=/= (things (id local) #"Account") '()) (refuse (cat (list #"\"" name #"\" still has accounts under it."))))
                   (relate i (id local) #"Retired" 'true))))
@@ -1131,7 +1135,7 @@
               (lambda ()
                 (lists:foreach (lambda (dh) (if (=:= (existing i #"Hierarchy" (element 2 dh)) 'undefined)
                                               (not-found (cat (list #"No hierarchy named \"" (element 2 dh) #"\"."))))) shape)
-                (let ((made (thing-in i #"Product Shapes" (cat (lists:join #" × " (lists:map (lambda (dh) (element 1 dh)) shape))) #"Product Shape")))
+                (let ((made (thing-in i #"Product Shapes" (cat (lists:join (unicode:characters_to_binary (list 32 215 32)) (lists:map (lambda (dh) (element 1 dh)) shape))) #"Product Shape")))
                   (relate i (id made) #"Dimensions" encoded))))
             (tuple 'row (list encoded)))))
         (- :Parameter (Name . business))
@@ -1834,9 +1838,10 @@
       (getEntityTree :Call
         (Client . getEntityTree)
         (Do . (lambda (businessName)
-          (tuple 'table (list #"id" #"name" #"parent_id" #"relation_id" #"accountnumber" #"balance_minor" #"currency" #"depth" #"is_postable_account" #"line_type")
-                 (tree-rows (if (blank? businessName) (root) (core:get (core) (core:business (inst session businessName 'undefined)))) 0))))
-        (- :Parameter (Name . business)))
+                ;; Read once until anything is written (server:remembered).
+                (let ((top (if (blank? businessName) (id (root)) (core:business (inst session businessName 'undefined)))))
+                  (tuple 'table (list #"id" #"name" #"parent_id" #"relation_id" #"accountnumber" #"balance_minor" #"currency" #"depth" #"is_postable_account" #"line_type")
+                         (server:remembered (tuple 'tree top) (lambda () (tree-rows top))))))))
       (getEntry :Call
         (Do . (lambda (reference businessName ledger)
                 (let ((i (inst session businessName ledger)))
@@ -4472,7 +4477,7 @@
       (accounts-list :Function
         (Do . (lambda (i)
                 ;; The business's accounts in the chart's order: each type, then
-                ;; what is under it — the ones it opened, then the chart's it has
+                ;; what is under it: the ones it opened, then the chart's it has
                 ;; not: #(Name Type Parent Header Postable Unit Balance).
                 (let* ((root (accounts-root i))
                        (tops (lists:map (lambda (t) (tuple (case (prototype-of (id t)) ('undefined (name t)) (p (name p))) t))
@@ -4503,7 +4508,7 @@
                         (++ (list (tuple type type #"" 'false 'false #"" 0 'undefined)) mine theirs)))
                     (account-types))))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
-      (active :Function (Do . (lambda () (id (core:child (core) (id (root)) #"Active")))))
+      (active :Function (Do . (lambda () (core:active (core)))))
       (add-allocation :Function
         (Do . (lambda (i thing allocation-name amount date)
                 ;; Adds an amount under a thing's Allocations, named; dated.
@@ -5614,6 +5619,15 @@
                      (case (find (id n) match)
                        ('undefined (find-in more match))
                        (deeper deeper))))))))
+      (named-under :Function
+        (Do . (lambda (under wanted)
+                ;; A thing of that name under a node: directly under it
+                ;; (one lookup), else anywhere beneath it.
+                (case (child under wanted)
+                  ('undefined (find-named under wanted 'any))
+                  (c (if (andalso (=/= (kind-of (id c)) 'undefined) (not (is (id c) #"Retired")))
+                       c
+                       (find-named under wanted 'any)))))))
       (find-named :Function
         (Do . (lambda (under wanted kind)
                 (find under (lambda (n) (andalso (=:= (name n) wanted)
@@ -6157,11 +6171,11 @@
                 ;; A name in one of the business's branches, local first,
                 ;; then under Application: #(Node Local) or undefined.
                 (let* ((local-root (existing-branch i branch-name))
-                       (local (if (=:= local-root 'undefined) 'undefined (find-named (id local-root) wanted 'any))))
+                       (local (if (=:= local-root 'undefined) 'undefined (named-under (id local-root) wanted))))
                   (if (=/= local 'undefined)
                     (tuple local 'true)
                     (let* ((global-root (child (id (at (list #"Application"))) branch-name))
-                           (global (if (=:= global-root 'undefined) 'undefined (find-named (id global-root) wanted 'any))))
+                           (global (if (=:= global-root 'undefined) 'undefined (named-under (id global-root) wanted))))
                       (cond ((=:= global 'undefined) 'undefined)
                             ((=:= local-root 'undefined) (tuple global 'false))
                             ('true (case (instance-of (id local-root) (id global))
@@ -7219,7 +7233,7 @@
                   (relate i (core:ledger i) #"Carried Forward To" (core:ledger next))
                   (relate i (core:ledger next) #"Opened On" as-of)
                   (opening next (map 'as-of as-of 'lines all-lines 'carried-from (core:ledger i)))))))
-      (root :Function (Do . (lambda () (core:child (core) 'undefined #"Root"))))
+      (root :Function (Do . (lambda () (core:root (core)))))
       (round-half-up :Function
         (Do . (lambda (x)
                 ;; Halves up, as the screens round.
@@ -7863,12 +7877,9 @@
       (things :Function
         (Do . (lambda (parent kind)
                 ;; The things under a parent (of a kind, or 'any), not retired.
-                (lists:filter (lambda (c)
-                                (let ((k (kind-of (id c))))
-                                  (andalso (=/= k 'undefined)
-                                           (orelse (=:= kind 'any) (=:= k kind))
-                                           (not (is (id c) #"Retired")))))
-                              (children parent)))))
+                (lists:filtermap (lambda (ck)
+                                   (if (orelse (=:= kind 'any) (=:= (element 2 ck) kind)) (tuple 'true (element 1 ck)) 'false))
+                                 (core:things (core) parent)))))
       (tier-named :Function
         (Do . (lambda (text)
                 (case (string:lowercase (string:trim text))
@@ -7968,14 +7979,36 @@
                           (let (((tuple pn pown pkids) (maps:get (id parent) nodes3)))
                             (tuple (maps:put (id parent) (tuple pn pown (++ pkids (list (id n)))) nodes3) roots3))))))))))
       (tree-rows :Function
-        (Do . (lambda (n depth)
-                (if (orelse (not (shown n)) (is (id n) #"Retired")) '()
-                  (let* ((account (=:= (kind-of (id n)) #"Account"))
-                         (below (lists:filter (lambda (c) (=:= (kind-of (id c)) #"Account")) (children (id n)))))
-                    (cons (list (id n) (name n) (map-get n 'parent) (map-get n 'relation) #""
-                                (if account (balance (id n)) #"") (if account (value-or (id n) #"Unit" #"") #"") depth
-                                (andalso account (=:= below '())) #"")
-                          (lists:flatmap (lambda (c) (tree-rows c (+ depth 1))) (children (id n)))))))))
+        (Do . (lambda (top)
+                ;; The tree under TOP read at once (core:subtree): every thing and
+                ;; folder not retired, depth first, each with its parent, what it
+                ;; relates to and, for an account, its balance and unit.
+                (let* ((nodes (core:subtree (core) top))
+                       (kids (lists:foldl (lambda (n m) (maps:update_with (map-get n 'parent) (lambda (l) (cons n l)) (list n) m)) (map) (lists:reverse nodes)))
+                       (by-id (maps:from_list (lists:map (lambda (n) (tuple (id n) n)) nodes)))
+                       (target-name (lambda (t) (case (maps:get t by-id 'undefined) ('undefined (name (core:get (core) t))) (n (name n)))))
+                       (rel (lambda (n r) (case (lists:search (lambda (c) (=:= (name c) r)) (maps:get (id n) kids '()))
+                                            ((tuple 'value c) (map-get c 'relation))
+                                            ('false 'undefined))))
+                       (kind (lambda (n) (case (funcall rel n #"Kind") ('undefined 'undefined) (t (funcall target-name t)))))
+                       (retired (lambda (n) (=:= (funcall rel n #"Retired") (active))))
+                       (sums (core:sums (core) (map) '()))
+                       (shown? (lambda (n)
+                                 (cond ((=/= (funcall rel n #"Kind") 'undefined) 'true)
+                                       ((=/= (map-get n 'relation) 'undefined) 'false)
+                                       ('true (case (maps:get (map-get n 'parent) by-id 'undefined)
+                                                ('undefined 'true)
+                                                (p (=/= (map-get p 'relation) (id n))))))))
+                       (walk (lambda (self n depth)
+                               (if (orelse (not (funcall shown? n)) (funcall retired n)) '()
+                                 (let* ((account (=:= (funcall kind n) #"Account"))
+                                        (below (lists:filter (lambda (c) (=:= (funcall kind c) #"Account")) (maps:get (id n) kids '()))))
+                                   (cons (list (id n) (name n) (map-get n 'parent) (map-get n 'relation) #""
+                                               (if account (maps:get (id n) sums 0) #"")
+                                               (if account (case (funcall rel n #"Unit") ('undefined #"") (u (funcall target-name u))) #"")
+                                               depth (andalso account (=:= below '())) #"")
+                                         (lists:flatmap (lambda (c) (funcall self self c (+ depth 1))) (maps:get (id n) kids '()))))))))
+                  (funcall walk walk (maps:get top by-id) 0)))))
       (tree-total :Function
         (Do . (lambda (t) (+ (element 2 t) (sum (fun tree-total 1) (element 3 t))))))
       (trees-total :Function (Do . (lambda (trees) (sum (fun tree-total 1) trees))))
@@ -8131,10 +8164,15 @@
                   (_ 'false)))))
       (vocabulary-word :Function
         (Do . (lambda (i word)
+                ;; A word of the vocabulary the session changes, if there is one:
+                ;; the application's in the Global Business (looked up by its name,
+                ;; the vocabulary being flat), the business's own otherwise.
                 (if (global? i)
-                  (case (child (id (at (list #"Application"))) #"Vocabulary")
+                  (case (application-vocabulary)
                     ('undefined 'undefined)
-                    (v (find-named (id v) word 'any)))
+                    (v (case (child (id v) word)
+                         ('undefined 'undefined)
+                         (w (if (is (id w) #"Retired") 'undefined w)))))
                   (if (=:= (lookup i #"Vocabulary" word) 'undefined) 'undefined (localise i #"Vocabulary" word #"Word"))))))
       (vocabulary-words :Function
         (Do . (lambda (i)

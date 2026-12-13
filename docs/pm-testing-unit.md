@@ -8,12 +8,11 @@ tutorials and the simulations are in *Testing: The Test-Runner*.
 
 Test a behaviour at the lowest level that can show it:
 
-1. **The core**: calling the core's modules (`core/ops.ts`,
-   `core/reports.ts` and the rest) on a `Core` of the test's own, with no
-   protocol (milliseconds a test).
-2. **The frontend API**: requests of the protocol to `callCore`, in
-   process, as the step runner's `api` path makes them (or over HTTP to
-   `backend/src/server.ts`).
+1. **The core**: the core's four writes and reads in Erlang
+   (`core/core_tests.erl`), with no protocol (milliseconds a test).
+2. **The frontend API**: requests of the protocol over HTTP to an Erlang
+   backend of the test's own, as the step runner's `api` path makes them
+   (`core-api.test.ts`, and every standalone test and tutorial).
 3. **Browser**: the step runner's `ui` path, which drives the pages with
    Playwright, for what only the screen can show (layout, right-to-left
    mirroring, translations, interactive widgets). There are no
@@ -75,7 +74,7 @@ runs only once everything beneath it passes:
 | `test-unit-frontend` | `frontend/test/format.test.ts`, `journalGrid.test.ts`, `entityTree.test.ts`, `org-chart-layout.test.ts` | pure functions; no database, no server |
 | `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its Lisp form, in memory |
 | `test-unit-core-erlang` | `core/core_tests.erl` (eunit) | the core in Erlang: its two stores, four writes and reads (*The Core Middleware*, "The core in Erlang") |
-| `test-unit-core` | `backend/test/core.test.ts`, `core-api.test.ts` | the core middleware on its own store, then its call API |
+| `test-unit-core` | `backend/test/core-api.test.ts` | the backend's call API over HTTP, on an Erlang backend of its own |
 | `test-unit-calls` | `backend/scripts/step-runner.test.ts` | the step runner, through the frontend API, on top of everything above |
 
 `make check-unit-levels` (a manual gate) fails when a test file is in
@@ -90,18 +89,14 @@ chapter).
 
 ## Each test its own database
 
-The backend unit tests are `backend/test/application-config.test.ts`,
-`core.test.ts` and `core-api.test.ts`; the step runner's own tests are
+The backend unit tests are `backend/test/application-config.test.ts`
+and `core-api.test.ts`; the step runner's own tests are
 `backend/scripts/step-runner.test.ts`. No test reads or writes anything
 it did not create:
 
-- `core.test.ts` makes a `Core` on a new temporary file for each test
-  (`new Core(file)`, which installs the application data), creates its
-  business from the Global Business with `ops.createBusiness`, and opens
-  an `Instance` of it; every step after that is the production code.
-- `core-api.test.ts` and `step-runner.test.ts` set `CORE_DB_PATH` to a
-  temporary file *before* first importing the core, so the core's one
-  database (`openCore`) is theirs, then sign in as `admin` and call the
+- `core-api.test.ts` and `step-runner.test.ts` each start an Erlang
+  backend of their own (`startErlang`, `backend/scripts/erlang-backend.ts`)
+  on a temporary database and a free port, then sign in as `admin` and call the
   protocol as a frontend does.
 
 The order matters for the second kind: a static `import` runs before any
@@ -111,7 +106,7 @@ after `CORE_DB_PATH` is set.
 ## Compile-level and sanity checks
 
 ```
-make check-backend-types     # tsc over backend/src and every backend script
+make check-backend-types     # tsc over backend/entities and every backend script
 make check-frontend          # svelte-check over frontend/
 make check-unused            # tsc noUnusedLocals over src/, test/ and the step runner
 make check-function-inventory

@@ -2,8 +2,7 @@
 // Runs every standalone test in shared-fixtures/tests/ through the step
 // runner, each on a fresh database of its own, and reports each by name.
 //
-//   run-step-tests.ts api [name…]   through the core's frontend API, in
-//                                   process, a new core database per test
+//   run-step-tests.ts api [name…]   the same as erl (below)
 //   run-step-tests.ts ui  [name…]   the browser against the running
 //                                   servers, `make reset-db ensure-servers`
 //                                   before each test, each check made
@@ -14,7 +13,7 @@
 //                                   the Erlang backend (`make
 //                                   backend-erlang`), started for each
 //                                   test on a copy of a freshly installed
-//                                   database
+//                                   database, on a port of its own
 //
 // A test never relies on another test or on demo data: it builds what it
 // needs, mostly through shared-fixtures/common/*.csv. With names, only
@@ -22,16 +21,18 @@
 // such as tutorial or border-tutorial) runs that tutorial; `tutorials` runs
 // all four. Exits non-zero when any test fails.
 // Documented in docs/pm-testing-e2e.md, "Standalone tests".
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startErlang, stopErlang, freePort } from '../backend/scripts/erlang-backend.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testsDir = path.join(root, 'shared-fixtures', 'tests');
-const [mode = 'api', ...only] = process.argv.slice(2);
-if (mode !== 'api' && mode !== 'ui' && mode !== 'text' && mode !== 'erl') {
+const [given = 'api', ...only] = process.argv.slice(2);
+const mode = given === 'api' ? 'erl' : given;
+if (mode !== 'ui' && mode !== 'text' && mode !== 'erl') {
   console.error('Usage: run-step-tests.ts api|ui|text|erl [test-name …]');
   process.exit(2);
 }
@@ -48,49 +49,27 @@ const tests = readdirSync(testsDir)
 const fixture = (name: string) =>
   TUTORIALS.includes(name) ? `../shared-fixtures/${name}-steps.csv` : `../shared-fixtures/tests/${name}.csv`;
 
-// The Erlang backend on a database, until it says it is listening.
-const ERL_PORT = 3201;
-function startErlang(db: string): Promise<ChildProcess> {
-  const child = spawn('make', ['-s', 'backend-erlang', `PORT=${ERL_PORT}`, `CORE_DB_PATH=${db}`], { cwd: root, detached: true });
-  return new Promise((resolve, reject) => {
-    let out = '';
-    child.stdout!.on('data', (d) => {
-      out += d;
-      if (out.includes('listening')) resolve(child);
-    });
-    child.stderr!.on('data', (d) => (out += d));
-    child.on('exit', () => reject(new Error(`The Erlang backend stopped:\n${out}`)));
-  });
-}
-const stopErlang = (child: ChildProcess) => {
-  try {
-    process.kill(-child.pid!, 'SIGKILL');
-  } catch {
-    /* already stopped */
-  }
-};
+// The Erlang backend (backend/scripts/erlang-backend.ts), on a port of its own.
+let ERL_PORT = 0;
 const template = path.join(os.tmpdir(), `step-test-erl-template-${process.pid}.sqlite`);
 void (async () => {
+ERL_PORT = await freePort();
 if (mode === 'erl') {
   rmSync(template, { force: true });
-  stopErlang(await startErlang(template));
+  stopErlang(await startErlang(ERL_PORT, template));
 }
 
 const failed: string[] = [];
 for (const name of tests) {
   console.log(`\n=== ${name} (${mode}) ===`);
   const env: NodeJS.ProcessEnv = { ...process.env };
-  if (mode === 'api') {
-    const corePath = path.join(os.tmpdir(), `step-test-core-${name}-${process.pid}.sqlite`);
-    for (const suffix of ['', '-wal', '-shm']) rmSync(corePath + suffix, { force: true });
-    env.CORE_DB_PATH = corePath;
-  } else if (mode === 'erl') {
+  if (mode === 'erl') {
     const db = path.join(os.tmpdir(), `step-test-erl-${name}-${process.pid}.sqlite`);
     copyFileSync(template, db);
     env.STEP_RUNNER_API_URL = `http://localhost:${ERL_PORT}`;
     let backend: ChildProcess | undefined;
     try {
-      backend = await startErlang(db);
+      backend = await startErlang(ERL_PORT, db);
     } catch (err) {
       console.error(String(err));
       failed.push(name);

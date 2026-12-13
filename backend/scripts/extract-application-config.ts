@@ -24,8 +24,8 @@ import { join, relative, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
-import { Store, type Node } from '../src/core/store.js';
-import { dumpEntitiesText } from '../src/entities/entities-text.js';
+import { Store, type Node } from '../entities/store.js';
+import { dumpEntitiesText } from '../entities/entities-text.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');

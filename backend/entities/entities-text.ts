@@ -22,7 +22,7 @@
 // Only the current state is written: no history, nothing hidden.
 
 import { generateKeyBetween } from 'fractional-indexing';
-import type { Store, Node } from '../core/store.js';
+import type { Store, Node } from './store.js';
 
 // --- writing ---------------------------------------------------------------
 

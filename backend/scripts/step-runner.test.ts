@@ -9,20 +9,21 @@ function tempDir(): string {
   return mkdtempSync(join(tmpdir(), 'step-runner-test-'));
 }
 
-// The API-path tests below run steps through the core's frontend API in
-// process, on a database of their own: CORE_DB_PATH is set before
-// step-runner.ts (and so the core) is first imported.
+// The API-path tests below run steps through the backend's frontend API,
+// an Erlang backend of their own on a database of their own.
 const tmpDbPath = join(tmpdir(), `sql-ledger-ts-step-runner-test-${process.pid}-${Date.now()}.sqlite`);
-process.env.CORE_DB_PATH = tmpDbPath;
+const { startErlang, stopErlang, freePort } = await import('./erlang-backend.ts');
+const port = await freePort();
+const backend = await startErlang(port, tmpDbPath);
+process.env.STEP_RUNNER_API_URL = `http://localhost:${port}`;
 
 const { parseCsvLine, loadScreens, loadSteps, lintSteps } = await import('./step-runner.ts');
 const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
-const { resetCore } = await import('../src/core/api.ts');
-resetCore(true);
 const api = new CoreApiClient();
 await api.call('login', ['admin', 'changeme123']).then((r) => (api.token = r.row[0]));
 
 after(() => {
+  stopErlang(backend);
   try {
     rmSync(tmpDbPath, { force: true });
     rmSync(`${tmpDbPath}-wal`, { force: true });

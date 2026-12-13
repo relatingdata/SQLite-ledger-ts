@@ -21,9 +21,7 @@
 %% Documented in docs/pm-core-middleware.md, "The backend".
 -module(server).
 
--include_lib("inets/include/httpd.hrl").
-
--export([main/0, start/3, do/1, put_session/2, drop_session/1, drop_user_sessions/1, core/0, field/1,
+-export([main/0, start/3, remembered/2, put_session/2, drop_session/1, drop_user_sessions/1, core/0, field/1,
          recording/1, start_recording/1, stop_recording/1]).
 
 main() ->
@@ -41,12 +39,33 @@ start(Port, Db, Entities) ->
     ok = loader:load(Core, Entities),
     sessions = ets:new(sessions, [named_table, public, set]),
     recordings = ets:new(recordings, [named_table, public, set]),
-    {ok, _} = application:ensure_all_started(inets),
-    {ok, _} = inets:start(httpd, [{port, Port}, {server_name, "ledger"}, {server_root, "/tmp"},
-                                   {document_root, "/tmp"}, {bind_address, any}, {modules, [server]}]),
+    reads = ets:new(reads, [named_table, public, set]),
+    {ok, Listen} = gen_tcp:listen(Port, [binary, {packet, http_bin}, {active, false}, {reuseaddr, true}, {nodelay, true}, {backlog, 128}]),
+    register(calls, spawn(fun serial/0)),
+    spawn(fun() -> accept(Listen) end),
     ok.
 
+%% Calls run one at a time, in this process: the core is one SQLite
+%% connection, and two calls' transactions must not interleave.
+serial() ->
+    receive {run, From, Fun} -> From ! {ran, self(), Fun()} end,
+    serial().
+
+one_at_a_time(Fun) ->
+    calls ! {run, self(), Fun},
+    receive {ran, _, Result} -> Result end.
+
 core() -> persistent_term:get(core).
+
+%% A read kept until anything is written: Fun's result for Key, read again
+%% only when the core's stamp has moved on (a whole tree read by a page
+%% several times over, say).
+remembered(Key, Fun) ->
+    Stamp = core:stamp(core()),
+    case ets:lookup(reads, Key) of
+        [{_, Stamp, Value}] -> Value;
+        _ -> Value = Fun(), ets:insert(reads, {Key, Stamp, Value}), Value
+    end.
 
 put_session(Token, Session) -> ets:insert(sessions, {Token, Session}), ok.
 drop_session(Token) -> ets:delete(sessions, Token), ok.
@@ -91,27 +110,67 @@ record_step(#{user := User}, Screen, Values) ->
 now_iso() -> calendar:system_time_to_rfc3339(erlang:system_time(second), [{offset, "Z"}]).
 
 %% --- HTTP -------------------------------------------------------------------------
+%% A plain HTTP/1.1 server on gen_tcp, a process per connection: the
+%% request line and headers read as http_bin packets, the body by its
+%% Content-Length; one request per connection (Connection: close).
 
-do(#mod{method = "OPTIONS"}) -> respond(204, "text/plain", <<>>);
-do(#mod{method = "GET", request_uri = "/api/health"}) ->
+accept(Listen) ->
+    {ok, Socket} = gen_tcp:accept(Listen),
+    Pid = spawn(fun() -> receive go -> serve(Socket) end end),
+    ok = gen_tcp:controlling_process(Socket, Pid),
+    Pid ! go,
+    accept(Listen).
+
+serve(Socket) ->
+    try
+        {ok, {http_request, Method, {abs_path, Path}, _}} = gen_tcp:recv(Socket, 0, 30000),
+        Headers = headers(Socket, #{}),
+        Length = binary_to_integer(maps:get(<<"content-length">>, Headers, <<"0">>)),
+        ok = inet:setopts(Socket, [{packet, raw}]),
+        Body = case Length of 0 -> <<>>; _ -> {ok, B} = gen_tcp:recv(Socket, Length, 30000), B end,
+        {Status, Type, Reply} = handle(Method, Path, Headers, Body),
+        gen_tcp:send(Socket, response(Status, Type, Reply))
+    catch _:_ -> ok
+    after gen_tcp:close(Socket)
+    end.
+
+headers(Socket, Acc) ->
+    case gen_tcp:recv(Socket, 0, 30000) of
+        {ok, {http_header, _, Name, _, Value}} -> headers(Socket, Acc#{string:lowercase(name(Name)) => Value});
+        {ok, http_eoh} -> Acc
+    end.
+
+name(N) when is_atom(N) -> atom_to_binary(N);
+name(N) -> N.
+
+handle('OPTIONS', _, _, _) -> {204, "text/plain", <<>>};
+handle('GET', <<"/api/health">>, _, _) ->
     {ok, Version} = file:read_file("VERSION"),
-    respond(200, "application/json", [<<"{\"ok\":true,\"appVersion\":\"">>, string:trim(Version), <<"\"}">>]);
-do(#mod{method = "POST", request_uri = "/api/call" ++ _, entity_body = Body, parsed_header = Headers}) ->
-    Token = case proplists:get_value("authorization", Headers) of
-                "Bearer " ++ T -> list_to_binary(T);
+    {200, "application/json", [<<"{\"ok\":true,\"appVersion\":\"">>, string:trim(Version), <<"\"}">>]};
+handle('POST', <<"/api/call", _/binary>>, Headers, Body) ->
+    Token = case maps:get(<<"authorization">>, Headers, undefined) of
+                <<"Bearer ", T/binary>> -> T;
                 _ -> undefined
             end,
-    {Status, Reply} = call(list_to_binary(Body), Token, proplists:get_value("x-screen-name", Headers)),
-    respond(Status, "text/csv", Reply);
-do(_) -> respond(404, "text/plain", <<"Not found.">>).
+    Screen = case maps:get(<<"x-screen-name">>, Headers, undefined) of undefined -> undefined; S -> binary_to_list(S) end,
+    {Status, Reply} = call(Body, Token, Screen),
+    {Status, "text/csv", Reply};
+handle(_, _, _, _) -> {404, "text/plain", <<"Not found.">>}.
 
-respond(Status, Type, Body) ->
+response(Status, Type, Body) ->
     Bin = iolist_to_binary(Body),
-    Head = [{code, Status}, {content_type, Type}, {content_length, integer_to_list(byte_size(Bin))},
-            {"access-control-allow-origin", "*"},
-            {"access-control-allow-headers", "authorization, content-type, x-screen-name"},
-            {"access-control-allow-methods", "GET, POST, OPTIONS"}],
-    {proceed, [{response, {response, Head, [Bin]}}]}.
+    [<<"HTTP/1.1 ">>, integer_to_binary(Status), <<" ">>, reason(Status), <<"\r\n">>,
+     <<"Content-Type: ">>, Type, <<"\r\nContent-Length: ">>, integer_to_binary(byte_size(Bin)),
+     <<"\r\nAccess-Control-Allow-Origin: *\r\n">>,
+     <<"Access-Control-Allow-Headers: authorization, content-type, x-screen-name\r\n">>,
+     <<"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\nConnection: close\r\n\r\n">>, Bin].
+
+reason(200) -> <<"OK">>;
+reason(204) -> <<"No Content">>;
+reason(400) -> <<"Bad Request">>;
+reason(401) -> <<"Unauthorized">>;
+reason(404) -> <<"Not Found">>;
+reason(_) -> <<"Internal Server Error">>.
 
 %% --- one call -------------------------------------------------------------------------
 
@@ -130,7 +189,8 @@ call(Body, Token, Screen) ->
                               end,
                     case {Session, Open} of
                         {undefined, false} -> failure(401, <<"Not signed in.">>);
-                        _ -> record_step(Session, Screen, Values), run(Name, Arity, Session, Lines, Values)
+                        _ -> record_step(Session, Screen, Values),
+                             one_at_a_time(fun() -> run(Name, Arity, Session, Lines, Values) end)
                     end
             end
     end.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
-// Import cycles in backend/src, checked against the manual. Every group
+// Import cycles in the backend's TypeScript (backend/entities and
+// backend/scripts), checked against the manual. Every group
 // of backend files that import each other in a ring (a strongly
 // connected component of the runtime import graph; `import type` is
 // left out, since it is erased) must be listed, one group per line, in
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const srcDir = path.join(root, 'backend', 'src');
+const srcDirs = [path.join(root, 'backend', 'entities'), path.join(root, 'backend', 'scripts')];
 const CHAPTER = path.join(root, 'docs', 'pm-build-and-tooling.md');
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -24,7 +25,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const files = walk(srcDir);
+const files = srcDirs.flatMap((d) => walk(d));
 const rel = (f: string) => path.relative(root, f).split(path.sep).join('/');
 const edges = new Map<string, string[]>();
 for (const file of files) {
@@ -85,7 +86,7 @@ const listed = new Set(
   chapter
     .slice(start, end === -1 ? undefined : end)
     .split('\n')
-    .filter((l) => l.startsWith('- `backend/src/'))
+    .filter((l) => l.startsWith('- `backend/'))
     .map((l) => l.slice(2).trim())
 );
 

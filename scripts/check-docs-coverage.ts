@@ -33,13 +33,15 @@ function findFiles(dir: string, ext: string, out: string[] = []): string[] {
   return out;
 }
 
-// 1. Every real exported backend function AND every real exported
-// const - per direct, confirmed finding, this used to check functions
-// only, leaving every real, exported const (the many typeXxxName
-// TypeDescriptor values built for no-generic-functions, among others)
-// completely invisible to this check, however undocumented.
+// 1. Every call the backend serves: each Call of the entities that has
+// its code (application/application.entities), and what the entities
+// tooling (backend/entities) exports.
 const backendFunctions = new Set<string>();
-for (const file of findFiles(path.join(root, 'backend', 'src'), '.ts')) {
+const entities = fs.readFileSync(path.join(root, 'application', 'application.entities'), 'utf-8');
+for (const m of entities.matchAll(/\n {6}\(("[^"]+"|[^\s()]+) :Call\b([\s\S]*?)(?=\n {6}\(|\n {4}\))/g)) {
+  if (/\(Do \. /.test(m[2])) backendFunctions.add(m[1].replace(/"/g, ''));
+}
+for (const file of findFiles(path.join(root, 'backend', 'entities'), '.ts')) {
   const content = fs.readFileSync(file, 'utf-8');
   for (const m of content.matchAll(/^export function (\w+)/gm)) backendFunctions.add(m[1]);
   for (const m of content.matchAll(/^export const (\w+)/gm)) backendFunctions.add(m[1]);
@@ -75,7 +77,7 @@ function checkCoverage(label: string, names: Set<string>): string[] {
 }
 
 const missing = [
-  ...checkCoverage('Backend exported functions/consts', backendFunctions),
+  ...checkCoverage('Backend calls and the entities tooling', backendFunctions),
   ...checkCoverage('Makefile targets', makefileTargets),
   ...checkCoverage('Frontend routes', frontendRoutes),
 ];
@@ -83,4 +85,4 @@ if (missing.length > 0) {
   console.error(`\n❌ ${missing.length} undocumented name(s): describe each in the chapter that covers it, or remove the code.`);
   process.exit(1);
 }
-console.log('\n✅ Documentation coverage check passed: every exported backend name, Makefile target and route is in the manual.');
+console.log('\n✅ Documentation coverage check passed: every call the backend serves, Makefile target and route is in the manual.');

@@ -6,7 +6,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "src",
+    "entities",
     "test",
     "scripts/step-runner.ts",
     "scripts/step-runner.test.ts",

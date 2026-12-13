@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // The core's three tables, enforced: every CREATE TABLE the project's own
 // code can run is found, and the build fails unless each is entities,
-// journal or journal_line (backend/src/core/store.ts).
+// journal or journal_line (core/core.erl; backend/entities/store.ts, the
+// entities tooling's in-memory store, has the same).
 // Tracked files only (git ls-files), so scratch files never count.
 // Documented in docs/pm-build-and-tooling.md, "The three tables".
 import { execFileSync } from 'node:child_process';
@@ -14,7 +15,7 @@ const PERMANENT = new Set(['entities', 'journal', 'journal_line']);
 
 const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf-8' }).split('\n').filter(Boolean);
 const schemaFiles = tracked.filter(
-  (f) => f.endsWith('.sql') || (f.endsWith('.ts') && f.startsWith('backend/src/'))
+  (f) => f.endsWith('.sql') || f.endsWith('.erl') || (f.endsWith('.ts') && f.startsWith('backend/entities/'))
 );
 
 const found: { name: string; file: string }[] = [];

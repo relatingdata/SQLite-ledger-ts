@@ -428,9 +428,9 @@ Every financial event is a journal posting to an account, and every
 account resolves to an Item, a Location, a Category and the business's own
 hierarchies. So a report on sales, cost of goods sold or stock is a set of
 measures broken down by two axes, and the backend answers all of them with
-one call, `getCube` (`MATRIX_CALLS`, `backend/src/core/calls-matrix.ts`).
+one call, `getCube`.
 A measure is configuration, sent as text (`name=source`, up to twelve, in
-`measure1`..`measure12`) and read by `measureOf`:
+`measure1`..`measure12`) and read by `measure-of`:
 
 | Source | Totals |
 |---|---|
@@ -481,11 +481,9 @@ units cost first in, first out (below), so margin shows per location.
 
 `stockValue` and the cost of goods sold in these cubes are first in,
 first out: the core reads an item's stock at a location back from the
-journal as the layers it arrived in (`stockLayers`, `backend/src/core/ops.ts`),
+journal as the layers it arrived in (`stock-layers`),
 oldest first, each at its cost, a transferred-in batch arriving as the
-layers it left with; stock leaving takes the oldest layers first. Its
-test: "stock leaves first in, first out, at the cost each receipt was
-bought at" (`backend/test/core.test.ts`).
+layers it left with; stock leaving takes the oldest layers first.
 
 ### The Paged trait
 
@@ -636,7 +634,7 @@ Hand-written web pages (`frontend/src/routes`, by route): none.
 
 The terminal UI has no screens to write by hand: it draws the web's.
 
-## The Lisp form (`backend/src/entities/entities-text.ts`)
+## The Lisp form (`backend/entities/entities-text.ts`)
 
 `dumpEntitiesText(store)` writes a store's entities as Lisp (with an
 entity, only that one and what is under it), and

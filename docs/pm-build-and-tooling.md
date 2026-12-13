@@ -12,12 +12,11 @@
 | `make manual-terminal` | The User Manual's part on the terminal UI on its own, `sql-ledger-ts_The_Terminal.pdf`: Chapter 7 and Chapters 3b, 4b and 5b, from the pictures of the terminal the three `tutorial-section-user-manual-*-tui` targets draw (any missing, by running its chapter's target first) |
 | `make terminal-pictures` | Every picture of the terminal the chapters show (`manual-images-*-tui/x.png`): for each tutorial with one missing, runs its `tutorial-section-user-manual-*-tui` target once, which draws all of that tutorial's; `make manual` and `make manual-terminal` run it first |
 | `make tui-renderer` | The terminal UI's renderer, Svelte's custom-renderer branch and svelterm at fixed commits with `tui/vendor/*.patch` applied, built into `tui/.vendor/`; made again when a patch changes (`docs/tui-design.md`, "The renderer") |
-| `make test` | `make test-unit`, the standalone tests on the API path (`make test-steps`), then `make check-manual` ("Gates", below) |
+| `make test` | `make test-unit`, the standalone tests and tutorials on the Erlang backend (`make test-steps-erlang`), then `make check-manual` ("Gates", below) |
 | `make test-unit` | The unit tests in five levels, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core` and `test-unit-calls`, each depending on the one before (*Testing: Unit*, "Levels") |
 | `make core-erlang` | Compiles the core in Erlang (`core/core.erl`) into `core/ebin/`, first fetching and building esqlite (`core/fetch_deps.sh`) when it is not there (*The Core Middleware*, "The core in Erlang") |
-| `make test-steps` / `make test-steps-browser` | The standalone tests in `shared-fixtures/tests/`, through the core's frontend API in process or in the browser, each on a fresh database (`scripts/run-step-tests.ts`; `TEST=a,b` runs only those) — see the Testing: E2E chapter, "Standalone tests" |
-| `make test-e2e-tutorials` | The Retail, Manufacturing, Project Builder and Border Trading fixtures on the frozen TypeScript backend's API path: every step through the core's frontend API in process (*The Core Middleware*, "Running it") |
-| `make test-e2e-tutorials-http` | The same four fixtures over real HTTP: starts a backend on `CORE_HTTP_PORT` (default 3101), runs the step runner with `STEP_RUNNER_API_URL`, stops the server |
+| `make test-steps` / `make test-steps-browser` | The standalone tests in `shared-fixtures/tests/`, through the backend's frontend API (an Erlang backend started for each) or in the browser, each on a fresh database (`scripts/run-step-tests.ts`; `TEST=a,b` runs only those) — see the Testing: E2E chapter, "Standalone tests" |
+| `make test-e2e-tutorials` | The Retail, Manufacturing, Project Builder and Border Trading fixtures on the API path: every step through the frontend API of an Erlang backend the step runner starts for itself (*The Core Middleware*, "Running it") |
 | `make test-e2e-tutorial-text` | Builds the terminal UI and runs the tutorial through it (*Testing: The Test-Runner*, "`--path text` — driving the terminal UI") |
 | `make reset-db` | Stops a running backend and deletes `backend/data/core.sqlite`; the core installs itself afresh when it is next opened |
 | `make verify-fresh` | `reset-db`, then `make test` |
@@ -102,10 +101,11 @@ not up, with `setsid nohup … &` so they outlive the recipe; the
 screenshot targets depend on it, so consecutive runs reuse the servers.
 
 `stop-servers` kills each server's process group (`kill -- -$PID`;
-`setsid` made it a group leader), so `tsx watch`'s child `node`
-process goes too, then falls back to `scripts/safe-pkill.sh "tsx watch
-src/server.ts"` and `"vite dev"`, which never match the recipe's own
-shell.
+`setsid` made it a group leader), so the backend's Erlang runtime and
+the frontend's child processes go too, then whatever still listens on
+port 3001 (`fuser -k 3001/tcp`, so a backend a script started on a port
+of its own is left alone) and `scripts/safe-pkill.sh "vite dev"`, which
+never matches the recipe's own shell.
 
 ## Gates: the manual and the code may not differ
 
@@ -123,9 +123,7 @@ committed, pushed or merged unnoticed:
 `make test` runs the unit tests (`make test-unit`), every standalone
 test and the four tutorials on the Erlang backend, checking every
 posting rule was posted (`make test-steps-erlang`), then `make
-check-manual`. The frozen TypeScript backend's own runs (`make
-test-steps`, `make test-e2e-tutorials`) stay available while the
-screens use it, but are in neither.
+check-manual`.
 
 None of them has a baseline or an exception list: each gate passes only
 when the manual and the code agree.
@@ -138,15 +136,14 @@ when the manual and the code agree.
 | `check-function-inventory` | `docs/function-inventory.md` matches the code (`make function-inventory` regenerates it). |
 | `check-cycles` | The backend's import cycles are exactly the ones listed under "Import cycles" below. |
 | `check-schema-table-count` | No table but the core's three (see "The three tables" below). |
-| `check-unused` | `noUnusedLocals` (`TS6133` only) over `backend/src/`, `backend/test/` and the step runner, via `backend/tsconfig.unused.json`. A name prefixed `_` is exempt by TypeScript design. |
+| `check-unused` | `noUnusedLocals` (`TS6133` only) over `backend/entities/`, `backend/test/` and the step runner, via `backend/tsconfig.unused.json`. A name prefixed `_` is exempt by TypeScript design. |
 | `check-no-python` | No `.py` file, and no build file that invokes python. |
 | `check-step-tests` | No Playwright spec (`*.spec.ts`) and no use of `@playwright/test`; every page of the app is opened by `shared-fixtures/tests/every-page-opens.csv`, and every page it opens exists (`scripts/check-step-tests.ts`; it runs `make generate` first, as some pages are generated). |
 | `check-manual-pictures` | Every picture a chapter shows is taken by a test or tutorial's screenshot column (`scripts/manual-pictures.ts check`). |
 | `check-translations` | Every menu, screen and frontend text has a translation in every language, English included (*Translations*). |
 | `check-hierarchy-names` | No hierarchy a business names for itself (the fixtures' Division, Category, Size, ...) is a string literal in the code (*Domain Concepts*, "No hierarchy name is in the code"). |
 | `check-unit-levels` | Every unit test file is in exactly one level of `make test-unit` (`scripts/check-unit-levels.ts`). |
-| `check-typescript-backend-frozen` | Every file of `backend/src` but `backend/src/entities/` is as it was when the TypeScript backend was retired from maintenance: their fingerprint (`scripts/check-typescript-backend-frozen.ts`, a SHA-256 over each file's path and contents) is the one *System Overview* states. |
-| `check-backend-types` | `backend/src`, `shared-fixtures` and every script in `backend/scripts` type-check (`tsc --noEmit`, then `tsc -p backend/tsconfig.scripts.json`, which also allows `.ts` import paths as tsx does). A script that calls something the core no longer has fails here. |
+| `check-backend-types` | `backend/entities`, `shared-fixtures` and every script in `backend/scripts` type-check (`tsc --noEmit`, then `tsc -p backend/tsconfig.scripts.json`, which also allows `.ts` import paths as tsx does). A script that calls something the core no longer has fails here. |
 
 Other checks, not part of `check-manual`:
 
@@ -159,13 +156,14 @@ Other checks, not part of `check-manual`:
 ## The three tables
 
 The database (`backend/data/core.sqlite`) has three tables, all made by
-`core/store.ts` (`CORE_SCHEMA`): `entities`, which holds every thing and
+the core (`core/core.erl`): `entities`, which holds every thing and
 every relation of a thing, and the journal, `journal` (an entry and its
 date) and `journal_line` (the entry, the account and the amount).
 Everything else is an entity or a relation (*The Core Middleware*, "The
 design in one page"); a staged entry, an invoice, a contact's details are
 all entities. `make check-schema-table-count` reads every `CREATE TABLE`
-in the tracked SQL and backend TypeScript and fails on any other table.
+in the tracked SQL, Erlang and entities tooling (`backend/entities/store.ts`,
+the same three in memory) and fails on any other table.
 
 ## Multi-Runtime Support (bun / node / deno)
 
@@ -190,7 +188,7 @@ is built for node.
 
 Two modules hide the differences:
 
-- **`backend/src/sqlite-runtime.ts`** exports `Database`: `bun:sqlite`
+- **`backend/entities/sqlite-runtime.ts`** exports `Database`: `bun:sqlite`
   under bun, `better-sqlite3` under node and deno. `better-sqlite3`'s
   `.transaction()` behaves as `bun:sqlite`'s, so no adapter is needed
   for it.
@@ -210,10 +208,12 @@ token. Playwright does not run under deno (it rejects deno's
 ### Import cycles
 
 `make check-cycles` (`scripts/check-cycles.ts`) finds every group of
-backend files that import each other in a ring (`import type` is left
+the backend's TypeScript files (`backend/entities`, `backend/scripts`)
+that import each other in a ring (`import type` is left
 out, since it is erased at run time). The groups below are the ones
 there are; the check fails on a group not listed here, and on a listed
 group that is no longer a cycle.
 
-There are none: the core's modules import downwards only (`store.ts`,
-`core.ts`, the domain modules, the call modules, `api.ts`).
+There are none: the entities tooling imports downwards only
+(`sqlite-runtime.ts`, `store.ts`, `entities-text.ts`), and the step
+runner's scripts import each other only for types (erased).

@@ -1,4 +1,4 @@
-.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-e2e-tutorials-http test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
+.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # A real, direct, explicit RUNTIME variable, per direct instruction:
 # some real, potential customers' own corporate policy insists on
@@ -73,10 +73,10 @@ clean:
 	rm -f docs/programmer-manual.md docs/old/historical-manual.md
 	rm -rf docs/manual-images docs/manual-images-german docs/manual-images-french docs/manual-images-danish docs/manual-images-italian
 
-dev: generate
+dev: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	@echo "Starting backend (:3001) and frontend (:5173) — Ctrl+C stops both."
 	@( \
-	  cd backend && $(RUN_NPM_SCRIPT) dev & \
+	  $(BACKEND_ERL) -eval "server:main()" & \
 	  BACKEND_PID=$$!; \
 	  cd frontend && $(RUN_NPM_SCRIPT) dev & \
 	  FRONTEND_PID=$$!; \
@@ -84,8 +84,8 @@ dev: generate
 	  wait \
 	)
 
-backend:
-	cd backend && $(RUN_NPM_SCRIPT) dev
+# The backend the screens use: the Erlang one (backend-erlang), on :3001.
+backend: backend-erlang
 
 # The real, SvelteKit, browser frontend — renamed from the original,
 # bare `frontend` for symmetry with `text-frontend` below, now that
@@ -130,10 +130,10 @@ tui/.vendor/built: tui/vendor/svelte.patch tui/vendor/svelterm.patch
 # "Levels"). check-unit-levels fails on a test file in no level or in two.
 UNIT_FRONTEND = frontend/test/format.test.ts frontend/test/journalGrid.test.ts frontend/test/entityTree.test.ts frontend/test/org-chart-layout.test.ts
 UNIT_STORE    = backend/test/application-config.test.ts
-UNIT_CORE     = backend/test/core.test.ts backend/test/core-api.test.ts
+UNIT_CORE     = backend/test/core-api.test.ts
 UNIT_CALLS    = backend/scripts/step-runner.test.ts
 
-# Each test file opens its own temporary core database (CORE_DB_PATH).
+# Each test file opens its own temporary database (an Erlang backend of its own where it needs one).
 test-unit-frontend:
 	cd frontend && $(RUN_TEST) $(UNIT_FRONTEND:frontend/%=%)
 
@@ -183,10 +183,6 @@ test-unit: test-unit-calls
 check-hierarchy-names:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-hierarchy-names.ts
 
-# The TypeScript backend is retired from maintenance (docs/pm-system-overview.md).
-check-typescript-backend-frozen:
-	cd backend && $(RUN_SCRIPT) ../scripts/check-typescript-backend-frozen.ts
-
 # Every posting rule reached by a test (docs/pm-testing-e2e.md).
 check-posting-rules-tested:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts
@@ -213,25 +209,27 @@ test: generate
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-translations check-typescript-backend-frozen check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \
 	done; exit $$fail
 
 # The tutorial fixture (shared-fixtures/tutorial-steps.csv) through the
-# core's frontend API in process: no browser, no running servers. The
-# fixture builds its own business from scratch on a fresh database.
+# backend's frontend API: no browser, no running servers. The step runner
+# starts an Erlang backend of its own on a fresh database, and the
+# fixture builds its own business from scratch.
 comma := ,
 
-test-e2e-tutorial: reset-db
+test-e2e-tutorial:
 	@echo "Running the real, augmented tutorial fixture via the API path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path api --non-interactive
 
 # Every standalone test in shared-fixtures/tests/, each on a fresh
-# database of its own: on the API path (in process), and in the browser
-# (the servers restarted on a fresh database before each test). TEST=a,b
-# runs only those. See docs/pm-testing-e2e.md, "Standalone tests".
+# database of its own: on the API path (an Erlang backend started for each
+# test), and in the browser (the servers restarted on a fresh database
+# before each test). TEST=a,b runs only those. See docs/pm-testing-e2e.md,
+# "Standalone tests".
 test-steps: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts api $(subst $(comma), ,$(TEST))
 
@@ -253,23 +251,6 @@ test-e2e-tutorials:
 	$(MAKE) test-e2e-manufacturing-tutorial
 	$(MAKE) test-e2e-project-builder-tutorial
 	$(MAKE) test-e2e-border-tutorial
-
-# The same four fixtures through the core middleware's frontend API over
-# real HTTP: starts a backend of its own on CORE_HTTP_PORT with a fresh
-# database, sends every step as a POST to /api/core/call, and stops the
-# backend again whatever the outcome. The targets above send the same
-# requests to the same handler in-process, with no server.
-CORE_HTTP_PORT ?= 3101
-CORE_HTTP_PID = $(PID_DIR)/core-http-backend.pid
-test-e2e-tutorials-http: reset-db
-	@mkdir -p $(PID_DIR)
-	@echo "starting a backend for the core frontend API on port $(CORE_HTTP_PORT)..."
-	@( cd backend && PORT=$(CORE_HTTP_PORT) setsid nohup $(RUN_SCRIPT) src/server.ts > /tmp/sql-ledger-ts-core-http.log 2>&1 < /dev/null & echo $$! > $(CORE_HTTP_PID) )
-	@for i in $$(seq 1 40); do curl -sf http://localhost:$(CORE_HTTP_PORT)/api/health > /dev/null 2>&1 && break; sleep 1; done
-	@status=0; for f in tutorial manufacturing-tutorial project-builder-tutorial border-tutorial; do \
-	  ( cd backend && STEP_RUNNER_API_URL=http://localhost:$(CORE_HTTP_PORT) $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/$$f-steps.csv --path api --non-interactive ) || status=1; \
-	done; \
-	kill -- -$$(cat $(CORE_HTTP_PID)) 2>/dev/null || true; rm -f $(CORE_HTTP_PID); exit $$status
 
 # --- The frontends, generated from application/application.entities (Lisp) -----
 #
@@ -322,7 +303,7 @@ test-e2e-tutorial-browser: generate
 # test-e2e-tutorial, a wholly separate fixture file.
 # The border trading tutorial (a CAD business trading in USD), through
 # the API path, as the other tutorials.
-test-e2e-border-tutorial: reset-db
+test-e2e-border-tutorial:
 	@echo "Running the border trading tutorial fixture via the API path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
 
@@ -335,7 +316,7 @@ test-e2e-border-tutorial-text: generate tui-renderer
 	cd tui && $(RUN_NPM_SCRIPT) build
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text border-tutorial
 
-test-e2e-manufacturing-tutorial: reset-db
+test-e2e-manufacturing-tutorial:
 	@echo "Running the real Manufacturing tutorial fixture via the API path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path api --non-interactive
 
@@ -358,7 +339,7 @@ test-e2e-manufacturing-tutorial-browser: generate
 # Profit-Center-scoped cost tracking, and one bounded, human-driven
 # prototype revision. Same real step-runner.ts/screens.csv mechanism as
 # the other two tutorials, a wholly separate fixture file.
-test-e2e-project-builder-tutorial: reset-db
+test-e2e-project-builder-tutorial:
 	@echo "Running the real Project Builder tutorial fixture via the API path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path api --non-interactive
 
@@ -406,11 +387,11 @@ test-e2e-tutorial-text: generate tui-renderer
 # does this; shared-fixtures/translations-steps.csv (+ its own
 # .control.csv) is this fixture's own, real, positional data file,
 # read by the exact, same step-runner.ts every other real fixture
-# already uses. Fast (no browser) - calls db.ts's own setTranslation/
-# createEntityRaw directly, in-process.
-load-translations-api: reset-db
+# already uses. Fast (no browser): through the API of the backend the
+# screens use, on a fresh database.
+load-translations-api: reset-db ensure-servers
 	@echo "Loading every real translation via the API path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/translations-steps.csv --path api --non-interactive
+	cd backend && STEP_RUNNER_API_URL=http://localhost:3001 $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/translations-steps.csv --path api --non-interactive
 
 # The exact, same, real fixture, driven through an actual, real, live
 # browser instead - proving the real /setup/translations screen
@@ -453,14 +434,14 @@ servers-status:
 # runs in a row. Real pid files recorded so a later call
 # (by this target, by stop-servers, or by a person checking
 # servers-status directly) finds the exact, same, real process again.
-ensure-servers: generate
+ensure-servers: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	@mkdir -p $(PID_DIR)
 	@if $(BACKEND_HEALTHY); then \
 	  echo "backend already healthy, reusing (pid $$(cat $(BACKEND_PID)))"; \
 	else \
 	  echo "starting backend..."; \
-	  ( cd backend && setsid nohup $(RUN_NPM_SCRIPT) dev > /tmp/sql-ledger-ts-backend.log 2>&1 < /dev/null & echo $$! > $(BACKEND_PID) ); \
-	  for i in $$(seq 1 30); do curl -sf http://localhost:3001/api/health > /dev/null 2>&1 && break; sleep 1; done; \
+	  ( setsid nohup $(BACKEND_ERL) -eval "server:main()" > /tmp/sql-ledger-ts-backend.log 2>&1 < /dev/null & echo $$! > $(BACKEND_PID) ); \
+	  for i in $$(seq 1 60); do curl -sf http://localhost:3001/api/health > /dev/null 2>&1 && break; sleep 1; done; \
 	fi
 	@if $(FRONTEND_HEALTHY); then \
 	  echo "frontend already healthy, reusing (pid $$(cat $(FRONTEND_PID)))"; \
@@ -481,11 +462,8 @@ stop-servers:
 	  kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; \
 	  rm -f $(FRONTEND_PID); echo "frontend stopped"; \
 	fi
-	@sh scripts/safe-pkill.sh "tsx watch src/server.ts"
+	@fuser -k 3001/tcp > /dev/null 2>&1 || true
 	@sh scripts/safe-pkill.sh "vite dev"
-
-	@echo "Checking database consistency (balanced entries, no orphans, referential integrity)..."
-	cd backend && $(RUN_SCRIPT) scripts/verify-db-consistency.ts
 
 # A real, permanent, repeatable check - per direct, absolute
 # instruction, replaces any one-off manual grep sweep of the Makefile
@@ -504,7 +482,6 @@ check-node-refs:
 # fresh, then run the full test suite - the real, standard "start from
 # nothing, prove it all still works" sequence.
 verify-fresh: reset-db
-	cd backend && $(RUN_SCRIPT) scripts/sanity-check-db-loads.ts
 	$(MAKE) test
 
 check-schema-table-count:
@@ -576,15 +553,15 @@ check-frontend: generate
 check-backend-types:
 	cd backend && $(RUN_BINARY) tsc --noEmit && $(RUN_BINARY) tsc -p tsconfig.scripts.json
 
-# Fails on any unused import, function or local variable in src/, test/
-# or the step-runner. Deliberately separate from check-backend-types,
+# Fails on any unused import, function or local variable in entities/,
+# test/ or the step-runner. Deliberately separate from check-backend-types,
 # which is already red from older, unrelated errors - a gate that is
 # never green cannot protect anything. Scope and limits: see
 # docs/programmer-tooling.md.
 check-unused:
 	@cd backend && out=$$($(RUN_BINARY) tsc --project tsconfig.unused.json 2>&1 | grep "TS6133" || true); \
 	if [ -n "$$out" ]; then echo "$$out"; echo "Unused declarations found - remove them."; exit 1; \
-	else echo "No unused imports, functions or locals in src/, test/, the step-runner or the root scripts."; fi
+	else echo "No unused imports, functions or locals in entities/, test/, the step-runner or the root scripts."; fi
 
 # Regenerates docs/screens-inventory.md from the frontend routes.
 screens-inventory:
@@ -707,7 +684,7 @@ reset-db:
 	@if [ -f $(BACKEND_PID) ] && kill -0 $$(cat $(BACKEND_PID)) 2>/dev/null; then \
 		echo "Stopping the running backend first: it holds core.sqlite open."; \
 		PID=$$(cat $(BACKEND_PID)); kill -- -$$PID 2>/dev/null || kill $$PID 2>/dev/null || true; rm -f $(BACKEND_PID); \
-		sh scripts/safe-pkill.sh "tsx watch src/server.ts"; \
+		fuser -k 3001/tcp > /dev/null 2>&1 || true; \
 		sleep 1; \
 	fi
 	rm -f backend/data/core.sqlite backend/data/core.sqlite-wal backend/data/core.sqlite-shm
@@ -757,7 +734,7 @@ USER_MANUAL_CHAPTERS := \
 # "Pictures for the manuals".
 PICTURE_INPUTS := application/application.entities $(wildcard generator/src/*.lfe) shared-fixtures/screens.csv \
 	$(wildcard shared-fixtures/common/*.csv) $(wildcard frontend/src/lib/*.ts frontend/src/lib/*.svelte frontend/src/*.css frontend/src/*.html) \
-	$(wildcard backend/src/*.ts backend/src/core/*.ts backend/src/entities/*.ts)
+	$(wildcard core/*.erl server/*.erl)
 TUI_INPUTS := $(wildcard tui/src/*.ts tui/src/*.svelte tui/src/app/*) $(wildcard backend/scripts/capture-*.ts)
 PICTURE_GOALS := manual manual-terminal pictures docs/%
 ifneq ($(filter $(PICTURE_GOALS),$(MAKECMDGOALS)),)
@@ -1009,7 +986,7 @@ test-e2e-tutorial-docs: test-e2e-tutorial tutorial-section-user-manual check-doc
 # Usage: make search PATTERN=foo [DIR=frontend/src]
 search:
 	@if [ -z "$(PATTERN)" ]; then echo "Usage: make search PATTERN=<pattern> [DIR=<dir>]"; exit 1; fi
-	grep -rn "$(PATTERN)" $(if $(DIR),$(DIR),backend/src backend/scripts frontend/src shared-fixtures docs Makefile) 2>/dev/null || echo "(no matches)"
+	grep -rn "$(PATTERN)" $(if $(DIR),$(DIR),application core server backend/entities backend/scripts frontend/src shared-fixtures docs Makefile) 2>/dev/null || echo "(no matches)"
 
 # A real, permanent, repeatable checkpoint: commit + a real, verified
 # git bundle + a real zip, all in one command, replacing what had been

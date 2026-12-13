@@ -18,12 +18,12 @@
 %% docs/pm-core-middleware.md, "The core in Erlang".
 -module(core).
 
--export([open/1, close/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
+-export([open/1, close/1, root/1, active/1, stamp/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
          create/3, relate/4, copy/3, post/4,
          get/2, child/3, children/2, related/3, value/3, kind_of/2, within/3,
-         entry_lines/2, account_lines/2, balance/2, has_lines/2, entry_date/2, sums/3]).
+         entry_lines/2, account_lines/2, subtree/2, things/2, balance/2, has_lines/2, entry_date/2, sums/3]).
 
--record(core, {db, active}).
+-record(core, {db, active, root}).
 -record(instance, {core, user, business, ledger}).
 
 -define(INSTALL_USER, 0).
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS entities (
 );
 CREATE INDEX IF NOT EXISTS entities_by_entity ON entities(entity_id, row_id);
 CREATE INDEX IF NOT EXISTS entities_by_parent ON entities(parent_id);
+CREATE INDEX IF NOT EXISTS entities_by_parent_name ON entities(parent_id, name);
 
 CREATE VIEW IF NOT EXISTS current_entities AS
   SELECT entity_id AS id, name, parent_id, relation_id, created_by, created_at
@@ -90,11 +91,21 @@ open(Path) ->
     {ok, Db} = esqlite3:open(unicode:characters_to_list(Path)),
     ok = esqlite3:exec(Db, ?SCHEMA),
     Core0 = #core{db = Db},
-    Active = tx(Core0, fun() ->
-        Root = ensure(Core0, <<"Root">>, undefined, ?INSTALL_USER),
-        maps:get(id, ensure(Core0, <<"Active">>, maps:get(id, Root), ?INSTALL_USER))
+    {Root, Active} = tx(Core0, fun() ->
+        R = ensure(Core0, <<"Root">>, undefined, ?INSTALL_USER),
+        {R, maps:get(id, ensure(Core0, <<"Active">>, maps:get(id, R), ?INSTALL_USER))}
     end),
-    Core0#core{active = Active}.
+    Core0#core{active = Active, root = Root}.
+
+%% What has been written so far: the last entity row and journal line, so
+%% a reader can tell whether anything changed since it last read.
+stamp(C) ->
+    [[E, L]] = q(C, <<"SELECT (SELECT MAX(row_id) FROM entities), (SELECT MAX(id) FROM journal_line)">>, []),
+    {E, L}.
+
+%% The ids every read needs, kept from opening: Root and Active.
+root(#core{root = Root}) -> Root.
+active(#core{active = Active}) -> Active.
 
 close(#core{db = Db}) -> esqlite3:close(Db).
 
@@ -220,6 +231,30 @@ child(C, Parent, Name) ->
 children(C, Parent) ->
     [entity(Row) || Row <- q(C, <<"SELECT id, name, parent_id, relation_id FROM current_entities
                                   WHERE parent_id IS ?1 ORDER BY id">>, [Parent])].
+
+%% Every entity from Top down, Top first, each parent before its children
+%% (in one query, for reading a whole tree at once).
+subtree(C, Top) ->
+    [entity(Row) || Row <- q(C, <<"WITH RECURSIVE cur AS MATERIALIZED (
+                                     SELECT e.entity_id AS id, e.name, e.parent_id, e.relation_id FROM entities e
+                                     JOIN (SELECT MAX(row_id) AS m FROM entities GROUP BY entity_id) x ON e.row_id = x.m),
+                                   t(id, name, parent_id, relation_id) AS (
+                                     SELECT id, name, parent_id, relation_id FROM cur WHERE id = ?1
+                                     UNION ALL
+                                     SELECT c.id, c.name, c.parent_id, c.relation_id FROM cur c JOIN t ON c.parent_id = t.id)
+                                   SELECT id, name, parent_id, relation_id FROM t ORDER BY id">>, [Top])].
+
+%% The things under Parent, oldest first, each with its kind's name:
+%% [{Entity, Kind}], those retired left out (in one query).
+things(C, Parent) ->
+    Active = (core_of(C))#core.active,
+    [{entity([Id, N, P, R]), K} || [Id, N, P, R, K] <- q(C, <<"SELECT c.id, c.name, c.parent_id, c.relation_id, kv.name
+        FROM current_entities c
+        JOIN current_entities k ON k.parent_id = c.id AND k.name = 'Kind'
+        JOIN current_entities kv ON kv.id = k.relation_id
+        WHERE c.parent_id = ?1
+          AND NOT EXISTS (SELECT 1 FROM current_entities r WHERE r.parent_id = c.id AND r.name = 'Retired' AND r.relation_id = ?2)
+        ORDER BY c.id">>, [Parent, Active])].
 
 %% The entity a relation of a thing now relates it to, or undefined.
 related(C, Thing, Relation) ->

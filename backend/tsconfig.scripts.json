@@ -4,5 +4,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["scripts", "src", "../shared-fixtures"]
+  "include": ["scripts", "entities", "../shared-fixtures"]
 }

@@ -431,9 +431,9 @@ provides at minimum:
 | Withdraw | `revokeEntity` (relates it `Retired`; it stays in the history, no longer in the tree) | `entity-revoke!` (reparents under a caller-supplied bucket) |
 | Withdrawal precondition | `revokeEntity` refuses an account with postings, or an entity with things still under it | `entity-links-pointing-at` |
 | Dimension / value | a Hierarchy grouping and its values (`createHierarchy`/`createHierarchyValue`) | not yet built in the experimental mirror |
-| Pattern 1 (classification tag) | `setHierarchyTag` (`ops.setGroup`) | not yet built in the experimental mirror |
+| Pattern 1 (classification tag) | `setHierarchyTag` (`set-group`) | not yet built in the experimental mirror |
 | Pattern 2, Prototype | `defineProductShape` | not yet built in the experimental mirror |
-| Pattern 2, Instance | an instance: its account found by the chosen values (`Instance.productAccount`) | not yet built in the experimental mirror |
+| Pattern 2, Instance | an instance: its account found by the chosen values (`product-account`) | not yet built in the experimental mirror |
 
 Neither implementation gets to redefine any of the terms on the left —
 this table exists precisely so the next person extending either one can

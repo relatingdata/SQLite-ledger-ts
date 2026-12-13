@@ -29,11 +29,11 @@ its exact name, so `'Reorder level'` in a page must not be written
 A text is a **concept**: a `Word` under `Application` › `Vocabulary`,
 named by its English text. A **translation** is the word's `Translation:
 <language>` relation, holding the translated text (`setTranslation`,
-`VOCABULARY_CALLS`, `backend/src/core/calls-session.ts`). Two concepts
+`set-translation`). Two concepts
 may have the same text in one language (Italian `Attivo` for both
 `Asset` and `Active`), since a translation is a value, not a name. A
 business may have its own `Vocabulary`, whose words come before the
-application's (`addWord` writes the application's vocabulary from the
+application's (`add-word` writes the application's vocabulary from the
 Global Business, the business's own otherwise).
 
 English has three roles:
@@ -58,8 +58,8 @@ differently for a business type.
 
 ## Where the translations come from
 
-- the core's install (`Core`, `backend/src/core/core.ts`): the
-  application's `Vocabulary`, with its first words.
+- the application's own file (`application/application.entities`,
+  loaded by `loader:load`): its `Vocabulary`, with its first words.
 - `shared-fixtures/translations-steps.csv`, loaded by `make
   load-translations-api` (or `-ui`): the translations people wrote, and
   two included files written by Claude, in which every translation ends

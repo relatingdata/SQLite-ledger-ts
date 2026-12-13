@@ -5,8 +5,8 @@
 //   entities-format.ts <file.entities>
 
 import { readFileSync, writeFileSync } from 'fs';
-import { Store } from '../src/core/store.js';
-import { loadEntitiesText, dumpEntitiesText } from '../src/entities/entities-text.js';
+import { Store } from '../entities/store.js';
+import { loadEntitiesText, dumpEntitiesText } from '../entities/entities-text.js';
 
 const file = process.argv[2];
 if (!file) throw new Error('Usage: entities-format.ts <file.entities>');

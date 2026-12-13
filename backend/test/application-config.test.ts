@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Store } from '../src/core/store.js';
-import { loadEntitiesText, dumpEntitiesText } from '../src/entities/entities-text.js';
+import { Store } from '../entities/store.js';
+import { loadEntitiesText, dumpEntitiesText } from '../entities/entities-text.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = path.join(here, '..', '..', 'application', 'application.entities');

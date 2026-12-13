@@ -10,9 +10,12 @@
 // (transcriptText). Every screen is captured as it
 // first opens; nothing is posted, so the tutorial's figures stay as the
 // web chapter shows them (a capture's `then` only chooses what is shown).
-import { writeFileSync, mkdirSync } from 'fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import { chromium, type Browser } from 'playwright';
-import { openCore } from '../src/core/context.js';
+import { Store } from '../entities/store.js';
+import { loadEntitiesText } from '../entities/entities-text.js';
 import { TERMINAL_SIZE, TerminalPage } from './terminal-page.js';
 
 /** A screen to capture: its menu label and the transcript's name; with
@@ -27,11 +30,17 @@ export interface Capture {
 /** The route the menu's link with this label opens (the application's Menu, as the sidebar shows it). */
 function routeOf(label: string): string {
   if (label === 'New Business') return '/setup/new-business';
-  const core = openCore();
-  const menu = core.at(['Application', 'Menu']);
-  const link = core.things(menu.id, 'Menu Section').flatMap((section) => core.things(section.id, 'Menu Link')).find((l) => (core.value(l.id, 'Label') ?? l.name) === label);
+  const store = new Store(':memory:');
+  loadEntitiesText(store, readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../application/application.entities'), 'utf-8'));
+  // What a relation of a node relates it to: its value.
+  const value = (id: number, relation: string) => {
+    const r = store.child(id, relation);
+    return r?.relation ? store.get(r.relation).name : undefined;
+  };
+  const menu = store.child(store.child(store.child(null, 'Root')!.id, 'Application')!.id, 'Menu')!;
+  const link = store.children(menu.id).flatMap((section) => store.children(section.id)).find((l) => value(l.id, 'Kind') === 'Menu Link' && (value(l.id, 'Label') ?? l.name) === label);
   if (!link) throw new Error(`The menu has no link "${label}".`);
-  return core.value(link.id, 'Href') ?? '';
+  return value(link.id, 'Href') ?? '';
 }
 
 export async function captureTutorialScreens(business: string, outDir: string, screens: Capture[], ledger = 'Actual'): Promise<void> {

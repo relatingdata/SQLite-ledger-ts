@@ -267,7 +267,17 @@ export class TerminalLocator {
       await sleep(200);
       options = (await this.element()).options ?? [];
     }
-    await this.focus();
+    // the element found once kept focused: a key that changes the
+    // choice can draw another row, which a selector such as
+    // `tr:last-child` would then find instead
+    const refocus = async () => {
+      await this.page.debug.call('DOM.focus', { nodeId: el.nodeId }).catch(async () => {
+        el = await this.element();
+        await this.page.debug.call('DOM.focus', { nodeId: el.nodeId });
+      });
+      await this.page.settle();
+    };
+    await refocus();
     // The element found once, as Playwright resolves a locator once per
     // action (a grid's `tr:last-child` is another row once a line is added).
     // the first option that matches, the one Playwright's selectOption chooses
@@ -275,7 +285,7 @@ export class TerminalLocator {
     const chosen = async () => {
       const current = await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId }).catch(async () => {
         el = await this.element();
-        await this.focus();
+        await refocus();
         return el;
       });
       const now = current.options ?? [];
@@ -290,16 +300,46 @@ export class TerminalLocator {
       await this.page.terminal.keyboard.press('Home');
       const label = options.find(matches)!.label.trim();
       if (label !== '') {
-        for (const ch of label) await this.page.terminal.keyboard.press(terminalKey(ch));
+        // only what a keyboard types: up to a character such as an em dash
+        const cut = [...label].findIndex((c) => c > '~');
+        const typed = cut === -1 ? label : [...label].slice(0, cut).join('');
+        for (const ch of typed) await this.page.terminal.keyboard.press(terminalKey(ch));
         // the terminal takes the keys one at a time: until it has chosen, or a few seconds
         const end = Date.now() + 3_000;
         while (Date.now() < end && !(await chosen())) await sleep(100);
         await this.page.settle();
       }
     }
-    for (let i = 0; i <= options.length + 1 && !(await chosen()); i++) {
-      await this.page.terminal.keyboard.press('Down');
-      await this.page.settle();
+    // what was typed landed elsewhere (the terminal took the keys too
+    // slowly for one search, say): ↑ or ↓ a key at a time, each waited
+    // for (a choice redraws the page, and keys sent faster can be lost)
+    const where = async () => {
+      const now = ((await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId }).catch(() => el)).options ?? []);
+      return { at: Math.max(0, now.findIndex((o) => o.selected)), want: now.findIndex(matches) };
+    };
+    // Two options of the same value (two accounts both called General)
+    // are both selected again whenever the page draws its bound value, so
+    // ↓ through them goes back to the first: on coming round again, from
+    // the other end instead (End, then ↑; or Home, then ↓).
+    if (!(await chosen())) await refocus();
+    let way: 'Down' | 'Up' | undefined;
+    let turned = false;
+    const seen = new Set<number>();
+    for (let presses = 0; presses <= 2 * options.length + 4 && !(await chosen()); presses++) {
+      const { at, want } = await where();
+      if (want < 0) break;
+      if (seen.has(at) && !turned) {
+        turned = true;
+        way = way === 'Down' ? 'Up' : 'Down';
+        await this.page.terminal.keyboard.press(way === 'Up' ? 'End' : 'Home');
+        await this.page.settle();
+        continue;
+      }
+      seen.add(at);
+      if (!turned) way = want > at ? 'Down' : 'Up';
+      await this.page.terminal.keyboard.press(way!);
+      const until = Date.now() + 2_000;
+      while (Date.now() < until && (await where()).at === at) await sleep(20);
     }
     if (!(await chosen())) throw new Error(`${this.describe()}: never chose ${JSON.stringify(target)}`);
     await this.page.settle();

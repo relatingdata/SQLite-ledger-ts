@@ -19,7 +19,6 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-translations-'));
-process.env.CORE_DB_PATH = path.join(tmp, 'core.sqlite');
 
 type Kind = 'menu' | 'screen title' | 'heading' | 'field' | 'help text' | 'screen text' | 'shared text';
 interface Text { text: string; kind: Kind; where: string }
@@ -85,12 +84,13 @@ for (const file of walk(path.join(root, 'frontend/src'))) {
   for (const m of fs.readFileSync(file, 'utf-8').matchAll(formLabel)) add(unquote(m[1]), 'field', route ? `page ${route || '/'}` : rel);
 }
 
-// --- 3. A core with every translation the project defines ---
+// --- 3. A backend with every translation the project defines ---
+const { startErlang, stopErlang, freePort } = await import('./erlang-backend.ts');
+const port = await freePort();
+const backend = await startErlang(port, path.join(tmp, 'core.sqlite'));
+process.env.STEP_RUNNER_API_URL = `http://localhost:${port}`;
 const { loadScreens, loadSteps } = await import('./step-runner.ts');
 const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
-const { resetCore } = await import('../src/core/api.ts');
-const { openCore } = await import('../src/core/context.ts');
-resetCore(true);
 const api = new CoreApiClient();
 const fixtures = path.join(root, 'shared-fixtures');
 const screens = loadScreens(path.join(fixtures, 'screens.csv'));
@@ -99,27 +99,27 @@ for (const step of loadSteps(path.join(fixtures, 'translations-steps.csv'))) {
   if (step.skip) continue;
   if (!(await runStepViaFrontendApi(step, screens, api)).ok) fixtureFailures++;
 }
-const core = openCore();
-const application = core.at(['Application']);
+// Read in the Global Business, whose vocabulary is the application's.
+await api.must('login', ['admin', 'changeme123']).then((r) => (api.token = r.row[0]));
 
 // --- 4. The menus ---
-const menu = core.at(['Application', 'Menu']);
-for (const section of core.things(menu.id, 'Menu Section')) {
-  const label = core.value(section.id, 'Label') ?? section.name;
-  add(label, 'menu', 'menu');
-  for (const link of core.things(section.id, 'Menu Link')) add(core.value(link.id, 'Label') ?? link.name, 'menu', `menu "${label}"`);
+const sections = new Set<string>();
+for (const row of (await api.must('getMenuTree', [''])).table) {
+  if (!sections.has(row.section_label)) add(row.section_label, 'menu', 'menu');
+  sections.add(row.section_label);
+  if (row.link_label) add(row.link_label, 'menu', `menu "${row.section_label}"`);
 }
 
 // --- 5. Compare, per language ---
 // Read the translations themselves: a word with none has no text in that
 // language. English is the words' own language: a word is its English text.
-const languages = core.things(core.at(['Application', 'Languages']).id, 'Language').map((l) => l.name);
-const vocabulary = core.store.child(application.id, 'Vocabulary');
-const words = vocabulary ? core.things(vocabulary.id, 'Word') : [];
-const concepts = new Set(words.map((w) => w.name));
+const languages = (await api.must('getLanguages')).table.map((l) => l.name);
+const words = (await api.must('getVocabularyWords')).table;
+stopErlang(backend);
+const concepts = new Set(words.map((w) => w.word));
 const missing: { language: string; t: Text; reason: string }[] = [];
 for (const language of languages) {
-  const defined = new Set(words.filter((w) => language === 'English' || core.value(w.id, `Translation: ${language}`)).map((w) => w.name));
+  const defined = new Set(words.filter((w) => language === 'English' || (w.language === language && w.text)).map((w) => w.word));
   for (const t of texts.values()) {
     if (defined.has(t.text)) continue;
     missing.push({ language, t, reason: concepts.has(t.text) ? 'no translation' : 'not a Vocabulary concept' });

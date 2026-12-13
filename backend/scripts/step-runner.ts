@@ -1,7 +1,7 @@
 // The one, unified testing and data-loading tool for this application.
 // Full documentation: docs/pm-testing-e2e.md.
 
-import { readFileSync, mkdirSync, existsSync, writeFileSync, appendFileSync } from 'fs';
+import { readFileSync, mkdirSync, existsSync, writeFileSync, appendFileSync, rmSync } from 'fs';
 import { createInterface } from 'readline';
 import { join, dirname, relative, resolve } from 'path';
 import { tmpdir } from 'os';
@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { unescapeAscii } from '../../shared-fixtures/csv.js';
 import { TerminalPage } from './terminal-page.js';
 import { CoreApiClient, runStepViaFrontendApi, CORE_API_VERIFY } from './core-api-client.js';
-import { CORE_CALLS, resetCore } from '../src/core/api.js';
+import { servedCalls, startErlang, stopErlang, freePort } from './erlang-backend.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -173,7 +173,7 @@ export function lintSteps(steps: Step[], screens: Map<string, Screen>): string[]
     if (screen.fields.length > 0 && s.values.length !== screen.fields.length) {
       problems.push(`Row ${s.index} ("${s.screen_name}"): has ${s.values.length} real value(s), but the registry defines ${screen.fields.length} real field(s).`);
     }
-    if (screen.api_function && !CORE_CALLS[screen.api_function]) {
+    if (screen.api_function && !SERVED.has(screen.api_function)) {
       problems.push(`Row ${s.index}: screen "${s.screen_name}"'s api_function "${screen.api_function}" is no call of the core's frontend API.`);
     }
     if (screen.submit_selector && !screen.api_function && screen.screen_kind === 'data') {
@@ -215,6 +215,12 @@ async function authHeader(page: Page): Promise<Record<string, string>> {
     return {};
   }
 }
+
+/** The calls the backend serves, checked against each screen's api_function. */
+const SERVED = servedCalls();
+
+/** Whether a step through the API has changed the data since the page was last opened. */
+let changedThroughApi = false;
 
 // Shared by open_selector/submit_selector — see docs/pm-testing-e2e.md "Field types and action sequences".
 async function runActionSequence(page: Page, actionsRaw: string): Promise<void> {
@@ -366,7 +372,11 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
         error: `screens.csv has no real UI wiring (ui_path/open_selector/submit_selector/field_selector) for screen "${step.screen_name}" - only api_function is set, so there is no browser interaction to perform. This screen's UI path has never actually been implemented/tested.`,
       };
     }
-    if (screen?.ui_path && !page.url().endsWith(screen.ui_path)) {
+    // A page already open is opened again when a step through the API has
+    // changed the data since: what it loaded (a select's options, say) is
+    // no longer what there is.
+    if (screen?.ui_path && (!page.url().endsWith(screen.ui_path) || changedThroughApi)) {
+      changedThroughApi = false;
       const navStart = Date.now();
       await page.goto(screen.ui_path);
       // A real, confirmed race, found wiring the New New P&L screen's
@@ -459,6 +469,9 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
           // 2000ms margin after submit click, so the POST completes before the next verify reads the DB.
           await page.waitForTimeout(2000);
         }
+        // a screen that refused shows why (its `.error`): the step failed
+        const said = (await page.locator('.error').allTextContents()).map((s) => s.trim()).filter(Boolean);
+        if (said.length > 0) return { ok: false, error: `The screen said: ${said.join(' ')}` };
       }
     }
     if (step.screenshot) {
@@ -564,14 +577,20 @@ async function main() {
     return;
   }
 
-  // A fixture always builds its own business from scratch, so an
-  // in-process run starts from a fresh installation. Over HTTP the server
-  // owns the database: start it on a fresh one (make reset-db).
-  const coreApi = new CoreApiClient();
-  if (path === 'api') {
-    if (!process.env.STEP_RUNNER_API_URL && skipN === 0 && !onlyN) resetCore(true);
-    console.log(`Frontend API: ${coreApi.transport}`);
+  // A fixture always builds its own business from scratch: with no
+  // backend named (STEP_RUNNER_API_URL), one of its own is started on a
+  // fresh database and stopped at the end. A backend named owns its
+  // database: start it on a fresh one (make reset-db).
+  let ownBackend: Awaited<ReturnType<typeof startErlang>> | undefined;
+  if (!process.env.STEP_RUNNER_API_URL) {
+    const db = join(tmpdir(), `step-runner-${process.pid}.sqlite`);
+    const port = await freePort();
+    ownBackend = await startErlang(port, db);
+    process.env.STEP_RUNNER_API_URL = `http://localhost:${port}`;
+    process.on('exit', () => { stopErlang(ownBackend!); rmSync(db, { force: true }); });
   }
+  const coreApi = new CoreApiClient();
+  if (path === 'api') console.log(`Frontend API: ${coreApi.transport}`);
   const runApiStep = async (step: Step) => runStepViaFrontendApi(step, screens, coreApi);
   // The pages, in the browser or the terminal: the checks go through the
   // core's frontend API, signed in as the page is (a session step is made
@@ -658,6 +677,7 @@ async function main() {
         : stepPath === 'text'
           ? await runStepOnPages(async () => (await ensureTextTerminal()) as unknown as Page, step)
           : await runApiStep(step);
+      if (stepPath === 'api' && screens.get(step.screen_name)?.api_function) changedThroughApi = true;
       const stepMs = Date.now() - stepStart;
       recordTiming(step.index, step.screen_name, stepPath, stepMs, result.ok, result.ok ? undefined : result.error);
       if (!result.ok && stepPath === 'ui' && page) {

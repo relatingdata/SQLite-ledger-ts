@@ -2208,7 +2208,6 @@ From the project's root folder:
 
 ```
 make test-e2e-tutorials                      # all three tutorials, new middleware
-make test-e2e-tutorials-http                 # the same, against a running backend
 make test-e2e-tutorials MIDDLEWARE=legacy    # the same, original middleware
 ```
 

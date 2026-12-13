@@ -6,8 +6,8 @@
 //
 // Run via `make print-screen SCREENS="/arap/cash-sale /arap/ar-sale"`.
 import { readFileSync } from 'fs';
-import { Store } from '../src/core/store.js';
-import { loadEntitiesText, dumpEntitiesText } from '../src/entities/entities-text.js';
+import { Store } from '../entities/store.js';
+import { loadEntitiesText, dumpEntitiesText } from '../entities/entities-text.js';
 
 const [file, ...routes] = process.argv.slice(2);
 if (!file || routes.length === 0) throw new Error('Usage: print-screen.ts <file.entities> <route> ...');

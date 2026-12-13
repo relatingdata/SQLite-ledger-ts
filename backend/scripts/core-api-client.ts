@@ -1,13 +1,9 @@
-// The step runner's side of the core middleware's frontend API
-// (src/core/api.ts): it builds each step into one request of the
-// protocol, sends it, and reads the reply - exactly what a frontend does.
-//
-// With STEP_RUNNER_API_URL set the request goes over HTTP to a running
-// backend (POST <url>/api/call). Otherwise the same request text is
-// handed to the same handler in this process, with no server needed.
+// The step runner's side of the backend's frontend API: it builds each
+// step into one request of the protocol, sends it over HTTP to the
+// backend at STEP_RUNNER_API_URL (POST <url>/api/call), and reads the
+// reply - exactly what a frontend does.
 
 import { splitCsvLine, csvField, unescapeAscii, readCsv } from '../../shared-fixtures/csv.js';
-import { callCoreAsync } from '../src/core/api.js';
 import type { Step, Screen } from './step-runner.js';
 
 export interface ApiReply {
@@ -26,26 +22,19 @@ export class CoreApiClient {
   constructor(private readonly baseUrl: string | undefined = process.env.STEP_RUNNER_API_URL) {}
 
   get transport(): string {
-    return this.baseUrl ? `HTTP ${this.baseUrl}/api/call` : 'in-process';
+    return `HTTP ${this.baseUrl}/api/call`;
   }
 
   async call(name: string, values: string[] = []): Promise<ApiReply> {
     const body = [name, ...values].map(csvField).join(',');
-    let status: number;
-    let text: string;
-    if (this.baseUrl) {
-      const response = await fetch(`${this.baseUrl}/api/call`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
-        body,
-      });
-      status = response.status;
-      text = await response.text();
-    } else {
-      const reply = await callCoreAsync(body, this.token);
-      status = reply.status;
-      text = reply.body;
-    }
+    if (!this.baseUrl) throw new Error('No backend: set STEP_RUNNER_API_URL.');
+    const response = await fetch(`${this.baseUrl}/api/call`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
+      body,
+    });
+    const status = response.status;
+    const text = await response.text();
     const newline = text.indexOf('\n');
     const first = newline === -1 ? text : text.slice(0, newline);
     const fields = splitCsvLine(first).map(unescapeAscii);

@@ -13,9 +13,9 @@
 // walking the tree costs no queries. SQLite remains the only record: the
 // index is rebuilt from it on open and after any failed transaction.
 
-import { Database, type RuntimeDatabase } from '../sqlite-runtime.js';
+import { Database, type RuntimeDatabase } from './sqlite-runtime.js';
 
-export const CORE_SCHEMA = `
+const CORE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS entities (
   row_id      INTEGER PRIMARY KEY,
   entity_id   INTEGER NOT NULL,

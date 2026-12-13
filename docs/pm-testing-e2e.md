@@ -84,7 +84,10 @@ its own `screens.csv` uses that one; any other uses
   serves every name (`Set Bom Component` opens the assembly it names).
 - **`api_function`**: the direct backend function this screen's
   submit corresponds to (blank for a UI-only screen).
-- **`submit_selector`**: the button that finalizes the screen.
+- **`submit_selector`**: the button that finalizes the screen. After
+  it, in the browser and in the terminal, a screen showing an error (any
+  `.error` with text) fails the step with what it said, so a screen that
+  refused never passes as if it had done the work.
 - **`position`/`field_name`/`field_selector`/`field_type`**: one row
   per field — its position in the data row, the name passed to
   `api_function`, its Playwright selector, and its kind (`text`,
@@ -234,7 +237,7 @@ Create Customer in a row in the terminal submitted an empty name and
 made nothing.
 
 `field_selector` and `submit_selector` can reference a sibling
-field's own value by name, `"{{fieldName}}"`, resolved from the
+field's own value by name, `{{<field name>}}` (`{{language}}`, say), resolved from the
 step's own already-built args before being handed to Playwright — for
 a screen whose selector genuinely depends on another field's value
 (e.g. `/setup/translations`: which per-language Save button to use
@@ -264,16 +267,15 @@ the Login, Select Business and Switch Session screens into `login`,
 `selectBusiness` and `switchSession`, and every other screen into a call
 of its `api_function` with the step's values in `screens.csv` field
 order. Every verify is answered by API reads (`CORE_API_VERIFY`), never
-by reading the database directly. `CoreApiClient` sends the calls to
-`callCoreAsync` in process by default, or over HTTP to
-`<STEP_RUNNER_API_URL>/api/call` when that variable is set (`make
-test-e2e-tutorials-http`, and the browser path, whose checks go to the
-running server). So `--path api` tests the real request shape, without
-a browser.
+by reading the database directly. `CoreApiClient` sends the calls over
+HTTP to `<STEP_RUNNER_API_URL>/api/call`: the running server on the
+browser and terminal paths, else an Erlang backend the step runner
+starts for itself (`startErlang`). So `--path api` tests the real
+request shape, without a browser.
 
-The HTTP layer the pages use is the Express app
-(`backend/src/server.ts`): `POST /api/call` (`routes/core-call.ts`,
-`coreCallRouter`) with a plain-text body, and `GET /api/health`. Each
+The HTTP layer the pages use is the Erlang backend's
+(`server/server.erl`, `server:main`): `POST /api/call` with a
+plain-text body, and `GET /api/health`. Each
 call checks its own session; the mount itself blocks nothing (signing in
 and customer self-registration need no session).
 
@@ -297,10 +299,9 @@ and customer self-registration need no session).
 `startRecording` opens `<username>.recording` for appending and writes
 an opening comment line (refused when that user is already recording);
 `stopRecording` writes a closing comment line and closes the file. While
-a user is recording, `callCore` writes one row per call that came with
-an `X-Screen-Name` header (`routes/core-call.ts` passes it on): the
-screen name, then each of that screen's `screens.csv` fields, read by
-`recordRequest` from the call's arguments, blank when absent.
+a user is recording, `server.erl` writes one row per call that came with
+an `X-Screen-Name` header (`record_step`): the screen name, then the
+call's values.
 
 The frontend sends `X-Screen-Name` only from `request(path, init,
 screenName)` (`frontend/src/lib/api.ts`), which only `/health` uses,
@@ -386,7 +387,7 @@ frontend API (`STEP_RUNNER_API_URL`), so what is checked is what the
 screens did:
 
 ```
-make test-e2e-tutorials              # the four on the frozen TypeScript backend, in process
+make test-e2e-tutorials              # the four on the API path, on an Erlang backend of the step runner's own
 make test-e2e-tutorials-browser      # the four in the browser (run-step-tests.ts ui tutorials)
 make test-e2e-tutorials-text         # the four in the terminal UI (run-step-tests.ts text tutorials)
 make test-e2e-tutorial-browser       # one of them: also manufacturing-, project-builder-, border-tutorial
@@ -611,7 +612,7 @@ make test-e2e-border-tutorial-browser  # the same fixture through a real browser
 make test-e2e-border-tutorial-text     # and through the terminal front end
 ```
 
-On the core middleware the steps and checks are served by `currency.ts`
+On the backend the steps and checks are served by the foreign currency calls
 (*The Core Middleware*, "Foreign currency"); the figures are the same
 on both.
 
@@ -874,7 +875,7 @@ screen is drawn from, the application's configuration
 (`application/application.entities`), the generator
 (`generator/src/*.lfe`), `shared-fixtures/screens.csv` and the common
 steps, the frontend (`frontend/src/lib/`, its styles) and the backend
-(`backend/src/`); a terminal capture's stamp also from `TUI_INPUTS`
+(`core/*.erl`, `server/*.erl`); a terminal capture's stamp also from `TUI_INPUTS`
 (`tui/src/`, the capture scripts). When any of those is newer, the
 stamp's test runs once, in the browser (`run-step-tests.ts ui`, a
 tutorial's browser target, or a terminal chapter's capture target),
@@ -894,6 +895,5 @@ make test && make test-steps-browser && make test-e2e-tutorials-browser && make 
 `make test` runs the unit tests, every standalone test and the four
 tutorials on the Erlang backend, and every gate (CI runs it). `make
 test-steps-browser` runs the standalone tests in the browser, and the
-last two the four tutorials in the browser and the terminal UI; those
-three still run against the frozen TypeScript backend, which serves the
-screens until the Erlang backend does.
+last two the four tutorials in the browser and the terminal UI, against
+the Erlang backend the screens use.

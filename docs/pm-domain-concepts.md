@@ -13,7 +13,7 @@ locations, Category and Bottle Size for its items). Each hierarchy under
 `Items` or `Locations`). `make check-hierarchy-names`
 (`scripts/check-hierarchy-names.ts`) collects every hierarchy name the
 fixtures create and fails if one appears as a string literal in
-`backend/src`, `frontend/src`, `tui/src`, the step runner and its
+`frontend/src`, `tui/src`, the step runner and its
 frontend API client, or the code of `application/application.entities`.
 Comments and a word shown through a translation lookup are not code that
 names a hierarchy; nor is a literal naming an entity of the application's
@@ -40,13 +40,12 @@ marks it "Service"). It is received and dispatched like any other item.
   Report).
 
 Test (*Testing: Unit*, "Running the tests"):
-- "a service item is ordered and sold, never stocked" (`backend/test/core.test.ts`)
 
 ## Projects
 
 A project in the core (*Project Builder*) is a thing under the
 business's `Projects` branch, made when a proposal is accepted
-(`ops.acceptProposal`): its `Client`, `Requested Start`, `Target
+(`accept-proposal`): its `Client`, `Requested Start`, `Target
 Completion Date`, `Proposal`, an Invoicing `Milestone`, its own `Profit
 Center` and its own expense account, `<project> — Labour & Plant`
 (`Project Expense Account`), and a copy of the proposal's lines.
@@ -54,23 +53,22 @@ Center` and its own expense account, `<project> — Labour & Plant`
 ### Clocking on to a project's expense account
 
 `clockInToProject`, `clockOutOfProject` and `getOpenProjectClock`
-(`OPERATION_CALLS`, `backend/src/core/calls-operations.ts`; `ops.ts`)
+(`clock-on`, `clock-off`)
 take a project as the name of its expense account. Clocking on is an
 order for an hour of the `Labour` service item at the employee's `Wage
 Per Hour`, related from the employee as its `Open Clock`; clocking off
 is a purchase on credit delivering that order, the hours worked charged
 to the expense account and owed to the employee. Plant clocks on and off
-the same way (`clockPlantIn`, `clockPlantOut`). Any expense account can
+the same way (`clock-on`, `clock-off`). Any expense account can
 be clocked on to: the call does not check that it belongs to a project.
 
-What the project has cost is that account's balance; `ops.projectMargin`
-sets it against the quoted total, and `ops.scheduleRisk` gives the
+What the project has cost is that account's balance; `project-margin`
+sets it against the quoted total, and `schedule-risk` gives the
 project's `Schedule Risk`.
 
 ## Staff allocation / scheduling beyond project clock-in
 
-`setEmployeeSchedule` and `getEmployeeSchedule` (`SCHEDULE_CALLS`,
-`backend/src/core/calls-contacts.ts`) record when an employee works at a
+`setEmployeeSchedule` and `getEmployeeSchedule` record when an employee works at a
 location, under the employee's `Schedules`. They share nothing with
 project clocking: an employee's clock-ins and location schedule are
 separate facts.
