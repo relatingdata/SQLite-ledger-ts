@@ -383,12 +383,12 @@ export class TerminalPage {
     this.#downloads = readdirSync(TUI_DIR);
   }
 
-  /** The terminal front end started (built tui/dist/app.mjs) with its debug protocol on, in a terminal of its own, by default 264 columns by 72 lines (TERMINAL_SIZE). */
+  /** The terminal front end started (built tui/dist/app.mjs) with its debug protocol on, in a terminal of its own, by default 264 columns by 72 lines (TERMINAL_SIZE), with 4 GB of heap as `npm start` gives it. */
   static async open(cols = TERMINAL_SIZE.cols, rows = TERMINAL_SIZE.rows): Promise<TerminalPage> {
     if (!existsSync(path.join(TUI_DIR, 'dist/app.mjs'))) throw new Error('tui/dist/app.mjs is not built (make text-frontend builds it)');
     const portFile = path.join(mkdtempSync(path.join(tmpdir(), 'tui-debug-')), 'port');
     const terminal = TuiTest.ephemeral('terminal-page');
-    await terminal.run('env', [`SVELTERM_DEBUG_PORT=0`, `SVELTERM_DEBUG_PORT_FILE=${portFile}`, 'COLORTERM=truecolor', 'node', 'dist/app.mjs'], {
+    await terminal.run('env', [`SVELTERM_DEBUG_PORT=0`, `SVELTERM_DEBUG_PORT_FILE=${portFile}`, 'COLORTERM=truecolor', 'node', '--max-old-space-size=4096', 'dist/app.mjs'], {
       cwd: TUI_DIR,
       cols,
       rows,

@@ -31,9 +31,21 @@ const BARE = /^[A-Za-z_][A-Za-z0-9_.+$@-]*$/;
 /** The widest line an entity's relations are kept on before each goes on its own. */
 const WIDTH = 100;
 
-function token(s: string): string {
+const quote = (s: string) => JSON.stringify(s).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+/** A name or value as the reader takes it back; one that runs over lines
+ * (code kept in a string) has its later lines indented to `column`, the
+ * column just after its opening quote. */
+function token(s: string, column = 0): string {
   if (BARE.test(s)) return s;
-  return JSON.stringify(s).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  if (!s.includes('\n')) return quote(s);
+  return s
+    .split('\n')
+    .map((l, n) => {
+      const q = quote(l);
+      return (n === 0 ? '"' : (l ? ' '.repeat(column) : '')) + q.slice(1, -1);
+    })
+    .join('\n') + '"';
 }
 
 /** The store's entities as Lisp; with `from`, only that entity and what is under it. */
@@ -86,7 +98,10 @@ export function dumpEntitiesText(store: Store, from?: Node): string {
         const open = '(' + token(c.name) + ' . ';
         const indent = ' '.repeat(pad.length + 2 + open.length);
         rels.push(open + t.name.split('\n').join('\n' + indent) + ')');
-      } else rels.push('(' + token(c.name) + (t.parent === c.id ? ' . ' + token(t.name) : ' > ' + path(t)) + ')');
+      } else if (t.parent === c.id) {
+        const open = '(' + token(c.name) + ' . ';
+        rels.push(open + token(t.name, pad.length + 2 + open.length + 1) + ')');
+      } else rels.push('(' + token(c.name) + ' > ' + path(t) + ')');
     }
     const inner = ordered(n.id);
     const under = rest.flatMap((c) => write(c, depth + 1, inner));
@@ -139,11 +154,17 @@ function read(text: string): Form[] {
   const fail = (why: string): never => {
     throw new Error(`application entities, line ${line}: ${why}`);
   };
+  // A string may run over lines: each later line is indented to the
+  // column just after its opening quote, which is not part of it.
   const quoted = (): string => {
     let j = i + 1;
     while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
     if (j >= text.length) fail('a string is not closed');
-    const s = JSON.parse(text.slice(i, j + 1)) as string;
+    const column = i + 1 - (text.lastIndexOf('\n', i - 1) + 1);
+    const lines = text.slice(i, j + 1).split('\n');
+    line += lines.length - 1;
+    const body = lines.map((l, n) => (n === 0 ? l : l.slice(Math.min(column, l.length - l.trimStart().length)))).join('\\n');
+    const s = JSON.parse(body) as string;
     i = j + 1;
     return s;
   };

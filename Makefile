@@ -275,7 +275,7 @@ generator: $(GENERATOR_BEAMS)
 
 # Make-style: regenerates only when the entities or the generator changed.
 generate: application/.generated
-application/.generated: $(APPLICATION_CONFIG) $(GENERATOR_BEAMS) frontend/src/lib/api-runtime.ts
+application/.generated: $(APPLICATION_CONFIG) $(GENERATOR_BEAMS) frontend/src/lib/api-runtime.ts frontend/src/lib/screen-library.ts
 	$(GENERATOR_ERL) -eval "'app-generate':main([\"$(APPLICATION_CONFIG)\", \"frontend\"]), halt()."
 	@touch $@
 

@@ -79,6 +79,7 @@
 
 ;; Text to a store of the same shape source-entities:load returns.
 (defun parse (text)
+  (put 'entities-text text)
   (let* (((tuple (list root) _) (read-forms (tokenise text '()) '()))
          ((tuple store links _) (entity root 'null 0 (tuple (map 'nodes (map) 'children (map)) '() 1))))
     (lists:foldl (lambda (link st) (resolve link st)) store links)))
@@ -171,7 +172,7 @@
     ((binary "/" (_ binary))
      (let (((tuple segments more) (path-at bin '()))) (tokenise more (cons (tuple 'path segments) acc))))
     ((binary "\"" (rest binary))
-     (let (((tuple str more) (quoted rest '()))) (tokenise more (cons (tuple 'str str) acc))))
+     (let (((tuple str more) (quoted rest '() (column-after bin)))) (tokenise more (cons (tuple 'str str) acc))))
     ((binary ch (rest binary)) (when (orelse (== ch 32) (== ch 10) (== ch 13) (== ch 9)))
      (tokenise rest acc))
     (_ (let (((tuple w more) (bare bin #b())))
@@ -229,8 +230,19 @@
 
 (defun word-at (bin)
   (case bin
-    ((binary "\"" (rest binary)) (quoted rest '()))
+    ((binary "\"" (rest binary)) (quoted rest '() 0))
     (_ (bare bin #b()))))
+
+;; The column just after the quote that starts bin, in the text being read.
+(defun column-after (bin)
+  (let* ((text (get 'entities-text))
+         (at (- (byte_size text) (byte_size bin))))
+    (- at (line-start text at))))
+
+(defun line-start (text at)
+  (cond ((== at 0) -1)
+        ((== (binary:at text (- at 1)) 10) (- at 1))
+        ('true (line-start text (- at 1)))))
 
 (defun bare (bin acc)
   (case bin
@@ -240,16 +252,24 @@
        (bare rest (binary (acc binary) ch))))
     (_ (tuple acc bin))))
 
-;; A JSON string body, up to its closing quote, as UTF-8.
-(defun quoted (bin acc)
+;; A JSON string body, up to its closing quote, as UTF-8. A string may
+;; also run over lines: each later line is indented to the column just
+;; after its opening quote, and that indentation is not part of it.
+(defun quoted (bin acc col)
   (case bin
     ((binary "\"" (rest binary)) (tuple (unicode:characters_to_binary (lists:reverse acc)) rest))
-    ((binary "\\u" (h binary (size 4)) (rest binary)) (quoted rest (unit (binary_to_integer h 16) acc)))
-    ((binary "\\n" (rest binary)) (quoted rest (cons 10 acc)))
-    ((binary "\\r" (rest binary)) (quoted rest (cons 13 acc)))
-    ((binary "\\t" (rest binary)) (quoted rest (cons 9 acc)))
-    ((binary "\\" ch (rest binary)) (quoted rest (cons ch acc)))
-    ((binary ch (rest binary)) (quoted rest (cons ch acc)))))
+    ((binary "\\u" (h binary (size 4)) (rest binary)) (quoted rest (unit (binary_to_integer h 16) acc) col))
+    ((binary "\\n" (rest binary)) (quoted rest (cons 10 acc) col))
+    ((binary "\\r" (rest binary)) (quoted rest (cons 13 acc) col))
+    ((binary "\\t" (rest binary)) (quoted rest (cons 9 acc) col))
+    ((binary "\\" ch (rest binary)) (quoted rest (cons ch acc) col))
+    ((binary "\n" (rest binary)) (quoted (margin rest col) (cons 10 acc) col))
+    ((binary ch (rest binary)) (quoted rest (cons ch acc) col))))
+
+;; bin without up to n spaces at its start.
+(defun margin
+  (((binary " " (rest binary)) n) (when (> n 0)) (margin rest (- n 1)))
+  ((bin _) bin))
 
 ;; A \uXXXX unit; a low surrogate joins the high one before it.
 (defun unit (n acc)

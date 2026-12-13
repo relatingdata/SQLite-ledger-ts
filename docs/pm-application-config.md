@@ -13,6 +13,7 @@ vocabulary and translation entities, by key.
 | Under `Application/` | One per | Taken from |
 |---|---|---|
 | `Calls` | Backend call | The step runner's screens (`shared-fixtures/screens.csv`, read only): the call's parameters in field order, with their field types. The frontend's client function for it (see "The frontend's calls" below) |
+| `Behaviours` | A table of what screens do by name (kind `Behaviours`) | Its entries (kind `Behaviour`): `Code`, `Doc` (see "Behaviour by name") |
 | `Records` | Record a client function reads or takes (kind `Record`), named as its TypeScript interface | Its fields in order (kind `Field`): `Name`, `Type` (a TypeScript type; `string` when none), `(Optional . yes)`, `Doc` |
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
@@ -67,8 +68,9 @@ With none of `Column`, `Gives`, `Field`, `Reads`, the reply is not read.
 
 ## The generator (`generator/`, LFE)
 
-Screens that have a `Template` relation are generated, and so is the
-frontend's API module: their pages and `frontend/src/lib/api.ts` are
+Screens that have a `Template` relation are generated, and so are the
+frontend's API module and the screens' behaviour: their pages,
+`frontend/src/lib/api.ts` and `frontend/src/lib/screen-runtime.ts` are
 build output, ignored by git, written by `make generate`.
 
 - `generator/fetch_deps.sh` fetches LFE, pinned at v2.1.5 (it runs on the
@@ -84,15 +86,19 @@ build output, ignored by git, written by `make generate`.
   entities and `\u` escapes instead).
 - `app-api` writes the API module from the Records and Calls ("The
   frontend's calls" above).
+- `app-behaviour` writes the screens' behaviour from the Behaviours
+  ("Behaviour by name" below).
 - `app-generate` is the command line: `generate <application.entities>
   <frontend-dir>` writes `<frontend-dir>/src/routes<route>/+page.svelte`
-  for each such screen, and `<frontend-dir>/src/lib/api.ts`, each only
-  when its text changed. The terminal UI
+  for each such screen, `<frontend-dir>/src/lib/api.ts` and
+  `<frontend-dir>/src/lib/screen-runtime.ts`, each only when its text
+  changed. The terminal UI
   renders these same pages (see "One description, two front ends"
   below).
 
-`make generate` reruns only when the entities, the generator or the API
-runtime (`frontend/src/lib/api-runtime.ts`) changed
+`make generate` reruns only when the entities, the generator, the API
+runtime (`frontend/src/lib/api-runtime.ts`) or the screens' library
+(`frontend/src/lib/screen-library.ts`) changed
 (stamp: `application/.generated`); `dev`, `dev-verbose`, `web-frontend`,
 `test`, `ensure-servers` and `check-frontend` depend on it.
 
@@ -552,10 +558,18 @@ written in the file, variants unresolved: `("/arap/cash-purchase"
 :Screen (Party . Cash) … ("Variant Of" > /Root/Application/Screens/"/arap/ap-purchase")
 … (- :Field …))`.
 
-### Behaviour by name (`frontend/src/lib/screen-runtime.ts`)
+### Behaviour by name (`Behaviours`, made into `frontend/src/lib/screen-runtime.ts`)
 
-What a screen does is named in its configuration and written once, by
-hand, in the runtime module:
+What a screen does is named in its configuration and written once, under
+`Application/Behaviours`: one `Behaviours` thing per table below, its
+`Type` the TypeScript type of each entry, and under it one `Behaviour`
+per entry, its `Code` the entry's TypeScript function (with its `Doc`).
+`make generate` (`generator/src/app-behaviour.lfe`) writes them as the
+exported tables of `frontend/src/lib/screen-runtime.ts`, build output
+ignored by git. What the entries share (the types, the helpers they call,
+the shapes they return) is `frontend/src/lib/screen-library.ts`, which
+the module re-exports; the generator imports each name the entries use
+from the library, or from where the library imports it. The tables:
 
 - `sources`: a choose field's choices, given the business and ledger
   (`locations`, `items`, `providers`, `customers`, `postableAccounts`,
@@ -712,6 +726,10 @@ what was read gives back the same text. The generator reads the same form
   `_ . + $ @ -`, and are otherwise JSON strings, with every character
   outside printable ASCII escaped (`\u00d7`); so LFE's own reader reads
   the file too.
+- A string that holds line breaks (a `Code` or `Doc` of TypeScript) is
+  written over lines: each later line is indented to the column just
+  after its opening quote, and that indentation is not part of the
+  string (an empty line is written empty).
 - A value may be code: `(KEY . (lambda ARGS BODY …))`, an LFE lambda, or
   `(KEY . (posting FIELDS CLAUSE …))`, a posting rule, kept as its text exactly as written (a string, a comment or a `#\(`
   inside it does not end it), its later lines written under its first.

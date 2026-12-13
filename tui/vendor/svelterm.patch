@@ -1715,7 +1715,7 @@ index 74887c9..47b2144 100644
      const second = data[1]
      if (second === 0x7f) {
 diff --git a/src/input/select.ts b/src/input/select.ts
-index 2e43dfb..7f118ca 100644
+index 2e43dfb..d13a30d 100644
 --- a/src/input/select.ts
 +++ b/src/input/select.ts
 @@ -42,7 +42,8 @@ export function cycleSelect(select: TermNode, delta: 1 | -1): void {
@@ -1728,7 +1728,7 @@ index 2e43dfb..7f118ca 100644
          if (child.tag === 'option') out.push(child)
          else if (child.tag === 'optgroup') collectOptions(child, out)
      }
-@@ -57,3 +58,69 @@ function setSelected(option: TermNode, selected: boolean): void {
+@@ -57,3 +58,74 @@ function setSelected(option: TermNode, selected: boolean): void {
          else option.attributes.delete('selected')
      }
  }
@@ -1761,7 +1761,8 @@ index 2e43dfb..7f118ca 100644
 + * The option whose text starts with what was typed chosen, as typing in
 + * a browser's select does: the first after the one selected for a
 + * single letter typed again (so pressing it again moves on), else the
-+ * first in the list. Fires change and input when the choice changes.
++ * first in the list; but one whose whole text is what was typed comes
++ * before the others. Fires change and input when the choice changes.
 + */
 +export function selectByTyping(select: TermNode, typed: string): void {
 +    const options = selectOptions(select)
@@ -1773,7 +1774,11 @@ index 2e43dfb..7f118ca 100644
 +    const prefix = repeat ? want[0] : want
 +    const start = repeat || want.length === 1 ? current + 1 : current
 +    let next = -1
-+    for (let i = 0; i < options.length; i++) {
++    for (let i = 0; i < options.length && !repeat && want.length > 1; i++) {
++        const j = (start + i) % options.length
++        if (label(options[j]) === want) { next = j; break }
++    }
++    for (let i = 0; i < options.length && next === -1; i++) {
 +        const j = (start + i) % options.length
 +        if (label(options[j]).startsWith(prefix)) { next = j; break }
 +    }

@@ -139,5 +139,7 @@ frontend/src/routes/setup/new-business/+page.svelte
 docs/pictures.mk
 docs/.pictures/
 
-# The frontend API module, generated from the entities (make generate).
+# The frontend API module and the screens' behaviours, generated from the
+# entities (make generate).
 frontend/src/lib/api.ts
+frontend/src/lib/screen-runtime.ts

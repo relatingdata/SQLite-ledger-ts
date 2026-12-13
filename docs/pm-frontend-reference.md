@@ -291,7 +291,9 @@ only **`freshReference`**, which makes a reference of the form
 Generated from the list template, the list beside its forms
 (`(Layout . side)`): `grids.entities` lists every entity in tree order,
 its name indented by depth, with its parent and relation (the table
-can have thousands of rows). Insert opens the New entity form, Delete
+can have thousands of rows); a name that runs over a line or past 80
+characters (code, a document) is shown by its first line, cut at 80,
+with an ellipsis. Insert opens the New entity form, Delete
 deletes the selected entity (`rowActions.deleteEntity`, after asking).
 
 **`sources.parentableEntities`** is the parent/relation picker's list:
@@ -466,7 +468,9 @@ The Invoiced Purchase and Sale, Purchase Order, Stock Transfer,
 Statement, Trial Balance and Balance Sheet screens are generated from
 `application/application.entities` (*Application Configuration as
 Entities*): their pages are not source. What each does is the named
-behaviour in `frontend/src/lib/screen-runtime.ts` it calls:
+behaviour it calls, a Behaviour in the entities that `make generate`
+writes into `frontend/src/lib/screen-runtime.ts` (*Application
+Configuration*, "Behaviour by name"):
 
 - **Invoiced Purchase and Sale** (`actions.purchase`, `actions.sale`).
   To the `Cash` party, the purchase or sale is completed and paid at

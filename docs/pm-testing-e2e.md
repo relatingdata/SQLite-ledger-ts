@@ -335,7 +335,10 @@ terminal of its own, through `@microsoft/tui-test`, with svelterm's
 debug protocol on (`SVELTERM_DEBUG_PORT`). That terminal is 264 columns
 by 72 lines (`TERMINAL_SIZE` in `terminal-page.ts`), the size the
 program asks its terminal to be by default (`--size`), and the size the
-terminal chapters' pictures are captured at.
+terminal chapters' pictures are captured at. The program runs with 4 GB
+of heap (`--max-old-space-size=4096`, as `npm start` in `tui/` runs it):
+the entity editor's table of every entity takes about 1.5 GB in the
+terminal, and a long run on Node's default 2 GB slows to a stop there.
 
 - A locator is resolved by the debug protocol (`DOM.locate`), which
   takes Playwright's selectors: CSS with `:has()`, `:has-text()`,
