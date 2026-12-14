@@ -37,15 +37,37 @@ plain, positional order:
 "Create Location","Main Street Cellar","Adelaide","Retail"
 ```
 
-No header row, no selector, no JSON, ever — the screen registry (next)
-says what position 1, 2, 3... mean for a given screen name. A line
+No header row, no selector, no JSON, ever — the step screens (below)
+say what position 1, 2, 3... mean for a given screen name. A line
 starting with `#` is a free-text comment attached to the next data
 row, shown before that step runs, in `--pretty` or any actual run.
 
+A row may end with notes, cells that start with `@`, after its values:
+
+- **`@api`**: the row runs through the API whatever `--path` says
+  (setup a screen has no form for, or that a test does not mean to
+  drive).
+- **`@ui-only`**: the row runs only on the `ui` and `text` paths, the
+  pages (a check the API path has already made another way).
+- **`@check:name`**: after the row, the check of that name instead of
+  its screen's own; `@check:none` for no check.
+- **`@picture:path`**: a picture of the page after the row. A path
+  with a `/` in it is relative to `docs/` (`manual-images/m_login`, a
+  picture for the manuals); a bare name goes to `--screenshot-dir`.
+- **`@skip`**: the row is not run, on any path.
+
+Only those forms are notes; a value that merely starts with `@` stays a
+value.
+
+```csv
+"Create Customer","${business}","Mrs Smith","@api"
+"Book Time To Job","${business}","Kitchen Refit","TC-1","Pat Plumber","7.5","@picture:manual-images/jobs"
+"Check Trial Balance Balanced","${business}","@check:trial_balance_balanced_each_currency"
+```
+
 Three directives are not steps; they shape the steps around them:
 
-- **`"Include","common/x.csv"`** puts every step of that file (and of
-  its own control file) here, the path relative to the including file.
+- **`"Include","common/x.csv"`** puts every step of that file here, the path relative to the including file.
   A file that includes itself, directly or through another, is an
   error.
 - **`"Set","name","value"`** sets a variable for every row after it,
@@ -54,12 +76,11 @@ Three directives are not steps; they shape the steps around them:
   so a shared file names its own defaults and the including file
   overrides them.
 
-`${name}` in any value, and in any control row, is the variable's
+`${name}` in any value, and in any note, is the variable's
 value; a variable never set is an error naming the file and line.
 `${today}` is always set: the date of the run (`YYYY-MM-DD`, UTC), so a
 fixture can name the day its postings are made (a bank statement's
-lines, say). A
-directive's own control row is ignored. Steps are numbered 1 to n in
+lines, say). Steps are numbered 1 to n in
 the order they run, includes expanded.
 
 ```csv
@@ -68,68 +89,62 @@ the order they run, includes expanded.
 "Create Sales Invoice","${business}","${customer}","INV-100","12500","manual"
 ```
 
-### The screen registry — `shared-fixtures/screens.csv`
+### The step screens — `shared-fixtures/steps.entities`
 
-Header row: `screen_name,screen_kind,ui_path,open_selector,
-api_function,submit_selector,position,field_name,field_selector,
-field_type`. One row per field a screen accepts. A data file beside
-its own `screens.csv` uses that one; any other uses
-`shared-fixtures/screens.csv`.
+What a step's screen name means is declared once, in Lisp, in the same
+form as the application's entities (*Application Configuration*):
+`shared-fixtures/steps.entities`, one `Step` under `Application/Steps`
+per screen name, with its fields (kind `Field`) in order. A data file
+beside its own `steps.entities` uses that one. `make
+format-application-config` rewrites it in canonical form too.
 
-- **`screen_name`**: matches a data file's first column.
-- **`ui_path`**: where this screen lives (blank if a prior step
-  already navigated there).
-- **`open_selector`**: an optional click needed before fields become
-  visible. `{{field}}` in it is that field's value, so one screen
-  serves every name (`Set Bom Component` opens the assembly it names).
-- **`api_function`**: the direct backend function this screen's
-  submit corresponds to (blank for a UI-only screen).
-- **`submit_selector`**: the button that finalizes the screen. After
-  it, in the browser and in the terminal, a screen showing an error (any
-  `.error` with text) fails the step with what it said, so a screen that
-  refused never passes as if it had done the work.
-- **`position`/`field_name`/`field_selector`/`field_type`**: one row
-  per field — its position in the data row, the name passed to
-  `api_function`, its Playwright selector, and its kind (`text`,
-  `select`, `check`).
-- **`screen_kind`**:
-  - `data` (the default): a form the browser fills and submits, or
-    the `api_function` the API path calls.
+```lisp
+("Create Business" :Step (Path . "/setup/new-business") (Call . createBusiness)
+                         (Submits . "button:has-text('Create Business')") (Check . business_exists)
+  (a0 :Field (Name . businessName) (Selector . "input[placeholder='e.g. Corner Store Pty Ltd']"))
+  (a1 :Field (Name . financialYearLabel) (Selector . "input[placeholder='e.g. 2026-27']"))
+  ...)
+```
+
+- The **name** matches a data file's first column.
+- **`Path`**: where this screen lives (none if a prior step already
+  navigated there).
+- **`Opens`**: an optional click needed before fields become visible.
+  `{{field}}` in it is that field's value, so one screen serves every
+  name (`Set Bom Component` opens the assembly it names).
+- **`Call`**: the backend call this screen's submit corresponds to
+  (none for a screen only the pages have).
+- **`Submits`**: the button that finalizes the screen. After it, in the
+  browser and in the terminal, a screen showing an error (any `.error`
+  with text) fails the step with what it said, so a screen that refused
+  never passes as if it had done the work.
+- **`Check`**: the check every step of this screen makes after it runs
+  (`CORE_API_VERIFY`, through the API), unless its row names another
+  (`@check:`). Every check a step makes is its screen's own unless the
+  row says otherwise; there is no list of checks apart from the steps.
+- **Fields**, in the data row's order: `Name` (what the call's argument
+  is called), `Selector` (its Playwright selector, none for a value
+  the page already knows) and `Type` (`text` when none: `select`,
+  `check` and the others below).
+- **`Mode`**:
+  - none (`data`): a form the browser fills and submits, or the
+    `Call` the API path makes.
   - `session`: Login, Select Business, Switch Session; browser only,
     nothing to create through the API.
   - `api`: setup no screen has a form for (a translation, a location's
     capacity, an item's known supplier) or a check of stored data. It
-    calls its `api_function` on every path, the browser's too.
+    makes its `Call` on every path, the browser's too.
   - `ui`: a gesture or check made on the page ("Browser-only steps",
     below). It runs on the `ui` and `text` paths (the same pages) and
     is skipped, and said to be, on the `api` path.
 
-  The lint check's "submit_selector but no api_function" warning only
-  applies to `data`-kind screens, and it flags a `ui`-kind screen with
-  no browser action.
-
-### The control file — a full, per-step execution plan
-
-An optional, same-base-name `.control.csv` file, header
-`path,verify,screenshot,skip`, one row per data row in the same order
-— a complete, scripted alternative to manually driving the tool, able
-to mix the fast API path and the driven UI path freely within one
-non-interactive run. A row's own `path` column, when present,
-overrides the command line's `--path` flag for that row; `ui-only`
-runs the row only on the `ui` and `text` paths, the pages (a check the
-API path has already made another way). `skip` (`true`/`false`) skips any specific row,
-not only a contiguous prefix (which the CLI's `--skip N` still
-covers). A `screenshot` name with a `/` in it is relative to `docs/`
-(`manual-images/m_login`, a picture for the manuals); a bare name goes
-to `--screenshot-dir`.
-
-`skip` applies to every path: a row cannot be skipped on one path
-only.
+  The lint check's warning about a screen that submits but makes no
+  call only applies to `data` screens, and it flags a `ui` screen with no browser action.
 
 ### The CLI
 
 ```
-step-runner <data.csv> [--screens screens.csv] [options]
+step-runner <data.csv> [--screens steps.entities] [options]
 
   --lint                      check the data file's integrity, run nothing
   --pretty                    print every step, formatted, run nothing
@@ -138,7 +153,7 @@ step-runner <data.csv> [--screens screens.csv] [options]
   --only N                    run/show only the Nth step (1-indexed)
   --skip N                    skip the first N steps, then proceed
   --until N                   run/show no step after the Nth
-  --non-interactive           run without prompts (needs a .control.csv for verify/screenshot)
+  --non-interactive           run without prompts
   --delay MS                  pause between UI-path steps (default: 5000)
   --ui                        open Playwright's own Inspector (--path ui only)
   --fallback-to-api           when a --path ui step fails, retry it via the API call
@@ -155,8 +170,8 @@ step-runner <data.csv> [--screens screens.csv] [options]
   --timing-file FILE          write one CSV row per step (index, screen, path, ms, ok, error)
                                so a slow step can be found from a file, not by eye in scrolling
                                console output
-  --list-screenshots          print "data file<TAB>picture" for every screenshot the .csv
-                               arguments' control files take, run nothing
+  --list-screenshots          print "data file<TAB>picture" for every picture the .csv
+                               arguments' rows take (@picture), run nothing
 ```
 
 When a step fails on the `ui` path, the runner saves what the browser
@@ -172,17 +187,17 @@ it). A dialog the page opens (a confirm before a delete) is accepted.
 
 - `parseCsvLine(line)` splits one CSV line: plain fields, quoted fields
   holding commas, and doubled quotes inside a quoted field.
-- `loadScreens(path)` reads `screens.csv` into one entry per screen,
-  its fields sorted by position.
+- `loadScreens(file)` (`step-screens.ts`) reads `steps.entities` into
+  one entry per screen, its fields in order, its check.
 - `loadSteps(dataPath)` reads a positional data file (no header row),
-  and its `.control.csv` when one exists, row for row, including the
-  `skip` column, and expands its directives (`Include`, `Set`,
-  `Default`, `${name}`).
+  each row's notes apart from its values, and expands its directives
+  (`Include`, `Set`, `Default`, `${name}`).
+- `withChecks(steps, screens)` gives each step its screen's check
+  unless its row names another, or none.
 - `lintSteps(steps, screens)` lists every problem it finds: a screen
   name with no registry entry, a value count that differs from the
-  registry, an `api_function` that is no call of the core
-  (`CORE_CALLS`), a verify that is no check of `CORE_API_VERIFY`, and a
-  data-submitting screen with no `api_function` at all (it would do
+  registry, a `Call` that is no call the backend serves, a verify that is no check of `CORE_API_VERIFY`, and a
+  data-submitting screen with no `Call` at all (it would do
   nothing). A correct fixture has none.
 - `runStepViaFrontendApi(step, screens, api)` (`core-api-client.ts`)
   runs one step through the core's frontend API and reports failure when
@@ -192,11 +207,11 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "parseCsvLine: plain fields" (`backend/scripts/step-runner.test.ts`)
 - "parseCsvLine: quoted fields with embedded commas" (`backend/scripts/step-runner.test.ts`)
 - "parseCsvLine: doubled quotes inside a quoted field" (`backend/scripts/step-runner.test.ts`)
-- "loadScreens: groups fields by screen and sorts by position" (`backend/scripts/step-runner.test.ts`)
+- "loadScreens: reads each step screen with its fields in order and its check" (`backend/scripts/step-runner.test.ts`)
 - "loadSteps: reads a purely positional data file with no header row" (`backend/scripts/step-runner.test.ts`)
-- "loadSteps: reads a matching .control.csv when present, aligned by row" (`backend/scripts/step-runner.test.ts`)
-- "loadSteps: reads the real skip column from a matching .control.csv" (`backend/scripts/step-runner.test.ts`)
-- "loadSteps: Include, Set and Default expand in order, ${name} in values and control rows, a directive's own control row ignored" (`backend/scripts/step-runner.test.ts`)
+- "loadSteps: a row's trailing @ cells are its notes, not values" (`backend/scripts/step-runner.test.ts`)
+- "withChecks: a step makes its screen's check unless its row names another, or none" (`backend/scripts/step-runner.test.ts`)
+- "loadSteps: Include, Set and Default expand in order, ${name} in values and notes" (`backend/scripts/step-runner.test.ts`)
 - "loadSteps: an unset ${name} and a file that includes itself are errors" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: flags a screen_name with no real registry entry" (`backend/scripts/step-runner.test.ts`)
 - "lintSteps: flags a real value-count mismatch against the registry" (`backend/scripts/step-runner.test.ts`)
@@ -208,8 +223,8 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ### Field types and action sequences
 
-`field_type` (in `screens.csv`) tells `runStepViaUi` *how* to apply a
-value to its `field_selector`, the same generic "tell the runner how
+A field's `Type` (in `steps.entities`) tells `runStepViaUi` *how* to apply a
+value to its `Selector`, the same generic "tell the runner how
 to apply this value" contract for every type below — never a
 per-screen special case:
 
@@ -265,8 +280,7 @@ protocol a frontend speaks (*The Core Middleware*, "The frontend API"):
 `runStepViaFrontendApi` (`backend/scripts/core-api-client.ts`) turns
 the Login, Select Business and Switch Session screens into `login`,
 `selectBusiness` and `switchSession`, and every other screen into a call
-of its `api_function` with the step's values in `screens.csv` field
-order. Every verify is answered by API reads (`CORE_API_VERIFY`), never
+of its `Call` with the step's values in its fields' order. Every verify is answered by API reads (`CORE_API_VERIFY`), never
 by reading the database directly. `CoreApiClient` sends the calls over
 HTTP to `<STEP_RUNNER_API_URL>/api/call`: the running server on the
 browser and terminal paths, else an Erlang backend the step runner
@@ -312,8 +326,8 @@ send the screen name.
 
 ### `runStepViaUi` fails loudly when a screen has no UI wiring
 
-A screen with none of `ui_path`, `open_selector`, `submit_selector` or a
-field's `field_selector` (only `api_function` set) makes `runStepViaUi`
+A screen with none of `Path`, `Opens`, `Submits` or a field's
+`Selector` (only `Call` set) makes `runStepViaUi`
 return `ok: false`, rather than doing nothing and reporting success, so
 `--fallback-to-api` and plain runs see it.
 
@@ -323,8 +337,8 @@ The terminal UI (`tui/`) is the web front end's own pages rendered in a
 terminal (`docs/tui-design.md`), so `--path text` runs a step exactly as
 `--path ui` does: `runStepViaText` (`backend/scripts/step-runner.ts`)
 calls `runStepViaUi` with a terminal page in place of Playwright's
-page. The same `screens.csv` rows, selectors and action sequences
-drive it, browser-only steps (screen_kind `ui`) included, and there is
+page. The same step screens, selectors and action sequences
+drive it, browser-only steps (`Mode` `ui`) included, and there is
 no code for any screen.
 
 The terminal page (`backend/scripts/terminal-page.ts`) is the part of
@@ -359,9 +373,13 @@ terminal, and a long run on Node's default 2 GB slows to a stop there.
   bracketed paste), so the page sees the whole value in one input
   event as Playwright's fill gives it, and waits until the field has
   it; `selectOption`
-  presses Home on the focused select and types the option's text
-  (which chooses the first option it starts), then presses ↓ until the
-  first option that matches is chosen, the one Playwright chooses; `check`/`uncheck` press Space; `press` and
+  presses Home on the focused select and types the option's text up to
+  any character a keyboard does not type (an em dash), in one write as
+  a person types quickly (which chooses the option of exactly that text,
+  else the first it starts), then, if another was chosen, presses ↑ or ↓
+  a key at a time, each waited for, until the first option that matches
+  is chosen, the one Playwright chooses (from the other end of the list
+  when two options of one value send it round again); `check`/`uncheck` press Space; `press` and
   `keyboard.press` send the key. After each, a dialog the page opened
   (`confirm`, `alert`) is answered OK, as the ui path accepts every
   dialog, and the runner waits until the screen stops changing.
@@ -434,7 +452,7 @@ code").
 - Every screen the tutorials and standalone tests drive in the browser
   has UI wiring; a screen without it fails (above) unless
   `--fallback-to-api` is given.
-- A control file that switches `--path` mid-run does not carry the
+- A row that switches the path mid-run (`@api`) does not carry the
   login across: the `api` path and the browser do not share a session,
   so a run that starts `api` and switches to `ui` finds the browser
   logged out.
@@ -463,8 +481,7 @@ then the Move or Save button of its panel (`.card.side-panel`).
 
 ## Tutorial / minimal — `tutorial-steps.csv`
 
-The Tutorial fixture (`shared-fixtures/tutorial-steps.csv` and
-`tutorial-steps.control.csv`) builds one business from nothing, "Tutorial
+The Tutorial fixture (`shared-fixtures/tutorial-steps.csv`) builds one business from nothing, "Tutorial
 Wine Retail Business", in the order of the User Manual's Chapter 3
 (`docs/user-manual-ch3-tutorial.md`). It includes `common/business.csv`
 and `common/bank-account.csv` and then runs in two ledgers:
@@ -545,8 +562,7 @@ make test-e2e-manufacturing-tutorial          # fast — API path only, no brows
 make test-e2e-manufacturing-tutorial-browser  # same fixture, driven through a real browser
 ```
 
-Fixture: `shared-fixtures/manufacturing-tutorial-steps.csv` and its
-control file. Its steps' calls include `ensureItemInventoryAccountSimple`,
+Fixture: `shared-fixtures/manufacturing-tutorial-steps.csv`. Its steps' calls include `ensureItemInventoryAccountSimple`,
 `setBomComponentSimple` (a Material line of the item's recipe, as the
 Items page's Bill of Materials card makes) and
 `receiveStockQuantitySimple`/`dispatchStockQuantitySimple`, one line at
@@ -568,8 +584,8 @@ make test-e2e-project-builder-tutorial          # fast — API path only, no bro
 make test-e2e-project-builder-tutorial-browser  # same fixture, driven through a real browser
 ```
 
-Fixture: `shared-fixtures/project-builder-tutorial-steps.csv` and its
-control file (87 steps). Its steps' calls: `createPlantItemSimple`/
+Fixture: `shared-fixtures/project-builder-tutorial-steps.csv` (87
+steps). Its steps' calls: `createPlantItemSimple`/
 `ensureSkillSimple`/`tagSkillSimple`/`setEmployeeWageSimple` (Plant and
 Skill setup); `createPrototypeSimple`/`addPrototypeLineSimple`/
 `updatePrototypeLineSimple` (the Prototype library); `instantiateProjectProposalSimple`/
@@ -619,8 +635,7 @@ On the backend the steps and checks are served by the foreign currency calls
 (*The Core Middleware*, "Foreign currency"); the figures are the same
 on both.
 
-Fixture: `shared-fixtures/border-tutorial-steps.csv` and its control file
-(27 steps). It creates the business in CAD with a USD bank account,
+Fixture: `shared-fixtures/border-tutorial-steps.csv` (27 steps). It creates the business in CAD with a USD bank account,
 puts the owner's capital in, buys one item in CAD, opens two tills at
 one store (`Create POS Terminal`: a CAD till and a USD till), sets USD's
 buy and sell rates against CAD (`Set Exchange Rate`, to four decimal
@@ -652,9 +667,9 @@ the `playwright` library (a dependency of `backend/`), is the one way
 into the browser, and `make check-step-tests` fails on any `*.spec.ts`
 file or any use of `@playwright/test`.
 
-A standalone test is one data file in `shared-fixtures/tests/`, with a
-control file beside it when a row needs a path, a verify or a
-screenshot. Each one:
+A standalone test is one data file in `shared-fixtures/tests/`, its rows'
+notes saying where one needs a path, a check or a picture of its own.
+Each one:
 
 - starts from a fresh database and relies on no other test and on no
   demo business: it builds the smallest business that shows what it
@@ -691,9 +706,9 @@ Every posting rule (*Core Middleware*, "Posting rules") must be posted by
 a test, checked twice:
 
 - `make check-posting-rules-tested`, a gate of `make check-manual`
-  (`scripts/check-posting-rules-tested.ts`), follows the calls the
-  standalone tests and the tutorials make (their steps' API functions
-  in `shared-fixtures/screens.csv`) through the calls, functions and
+  (`scripts/check-posting-rules-tested.mts`), follows the calls the
+  standalone tests and the tutorials make (their steps' calls
+  in `shared-fixtures/steps.entities`) through the calls, functions and
   rules each names in `application/application.entities`, and fails
   naming any rule none of them reaches.
 - `make test-steps-erlang` runs the backend with `POSTING_RULES_LOG`
@@ -716,7 +731,7 @@ steps are skipped, so a test still builds and checks its data there.
   session; `business.csv` does, after creating one.
 - `business.csv` logs in, creates the business `${business}` ("Test
   Business", 2026-27, a sole trader in `${currency}`, AUD) and switches
-  the session to it; its control file verifies it exists.
+  the session to it; its screen's check verifies it exists.
 - `bank-account.csv` nominates the bank account `${bank}` and builds
   its currency structure.
 - `location.csv` creates the location `${location}` (`${locationType}`,
@@ -784,8 +799,8 @@ reorder levels), `Set Item Storage Origin` and `Set Employee Salary`.
 Each calls the `API_REGISTRY` function of its name in camel case with
 `Simple` on the end (`createSalesInvoiceSimple`), configured in
 `application/application.entities` like every call the runner makes.
-`Check Entity Exists` calls nothing: it carries a name for its control
-row's verify, `entity_named_exists`.
+`Check Entity Exists` calls nothing: it carries a name for its
+screen's check, `entity_named_exists`.
 
 ### The tests
 
@@ -846,7 +861,7 @@ by its link on the journal list.
 
 Every picture a chapter shows (`manual-images/…png`,
 `manual-images-tutorial/…png`) is taken by a test or a tutorial: the
-step's control row names it in the screenshot column, and the file's
+step's row names it (`@picture:`), and the file's
 steps build what it shows. `user-manual-pictures` takes the everyday
 screens; a picture of one feature at work (`m_contact_persons`,
 `m_po_supplier_matching`, `m_multi_location_schedule`,
@@ -869,14 +884,14 @@ make docs/manual-images/m_login.png   # that one, the same way
 ```
 
 **What a picture is made from.** `manual-pictures.ts deps` writes
-`docs/pictures.mk` (not tracked; remade when a chapter or a control
-file changes), which `make manual`, `make manual-terminal`, `make
+`docs/pictures.mk` (not tracked; remade when a chapter or a test's
+steps change), which `make manual`, `make manual-terminal`, `make
 pictures` and `make docs/…` read. For each test or tutorial that takes
 pictures it has a stamp (`docs/.pictures/<test>.stamp`), made from the
-test's steps and control file and from `PICTURE_INPUTS`: everything a
+test's steps and from `PICTURE_INPUTS`: everything a
 screen is drawn from, the application's configuration
 (`application/application.entities`), the generator
-(`generator/src/*.lfe`), `shared-fixtures/screens.csv` and the common
+(`generator/src/*.lfe`), `shared-fixtures/steps.entities` and the common
 steps, the frontend (`frontend/src/lib/`, its styles) and the backend
 (`core/*.erl`, `server/*.erl`); a terminal capture's stamp also from `TUI_INPUTS`
 (`tui/src/`, the capture scripts). When any of those is newer, the

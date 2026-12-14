@@ -40,7 +40,7 @@ const runtime = process.env.RUN_SCRIPT ?? 'npx tsx';
 const TUTORIALS = ['tutorial', 'manufacturing-tutorial', 'project-builder-tutorial', 'border-tutorial'];
 const named = only.flatMap((name) => (name === 'tutorials' ? TUTORIALS : [name]));
 const tests = readdirSync(testsDir)
-  .filter((f) => f.endsWith('.csv') && !f.endsWith('.control.csv'))
+  .filter((f) => f.endsWith('.csv'))
   .map((f) => f.replace(/\.csv$/, ''))
   .filter((name) => named.length === 0 || named.includes(name))
   .sort()

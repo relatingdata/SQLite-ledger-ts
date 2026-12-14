@@ -2,6 +2,6 @@
 # tracking number, its freight paid as an expense, then delivered.
 "Include","../common/business.csv"
 "Include","../common/customer.csv"
-"Dispatch Sales Order","${business}","${customer}","SO-3001","DISP-3001","4","2500","0"
-"Ship Dispatch","${business}","DISP-3001","StarTrack","ST123456","1850"
+"Dispatch Sales Order","${business}","${customer}","SO-3001","DISP-3001","4","2500","0","@api"
+"Ship Dispatch","${business}","DISP-3001","StarTrack","ST123456","1850","@picture:manual-images/shipping"
 "Mark Delivered","${business}","DISP-3001"

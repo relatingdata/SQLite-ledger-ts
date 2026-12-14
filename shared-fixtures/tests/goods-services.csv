@@ -6,4 +6,4 @@
 "Create Item Hierarchy Via Structure Popup","${business}","Trade","Items"
 "Save Catalog Item","${business}","Trade","Copper Pipe","goods","Plumbing","metre","9300000000017","1250"
 "Save Catalog Item","${business}","Trade","Call-out","service","Plumbing","visit","","9500"
-"Save Catalog Item","${business}","Trade","Copper Pipe","goods","","","","1300"
+"Save Catalog Item","${business}","Trade","Copper Pipe","goods","","","","1300","@picture:manual-images/goods_services"

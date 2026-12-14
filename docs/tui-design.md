@@ -123,7 +123,7 @@ And it gives the pages the browser they were written for:
   toggles a checkbox, ↑/↓ change a focused select (Home and End choose
   its first and last option), and typed text goes
   into the focused field; typing in a focused select chooses the option
-  whose text starts with what was typed. Several keys arriving in one
+  whose text is what was typed, else the first whose text starts with it. Several keys arriving in one
   read (typed quickly) are taken one at a time, each in a task of its
   own, as a browser dispatches each key event, so what one key changed
   on the page settles before the next; mouse events and pastes take

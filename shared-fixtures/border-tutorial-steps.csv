@@ -23,25 +23,25 @@
 # Two tills at the one store: one takes CAD (the home currency), the
 # other USD.
 "Create POS Terminal","${business}","Border Store","CAD Till",""
-"Create POS Terminal","${business}","Border Store","USD Till","USD"
+"Create POS Terminal","${business}","Border Store","USD Till","USD","@picture:manual-images-border-tutorial/pos_tills"
 # USD's prices in CAD, to four decimal places: the business buys USD
 # at 1.3500 and sells it at 1.3600.
-"Set Exchange Rate","${business}","USD","CAD","13500","13600"
+"Set Exchange Rate","${business}","USD","CAD","13500","13600","@picture:manual-images-border-tutorial/exchange_rates"
 # The same syrup sold at each till, each in its own currency.
 "POS Sale At Terminal","${business}","Border Store","CAD Till","Maple Syrup 500ml","10","1299","2027-02-01"
-"POS Sale At Terminal","${business}","Border Store","USD Till","Maple Syrup 500ml","8","999","2027-02-01"
+"POS Sale At Terminal","${business}","Border Store","USD Till","Maple Syrup 500ml","8","999","2027-02-01","@picture:manual-images-border-tutorial/pos_usd_sale"
 # USD bought like any item: a quantity (USD 1,000.00) and a total
 # (CAD 1,372.00).
 "Buy Currency","${business}","Actual","USD","100000","137200","2027-02-10"
 # Some of it sold when the rate suits: USD 400.00 for CAD 552.00, which
 # cost CAD 548.80: a realized gain of CAD 3.20.
-"Sell Currency","${business}","Actual","USD","40000","55200","2027-04-15"
-"Check Profit And Loss Positive","${business}","Actual","",""
+"Sell Currency","${business}","Actual","USD","40000","55200","2027-04-15","@picture:manual-images-border-tutorial/currency_sold"
+"Check Profit And Loss Positive","${business}","Actual","","","@check:fx_gain_realized"
 # Each currency balances on its own: the Trial Balance per currency, and
 # a Balance Sheet in each.
-"Check Trial Balance Balanced","${business}","Actual","2027-06-30"
-"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","CAD"
-"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","USD"
+"Check Trial Balance Balanced","${business}","Actual","2027-06-30","@check:trial_balance_balanced_each_currency","@picture:manual-images-border-tutorial/trial_balance_by_currency"
+"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","CAD","@picture:manual-images-border-tutorial/balance_sheet_cad"
+"Check Balance Sheet Balanced In Currency","${business}","Actual","2027-06-30","USD","@picture:manual-images-border-tutorial/balance_sheet_usd"
 # The year end: the whole position stated in CAD. Each foreign
 # currency's net assets at the closing rate, the other side to the
 # translation reserve.
@@ -49,5 +49,5 @@
 # The final reports revise the rate: translating again posts only the
 # difference.
 "Set Exchange Rate","${business}","USD","CAD","","13650"
-"Translate To Reporting Currency","${business}","Actual","2027-06-30"
-"Check Balance Sheet Balanced","${business}","Actual","2027-06-30"
+"Translate To Reporting Currency","${business}","Actual","2027-06-30","@picture:manual-images-border-tutorial/translated"
+"Check Balance Sheet Balanced","${business}","Actual","2027-06-30","@picture:manual-images-border-tutorial/balance_sheet_translated"

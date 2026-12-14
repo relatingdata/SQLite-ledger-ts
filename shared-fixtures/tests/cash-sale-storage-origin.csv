@@ -11,4 +11,4 @@
 "Fill","table.lines-table tbody tr >> nth=0 >> input >> nth=0","Golden Lager 330ml"
 "Fill","table.lines-table tbody tr >> nth=1 >> input >> nth=0","Barossa Shiraz 2021"
 "Page Shows","table.lines-table tbody tr >> nth=0 >> .storage-tag.cold","Cold"
-"Page Shows","table.lines-table tbody tr >> nth=1 >> .storage-tag.shelf","Hot"
+"Page Shows","table.lines-table tbody tr >> nth=1 >> .storage-tag.shelf","Hot","@picture:manual-images/storage_origin_verified"

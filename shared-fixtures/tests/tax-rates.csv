@@ -1,8 +1,8 @@
 # Taxes: the business's own tax rates, kept on the Taxes screen. A sales
 # invoice taxed at GST is taxed at 10% and its tax posted to GST Payable.
 "Include","../common/business.csv"
-"Create Customer","${business}","Tax Customer","Customer"
+"Create Customer","${business}","Tax Customer","Customer","@api"
 "Add Tax Rate","${business}","GST","10","Australia"
-"Add Tax Rate","${business}","Wine Equalisation Tax","29","Australia"
-"Create Taxed Sales Invoice","${business}","Tax Customer","INV-GST-1","25000","GST"
-"Post Sales Invoice","${business}","INV-GST-1"
+"Add Tax Rate","${business}","Wine Equalisation Tax","29","Australia","@picture:manual-images/tax_rates"
+"Create Taxed Sales Invoice","${business}","Tax Customer","INV-GST-1","25000","GST","@api"
+"Post Sales Invoice","${business}","INV-GST-1","@api","@check:invoice_tax_to_its_rate"

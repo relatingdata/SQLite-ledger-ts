@@ -185,7 +185,7 @@ check-hierarchy-names:
 
 # Every posting rule reached by a test (docs/pm-testing-e2e.md).
 check-posting-rules-tested:
-	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts
+	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.mts
 
 # Every hand-written screen, web or TUI, is listed as debt in the manual
 # (docs/pm-application-config.md, "One description, two front ends").
@@ -240,7 +240,7 @@ test-steps-erlang: generate
 	rm -f $(RULES_LOG)
 	POSTING_RULES_LOG=$(RULES_LOG) RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl
 	POSTING_RULES_LOG=$(RULES_LOG) RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts erl tutorials
-	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.ts $(RULES_LOG)
+	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.mts $(RULES_LOG)
 
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))
@@ -283,9 +283,9 @@ application/.generated: $(APPLICATION_CONFIG) $(GENERATOR_BEAMS) frontend/src/li
 print-screen:
 	@cd backend && $(RUN_SCRIPT) scripts/print-screen.ts ../$(APPLICATION_CONFIG) $(SCREENS)
 
-# After editing application/application.entities by hand.
+# After editing application/application.entities or shared-fixtures/steps.entities by hand.
 format-application-config:
-	cd backend && $(RUN_SCRIPT) scripts/entities-format.ts ../$(APPLICATION_CONFIG)
+	cd backend && $(RUN_SCRIPT) scripts/entities-format.ts ../$(APPLICATION_CONFIG) && $(RUN_SCRIPT) scripts/entities-format.ts ../shared-fixtures/steps.entities
 
 # The exact, same, real tutorial fixture, driven through an actual,
 # real, live browser instead - genuinely proving the real UI screens
@@ -299,7 +299,7 @@ test-e2e-tutorial-browser: generate
 # from the Retail one above, proving the widened, Stage-1 BOM
 # mechanism (Material-only here) and every ordinary posting path
 # underneath it work identically for a genuinely different kind of
-# business. Same real step-runner.ts/screens.csv mechanism as
+# business. Same real step-runner.ts/steps.entities mechanism as
 # test-e2e-tutorial, a wholly separate fixture file.
 # The border trading tutorial (a CAD business trading in USD), through
 # the API path, as the other tutorials.
@@ -337,7 +337,7 @@ test-e2e-manufacturing-tutorial-browser: generate
 # into the future (never blocked), a real Schedule Risk raised only
 # where the client's own wanted date is genuinely missed, real
 # Profit-Center-scoped cost tracking, and one bounded, human-driven
-# prototype revision. Same real step-runner.ts/screens.csv mechanism as
+# prototype revision. Same real step-runner.ts/steps.entities mechanism as
 # the other two tutorials, a wholly separate fixture file.
 test-e2e-project-builder-tutorial:
 	@echo "Running the real Project Builder tutorial fixture via the API path..."
@@ -384,8 +384,8 @@ test-e2e-tutorial-text: generate tui-renderer
 # The one, real, test-runner-driven way every non-English translation
 # in shared-fixtures/translations.csv is ever loaded into a running
 # instance - per direct instruction, no separate script of any kind
-# does this; shared-fixtures/translations-steps.csv (+ its own
-# .control.csv) is this fixture's own, real, positional data file,
+# does this; shared-fixtures/translations-steps.csv is this fixture's
+# own, real, positional data file,
 # read by the exact, same step-runner.ts every other real fixture
 # already uses. Fast (no browser): through the API of the backend the
 # screens use, on a fresh database.
@@ -732,7 +732,7 @@ USER_MANUAL_CHAPTERS := \
 # also lists the pictures the User Manual shows (USER_MANUAL_PICTURES)
 # and its terminal part (TERMINAL_PICTURES). See docs/pm-testing-e2e.md,
 # "Pictures for the manuals".
-PICTURE_INPUTS := application/application.entities $(wildcard generator/src/*.lfe) shared-fixtures/screens.csv \
+PICTURE_INPUTS := application/application.entities $(wildcard generator/src/*.lfe) shared-fixtures/steps.entities \
 	$(wildcard shared-fixtures/common/*.csv) $(wildcard frontend/src/lib/*.ts frontend/src/lib/*.svelte frontend/src/*.css frontend/src/*.html) \
 	$(wildcard core/*.erl server/*.erl)
 TUI_INPUTS := $(wildcard tui/src/*.ts tui/src/*.svelte tui/src/app/*) $(wildcard backend/scripts/capture-*.ts)
@@ -740,7 +740,7 @@ PICTURE_GOALS := manual manual-terminal pictures docs/%
 ifneq ($(filter $(PICTURE_GOALS),$(MAKECMDGOALS)),)
 include docs/pictures.mk
 endif
-docs/pictures.mk: scripts/manual-pictures.ts $(wildcard docs/*.md) $(wildcard shared-fixtures/tests/*.control.csv) $(wildcard shared-fixtures/*-steps.control.csv)
+docs/pictures.mk: scripts/manual-pictures.ts $(wildcard docs/*.md) $(wildcard shared-fixtures/tests/*.csv) $(wildcard shared-fixtures/*-steps.csv)
 	$(RUN_SCRIPT) scripts/manual-pictures.ts deps
 
 # Every picture the User Manual shows, taken or retaken as needed.
@@ -885,8 +885,8 @@ programmer-manual: generate scripts/build-programmer-manual.ts docs/programmer-m
 # which is itself the one, real, data-driven test-runner
 # (backend/scripts/step-runner.ts) actually driving a live browser through
 # the real UI against the real, augmented tutorial datafile
-# (shared-fixtures/tutorial-steps.csv, paired with its own
-# tutorial-steps.control.csv) - the one, real source of every screenshot
+# (shared-fixtures/tutorial-steps.csv, its rows' @picture notes) - the
+# one, real source of every screenshot
 # this chapter references, captured fresh on every real run, never a
 # separate, hand-maintained script of any kind.
 tutorial-section-user-manual: test-e2e-tutorial-browser

@@ -93,7 +93,7 @@ const { loadScreens, loadSteps } = await import('./step-runner.ts');
 const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
 const api = new CoreApiClient();
 const fixtures = path.join(root, 'shared-fixtures');
-const screens = loadScreens(path.join(fixtures, 'screens.csv'));
+const screens = loadScreens();
 let fixtureFailures = 0;
 for (const step of loadSteps(path.join(fixtures, 'translations-steps.csv'))) {
   if (step.skip) continue;

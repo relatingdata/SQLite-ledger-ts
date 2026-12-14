@@ -761,8 +761,8 @@ session. A form that still carries a business or ledger field uses it only
 to choose which of the user's instances serves that one call; left empty,
 the session's are used.
 
-Each entry of `CORE_CALLS` lists its `params` in the order of its screen's
-fields in `shared-fixtures/screens.csv` (checked by a unit test). Reads
+Each call takes its arguments in the order of its step screen's fields in
+`shared-fixtures/steps.entities` (checked by a unit test). Reads
 (`exists`, `getTrialBalance`, `getProfitAndLoss`, `getBalanceSheet`,
 `getProfitAndLossByAxis`, `getInventoryListing`, `getUserRoles`,
 `getRecipeLines`, `getProject`, `getEntry`, `getItemSource`, `getGroup`,
@@ -803,7 +803,7 @@ translations are the vocabulary's `Translation: <language>` relations.
 ## Steps only the tests use
 
 Besides the screens' calls, the backend serves calls only the steps use:
-each a screen of `shared-fixtures/screens.csv` with no page of its own,
+each a step screen of `shared-fixtures/steps.entities` with no page of its own,
 whose values are the step's, in the screen's field order. Each does one
 thing a page does in several gestures:
 
@@ -841,4 +841,4 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "user-roles-change-again" (`shared-fixtures/tests/user-roles-change-again.csv`): a user's roles changed again and again, through `setUserRolesApi`
 - "the frontend API refuses a call without a session, an unknown function, and a wrong password" (`backend/test/core-api.test.ts`)
 - "the session holds the user, the business and the ledger; a form never has to send them" (`backend/test/core-api.test.ts`)
-- "every call takes its screen's fields in screens.csv, in their order" (`backend/test/core-api.test.ts`)
+- "every call takes its step screen's fields, in their order" (`backend/test/core-api.test.ts`)

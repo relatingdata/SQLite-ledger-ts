@@ -2,7 +2,7 @@
 # orders become one invoice; once written, nothing more is proposed.
 "Include","../common/business.csv"
 "Include","../common/customer.csv"
-"Dispatch Sales Order","${business}","${customer}","SO-2001","DISP-2001","10","1500","1500"
-"Dispatch Sales Order","${business}","${customer}","SO-2002","DISP-2002","2","1000","0"
-"Generate Sales Invoices","${business}","Actual","${today}","1"
+"Dispatch Sales Order","${business}","${customer}","SO-2001","DISP-2001","10","1500","1500","@api"
+"Dispatch Sales Order","${business}","${customer}","SO-2002","DISP-2002","2","1000","0","@api"
+"Generate Sales Invoices","${business}","Actual","${today}","1","@picture:manual-images/generate_sales_invoices"
 "Check Trial Balance Balanced","${business}","Actual",""

@@ -17,6 +17,6 @@
 "Page Count","fieldset:has(> legend:text-is('Provider')) select option","3"
 "Page Has Option","fieldset:has(> legend:text-is('Provider')) select","Unrelated Paper Supplies","false"
 "Page Value","fieldset:has(> legend:text-is('Provider')) select","Boutique Wine Importers Pty Ltd"
-"Page Value","fieldset:has(> legend:text-is('Price per unit')) input","2.90"
+"Page Value","fieldset:has(> legend:text-is('Price per unit')) input","2.90","@picture:manual-images/m_po_supplier_matching"
 "Click","button:text-is('Show all providers')"
 "Page Has Option","fieldset:has(> legend:text-is('Provider')) select","Unrelated Paper Supplies","true"

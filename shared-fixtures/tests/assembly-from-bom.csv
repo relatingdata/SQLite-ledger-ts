@@ -13,4 +13,4 @@
 "Set Bom Component","Window Frame","${business}","Glass Pane","1","ea"
 "Cash Purchase","${business}","Raw Store","Extrusion","10","800","Actual"
 "Cash Purchase","${business}","Raw Store","Glass Pane","3","2500","Actual"
-"Assemble From BOM","${business}","Actual","Window Frame","2","Raw Store","Finished Store","ASM-1001"
+"Assemble From BOM","${business}","Actual","Window Frame","2","Raw Store","Finished Store","ASM-1001","@picture:manual-images/assembly_bom"

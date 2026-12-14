@@ -16,4 +16,4 @@
 "Click",".additional-location-form button:text-is('Save')"
 "Click","fieldset.sub-block:has(> legend:text-is('Additional locations')) >> button.tree-item:text-is('Harbourside Bottle Shop')"
 "Page Shows",".additional-location-form h5","Harbourside Bottle Shop"
-"Page Count",".additional-location-form input[type=checkbox]:checked","2"
+"Page Count",".additional-location-form input[type=checkbox]:checked","2","@picture:manual-images/m_multi_location_schedule"

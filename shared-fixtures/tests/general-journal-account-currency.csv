@@ -3,7 +3,7 @@
 # home-currency Cash and Bank shows none.
 "Include","../common/business.csv"
 "Include","../common/bank-account.csv"
-"Build Bank Currency Structure","${business}","${bank}","EUR","true"
+"Build Bank Currency Structure","${business}","${bank}","EUR","true","@api"
 "Open Page","/post"
 "Page Shows","tbody tr >> nth=0 >> select","(EUR)"
 "Page Has Option","tbody tr >> nth=0 >> select","Cash and Bank","true"

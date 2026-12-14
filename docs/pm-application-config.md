@@ -12,7 +12,7 @@ vocabulary and translation entities, by key.
 
 | Under `Application/` | One per | Taken from |
 |---|---|---|
-| `Calls` | Backend call | The step runner's screens (`shared-fixtures/screens.csv`, read only): the call's parameters in field order, with their field types. The frontend's client function for it (see "The frontend's calls" below) |
+| `Calls` | Backend call | The call's parameters in order, with their types (a step screen that makes the call has its fields in the same order: `shared-fixtures/steps.entities`, checked by a unit test). The frontend's client function for it (see "The frontend's calls" below) |
 | `Behaviours` | A table of what screens do by name (kind `Behaviours`) | Its entries (kind `Behaviour`): `Code`, `Doc` (see "Behaviour by name") |
 | `Records` | Record a client function reads or takes (kind `Record`), named as its TypeScript interface | Its fields in order (kind `Field`): `Name`, `Type` (a TypeScript type; `string` when none), `(Optional . yes)`, `Doc` |
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
@@ -37,10 +37,9 @@ Calls and parameters, components and screens, records and their fields
 are ordered, through the
 `Ordered` relation on their kinds.
 
-`backend/scripts/extract-application-config.ts` wrote the first version of
-the file from what existed then; from here on the file is the source.
-After editing it by hand, `make format-application-config`
-(`backend/scripts/entities-format.ts`) rewrites it in canonical form.
+The file is the source. After editing it by hand, `make
+format-application-config` (`backend/scripts/entities-format.ts`)
+rewrites it in canonical form.
 
 ## The frontend's calls
 

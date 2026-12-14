@@ -2,9 +2,9 @@
 # and paid into the business's US dollar bank account; the sale, the
 # tax and the receipt are all in US dollars, which balance on their own.
 "Include","../common/business.csv"
-"Create Customer","${business}","Buffalo Diner","Customer"
+"Create Customer","${business}","Buffalo Diner","Customer","@api"
 "Open Bank Account","${business}","Chase Operating","USD","1"
-"Set Contact Currency","${business}","Buffalo Diner","USD"
-"Create Sales Invoice","${business}","Buffalo Diner","INV-USD-100","50000","manual"
-"Post Sales Invoice","${business}","INV-USD-100"
-"Receive From Customer","${business}","Buffalo Diner","RCT-USD-1","50000"
+"Set Contact Currency","${business}","Buffalo Diner","USD","@picture:manual-images/contact_currency"
+"Create Sales Invoice","${business}","Buffalo Diner","INV-USD-100","50000","manual","@api"
+"Post Sales Invoice","${business}","INV-USD-100","@api"
+"Receive From Customer","${business}","Buffalo Diner","RCT-USD-1","50000","@check:customer_settled_in_currency"

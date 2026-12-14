@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 // The manuals' pictures and the tests that take them. A picture is taken
-// by the step runner, in the browser, at a step whose control row names
-// it in the screenshot column; the test file that step belongs to builds
-// the data the picture shows.
+// by the step runner, in the browser, at a step whose row names it
+// (`@picture:path`); the test file that step belongs to builds the data
+// the picture shows.
 //
 //   manual-pictures.ts check         every picture a chapter of docs/
 //                                    shows (manual-images*/x.png) is taken
@@ -58,7 +58,7 @@ function takenBy(): Map<string, string> {
   const files = [
     ...Object.keys(TUTORIAL_TARGETS),
     ...readdirSync(path.join(fixtures, 'tests'))
-      .filter((f) => f.endsWith('.csv') && !f.endsWith('.control.csv'))
+      .filter((f) => f.endsWith('.csv'))
       .map((f) => `shared-fixtures/tests/${f}`),
   ];
   const listed = run(runtime, ['scripts/step-runner.ts', ...files.map((f) => `../${f}`), '--list-screenshots'], path.join(root, 'backend'));
@@ -101,7 +101,7 @@ if (command === 'check') {
   console.log(`${shown.size} picture(s) shown in docs/, ${taken.size} taken by tests and tutorials.`);
   for (const [p, chapter] of missing) console.error(`  ${chapter} shows ${p}, which no test takes.`);
   if (missing.length > 0) {
-    console.error('\n❌ FAIL: give each picture a test whose control file takes it (docs/pm-testing-e2e.md, "Pictures for the manuals").');
+    console.error('\n❌ FAIL: give each picture a test whose step takes it (@picture) (docs/pm-testing-e2e.md, "Pictures for the manuals").');
     process.exit(1);
   }
   console.log('✅ PASS: every picture the manuals show is taken by a test.');
@@ -128,10 +128,9 @@ if (command === 'check') {
     const source = taken.get(picture) ?? (derived.has(picture) ? taken.get(derived.get(picture)!) : undefined);
     if (!source) continue;
     const base = path.basename(source, '.csv');
-    const control = source.replace(/\.csv$/, '.control.csv');
     const make = TUTORIAL_TARGETS[source];
     stamps.set(stamp(base), {
-      deps: [source, control, '$(PICTURE_INPUTS)'],
+      deps: [source, '$(PICTURE_INPUTS)'],
       recipe: make ? `$(MAKE) --no-print-directory ${make}` : `$(RUN_SCRIPT) scripts/run-step-tests.ts ui ${base}`,
     });
     if (!derived.has(picture)) pictureStamp.set(picture, stamp(base));

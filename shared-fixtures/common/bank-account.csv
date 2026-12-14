@@ -5,5 +5,5 @@
 "Default","accountNumber","123456"
 "Default","bankShot",""
 "Default","bankStructureShot",""
-"Nominate Bank Account","${business}","${bank}","${bsb}","${accountNumber}"
-"Build Bank Currency Structure","${business}","${bank}","${currency}","true"
+"Nominate Bank Account","${business}","${bank}","${bsb}","${accountNumber}","@api","@picture:${bankShot}"
+"Build Bank Currency Structure","${business}","${bank}","${currency}","true","@api","@picture:${bankStructureShot}"

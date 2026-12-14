@@ -18,7 +18,7 @@
 "Click","fieldset.sub-block:has(> legend:text-is('Contacts')) >> button:text-is('Save')"
 "Page Shows","fieldset.sub-block:has(> legend:text-is('Contacts')) >> .repeat-block-head","Credit Manager"
 "Page Shows","fieldset.sub-block:has(> legend:text-is('Contacts')) >> .repeat-block-body","Priya Chandrasekaran"
-"Page Shows","fieldset.sub-block:has(> legend:text-is('Contacts')) >> .repeat-block-body","priya@boutiquewine.example"
+"Page Shows","fieldset.sub-block:has(> legend:text-is('Contacts')) >> .repeat-block-body","priya@boutiquewine.example","@picture:manual-images/m_contact_persons"
 "Click",".lists .entry:has-text('Harbour Beverage Wholesale')"
 "Click","fieldset.sub-block:has(> legend:text-is('Contacts')) >> [role=toolbar]"
 "Press Key","Insert"

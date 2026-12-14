@@ -8,6 +8,6 @@
 "Fill","input[type=date] >> nth=0","2027-06-30"
 "Click","button:has-text('Preview the close')"
 "Page Shows",".error","Nothing to close"
-"Create Ledger","${business}","Actual 2027-28"
+"Create Ledger","${business}","Actual 2027-28","@api"
 "Rollover To New Period","${business}","Actual","Actual 2027-28","2027-07-01"
 "Check Entity Exists","Actual 2027-28"

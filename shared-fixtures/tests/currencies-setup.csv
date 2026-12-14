@@ -6,4 +6,4 @@
 "Add Currency","${business}","USD"
 "Open Bank Account","${business}","Chase Operating","USD","1"
 "Open Bank Account","${business}","Chase Payroll","USD","2"
-"Open Bank Account","${business}","Westpac Everyday","AUD","1"
+"Open Bank Account","${business}","Westpac Everyday","AUD","1","@picture:manual-images/currencies_setup"

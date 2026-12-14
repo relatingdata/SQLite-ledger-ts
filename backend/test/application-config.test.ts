@@ -1,6 +1,5 @@
-// The application's configuration as entities (application/application.entities,
-// written by scripts/extract-application-config.ts) and its Lisp form
-// (src/entities/entities-text.ts).
+// The application's configuration as entities (application/application.entities)
+// and its Lisp form (backend/entities/entities-text.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,20 +56,13 @@ test('values, references, kinds, ordered children and escapes survive the Lisp f
   assert.equal(store.get(note.relation!).name, 'café "quoted"\nline');
 });
 
-test('every call the step runner makes is configured with its parameters in screen order', () => {
+test('every call the step runner makes is configured with its parameters in screen order', async () => {
+  const { loadScreens } = await import('../scripts/step-screens.ts');
   const store = load(fs.readFileSync(configPath, 'utf-8'));
   const app = store.child(store.child(null, 'Root')!.id, 'Application')!;
   const calls = store.child(app.id, 'Calls')!;
-  const csv = fs.readFileSync(path.join(here, '..', '..', 'shared-fixtures', 'screens.csv'), 'utf-8').split('\n').slice(1).filter(Boolean);
   const expected = new Map<string, string[]>();
-  for (const line of csv) {
-    const cols = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"'));
-    const [, , , , fn, , position, field] = cols;
-    if (!fn || !field) continue;
-    const list = expected.get(fn) ?? [];
-    list[Number(position) - 1] = field;
-    expected.set(fn, list);
-  }
+  for (const s of loadScreens().values()) if (s.api_function && s.fields.length) expected.set(s.api_function, s.fields.map((x) => x.field_name));
   assert.ok(expected.size > 50);
   for (const [fn, fields] of expected) {
     const call = store.child(calls.id, fn);

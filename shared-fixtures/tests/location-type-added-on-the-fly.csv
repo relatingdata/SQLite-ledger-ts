@@ -13,7 +13,7 @@
 "Focus",".generic-form fieldset >> nth=1 >> input"
 "Press Key","Enter"
 "Page Shows",".entry","Test Pop-up Stall"
-"Check Entity Exists","Test Pop-up Stall"
+"Check Entity Exists","Test Pop-up Stall","@ui-only"
 "Open Page","/locations"
 "Focus",".list-toolbar"
 "Press Key","Insert"

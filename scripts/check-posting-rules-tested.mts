@@ -1,12 +1,13 @@
 // Every posting rule in application/application.entities is reached by at
 // least one test: from the calls the standalone tests and the tutorials
-// make (their steps' API functions in shared-fixtures/screens.csv), through
+// make (their steps' calls in shared-fixtures/steps.entities), through
 // the calls, functions and rules each one names, in the Erlang backend's
 // code. With a file of the rules actually posted (one name a line, the
 // POSTING_RULES_LOG an Erlang test run wrote), every rule must be in it
 // instead. See docs/pm-testing-e2e.md, "Every posting rule tested".
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadScreens } from '../backend/scripts/step-screens.ts';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const text = fs.readFileSync(path.join(root, 'application/application.entities'), 'utf8');
@@ -41,12 +42,9 @@ if (logFile) {
   how = 'posted during the run';
 } else {
   const fnOf = new Map<string, string>();
-  for (const line of fs.readFileSync(path.join(root, 'shared-fixtures/screens.csv'), 'utf8').split('\n')) {
-    const cols = line.split(',');
-    if (cols[4]) fnOf.set(cols[0], cols[4]);
-  }
+  for (const s of loadScreens().values()) if (s.api_function) fnOf.set(s.screen_name, s.api_function);
   const files = [
-    ...fs.readdirSync(path.join(root, 'shared-fixtures/tests')).filter((f) => f.endsWith('.csv') && !f.endsWith('.control.csv')).map((f) => `shared-fixtures/tests/${f}`),
+    ...fs.readdirSync(path.join(root, 'shared-fixtures/tests')).filter((f) => f.endsWith('.csv')).map((f) => `shared-fixtures/tests/${f}`),
     ...fs.readdirSync(path.join(root, 'shared-fixtures/common')).map((f) => `shared-fixtures/common/${f}`),
     ...['tutorial', 'manufacturing-tutorial', 'project-builder-tutorial', 'border-tutorial'].map((n) => `shared-fixtures/${n}-steps.csv`),
   ];

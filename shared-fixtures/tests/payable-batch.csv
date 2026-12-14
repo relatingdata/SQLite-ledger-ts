@@ -3,6 +3,6 @@
 "Include","../common/business.csv"
 "Set","provider","Harbour Stationery"
 "Include","../common/provider.csv"
-"Create Purchase Invoice","${business}","Harbour Stationery","BILL-1001","4500"
+"Create Purchase Invoice","${business}","Harbour Stationery","BILL-1001","4500","@api"
 "Approve Payable","${business}","Actual","Rent","BILL-1001"
 "Check Trial Balance Balanced","${business}","Actual",""

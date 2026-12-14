@@ -17,7 +17,7 @@ const port = await freePort();
 const backend = await startErlang(port, tmpDbPath);
 process.env.STEP_RUNNER_API_URL = `http://localhost:${port}`;
 
-const { parseCsvLine, loadScreens, loadSteps, lintSteps } = await import('./step-runner.ts');
+const { parseCsvLine, loadScreens, loadSteps, lintSteps, withChecks } = await import('./step-runner.ts');
 const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
 const api = new CoreApiClient();
 await api.call('login', ['admin', 'changeme123']).then((r) => (api.token = r.row[0]));
@@ -45,20 +45,19 @@ test('parseCsvLine: doubled quotes inside a quoted field', () => {
   assert.deepEqual(parseCsvLine('"She said ""hi""",ok'), ['She said "hi"', 'ok']);
 });
 
-test('loadScreens: groups fields by screen and sorts by position', () => {
+test('loadScreens: reads each step screen with its fields in order and its check', () => {
   const dir = tempDir();
-  const path = join(dir, 'screens.csv');
+  const path = join(dir, 'steps.entities');
   writeFileSync(
     path,
-    'screen_name,ui_path,open_selector,api_function,submit_selector,position,field_name,field_selector,field_type\n' +
-      'Login,/login,,,button:has-text(\'Log in\'),2,password,input#pw,text\n' +
-      'Login,/login,,,button:has-text(\'Log in\'),1,username,input#user,text\n'
+    '(Root\n  (Active)\n  (Application\n    (Kinds\n      (Field (Ordered > /Root/Active))\n      (Step))\n    (Steps\n' +
+      '      (Login :Step (Mode . session) (Path . "/login") (Submits . "button") (Check . logged_in)\n' +
+      '        (a0 :Field (Name . username) (Selector . "input#user"))\n' +
+      '        (a1 :Field (Name . password) (Selector . "input#pw") (Type . text_enter))))))\n'
   );
-  const screens = loadScreens(path);
-  const login = screens.get('Login')!;
-  assert.equal(login.fields.length, 2);
-  assert.equal(login.fields[0].field_name, 'username', 'fields must be sorted by position, not file order');
-  assert.equal(login.fields[1].field_name, 'password');
+  const login = loadScreens(path).get('Login')!;
+  assert.deepEqual([login.screen_kind, login.ui_path, login.submit_selector, login.check], ['session', '/login', 'button', 'logged_in']);
+  assert.deepEqual(login.fields.map((f) => [f.position, f.field_name, f.field_selector, f.field_type]), [[1, 'username', 'input#user', 'text'], [2, 'password', 'input#pw', 'text_enter']]);
 });
 
 test('loadSteps: reads a purely positional data file with no header row', () => {
@@ -69,42 +68,35 @@ test('loadSteps: reads a purely positional data file with no header row', () => 
   assert.equal(steps.length, 2);
   assert.equal(steps[0].screen_name, 'Login');
   assert.deepEqual(steps[0].values, ['admin', 'changeme123']);
-  assert.equal(steps[0].verify, '', 'no .control.csv exists, so verify must default to empty, not throw');
+  assert.equal(steps[0].verify, '', 'a row without notes names no check');
 });
 
-test('loadSteps: reads a matching .control.csv when present, aligned by row', () => {
+test('loadSteps: a row\'s trailing @ cells are its notes, not values', () => {
   const dir = tempDir();
   const path = join(dir, 'data.csv');
-  writeFileSync(path, '"Login","admin","changeme123"\n"Create Business","Wine Co","2027-28"\n');
-  writeFileSync(join(dir, 'data.control.csv'), 'path,verify,screenshot\napi,,login_shot\nui,business_exists,biz_shot\n');
+  writeFileSync(path, '"Login","admin","changeme123","@api","@picture:login_shot"\n"Create Business","Wine Co","@x","@check:business_exists","@ui-only"\n"Close","now","@skip"\n');
   const steps = loadSteps(path);
-  assert.equal(steps[0].path, 'api');
-  assert.equal(steps[0].screenshot, 'login_shot');
-  assert.equal(steps[1].path, 'ui');
-  assert.equal(steps[1].verify, 'business_exists');
+  assert.deepEqual([steps[0].values, steps[0].path, steps[0].screenshot], [['admin', 'changeme123'], 'api', 'login_shot']);
+  assert.deepEqual([steps[1].values, steps[1].path, steps[1].verify], [['Wine Co', '@x'], 'ui-only', 'business_exists'], 'a value that only looks like a note stays a value');
+  assert.equal(steps[2].skip, true);
 });
 
-test('loadSteps: reads the real skip column from a matching .control.csv', () => {
-  const dir = tempDir();
-  const path = join(dir, 'data.csv');
-  writeFileSync(path, '"Login","admin","changeme123"\n"Create Business","Wine Co","2027-28"\n');
-  writeFileSync(join(dir, 'data.control.csv'), 'path,verify,screenshot,skip\napi,,,true\napi,,,false\n');
-  const steps = loadSteps(path);
-  assert.equal(steps[0].skip, true, 'a real "true" skip value must be read as skip');
-  assert.equal(steps[1].skip, false, 'a real "false" skip value must not be treated as skip');
+test('withChecks: a step makes its screen\'s check unless its row names another, or none', () => {
+  const screen = (check: string): Screen => ({ screen_name: 'S', screen_kind: 'data', ui_path: '', open_selector: '', api_function: '', submit_selector: '', check, fields: [] });
+  const step = (verify: string) => ({ index: 1, file_line: 1, screen_name: 'S', values: [], path: '', verify, screenshot: '', skip: false, comment: '' });
+  const screens = new Map([['S', screen('s_done')]]);
+  assert.deepEqual(withChecks([step(''), step('other'), step('none')], screens).map((s) => s.verify), ['s_done', 'other', '']);
 });
 
-test('loadSteps: Include, Set and Default expand in order, ${name} in values and control rows, a directive\'s own control row ignored', () => {
+test('loadSteps: Include, Set and Default expand in order, ${name} in values and notes', () => {
   const dir = tempDir();
   mkdirSync(join(dir, 'common'));
-  writeFileSync(join(dir, 'common', 'thing.csv'), '"Default","name","Default Thing"\n"Default","shot","thing"\n"Create Thing","${name}"\n');
-  writeFileSync(join(dir, 'common', 'thing.control.csv'), 'path,verify,screenshot,skip\n,,,false\n,,,false\napi,thing_exists,${shot},false\n');
+  writeFileSync(join(dir, 'common', 'thing.csv'), '"Default","name","Default Thing"\n"Default","shot","thing"\n"Create Thing","${name}","@api","@check:thing_exists","@picture:${shot}"\n');
   const path = join(dir, 'data.csv');
-  writeFileSync(path, '"Include","common/thing.csv"\n"Set","name","Chosen Thing"\n"Include","common/thing.csv"\n"Use Thing","${name}"\n');
-  writeFileSync(join(dir, 'data.control.csv'), 'path,verify,screenshot,skip\nui,ignored,ignored,true\n,,,false\n,,,false\nui-only,,,false\n');
+  writeFileSync(path, '"Include","common/thing.csv"\n"Set","name","Chosen Thing"\n"Include","common/thing.csv"\n"Use Thing","${name}","@ui-only"\n');
   const steps = loadSteps(path);
   assert.deepEqual(steps.map((s) => [s.index, s.screen_name, s.values[0]]), [[1, 'Create Thing', 'Default Thing'], [2, 'Create Thing', 'Chosen Thing'], [3, 'Use Thing', 'Chosen Thing']]);
-  assert.deepEqual([steps[0].path, steps[0].verify, steps[0].screenshot, steps[0].skip], ['api', 'thing_exists', 'thing', false], 'the included file\'s own control row, not the directive\'s');
+  assert.deepEqual([steps[0].path, steps[0].verify, steps[0].screenshot, steps[0].skip], ['api', 'thing_exists', 'thing', false]);
   assert.equal(steps[2].path, 'ui-only');
   assert.ok(steps[0].file?.endsWith(join('common', 'thing.csv')), 'each step knows the file it came from');
 });
@@ -128,7 +120,7 @@ test('lintSteps: flags a screen_name with no real registry entry', () => {
 
 test('lintSteps: flags a real value-count mismatch against the registry', () => {
   const screens = new Map<string, Screen>([
-    ['Login', { screen_name: 'Login', screen_kind: 'data', ui_path: '', open_selector: '', api_function: '', submit_selector: '', fields: [
+    ['Login', { screen_name: 'Login', screen_kind: 'data', ui_path: '', open_selector: '', api_function: '', submit_selector: '', check: '', fields: [
       { position: 1, field_name: 'username', field_selector: '', field_type: 'text' },
       { position: 2, field_name: 'password', field_selector: '', field_type: 'text' },
     ] }],
@@ -140,7 +132,7 @@ test('lintSteps: flags a real value-count mismatch against the registry', () => 
 
 test('lintSteps: flags an api_function that is no call of the core', () => {
   const screens = new Map<string, Screen>([
-    ['Made Up', { screen_name: 'Made Up', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'notARealFunction', submit_selector: '', fields: [] }],
+    ['Made Up', { screen_name: 'Made Up', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'notARealFunction', submit_selector: '', check: '', fields: [] }],
   ]);
   const steps = [{ index: 1, screen_name: 'Made Up', values: [], path: '', verify: '', screenshot: '', file_line: 1, skip: false, comment: '' }];
   const problems = lintSteps(steps, screens);
@@ -149,7 +141,7 @@ test('lintSteps: flags an api_function that is no call of the core', () => {
 
 test('lintSteps: a genuinely correct fixture reports zero real problems', () => {
   const screens = new Map<string, Screen>([
-    ['Login', { screen_name: 'Login', screen_kind: 'data', ui_path: '', open_selector: '', api_function: '', submit_selector: '', fields: [
+    ['Login', { screen_name: 'Login', screen_kind: 'data', ui_path: '', open_selector: '', api_function: '', submit_selector: '', check: '', fields: [
       { position: 1, field_name: 'username', field_selector: '', field_type: 'text' },
     ] }],
   ]);
@@ -159,7 +151,7 @@ test('lintSteps: a genuinely correct fixture reports zero real problems', () => 
 
 test('lintSteps: flags a real, data-submitting screen with no real api_function as a real, silent no-op waiting to happen', () => {
   const screens = new Map<string, Screen>([
-    ['Create Item', { screen_name: 'Create Item', screen_kind: 'data', ui_path: '/items', open_selector: '', api_function: '', submit_selector: "button:has-text('+ Add')", fields: [] }],
+    ['Create Item', { screen_name: 'Create Item', screen_kind: 'data', ui_path: '/items', open_selector: '', api_function: '', submit_selector: "button:has-text('+ Add')", check: '', fields: [] }],
   ]);
   const steps = [{ index: 1, screen_name: 'Create Item', values: [], path: '', verify: '', screenshot: '', file_line: 1, skip: false, comment: '' }];
   const problems = lintSteps(steps, screens);
@@ -169,7 +161,7 @@ test('lintSteps: flags a real, data-submitting screen with no real api_function 
 test('runStepViaFrontendApi: a createBusiness step, run through the core, creates the business', async () => {
   const screens = new Map<string, Screen>([
     ['Create Business', {
-      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '',
+      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '', check: '',
       fields: [
         { position: 1, field_name: 'businessName', field_selector: '', field_type: 'text' },
         { position: 2, field_name: 'financialYearLabel', field_selector: '', field_type: 'text' },
@@ -185,7 +177,7 @@ test('runStepViaFrontendApi: a createBusiness step, run through the core, create
 test('runStepViaFrontendApi: a deliberately wrong verify reports failure, not a false pass', async () => {
   const screens = new Map<string, Screen>([
     ['Create Business', {
-      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '',
+      screen_name: 'Create Business', screen_kind: 'data', ui_path: '', open_selector: '', api_function: 'Create Business', submit_selector: '', check: '',
       fields: [
         { position: 1, field_name: 'businessName', field_selector: '', field_type: 'text' },
         { position: 2, field_name: 'financialYearLabel', field_selector: '', field_type: 'text' },

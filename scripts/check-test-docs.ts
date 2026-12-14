@@ -31,7 +31,7 @@ function walk(dir: string, out: string[] = []): string[] {
     if (SKIP_DIRS.has(name)) continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (name.endsWith('.test.ts') || (full.includes(`shared-fixtures${sep}tests${sep}`) && name.endsWith('.csv') && !name.endsWith('.control.csv'))) out.push(full);
+    else if (name.endsWith('.test.ts') || (full.includes(`shared-fixtures${sep}tests${sep}`) && name.endsWith('.csv'))) out.push(full);
   }
   return out;
 }

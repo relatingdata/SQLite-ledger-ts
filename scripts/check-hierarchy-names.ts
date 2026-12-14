@@ -35,7 +35,7 @@ const rel = (file: string) => relative(ROOT, file).split(sep).join('/');
 // --- the names the fixtures give their hierarchies ---------------------------------
 const names = new Set<string>();
 for (const file of walk(join(ROOT, 'shared-fixtures'))) {
-  if (!file.endsWith('.csv') || file.endsWith('.control.csv')) continue;
+  if (!file.endsWith('.csv')) continue;
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (!line.startsWith('"')) continue;
     const fields = splitCsvLine(line).map(unescapeAscii);

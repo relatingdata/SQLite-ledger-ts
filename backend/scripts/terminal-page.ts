@@ -303,7 +303,9 @@ export class TerminalLocator {
         // only what a keyboard types: up to a character such as an em dash
         const cut = [...label].findIndex((c) => c > '~');
         const typed = cut === -1 ? label : [...label].slice(0, cut).join('');
-        for (const ch of typed) await this.page.terminal.keyboard.press(terminalKey(ch));
+        // in one write, as a person types quickly: the select's search keeps
+        // what was typed together however long a large page takes to draw
+        await this.page.terminal.write(typed);
         // the terminal takes the keys one at a time: until it has chosen, or a few seconds
         const end = Date.now() + 3_000;
         while (Date.now() < end && !(await chosen())) await sleep(100);

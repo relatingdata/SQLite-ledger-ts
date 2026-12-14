@@ -9,4 +9,4 @@
 "Cash Purchase","${business}","Border Store","Maple Syrup 500ml","100","650","Actual"
 "Create POS Terminal","${business}","Border Store","Border Till","CAD USD"
 "POS Sale Paid In","${business}","Border Store","Border Till","CAD","Maple Syrup 500ml","2","1299","2027-02-01"
-"POS Sale Paid In","${business}","Border Store","Border Till","USD","Maple Syrup 500ml","3","999","2027-02-01"
+"POS Sale Paid In","${business}","Border Store","Border Till","USD","Maple Syrup 500ml","3","999","2027-02-01","@picture:manual-images/pos_two_drawers"

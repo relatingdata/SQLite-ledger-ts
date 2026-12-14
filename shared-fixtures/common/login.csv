@@ -2,4 +2,4 @@
 # new database has no business, so the session is chosen after one is
 # created (business.csv).
 "Default","loginShot",""
-"Login","admin","changeme123"
+"Login","admin","changeme123","@picture:${loginShot}"

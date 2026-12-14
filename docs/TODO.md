@@ -1,7 +1,7 @@
 # TODO / Future Work
 
 What is known to be open, so it does not live only in chat history. Not
-a commitment or a sequence. Checked against the code on 2026-12-13:
+a commitment or a sequence. Checked against the code on 2026-12-14:
 what is built is described in the manuals, not here, and was removed
 from this list.
 
@@ -11,13 +11,16 @@ from this list.
   hierarchy, user, word…) declares its fields once in
   `application/application.entities`, and its create, read, list,
   change and retire calls are made from that declaration.
-- **One backend**: the Erlang backend serves the screens too, and the
-  TypeScript backend (`backend/src`) is retired.
-- Later, as proposed: the frontend's API module and the screens'
-  actions made from the entities; `screens.csv` and the control files
-  replaced by the screens and default checks per step; one wire format;
-  only the manuals in `docs/`; a smaller Makefile; product and location
-  as tags on journal lines rather than an account each.
+- **Step screens from the screens**: the step screens
+  (`shared-fixtures/steps.entities`) name their own selectors; they
+  could be read from the generated screens' fields instead.
+- **Behaviours as declarations**: the screens' behaviours and some of
+  the API's reads are TypeScript kept in the entities; the common
+  shapes (one call with the form's values, a message back) could be
+  declared instead.
+- Later, as proposed: one wire format; only the manuals in `docs/`; a
+  smaller Makefile; product and location as tags on journal lines
+  rather than an account each.
 
 ## Accounting
 

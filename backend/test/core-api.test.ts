@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 const file = path.join(os.tmpdir(), `sql-ledger-ts-core-api-${process.pid}.sqlite`);
 for (const suffix of ['', '-wal', '-shm']) fs.rmSync(file + suffix, { force: true });
@@ -95,16 +94,9 @@ test('the session holds the user, the business and the ledger; a form never has 
   assert.equal((await call(token, 'whoAmI')).status, 401);
 });
 
-test("every call takes its screen's fields in screens.csv, in their order", () => {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const rows = readCsv(fs.readFileSync(path.join(here, '..', '..', 'shared-fixtures', 'screens.csv'), 'utf-8'));
-  const screens = new Map<string, { api: string; fields: [number, string][] }>();
-  for (const row of rows) {
-    const screen = screens.get(row.screen_name) ?? { api: '', fields: [] };
-    if (row.api_function) screen.api = row.api_function;
-    if (row.field_name) screen.fields.push([Number(row.position), row.field_name]);
-    screens.set(row.screen_name, screen);
-  }
+test("every call takes its step screen's fields, in their order", async () => {
+  const { loadScreens } = await import('../scripts/step-screens.ts');
+  const screens = new Map([...loadScreens()].map(([name, s]) => [name, { api: s.api_function, fields: s.fields.map((x): [number, string] => [x.position, x.field_name]) }]));
   const calls = callArguments();
   let checked = 0;
   for (const [name, screen] of screens) {

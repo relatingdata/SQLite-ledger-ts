@@ -11,25 +11,11 @@ import { unescapeAscii } from '../../shared-fixtures/csv.js';
 import { TerminalPage } from './terminal-page.js';
 import { CoreApiClient, runStepViaFrontendApi, CORE_API_VERIFY } from './core-api-client.js';
 import { servedCalls, startErlang, stopErlang, freePort } from './erlang-backend.js';
+import { loadScreens, type Screen, type ScreenField } from './step-screens.js';
+
+export { loadScreens, type Screen, type ScreenField };
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-export interface ScreenField {
-  position: number;
-  field_name: string;
-  field_selector: string;
-  field_type: string;
-}
-
-export interface Screen {
-  screen_name: string;
-  screen_kind: string; // 'session' | 'data' (default) | 'api' (no browser form: runs through the API on every path) | 'ui' (a browser gesture or check)
-  ui_path: string;
-  open_selector: string;
-  api_function: string;
-  submit_selector: string;
-  fields: ScreenField[];
-}
 
 export interface Step {
   index: number; // 1-indexed, real step number (excluding blank lines)
@@ -37,10 +23,10 @@ export interface Step {
   file?: string; // the data file the step came from (an included file, or the test itself)
   screen_name: string;
   values: string[]; // positional, values[0] is position 1
-  path: string; // 'api' | 'ui' | '' (falls back to the CLI's own --path)
+  path: string; // 'api' | 'ui-only' | '' (from the row's @api or @ui-only; '' is the CLI's own --path)
   verify: string;
   screenshot: string;
-  skip: boolean; // true if this real step's own control row marks it to be skipped
+  skip: boolean; // true if the row is marked @skip
   comment: string; // free-text explanation of this step, from a '#' line preceding it in the data file
 }
 
@@ -83,47 +69,29 @@ function splitDataAndComments(lines: { line: string; fileLine: number }[]): { li
   return out;
 }
 
-/** Loads the screen registry, hierarchy each screen's fields by position. */
-export function loadScreens(path: string): Map<string, Screen> {
-  const lines = readCsvLines(path).map((l) => l.line);
-  const headers = parseCsvLine(lines[0]);
-  const screens = new Map<string, Screen>();
-  for (const line of lines.slice(1)) {
-    const values = parseCsvLine(line);
-    const row: Record<string, string> = {};
-    headers.forEach((h, i) => { row[h] = values[i] ?? ''; });
-    let screen = screens.get(row.screen_name);
-    if (!screen) {
-      screen = { screen_name: row.screen_name, screen_kind: row.screen_kind || 'data', ui_path: row.ui_path, open_selector: row.open_selector, api_function: row.api_function, submit_selector: row.submit_selector, fields: [] };
-      screens.set(row.screen_name, screen);
-    }
-    if (row.field_name) screen.fields.push({ position: Number(row.position), field_name: row.field_name, field_selector: row.field_selector, field_type: row.field_type });
-  }
-  for (const screen of screens.values()) screen.fields.sort((a, b) => a.position - b.position);
-  return screens;
+/** Each step's check: the one its row names (`@check:name`; `@check:none`
+ * for none), else its screen's own. */
+export function withChecks(steps: Step[], screens: Map<string, Screen>): Step[] {
+  return steps.map((s) => ({ ...s, verify: s.verify === 'none' ? '' : s.verify || screens.get(s.screen_name)?.check || '' }));
 }
 
-/** Loads a positional data file (docs/pm-testing-e2e.md) plus its
- * optional sibling .control.csv (path/verify/screenshot/skip), row for
- * row, and expands its directives:
+/** Loads a positional data file (docs/pm-testing-e2e.md), each row's
+ * trailing `@` cells its notes (`@api`, `@ui-only`, `@check:name`,
+ * `@picture:path`, `@skip`), and expands its directives:
  *
- * - `"Include","common/x.csv"` inserts every step of that file (and its
- *   own control file), resolved relative to the including file. A file
+ * - `"Include","common/x.csv"` inserts every step of that file, resolved relative to the including file. A file
  *   cannot include itself, directly or through another.
  * - `"Set","name","value"` sets a variable for the rows after it,
  *   included files too; `"Default","name","value"` sets it only when it
  *   is not set yet, so a common file can name its own default.
- * - `${name}` in any value, and in a control row, is replaced by the
+ * - `${name}` in any value, and in a note, is replaced by the
  *   variable; an unset variable is an error.
  *
- * A directive's own control row is ignored. Steps are numbered 1..n in
+ * Steps are numbered 1..n in
  * the order they run. Shared steps live in shared-fixtures/common/. */
 export function loadSteps(dataPath: string, vars: Record<string, string> = {}, including: string[] = []): Step[] {
   if (including.includes(dataPath)) throw new Error(`${dataPath} includes itself (through ${including.join(' -> ')}).`);
   const lines = splitDataAndComments(readCsvLines(dataPath));
-  const controlPath = dataPath.replace(/\.csv$/, '.control.csv');
-  const controlLines = existsSync(controlPath) ? readCsvLines(controlPath).map((l) => l.line) : [];
-  const controlRows = controlLines.length > 0 ? controlLines.slice(1).map(parseCsvLine) : [];
   const substitute = (value: string, fileLine: number) =>
     value.replace(/\$\{(\w+)\}/g, (_m, name: string) => {
       // ${today}: the date the run is made (YYYY-MM-DD), unless a file sets it
@@ -133,21 +101,28 @@ export function loadSteps(dataPath: string, vars: Record<string, string> = {}, i
     });
 
   const out: Step[] = [];
-  lines.forEach((entry, i) => {
-    const [screen_name, ...rawValues] = parseCsvLine(entry.line);
-    const values = rawValues.map((v) => substitute(v, entry.fileLine));
+  lines.forEach((entry) => {
+    const [screen_name, ...cells] = parseCsvLine(entry.line);
+    let n = cells.length;
+    while (n > 0 && NOTE.test(cells[n - 1])) n--;
+    const values = cells.slice(0, n).map((v) => substitute(v, entry.fileLine));
+    const notes = cells.slice(n).map((v) => substitute(v, entry.fileLine));
+    const note = (name: string) => notes.find((x) => x === '@' + name || x.startsWith('@' + name + ':'));
+    const after = (name: string) => note(name)?.slice(name.length + 2) ?? '';
     if (screen_name === 'Include') {
       out.push(...loadSteps(join(dirname(dataPath), values[0]), vars, [...including, dataPath]));
       return;
     }
     if (screen_name === 'Set') { vars[values[0]] = values[1] ?? ''; return; }
     if (screen_name === 'Default') { if (!(values[0] in vars)) vars[values[0]] = values[1] ?? ''; return; }
-    const control = (controlRows[i] ?? []).map((v) => substitute(v, entry.fileLine));
-    out.push({ index: 0, file_line: entry.fileLine, file: dataPath, screen_name, values, path: control[0] ?? '', verify: control[1] ?? '', screenshot: control[2] ?? '', skip: (control[3] ?? '').toLowerCase() === 'true', comment: entry.comment });
+    out.push({ index: 0, file_line: entry.fileLine, file: dataPath, screen_name, values, path: note('api') ? 'api' : note('ui-only') ? 'ui-only' : '', verify: after('check'), screenshot: after('picture'), skip: !!note('skip'), comment: entry.comment });
   });
   if (including.length === 0) out.forEach((step, i) => { step.index = i + 1; });
   return out;
 }
+
+// A row's trailing notes: what a value never is.
+const NOTE = /^@(api|ui-only|skip|check:[\w${}]+|picture:\S+)$/;
 
 // {{fieldName}} templating — see docs/pm-testing-e2e.md "Field types and action sequences".
 function resolveSelectorTemplate(selector: string, args: Record<string, string>): string {
@@ -262,7 +237,7 @@ async function waitUntil(check: () => Promise<boolean>, what: string, ms = 10_00
   }
 }
 
-/** The browser-only screens (screen_kind `ui` in screens.csv): a gesture
+/** The browser-only screens (Mode `ui` in steps.entities): a gesture
  * or a check of what the page shows, with no backend call of its own.
  * Each takes the step's named fields. On the api and text paths they are
  * skipped, since there is no page; the data a test builds is checked on
@@ -369,7 +344,7 @@ export async function runStepViaUi(page: Page, step: Step, screens: Map<string, 
     if (!hasAnyRealUiWiring) {
       return {
         ok: false,
-        error: `screens.csv has no real UI wiring (ui_path/open_selector/submit_selector/field_selector) for screen "${step.screen_name}" - only api_function is set, so there is no browser interaction to perform. This screen's UI path has never actually been implemented/tested.`,
+        error: `steps.entities has no real UI wiring (Path/Opens/Submits/Selector) for screen "${step.screen_name}" - only api_function is set, so there is no browser interaction to perform. This screen's UI path has never actually been implemented/tested.`,
       };
     }
     // A page already open is opened again when a step through the API has
@@ -518,12 +493,12 @@ async function main() {
   const args = process.argv.slice(2);
   const dataPath = args[0];
   if (!dataPath) {
-    console.error('Usage: step-runner <data.csv> [--screens screens.csv] [--lint] [--pretty] [--path api|ui|text] [--steps N] [--only N] [--skip N] [--until N] [--non-interactive] [--delay MS] [--ui] [--screenshot-dir DIR] [--verify NAME] [--screenshot NAME] [--fallback-to-api] [--verify-via-recording] [--timing-file FILE] [--list-screenshots]');
+    console.error('Usage: step-runner <data.csv> [--screens steps.entities] [--lint] [--pretty] [--path api|ui|text] [--steps N] [--only N] [--skip N] [--until N] [--non-interactive] [--delay MS] [--ui] [--screenshot-dir DIR] [--verify NAME] [--screenshot NAME] [--fallback-to-api] [--verify-via-recording] [--timing-file FILE] [--list-screenshots]');
     process.exit(1);
   }
-  // The one screen registry: beside the data file, else shared-fixtures/screens.csv.
-  const besideData = dataPath.replace(/[^/]+$/, 'screens.csv');
-  const screensPath = args.includes('--screens') ? args[args.indexOf('--screens') + 1] : existsSync(besideData) ? besideData : join(__dirname, '../../shared-fixtures/screens.csv');
+  // The step screens: beside the data file, else shared-fixtures/steps.entities.
+  const besideData = dataPath.replace(/[^/]+$/, 'steps.entities');
+  const screensPath = args.includes('--screens') ? args[args.indexOf('--screens') + 1] : existsSync(besideData) ? besideData : undefined;
   const path = args.includes('--path') ? args[args.indexOf('--path') + 1] : 'api';
   const stepsArg = args.includes('--steps') ? Number(args[args.indexOf('--steps') + 1]) : 1;
   const nonInteractive = args.includes('--non-interactive');
@@ -546,7 +521,7 @@ async function main() {
   }
 
   const screens = loadScreens(screensPath);
-  let allSteps = loadSteps(dataPath);
+  let allSteps = withChecks(loadSteps(dataPath), screens);
   if (skipN > 0) allSteps = allSteps.filter((s) => s.index > skipN);
   if (untilN !== undefined) allSteps = allSteps.filter((s) => s.index <= untilN);
   allSteps = allSteps.filter((s) => !s.skip);
@@ -555,7 +530,7 @@ async function main() {
     allSteps = allSteps.map((s) => ({ ...s, verify: inlineVerify ?? s.verify, screenshot: inlineScreenshot ?? s.screenshot }));
   }
 
-  // Every picture the data files' screenshot columns take (every .csv
+  // Every picture the data files' rows take (`@picture:`; every .csv
   // argument is one), as "data file<TAB>picture" lines, both relative to
   // the repository (scripts/manual-pictures.ts reads these).
   if (args.includes('--list-screenshots')) {
