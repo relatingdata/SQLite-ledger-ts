@@ -20,6 +20,7 @@ vocabulary and translation entities, by key.
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
 | `Contact Types`, `Location Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), location, address, phone or contact person can be | Written here; the core loads them at installation |
 | `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `(Header . yes)` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
+| `Kinds` | Kind of thing | Written here. A record kind (`Location`, `Item`) also declares where a business keeps its records (`Under`, a branch) and their fields in order (kind `Field`): `Name` (the column a call reads it as), `Relation` (the relation that holds it) and, for a field that names another thing, `Within` (the branch that thing is found in). See "Record kinds" below |
 
 A component or screen records its `Title`, the calls it makes
 (`Calls <name>` → the call), its `Source` file, and in document order its
@@ -40,6 +41,29 @@ are ordered, through the
 The file is the source. After editing it by hand, `make
 format-application-config` (`backend/scripts/entities-format.ts`)
 rewrites it in canonical form.
+
+## Record kinds
+
+A kind that declares its fields is a record kind. The core's functions
+read and write its records from that declaration, so a field is named
+once:
+
+- `records-of`: the business's records of a kind, not retired (the
+  things of that kind under its `Under` branch).
+- `record-header` and `record-row`: `name`, then each field's
+  `Name`; and a record's name, then each field: the name of the thing it
+  names, or its value (`""` when it has none).
+- `record-make` and `record-set`: the business's record of a name, made
+  when there is none; and its fields set from values in field order (a
+  blank value clears a value, and leaves a named thing as it is; a named
+  thing is the business's own, made now if it was only the
+  application's).
+
+`Location` (`listLocations`, `getLocationByName`, `saveLocation`,
+`createAndConfigureLocation`) and `Item` (`listItems`) are record kinds;
+a call adds what is not a field (whether a location is the business's
+billing location; an item's sources and the page's total). The other
+kinds keep their own functions until they move.
 
 ## The frontend's calls
 

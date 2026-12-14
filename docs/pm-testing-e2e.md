@@ -101,8 +101,10 @@ format-application-config` rewrites it in canonical form too.
 ```lisp
 ("Create Business" :Step (Path . "/setup/new-business") (Call . createBusiness)
                          (Submits . "button:has-text('Create Business')") (Check . business_exists)
-  (a0 :Field (Name . businessName) (Selector . "input[placeholder='e.g. Corner Store Pty Ltd']"))
-  (a1 :Field (Name . financialYearLabel) (Selector . "input[placeholder='e.g. 2026-27']"))
+  (a0 :Field (Name . businessName) (Field . businessName))
+  (a1 :Field (Name . financialYearLabel) (Field . financialYear))
+  (a2 :Field (Name . businessType)
+             (Selector . "fieldset:has(> legend:text-is('Business type')) select") (Type . select))
   ...)
 ```
 
@@ -123,9 +125,15 @@ format-application-config` rewrites it in canonical form too.
   (`@check:`). Every check a step makes is its screen's own unless the
   row says otherwise; there is no list of checks apart from the steps.
 - **Fields**, in the data row's order: `Name` (what the call's argument
-  is called), `Selector` (its Playwright selector, none for a value
-  the page already knows) and `Type` (`text` when none: `select`,
-  `check` and the others below).
+  is called), where it goes on the page and `Type` (`text` when none:
+  `select`, `check` and the others below). Where it goes is the field of
+  the generated screen at `Path` it fills (`Field`, that field's `Name`
+  in the screen's entities), whose selector is the one the generator
+  draws for it (an input, or a textarea, by its placeholder; else the
+  select or input of the fieldset its label heads:
+  `screenFieldSelector`); or, for a page that is not generated or a
+  place no field names, a Playwright selector of its own (`Selector`);
+  or neither, for a value the page already knows.
 - **`Mode`**:
   - none (`data`): a form the browser fills and submits, or the
     `Call` the API path makes.
@@ -208,6 +216,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "parseCsvLine: quoted fields with embedded commas" (`backend/scripts/step-runner.test.ts`)
 - "parseCsvLine: doubled quotes inside a quoted field" (`backend/scripts/step-runner.test.ts`)
 - "loadScreens: reads each step screen with its fields in order and its check" (`backend/scripts/step-runner.test.ts`)
+- "screenFieldSelector: a step field that names its screen's field takes the selector the generator draws" (`backend/scripts/step-runner.test.ts`)
 - "loadSteps: reads a purely positional data file with no header row" (`backend/scripts/step-runner.test.ts`)
 - "loadSteps: a row's trailing @ cells are its notes, not values" (`backend/scripts/step-runner.test.ts`)
 - "withChecks: a step makes its screen's check unless its row names another, or none" (`backend/scripts/step-runner.test.ts`)

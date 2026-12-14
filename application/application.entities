@@ -6125,7 +6125,7 @@
       (getLocationByName :Call
         (Client . getLocationByName)
         (Do . (lambda (name) (let ((i (inst session 'undefined 'undefined))) (tuple 'row (location-row i (location i name))))))
-        (Reads . "(f): LocationRecord => ({ name: f[0], city: f[1], location_type: f[2], is_billing_address: f[3] === 'true', bottle_capacity: f[4] === '' ? null : Number(f[4]), carton_capacity: f[5] === '' ? null : Number(f[5]), timezone: f[6], })")
+        (Reads . "(f): LocationRecord => ({ name: f[0], city: f[1], location_type: f[2], bottle_capacity: f[3] === '' ? null : Number(f[3]), carton_capacity: f[4] === '' ? null : Number(f[4]), timezone: f[5], is_billing_address: f[6] === 'true', })")
         (Takes . "name: string")
         (- :Parameter (Name . name)))
       (getLocationCurrencies :Call
@@ -7133,14 +7133,12 @@
         (Do . (lambda (businessName limit offset)
               (let* ((i (inst session businessName 'undefined))
                  (items (items-of i))
-                 (rows (lists:map (lambda (it) (list (name it) (value-or (id it) #"Description" #"") (value-or (id it) #"Unit Of Measure" #"")
-                                                     (value-or (id it) #"Barcode" #"") (value-or (id it) #"Retail Price" #"")
-                                                     (length (item-sources it)) (value-or (id it) #"Storage Origin" #"") #"" (length items)))
+                 (rows (lists:map (lambda (it) (++ (record-row it #"Item") (list (length (item-sources it)) #"" (length items))))
                                   items))
                  (from (case (to-number offset) ('undefined 0) (o o)))
                  (page (if (blank? limit) rows (lists:sublist rows (+ from 1) (n limit)))))
-              (tuple 'table (list #"name" #"description" #"unit_of_measure" #"upc" #"retail_price_minor" #"source_count" #"storage_origin" #"product" #"totalCount")
-                   (if (=:= page '()) (list (list #"" #"" #"" #"" #"" 0 #"" #"" 0)) page)))))
+              (let ((header (++ (record-header #"Item") (list #"source_count" #"product" #"totalCount"))))
+                (tuple 'table header (if (=:= page '()) (list (lists:map (lambda (_) #"") header)) page))))))
         (Doc . "// business is required \u2014 items are scoped per business, see docs/pm-frontend-reference.md.")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . limit))
@@ -7190,8 +7188,8 @@
         (Client . listLocations)
         (Do . (lambda (businessName)
               (let ((i (inst session businessName 'undefined)))
-              (tuple 'table (list #"name" #"city" #"location_type" #"is_billing_address" #"bottle_capacity" #"carton_capacity" #"timezone")
-                   (lists:map (lambda (l) (location-row i l)) (locations-of i))))))
+              (tuple 'table (++ (record-header #"Location") (list #"is_billing_address"))
+                   (lists:map (lambda (l) (location-row i l)) (records-of i #"Location"))))))
         (Reads . "(f): LocationRecord => ({ name: f.name, city: f.city, location_type: f.location_type, is_billing_address: f.is_billing_address === 'true', bottle_capacity: f.bottle_capacity === '' ? null : Number(f.bottle_capacity), carton_capacity: f.carton_capacity === '' ? null : Number(f.carton_capacity), timezone: f.timezone, })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
@@ -10842,8 +10840,7 @@
         (Do . (lambda (item)
                 (lists:filter (lambda (c) (andalso (=/= (string:prefix (name c) #"Source: ") 'nomatch) (=/= (map-get c 'relation) 'undefined)))
                               (children (id item))))))
-      (items-of :Function
-        (Do . (lambda (i) (let ((root (existing-branch i #"Items"))) (if (=:= root 'undefined) '() (things (id root) #"Item"))))))
+      (items-of :Function (Do . (lambda (i) (records-of i #"Item"))))
       (job :Function
         (Do . (lambda (i job-name)
                 ;; A job: map name, customer, status, cards, materials,
@@ -10985,9 +10982,9 @@
                     ('false #""))))))
       (location-row :Function
         (Do . (lambda (i l)
-                (list (name l) (value-or (id l) #"City" #"") (related-name (id l) #"Location Type")
-                      (=:= (value (core:business i) #"Billing Location") (name l))
-                      (value-or (id l) #"Bottle Capacity" #"") (value-or (id l) #"Carton Capacity" #"") (value-or (id l) #"Timezone" #"")))))
+                ;; The location as its kind declares it, then whether it is the
+                ;; business's billing location.
+                (++ (record-row l #"Location") (list (=:= (value (core:business i) #"Billing Location") (name l)))))))
       (location-types :Function
         (Do . (lambda (i)
                 ;; The location types: the application's, then the business's own.
@@ -10996,8 +10993,7 @@
                                    (case (existing-branch i #"Location Types")
                                      ('undefined '())
                                      (own (lists:map (fun name 1) (things (id own) #"Location Type"))))))))))
-      (locations-of :Function
-        (Do . (lambda (i) (let ((root (existing-branch i #"Locations"))) (if (=:= root 'undefined) '() (things (id root) #"Location"))))))
+      (locations-of :Function (Do . (lambda (i) (records-of i #"Location"))))
       (locked-through :Function
         (Do . (lambda (i account)
                 (case (under (core:business i) (list #"Bank Statements" account))
@@ -11857,6 +11853,46 @@
                   (relate i (id node) #"Quantity" (num quantity))
                   (relate i (id node) #"Cost" (num cost))
                   card))))
+      (record-fields :Function
+        (Do . (lambda (kind)
+                ;; A record kind's fields, as declared on its kind (Application /
+                ;; Kinds): #(Name Relation Within), Within the branch a field that
+                ;; names another thing finds it in ('undefined for a value).
+                (lists:map (lambda (f) (tuple (value (id f) #"Name") (value (id f) #"Relation") (value (id f) #"Within")))
+                           (things (id (at (list #"Application" #"Kinds" kind))) #"Field")))))
+      (record-header :Function
+        (Do . (lambda (kind) (cons #"name" (lists:map (lambda (f) (element 1 f)) (record-fields kind))))))
+      (record-make :Function
+        (Do . (lambda (i kind record-name)
+                ;; The business's record of that name and kind, made under its
+                ;; branch when there is none.
+                (let ((under (value (id (at (list #"Application" #"Kinds" kind))) #"Under")))
+                  (case (existing i under record-name)
+                    ('undefined (thing-in i under record-name kind))
+                    (found found))))))
+      (record-row :Function
+        (Do . (lambda (r kind)
+                ;; A record's name, then each of its kind's fields: the name of
+                ;; the thing it names, or its value ("" when it has none).
+                (cons (name r)
+                      (lists:map (lambda (f)
+                                   (case f
+                                     ((tuple _ relation 'undefined) (value-or (id r) relation #""))
+                                     ((tuple _ relation _) (related-name (id r) relation))))
+                                 (record-fields kind))))))
+      (record-set :Function
+        (Do . (lambda (i r kind values)
+                ;; Each field of a record from values, in its kind's field order:
+                ;; a blank value clears it; one that names a thing (a thing of the
+                ;; kind its relation is named for, in its Within) relates the
+                ;; business's own, made now if it was only the application's.
+                (lists:foreach
+                  (lambda (fv)
+                    (let (((tuple (tuple _ relation within) v) fv))
+                      (cond ((blank? v) (if (=:= within 'undefined) (relate i (id r) relation 'null)))
+                            ((=:= within 'undefined) (relate i (id r) relation (string:trim v)))
+                            ('true (relate i (id r) relation (id (localise i within (string:trim v) relation)))))))
+                  (lists:zip (record-fields kind) values)))))
       (record-settlement :Function
         (Do . (lambda (i type counterparty reference amount date description lines approved)
                 ;; A receipt (AR) or payment (AP) posted and allocated in one
@@ -11900,6 +11936,13 @@
                                        note-name))
                                    #"")))
                       (tuple used total note)))))))
+      (records-of :Function
+        (Do . (lambda (i kind)
+                ;; The business's records of a kind, not retired: the things of
+                ;; that kind under its branch (the kind's Under).
+                (case (existing-branch i (value (id (at (list #"Application" #"Kinds" kind))) #"Under"))
+                  ('undefined '())
+                  (branch (things (id branch) kind))))))
       (recurring-journals :Function
         (Do . (lambda (i)
                 (lists:sort (lambda (a b) (=< (tuple (map-get a 'start) (map-get a 'reference)) (tuple (map-get b 'start) (map-get b 'reference))))
@@ -12165,13 +12208,8 @@
         (Do . (lambda (i location-name city location-type billing bottles cartons timezone)
                 (core:transaction (core)
                   (lambda ()
-                    (let ((l (case (existing i #"Locations" location-name)
-                               ('undefined (thing-in i #"Locations" location-name #"Location"))
-                               (found found))))
-                      (lists:foreach (lambda (rv) (relate i (id l) (element 1 rv) (if (blank? (element 2 rv)) 'null (string:trim (element 2 rv)))))
-                                     (list (tuple #"City" city) (tuple #"Bottle Capacity" bottles) (tuple #"Carton Capacity" cartons) (tuple #"Timezone" timezone)))
-                      (if (not (blank? location-type))
-                        (relate i (id l) #"Location Type" (id (localise i #"Location Types" location-type #"Location Type"))))
+                    (let ((l (record-make i #"Location" location-name)))
+                      (record-set i l #"Location" (list city location-type bottles cartons timezone))
                       (if (=:= billing #"true") (relate i (core:business i) #"Billing Location" (name l)))))))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
@@ -13080,13 +13118,27 @@
       (Hierarchy)
       (Invoice)
       ("Invoice Line")
-      (Item)
+      (Item
+        (Doc . "A thing the business buys, makes or sells. Kept under its Items.")
+        (Under . Items)
+        (a0 :Field (Name . description) (Relation . Description))
+        (a1 :Field (Name . unit_of_measure) (Relation . "Unit Of Measure"))
+        (a2 :Field (Name . upc) (Relation . Barcode))
+        (a3 :Field (Name . retail_price_minor) (Relation . "Retail Price"))
+        (a4 :Field (Name . storage_origin) (Relation . "Storage Origin")))
       (Job)
       ("Job Card")
       (Language)
       (Ledger)
       (Line)
-      (Location)
+      (Location
+        (Doc . "A business's location: a shop, a warehouse, an office. Kept under its Locations.")
+        (Under . Locations)
+        (a0 :Field (Name . city) (Relation . City))
+        (a1 :Field (Name . location_type) (Relation . "Location Type") (Within . "Location Types"))
+        (a2 :Field (Name . bottle_capacity) (Relation . "Bottle Capacity"))
+        (a3 :Field (Name . carton_capacity) (Relation . "Carton Capacity"))
+        (a4 :Field (Name . timezone) (Relation . Timezone)))
       ("Location Type")
       ("Menu Link")
       ("Menu Section" (Ordered > /Root/Active))

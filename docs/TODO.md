@@ -7,17 +7,19 @@ from this list.
 
 ## Simplifications agreed (2026-12-13)
 
-- **Record kinds**: each kind of record (contact, item, location,
-  hierarchy, user, word…) declares its fields once in
-  `application/application.entities`, and its create, read, list,
-  change and retire calls are made from that declaration.
-- **Step screens from the screens**: the step screens
-  (`shared-fixtures/steps.entities`) name their own selectors; they
-  could be read from the generated screens' fields instead.
-- **Behaviours as declarations**: the screens' behaviours and some of
-  the API's reads are TypeScript kept in the entities; the common
-  shapes (one call with the form's values, a message back) could be
-  declared instead.
+- **More record kinds**: Location and Item declare their fields
+  (Programmer's Manual, "Record kinds"); contacts, hierarchies, users,
+  words and the rest still read and write their own, and an item's
+  changes and lookups do not use its declaration yet.
+- **More step fields from the screens**: 73 step fields name their
+  generated screen's field; the rest keep a selector of their own (pages
+  not generated, positions such as `select >> nth=1`, and dates), which
+  would need the screens' fields to say more.
+- **Behaviours as declarations: considered, not done.** Of the 356
+  behaviours the commonest shapes (a list of names as options, one call
+  then a message) are a handful each, and each varies in what it sends
+  and says; a declaration of them would hold the same TypeScript in
+  smaller pieces. They stay TypeScript, kept in the entities.
 - **Product and location as tags** on journal lines rather than an
   account each.
 

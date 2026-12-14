@@ -60,6 +60,23 @@ test('loadScreens: reads each step screen with its fields in order and its check
   assert.deepEqual(login.fields.map((f) => [f.position, f.field_name, f.field_selector, f.field_type]), [[1, 'username', 'input#user', 'text'], [2, 'password', 'input#pw', 'text_enter']]);
 });
 
+test('screenFieldSelector: a step field that names its screen\'s field takes the selector the generator draws', async () => {
+  const { screenFieldSelector } = await import('./step-screens.ts');
+  const dir = tempDir();
+  const path = join(dir, 'app.entities');
+  writeFileSync(
+    path,
+    '(Root\n  (Active)\n  (Application\n    (Kinds\n      (Field (Ordered > /Root/Active))\n      (Screen))\n    (Screens\n' +
+      '      ("/places" :Screen\n' +
+      '        (a0 :Field (Name . city) (Placeholder . "e.g. Brisbane"))\n' +
+      '        (a1 :Field (Name . kind) (Label . Type) (Choices . kinds))\n' +
+      '        (a2 :Field (Name . note) (Control . textarea) (Placeholder . "optional"))))))\n'
+  );
+  assert.equal(screenFieldSelector('/places', 'city', path), "input[placeholder='e.g. Brisbane']");
+  assert.equal(screenFieldSelector('/places', 'kind', path), "fieldset:has(> legend:text-is('Type')) select");
+  assert.equal(screenFieldSelector('/places', 'note', path), "textarea[placeholder='optional']");
+});
+
 test('loadSteps: reads a purely positional data file with no header row', () => {
   const dir = tempDir();
   const path = join(dir, 'data.csv');
