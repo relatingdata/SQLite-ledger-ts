@@ -3136,5 +3136,11 @@
 "Set Translation","Configuration","Arabic","\u{627}\u{644}\u{625}\u{639}\u{62f}\u{627}\u{62f}\u{627}\u{62a}"
 "Set Translation","Better Brighter Multi-Ledger","Hebrew","\u{5d1}\u{5d8}\u{5e8} \u{5d1}\u{5e8}\u{5d9}\u{5d9}\u{5d8}\u{5e8} \u{5de}\u{5d0}\u{5dc}\u{5d8}\u{5d9}-\u{5dc}\u{5d3}\u{5d2}\u{5f3}\u{5e8}"
 "Set Translation","Better Brighter Multi-Ledger","Arabic","\u{628}\u{64a}\u{62a}\u{631} \u{628}\u{631}\u{627}\u{64a}\u{62a}\u{631} \u{645}\u{644}\u{62a}\u{64a} \u{644}\u{64a}\u{62f}\u{62c}\u{631}"
+"Set Translation","virtual","German","virtuell"
+"Set Translation","virtual","French","virtuel"
+"Set Translation","virtual","Danish","virtuel"
+"Set Translation","virtual","Italian","virtuale"
+"Set Translation","virtual","Hebrew","\u{5d5}\u{5d9}\u{5e8}\u{5d8}\u{5d5}\u{5d0}\u{5dc}\u{5d9}"
+"Set Translation","virtual","Arabic","\u{627}\u{641}\u{62a}\u{631}\u{627}\u{636}\u{64a}"
 # Languages these concepts were missing, written by Claude (" (C)").
 "Include","translations-claude-existing.csv"

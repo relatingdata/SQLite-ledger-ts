@@ -34,6 +34,13 @@ Partners' Drawings; a **company** (Pty Ltd or incorporated) has Share
 Capital, Reserves and Dividends. All of them have Retained Earnings and
 the same assets, liabilities, income and expenses.
 
+Under Sales Revenue, Cost of Goods Sold, Inventory and Write-offs there
+is one account for each item at each location (or each item, or each
+location, or one account, General, when the business has no items or
+locations). None of them is created until the first sale, purchase or
+write-off that needs it; until then the Chart of Accounts shows each as
+**virtual**, in italics, so the whole chart is visible from the start.
+
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 
 ## Business Setup --- divisions, locations, employees

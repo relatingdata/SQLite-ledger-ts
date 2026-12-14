@@ -78,11 +78,23 @@ Sold, Inventory and Write-offs. The posting accounts under each are the
 Cartesian product Location × Item (`product`, `product-account`). A dimension the business does not use drops
 out: with neither, the null product is one simple posting account,
 `General`; with items only there is one account per item; with both, one
-per item at each location. An account of the product is created by the
-first posting that needs it. Quantities live beside the money under
+per item at each location. There is one account per product, never a
+tag on a journal line: an account of the product is created by the
+first posting that needs it. Until then the chart shows it as
+**virtual** (`virtual-products`, `product-names`): `getAccounts`
+lists, after each mandatory header, the products not opened under it,
+with `virtual` true and not postable by hand (an operation's posting
+opens it); the chart's own accounts not opened yet are virtual too. On
+the Chart of Accounts screen a virtual account is tagged *virtual* and
+choosing it shows nothing.
+Quantities live beside the money under
 `Quantities` (`quantity-account`), in the item's own unit, and
 commitments under `Memorandum` (`memo-account`); neither appears on a
 statement. `account-types` names the five statement types.
+
+Tested by:
+
+- "the chart shows each Cartesian product account as virtual until the first posting to it opens it" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 

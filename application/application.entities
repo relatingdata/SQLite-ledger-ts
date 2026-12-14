@@ -3603,13 +3603,15 @@
                      const nodes = accounts.map((x, n) => ({ id: n + 1, name: x.name, parent_id: x.parent ? ids.get(x.parent) ?? null : null, relation_id: null, accountnumber: null, balance_minor: x.balance_minor || null }));
                      return toTreePaths(nodes as EntityNode[]).map((n) => ({
                        path: n.path,
-                       id: accounts[n.id - 1].name,
+                       id: accounts[n.id - 1].virtual ? undefined : accounts[n.id - 1].name,
                        name: t(n.name),
-                       tags: n.balance_minor ? [{ text: money(n.balance_minor), class: `mono balance-tag ${n.balance_minor > 0 ? 'amount-debit' : 'amount-credit'}` }] : [],
+                       tags: accounts[n.id - 1].virtual ? [{ text: t('virtual'), class: 'virtual-tag' }]
+                         : n.balance_minor ? [{ text: money(n.balance_minor), class: `mono balance-tag ${n.balance_minor > 0 ? 'amount-debit' : 'amount-credit'}` }] : [],
                      }));
                    }")
           (Doc . "/** The session business's chart of accounts: every account under it,
-                   * with its account number and any balance. */"))
+                   * with any balance; a virtual one (not opened yet: the first posting
+                   * to it opens it) is tagged virtual and choosing it shows nothing. */"))
         (entityTree :Behaviour
           (Code . "async () =>
                      toTreePaths(await getEntityTree()).map((n) => ({
@@ -5348,9 +5350,10 @@
         (As . table)
         (Client . getAccounts)
         (Do . (lambda (businessName ledger)
-                (tuple 'table (list #"name" #"type" #"parent" #"header" #"postable" #"unit" #"balance_minor")
-                       (lists:map (lambda (a) (lists:sublist (tuple_to_list a) 7)) (accounts-list (inst session businessName ledger))))))
-        (Doc . "/** The business's accounts: its chart and what it has opened below it. */")
+                (tuple 'table (list #"name" #"type" #"parent" #"header" #"postable" #"unit" #"balance_minor" #"virtual")
+                       (lists:map (lambda (a) (++ (lists:sublist (tuple_to_list a) 7) (list (element 9 a)))) (accounts-list (inst session businessName ledger))))))
+        (Doc . "/** The business's accounts: its chart and what it has opened below it, and, virtual,
+                   * what the first posting to it will open (its Cartesian products among them). */")
         (Gives . Account)
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . businessName))
@@ -9324,7 +9327,10 @@
         (Do . (lambda (i)
                 ;; The business's accounts in the chart's order: each type, then
                 ;; what is under it: the ones it opened, then the chart's it has
-                ;; not: #(Name Type Parent Header Postable Unit Balance).
+                ;; not, and under each mandatory header the products it has not
+                ;; opened yet (virtual-products): #(Name Type Parent Header
+                ;; Postable Unit Balance Prototype Virtual), Virtual true for an
+                ;; account the first posting to it opens.
                 (let* ((root (accounts-root i))
                        (tops (lists:map (lambda (t) (tuple (case (prototype-of (id t)) ('undefined (name t)) (p (name p))) t))
                                         (things (id root) #"Account")))
@@ -9333,7 +9339,7 @@
                                   (lambda (a)
                                     (let ((below (things (id a) #"Account")) (header (header? (id a))))
                                       (cons (tuple (name a) type parent header (orelse header (=:= below '())) (unit-of (id a)) (balance (id a))
-                                                   (case (prototype-of (id a)) ('undefined 'undefined) (p (id p))))
+                                                   (case (prototype-of (id a)) ('undefined 'undefined) (p (id p))) 'false)
                                             (funcall self self a type (name a)))))
                                   (things (id node) #"Account"))))
                        (chart (lambda (self node type parent opened)
@@ -9341,7 +9347,7 @@
                                   (lambda (a)
                                     (let ((below (things (id a) #"Account")) (header (is (id a) #"Header")))
                                       (++ (if (lists:member (id a) opened) '()
-                                            (list (tuple (name a) type parent header (orelse header (=:= below '())) (value-or (id a) #"Unit" #"") 0 'undefined)))
+                                            (list (tuple (name a) type parent header (orelse header (=:= below '())) (value-or (id a) #"Unit" #"") 0 'undefined 'true)))
                                           (funcall self self a type (name a) opened))))
                                   (things (id node) #"Account")))))
                   (lists:flatmap
@@ -9351,7 +9357,7 @@
                              (theirs (case (find-named (id (chart-root i)) type #"Account")
                                        ('undefined '())
                                        (p (funcall chart chart p type type opened)))))
-                        (++ (list (tuple type type #"" 'false 'false #"" 0 'undefined)) mine theirs)))
+                        (virtual-products i (++ (list (tuple type type #"" 'false 'false #"" 0 'undefined 'false)) mine theirs))))
                     (account-types))))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
       (active :Function (Do . (lambda () (core:active (core)))))
@@ -11050,6 +11056,8 @@
                                              #": a resource was double-booked elsewhere."))))
                         (relate i (id project) #"Schedule Risk" risk)
                         (relate i (id milestone) #"Schedule Risk" risk))))))))
+      (mandatory-headers :Function
+        (Do . (lambda () (list #"Sales Revenue" #"Cost of Goods Sold" #"Inventory" #"Write-offs"))))
       (mark-delivered :Function
         (Do . (lambda (i dispatch date)
                 (case (existing i #"Shipments" dispatch)
@@ -11651,6 +11659,18 @@
                                    ('true '())))
                        (parts (++ head (lists:map (lambda (e) (name (element 2 e))) (lists:sort (map-get product 'extra))))))
                   (if (=:= parts '()) #"General" (cat (lists:join (cat (list #" " (em-dash) #" ")) parts)))))))
+      (product-names :Function
+        (Do . (lambda (i)
+                ;; The names of the business's minimal Cartesian product, Item x
+                ;; Location: a dimension it has none of drops out, and with
+                ;; neither there is one, General.
+                (let ((items (items-of i)) (locations (locations-of i)))
+                  (lists:map (fun product-name 1)
+                             (case (tuple items locations)
+                               ((tuple '() '()) (list (product 'undefined 'undefined)))
+                               ((tuple _ '()) (lists:map (lambda (it) (product it 'undefined)) items))
+                               ((tuple '() _) (lists:map (lambda (l) (product 'undefined l)) locations))
+                               (_ (lists:flatmap (lambda (it) (lists:map (lambda (l) (product it l)) locations)) items))))))))
       (product-under :Function
         (Do . (lambda (i parent product unit)
                 ;; The one account under a parent for a product, made by the
@@ -13048,6 +13068,24 @@
                    (=:= (crypto:pbkdf2_hmac 'sha256 password (binary:decode_hex salt) (binary_to_integer rounds) 32)
                         (binary:decode_hex hash)))
                   (_ 'false)))))
+      (virtual-products :Function
+        (Do . (lambda (i rows)
+                ;; rows with, after each mandatory header, the products of the
+                ;; business (product-names) not opened under it yet: virtual,
+                ;; opened by the first posting to them (an operation's), so not
+                ;; postable by hand.
+                (let ((names (product-names i)))
+                  (lists:flatmap
+                    (lambda (r)
+                      (if (andalso (lists:member (element 1 r) (mandatory-headers)) (element 4 r))
+                        (cons r (lists:filtermap
+                                  (lambda (n)
+                                    (if (lists:any (lambda (o) (andalso (=:= (element 1 o) n) (=:= (element 3 o) (element 1 r)))) rows)
+                                      'false
+                                      (tuple 'true (tuple n (element 2 r) (element 1 r) 'false 'false #"" 0 'undefined 'true))))
+                                  names))
+                        (list r)))
+                    rows)))))
       (vocabulary-word :Function
         (Do . (lambda (i word)
                 ;; A word of the vocabulary the session changes, if there is one:
@@ -13921,14 +13959,16 @@
       (Account :Record
         (Doc . "/** One of the business's accounts: its type (Asset, Liability, Equity,
                  * Income, Expense), the account it is under, whether it can be posted
-                 * to, what it counts in ('' for money) and its balance in the ledger. */")
+                 * to, what it counts in ('' for money) and its balance in the ledger, and
+                 * whether it is virtual: not opened yet, the first posting to it opens it. */")
         (- :Field (Name . name))
         (- :Field (Name . type))
         (- :Field (Name . parent))
         (- :Field (Name . header) (Type . boolean))
         (- :Field (Name . postable) (Type . boolean))
         (- :Field (Name . unit))
-        (- :Field (Name . balance_minor) (Type . number)))
+        (- :Field (Name . balance_minor) (Type . number))
+        (- :Field (Name . virtual) (Type . boolean)))
       (AccountStatementLine :Record
         (Doc . "// Named AccountStatementLine (not StatementLine) to avoid colliding with
                 // the unrelated, invoice-based StatementLine interface declared later in
@@ -18836,6 +18876,11 @@
         (font-size . "var(--font-size-small)")
         (margin-right . "0.6rem"))
       (- :Rule (Selector . ".balance-tag") (font-size . "var(--font-size-small)"))
+      (- :Rule
+        (Selector . ".virtual-tag")
+        (color . "var(--ink-soft)")
+        (font-size . "var(--font-size-small)")
+        (font-style . italic))
       (- :Rule
         (Selector . ".intro code")
         (background . "var(--rule)")

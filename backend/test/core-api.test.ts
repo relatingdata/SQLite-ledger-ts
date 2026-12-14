@@ -94,6 +94,29 @@ test('the session holds the user, the business and the ledger; a form never has 
   assert.equal((await call(token, 'whoAmI')).status, 401);
 });
 
+test('the chart shows each Cartesian product account as virtual until the first posting to it opens it', async () => {
+  const token = await signIn();
+  assert.equal((await call(token, 'createBusiness', 'Snow', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
+  assert.equal((await call(token, 'switchSession', 'Snow', 'Actual')).body, 'ok');
+  const headers = ['Sales Revenue', 'Cost of Goods Sold', 'Inventory', 'Write-offs'];
+  /** Under each mandatory header, its products: name and whether virtual. */
+  const products = async () => {
+    const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
+    return Object.fromEntries(headers.map((h) => [h, rows.filter((r) => r.parent === h).map((r) => `${r.name}${r.virtual === 'true' ? ' (virtual)' : ''}`)]));
+  };
+  // No item and no location: the one product, General, not opened yet.
+  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['General (virtual)']])));
+  // An item: its products replace General; a posting opens the ones it needs.
+  assert.equal((await call(token, 'createUncategorizedItem', '', 'Snow')).body, 'ok');
+  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['Snow (virtual)']])));
+  assert.equal((await call(token, 'cashPurchaseSimple', '', '', 'Snow', '5', '100', '')).body, 'ok');
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Snow', '2', '200', '')).body, 'ok');
+  assert.deepEqual(await products(), { 'Sales Revenue': ['Snow'], 'Cost of Goods Sold': ['Snow'], Inventory: ['Snow'], 'Write-offs': ['Snow (virtual)'] });
+  // A virtual product is opened by an operation's posting, not posted to by hand.
+  const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
+  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.virtual === 'true').map((r) => r.postable), ['false']);
+});
+
 test("every call takes its step screen's fields, in their order", async () => {
   const { loadScreens } = await import('../scripts/step-screens.ts');
   const screens = new Map([...loadScreens()].map(([name, s]) => [name, { api: s.api_function, fields: s.fields.map((x): [number, string] => [x.position, x.field_name]) }]));

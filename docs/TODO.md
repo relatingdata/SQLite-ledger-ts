@@ -20,8 +20,6 @@ from this list.
   then a message) are a handful each, and each varies in what it sends
   and says; a declaration of them would hold the same TypeScript in
   smaller pieces. They stay TypeScript, kept in the entities.
-- **Product and location as tags** on journal lines rather than an
-  account each.
 
 ## Accounting
 
