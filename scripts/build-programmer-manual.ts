@@ -38,6 +38,7 @@ const PARTS: Parts = [
   ['Part 5 --- Frontend Reference', [
     'pm-frontend-reference.md',
     'pm-translations.md',
+    'tui-design.md',
     'screens-inventory.md',
   ]],
   ['Part 6 --- Testing: Unit, Sanity, and Compile-Level', [
@@ -51,6 +52,9 @@ const PARTS: Parts = [
   ]],
   ['Part 9 --- Naming Glossary', [
     'pm-naming-glossary.md',
+  ]],
+  ['Appendix --- Open Work', [
+    'TODO.md',
   ]],
   ['Appendix --- Claude Skills Index', [
     'pm-skills-index.md',

@@ -207,8 +207,9 @@ further lines are line items (a cart's lines, a journal's lines).
 backend into an `ApiError`, and clear the session on a `401`.
 `callRow` reads a one-line result (`ok,value,…`) and `callTable` a
 header row and data rows. Each call's positional order is its lambda's
-arguments in the entities (its Call in `application/application.entities`). The one other request,
-`request<T>`, fetches `/health` for `checkVersion`.
+arguments in the entities (its Call in `application/application.entities`). There is
+no other request: the running version too is a call (`getHealth`), for
+`checkVersion`.
 `frontend/src/lib/matrix-api.ts` makes its own `/api/call` requests
 (below).
 

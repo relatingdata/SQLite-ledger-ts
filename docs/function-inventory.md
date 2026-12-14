@@ -185,7 +185,7 @@ Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1)
 callRow<T>(name: string, values: (string | undefined)[], parseResult: (fields: string[]) => T): Promise<T>
 ```
 
-Called from: production: api.ts (acceptQuotation ×1, addBankAccount ×1, addBusinessCurrency ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, and 189 more)
+Called from: production: api.ts (acceptQuotation ×1, addBankAccount ×1, addBusinessCurrency ×1, addOrUpdateItemSource ×1, allocatePaymentToInvoice ×1, apiLogin ×1, and 190 more)
 
 **`callTable`** *(exported)*
 
@@ -210,14 +210,6 @@ callRowWithLines<T>(name: string, values: (string | undefined)[], lineItems: (st
 ```
 
 Called from: production: api.ts (completeCashPurchase ×1, completePosSale ×1, createInvoice ×1, createRecurringJournal ×1, dispatchRestockRun ×1, postOnAccountInvoice ×1, and 3 more)
-
-**`request`** *(exported)*
-
-```
-request<T>(path: string, init?: RequestInit, screenName?: string): Promise<T>
-```
-
-Called from: production: api-runtime.ts (checkVersion ×1)
 
 **`parseEntityNode`** *(exported)*
 
@@ -1188,6 +1180,14 @@ getExpiringStock(asOfDate?: string, withinDays?: number): Promise<{ item: string
 ```
 
 Called from: nowhere the compiler could find.
+
+**`getHealth`** *(exported)*
+
+```
+getHealth(): Promise<{ ok: boolean; appVersion: string; }>
+```
+
+Called from: production: api-runtime.ts (checkVersion ×1)
 
 **`getHierarchy`** *(exported)*
 
@@ -6385,7 +6385,7 @@ Called from: nowhere the compiler could find.
 auth.clear(): void
 ```
 
-Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1, request ×1)
+Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1)
 
 **`hasRole`** *(exported)*
 

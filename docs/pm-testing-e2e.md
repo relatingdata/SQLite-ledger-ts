@@ -289,7 +289,7 @@ request shape, without a browser.
 
 The HTTP layer the pages use is the Erlang backend's
 (`server/server.erl`, `server:main`): `POST /api/call` with a
-plain-text body, and `GET /api/health`. Each
+plain-text body, its only mount. Each
 call checks its own session; the mount itself blocks nothing (signing in
 and customer self-registration need no session).
 
@@ -317,9 +317,7 @@ a user is recording, `server.erl` writes one row per call that came with
 an `X-Screen-Name` header (`record_step`): the screen name, then the
 call's values.
 
-The frontend sends `X-Screen-Name` only from `request(path, init,
-screenName)` (`frontend/src/lib/api.ts`), which only `/health` uses,
-and no call passes a screen name. So a recording holds only its two
+No call of the frontend sends `X-Screen-Name`. So a recording holds only its two
 comment lines, and `--verify-via-recording` (`step-runner.ts`) reports
 every UI step as unmatched. Making it work needs the call functions to
 send the screen name.

@@ -21,7 +21,7 @@
 // 2. Dead HTTP route references: any `VERB /path` pattern (the shape
 //    every doc in this repo uses to describe a real HTTP call) whose
 //    path isn't one of the two real, current mounts
-//    (/api/call, /api/health). Since the whole app
+//    (/api/call). Since the whole app
 //    now runs through those two mounts and nothing else, any other
 //    VERB+path combination is almost certainly a leftover description
 //    of a route that was deleted in the ASCII-CSV migration.
@@ -96,13 +96,13 @@ for (const chapter of chapters) {
 
 // --- Check 2: dead HTTP route references -------------------------------
 const routePattern = /\b(GET|POST|PUT|PATCH|DELETE)\s+(\/[\w/:_-]*)/g;
-const liveMounts = ['/api/call', '/api/health'];
+const liveMounts = ['/api/call'];
 for (const chapter of chapters) {
   const content = fs.readFileSync(path.join(docsDir, chapter), 'utf-8');
   for (const m of content.matchAll(routePattern)) {
     const [, verb, routePath] = m;
     if (liveMounts.some((mount) => routePath === mount || routePath.startsWith(mount + '/'))) continue;
-    console.error(`❌ ${chapter}: references \`${verb} ${routePath}\`, which is not one of the app's two HTTP mounts (/api/call, /api/health). If this describes current behaviour, it should name a call of the core's frontend API (CORE_CALLS) via /api/call instead.`);
+    console.error(`❌ ${chapter}: references \`${verb} ${routePath}\`, which is not the app's one HTTP mount (/api/call). If this describes current behaviour, it should name a call of the core's frontend API (CORE_CALLS) via /api/call instead.`);
     failures++;
   }
 }

@@ -5,6 +5,7 @@
 // lib/api.ts".
 import { auth } from './state.svelte';
 import type { EntityNode, HierarchyLinkPointingAt, AccountStatementLine, CategoryTreeNode, ProfitAndLoss, ProfitAndLossByGroup, HierarchyWithValues, JournalSummary, Contact, QuotationRecord, OrderInput, ItemSource, InvoiceLine, Invoice, LocationInput, EmployeeClock, ScheduleLine, ReconciliationLine, StockMovementRow } from './api';
+import { getHealth } from './api';
 
 export const BASE = 'http://localhost:3001/api';
 
@@ -69,7 +70,7 @@ export function compareVersions(a: string, b: string): number {
 // just warns — see docs/pm-frontend-reference.md.
 export async function checkVersion(): Promise<void> {
   try {
-    const health = await request<{ ok: boolean; appVersion: string }>('/health');
+    const health = await getHealth();
     const cmp = compareVersions(__APP_VERSION__, health.appVersion);
     if (cmp === 0) return;
     if (cmp < 0) {
@@ -199,35 +200,6 @@ export async function callRowWithLines<T>(name: string, values: (string | undefi
 }
 
 
-export async function request<T>(path: string, init?: RequestInit, screenName?: string): Promise<T> {
-  const current = auth.current;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (current) headers.Authorization = `Bearer ${current.token}`;
-  if (screenName) headers['X-Screen-Name'] = screenName;
-
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, { headers, ...init });
-  } catch {
-    throw new ApiError(0, `Can't reach the backend at ${BASE}. Make sure it's running (make dev).`);
-  }
-  if (res.status === 401) {
-    auth.clear(); // the session is gone (expired, logged out elsewhere, or deactivated) — treat as logged out
-  }
-  if (!res.ok) {
-    let message = res.statusText;
-    try {
-      const body = await res.json();
-      message = body.error?.message ?? body.error ?? message;
-      if (typeof message === 'object') message = JSON.stringify(message);
-    } catch {
-      /* ignore parse failure */
-    }
-    throw new ApiError(res.status, message);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
-}
 
 export function parseEntityNode(f: Record<string, string>): EntityNode {
   return {

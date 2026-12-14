@@ -5842,6 +5842,14 @@
       (getGroup :Call
         (Do . (lambda (businessName thingName hierarchyName)
                 (tuple 'row (list (or-blank (group-of (inst session businessName 'undefined) thingName hierarchyName)))))))
+      (getHealth :Call
+        (Client . getHealth)
+        (Do . (lambda () (tuple 'row (list #"true" (server:version)))))
+        (Doc . "/** The running backend's version, for the frontend to see it is neither older nor newer. */")
+        (Open . yes)
+        (Takes . "")
+        (- :Field (Name . ok) (Type . boolean))
+        (- :Field (Name . appVersion)))
       (getHierarchy :Call
         (Client . getHierarchy)
         (Code . "async (business: string): Promise<HierarchyWithValues[]> => {

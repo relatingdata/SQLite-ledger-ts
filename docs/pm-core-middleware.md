@@ -188,8 +188,8 @@ is written by `pdf-document`: Helvetica text on A4 pages, no library.
   for a plain `ok`, and refuses by throwing `refused`, `not_found` or
   `unauthorised`. `(Open . yes)` marks a call needing no session
   (`login`).
-- **`server/server.erl`** (`server:main`) serves `POST /api/call` and
-  `GET /api/health` on a plain HTTP/1.1 server of its own (gen_tcp, a process per connection, answering CORS preflights), keeps the sessions in an ETS table
+- **`server/server.erl`** (`server:main`) serves `POST /api/call`, the one
+  wire format (the running version too is a call, `getHealth`), on a plain HTTP/1.1 server of its own (gen_tcp, a process per connection, answering CORS preflights), keeps the sessions in an ETS table
   (`put_session`, `drop_session`), and writes each value of a reply as
   one field of the protocol's CSV (`field`).
 
@@ -771,8 +771,8 @@ year-end count is confirmed with `confirmStockCount` (an empty count
 confirms the books' quantity) and `completeYearEndStockTake` (the
 automatic option).
 
-The backend (`server/server.erl`) serves it at `/api/call`, beside
-`/api/health` (the running version). `PORT` sets its port (default
+The backend (`server/server.erl`) serves it at `/api/call`, its only
+mount (the running version is the call `getHealth`). `PORT` sets its port (default
 3001).
 
 ## Running it

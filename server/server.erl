@@ -8,7 +8,8 @@
 %%                     and rows (a table), or "error,MESSAGE" with status
 %%                     400 (refused), 401 (not signed in), 404 (not found)
 %%                     or 500.
-%%   GET  /api/health  {"ok":true,"appVersion":"..."} from VERSION.
+%% It is the one wire format: the running version too is a call
+%% (getHealth, version/0).
 %%
 %% Text is plain ASCII: a character outside it is written \u{hex}, as
 %% shared-fixtures/csv.ts does. Sessions (a token's user, business and
@@ -21,7 +22,7 @@
 %% Documented in docs/pm-core-middleware.md, "The backend".
 -module(server).
 
--export([main/0, start/3, remembered/2, put_session/2, drop_session/1, drop_user_sessions/1, core/0, field/1,
+-export([main/0, start/3, version/0, remembered/2, put_session/2, drop_session/1, drop_user_sessions/1, core/0, field/1,
          recording/1, start_recording/1, stop_recording/1]).
 
 main() ->
@@ -140,13 +141,15 @@ headers(Socket, Acc) ->
         {ok, http_eoh} -> Acc
     end.
 
+%% The running version, from VERSION.
+version() ->
+    {ok, Version} = file:read_file("VERSION"),
+    string:trim(Version).
+
 name(N) when is_atom(N) -> atom_to_binary(N);
 name(N) -> N.
 
 handle('OPTIONS', _, _, _) -> {204, "text/plain", <<>>};
-handle('GET', <<"/api/health">>, _, _) ->
-    {ok, Version} = file:read_file("VERSION"),
-    {200, "application/json", [<<"{\"ok\":true,\"appVersion\":\"">>, string:trim(Version), <<"\"}">>]};
 handle('POST', <<"/api/call", _/binary>>, Headers, Body) ->
     Token = case maps:get(<<"authorization">>, Headers, undefined) of
                 <<"Bearer ", T/binary>> -> T;

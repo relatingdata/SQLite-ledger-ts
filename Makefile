@@ -1,16 +1,7 @@
 .PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
-# A real, direct, explicit RUNTIME variable, per direct instruction:
-# some real, potential customers' own corporate policy insists on
-# node or deno, not bun - override on the command line, e.g.
-# `make test RUNTIME=node` or `make dev RUNTIME=deno`. Every other
-# variable below is genuinely derived from this one, real switch -
-# never hardcode a runtime-specific command anywhere else in this
-# file; add a new derived variable here instead. All three verified
-# directly, end to end: the full backend test suite passes under
-# bun, node (via tsx), and deno (via its own, real Node compatibility
-# layer) alike - 173/173 each, confirmed by actually running it under
-# each real runtime, not assumed from documentation.
+# The JavaScript runtime the scripts run on (node, bun or deno): every
+# command below is derived from it. make test RUNTIME=bun, say.
 RUNTIME ?= node
 
 ifeq ($(RUNTIME),bun)
@@ -51,11 +42,7 @@ else
   $(error Unknown RUNTIME "$(RUNTIME)" - expected bun, node, or deno)
 endif
 
-# Builds everything the project produces: a fresh install, the full
-# test suite, and all three real manuals (User, Programmer, and the
-# full Historical Design & Decision Log the Programmer's Manual was
-# trimmed from) - a genuine, single command matching the common
-# Makefile 'all' convention.
+# Everything: install, test, and the three manuals.
 all: install test manual programmer-manual historical-manual
 
 # One real, single, root-level install, per direct instruction: this
@@ -87,11 +74,7 @@ dev: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 # The backend the screens use: the Erlang one (backend-erlang), on :3001.
 backend: backend-erlang
 
-# The real, SvelteKit, browser frontend — renamed from the original,
-# bare `frontend` for symmetry with `text-frontend` below, now that
-# there are genuinely two, real, separate frontends against the one,
-# same backend (see docs/tui-design.md). `frontend` itself stays as a
-# real, working alias.
+# The web front end (frontend/); `frontend` is the same.
 web-frontend: generate
 	cd frontend && $(RUN_NPM_SCRIPT) dev
 
@@ -221,15 +204,28 @@ check-manual:
 # fixture builds its own business from scratch.
 comma := ,
 
-test-e2e-tutorial:
-	@echo "Running the real, augmented tutorial fixture via the API path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/tutorial-steps.csv --path api --non-interactive
+# The four tutorials (docs/pm-testing-e2e.md, "The tutorials"), each on
+# a fresh database: test-e2e-<tutorial> through the API path,
+# test-e2e-<tutorial>-browser in the browser and test-e2e-<tutorial>-text
+# in the terminal UI (the servers restarted on a fresh database first);
+# test-e2e-tutorials[-browser|-text] runs all four.
+TUTORIALS := tutorial manufacturing-tutorial project-builder-tutorial border-tutorial
+
+$(addprefix test-e2e-,$(TUTORIALS)): test-e2e-%:
+	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/$*-steps.csv --path api --non-interactive
+
+$(addsuffix -browser,$(addprefix test-e2e-,$(TUTORIALS)) test-e2e-tutorials): test-e2e-%-browser: generate
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(if $(filter tutorials,$*),tutorials,$*)
+
+$(addsuffix -text,$(addprefix test-e2e-,$(TUTORIALS)) test-e2e-tutorials): test-e2e-%-text: generate tui-renderer
+	cd tui && $(RUN_NPM_SCRIPT) build
+	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text $*
+
+test-e2e-tutorials: $(addprefix test-e2e-,$(TUTORIALS))
 
 # Every standalone test in shared-fixtures/tests/, each on a fresh
-# database of its own: on the API path (an Erlang backend started for each
-# test), and in the browser (the servers restarted on a fresh database
-# before each test). TEST=a,b runs only those. See docs/pm-testing-e2e.md,
-# "Standalone tests".
+# database, through the API and in the browser; TEST=a,b runs only those
+# (docs/pm-testing-e2e.md, "Standalone tests").
 test-steps: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts api $(subst $(comma), ,$(TEST))
 
@@ -245,20 +241,10 @@ test-steps-erlang: generate
 test-steps-browser: generate
 	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui $(subst $(comma), ,$(TEST))
 
-# All four tutorial fixtures, one after another, via the API path.
-test-e2e-tutorials:
-	$(MAKE) test-e2e-tutorial
-	$(MAKE) test-e2e-manufacturing-tutorial
-	$(MAKE) test-e2e-project-builder-tutorial
-	$(MAKE) test-e2e-border-tutorial
-
-# --- The frontends, generated from application/application.entities (Lisp) -----
-#
-# The screens that have a Template in the configuration entities are
-# generated by the LFE generator (generator/) into frontend/src/routes
-# (which the terminal UI renders too); those files are build output,
-# ignored by git. See "Application
-# Configuration as Entities" in the Programmer's Manual.
+# --- Generated from application/application.entities ---------------------------
+# The screens, the API module and the screens' behaviour (build output,
+# ignored by git). See "Application Configuration as Entities" in the
+# Programmer's Manual.
 APPLICATION_CONFIG ?= application/application.entities
 GENERATOR_LFE := $(CURDIR)/generator/deps/lfe
 GENERATOR_BEAMS := $(patsubst generator/src/%.lfe,generator/ebin/%.beam,$(wildcard generator/src/*.lfe))
@@ -287,136 +273,25 @@ print-screen:
 format-application-config:
 	cd backend && $(RUN_SCRIPT) scripts/entities-format.ts ../$(APPLICATION_CONFIG) && $(RUN_SCRIPT) scripts/entities-format.ts ../shared-fixtures/steps.entities
 
-# The exact, same, real tutorial fixture, driven through an actual,
-# real, live browser instead - genuinely proving the real UI screens
-# themselves, not just the backend functions behind them.
-test-e2e-tutorial-browser: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui tutorial
-
-# The Manufacturing tutorial (Stage 6 of the three-tutorial-chapters
-# plan, docs/user-manual-ch4-manufacturing-tutorial.md) - a wholly
-# separate, real business ("Tutorial Window & Door Manufacturing")
-# from the Retail one above, proving the widened, Stage-1 BOM
-# mechanism (Material-only here) and every ordinary posting path
-# underneath it work identically for a genuinely different kind of
-# business. Same real step-runner.ts/steps.entities mechanism as
-# test-e2e-tutorial, a wholly separate fixture file.
-# The border trading tutorial (a CAD business trading in USD), through
-# the API path, as the other tutorials.
-test-e2e-border-tutorial:
-	@echo "Running the border trading tutorial fixture via the API path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/border-tutorial-steps.csv --path api --non-interactive
-
-# The same border fixture through a real browser, and through the
-# terminal front end.
-test-e2e-border-tutorial-browser: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui border-tutorial
-
-test-e2e-border-tutorial-text: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) build
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text border-tutorial
-
-test-e2e-manufacturing-tutorial:
-	@echo "Running the real Manufacturing tutorial fixture via the API path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/manufacturing-tutorial-steps.csv --path api --non-interactive
-
-# The exact, same, real Manufacturing tutorial fixture, driven through
-# an actual, real, live browser - genuinely proving the real
-# "Bill of Materials" UI card on items/+page.svelte (already live,
-# unmodified, Material-only), not just the backend functions behind it.
-test-e2e-manufacturing-tutorial-browser: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui manufacturing-tutorial
-
-# The Project Builder tutorial (Stage 7 of the three-tutorial-chapters
-# plan, docs/user-manual-ch5-project-builder-tutorial.md /
-# docs/pm-project-builder.md) - a third, real business ("Tutorial
-# Dwelling Construction") proving the Recipe/Plant/Skill/Project/
-# Milestone/scheduling-contention mechanism (Stages 1-5): a library of
-# Project Proposal Prototypes, two real projects instantiated from the
-# same template, a genuine resource double-booking auto-rescheduled
-# into the future (never blocked), a real Schedule Risk raised only
-# where the client's own wanted date is genuinely missed, real
-# Profit-Center-scoped cost tracking, and one bounded, human-driven
-# prototype revision. Same real step-runner.ts/steps.entities mechanism as
-# the other two tutorials, a wholly separate fixture file.
-test-e2e-project-builder-tutorial:
-	@echo "Running the real Project Builder tutorial fixture via the API path..."
-	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/project-builder-tutorial-steps.csv --path api --non-interactive
-
-# The exact, same, real Project Builder tutorial fixture, driven through
-# an actual, real, live browser. Every new Stage 2-7 entity (Plant,
-# Skill, Prototype, Live Project) has no dedicated frontend UI yet (see
-# docs/pm-project-builder.md), so every new screen in this fixture is,
-# like Stage 6's own stock-quantity-movement screens, api-path only
-# (blank ui_path/open_selector/submit_selector) - this target mainly
-# re-proves the handful of real, pre-existing UI screens this fixture
-# also exercises (Create Business, Create Location/Provider/Customer/
-# Item, Post, the three report pages).
-test-e2e-project-builder-tutorial-browser: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui project-builder-tutorial
-
-# The tutorial's first step (Login) through the terminal UI: builds tui/
-# and runs step-runner.ts --path text (docs/pm-testing-e2e.md, "`--path
-# text` — driving the terminal UI", which says why only one step runs).
-# Each tutorial in the browser and in the terminal UI, through
-# run-step-tests.ts ui and text: the servers restarted on a fresh database
-# first, every check made through the running server's frontend API. See
-# docs/pm-testing-e2e.md, "The tutorials in the browser and the terminal".
-test-e2e-manufacturing-tutorial-text: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) build
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text manufacturing-tutorial
-
-test-e2e-project-builder-tutorial-text: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) build
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text project-builder-tutorial
-
-test-e2e-tutorials-browser: generate
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts ui tutorials
-
-test-e2e-tutorials-text: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) build
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text tutorials
-
-test-e2e-tutorial-text: generate tui-renderer
-	cd tui && $(RUN_NPM_SCRIPT) build
-	RUN_SCRIPT="$(RUN_SCRIPT)" $(RUN_SCRIPT) scripts/run-step-tests.ts text tutorial
-
-# The one, real, test-runner-driven way every non-English translation
-# in shared-fixtures/translations.csv is ever loaded into a running
-# instance - per direct instruction, no separate script of any kind
-# does this; shared-fixtures/translations-steps.csv is this fixture's
-# own, real, positional data file,
-# read by the exact, same step-runner.ts every other real fixture
-# already uses. Fast (no browser): through the API of the backend the
-# screens use, on a fresh database.
+# Loads every translation (shared-fixtures/translations-steps.csv) into
+# the running servers on a fresh database, through the API.
 load-translations-api: reset-db ensure-servers
 	@echo "Loading every real translation via the API path..."
 	cd backend && STEP_RUNNER_API_URL=http://localhost:3001 $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/translations-steps.csv --path api --non-interactive
 
-# The exact, same, real fixture, driven through an actual, real, live
-# browser instead - proving the real /setup/translations screen
-# itself (search, select, per-language Save), not just the backend
-# function behind it. Slower - one real page interaction per real
-# translation.
+# The same, through the browser's /setup/translations screen (slower).
 load-translations-ui: reset-db ensure-servers
 	@echo "Loading every real translation via the real, driven UI path..."
 	cd backend && $(RUN_SCRIPT) scripts/step-runner.ts ../shared-fixtures/translations-steps.csv --path ui --non-interactive
 
-# A real, direct, explicit way to know whether the real backend/
-# frontend dev servers are already up and genuinely healthy - not
-# just "a process happens to exist," but a real pid file recording
-# which process this Makefile itself started, AND a real, live
-# curl health check confirming it actually, currently answers. A
-# stale pid file (the server crashed, the machine rebooted, the pid
-# got reused by something else entirely) is correctly treated as "not
-# running" either way. Real, direct answer to "is the backend up and
-# healthy" without guessing from `ps` output or trusting a pid alone.
+# Whether the servers this Makefile started are up: a pid file each, and
+# an answer to a request (a stale pid file counts as not running).
 PID_DIR ?= /tmp/sql-ledger-ts-pids
 BACKEND_PID := $(PID_DIR)/backend.pid
 FRONTEND_PID := $(PID_DIR)/frontend.pid
 
 define BACKEND_HEALTHY
-[ -f $(BACKEND_PID) ] && kill -0 $$(cat $(BACKEND_PID)) 2>/dev/null && curl -sf http://localhost:3001/api/health > /dev/null 2>&1
+[ -f $(BACKEND_PID) ] && kill -0 $$(cat $(BACKEND_PID)) 2>/dev/null && curl -sf --data-binary getHealth http://localhost:3001/api/call > /dev/null 2>&1
 endef
 define FRONTEND_HEALTHY
 [ -f $(FRONTEND_PID) ] && kill -0 $$(cat $(FRONTEND_PID)) 2>/dev/null && curl -sf http://localhost:5173 > /dev/null 2>&1
@@ -427,13 +302,7 @@ servers-status:
 	@if $(BACKEND_HEALTHY); then echo "backend: healthy (pid $$(cat $(BACKEND_PID)))"; else echo "backend: not running/healthy"; fi
 	@if $(FRONTEND_HEALTHY); then echo "frontend: healthy (pid $$(cat $(FRONTEND_PID)))"; else echo "frontend: not running/healthy"; fi
 
-# Starts only whichever real server (if either) isn't already up and
-# healthy - a perfectly good, already-running server is never
-# unnecessarily stopped and restarted, the exact real cost this
-# target exists to avoid across dozens of, e.g., manual picture
-# runs in a row. Real pid files recorded so a later call
-# (by this target, by stop-servers, or by a person checking
-# servers-status directly) finds the exact, same, real process again.
+# Starts whichever server is not already up, recording its pid.
 ensure-servers: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	@mkdir -p $(PID_DIR)
 	@if $(BACKEND_HEALTHY); then \
@@ -441,7 +310,7 @@ ensure-servers: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	else \
 	  echo "starting backend..."; \
 	  ( setsid nohup $(BACKEND_ERL) -eval "server:main()" > /tmp/sql-ledger-ts-backend.log 2>&1 < /dev/null & echo $$! > $(BACKEND_PID) ); \
-	  for i in $$(seq 1 60); do curl -sf http://localhost:3001/api/health > /dev/null 2>&1 && break; sleep 1; done; \
+	  for i in $$(seq 1 60); do curl -sf --data-binary getHealth http://localhost:3001/api/call > /dev/null 2>&1 && break; sleep 1; done; \
 	fi
 	@if $(FRONTEND_HEALTHY); then \
 	  echo "frontend already healthy, reusing (pid $$(cat $(FRONTEND_PID)))"; \
@@ -465,14 +334,8 @@ stop-servers:
 	@fuser -k 3001/tcp > /dev/null 2>&1 || true
 	@sh scripts/safe-pkill.sh "vite dev"
 
-# A real, permanent, repeatable check - per direct, absolute
-# instruction, replaces any one-off manual grep sweep of the Makefile
-# for stray, unconverted "node" invocations that would silently
-# defeat the real RUNTIME switch - a script invocation that hardcodes
-# "node" runs correctly under RUNTIME=node, but wrongly ignores
-# RUNTIME=bun or RUNTIME=deno; it should say $(RUN_SCRIPT) (or one of
-# the other real, derived RUNTIME variables above) instead, exactly
-# like every other real script invocation in this file.
+# Lists every `node` in this Makefile, to see that none is a script run
+# that should say $(RUN_SCRIPT).
 check-node-refs:
 	@echo "Real 'node' references in this Makefile (review each - a legitimate one, like 'node dist/server.js' in a comment, is fine; a script invocation that should say \$$(RUN_SCRIPT) is not):"
 	@grep -n "node" Makefile || echo "(none found)"
@@ -493,14 +356,8 @@ check-docs-coverage:
 	$(RUN_SCRIPT) scripts/build-programmer-manual.ts
 	$(RUN_SCRIPT) scripts/check-docs-coverage.ts
 
-# A real, mechanical staleness check - the counterpart to
-# check-docs-coverage above. Coverage only ever catches a MISSING
-# mention; it says nothing about whether an EXISTING mention is still
-# true. Added directly in response to a real, found failure: several
-# pm-*.md chapters kept describing deleted per-path JSON Express routes
-# long after the whole app moved onto the ASCII-CSV POST /api/call
-# protocol, and nothing caught it. See scripts/check-docs-staleness.ts
-# for exactly what it checks and why each check is shaped the way it is.
+# Fails where the manual names something that no longer exists (the
+# counterpart of check-docs-coverage); see scripts/check-docs-staleness.ts.
 check-docs-staleness:
 	$(RUN_SCRIPT) scripts/check-docs-staleness.ts
 
@@ -518,23 +375,13 @@ call-graph:
 svelte-call-trace:
 	$(RUN_SCRIPT) scripts/svelte-call-trace.ts
 
-# A real, generated, comprehensive source reference - functions,
-# types, and exported variables, arranged by file (common, then
-# backend, then frontend), with a real include graph, call graph
-# summary, and a full, alphabetical index. See
-# scripts/source-reference.ts for the real, stated scope.
+# A source reference (functions, types, exports by file, with an index),
+# written to docs/source-reference.md (not tracked).
 source-reference:
 	$(RUN_SCRIPT) scripts/source-reference.ts > docs/source-reference.md
 
-# A real, generated architectural diagram set - per direct request,
-# "a picture is worth a thousand words." Renders every real .mmd
-# source under docs/diagrams/ to a real .svg. Real, portable fix: no
-# hardcoded, machine-specific Chrome path - finds whatever real,
-# already-cached chrome-headless-shell exists under this machine's own
-# $HOME (needed in a sandbox with no internet access to let mmdc
-# download its own), and falls through cleanly to mmdc's own, real,
-# bundled Chrome when none is found (the normal, real case on a
-# real developer's own machine).
+# Renders docs/diagrams/*.mmd to .svg, with a cached headless Chrome when
+# there is one.
 manual-diagrams:
 	@CHROME_PATH=$$(find /home/*/.cache/puppeteer /root/.cache/puppeteer "$$HOME/.cache/puppeteer" -type f -name 'chrome-headless-shell' 2>/dev/null | head -1); \
 	cd docs/diagrams && for f in *.mmd; do \
@@ -553,11 +400,8 @@ check-frontend: generate
 check-backend-types:
 	cd backend && $(RUN_BINARY) tsc --noEmit && $(RUN_BINARY) tsc -p tsconfig.scripts.json
 
-# Fails on any unused import, function or local variable in entities/,
-# test/ or the step-runner. Deliberately separate from check-backend-types,
-# which is already red from older, unrelated errors - a gate that is
-# never green cannot protect anything. Scope and limits: see
-# docs/programmer-tooling.md.
+# Fails on any unused import, function or local variable in the backend's
+# scripts, entities and tests.
 check-unused:
 	@cd backend && out=$$($(RUN_BINARY) tsc --project tsconfig.unused.json 2>&1 | grep "TS6133" || true); \
 	if [ -n "$$out" ]; then echo "$$out"; echo "Unused declarations found - remove them."; exit 1; \
@@ -690,16 +534,7 @@ reset-db:
 	rm -f backend/data/core.sqlite backend/data/core.sqlite-wal backend/data/core.sqlite-shm
 	@echo "Database removed; the core installs itself fresh when it is next opened."
 
-# Builds the User Manual PDF from its own, single, real Markdown
-# source (docs/user-manual.md) — pandoc + xelatex, real, automatic
-# Table of Contents, List of Figures, running headers/footers, and
-# widow/orphan control, all genuinely handled by LaTeX itself, not
-# hand-tracked. See docs/user-manual.md's own front matter for why
-# this replaced an earlier, hand-written reportlab script.
-# Real, explicit prerequisites: every chapter/appendix .md file
-# build-user-manual.py actually gathers, so touching any one chapter
-# genuinely makes this target stale - matching the same, established
-# pattern already used for programmer-manual.
+# The User Manual PDF (pandoc and xelatex), stale when any chapter is.
 USER_MANUAL_CHAPTERS := \
 	docs/user-manual-frontmatter.md \
 	docs/user-manual-ch0-how-it-started.md \
@@ -717,21 +552,10 @@ USER_MANUAL_CHAPTERS := \
 	docs/user-manual-glossary.md \
 	docs/user-manual-contributors-suggestions-notes.md
 
-# Every real screenshot file every real chapter/appendix actually
-# references - a real, explicit, individual dependency list, per
-# direct correction, replacing an earlier, blanket "capture every
-# screenshot" step that ran regardless of which chapters actually
-# needed one. Touching this list only when a real, new screenshot
-# reference is added to a chapter keeps it honest.
-# The manuals' pictures. docs/pictures.mk (scripts/manual-pictures.ts
-# deps) says what each picture is made from: the test or tutorial that
-# takes it, its steps, and PICTURE_INPUTS, everything a screen is drawn
-# from (the application's configuration, the generator, the frontend and
-# the backend; for the terminal's, TUI_INPUTS too). A picture is retaken
-# when any of that is newer, each test run once for all it takes. It
-# also lists the pictures the User Manual shows (USER_MANUAL_PICTURES)
-# and its terminal part (TERMINAL_PICTURES). See docs/pm-testing-e2e.md,
-# "Pictures for the manuals".
+# The manuals' pictures: docs/pictures.mk (scripts/manual-pictures.ts)
+# says what each is made from (its test, that test's steps, and
+# PICTURE_INPUTS, everything a screen is drawn from; TUI_INPUTS too for
+# the terminal's). See docs/pm-testing-e2e.md, "Pictures for the manuals".
 PICTURE_INPUTS := application/application.entities $(wildcard generator/src/*.lfe) shared-fixtures/steps.entities \
 	$(wildcard shared-fixtures/common/*.csv) $(wildcard frontend/src/lib/*.ts frontend/src/lib/*.svelte frontend/src/*.css frontend/src/*.html) \
 	$(wildcard core/*.erl server/*.erl)
@@ -773,17 +597,20 @@ manual-terminal: $(TERMINAL_CHAPTERS) $(TERMINAL_PICTURES)
 	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_The_Terminal.pdf"
 
-# Assembles and builds the real, complete Programmer's Manual — a
-# real, direct concatenation of this project's own, already-existing,
-# real technical documents (docs/build-programmer-manual.py), then the
-# exact, same, real pandoc + LaTeX pipeline the User Manual itself
-# uses (its own, separate, correctly-titled running header/footer —
-# docs/programmer-manual-header-includes.tex).
-# Real, explicit prerequisites: every chapter .md file
-# build-programmer-manual.py actually gathers, so touching any one
-# chapter genuinely makes this target stale - not just the assembler
-# script itself.
+# The Programmer's Manual and the Historical Design Log, each assembled
+# from its chapters (scripts/build-*-manual.ts) and built with pandoc.
 HISTORICAL_MANUAL_CHAPTERS := \
+	docs/future-directions.md \
+	docs/sql-ledger-mapping.md \
+	docs/bank-accounts-and-currencies-design.md \
+	docs/canned-journal-to-frontend-design.md \
+	docs/engine-single-writer-plan.md \
+	docs/root-application-businesses-separation.md \
+	docs/foreign-businesses-preserved-for-later-reconstruction.md \
+	docs/sales-item-cartesian-product.md \
+	docs/shared-tree-editor-component-plan.md \
+	docs/api-e2e-readiness-and-seed-separation-plan.md \
+	docs/documentation-debt-tally.md \
 	docs/old/original-middleware-entity-model.md \
 	docs/old/original-middleware-domain-reference.md \
 	docs/old/original-middleware-journal-api.md \
@@ -862,8 +689,7 @@ HISTORICAL_MANUAL_CHAPTERS := \
 	docs/access-control-design.md \
 	docs/user-business-role-matrix-design.md \
 	docs/business-admin-role-and-enforcement-design.md \
-	docs/active-ledger-design.md \
-	docs/role-routes-matrix.md
+	docs/active-ledger-design.md
 
 historical-manual: scripts/build-historical-manual.ts scripts/manual-builder.ts docs/historical-manual-frontmatter.md $(HISTORICAL_MANUAL_CHAPTERS)
 	$(RUN_SCRIPT) scripts/build-historical-manual.ts
@@ -879,40 +705,17 @@ programmer-manual: generate scripts/build-programmer-manual.ts docs/programmer-m
 	  -H programmer-manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_Programmer_Manual.pdf"
 
-# Just the User Manual's own Chapter 3 (docs/user-manual-ch3-tutorial.md),
-# built standalone - the exact, same, real chapter `make manual` folds into
-# the full book, here on its own. Depends on test-e2e-tutorial-browser,
-# which is itself the one, real, data-driven test-runner
-# (backend/scripts/step-runner.ts) actually driving a live browser through
-# the real UI against the real, augmented tutorial datafile
-# (shared-fixtures/tutorial-steps.csv, its rows' @picture notes) - the
-# one, real source of every screenshot
-# this chapter references, captured fresh on every real run, never a
-# separate, hand-maintained script of any kind.
+# Chapter 3 of the User Manual on its own, its pictures retaken by the
+# tutorial in the browser.
 tutorial-section-user-manual: test-e2e-tutorial-browser
 	cd docs && pandoc user-manual-ch3-tutorial.md -o ../sql-ledger-ts_Tutorial_Section.pdf \
 	  --pdf-engine=xelatex -V documentclass=book -V geometry:margin=1in \
 	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_Tutorial_Section.pdf"
 
-# The TUI edition of the same tutorial chapter
-# (docs/user-manual-ch3b-tutorial-tui.md) - this one's own, real
-# "screenshots" are the terminal's own screens, their text
-# (docs/manual-images-tutorial-tui/*.txt) and that text drawn as the
-# terminal shows it (*.png), captured fresh on every real run by
-# backend/scripts/capture-tui-transcripts.ts, the exact, real,
-# terminal-emulator equivalent of the web chapter's own Playwright
-# screenshot capture above. Builds the real "Tutorial Wine Retail
-# Business" the fast way first (test-e2e-tutorial, --path api - no
-# browser needed), starts the real backend (ensure-servers also starts
-# the web frontend, harmlessly unused here), then drives the real,
-# separately-running TUI process live to capture each real, built
-# screen. Deliberately does NOT use the test-e2e-tutorial-browser
-# dependency tutorial-section-user-manual uses above - that would
-# overwrite the real business this target itself just built with the
-# web path's own, separate run.
-# The tutorial is seeded with the legacy middleware: the backend the TUI
-# talks to (ensure-servers) serves the legacy database, not core.sqlite.
+# The terminal edition of Chapter 3: the tutorial's business built
+# through the API, then its screens captured from the terminal UI
+# (backend/scripts/capture-tui-transcripts.ts).
 tutorial-section-user-manual-tui: generate
 	@$(MAKE) --no-print-directory test-e2e-tutorial
 	@$(MAKE) --no-print-directory ensure-servers
@@ -925,16 +728,8 @@ tutorial-section-user-manual-tui: generate
 	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_Tutorial_Section_TUI.pdf"
 
-# The Manufacturing tutorial's own sibling to the target above - builds
-# the real "Tutorial Window & Door Manufacturing" business the fast way
-# first (test-e2e-manufacturing-tutorial, --path api, including its own
-# real builder house-door orders), starts the real backend/frontend
-# servers, then drives the real, separately-running TUI process live to
-# capture each real, built screen this business actually exercises.
-# Deliberately depends on test-e2e-manufacturing-tutorial, never
-# test-e2e-tutorial (above) or test-e2e-project-builder-tutorial - only
-# one tutorial's own business may be seeded in the database a given
-# capture run actually reads from.
+# The same for Chapter 4's manufacturing business (one tutorial's
+# business per capture run).
 tutorial-section-user-manual-manufacturing-tui: generate
 	@$(MAKE) --no-print-directory test-e2e-manufacturing-tutorial
 	@$(MAKE) --no-print-directory ensure-servers
@@ -964,20 +759,8 @@ tutorial-section-user-manual-project-builder-tui: generate
 	  -H manual-header-includes.tex -f markdown+raw_tex --resource-path=.
 	@echo "Built sql-ledger-ts_Project_Builder_Tutorial_Section_TUI.pdf"
 
-# The one, real command that proves the Tutorial still passes, on
-# both its real paths, AND leaves every real manual it feeds already
-# brought back up to date from that exact, same, fresh run - per
-# direct instruction: the manuals and the tests are never allowed to
-# drift apart, so the one target that runs the real Tutorial is also
-# the one that regenerates everything downstream of it, not a
-# separate, easy-to-forget, manual step afterward. Real, direct
-# composition of three, already-existing, real targets -
-# test-e2e-tutorial (the fast, no-browser API path), tutorial-section-
-# user-manual (test-e2e-tutorial-browser's own fresh screenshots,
-# folded straight into a rebuilt Chapter 3 PDF), and check-docs-
-# coverage (which itself regenerates docs/programmer-manual.md before
-# checking it) - never a third, parallel implementation of any of the
-# three.
+# The tutorial through the API and the browser, then Chapter 3 and the
+# Programmer's Manual rebuilt from that run.
 test-e2e-tutorial-docs: test-e2e-tutorial tutorial-section-user-manual check-docs-coverage
 	@echo "Tutorial verified end to end (API + driven-browser paths); Chapter 3 PDF and the Programmer's Manual both rebuilt from this exact run."
 
@@ -988,20 +771,14 @@ search:
 	@if [ -z "$(PATTERN)" ]; then echo "Usage: make search PATTERN=<pattern> [DIR=<dir>]"; exit 1; fi
 	grep -rn "$(PATTERN)" $(if $(DIR),$(DIR),application core server backend/entities backend/scripts frontend/src shared-fixtures docs Makefile) 2>/dev/null || echo "(no matches)"
 
-# A real, permanent, repeatable checkpoint: commit + a real, verified
-# git bundle + a real zip, all in one command, replacing what had been
-# several, separate, manual steps. The real, detailed commit message
-# goes in COMMIT_MSG.txt (not a single-line Make variable) - write that
-# file first, then run this. CHECKPOINT must be set to a real,
-# sequential number (e.g. `make checkpoint CHECKPOINT=274`).
-# A real, generic, reusable correction: removes a file from git
-# tracking (e.g. one that should have been gitignored from the start)
-# without deleting it from disk. Usage: make untrack FILE=<path>
+# Removes a file from git without deleting it: make untrack FILE=<path>
 untrack:
 	@if [ -z "$(FILE)" ]; then echo "Usage: make untrack FILE=<path>"; exit 1; fi
 	git rm --cached "$(FILE)"
 	git commit -m "Untrack $(FILE) - should have been gitignored from the start"
 
+# A numbered checkpoint: commit (message in COMMIT_MSG.txt), bundle and
+# zip. make checkpoint CHECKPOINT=<n>
 checkpoint:
 	@if [ -z "$(CHECKPOINT)" ]; then echo "Usage: make checkpoint CHECKPOINT=<number> (after writing COMMIT_MSG.txt)"; exit 1; fi
 	@if [ ! -f COMMIT_MSG.txt ]; then echo "Write the real, detailed commit message to COMMIT_MSG.txt first."; exit 1; fi
@@ -1023,13 +800,7 @@ checkpoint:
 	     "*/docs/manual-images*" "*.pdf"
 	@echo "Checkpoint $(CHECKPOINT): committed, bundled, and zipped."
 
-# A light, real "push and zip" - distinct from `checkpoint` above,
-# which commits-and-numbers a full checkpoint. This one assumes the
-# work is already committed and just needs to go to origin, plus a
-# clean, real zip that matches exactly what's now on GitHub - via
-# `git archive`, which only ever includes tracked, committed content,
-# so there's no need to hand-maintain an exclude list the way the
-# raw-directory zip above does.
+# Pushes main and zips HEAD (git archive) into dist/.
 release:
 	@if [ -n "$$(git status --porcelain)" ]; then echo "Uncommitted changes present - commit first, then run make release."; exit 1; fi
 	git push origin main

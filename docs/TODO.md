@@ -18,9 +18,8 @@ from this list.
   the API's reads are TypeScript kept in the entities; the common
   shapes (one call with the form's values, a message back) could be
   declared instead.
-- Later, as proposed: one wire format; only the manuals in `docs/`; a
-  smaller Makefile; product and location as tags on journal lines
-  rather than an account each.
+- **Product and location as tags** on journal lines rather than an
+  account each.
 
 ## Accounting
 

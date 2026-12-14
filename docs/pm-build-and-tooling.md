@@ -95,7 +95,7 @@ application.
 `make servers-status`, `make ensure-servers` and `make stop-servers`
 keep one pid file a server (`/tmp/sql-ledger-ts-pids/`). A server
 counts as up when its pid is alive (`kill -0`) and it answers (`curl
--sf http://localhost:3001/api/health` for the backend, the root page
+-sf --data-binary getHealth http://localhost:3001/api/call` for the backend, the root page
 for the frontend). `ensure-servers` starts only the servers that are
 not up, with `setsid nohup … &` so they outlive the recipe; the
 screenshot targets depend on it, so consecutive runs reuse the servers.
@@ -131,7 +131,7 @@ when the manual and the code agree.
 | Gate | What it enforces |
 |---|---|
 | `check-docs-coverage` | Every exported backend function and constant, Makefile target and frontend route is described in the manual. A name that occurs only in a generated section (the function inventory, the screens inventory) or only in a test title does not count. |
-| `check-docs-staleness` | Everything the manual names exists. A file path with a directory names a real file (the whole path, or its tail); an HTTP route is one of the backend's two mounts (`/api/call`, `/api/health`); every code-shaped name in backticks (camelCase, PascalCase, snake_case) occurs in some tracked source file outside its comments. |
+| `check-docs-staleness` | Everything the manual names exists. A file path with a directory names a real file (the whole path, or its tail); an HTTP route is the backend's one mount (`/api/call`); every code-shaped name in backticks (camelCase, PascalCase, snake_case) occurs in some tracked source file outside its comments. |
 | `check-test-docs` | Every test is listed in the manual: the TypeScript unit tests and the step runner's standalone tests (by file name). Every test the manual lists as `- "title" (`file`)` exists in that file. |
 | `check-function-inventory` | `docs/function-inventory.md` matches the code (`make function-inventory` regenerates it). |
 | `check-cycles` | The backend's import cycles are exactly the ones listed under "Import cycles" below. |

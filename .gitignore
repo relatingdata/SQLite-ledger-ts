@@ -143,3 +143,7 @@ docs/.pictures/
 # entities (make generate).
 frontend/src/lib/api.ts
 frontend/src/lib/screen-runtime.ts
+
+# Reports the tools write (make source-reference, make analyze-vocabulary)
+docs/source-reference.md
+docs/naming-vocabulary-analysis.md
