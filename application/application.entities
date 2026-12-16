@@ -8922,7 +8922,7 @@
         (- :Parameter (Name . ledger)))
       (startRecording :Call
         (Client . startRecording)
-        (Do . (lambda () (server:start_recording (map-get session 'user)) (tuple 'row (list 'true))))
+        (Do . (lambda () (server:start_recording session) (tuple 'row (list 'true))))
         (Takes . "")
         (- :Field (Name . recording) (Type . boolean)))
       (stopRecording :Call

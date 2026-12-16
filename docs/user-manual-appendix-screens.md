@@ -182,5 +182,15 @@ A real, complete reference of every real screen this application has a route for
 | Log in | Implemented |
 | Choose business, ledger, language | Implemented |
 | Change password | Implemented |
+| Recording: off / on (administrators) | Implemented |
+
+An administrator can record what they do: **Recording: off**, beside
+**Change password**, starts it, and **Recording: on** stops it. Every
+change made while it is on --- a business created, a sale, a payment
+--- is written to a file, with the screen it was made on, so that it
+can be shown to whoever is looking into a problem and done again on a
+copy of the data. Reports and lists you only look at are not written
+down. The file holds what you typed, passwords included, so keep it as
+privately as the data itself.
 
 \clearpage

@@ -1,0 +1,9 @@
+# Replaying a recording: what an administrator did, recorded by the
+# backend (startRecording, stopRecording) as "Call" rows, made again on a
+# new database. On the pages each call is made by its screen where one
+# makes it; the purchase with two lines has none, so it goes through the
+# API on every path. The shop then has the same profit and loss.
+"Include","../common/login.csv"
+"Include","../recordings/rain-shop.recording"
+"Check Profit And Loss Totals","Rain Shop","Actual","","","10500","5500"
+"Check Entity Exists","Raincoat"

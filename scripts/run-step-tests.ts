@@ -6,7 +6,9 @@
 //   run-step-tests.ts ui  [name…]   the browser against the running
 //                                   servers, `make reset-db ensure-servers`
 //                                   before each test, each check made
-//                                   through the frontend API
+//                                   through the frontend API; each test
+//                                   recorded and its recording replayed
+//                                   (--verify-via-recording)
 //   run-step-tests.ts text [name…]  the terminal UI (tui/, built) against
 //                                   the running servers, as ui
 //   run-step-tests.ts erl [name…]   through the frontend API over HTTP to
@@ -95,7 +97,9 @@ for (const name of tests) {
   const [cmd, ...cmdArgs] = runtime.split(' ');
   const run = spawnSync(
     cmd,
-    [...cmdArgs, 'scripts/step-runner.ts', fixture(name), '--path', mode, '--non-interactive', '--delay', '0'],
+    // On the pages every test is recorded and its recording replayed on a
+    // new database: it must make the same accounts (docs/pm-debugging.md).
+    [...cmdArgs, 'scripts/step-runner.ts', fixture(name), '--path', mode, '--non-interactive', '--delay', '0', '--verify-via-recording'],
     { cwd: path.join(root, 'backend'), env, stdio: 'inherit' }
   );
   if (run.status !== 0) failed.push(name);

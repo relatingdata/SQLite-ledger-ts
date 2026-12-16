@@ -1,0 +1,20 @@
+# recording commenced on 2026-12-15T23:40:09Z by admin
+# 2026-12-15T23:40:09Z from the API
+"Call","createBusiness","Rain Shop","2026-27","Sole Trader","AUD","",""
+# 2026-12-15T23:40:09Z from the API
+"Call","switchSession","Rain Shop","Actual"
+# 2026-12-15T23:40:09Z from the API
+"Call","createAndConfigureLocation","","Main Street","Brisbane","Retail","100","10"
+# 2026-12-15T23:40:09Z from the API
+"Call","createUncategorizedItem","","Umbrella"
+# 2026-12-15T23:40:09Z from the API
+"Call","createUncategorizedItem","","Raincoat"
+# 2026-12-15T23:40:09Z from the API
+"Call","completeCashPurchase","","","Main Street","","","","2026-07-01"
+"Line","Umbrella","50","100","0"
+"Line","Raincoat","10","300","0"
+# 2026-12-15T23:40:09Z from the API
+"Call","cashSaleSimple","","Main Street","Umbrella","40","200",""
+# 2026-12-15T23:40:09Z from the API
+"Call","cashSaleSimple","","Main Street","Raincoat","5","500",""
+# recording concluded on 2026-12-15T23:40:09Z

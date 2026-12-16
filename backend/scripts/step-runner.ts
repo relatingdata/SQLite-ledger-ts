@@ -28,6 +28,7 @@ export interface Step {
   screenshot: string;
   skip: boolean; // true if the row is marked @skip
   comment: string; // free-text explanation of this step, from a '#' line preceding it in the data file
+  lines?: string[][]; // a Call row's lines: the "Line" rows after it (a recording's)
 }
 
 /** A minimal, real CSV field parser handling real, quoted fields with
@@ -86,6 +87,8 @@ export function withChecks(steps: Step[], screens: Map<string, Screen>): Step[] 
  *   is not set yet, so a common file can name its own default.
  * - `${name}` in any value, and in a note, is replaced by the
  *   variable; an unset variable is an error.
+ * - `"Line",…` adds a line to the `"Call"` row before it, as a recording
+ *   writes a call that takes lines (docs/pm-debugging.md).
  *
  * Steps are numbered 1..n in
  * the order they run. Shared steps live in shared-fixtures/common/. */
@@ -115,6 +118,12 @@ export function loadSteps(dataPath: string, vars: Record<string, string> = {}, i
     }
     if (screen_name === 'Set') { vars[values[0]] = values[1] ?? ''; return; }
     if (screen_name === 'Default') { if (!(values[0] in vars)) vars[values[0]] = values[1] ?? ''; return; }
+    if (screen_name === 'Line') {
+      const call = out[out.length - 1];
+      if (call?.screen_name !== 'Call') throw new Error(`${dataPath}:${entry.fileLine}: a "Line" row follows a "Call" row.`);
+      (call.lines ??= []).push(values);
+      return;
+    }
     out.push({ index: 0, file_line: entry.fileLine, file: dataPath, screen_name, values, path: note('api') ? 'api' : note('ui-only') ? 'ui-only' : '', verify: after('check'), screenshot: after('picture'), skip: !!note('skip'), comment: entry.comment });
   });
   if (including.length === 0) out.forEach((step, i) => { step.index = i + 1; });
@@ -136,6 +145,74 @@ function buildArgs(step: Step, screen: Screen | undefined): Record<string, strin
   if (!screen) return args;
   for (const field of screen.fields) args[field.field_name] = step.values[field.position - 1] ?? '';
   return args;
+}
+
+/** A recording's "Call" rows as the step screens that make those calls,
+ * for the pages to replay (docs/pm-debugging.md, "Recording and
+ * replaying"): a call no screen of the pages makes, one with lines, or
+ * one whose values go past its screen's fields, stays a Call row, which
+ * runs through the API on every path. */
+export function asScreenSteps(steps: Step[], screens: Map<string, Screen>): Step[] {
+  const sessionScreens: Record<string, string> = { switchSession: 'Switch Session', selectBusiness: 'Select Business' };
+  return steps.map((step) => {
+    if (step.screen_name !== 'Call' || step.lines?.length) return step;
+    const [call, ...values] = step.values;
+    const session = sessionScreens[call];
+    if (session && screens.has(session)) return { ...step, screen_name: session, values: values.slice(0, screens.get(session)!.fields.length) };
+    const screen = [...screens.values()].find((s) => s.api_function === call && s.screen_kind === 'data' && s.ui_path && values.slice(s.fields.length).every((v) => v === ''));
+    return screen ? { ...step, screen_name: screen.screen_name, values: values.slice(0, screen.fields.length) } : step;
+  });
+}
+
+/** Where the backend writes a user's recording: RECORDING_DIR, else the
+ * repository (docs/pm-debugging.md, "Recording and replaying"). */
+export function recordingFile(user: string): string {
+  return join(process.env.RECORDING_DIR ?? join(__dirname, '../..'), `${user}.recording`);
+}
+
+/** Every business's accounts in every ledger, by name: what a replay must
+ * make again (ids are each database's own). */
+export async function ledgerState(api: CoreApiClient): Promise<Map<string, string>> {
+  const state = new Map<string, string>();
+  for (const { name: business } of (await api.must('getBusinesses')).table) {
+    if (business === 'Global Business') continue;
+    for (const { name: ledger } of (await api.must('getLedgers', [business])).table) {
+      for (const a of (await api.must('getAccounts', [business, ledger])).table) {
+        state.set(`${business} / ${ledger} / ${a.parent ? `${a.parent} / ` : ''}${a.name}`, `${a.balance_minor}${a.virtual === 'true' ? ' (virtual)' : ''}`);
+      }
+    }
+  }
+  return state;
+}
+
+/** How two ledger states differ, one line each. */
+export function stateDifferences(made: Map<string, string>, replayed: Map<string, string>): string[] {
+  const keys = [...new Set([...made.keys(), ...replayed.keys()])].sort();
+  return keys.flatMap((k) => (made.get(k) === replayed.get(k) ? [] : [`${k}: made ${made.get(k) ?? 'nothing'}, replayed ${replayed.get(k) ?? 'nothing'}`]));
+}
+
+/** Replays a recording through the API into a backend of its own on a
+ * new database, signed in as the user who made it, and compares every
+ * business's accounts with the ones the recording was made on. */
+async function replayAndCompare(recordingPath: string, user: { name: string; password: string }, made: CoreApiClient, screens: Map<string, Screen>): Promise<string[]> {
+  if (!existsSync(recordingPath)) return [`no recording at ${recordingPath}`];
+  const db = join(tmpdir(), `step-runner-replay-${process.pid}.sqlite`);
+  rmSync(db, { force: true });
+  const port = await freePort();
+  const backend = await startErlang(port, db);
+  try {
+    const api = new CoreApiClient(`http://localhost:${port}`);
+    api.token = (await api.must('login', [user.name, user.password])).row[0];
+    const problems: string[] = [];
+    for (const step of loadSteps(recordingPath)) {
+      const r = await runStepViaFrontendApi(step, screens, api);
+      if (!r.ok) problems.push(`${recordingPath}:${step.file_line}: ${step.values[0]}: ${r.error}`);
+    }
+    return problems.concat(stateDifferences(await ledgerState(made), await ledgerState(api)));
+  } finally {
+    stopErlang(backend);
+    rmSync(db, { force: true });
+  }
 }
 
 /** Integrity checks on a data file and its referenced screens. */
@@ -176,19 +253,6 @@ export function prettyPrintSteps(steps: Step[], screens: Map<string, Screen>): s
   }
   lines.push(`\n${steps.length} real step(s) shown.`);
   return lines.join('\n');
-}
-
-// Reads the logged-in session's bearer token from sessionStorage ('sql-ledger-ts-auth',
-// frontend/src/lib/state.svelte.ts) — a raw page.request call is not cookie-authenticated.
-async function authHeader(page: Page): Promise<Record<string, string>> {
-  const raw = await page.evaluate(() => sessionStorage.getItem('sql-ledger-ts-auth'));
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as { token?: string };
-    return parsed.token ? { Authorization: `Bearer ${parsed.token}` } : {};
-  } catch {
-    return {};
-  }
 }
 
 /** The calls the backend serves, checked against each screen's api_function. */
@@ -526,6 +590,8 @@ async function main() {
   if (untilN !== undefined) allSteps = allSteps.filter((s) => s.index <= untilN);
   allSteps = allSteps.filter((s) => !s.skip);
   if (onlyN) allSteps = allSteps.filter((s) => s.index === onlyN);
+  // On the pages, a recording's calls are made by their screens.
+  if (path === 'ui' || path === 'text') allSteps = asScreenSteps(allSteps, screens);
   if (onlyN && (inlineVerify || inlineScreenshot)) {
     allSteps = allSteps.map((s) => ({ ...s, verify: inlineVerify ?? s.verify, screenshot: inlineScreenshot ?? s.screenshot }));
   }
@@ -620,10 +686,9 @@ async function main() {
   }
   if (path === 'text') await ensureTextTerminal();
 
-  // --verify-via-recording state — see docs/pm-testing-e2e.md "The Admin recording feature".
+  // --verify-via-recording state: docs/pm-debugging.md, "Recording and replaying".
   let recordingStarted = false;
-  let recordingUsername: string | undefined;
-  const recordedExpectations: { screen_name: string; values: string[] }[] = [];
+  let recordingUser: { name: string; password: string } | undefined;
 
   // A run with any failed step exits non-zero, so `make` and CI see it.
   let failedSteps = 0;
@@ -652,7 +717,7 @@ async function main() {
         : stepPath === 'text'
           ? await runStepOnPages(async () => (await ensureTextTerminal()) as unknown as Page, step)
           : await runApiStep(step);
-      if (stepPath === 'api' && screens.get(step.screen_name)?.api_function) changedThroughApi = true;
+      if (step.screen_name === 'Call' || (stepPath === 'api' && screens.get(step.screen_name)?.api_function)) changedThroughApi = true;
       const stepMs = Date.now() - stepStart;
       recordTiming(step.index, step.screen_name, stepPath, stepMs, result.ok, result.ok ? undefined : result.error);
       if (!result.ok && stepPath === 'ui' && page) {
@@ -668,25 +733,17 @@ async function main() {
         mkdirSync(failureDir, { recursive: true });
         writeFileSync(join(failureDir, `${step.index}.txt`), `${await textTerminal.path().catch(() => '')}\n\n${await textTerminal.text().catch(() => '')}`);
       }
-      const uiSucceededDirectly = stepPath === 'ui' && result.ok;
-      console.log(result.ok ? `✅ ${step.index}: ${step.screen_name} (${stepPath}) [${stepMs}ms]` : `❌ ${step.index}: ${step.screen_name} (${stepPath}): ${result.error} [${stepMs}ms]`);
-      if (verifyViaRecording && uiSucceededDirectly) {
-        if (step.screen_name === 'Login' && !recordingStarted) {
-          try {
-            const startResp = await (await ensureUiPage()).request.post('http://localhost:3001/api/call', {
-              headers: await authHeader(await ensureUiPage()),
-              data: 'startRecording',
-            });
-            if (!startResp.ok()) throw new Error(`startRecording returned ${startResp.status()}`);
-            recordingStarted = true;
-            recordingUsername = step.values[0];
-            console.log(`   ↳ recording started for "${recordingUsername}"`);
-          } catch (err) {
-            console.log(`   ↳ could not start recording: ${err instanceof Error ? err.message : String(err)}`);
-          }
-        } else if (recordingStarted && (screens.get(step.screen_name)?.screen_kind ?? 'data') === 'data') {
-          recordedExpectations.push({ screen_name: step.screen_name, values: step.values });
-        }
+      const shown = step.screen_name === 'Call' ? `Call ${step.values[0]}` : step.screen_name;
+      console.log(result.ok ? `✅ ${step.index}: ${shown} (${stepPath}) [${stepMs}ms]` : `❌ ${step.index}: ${shown} (${stepPath}): ${result.error} [${stepMs}ms]`);
+      // --verify-via-recording: the user records from their sign-in on
+      // (any session of theirs starts it, so the runner's own does).
+      if (verifyViaRecording && result.ok && step.screen_name === 'Login' && !recordingStarted && (stepPath === 'ui' || stepPath === 'text')) {
+        rmSync(recordingFile(step.values[0]), { force: true });
+        const started = await coreApi.call('startRecording');
+        recordingStarted = started.ok;
+        recordingUser = { name: step.values[0], password: step.values[1] };
+        console.log(started.ok ? `   ↳ recording started for "${step.values[0]}"` : `   ↳ could not start recording: ${started.error}`);
+        if (!started.ok) failedSteps += 1;
       }
       if (!result.ok && stepPath === 'ui' && fallbackToApi) {
         const fallbackStart = Date.now();
@@ -707,45 +764,17 @@ async function main() {
     }
     index += batch.length;
   }
-  if (verifyViaRecording && recordingStarted && page) {
-    try {
-      const stopResp = await page.request.post('http://localhost:3001/api/call', { headers: await authHeader(page), data: 'stopRecording' });
-      if (!stopResp.ok()) console.log(`Could not stop recording: stopRecording returned ${stopResp.status()}`);
-    } catch (err) {
-      console.log(`Could not stop recording: ${err instanceof Error ? err.message : String(err)}`);
-    }
-    // Recording file lives at the project root (backend/src/recording.ts); read back via loadSteps.
-    const recordingPath = join(__dirname, '../../', `${recordingUsername}.recording`);
-    if (existsSync(recordingPath)) {
-      const actualRows = loadSteps(recordingPath);
-      console.log(`\n=== Recording verification (${recordedExpectations.length} expected real UI action(s), ${actualRows.length} real recorded row(s)) ===`);
-      const max = Math.max(recordedExpectations.length, actualRows.length);
-      let mismatches = 0;
-      for (let i = 0; i < max; i++) {
-        const expected = recordedExpectations[i];
-        const actual = actualRows[i];
-        if (!expected) { console.log(`  [${i}] ❌ unexpected extra recorded row: ${actual.screen_name} ${JSON.stringify(actual.values)}`); mismatches++; continue; }
-        if (!actual) { console.log(`  [${i}] ❌ missing recorded row for expected ${expected.screen_name} ${JSON.stringify(expected.values)}`); mismatches++; continue; }
-        if (actual.screen_name !== expected.screen_name) { console.log(`  [${i}] ❌ screen mismatch: expected ${expected.screen_name}, recorded ${actual.screen_name}`); mismatches++; continue; }
-        const valueProblems: string[] = [];
-        for (let j = 0; j < expected.values.length; j++) {
-          const exp = expected.values[j] ?? '';
-          const act = actual.values[j] ?? '';
-          if (exp !== act) {
-            valueProblems.push(act === ''
-              ? `position ${j + 1}: expected "${exp}", recorded blank (either a known, honest gap in REAL_FIELD_SOURCE_OVERRIDES, or a real, confirmed bug - check backend/src/recording.ts directly)`
-              : `position ${j + 1}: expected "${exp}", recorded "${act}"`);
-          }
-        }
-        if (valueProblems.length > 0) { console.log(`  [${i}] ⚠️  ${expected.screen_name}: ${valueProblems.join('; ')}`); mismatches++; }
-        else console.log(`  [${i}] ✅ ${expected.screen_name}: recorded exactly as expected`);
-      }
-      console.log(mismatches === 0
-        ? `Recording verification: all ${recordedExpectations.length} real UI action(s) independently confirmed by the real backend.`
-        : `Recording verification: ${mismatches} of ${max} real UI action(s) did NOT match what the backend actually recorded.`);
-    } else {
-      console.log(`Recording verification requested but no recording file was found at ${recordingPath}.`);
-    }
+  if (verifyViaRecording && recordingStarted && recordingUser) {
+    const stopped = await coreApi.call('stopRecording');
+    if (!stopped.ok) console.log(`Could not stop recording: ${stopped.error}`);
+    const recordingPath = recordingFile(recordingUser.name);
+    console.log(`\n=== Recording verification: ${recordingPath} replayed on a new database ===`);
+    const problems = await replayAndCompare(recordingPath, recordingUser, coreApi, screens);
+    for (const p of problems) console.log(`  ❌ ${p}`);
+    console.log(problems.length === 0
+      ? 'Recording verification: replayed, every business has the same accounts and balances.'
+      : `Recording verification: ${problems.length} difference(s).`);
+    failedSteps += problems.length;
   }
   if (browser) await browser.close();
   if (textTerminal) await textTerminal.close();

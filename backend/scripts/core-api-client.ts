@@ -25,8 +25,8 @@ export class CoreApiClient {
     return `HTTP ${this.baseUrl}/api/call`;
   }
 
-  async call(name: string, values: string[] = []): Promise<ApiReply> {
-    const body = [name, ...values].map(csvField).join(',');
+  async call(name: string, values: string[] = [], lines: string[][] = []): Promise<ApiReply> {
+    const body = [[name, ...values], ...lines].map((l) => l.map(csvField).join(',')).join('\n');
     if (!this.baseUrl) throw new Error('No backend: set STEP_RUNNER_API_URL.');
     const response = await fetch(`${this.baseUrl}/api/call`, {
       method: 'POST',
@@ -308,9 +308,11 @@ export async function runStepViaFrontendApi(step: Step, screens: Map<string, Scr
     const args: Args = {};
     for (const field of screen?.fields ?? []) args[field.field_name] = step.values[field.position - 1] ?? '';
 
-    const name = screen?.screen_kind === 'session' ? SESSION_CALLS[step.screen_name] : screen?.api_function;
+    // A recording's "Call" row: the call it names, its values and lines.
+    const recorded = step.screen_name === 'Call';
+    const name = recorded ? step.values[0] : screen?.screen_kind === 'session' ? SESSION_CALLS[step.screen_name] : screen?.api_function;
     if (name) {
-      const reply = await api.call(name, step.values);
+      const reply = await api.call(name, recorded ? step.values.slice(1) : step.values, step.lines ?? []);
       if (!reply.ok) return { ok: false, error: reply.error };
       if (name === 'login') api.token = reply.row[0];
     }

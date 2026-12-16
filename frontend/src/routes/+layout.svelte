@@ -10,6 +10,7 @@
   import { browser } from '$app/environment';
   import { getLocalizedText, apiLogout, getMenuTree, setSessionBusiness, getLanguageDirection, checkVersion, getRecordingStatus, startRecording, stopRecording, type MenuSectionRow } from '$lib/api';
   import { session } from '$lib/state.svelte';
+  import { screen } from '$lib/api-runtime';
   import { auth, hasRole } from '$lib/state.svelte';
   import { translations } from '$lib/state.svelte';
   import { menuTree } from '$lib/state.svelte';
@@ -41,6 +42,8 @@
       /* fall back to an empty menu rather than blocking the app entirely */
     }
   }
+  // Every call says which screen made it (X-Screen-Name), for recordings.
+  $effect(() => { screen.name = $page.url.pathname; });
   $effect(() => {
     if (session.current) loadMenu();
     // A login from before the backend kept the chosen business (or one it

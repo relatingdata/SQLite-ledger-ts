@@ -9,6 +9,11 @@ import { getHealth } from './api';
 
 export const BASE = 'http://localhost:3001/api';
 
+/** The screen the user is on (its route), kept by the layout and sent
+ * with every call as X-Screen-Name, so a recording says where each call
+ * came from (docs/pm-debugging.md, "Recording and replaying"). */
+export const screen: { name: string | undefined } = { name: undefined };
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -141,6 +146,7 @@ export async function callRaw(name: string, values: (string | undefined)[]): Pro
   const current = auth.current;
   const headers: Record<string, string> = { 'Content-Type': 'text/csv' };
   if (current) headers.Authorization = `Bearer ${current.token}`;
+  if (screen.name) headers['X-Screen-Name'] = screen.name;
   const line = [name, ...values.map((v) => v ?? '')].map(csvField).join(',');
   let res: Response;
   try {
@@ -179,6 +185,7 @@ export async function callRawWithLines(name: string, values: (string | undefined
   const current = auth.current;
   const headers: Record<string, string> = { 'Content-Type': 'text/csv' };
   if (current) headers.Authorization = `Bearer ${current.token}`;
+  if (screen.name) headers['X-Screen-Name'] = screen.name;
   const firstLine = [name, ...values.map((v) => v ?? '')].map(csvField).join(',');
   const itemLines = lineItems.map((item) => item.map((v) => csvField(v ?? '')).join(','));
   const body = [firstLine, ...itemLines].join('\n');

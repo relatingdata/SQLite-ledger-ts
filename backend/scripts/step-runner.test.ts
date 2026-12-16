@@ -17,7 +17,7 @@ const port = await freePort();
 const backend = await startErlang(port, tmpDbPath);
 process.env.STEP_RUNNER_API_URL = `http://localhost:${port}`;
 
-const { parseCsvLine, loadScreens, loadSteps, lintSteps, withChecks } = await import('./step-runner.ts');
+const { parseCsvLine, loadScreens, loadSteps, lintSteps, withChecks, asScreenSteps, stateDifferences } = await import('./step-runner.ts');
 const { CoreApiClient, runStepViaFrontendApi } = await import('./core-api-client.ts');
 const api = new CoreApiClient();
 await api.call('login', ['admin', 'changeme123']).then((r) => (api.token = r.row[0]));
@@ -96,6 +96,43 @@ test('loadSteps: a row\'s trailing @ cells are its notes, not values', () => {
   assert.deepEqual([steps[0].values, steps[0].path, steps[0].screenshot], [['admin', 'changeme123'], 'api', 'login_shot']);
   assert.deepEqual([steps[1].values, steps[1].path, steps[1].verify], [['Wine Co', '@x'], 'ui-only', 'business_exists'], 'a value that only looks like a note stays a value');
   assert.equal(steps[2].skip, true);
+});
+
+test('loadSteps: a recording\'s Line rows are the lines of the Call row before them', () => {
+  const dir = tempDir();
+  const path = join(dir, 'admin.recording');
+  writeFileSync(path, '# recording commenced\n"Call","switchSession","Rain","Actual"\n# from /journal\n"Call","createRecurringJournal","","","R1"\n"Line","Rent","500"\n"Line","Cash and Bank","-500"\n');
+  const steps = loadSteps(path);
+  assert.deepEqual(steps.map((s) => [s.values[0], s.lines ?? []]), [['switchSession', []], ['createRecurringJournal', [['Rent', '500'], ['Cash and Bank', '-500']]]]);
+  assert.equal(steps[1].comment, 'from /journal');
+  writeFileSync(path, '"Line","Rent","500"\n');
+  assert.throws(() => loadSteps(path), /a "Line" row follows a "Call" row/);
+});
+
+test('asScreenSteps: a recorded call is made by its screen on the pages, else stays a call', () => {
+  const screens = loadScreens();
+  const call = (values: string[], lines?: string[][]) => ({ index: 1, file_line: 1, screen_name: 'Call', values, path: '', verify: '', screenshot: '', skip: false, comment: '', lines });
+  const steps = asScreenSteps([
+    call(['switchSession', 'Rain', 'Actual']),
+    call(['createUncategorizedItem', '', 'Rain']),
+    call(['createRecurringJournal', '', '', 'R1'], [['Rent', '500']]),
+    call(['noScreenMakesThis', 'x']),
+  ], screens);
+  assert.deepEqual(steps.map((s) => [s.screen_name, s.values]), [
+    ['Switch Session', ['Rain', 'Actual']],
+    ['Create Item No Category', ['', 'Rain']],
+    ['Call', ['createRecurringJournal', '', '', 'R1']],
+    ['Call', ['noScreenMakesThis', 'x']],
+  ]);
+});
+
+test('stateDifferences: an account made and replayed differently, or only on one side, is a difference', () => {
+  const made = new Map([['Rain / Actual / Sales Revenue / Umbrella', '-8000'], ['Rain / Actual / Write-offs / Umbrella', '0 (virtual)']]);
+  assert.deepEqual(stateDifferences(made, new Map(made)), []);
+  assert.deepEqual(stateDifferences(made, new Map([['Rain / Actual / Sales Revenue / Umbrella', '-4000']])), [
+    'Rain / Actual / Sales Revenue / Umbrella: made -8000, replayed -4000',
+    'Rain / Actual / Write-offs / Umbrella: made 0 (virtual), replayed nothing',
+  ]);
 });
 
 test('withChecks: a step makes its screen\'s check unless its row names another, or none', () => {

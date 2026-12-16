@@ -50,7 +50,10 @@ const PARTS: Parts = [
   ['Part 8 --- Build, Run & Tooling', [
     'pm-build-and-tooling.md',
   ]],
-  ['Part 9 --- Naming Glossary', [
+  ['Part 9 --- Debugging', [
+    'pm-debugging.md',
+  ]],
+  ['Part 10 --- Naming Glossary', [
     'pm-naming-glossary.md',
   ]],
   ['Appendix --- Open Work', [

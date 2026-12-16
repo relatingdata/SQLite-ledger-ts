@@ -9,6 +9,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const file = path.join(os.tmpdir(), `sql-ledger-ts-core-api-${process.pid}.sqlite`);
+// Where the backends write a user's recording (docs/pm-debugging.md).
+const recordings = fs.mkdtempSync(path.join(os.tmpdir(), 'sql-ledger-ts-recordings-'));
+process.env.RECORDING_DIR = recordings;
 for (const suffix of ['', '-wal', '-shm']) fs.rmSync(file + suffix, { force: true });
 const { startErlang, stopErlang, callArguments, freePort } = await import('../scripts/erlang-backend.ts');
 const PORT = await freePort();
@@ -16,6 +19,7 @@ const backend = await startErlang(PORT, file);
 after(() => {
   stopErlang(backend);
   fs.rmSync(file, { force: true });
+  fs.rmSync(recordings, { recursive: true, force: true });
 });
 const { readCsv, splitCsvLine, unescapeAscii, csvField } = await import('../../shared-fixtures/csv.js');
 
@@ -115,6 +119,62 @@ test('the chart shows each Cartesian product account as virtual until the first 
   // A virtual product is opened by an operation's posting, not posted to by hand.
   const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
   assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.virtual === 'true').map((r) => r.postable), ['false']);
+});
+
+test('a recording replayed into a new database makes the same ledger', async () => {
+  const token = await signIn();
+  assert.equal((await call(token, 'startRecording')).body, 'ok,true');
+  // What changes something is recorded; a read, a refusal and recording itself are not.
+  assert.equal((await call(token, 'createBusiness', 'Rain', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
+  assert.equal((await call(token, 'switchSession', 'Rain', 'Actual')).body, 'ok');
+  assert.equal((await call(token, 'createUncategorizedItem', '', 'Rain')).body, 'ok');
+  assert.equal((await call(token, 'cashPurchaseSimple', '', '', 'Rain', '50', '100', '')).body, 'ok');
+  assert.equal((await call(token, 'getAccounts')).status, 200);
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Rain', '999', '200', '')).status, 400);
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Rain', '40', '200', '')).body, 'ok');
+  // A call that takes lines is recorded with them.
+  const rent = await callCore(['createRecurringJournal,,,RENT-1,2026-07-01,monthly,Rent,1', 'Rent,50000,July,', 'Cash and Bank,-50000,July,'].join('\n'), token);
+  assert.equal(rent.status, 200, rent.body);
+  assert.equal((await call(token, 'getRecordingStatus')).body, 'ok,true');
+  assert.equal((await call(token, 'stopRecording')).body, 'ok,false');
+
+  const recording = path.join(recordings, 'admin.recording');
+  const { loadSteps } = await import('../scripts/step-runner.ts');
+  const steps = loadSteps(recording);
+  assert.deepEqual(steps.map((s) => [s.screen_name, s.values[0]]), [
+    ['Call', 'createBusiness'], ['Call', 'switchSession'],
+    ['Call', 'createUncategorizedItem'], ['Call', 'cashPurchaseSimple'], ['Call', 'cashSaleSimple'], ['Call', 'createRecurringJournal'],
+  ]);
+  assert.deepEqual(steps[5].lines, [['Rent', '50000', 'July', ''], ['Cash and Bank', '-50000', 'July', '']]);
+  // Signed in, the session starts in the Global Business, so a recording
+  // started there needs nothing before its first call.
+  assert.match(steps[0].comment, /recording commenced .* by admin .*from the API$/);
+
+  // Replayed through the step runner into a backend on a new database.
+  const { CoreApiClient, runStepViaFrontendApi } = await import('../scripts/core-api-client.ts');
+  const { loadScreens } = await import('../scripts/step-screens.ts');
+  const otherFile = path.join(os.tmpdir(), `sql-ledger-ts-replay-${process.pid}.sqlite`);
+  const otherPort = await freePort();
+  const other = await startErlang(otherPort, otherFile);
+  try {
+    const api = new CoreApiClient(`http://localhost:${otherPort}`);
+    api.token = (await api.must('login', ['admin', 'changeme123'])).row[0];
+    const screens = loadScreens();
+    for (const step of steps) assert.deepEqual(await runStepViaFrontendApi(step, screens, api), { ok: true }, `${step.values[0]} replayed`);
+    await api.must('switchSession', ['Rain', 'Actual']);
+    const replayed = (await api.must('getAccounts')).table;
+    assert.deepEqual(replayed, readCsv((await call(token, 'getAccounts')).body.slice(3)));
+    // The same by name; ids are the database's own, so they differ.
+    const byName = (rows: Record<string, string>[]) => rows.map(({ journal_id: _id, ...rest }) => rest);
+    assert.deepEqual(byName((await api.must('listRecurringJournals')).table), byName(readCsv((await call(token, 'listRecurringJournals')).body.slice(3))));
+    const otherPl = splitCsvLine((await api.must('getProfitAndLoss')).row[0]).map(unescapeAscii);
+    assert.deepEqual([otherPl[7], otherPl[8], otherPl[10]], totals((await call(token, 'getProfitAndLoss')).body));
+    assert.deepEqual([otherPl[7], otherPl[8], otherPl[10]], ['8000', '54000', '-46000']);
+    assert.equal(replayed.find((a) => a.parent === 'Sales Revenue')?.balance_minor, '-8000');
+  } finally {
+    stopErlang(other);
+    fs.rmSync(otherFile, { force: true });
+  }
 });
 
 test("every call takes its step screen's fields, in their order", async () => {

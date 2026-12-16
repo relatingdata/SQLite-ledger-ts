@@ -147,3 +147,6 @@ frontend/src/lib/screen-runtime.ts
 # Reports the tools write (make source-reference, make analyze-vocabulary)
 docs/source-reference.md
 docs/naming-vocabulary-analysis.md
+
+# A recording a user makes (RECORDING_DIR, the repository by default).
+/*.recording

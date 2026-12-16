@@ -167,6 +167,7 @@
         (a3 :Field (Field . buyQuantity) (Name . quantityMinor) (Type . money))
         (a4 :Field (Field . buyTotal) (Name . totalMinor) (Type . money))
         (a5 :Field (Name . transdate) (Selector . "input[type=date] >> nth=0")))
+      (Call :Step (Mode . api))
       ("Cash Purchase" :Step
         (Call . cashPurchaseSimple)
         (Path . "/arap/cash-purchase")

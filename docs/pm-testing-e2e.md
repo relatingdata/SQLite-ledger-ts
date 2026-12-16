@@ -172,9 +172,10 @@ step-runner <data.csv> [--screens steps.entities] [options]
                                docs/manual-images-tutorial/ that the User Manual itself references)
   --verify NAME               (single-step mode) the check to run after this step
   --screenshot NAME           (single-step mode) the screenshot name for this step
-  --verify-via-recording      start recording right after a UI-path Login
-                               step, compare every later UI-path, data-kind step's values
-                               against what the backend actually recorded, report mismatches
+  --verify-via-recording      (ui, text) record from the Login step on, then replay the
+                               recording on a new database and compare every business's
+                               accounts; a difference fails the run (run-step-tests.ts
+                               ui and text always pass it)
   --timing-file FILE          write one CSV row per step (index, screen, path, ms, ok, error)
                                so a slow step can be found from a file, not by eye in scrolling
                                console output
@@ -317,19 +318,13 @@ and customer self-registration need no session).
 - Both end with the same posted entry: present, balanced, its lines on
   the right accounts for the right amounts.
 
-### The recording feature records nothing today
+### Recording and replaying
 
-`startRecording` opens `<username>.recording` for appending and writes
-an opening comment line (refused when that user is already recording);
-`stopRecording` writes a closing comment line and closes the file. While
-a user is recording, `server.erl` writes one row per call that came with
-an `X-Screen-Name` header (`record_step`): the screen name, then the
-call's values.
-
-No call of the frontend sends `X-Screen-Name`. So a recording holds only its two
-comment lines, and `--verify-via-recording` (`step-runner.ts`) reports
-every UI step as unmatched. Making it work needs the call functions to
-send the screen name.
+A user's calls can be recorded as `"Call"` and `"Line"` rows, a data
+file of the step runner, and replayed on any path; every page test is
+recorded and its recording replayed on a new database
+(`--verify-via-recording`). Both are in *Debugging*, "Recording and
+replaying".
 
 ### `runStepViaUi` fails loudly when a screen has no UI wiring
 

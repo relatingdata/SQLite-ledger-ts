@@ -77,18 +77,34 @@ drop_user_sessions(User) ->
     ok.
 
 %% --- recording a user's steps ------------------------------------------------------
-%% While a user records, each call made from a screen (its X-Screen-Name
-%% header) is written to <user>.recording as a step: the screen's name and
-%% the call's values (docs/pm-testing-e2e.md, "The Admin recording feature").
+%% While a user records, every call of theirs that succeeds and changes
+%% something (the core's stamp moved on, or their session changed) is
+%% written to RECORDING_DIR/<user>.recording as a step the step runner
+%% replays: a comment naming the time and where it came from (the screen
+%% a page sent as X-Screen-Name, else the API), then "Call", the call's
+%% name and values, and a "Line" row for each of its lines. A recording
+%% starts with the session's business and ledger, unless that is the
+%% Global Business, where every sign-in starts (docs/pm-debugging.md,
+%% "Recording and replaying").
 
 recording(User) -> ets:member(recordings, User).
 
-start_recording(User) ->
+recording_file(User) ->
+    Dir = os:getenv("RECORDING_DIR", "."),
+    ok = filelib:ensure_dir(filename:join(Dir, "x")),
+    iolist_to_binary(filename:join(Dir, <<User/binary, ".recording">>)).
+
+start_recording(#{user := User} = Session) ->
     case recording(User) of
         true -> throw({refused, <<"Recording is already active for \"", User/binary, "\".">>});
         false ->
-            File = <<User/binary, ".recording">>,
-            ok = file:write_file(File, ["# recording commenced on ", now_iso(), "\n"], [append]),
+            File = recording_file(User),
+            Context = case Session of
+                          #{business := <<"Global Business">>} -> [];
+                          #{business := B, ledger := L} when is_binary(B), is_binary(L) -> [row([<<"Call">>, <<"switchSession">>, B, L])];
+                          _ -> []
+                      end,
+            ok = file:write_file(File, ["# recording commenced on ", now_iso(), " by ", User, "\n" | Context], [append]),
             ets:insert(recordings, {User, File}), ok
     end.
 
@@ -100,13 +116,29 @@ stop_recording(User) ->
             file:write_file(File, ["# recording concluded on ", now_iso(), "\n"], [append])
     end.
 
-record_step(undefined, _, _) -> ok;
-record_step(_, undefined, _) -> ok;
-record_step(#{user := User}, Screen, Values) ->
+%% After a call has run: writes it down if its user is recording, it
+%% succeeded, and it changed the core or the session.
+record_call(undefined, _, _, _, _, _, _) -> ok;
+record_call(#{user := User, token := Token}, Screen, Name, Values, Lines, {Stamp, Before}, Status) ->
     case ets:lookup(recordings, User) of
-        [] -> ok;
-        [{_, File}] -> file:write_file(File, [lists:join($,, [field(V) || V <- [list_to_binary(Screen) | Values]]), $\n], [append])
+        [{_, File}] when Status =:= 200, Name =/= <<"startRecording">>, Name =/= <<"stopRecording">> ->
+            After = session_of(Token),
+            case core:stamp(core()) =/= Stamp orelse (After =/= Before andalso After =/= undefined) of
+                true ->
+                    From = case Screen of undefined -> "the API"; _ -> Screen end,
+                    file:write_file(File, ["# ", now_iso(), " from ", From, "\n",
+                                           row([<<"Call">>, Name | Values]),
+                                           [row([<<"Line">> | L]) || L <- Lines]], [append]);
+                false -> ok
+            end;
+        _ -> ok
     end.
+
+session_of(Token) -> case ets:lookup(sessions, Token) of [{_, S}] -> S; [] -> undefined end.
+
+%% One step row: every value quoted, as the data files write them.
+row(Values) ->
+    [lists:join($,, [<<$", (binary:replace(escape(V), <<"\"">>, <<"\"\"">>, [global]))/binary, $">> || V <- Values]), $\n].
 
 now_iso() -> calendar:system_time_to_rfc3339(erlang:system_time(second), [{offset, "Z"}]).
 
@@ -192,8 +224,12 @@ call(Body, Token, Screen) ->
                               end,
                     case {Session, Open} of
                         {undefined, false} -> failure(401, <<"Not signed in.">>);
-                        _ -> record_step(Session, Screen, Values),
-                             one_at_a_time(fun() -> run(Name, Arity, Session, Lines, Values) end)
+                        _ -> one_at_a_time(fun() ->
+                                                   Before = {core:stamp(core()), case Session of undefined -> undefined; #{token := T} -> session_of(T) end},
+                                                   {Status, _} = Result = run(Name, Arity, Session, Lines, Values),
+                                                   record_call(Session, Screen, Name, Values, Lines, Before, Status),
+                                                   Result
+                                           end)
                     end
             end
     end.

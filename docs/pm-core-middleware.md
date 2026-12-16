@@ -164,10 +164,12 @@ TypeScript backend it replaced served, and `createRecurringJournalSimple`),
 so every standalone test and the four tutorials pass on it (`make
 test-steps-erlang`).
 
-While a user records their steps (`startRecording`, `stopRecording`,
-`getRecordingStatus`), `server.erl` writes each call a screen makes
-(its `X-Screen-Name` header) to `<user>.recording` as a step: the
-screen's name and the call's values. Making a user inactive ends their
+While a user records (`startRecording`, `stopRecording`,
+`getRecordingStatus`), `server.erl` writes each call of theirs that
+succeeded and changed something to `<user>.recording` as a step the
+step runner replays: the screen it came from (its `X-Screen-Name`
+header) or the API, the call's name, values and lines (*Debugging*,
+"Recording and replaying"). Making a user inactive ends their
 sessions (`drop_user_sessions`). An invoice's PDF (`exportInvoicePdf`)
 is written by `pdf-document`: Helvetica text on A4 pages, no library.
 
@@ -371,7 +373,7 @@ on its Functions and Posting rules; the names below are theirs.
 | Jobs, the till, orders and assembly | jobs (`createJob`, `issueToJob`, `bookTimeToJob`, `closeJob`, `getJobCards`) and shipping (`listUnshippedDispatches`, `recordShipment`, `markDelivered`); tills (`getPosTerminals`, `getTerminalDrawers`, `createPosTerminal`) and `completePosSale` (each line sold at its price, else the item's retail price, in the drawer's currency; the change due); `placePurchaseOrder`, `placeSalesOrder`, `getOrderStatus` (the quantity and value not yet delivered), `receiveOrder` (received against a purchase order into a location) and `dispatchOrder` (delivered against a sales order from a location, its cost first in, first out); a restock run's picking list (`getRestockPickingList`, `confirmRestockPickedLine`, kept under `Restock Runs`) and `dispatchRestockRun` (its lines transferred), and `getStockMovementReport` (receipts, transfers and sales read from each entry's on-hand lines, with the item's and location's hierarchy values and a sale's revenue). a quotation (`createQuotation`) or request for quotation (`createRfq`) is a sales or purchase order placed in draft, the entry marked `Quotation` with its `Direction` (AR or AP), `Quotation Status`, `Unit Price`, `Quantity Quoted`, `Location`, `Description` and `Expiry Date`; `listQuotations`, `markQuotationSent`, `acceptQuotation` (a change of status only: the commitment was made when it was drafted) and `rejectQuotation` (its entry reversed, so the order has nothing left; once accepted it cannot be rejected); and an employee clocked on and off a project (`clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`: the open clock's order, project expense account and when it began). an item's bill of materials is its recipe's Material lines (`listAssemblyItems`, `getBomComponents`, `setBomComponent`, `deleteBomComponent`), `previewAssembly` and `assembleFromBom`. |
 | Businesses | `Create Business` (a business of a business type, its Actual and Budget ledgers, and its own administrator `<business> Admin` with a password shown once) and `getBusinessTypeAccounts` (a business type's chart). |
 
-Besides the calls: `server/server.erl` serves them over HTTP (*The backend*, above); a password is hashed with PBKDF2-SHA256 (`hash-password`) and checked (`verify-password`), for users and self-registered customers alike; while a user records, `server.erl` writes down the calls the screens make as steps the step runner reads (`start_recording`, `recording`, `stop_recording`); and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of the backend.
+Besides the calls: `server/server.erl` serves them over HTTP (*The backend*, above); a password is hashed with PBKDF2-SHA256 (`hash-password`) and checked (`verify-password`), for users and self-registered customers alike; while a user records, `server.erl` writes down the calls that changed something as steps the step runner replays (`start_recording`, `recording`, `stop_recording`, `record_call`); and `backend/scripts/core-api-client.ts` (`CoreApiClient`, `ApiReply`, `CORE_API_VERIFY`, `runStepViaFrontendApi`) is the step runner's client of the backend.
 
 ## Foreign currency
 
