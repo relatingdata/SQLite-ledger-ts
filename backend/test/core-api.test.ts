@@ -98,7 +98,7 @@ test('the session holds the user, the business and the ledger; a form never has 
   assert.equal((await call(token, 'whoAmI')).status, 401);
 });
 
-test('the chart shows each Cartesian product account as virtual until the first posting to it opens it', async () => {
+test('each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'createBusiness', 'Snow', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
   assert.equal((await call(token, 'switchSession', 'Snow', 'Actual')).body, 'ok');
@@ -108,17 +108,31 @@ test('the chart shows each Cartesian product account as virtual until the first 
     const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
     return Object.fromEntries(headers.map((h) => [h, rows.filter((r) => r.parent === h).map((r) => `${r.name}${r.virtual === 'true' ? ' (virtual)' : ''}`)]));
   };
-  // No item and no location: the one product, General, not opened yet.
-  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['General (virtual)']])));
-  // An item: its products replace General; a posting opens the ones it needs.
+  // No item and no location: Miscellaneous alone, not opened yet.
+  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['Miscellaneous (virtual)']])));
+  // An item: its products after Miscellaneous; a posting opens the ones it needs.
   assert.equal((await call(token, 'createUncategorizedItem', '', 'Snow')).body, 'ok');
-  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['Snow (virtual)']])));
+  assert.deepEqual(await products(), Object.fromEntries(headers.map((h) => [h, ['Miscellaneous (virtual)', 'Snow (virtual)']])));
   assert.equal((await call(token, 'cashPurchaseSimple', '', '', 'Snow', '5', '100', '')).body, 'ok');
   assert.equal((await call(token, 'cashSaleSimple', '', '', 'Snow', '2', '200', '')).body, 'ok');
-  assert.deepEqual(await products(), { 'Sales Revenue': ['Snow'], 'Cost of Goods Sold': ['Snow'], Inventory: ['Snow'], 'Write-offs': ['Snow (virtual)'] });
-  // A virtual product is opened by an operation's posting, not posted to by hand.
+  assert.deepEqual(await products(), {
+    'Sales Revenue': ['Miscellaneous (virtual)', 'Snow'], 'Cost of Goods Sold': ['Miscellaneous (virtual)', 'Snow'],
+    Inventory: ['Miscellaneous (virtual)', 'Snow'], 'Write-offs': ['Miscellaneous (virtual)', 'Snow (virtual)'],
+  });
+  // A header is a total, never posted to; its Miscellaneous is posted to by
+  // hand, by the header's name; a virtual product only by an operation.
   const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
-  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.virtual === 'true').map((r) => r.postable), ['false']);
+  assert.deepEqual(rows.filter((r) => headers.includes(r.name)).map((r) => [r.header, r.postable]), headers.map(() => ['true', 'false']));
+  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.name === 'Miscellaneous').map((r) => [r.postable, r.post_as === r.parent]), headers.map(() => ['true', true]));
+  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.name !== 'Miscellaneous' && r.virtual === 'true').map((r) => r.postable), ['false']);
+  // Posting by hand to a header opens its Miscellaneous; the Expense
+  // account called Miscellaneous is still reached by its own name.
+  const entry = await callCore(['createRecurringJournal,,,ADJ-1,2026-07-01,monthly,Adjust,1', 'Write-offs,700,Adjust,', 'Miscellaneous,300,Adjust,', 'Cash and Bank,-1000,Adjust,'].join('\n'), token);
+  assert.equal(entry.status, 200, entry.body);
+  assert.equal((await call(token, 'listRecurringJournals')).status, 200);
+  const after = readCsv((await call(token, 'getAccounts')).body.slice(3));
+  const balance = (parent: string, name: string) => after.find((r) => r.parent === parent && r.name === name)?.balance_minor;
+  assert.deepEqual([balance('Write-offs', 'Miscellaneous'), balance('Expense', 'Miscellaneous')], ['700', '300']);
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {
@@ -170,7 +184,7 @@ test('a recording replayed into a new database makes the same ledger', async () 
     const otherPl = splitCsvLine((await api.must('getProfitAndLoss')).row[0]).map(unescapeAscii);
     assert.deepEqual([otherPl[7], otherPl[8], otherPl[10]], totals((await call(token, 'getProfitAndLoss')).body));
     assert.deepEqual([otherPl[7], otherPl[8], otherPl[10]], ['8000', '54000', '-46000']);
-    assert.equal(replayed.find((a) => a.parent === 'Sales Revenue')?.balance_minor, '-8000');
+    assert.equal(replayed.find((a) => a.parent === 'Sales Revenue' && a.name === 'Rain')?.balance_minor, '-8000');
   } finally {
     stopErlang(other);
     fs.rmSync(otherFile, { force: true });

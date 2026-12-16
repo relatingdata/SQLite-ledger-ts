@@ -74,19 +74,31 @@ Users and roles belong to a business; there is none above the businesses.
 
 **Mandatory headers and the minimal Cartesian product.** Four header
 accounts are mandatory in every business: Sales Revenue, Cost of Goods
-Sold, Inventory and Write-offs. The posting accounts under each are the
-Cartesian product Location × Item (`product`, `product-account`). A dimension the business does not use drops
-out: with neither, the null product is one simple posting account,
-`General`; with items only there is one account per item; with both, one
-per item at each location. There is one account per product, never a
-tag on a journal line: an account of the product is created by the
-first posting that needs it. Until then the chart shows it as
+Sold, Inventory and Write-offs. A header is a total account: it is
+never posted to, and `getAccounts` gives it `postable` false. Under
+each is `Miscellaneous` (`miscellaneous`), the null product, for what
+is of no item and no location, and then the Cartesian product Location
+× Item (`product`, `product-account`). A dimension the business does
+not use drops out: with items only there is one account per item; with
+both, one per item at each location. There is one account per product,
+never a tag on a journal line: an account of the product is created by
+the first posting that needs it. Until then the chart shows it as
 **virtual** (`virtual-products`, `product-names`): `getAccounts`
-lists, after each mandatory header, the products not opened under it,
-with `virtual` true and not postable by hand (an operation's posting
-opens it); the chart's own accounts not opened yet are virtual too. On
-the Chart of Accounts screen a virtual account is tagged *virtual* and
-choosing it shows nothing.
+lists, after each mandatory header, Miscellaneous and the products not
+opened under it, with `virtual` true; the chart's own accounts not
+opened yet are virtual too. On the Chart of Accounts screen a virtual
+account is tagged *virtual* and choosing it shows nothing.
+
+A posting by hand names an account (`account-named`). A header's name
+reaches its Miscellaneous, which is how a General Journal line posts to
+it: `getAccounts` gives each account the name a posting by hand gives
+it, `post_as`, the header's for its Miscellaneous, and the journal
+offers it as *Header — Miscellaneous*. A product account is reached by
+its item, never by its own name, as the same name is under each
+header: the search by name does not look under a header
+(`find-account-named`), so the Expense account called Miscellaneous is
+still the one its name reaches. A virtual product is not posted to by
+hand at all; the operation that needs it opens it.
 Quantities live beside the money under
 `Quantities` (`quantity-account`), in the item's own unit, and
 commitments under `Memorandum` (`memo-account`); neither appears on a
@@ -94,7 +106,7 @@ statement. `account-types` names the five statement types.
 
 Tested by:
 
-- "the chart shows each Cartesian product account as virtual until the first posting to it opens it" (`backend/test/core-api.test.ts`)
+- "each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 

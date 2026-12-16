@@ -319,7 +319,7 @@ export class TerminalLocator {
       const now = ((await this.page.debug.call<ElementInfo>('DOM.describe', { nodeId: el.nodeId }).catch(() => el)).options ?? []);
       return { at: Math.max(0, now.findIndex((o) => o.selected)), want: now.findIndex(matches) };
     };
-    // Two options of the same value (two accounts both called General)
+    // Two options of the same value (two accounts both called Miscellaneous)
     // are both selected again whenever the page draws its bound value, so
     // ↓ through them goes back to the first: on coming round again, from
     // the other end instead (End, then ↑; or Home, then ↓).

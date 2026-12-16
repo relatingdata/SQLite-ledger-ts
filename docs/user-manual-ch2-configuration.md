@@ -34,11 +34,16 @@ Partners' Drawings; a **company** (Pty Ltd or incorporated) has Share
 Capital, Reserves and Dividends. All of them have Retained Earnings and
 the same assets, liabilities, income and expenses.
 
-Under Sales Revenue, Cost of Goods Sold, Inventory and Write-offs there
-is one account for each item at each location (or each item, or each
-location, or one account, General, when the business has no items or
-locations). None of them is created until the first sale, purchase or
-write-off that needs it; until then the Chart of Accounts shows each as
+Sales Revenue, Cost of Goods Sold, Inventory and Write-offs are total
+accounts: nothing is posted to them, they add up what is under them.
+Under each there is a Miscellaneous account, for what belongs to no
+item and no location, and one account for each item at each location
+(or each item, or each location, when the business has only one of
+them). In the General Journal, posting to *Sales Revenue —
+Miscellaneous* (and the like) is how to post to one of these headings
+by hand. None of them is created until the first posting that needs
+it (a sale, a purchase, a write-off, a journal); until then the Chart
+of Accounts shows each as
 **virtual**, in italics, so the whole chart is visible from the start.
 
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)

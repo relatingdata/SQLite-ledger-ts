@@ -2996,7 +2996,7 @@
           (Code . "async (business, ledger) => {
                      const [accounts, registered] = await Promise.all([getAccounts(asBusinessName(business), asLedgerName(ledger)), getBankAccounts(asBusinessName(business), asLedgerName(ledger))]);
                      const taken = new Set(registered.map((a) => a.name));
-                     return accounts.filter((a) => a.postable && a.type === 'Asset' && !taken.has(a.name)).map((a) => ({ value: a.name, label: a.name }));
+                     return accounts.filter((a) => a.postable && a.type === 'Asset' && a.post_as === a.name && !taken.has(a.name)).map((a) => ({ value: a.name, label: a.name }));
                    }")
           (Doc . "/** The postable asset accounts not yet registered as bank accounts. */"))
         (bankScopes :Behaviour
@@ -3049,11 +3049,11 @@
           (Doc . "/** The employees, by name. */"))
         (equityAccounts :Behaviour
           (Code . "async (business, ledger) =>
-                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Equity').map((a) => ({ value: a.name, label: a.name }))")
+                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Equity').map((a) => ({ value: a.post_as, label: a.post_as !== a.name ? `${a.parent} \u2014 ${a.name}` : a.name }))")
           (Doc . "/** The postable accounts under Equity. */"))
         (expenseAccounts :Behaviour
           (Code . "async (business, ledger) =>
-                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Expense').map((a) => ({ value: a.name, label: a.name }))")
+                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Expense').map((a) => ({ value: a.post_as, label: a.post_as !== a.name ? `${a.parent} \u2014 ${a.name}` : a.name }))")
           (Doc . "/** The postable accounts under Expense: what a project is charged to. */"))
         (expenseHeads :Behaviour
           (Code . "async (business, ledger) =>
@@ -3080,9 +3080,10 @@
         (items :Behaviour (Code . "async (business) => named((await listItems(business)).rows)"))
         (journalAccounts :Behaviour
           (Code . "async (business, ledger) =>
-                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable).map((a) => ({ value: a.name, label: `${t(a.name)}${a.unit ? ` (${a.unit})` : ''}` }))")
+                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable).map((a) => ({ value: a.post_as, label: `${a.post_as !== a.name ? `${t(a.parent)} \u2014 ` : ''}${t(a.name)}${a.unit ? ` (${a.unit})` : ''}` }))")
           (Doc . "/** The accounts a General Journal line can post to: postable accounts
-                   * with no children, of the business's own Chart of Accounts prototype,
+                   * with no children (a header's Miscellaneous by its header's name,
+                   * shown under it), of the business's own Chart of Accounts prototype,
                    * and accounts with no prototype at all; a rollover's ledger node is
                    * not a child, and is not offered. Each names its number and, when it
                    * has one, its currency. */"))
@@ -5350,8 +5351,14 @@
         (As . table)
         (Client . getAccounts)
         (Do . (lambda (businessName ledger)
-                (tuple 'table (list #"name" #"type" #"parent" #"header" #"postable" #"unit" #"balance_minor" #"virtual")
-                       (lists:map (lambda (a) (++ (lists:sublist (tuple_to_list a) 7) (list (element 9 a)))) (accounts-list (inst session businessName ledger))))))
+                (tuple 'table (list #"name" #"type" #"parent" #"header" #"postable" #"unit" #"balance_minor" #"virtual" #"post_as")
+                       (lists:map (lambda (a)
+                                    ;; A header's Miscellaneous is posted to by its header's name.
+                                    (++ (lists:sublist (tuple_to_list a) 7)
+                                        (list (element 9 a)
+                                              (if (andalso (=:= (element 1 a) (miscellaneous)) (lists:member (element 3 a) (mandatory-headers)))
+                                                (element 3 a) (element 1 a)))))
+                                  (accounts-list (inst session businessName ledger))))))
         (Doc . "/** The business's accounts: its chart and what it has opened below it, and, virtual,
                    * what the first posting to it will open (its Cartesian products among them). */")
         (Gives . Account)
@@ -9303,14 +9310,16 @@
       (account-named :Function
         (Do . (lambda (i wanted)
                 ;; The account a person names when posting by hand: the
-                ;; ledger's own first, then an item's Inventory, a contact's
-                ;; own, then the chart; a header reaches its General account.
+                ;; ledger's own first (not one under a header: that is reached
+                ;; by its header or its item), then an item's Inventory, a
+                ;; contact's own, then the chart; a header, a total account,
+                ;; reaches its Miscellaneous account.
                 (let ((local (lists:foldl
                                (lambda (top found)
                                  (if (=/= found 'undefined) found
                                    (let ((type (case (prototype-of (id top)) ('undefined (name top)) (p (name p)))))
                                      (if (lists:member type (account-types))
-                                       (if (=:= (name top) wanted) top (find-named (id top) wanted #"Account"))
+                                       (if (=:= (name top) wanted) top (find-account-named (id top) wanted))
                                        'undefined))))
                                'undefined (things (id (accounts-root i)) #"Account"))))
                   (cond ((=/= local 'undefined)
@@ -9330,7 +9339,8 @@
                 ;; not, and under each mandatory header the products it has not
                 ;; opened yet (virtual-products): #(Name Type Parent Header
                 ;; Postable Unit Balance Prototype Virtual), Virtual true for an
-                ;; account the first posting to it opens.
+                ;; account the first posting to it opens. A header is a total
+                ;; account, never postable.
                 (let* ((root (accounts-root i))
                        (tops (lists:map (lambda (t) (tuple (case (prototype-of (id t)) ('undefined (name t)) (p (name p))) t))
                                         (things (id root) #"Account")))
@@ -9338,7 +9348,7 @@
                                 (lists:flatmap
                                   (lambda (a)
                                     (let ((below (things (id a) #"Account")) (header (header? (id a))))
-                                      (cons (tuple (name a) type parent header (orelse header (=:= below '())) (unit-of (id a)) (balance (id a))
+                                      (cons (tuple (name a) type parent header (andalso (not header) (=:= below '())) (unit-of (id a)) (balance (id a))
                                                    (case (prototype-of (id a)) ('undefined 'undefined) (p (id p))) 'false)
                                             (funcall self self a type (name a)))))
                                   (things (id node) #"Account"))))
@@ -9347,7 +9357,7 @@
                                   (lambda (a)
                                     (let ((below (things (id a) #"Account")) (header (is (id a) #"Header")))
                                       (++ (if (lists:member (id a) opened) '()
-                                            (list (tuple (name a) type parent header (orelse header (=:= below '())) (value-or (id a) #"Unit" #"") 0 'undefined 'true)))
+                                            (list (tuple (name a) type parent header (andalso (not header) (=:= below '())) (value-or (id a) #"Unit" #"") 0 'undefined 'true)))
                                           (funcall self self a type (name a) opened))))
                                   (things (id node) #"Account")))))
                   (lists:flatmap
@@ -10454,6 +10464,21 @@
         (Do . (lambda (under match)
                 ;; Depth first through things only.
                 (find-in (things under 'any) match))))
+      (find-account-in :Function
+        (Do . (lambda (accounts wanted)
+                (case accounts
+                  ('() 'undefined)
+                  ((cons a more)
+                   (cond ((=:= (name a) wanted) a)
+                         ((header? (id a)) (find-account-in more wanted))
+                         ('true (case (find-account-named (id a) wanted)
+                                  ('undefined (find-account-in more wanted))
+                                  (found found)))))))))
+      (find-account-named :Function
+        (Do . (lambda (under wanted)
+                ;; An account by name under another, depth first, not looking
+                ;; under a header: what is under one repeats in each.
+                (find-account-in (things under #"Account") wanted))))
       (find-by-barcode :Function
         (Do . (lambda (i barcode)
                 (let ((code (if (blank? barcode) #"" (string:trim barcode))))
@@ -11099,6 +11124,11 @@
                            made))
                         (found found)))
                     (accounts-root to) (path-below account root '()))))))
+      (miscellaneous :Function
+        (Do . (lambda ()
+                ;; The account under each mandatory header for what is of no
+                ;; item and no location: the null product.
+                #"Miscellaneous")))
       (money :Function
         (Do . (lambda (minor)
                 ;; Cents as 12.34.
@@ -11658,23 +11688,25 @@
                                    ((=/= location 'undefined) (list (name location)))
                                    ('true '())))
                        (parts (++ head (lists:map (lambda (e) (name (element 2 e))) (lists:sort (map-get product 'extra))))))
-                  (if (=:= parts '()) #"General" (cat (lists:join (cat (list #" " (em-dash) #" ")) parts)))))))
+                  (if (=:= parts '()) (miscellaneous) (cat (lists:join (cat (list #" " (em-dash) #" ")) parts)))))))
       (product-names :Function
         (Do . (lambda (i)
-                ;; The names of the business's minimal Cartesian product, Item x
-                ;; Location: a dimension it has none of drops out, and with
-                ;; neither there is one, General.
+                ;; The names of the accounts under each mandatory header:
+                ;; Miscellaneous, the null product, then the business's minimal
+                ;; Cartesian product, Item x Location, a dimension it has none of
+                ;; dropping out.
                 (let ((items (items-of i)) (locations (locations-of i)))
-                  (lists:map (fun product-name 1)
-                             (case (tuple items locations)
-                               ((tuple '() '()) (list (product 'undefined 'undefined)))
-                               ((tuple _ '()) (lists:map (lambda (it) (product it 'undefined)) items))
-                               ((tuple '() _) (lists:map (lambda (l) (product 'undefined l)) locations))
-                               (_ (lists:flatmap (lambda (it) (lists:map (lambda (l) (product it l)) locations)) items))))))))
+                  (cons (miscellaneous)
+                        (lists:map (fun product-name 1)
+                                   (case (tuple items locations)
+                                     ((tuple '() '()) '())
+                                     ((tuple _ '()) (lists:map (lambda (it) (product it 'undefined)) items))
+                                     ((tuple '() _) (lists:map (lambda (l) (product 'undefined l)) locations))
+                                     (_ (lists:flatmap (lambda (it) (lists:map (lambda (l) (product it l)) locations)) items)))))))))
       (product-under :Function
         (Do . (lambda (i parent product unit)
                 ;; The one account under a parent for a product, made by the
-                ;; first use that needs it; the null product is General.
+                ;; first use that needs it; the null product is Miscellaneous.
                 (case (lists:search (lambda (a) (same-product? (id a) product)) (things (id parent) #"Account"))
                   ((tuple 'value found) found)
                   ('false
@@ -13072,8 +13104,8 @@
         (Do . (lambda (i rows)
                 ;; rows with, after each mandatory header, the products of the
                 ;; business (product-names) not opened under it yet: virtual,
-                ;; opened by the first posting to them (an operation's), so not
-                ;; postable by hand.
+                ;; opened by the first posting to them. Miscellaneous is posted
+                ;; to by hand, through its header; the others by an operation.
                 (let ((names (product-names i)))
                   (lists:flatmap
                     (lambda (r)
@@ -13082,7 +13114,7 @@
                                   (lambda (n)
                                     (if (lists:any (lambda (o) (andalso (=:= (element 1 o) n) (=:= (element 3 o) (element 1 r)))) rows)
                                       'false
-                                      (tuple 'true (tuple n (element 2 r) (element 1 r) 'false 'false #"" 0 'undefined 'true))))
+                                      (tuple 'true (tuple n (element 2 r) (element 1 r) 'false (=:= n (miscellaneous)) #"" 0 'undefined 'true))))
                                   names))
                         (list r)))
                     rows)))))
@@ -13960,7 +13992,9 @@
         (Doc . "/** One of the business's accounts: its type (Asset, Liability, Equity,
                  * Income, Expense), the account it is under, whether it can be posted
                  * to, what it counts in ('' for money) and its balance in the ledger, and
-                 * whether it is virtual: not opened yet, the first posting to it opens it. */")
+                 * whether it is virtual: not opened yet, the first posting to it opens it;
+                 * post_as is the name a posting by hand gives it (a header's Miscellaneous
+                 * is reached by the header's name). */")
         (- :Field (Name . name))
         (- :Field (Name . type))
         (- :Field (Name . parent))
@@ -13968,7 +14002,8 @@
         (- :Field (Name . postable) (Type . boolean))
         (- :Field (Name . unit))
         (- :Field (Name . balance_minor) (Type . number))
-        (- :Field (Name . virtual) (Type . boolean)))
+        (- :Field (Name . virtual) (Type . boolean))
+        (- :Field (Name . post_as)))
       (AccountStatementLine :Record
         (Doc . "// Named AccountStatementLine (not StatementLine) to avoid colliding with
                 // the unrelated, invoice-based StatementLine interface declared later in
