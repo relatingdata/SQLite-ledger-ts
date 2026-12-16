@@ -190,6 +190,13 @@ Partners' Drawings; a **company** (Pty Ltd or incorporated) has Share
 Capital, Reserves and Dividends. All of them have Retained Earnings and
 the same assets, liabilities, income and expenses.
 
+Under Sales Revenue, Cost of Goods Sold, Inventory and Write-offs there
+is one account for each item at each location (or each item, or each
+location, or one account, General, when the business has no items or
+locations). None of them is created until the first sale, purchase or
+write-off that needs it; until then the Chart of Accounts shows each as
+**virtual**, in italics, so the whole chart is visible from the start.
+
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 
 ## Business Setup --- divisions, locations, employees
@@ -2127,6 +2134,16 @@ A real, complete reference of every real screen this application has a route for
 | Log in | Implemented |
 | Choose business, ledger, language | Implemented |
 | Change password | Implemented |
+| Recording: off / on (administrators) | Implemented |
+
+An administrator can record what they do: **Recording: off**, beside
+**Change password**, starts it, and **Recording: on** stops it. Every
+change made while it is on --- a business created, a sale, a payment
+--- is written to a file, with the screen it was made on, so that it
+can be shown to whoever is looking into a problem and done again on a
+copy of the data. Reports and lists you only look at are not written
+down. The file holds what you typed, passwords included, so keep it as
+privately as the data itself.
 
 \clearpage
 # Appendix: The Step Runner
