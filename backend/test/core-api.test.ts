@@ -38,6 +38,11 @@ function totals(body: string): string[] {
 
 const call = (token: string | undefined, ...fields: string[]) => callCore(fields.map(csvField).join(','), token);
 
+/** One line of a call's lines, each field as the wire writes it. */
+function csvEscapeLine(line: string): string {
+  return line.split(',').map((f) => csvField(f)).join(',');
+}
+
 async function signIn(): Promise<string> {
   const reply = await call(undefined, 'login', 'admin', 'changeme123');
   assert.equal(reply.status, 200);
@@ -120,19 +125,92 @@ test('each mandatory header is a total account over Miscellaneous and the Cartes
     Inventory: ['Miscellaneous (virtual)', 'Snow'], 'Write-offs': ['Miscellaneous (virtual)', 'Snow (virtual)'],
   });
   // A header is a total, never posted to; its Miscellaneous is posted to by
-  // hand, by the header's name; a virtual product only by an operation.
+  // hand by the header's name, a product by its path from the header.
   const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
   assert.deepEqual(rows.filter((r) => headers.includes(r.name)).map((r) => [r.header, r.postable]), headers.map(() => ['true', 'false']));
   assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.name === 'Miscellaneous').map((r) => [r.postable, r.post_as === r.parent]), headers.map(() => ['true', true]));
-  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.name !== 'Miscellaneous' && r.virtual === 'true').map((r) => r.postable), ['false']);
-  // Posting by hand to a header opens its Miscellaneous; the Expense
-  // account called Miscellaneous is still reached by its own name.
-  const entry = await callCore(['createRecurringJournal,,,ADJ-1,2026-07-01,monthly,Adjust,1', 'Write-offs,700,Adjust,', 'Miscellaneous,300,Adjust,', 'Cash and Bank,-1000,Adjust,'].join('\n'), token);
+  assert.deepEqual(rows.filter((r) => headers.includes(r.parent) && r.name !== 'Miscellaneous' && r.virtual === 'true').map((r) => [r.postable, r.post_as]), [['true', 'Write-offs › Snow']]);
+  // Posting by hand to a header opens its Miscellaneous, to a virtual
+  // product's path opens its account; the Expense account called
+  // Miscellaneous is still reached by its own name.
+  const entry = await callCore(['createRecurringJournal,,,ADJ-1,2026-07-01,monthly,Adjust,1', 'Write-offs,700,Adjust,', 'Miscellaneous,300,Adjust,', 'Write-offs › Snow,50,Adjust,', 'Cash and Bank,-1050,Adjust,'].map(csvEscapeLine).join('\n'), token);
   assert.equal(entry.status, 200, entry.body);
   assert.equal((await call(token, 'listRecurringJournals')).status, 200);
   const after = readCsv((await call(token, 'getAccounts')).body.slice(3));
   const balance = (parent: string, name: string) => after.find((r) => r.parent === parent && r.name === name)?.balance_minor;
-  assert.deepEqual([balance('Write-offs', 'Miscellaneous'), balance('Expense', 'Miscellaneous')], ['700', '300']);
+  assert.deepEqual([balance('Write-offs', 'Miscellaneous'), balance('Expense', 'Miscellaneous'), balance('Write-offs', 'Snow')], ['700', '300', '50']);
+});
+
+test('the product accounts nest by item, location and each hierarchy of a product shape; any of them opens on its first posting, by hand or not', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); };
+  await ok('createBusiness', 'Hail', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Hail', 'Actual');
+  await ok('createHierarchy', '', 'Category', 'Items');
+  await ok('createHierarchyValue', '', 'Category', 'Rainwear', '');
+  await ok('createHierarchyValue', '', 'Category', 'Footwear', '');
+  await ok('createHierarchy', '', 'Size', 'Items');
+  await ok('createHierarchyValue', '', 'Size', 'Small', '');
+  await ok('createHierarchyValue', '', 'Size', 'Large', '');
+  await ok('createUncategorizedItem', '', 'Umbrella');
+  await ok('createUncategorizedItem', '', 'Boots');
+  await ok('setHierarchyTag', 'Umbrella', 'Category', 'Rainwear');
+  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail', '100', '10');
+  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail', '100', '10');
+  await ok('defineProductShape', '', 'Category,Category,Size,Size');
+  const accounts = async () => readCsv((await call(token, 'getAccounts')).body.slice(3));
+  const under = (rows: Record<string, string>[], path: string) =>
+    rows.filter((r) => r.path.startsWith(`Income › Sales Revenue › ${path}`)).map((r) => `${r.path.slice('Income › Sales Revenue › '.length)}${r.header === 'true' ? ' (total)' : ''}${r.virtual === 'true' ? ' (virtual)' : ''}`);
+
+  // Umbrella is Rainwear, its tag; Boots has none, so every Category.
+  let rows = await accounts();
+  assert.deepEqual(under(rows, 'Umbrella › Pier'), [
+    'Umbrella › Pier (total) (virtual)', 'Umbrella › Pier › Rainwear (total) (virtual)',
+    'Umbrella › Pier › Rainwear › Small (virtual)', 'Umbrella › Pier › Rainwear › Large (virtual)',
+  ]);
+  assert.deepEqual(under(rows, 'Boots › Pier › ').map((p) => p.replace(' (virtual)', '')), [
+    'Boots › Pier › Rainwear (total)', 'Boots › Pier › Rainwear › Small', 'Boots › Pier › Rainwear › Large',
+    'Boots › Pier › Footwear (total)', 'Boots › Pier › Footwear › Small', 'Boots › Pier › Footwear › Large',
+  ]);
+  const large = rows.find((r) => r.path === 'Income › Sales Revenue › Umbrella › Pier › Rainwear › Large')!;
+  assert.deepEqual([large.postable, large.post_as], ['true', 'Sales Revenue › Umbrella › Pier › Rainwear › Large']);
+
+  // By hand: a virtual account's path opens it and the totals above it; a
+  // total is refused.
+  const post = (lines: string[]) => callCore([`createRecurringJournal,,,J-${lines.length},2026-07-01,monthly,Adjust,1`, ...lines].map(csvEscapeLine).join('\n'), token);
+  assert.equal((await post(['Write-offs › Umbrella,5,Adjust,', 'Cash and Bank,-5,Adjust,'])).status, 400);
+  const opened = await post(['Write-offs › Umbrella › Pier › Rainwear › Large,700,Adjust,', 'Cash and Bank,-700,Adjust,']);
+  assert.equal(opened.status, 200, opened.body);
+  await ok('listRecurringJournals');
+  // Not by hand: a purchase gives no size, so Miscellaneous.
+  await ok('cashPurchaseSimple', '', 'Main Street', 'Umbrella', '5', '100', '');
+  rows = await accounts();
+  const at = (path: string) => rows.find((r) => r.path === path);
+  assert.deepEqual([at('Expense › Write-offs › Umbrella › Pier › Rainwear › Large')?.balance_minor, at('Expense › Write-offs › Umbrella › Pier')?.virtual], ['700', 'false']);
+  assert.equal(at('Expense › Write-offs › Umbrella › Main Street')?.virtual, 'true');
+  assert.equal(at('Asset › Inventory › Umbrella › Main Street › Rainwear › Miscellaneous')?.balance_minor, '500');
+
+  // A statement's lines name a product's account by its whole product.
+  assert.match((await call(token, 'getTrialBalance')).body, /Umbrella at Pier \\u\{2014\} Rainwear \\u\{2014\} Large/);
+});
+
+test('a location\'s space in each storage tier is an account, virtual until its capacity is set, which posts to it', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Frost', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Frost', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Cellar', 'Hobart', 'Retail', '', '');
+  const storage = async () => readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage')
+    .map((r) => `${r.path} ${r.balance_minor}${r.virtual === 'true' ? ' (virtual)' : ''}`);
+  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0 (virtual)', 'Storage › Cellar › Bottle 0 (virtual)', 'Storage › Cellar › Carton 0 (virtual)']);
+  // Setting a capacity posts it (storage-definition); a change posts the difference.
+  await ok('saveLocation', 'Cellar', '', 'Hobart', 'Retail', 'false', '120', '', 'Australia/Hobart');
+  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0', 'Storage › Cellar › Bottle 120', 'Storage › Cellar › Carton 0 (virtual)']);
+  await ok('saveLocation', 'Cellar', '', 'Hobart', 'Retail', 'false', '80', '', 'Australia/Hobart');
+  assert.deepEqual((await storage())[2], 'Storage › Cellar › Bottle 80');
+  assert.match(await ok('getLocationByName', 'Cellar'), /^ok,Cellar,Hobart,Retail,80,,/);
+  // Never posted to by hand.
+  assert.equal(readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage' && r.postable === 'true').length, 0);
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {

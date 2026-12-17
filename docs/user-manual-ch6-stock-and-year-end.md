@@ -134,8 +134,9 @@ report.
 - A location is measured in **bottles** when its *bottle capacity* is set
   (a shop), and otherwise in **cartons** from its *carton capacity* (a
   warehouse). Each location has one unit, set by which capacity you gave it.
-- When the location is first used, its capacity is **Installed** and all
-  of it is **Remaining**.
+- Setting a capacity on the location records it as **Installed**, all of
+  it **Remaining**; changing it records the difference. Until a capacity
+  is set the Chart of Accounts shows it as virtual, under Storage.
 - Every unit received there moves space from Remaining to **Occupied**,
   and every unit sold, transferred out or written off moves it back. In a
   carton location, bottles are converted with the item's own carton size

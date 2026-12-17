@@ -20,7 +20,7 @@ vocabulary and translation entities, by key.
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
 | `Contact Types`, `Location Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), location, address, phone or contact person can be | Written here; the core loads them at installation |
 | `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `(Header . yes)` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
-| `Kinds` | Kind of thing | Written here. A record kind (`Location`, `Item`) also declares where a business keeps its records (`Under`, a branch) and their fields in order (kind `Field`): `Name` (the column a call reads it as), `Relation` (the relation that holds it) and, for a field that names another thing, `Within` (the branch that thing is found in). See "Record kinds" below |
+| `Kinds` | Kind of thing | Written here. A record kind (`Location`, `Item`) also declares where a business keeps its records (`Under`, a branch) and their fields in order (kind `Field`): `Name` (the column a call reads it as), `Relation` (the relation that holds it), for a field that names another thing `Within` (the branch that thing is found in), and for a location's capacity in a storage tier `Storage` (the tier: the field is kept in its account, not a relation). See "Record kinds" below |
 
 A component or screen records its `Title`, the calls it makes
 (`Calls <name>` → the call), its `Source` file, and in document order its
@@ -52,12 +52,14 @@ once:
   things of that kind under its `Under` branch).
 - `record-header` and `record-row`: `name`, then each field's
   `Name`; and a record's name, then each field: the name of the thing it
-  names, or its value (`""` when it has none).
+  names, its value, or for a `Storage` field the location's capacity in
+  that tier (`location-capacity`; `""` for none).
 - `record-make` and `record-set`: the business's record of a name, made
   when there is none; and its fields set from values in field order (a
   blank value clears a value, and leaves a named thing as it is; a named
   thing is the business's own, made now if it was only the
-  application's).
+  application's; a `Storage` field posts the change in the capacity,
+  `define-capacity`, and a blank one leaves it).
 
 `Location` (`listLocations`, `getLocationByName`, `saveLocation`,
 `createAndConfigureLocation`) and `Item` (`listItems`) are record kinds;

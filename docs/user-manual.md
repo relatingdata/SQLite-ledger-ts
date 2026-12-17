@@ -193,14 +193,31 @@ the same assets, liabilities, income and expenses.
 Sales Revenue, Cost of Goods Sold, Inventory and Write-offs are total
 accounts: nothing is posted to them, they add up what is under them.
 Under each there is a Miscellaneous account, for what belongs to no
-item and no location, and one account for each item at each location
-(or each item, or each location, when the business has only one of
-them). In the General Journal, posting to *Sales Revenue —
-Miscellaneous* (and the like) is how to post to one of these headings
-by hand. None of them is created until the first posting that needs
-it (a sale, a purchase, a write-off, a journal); until then the Chart
-of Accounts shows each as
-**virtual**, in italics, so the whole chart is visible from the start.
+item and no location, and then an account for every combination the
+business can trade in, nested: each item, under it each location, and
+under that each value of every hierarchy a product shape names (a
+Category, a Size, a Package --- a Division or a Category is no
+different from any other). An item that is in a category, or a location
+in a division, is only ever under that one; a size it does not say
+comes in every size. So Sales Revenue › Umbrella › Main Street ›
+Rainwear › Large is the large umbrella's sales at Main Street, and
+Sales Revenue › Umbrella adds up every umbrella sold anywhere.
+
+None of these accounts exists until something is posted to it --- a
+sale, a purchase, a write-off, or a General Journal line --- and the
+first posting creates it and the totals above it. Until then the Chart
+of Accounts shows each one as **virtual**, in italics, so the whole
+chart is visible from the start. In the General Journal every one of
+them can be chosen, virtual or not, by its path (*Sales Revenue ›
+Umbrella › Main Street › Rainwear › Large*); *Sales Revenue —
+Miscellaneous* is the heading's own. The Trial Balance, Balance Sheet
+and Profit and Loss name each such account by its whole combination
+(*Umbrella at Main Street — Rainwear — Large*), one line each.
+
+A location's storage is shown the same way, under **Storage** at the
+end of the chart: each location, and its space in bottles and in
+cartons. Setting a location's capacity creates that account; a
+capacity never set stays virtual.
 
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 
@@ -414,7 +431,7 @@ Another business then chooses that prototype when it adds a hierarchy --- in **S
 
 **Setting this up**: under **Setup → Hierarchies & Products**, add a real hierarchy (e.g. "Storage") and its real values (e.g. "Cold," "Ambient"), then define a real Product shape --- the ordered list of dimensions (Location, Item, Storage, and so on) a specific combination will follow.
 
-A real, honest note on where this stands today: the setup screen above is real and working --- a business can define its own Hierarchies and Product shapes through it right now. Recording a real sale *against* one of these combinations works too, but only through **a real, registered barcode** --- when a real product barcode is registered against a specific combination (a cold beer's own, distinct barcode, different from a warm one's), scanning it at the register automatically finds the correct, exact combination and its own, real price, with nothing to pick manually. There is not yet a screen for choosing a combination by hand, or for tagging stock received without scanning --- that's real, planned, future work.
+Each hierarchy a product shape names also nests the Sales Revenue, Cost of Goods Sold, Inventory and Write-offs accounts (see the Chart of Accounts above). A real, honest note on where this stands today: the setup screen above is real and working --- a business can define its own Hierarchies and Product shapes through it right now. Recording a real sale *against* one of these combinations works too, but only through **a real, registered barcode** --- when a real product barcode is registered against a specific combination (a cold beer's own, distinct barcode, different from a warm one's), scanning it at the register automatically finds the correct, exact combination and its own, real price, with nothing to pick manually. There is not yet a screen for choosing a combination by hand, or for tagging stock received without scanning --- that's real, planned, future work.
 
 \clearpage
 # Chapter 3 --- Tutorial: Building a Real Wine Retail Business, Start to Finish
@@ -1019,8 +1036,9 @@ report.
 - A location is measured in **bottles** when its *bottle capacity* is set
   (a shop), and otherwise in **cartons** from its *carton capacity* (a
   warehouse). Each location has one unit, set by which capacity you gave it.
-- When the location is first used, its capacity is **Installed** and all
-  of it is **Remaining**.
+- Setting a capacity on the location records it as **Installed**, all of
+  it **Remaining**; changing it records the difference. Until a capacity
+  is set the Chart of Accounts shows it as virtual, under Storage.
 - Every unit received there moves space from Remaining to **Occupied**,
   and every unit sold, transferred out or written off moves it back. In a
   carton location, bottles are converted with the item's own carton size

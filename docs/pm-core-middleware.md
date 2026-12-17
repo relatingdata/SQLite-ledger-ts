@@ -76,29 +76,62 @@ Users and roles belong to a business; there is none above the businesses.
 accounts are mandatory in every business: Sales Revenue, Cost of Goods
 Sold, Inventory and Write-offs. A header is a total account: it is
 never posted to, and `getAccounts` gives it `postable` false. Under
-each is `Miscellaneous` (`miscellaneous`), the null product, for what
-is of no item and no location, and then the Cartesian product Location
-× Item (`product`, `product-account`). A dimension the business does
-not use drops out: with items only there is one account per item; with
-both, one per item at each location. There is one account per product,
-never a tag on a journal line: an account of the product is created by
-the first posting that needs it. Until then the chart shows it as
-**virtual** (`virtual-products`, `product-names`): `getAccounts`
-lists, after each mandatory header, Miscellaneous and the products not
-opened under it, with `virtual` true; the chart's own accounts not
-opened yet are virtual too. On the Chart of Accounts screen a virtual
-account is tagged *virtual* and choosing it shows nothing.
+each is `Miscellaneous` (`miscellaneous`), the null product, then the
+Cartesian product of the business's dimensions (`product-dimensions`),
+nested in their order: Item, Location, then each hierarchy its product
+shapes name (`shape-hierarchies`), Division and Category no different
+from Size or Package. A dimension the business has nothing of drops
+out. Each value of a dimension but the last is a total account
+(`product-total`, `Header`, its `Total Of` the dimension); the last
+is the product's own account (`leaf-name`): Sales Revenue › Umbrella ›
+Main Street › Rainwear › Large. A product that gives no value of a
+dimension has Miscellaneous at that level. An item or location that has
+its own value of a hierarchy (a tag) gives it (`normal-product`); a
+posting may give any other (a combination: `completePosSale`'s and
+`receiveIntoStorageStock`'s shape and values). A hierarchy a posting
+gives that is no dimension (a `Lot`) is part of the account's name.
 
-A posting by hand names an account (`account-named`). A header's name
-reaches its Miscellaneous, which is how a General Journal line posts to
-it: `getAccounts` gives each account the name a posting by hand gives
-it, `post_as`, the header's for its Miscellaneous, and the journal
-offers it as *Header — Miscellaneous*. A product account is reached by
-its item, never by its own name, as the same name is under each
-header: the search by name does not look under a header
-(`find-account-named`), so the Expense account called Miscellaneous is
-still the one its name reaches. A virtual product is not posted to by
-hand at all; the operation that needs it opens it.
+There is one account per product, never a tag on a journal line, and
+it is created by the first posting that needs it, by hand or by an
+operation (`product-under`, which finds it anywhere under the header,
+`find-product-account`, else opens it and the totals above it,
+`open-product`). Until then the chart shows it, and each total above
+it, as **virtual** (`virtual-products`, `virtual-paths`,
+`combinations`): `getAccounts` lists, after each mandatory header,
+Miscellaneous and every combination not opened under it, an item's or
+location's tag the only value it takes of that hierarchy, with
+`virtual` true. The chart's own accounts not opened yet are virtual
+too. On the Chart of Accounts screen a virtual account is tagged
+*virtual* and choosing it shows nothing.
+
+A posting by hand names an account (`account-named`). `getAccounts`
+gives each account the name a posting by hand gives it, `post_as`
+(`post-as`), and its names from its type down, `path`, both joined by
+` › ` (`path-separator`). A header's name reaches its Miscellaneous
+(the journal offers it as *Header — Miscellaneous*); anything else
+under a header is reached by its path from the header, virtual or not
+(`account-at-path`: the account opened, else the product its names
+give, `path-product`, opened now); a total is refused. The search by
+a bare name does not look under a header (`find-account-named`), so
+the Expense account called Miscellaneous is still the one its name
+reaches. On a statement's lines (the Trial Balance, the Balance Sheet,
+the Profit and Loss) a product's account is named by its whole product,
+its `Combination` (`statement-name`): Umbrella at Pier — Rainwear —
+Large, so the nested accounts read as one line each; the statements'
+trees keep the nesting.
+
+**Storage.** A location's space in each storage tier (`storage-tiers`:
+Bottle, Carton) is an account too, `Capacity Installed` for the
+location and the tier, with `Capacity Remaining` and `Capacity
+Occupied` beside it, in the session's ledger or else Actual
+(`storage-instance`). Setting a capacity (the `Location` record's
+`Storage` fields, `define-capacity`) posts the change
+(`storage-definition`), which opens them; `location-capacity` reads
+it back, undefined while the account is virtual. `getAccounts` lists
+them after the five statement types (`storage-rows`): Storage, each
+location, and its space in each tier, `type` Storage, virtual until
+set, never posted to by hand.
+
 Quantities live beside the money under
 `Quantities` (`quantity-account`), in the item's own unit, and
 commitments under `Memorandum` (`memo-account`); neither appears on a
@@ -107,6 +140,8 @@ statement. `account-types` names the five statement types.
 Tested by:
 
 - "each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each" (`backend/test/core-api.test.ts`)
+- "the product accounts nest by item, location and each hierarchy of a product shape; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
+- "a location's space in each storage tier is an account, virtual until its capacity is set, which posts to it" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 
@@ -294,7 +329,8 @@ does not balance.
 | `recurring-occurrence` | reference, lines, date, template \| description | each line of the recurring journal, its account by name; related to the journal | |
 | `bank-items` | account, statement-date, postings | the bank's own items on a statement, each to the bank account or its category's account | |
 | `translation` | date, postings | foreign balances translated into the reporting currency (`preview-translation`) | |
-| `space-conversion` | location, from, to, quantity, to-quantity, installs \| reference | the first tier's Installed the quantity; the second's Remaining what it converts to | the first tier's Remaining; the second's Installed |
+| `space-conversion` | location, from, to, quantity, to-quantity \| reference | the first tier's Installed the quantity; the second's Remaining what it converts to | the first tier's Remaining; the second's Installed |
+| `storage-definition` | location, tier, delta | the tier's Remaining the change | its Installed |
 
 `invoicing` posts under the invoice's reference and date; for a
 counterparty in a foreign currency the account and the tax account are
