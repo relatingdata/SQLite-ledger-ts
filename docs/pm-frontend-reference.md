@@ -634,7 +634,7 @@ trigger submit itself.)
 ## `/pos` — the POS terminal screen
 
 Generated from the forms template. The store (`sources.retailStores`:
-the retail locations, not a refrigerated one; the first chosen) and its
+the retail locations; the first chosen) and its
 terminal: a POS terminal is one cash drawer in one currency
 (`docs/multicurrency-design.md`): an ordinary outlet has none and sells
 in the home currency; a border-town outlet may have one per currency.
@@ -990,8 +990,7 @@ moves a location or a value within a value (a value never within
 itself or one it holds, `sources.orgMoveTargets`) or an employee into
 a department (`moveOrgBox`), and an employee's **Reports to…** sets
 their manager (`setPickedManager`). Under them are the forms for a new
-location (with optional bottle and carton capacity, a blank one being
-no capacity, not 0), a new value of the hierarchy shown, and a new
+location, a new value of the hierarchy shown, and a new
 department.
 
 **The item hierarchy** is a group tree of its values (`groupTrees.itemValues`):
@@ -1036,11 +1035,9 @@ location form (`formActions.createLocationNamed`, from
 (`formActions.deleteLocation`, after asking). `states.locationKind`
 tells a retail location from a warehouse.
 
-A refrigerated section is a location of its own (its own entity and
-capacity), named with a suffix, since cold storage is separate space
-from the shelves: `formActions.saveLocationDetails` creates it under
-the business's `Locations` root (found in the entity tree by id) when
-it is first given a capacity, and saves it with the location after.
+A location's storage is set with the **Storage Capacity** form
+(`formActions.setStorage`): a value of one hierarchy, and of a second
+if given (the call takes any number), and the capacity.
 
 **Timezones** (`sources.timezones`) are every IANA identifier `Intl`
 knows (the same data Luxon uses on the backend). **Location types**

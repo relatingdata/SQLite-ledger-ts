@@ -800,7 +800,7 @@ Called from: nowhere the compiler could find.
 **`defineProductShape`** *(exported)*
 
 ```
-defineProductShape(business: string, dimensions: [string, string][]): Promise<{ dimensions: [string, string][]; }>
+defineProductShape(businessName: string, dimensions: [string, string][]): Promise<{ dimensions: [string, string][]; }>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2120,7 +2120,7 @@ Called from: nowhere the compiler could find.
 **`receiveLot`** *(exported)*
 
 ```
-receiveLot(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; lotNumber: string; receivedDate: string; expirationDate?: string | null; quantity: number; }): Promise<any>
+receiveLot(input: { business: BusinessName; ledger: LedgerName; reference: string; itemName: ItemName; location: string; lotHierarchy: string; lotNumber: string; receivedDate: string; expirationDate?: string | null; quantity: number; }): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -3173,7 +3173,7 @@ Called from: nowhere the compiler could find.
 ownLocations(business: string): Promise<any>
 ```
 
-Called from: production: screen-runtime.ts (formActions.saveLocationDetails ×1, sectionLoads.locationDetails ×1, sources.locationEntries ×1, states.locationKind ×1)
+Called from: production: screen-runtime.ts (sectionLoads.locationDetails ×1, sources.locationEntries ×1, states.locationKind ×1)
 
 **`t`** *(exported)*
 
@@ -5676,7 +5676,7 @@ Called from: nowhere the compiler could find.
 **`sectionLoads.locationDetails`** *(exported)*
 
 ```
-sectionLoads.locationDetails(c: Context, v: Values): Promise<{ locationType: any; timezone: any; city: any; bottleCapacity: string; cartonCapacity: string; coldBottleCapacity: string; coldCartonCapacity: string; }>
+sectionLoads.locationDetails(c: Context, v: Values): Promise<{ locationType: any; timezone: any; city: any; }>
 ```
 
 Called from: nowhere the compiler could find.

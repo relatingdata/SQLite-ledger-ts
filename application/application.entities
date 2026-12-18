@@ -469,7 +469,7 @@
                      const city = v.extra?.trim() ?? '';
                      if (!name || !city) throw new Error(t('Location name and city are both required.'));
                      await createEntity({ name, parentId: await locationsRootId(c.business) });
-                     await saveLocation(name, { city, location_type: 'Retail', is_billing_address: false, bottle_capacity: null, carton_capacity: null, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
+                     await saveLocation(name, { city, location_type: 'Retail', is_billing_address: false, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
                      if (v.group && v.hierarchy) await setHierarchyTag(name, v.hierarchy, v.group);
                    }")
           (Doc . "/** Adds a location (name, its city extra) in a value (group) of a
@@ -737,23 +737,18 @@
                      const name = v.name?.trim() ?? '';
                      const city = v.city?.trim() ?? '';
                      if (!name || !city) throw new Error(t('Location name and city are both required.'));
-                     const num = (x: string | undefined) => (x ? Number(x) : null);
-                     await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, bottle_capacity: num(v.bottleCapacity), carton_capacity: num(v.cartonCapacity), timezone: v.timezone || 'UTC' });
+                     await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, timezone: v.timezone || 'UTC' });
                      return { location: name, inserting: '' };
                    }")
-          (Doc . "/** Creates a location (name, city, locationType, timezone, its shelf
-                   * bottle and carton capacities when given) and chooses it. */"))
+          (Doc . "/** Creates a location (name, city, locationType, timezone) and chooses it. */"))
         (createStructureLocation :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
                      if (!name) throw new Error(t('Enter a name.'));
-                     const capacity = (x: string | undefined) => (x?.trim() && Number.isFinite(Number(x)) ? Number(x) : null);
                      await createLocation(name, c.business, {
                        city: v.city?.trim() ?? '',
                        location_type: v.locationType || 'Retail',
                        is_billing_address: false,
-                       bottle_capacity: capacity(v.bottleCapacity),
-                       carton_capacity: capacity(v.cartonCapacity),
                        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                      });
                      return { message: t('Saved.') };
@@ -1062,6 +1057,8 @@
                        ledger: asLedgerName(c.ledger),
                        reference: v.reference,
                        itemName: asItemName(v.item),
+                       location: v.location,
+                       lotHierarchy: v.lotHierarchy,
                        lotNumber: v.lotNumber,
                        receivedDate: v.receivedDate,
                        expirationDate: v.expirationDate || null,
@@ -1069,8 +1066,9 @@
                      });
                      return { message: `Received lot ${v.lotNumber} of ${v.item}.` };
                    }")
-          (Doc . "/** Receives a lot of an item: its number, received and (optionally)
-                   * expiration dates, and quantity. */"))
+          (Doc . "/** Receives a lot of an item at a location (location): the hierarchy
+                   * its number is a value of (lotHierarchy), its number, received and (optionally) expiration dates,
+                   * and quantity. */"))
         (recordCount :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.takeId || v.count === undefined || v.count === '') return;
@@ -1219,27 +1217,10 @@
           (Doc . "/** Saves the item picked (picked): its description, unit and UPC. */"))
         (saveLocationDetails :Behaviour
           (Code . "async (c, v) => {
-                     const num = (x: string | undefined) => (x ? Number(x) : null);
-                     await saveLocation(v.location, { city: v.city, location_type: v.locationType, is_billing_address: false, bottle_capacity: num(v.bottleCapacity), carton_capacity: num(v.cartonCapacity), timezone: v.timezone }, c.business);
-                     if (v.locationType === 'Retail') {
-                       const coldName = `${v.location}${COLD_SUFFIX}`;
-                       const all = await ownLocations(c.business);
-                       const cold = all.find((l) => l.name === coldName);
-                       if (cold || v.coldBottleCapacity || v.coldCartonCapacity) {
-                         if (!cold) {
-                           const tree = await getEntityTree();
-                           const biz = tree.find((e) => e.name === c.business);
-                           const parentId = tree.find((e) => e.name === 'Locations' && e.parent_id === biz?.id)?.id;
-                           await createEntity({ name: coldName, parentId });
-                         }
-                         await saveLocation(coldName, { city: v.city, location_type: 'Retail', is_billing_address: false, bottle_capacity: num(v.coldBottleCapacity), carton_capacity: num(v.coldCartonCapacity), timezone: v.timezone }, c.business);
-                       }
-                     }
+                     await saveLocation(v.location, { city: v.city, location_type: v.locationType, is_billing_address: false, timezone: v.timezone }, c.business);
                      return { message: 'Saved.' };
                    }")
-          (Doc . "/** Saves the location chosen (location): its type, time zone, city and
-                   * capacities; a refrigerated capacity creates its refrigerated section
-                   * when it has none yet, or saves it. */"))
+          (Doc . "/** Saves the location chosen (location): its type, time zone and city. */"))
         (saveLocationTag :Behaviour
           (Code . "async (_c, v) => {
                      if (v.value) await setHierarchyTag(v.picked, v.key, v.value);
@@ -1261,7 +1242,7 @@
         (saveOrgLocation :Behaviour
           (Code . "async (c, v) => {
                      const loc = await getLocationByName(v.picked);
-                     await saveLocation(v.picked, { city: v.city, location_type: v.locationType, is_billing_address: loc.is_billing_address, bottle_capacity: loc.bottle_capacity, carton_capacity: loc.carton_capacity, timezone: loc.timezone }, c.business);
+                     await saveLocation(v.picked, { city: v.city, location_type: v.locationType, is_billing_address: loc.is_billing_address, timezone: loc.timezone }, c.business);
                      await setLocationOpenHours(asLocationName(v.picked), weeklyLines(v.openHours).map((h) => ({ day: h.day, opens_at: h.from_time, closes_at: h.to_time })));
                      return { message: 'Saved.' };
                    }")
@@ -2569,7 +2550,7 @@
                            name: l.location,
                            headClass: 'location-head',
                            detail: l.city ?? undefined,
-                           tags: l.capacity.bottleOverCapacity || l.capacity.cartonOverCapacity ? [{ text: t('Over capacity'), class: 'capacity-warning', title: 'Over its own, real configured capacity' }] : [],
+                           tags: l.capacity.overCapacity ? [{ text: t('Over capacity'), class: 'capacity-warning', title: l.capacity.overCapacity }] : [],
                            figure: l.total_on_hand.toLocaleString(),
                            columns,
                            save,
@@ -2923,20 +2904,13 @@
           (Code . "async (c, v) => {
                      const all = await ownLocations(c.business);
                      const loc = all.find((l) => l.name === v.location);
-                     const cold = all.find((l) => l.name === `${v.location}${COLD_SUFFIX}`);
-                     const n = (x: number | null | undefined) => (x == null ? '' : String(x));
                      return {
                        locationType: loc?.location_type ?? '',
                        timezone: loc?.timezone ?? 'UTC',
                        city: loc?.city ?? '',
-                       bottleCapacity: n(loc?.bottle_capacity),
-                       cartonCapacity: n(loc?.carton_capacity),
-                       coldBottleCapacity: n(cold?.bottle_capacity),
-                       coldCartonCapacity: n(cold?.carton_capacity),
                      };
                    }")
-          (Doc . "/** The location chosen (location): its type, time zone, city and
-                   * capacities, and its refrigerated section's. */"))
+          (Doc . "/** The location chosen (location): its type, time zone and city. */"))
         (moveFrom :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.picked || !v.hierarchy) return { moveHierarchy: v.hierarchy ?? '', moveTarget: '' };
@@ -3112,9 +3086,8 @@
           (Doc . "/** The ledgers of a business (given as the first argument). */"))
         (locationEntries :Behaviour
           (Code . "async (business) =>
-                     (await ownLocations(business)).filter((l) => !l.name.endsWith(COLD_SUFFIX)).map((l) => ({ value: l.name, label: l.name, note: `${l.city} \\u00b7 ${l.location_type}` }))")
-          (Doc . "/** The business's locations but their refrigerated sections, each
-                   * with its city and type. */"))
+                     (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name, note: `${l.city} \\u00b7 ${l.location_type}` }))")
+          (Doc . "/** The business's locations, each with its city and type. */"))
         (locationHierarchies :Behaviour
           (Code . "async (business) => hierarchiesOf(await getHierarchy(business), 'Locations').map((h) => ({ value: h.hierarchy, label: h.hierarchy }))")
           (Doc . "/** The business's location hierarchies, by name. */"))
@@ -3222,9 +3195,9 @@
         (retailStores :Behaviour
           (Code . "async (business) =>
                      (await listLocations(asBusinessName(business)))
-                       .filter((l) => l.location_type === 'Retail' && !l.name.includes('Refrigerated'))
+                       .filter((l) => l.location_type === 'Retail')
                        .map((l) => ({ value: l.name, label: `${t(l.name)} (${l.city})` }))")
-          (Doc . "/** The business's retail stores (not a refrigerated one), with their city. */"))
+          (Doc . "/** The business's retail stores, with their city. */"))
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
@@ -4406,12 +4379,11 @@
                 ;; Free space at a location (itemName) converted from one
                 ;; storage tier into another (the space-conversion posting
                 ;; rule).
-                ;; The spaces are values of the dimensions' hierarchies; with
-                ;; none, of the Storage Tier hierarchy.
+                ;; The spaces are values of the dimensions' hierarchies.
                 (let ((space (lambda (values) (let ((hs (lists:map (lambda (dh) (element 2 dh)) (shape-of definitionDimensions)))
-                                                    (vs (csv-fields values)))
-                                                (if (=:= hs '()) (case vs ((cons v _) (string:trim v)) ('() #""))
-                                                  (lists:zip hs (lists:sublist vs (length hs))))))))
+                                                    (vs (lists:map (fun string trim 1) (csv-fields values))))
+                                                (if (orelse (=:= hs '()) (=/= (length hs) (length vs))) (refuse #"A storage space is a value of each of its hierarchies."))
+                                                (lists:zip hs vs)))))
                   (convert-space (inst session businessName ledger) itemName (funcall space fromValues) (funcall space toValues)
                                  (n quantity) (optional reference))
                   'ok)))
@@ -4436,15 +4408,13 @@
         (- :Parameter (Name . quantity))
         (- :Parameter (Name . reference)))
       (createAndConfigureLocation :Call
-        (Do . (lambda (businessName locationName city locationType bottleCapacity cartonCapacity)
-                (create-location (inst session businessName 'undefined) locationName city locationType bottleCapacity cartonCapacity #"Australia/Adelaide")
+        (Do . (lambda (businessName locationName city locationType)
+                (create-location (inst session businessName 'undefined) locationName city locationType #"Australia/Adelaide")
                 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . locationName) (Type . text))
         (- :Parameter (Name . city) (Type . text))
-        (- :Parameter (Name . locationType) (Type . select))
-        (- :Parameter (Name . bottleCapacity) (Type . text))
-        (- :Parameter (Name . cartonCapacity) (Type . text)))
+        (- :Parameter (Name . locationType) (Type . select)))
       (createBusiness :Call
         (Do . (lambda (businessName financialYearLabel businessType homeCurrency secondaryCurrencies)
                 (create-business (global session) businessName financialYearLabel (optional businessType) (optional homeCurrency) (optional secondaryCurrencies))
@@ -4665,21 +4635,19 @@
         (- :Parameter (Name . ledger) (Type . text)))
       (createLocation :Call
         (Client . createLocation)
-        (Do . (lambda (name businessName city locationType isBillingAddress bottleCapacity cartonCapacity timezone)
+        (Do . (lambda (name businessName city locationType isBillingAddress timezone)
               (let ((i (inst session businessName 'undefined)) (n (string:trim name)))
               (if (orelse (=:= n #"") (blank? city)) (refuse #"A location needs a name and a city."))
               (if (=/= (existing i #"Locations" n) 'undefined) (refuse (cat (list #"A location named \"" n #"\" already exists."))))
-              (save-location i n city locationType isBillingAddress bottleCapacity cartonCapacity timezone))))
+              (save-location i n city locationType isBillingAddress timezone))))
         (Doc . "// A single atomic server-side request \u2014 see docs/pm-frontend-reference.md.")
-        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.bottle_capacity == null ? '' : String(input.bottle_capacity), input.carton_capacity == null ? '' : String(input.carton_capacity), input.timezone")
+        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.timezone")
         (Takes . "name: string, business: string, input: LocationInput")
         (- :Parameter (Name . name))
         (- :Parameter (Name . business))
         (- :Parameter (Name . input.city))
         (- :Parameter (Name . input.location_type))
         (- :Parameter (Name . "String(input.is_billing_address)"))
-        (- :Parameter (Name . "input.bottle_capacity == null ? '' : String(input.bottle_capacity)"))
-        (- :Parameter (Name . "input.carton_capacity == null ? '' : String(input.carton_capacity)"))
         (- :Parameter (Name . input.timezone)))
       (createLocationType :Call
         (Client . createLocationType)
@@ -4938,10 +4906,10 @@
                   (relate i (id made) #"Dimensions" encoded))))
               (tuple 'row (list encoded)))))
         (Reads . "(f): { dimensions: [string, string][] } => ({ dimensions: decodeShape(f[0]) ?? [] })")
-        (Sends . "business, encodeShape(dimensions)")
-        (Takes . "business: string, dimensions: [string, string][]")
-        (- :Parameter (Name . business))
-        (- :Parameter (Name . "encodeShape(dimensions)")))
+        (Sends . "businessName, encodeShape(dimensions)")
+        (Takes . "businessName: string, dimensions: [string, string][]")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . dimensions)))
       (deleteBomComponent :Call
         (Client . deleteBomComponent)
         (Do . (lambda (itemName componentItem)
@@ -5846,7 +5814,11 @@
                    (lists:sort (lambda (a b) (=< (lists:nth 5 a) (lists:nth 5 b)))
                                (lists:filtermap
                                  (lambda (a)
-                                   (let* ((lot (related (id a) #"Lot"))
+                                   (let* ((lot (case (lists:search (lambda (v) (=/= (value (id v) #"Expiration Date") 'undefined))
+                                                                   (lists:filtermap (lambda (h) (case (related (id a) h) ('undefined 'false) (v (tuple 'true v))))
+                                                                                    (binary:split (value-or (id a) #"Dimensions" #"") #"," '(global))))
+                                                 ((tuple 'value v) v)
+                                                 ('false 'undefined)))
                                           (expires (if (=:= lot 'undefined) 'undefined (value (id lot) #"Expiration Date")))
                                           (held (balance (id a))))
                                      (if (orelse (=:= expires 'undefined) (=< held 0)) 'false
@@ -5981,14 +5953,7 @@
                          group: (f.group || null) as HierarchyGroupName | null,
                          rows: [],
                          total_on_hand: Number(f.total_on_hand),
-                         capacity: {
-                           bottleQuantity: Number(f.bottleQuantity),
-                           bottleCapacity: f.bottleCapacity === '' ? null : Number(f.bottleCapacity),
-                           bottleOverCapacity: f.bottleOverCapacity === 'true',
-                           cartonQuantity: Number(f.cartonQuantity),
-                           cartonCapacity: f.cartonCapacity === '' ? null : Number(f.cartonCapacity),
-                           cartonOverCapacity: f.cartonOverCapacity === 'true',
-                         },
+                         capacity: { overCapacity: f.overCapacity },
                        };
                        byLocation.set(f.location, group);
                        groups.push(group);
@@ -6009,17 +5974,17 @@
         (Do . (lambda (businessName hierarchyName)
               (let* ((i (inst session businessName 'undefined))
                  (held (inventory-listing i))
-                 (levels (item-levels i)))
-              (tuple 'table (list #"location" #"city" #"group" #"total_on_hand" #"bottleQuantity" #"bottleCapacity" #"bottleOverCapacity" #"cartonQuantity" #"cartonCapacity" #"cartonOverCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level")
+                 (levels (item-levels i))
+                 (spaces (storage-space i)))
+              (tuple 'table (list #"location" #"city" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level")
                    (lists:flatmap
                      (lambda (l)
                        (let* ((items (case (lists:keyfind (name l) 1 held) ('false '()) ((tuple _ rows) rows)))
                               (total (sum (lambda (r) (element 2 r)) items))
                               (group (if (blank? hierarchyName) #"" (related-name (id l) hierarchyName)))
-                              (bottles (num-or-blank (location-capacity i l #"Bottle")))
-                              (cartons (num-or-blank (location-capacity i l #"Carton")))
-                              (head (list (name l) (value-or (id l) #"City" #"") group total total bottles
-                                          (andalso (=/= bottles #"") (> total (n bottles))) 0 cartons 'false)))
+                              (over (lists:filtermap (lambda (s) (if (< (element 5 s) 0) (tuple 'true (space-name (element 2 s))) 'false))
+                                                     (lists:filter (lambda (s) (=:= (element 1 s) (name l))) spaces)))
+                              (head (list (name l) (value-or (id l) #"City" #"") group total (cat (lists:join #", " over)))))
                          (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"")))
                            (lists:map (lambda (r)
                                         (let ((lv (levels-at i (element 1 r) (name l))))
@@ -6148,7 +6113,7 @@
       (getLocationByName :Call
         (Client . getLocationByName)
         (Do . (lambda (name) (let ((i (inst session 'undefined 'undefined))) (tuple 'row (location-row i (location i name))))))
-        (Reads . "(f): LocationRecord => ({ name: f[0], city: f[1], location_type: f[2], bottle_capacity: f[3] === '' ? null : Number(f[3]), carton_capacity: f[4] === '' ? null : Number(f[4]), timezone: f[5], is_billing_address: f[6] === 'true', })")
+        (Reads . "(f): LocationRecord => ({ name: f[0], city: f[1], location_type: f[2], timezone: f[3], is_billing_address: f[4] === 'true', })")
         (Takes . "name: string")
         (- :Parameter (Name . name)))
       (getLocationCurrencies :Call
@@ -7148,7 +7113,7 @@
                      upc: f.upc || null,
                      retail_price_minor: f.retail_price_minor ? Number(f.retail_price_minor) : null,
                      source_count: Number(f.source_count),
-                     storage_origin: (f.storage_origin || null) as 'Hot' | 'Cold' | null,
+                     kept_in: f.kept_in || null,
                      product: f.product || null,
                    }));
                    return { rows, totalCount };
@@ -7156,11 +7121,11 @@
         (Do . (lambda (businessName limit offset)
               (let* ((i (inst session businessName 'undefined))
                  (items (items-of i))
-                 (rows (lists:map (lambda (it) (++ (record-row i it #"Item") (list (length (item-sources it)) #"" (length items))))
+                 (rows (lists:map (lambda (it) (++ (record-row it #"Item") (list (kept-in i it) (length (item-sources it)) #"" (length items))))
                                   items))
                  (from (case (to-number offset) ('undefined 0) (o o)))
                  (page (if (blank? limit) rows (lists:sublist rows (+ from 1) (n limit)))))
-              (let ((header (++ (record-header #"Item") (list #"source_count" #"product" #"totalCount"))))
+              (let ((header (++ (record-header #"Item") (list #"kept_in" #"source_count" #"product" #"totalCount"))))
                 (tuple 'table header (if (=:= page '()) (list (lists:map (lambda (_) #"") header)) page))))))
         (Doc . "// business is required \u2014 items are scoped per business, see docs/pm-frontend-reference.md.")
         (- :Parameter (Name . businessName))
@@ -7213,7 +7178,7 @@
               (let ((i (inst session businessName 'undefined)))
               (tuple 'table (++ (record-header #"Location") (list #"is_billing_address"))
                    (lists:map (lambda (l) (location-row i l)) (records-of i #"Location"))))))
-        (Reads . "(f): LocationRecord => ({ name: f.name, city: f.city, location_type: f.location_type, is_billing_address: f.is_billing_address === 'true', bottle_capacity: f.bottle_capacity === '' ? null : Number(f.bottle_capacity), carton_capacity: f.carton_capacity === '' ? null : Number(f.carton_capacity), timezone: f.timezone, })")
+        (Reads . "(f): LocationRecord => ({ name: f.name, city: f.city, location_type: f.location_type, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
       (listPendingCustomers :Call
@@ -7380,11 +7345,11 @@
               ((tuple 'value it)
                (let ((v (lambda (r) (value-or (id it) r #""))))
                  (tuple 'row (list (name it) (funcall v #"Description") (funcall v #"Unit Of Measure") (funcall v #"Barcode")
-                                   (funcall v #"Retail Price") 0 (funcall v #"Storage Origin") #"" #"" #""))))))))
+                                   (funcall v #"Retail Price") 0 (kept-in i it) #"" #"" #""))))))))
         (Gives . ItemSummary)
         (Takes . "upc: string")
         (- :Field (Name . retail_price_minor) (Parse . "f[4] ? Number(f[4]) : null"))
-        (- :Field (Name . storage_origin) (Parse . "(f[6] || null) as 'Hot' | 'Cold' | null"))
+        (- :Field (Name . kept_in) (Parse . "f[6] || null"))
         (- :Field (Name . combinationValues) (Parse . "f[8] ? decodeStringList(f[8]) : undefined"))
         (- :Field (Name . combinationShape) (Parse . "f[9] ? decodeShape(f[9]) : undefined"))
         (- :Parameter (Name . upc)))
@@ -7457,7 +7422,9 @@
                     (lambda ()
                       (value-of i hierarchyName containerValue)
                       (value-of i hierarchyName unitValue)
-                      (container-opening i (map 'location locationName 'item itemName 'containers (n cartonsOpened) 'units (n unitsProduced)))))
+                      (container-opening i (map 'location locationName 'item itemName
+                                                'from (list (tuple hierarchyName containerValue)) 'containers (n cartonsOpened)
+                                                'to (list (tuple hierarchyName unitValue)) 'units (n unitsProduced)))))
                   'ok)))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . locationName) (Type . text))
@@ -7941,25 +7908,29 @@
         (- :Parameter (Name . "encodeShape(input.combinationShape)")))
       (receiveLot :Call
         (Client . receiveLot)
-        (Do . (lambda (businessName ledger reference itemName lotNumber receivedDate expirationDate quantity)
+        (Do . (lambda (businessName ledger reference itemName locationName lotHierarchy lotNumber receivedDate expirationDate quantity)
+              ;; A lot is a value of a hierarchy the business names (a Batch, a
+              ;; Lot): the number made one, with its dates.
               (let ((i (inst session businessName ledger)))
               (if (blank? lotNumber) (refuse #"A lot needs a number."))
+              (if (=:= (existing i #"Hierarchy" lotHierarchy) 'undefined) (not-found (cat (list #"No hierarchy named \"" lotHierarchy #"\"."))))
               (core:transaction (core)
               (lambda ()
-                (hierarchy i #"Lot" #"Items")
-                (let ((lot (group-value i #"Lot" (string:trim lotNumber))))
+                (let ((lot (group-value i lotHierarchy (string:trim lotNumber))))
                   (relate i (id lot) #"Received Date" (if (blank? receivedDate) (today) receivedDate))
                   (relate i (id lot) #"Expiration Date" (if (blank? expirationDate) 'null expirationDate))
-                  (stock-receipt i (map 'item itemName 'location 'undefined 'quantity (n quantity)
+                  (stock-receipt i (map 'item itemName 'location locationName 'quantity (n quantity)
                                         'reference (free-reference i (if (blank? reference) (cat (list #"LOT-" lotNumber)) reference))
-                                        'date (optional receivedDate) 'extra (list (tuple #"Lot" lot)))))))
+                                        'date (optional receivedDate) 'extra (list (tuple lotHierarchy lot)))))))
               'ok)))
-        (Sends . "input.business, input.ledger, input.reference, input.itemName, input.lotNumber, input.receivedDate, input.expirationDate ?? undefined, String(input.quantity)")
+        (Sends . "input.business, input.ledger, input.reference, input.itemName, input.location, input.lotHierarchy, input.lotNumber, input.receivedDate, input.expirationDate ?? undefined, String(input.quantity)")
         (Takes . "input: {
                     business: BusinessName;
                     ledger: LedgerName;
                     reference: string;
                     itemName: ItemName;
+                    location: string;
+                    lotHierarchy: string;
                     lotNumber: string;
                     receivedDate: string;
                     expirationDate?: string | null;
@@ -7969,6 +7940,8 @@
         (- :Parameter (Name . input.ledger))
         (- :Parameter (Name . input.reference))
         (- :Parameter (Name . input.itemName))
+        (- :Parameter (Name . input.location))
+        (- :Parameter (Name . input.lotHierarchy))
         (- :Parameter (Name . input.lotNumber))
         (- :Parameter (Name . input.receivedDate))
         (- :Parameter (Name . "input.expirationDate ?? undefined"))
@@ -8324,20 +8297,18 @@
         (- :Parameter (Name . prototypeName) (Type . text)))
       (saveLocation :Call
         (Client . saveLocation)
-        (Do . (lambda (name businessName city locationType isBillingAddress bottleCapacity cartonCapacity timezone)
+        (Do . (lambda (name businessName city locationType isBillingAddress timezone)
               (let ((i (inst session businessName 'undefined)))
               (if (=:= (existing i #"Locations" name) 'undefined) (not-found (cat (list #"No location named \"" name #"\"."))))
-              (save-location i name city locationType isBillingAddress bottleCapacity cartonCapacity timezone))))
+              (save-location i name city locationType isBillingAddress timezone))))
         (Doc . "// Scoped by business, like createLocation \u2014 see docs/pm-frontend-reference.md.")
-        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.bottle_capacity == null ? '' : String(input.bottle_capacity), input.carton_capacity == null ? '' : String(input.carton_capacity), input.timezone")
+        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.timezone")
         (Takes . "name: string, input: LocationInput, business: string")
         (- :Parameter (Name . name))
         (- :Parameter (Name . business))
         (- :Parameter (Name . input.city))
         (- :Parameter (Name . input.location_type))
         (- :Parameter (Name . "String(input.is_billing_address)"))
-        (- :Parameter (Name . "input.bottle_capacity == null ? '' : String(input.bottle_capacity)"))
-        (- :Parameter (Name . "input.carton_capacity == null ? '' : String(input.carton_capacity)"))
         (- :Parameter (Name . input.timezone)))
       (selectBusiness :Call
         (Do . (lambda (businessName) (set-session session businessName #"Actual"))))
@@ -8597,12 +8568,6 @@
         (- :Parameter (Name . minLevel) (Type . text))
         (- :Parameter (Name . maxLevel) (Type . text))
         (- :Parameter (Name . reorderLevel) (Type . text)))
-      (setItemStorageOriginSimple :Call
-        (Do . (lambda (itemName origin)
-                (let ((i (inst session 'undefined 'undefined)))
-                  (relate i (id (item i itemName)) #"Storage Origin" (if (blank? origin) 'null origin)))))
-        (- :Parameter (Name . itemName) (Type . text))
-        (- :Parameter (Name . origin) (Type . text)))
       (setLanguageDirection :Call
         (Client . setLanguageDirection)
         (Do . (lambda (language direction)
@@ -9548,10 +9513,8 @@
       (as-space :Function
         (Do . (lambda (space)
                 ;; A storage space: a combination of values of hierarchies,
-                ;; #(Hierarchy Value) by name, sorted; a bare name is a value of
-                ;; the Storage Tier hierarchy (a location's bottle or carton
-                ;; capacity).
-                (if (is_binary space) (list (tuple #"Storage Tier" space)) (lists:sort space)))))
+                ;; #(Hierarchy Value) by name, in the hierarchies' order.
+                (lists:sort space))))
       (at :Function
         (Do . (lambda (names)
                 ;; The entity at Root/NAMES..., or not found.
@@ -10170,7 +10133,7 @@
       (create-ledger :Function
         (Do . (lambda (i ledger-name) (thing i ledger-name (id (branch i #"Ledgers")) #"Ledger"))))
       (create-location :Function
-        (Do . (lambda (i location-name city location-type bottles cartons timezone)
+        (Do . (lambda (i location-name city location-type timezone)
                 (let ((location (thing-in i #"Locations" location-name #"Location")))
                   (lists:foreach (lambda (fact)
                                    (let (((tuple relation v) fact))
@@ -10179,8 +10142,6 @@
                   (if (not (blank? location-type))
                     (relate i (id location) #"Location Type"
                             (id (localise i #"Location Types" (string:trim location-type) #"Location Type"))))
-                  (define-capacity i location #"Bottle" bottles)
-                  (define-capacity i location #"Carton" cartons)
                   location))))
       (create-plant :Function
         (Do . (lambda (i plant-name rate owned-or-hired hire-vendor)
@@ -11013,6 +10974,14 @@
                     (case (value (id source) #"Password Hash")
                       ('undefined 'ok)
                       (hash (relate here (id made) #"Password Hash" hash))))))))
+      (kept-in :Function
+        (Do . (lambda (i item)
+                ;; Where an item is kept: its own values (tags) of the
+                ;; hierarchies the business's product shapes name, joined by
+                ;; " x " ("" for none).
+                (cat (lists:join (unicode:characters_to_binary (list 32 215 32))
+                                 (lists:filtermap (lambda (h) (case (related (id item) h) ('undefined 'false) (v (tuple 'true (name v)))))
+                                                  (shape-hierarchies i)))))))
       (kind-branch :Function
         (Do . (lambda (kind)
                 (case kind
@@ -11139,7 +11108,7 @@
         (Do . (lambda (i l)
                 ;; The location as its kind declares it, then whether it is the
                 ;; business's billing location.
-                (++ (record-row i l #"Location") (list (=:= (value (core:business i) #"Billing Location") (name l)))))))
+                (++ (record-row l #"Location") (list (=:= (value (core:business i) #"Billing Location") (name l)))))))
       (location-types :Function
         (Do . (lambda (i)
                 ;; The location types: the application's, then the business's own.
@@ -11285,18 +11254,13 @@
         (Do . (lambda (i of delta)
                 ;; The space a movement of a product into or out of its location
                 ;; takes or frees: each space set there whose values the product
-                ;; has (a Cold Keg), and Bottle space when the product names no
-                ;; Storage Tier.
-                (let* ((location (map-get of 'location))
-                       (has (lists:map (lambda (e) (tuple (element 1 e) (name (element 2 e)))) (maps:get 'extra of '())))
-                       (tiered (lists:keymember #"Storage Tier" 1 has)))
+                ;; has, given or its item's own (a High Inside shelf).
+                (let ((location (map-get of 'location))
+                      (has (lists:map (lambda (e) (tuple (element 1 e) (name (element 2 e))))
+                                      (map-get (normal-product i (maps:merge (map 'extra '()) of)) 'extra))))
                   (if (=:= location 'undefined) '()
                     (lists:flatmap
-                      (lambda (space)
-                        (if (orelse (lists:all (lambda (p) (lists:member p has)) space)
-                                    (andalso (not tiered) (=:= space (as-space #"Bottle"))))
-                          (capacity-lines i location space delta)
-                          '()))
+                      (lambda (space) (if (lists:all (lambda (p) (lists:member p has)) space) (capacity-lines i location space delta) '()))
                       (storage-spaces i)))))))
       (n :Function (Do . (lambda (text) (or-zero (to-number text)))))
       (name :Function (Do . (lambda (n) (map-get n 'name))))
@@ -12138,11 +12102,9 @@
       (record-fields :Function
         (Do . (lambda (kind)
                 ;; A record kind's fields, as declared on its kind (Application /
-                ;; Kinds): #(Name Relation Within Storage), Within the branch a
-                ;; field that names another thing finds it in ('undefined for a
-                ;; value), Storage the storage tier a field that is a location's
-                ;; capacity in it is of (kept in its account, location-capacity).
-                (lists:map (lambda (f) (tuple (value (id f) #"Name") (value (id f) #"Relation") (value (id f) #"Within") (value (id f) #"Storage")))
+                ;; Kinds): #(Name Relation Within), Within the branch a field that
+                ;; names another thing finds it in ('undefined for a value).
+                (lists:map (lambda (f) (tuple (value (id f) #"Name") (value (id f) #"Relation") (value (id f) #"Within")))
                            (things (id (at (list #"Application" #"Kinds" kind))) #"Field")))))
       (record-header :Function
         (Do . (lambda (kind) (cons #"name" (lists:map (lambda (f) (element 1 f)) (record-fields kind))))))
@@ -12155,15 +12117,14 @@
                     ('undefined (thing-in i under record-name kind))
                     (found found))))))
       (record-row :Function
-        (Do . (lambda (i r kind)
+        (Do . (lambda (r kind)
                 ;; A record's name, then each of its kind's fields: the name of
-                ;; the thing it names, its value, or its capacity ("" for none).
+                ;; the thing it names, or its value ("" when it has none).
                 (cons (name r)
                       (lists:map (lambda (f)
                                    (case f
-                                     ((tuple _ _ _ tier) (when (=/= tier 'undefined)) (num-or-blank (location-capacity i r tier)))
-                                     ((tuple _ relation 'undefined _) (value-or (id r) relation #""))
-                                     ((tuple _ relation _ _) (related-name (id r) relation))))
+                                     ((tuple _ relation 'undefined) (value-or (id r) relation #""))
+                                     ((tuple _ relation _) (related-name (id r) relation))))
                                  (record-fields kind))))))
       (record-set :Function
         (Do . (lambda (i r kind values)
@@ -12173,9 +12134,8 @@
                 ;; business's own, made now if it was only the application's.
                 (lists:foreach
                   (lambda (fv)
-                    (let (((tuple (tuple _ relation within tier) v) fv))
-                      (cond ((=/= tier 'undefined) (define-capacity i r tier v))
-                            ((blank? v) (if (=:= within 'undefined) (relate i (id r) relation 'null)))
+                    (let (((tuple (tuple _ relation within) v) fv))
+                      (cond ((blank? v) (if (=:= within 'undefined) (relate i (id r) relation 'null)))
                             ((=:= within 'undefined) (relate i (id r) relation (string:trim v)))
                             ('true (relate i (id r) relation (id (localise i within (string:trim v) relation)))))))
                   (lists:zip (record-fields kind) values)))))
@@ -12493,11 +12453,11 @@
                     (relate i (id made) #"Hierarchy Of" (id (branch i of)))
                     (copy-prototype-values i tree 'undefined (id made)))))))
       (save-location :Function
-        (Do . (lambda (i location-name city location-type billing bottles cartons timezone)
+        (Do . (lambda (i location-name city location-type billing timezone)
                 (core:transaction (core)
                   (lambda ()
                     (let ((l (record-make i #"Location" location-name)))
-                      (record-set i l #"Location" (list city location-type bottles cartons timezone))
+                      (record-set i l #"Location" (list city location-type timezone))
                       (if (=:= billing #"true") (relate i (core:business i) #"Billing Location" (name l)))))))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
@@ -13004,18 +12964,21 @@
       (storage-spaces :Function
         (Do . (lambda (i)
                 ;; The storage spaces a location can have, each a combination of
-                ;; values: every combination of each product shape's hierarchies,
-                ;; and each value of the Storage Tier hierarchy (Bottle, Carton),
-                ;; each once.
+                ;; values of hierarchies the business defines: every combination
+                ;; of each product shape's hierarchies, and any other a capacity
+                ;; was set in (storage-definition), each once.
                 (let* ((shapes (case (existing-branch i #"Product Shapes")
                                  ('undefined '())
                                  (root (lists:map (lambda (s) (lists:map (lambda (dh) (element 2 dh)) (shape-of (value-or (id s) #"Dimensions" #""))))
                                                   (things (id root) #"Product Shape")))))
                        (combos (lambda (hs) (lists:foldl (lambda (h acc) (lists:flatmap (lambda (c) (lists:map (lambda (v) (++ c (list (tuple h (name v))))) (hierarchy-values-of i h))) acc))
                                                          (list '()) hs)))
-                       (all (++ (lists:map (lambda (v) (list (tuple #"Storage Tier" (name v)))) (hierarchy-values-of i #"Storage Tier"))
-                                (lists:flatmap combos shapes))))
-                  (lists:foldl (lambda (s acc) (let ((k (as-space s))) (if (orelse (=:= k '()) (lists:member k acc)) acc (++ acc (list k))))) '() all)))))
+                       (set (case (under (id (accounts-root (storage-instance i))) (list #"Quantities" #"Capacity Installed"))
+                              ('undefined '())
+                              (folder (lists:map (lambda (a) (lists:map (lambda (h) (tuple h (related-name (id a) h))) (binary:split (value-or (id a) #"Dimensions" #"") #"," '(global))))
+                                                 (things (id folder) #"Account"))))))
+                  (lists:foldl (lambda (s acc) (let ((k (as-space s))) (if (orelse (=:= k '()) (lists:member k acc)) acc (++ acc (list k)))))
+                               '() (++ (lists:flatmap combos shapes) set))))))
       (sum :Function
         (Do . (lambda (f values) (lists:foldl (lambda (v s) (+ s (funcall f v))) 0 values))))
       (summarise :Function
@@ -13514,8 +13477,7 @@
         (a0 :Field (Name . description) (Relation . Description))
         (a1 :Field (Name . unit_of_measure) (Relation . "Unit Of Measure"))
         (a2 :Field (Name . upc) (Relation . Barcode))
-        (a3 :Field (Name . retail_price_minor) (Relation . "Retail Price"))
-        (a4 :Field (Name . storage_origin) (Relation . "Storage Origin")))
+        (a3 :Field (Name . retail_price_minor) (Relation . "Retail Price")))
       (Job)
       ("Job Card")
       (Language)
@@ -13526,9 +13488,7 @@
         (Under . Locations)
         (a0 :Field (Name . city) (Relation . City))
         (a1 :Field (Name . location_type) (Relation . "Location Type") (Within . "Location Types"))
-        (a2 :Field (Name . bottle_capacity) (Storage . Bottle))
-        (a3 :Field (Name . carton_capacity) (Storage . Carton))
-        (a4 :Field (Name . timezone) (Relation . Timezone)))
+        (a2 :Field (Name . timezone) (Relation . Timezone)))
       ("Location Type")
       ("Menu Link")
       ("Menu Section" (Ordered > /Root/Active))
@@ -13755,7 +13715,7 @@
                   (lists:flatmap (lambda (p) (element 2 p)) parts)
                   (debit (quantity-account i #"On Hand" made 'undefined) quantity)
                   (credit (quantity-account i #"Assembled" (product (map-get made 'item) 'undefined) 'undefined) quantity)
-                  (capacity-lines i (map-get made 'location) #"Bottle" quantity)
+                  (movement-space i made quantity)
                   (debit (product-account i #"Inventory" made) cost))
                 (relations (about made))
                 (returns (tuple entry cost)))))
@@ -13817,12 +13777,12 @@
                   (credit (account-named i #"Retained Earnings") value))
                 (relations (list (tuple #"Closing" 'true) (tuple #"Correction Of" (id correction)))))))
       (container-opening :Posting
-        (Do . (posting (location item containers units)
-                ;; A container opened at a location: carton space freed and
-                ;; bottle space taken up.
+        (Do . (posting (location item from containers to units)
+                ;; Containers opened at a location: the space they were kept in
+                ;; (from) freed, the space what they held is kept in (to) taken.
                 (where (place (location i location))
                        (stock (item i item))
-                       (space (++ (capacity-lines i place #"Carton" (- containers)) (capacity-lines i place #"Bottle" units))))
+                       (space (++ (capacity-lines i place from (- containers)) (capacity-lines i place to units))))
                 (check (if (=:= space '()) (refuse (cat (list #"\"" location #"\" has no storage capacity recorded.")))))
                 (reference (generated (cat (list #"STORAGE-OPEN-" location))))
                 (lines space)
@@ -14216,8 +14176,8 @@
                 (lines
                   (credit (quantity-account i #"On Hand" from-of 'undefined) quantity)
                   (debit (quantity-account i #"On Hand" to-of 'undefined) quantity)
-                  (capacity-lines i source #"Bottle" (- quantity))
-                  (capacity-lines i destination #"Bottle" quantity)
+                  (movement-space i from-of (- quantity))
+                  (movement-space i to-of quantity)
                   (credit (product-account i #"Inventory" from-of) cost)
                   (debit (product-account i #"Inventory" to-of) cost))
                 (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id destination)) (tuple #"From Location" (id source)))))))
@@ -14721,7 +14681,7 @@
         (- :Field (Name . upc) (Type . "string | null"))
         (- :Field (Name . retail_price_minor) (Type . "number | null"))
         (- :Field (Name . source_count) (Type . number))
-        (- :Field (Name . storage_origin) (Type . "'Hot' | 'Cold' | null"))
+        (- :Field (Name . kept_in) (Type . "string | null"))
         (- :Field (Name . product) (Type . "string | null"))
         (- :Field (Name . combinationValues) (Optional . yes) (Type . "string[]"))
         (- :Field (Name . combinationShape) (Optional . yes) (Type . "[string, string][]")))
@@ -14739,15 +14699,8 @@
         (- :Field (Name . earliest) (Type . "string | null"))
         (- :Field (Name . latest) (Type . "string | null")))
       (LocationCapacityStatus :Record
-        (Doc . "// UNUSED (checkpoint 426): no references found anywhere. Commented out, not deleted. See docs/unused-functions.md
-                // export const getInventoryListing = (limit = 100, offset = 0) =>
-                //   request<{ rows: InventoryListingRow[]; totalCount: number }>(`/stock-listing?limit=${limit}&offset=${offset}`);")
-        (- :Field (Name . bottleQuantity) (Type . number))
-        (- :Field (Name . bottleCapacity) (Type . "number | null"))
-        (- :Field (Name . bottleOverCapacity) (Type . boolean))
-        (- :Field (Name . cartonQuantity) (Type . number))
-        (- :Field (Name . cartonCapacity) (Type . "number | null"))
-        (- :Field (Name . cartonOverCapacity) (Type . boolean)))
+        (Doc . "/** The storage spaces a location holds more in than its capacity, by name, comma separated ('' for none). */")
+        (- :Field (Name . overCapacity)))
       (LocationInput :Record
         (Doc . "// ---------------------------------------------------------------------------
                 // Locations, per-location stock, transfers, below-reorder, and Stock Takes
@@ -14755,8 +14708,6 @@
         (- :Field (Name . city))
         (- :Field (Name . location_type))
         (- :Field (Name . is_billing_address) (Type . boolean))
-        (- :Field (Name . bottle_capacity) (Optional . yes) (Type . "number | null"))
-        (- :Field (Name . carton_capacity) (Optional . yes) (Type . "number | null"))
         (- :Field (Name . timezone)))
       (LoginResponse :Record
         (- :Field (Name . token))
@@ -16500,17 +16451,7 @@
             (Control . select)
             (Label . Type)
             (Name . locationType))
-          (a3 :Field (Choices . timezones) (Control . select) (Label . Timezone) (Name . timezone))
-          (a4 :Field
-            (Control . number)
-            (Label . "Shelf bottles")
-            (Name . bottleCapacity)
-            (Placeholder . "e.g. 2000"))
-          (a5 :Field
-            (Control . number)
-            (Label . "Carton capacity")
-            (Name . cartonCapacity)
-            (Placeholder . "e.g. 100")))
+          (a3 :Field (Choices . timezones) (Control . select) (Label . Timezone) (Name . timezone)))
         (- :Section
           (Action . addLocationType)
           (Into . "newLocation details")
@@ -16544,31 +16485,7 @@
           (a2 :Field
             (Hint . "Decides whether stock can transfer directly between locations \u2014 separate from any address above.")
             (Label . City)
-            (Name . city))
-          (a3 :Field
-            (Control . number)
-            (Label . "Shelf bottles")
-            (Name . bottleCapacity)
-            (Placeholder . "e.g. 2000")
-            ("When State" . retail))
-          (a4 :Field
-            (Control . number)
-            (Label . "Carton capacity")
-            (Name . cartonCapacity)
-            (Placeholder . "e.g. 100"))
-          (a5 :Field
-            (Control . number)
-            (Hint . "Cold storage is its own space (a refrigerated section of this location), created when first given a capacity.")
-            (Label . "Refrigerated bottles")
-            (Name . coldBottleCapacity)
-            (Placeholder . "e.g. 200")
-            ("When State" . retail))
-          (a6 :Field
-            (Control . number)
-            (Label . "Refrigerated cartons")
-            (Name . coldCartonCapacity)
-            (Placeholder . "e.g. 20")
-            ("When State" . retail)))
+            (Name . city)))
         (- :Section
           (Name . currencies)
           (Table . locationCurrencies)
@@ -17776,9 +17693,7 @@
             (Choices . locationTypes)
             (Control . select)
             (Label . "Location type")
-            (Name . locationType))
-          (a3 :Field (Label . "Bottle capacity (optional)") (Name . bottleCapacity) (Reset . yes))
-          (a4 :Field (Label . "Carton capacity (optional)") (Name . cartonCapacity) (Reset . yes)))
+            (Name . locationType)))
         (- :Section
           (Action . addOrgGroup)
           ("Heading Param" . hierarchy)
@@ -18893,6 +18808,18 @@
             (Name . reference)
             (Placeholder . "e.g. LOT-REC-1001")
             (Reset . yes))
+          (a00 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "Hierarchy\u2026")
+            (Label . Hierarchy)
+            (Name . lotHierarchy))
+          (a01 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Select location\u2026")
+            (Label . Location)
+            (Name . location))
           (a1 :Field
             (Label . "Lot number")
             (Name . lotNumber)
@@ -19557,8 +19484,6 @@
         (font-size . "var(--font-size-small)")
         (font-weight . "600")
         (padding . "0.1rem 0.5rem"))
-      (- :Rule (Selector . ".storage-tag.cold") (background . "#e3f0fb") (color . "#1e5f8f"))
-      (- :Rule (Selector . ".storage-tag.shelf") (background . "#f5efe3") (color . "#8a6a2a"))
       (- :Rule
         (Selector . ".btn.small")
         (font-size . "var(--font-size-small)")

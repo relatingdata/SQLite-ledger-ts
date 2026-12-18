@@ -307,7 +307,7 @@
     (if badge?
       (list #"  let items: ItemSummary[] = $state([]);\n"
             #"  let itemsByName = $derived(new Map(items.map((i) => [i.name, i])));\n"
-            #"  const storageOf = (name: string) => (name.trim() ? (itemsByName.get(name)?.storage_origin ?? null) : null);\n")
+            #"  const storageOf = (name: string) => (name.trim() ? (itemsByName.get(name)?.kept_in ?? null) : null);\n")
       #"")))
 
 (defun line-type (s c)
@@ -387,8 +387,8 @@
     #"      <tbody>\n        {#each lines as line (line.key)}\n          <tr>\n"
     (lists:map (lambda (c) (list #"            <td" (align s c) #">" (cell s c) #"</td>\n")) inputs)
     (if badge?
-      (list #"            <td class='storage-cell'>{#if storageOf(line.itemName) === 'Cold'}<span class='storage-tag cold'>" (t #"Cold")
-            #"</span>{:else if storageOf(line.itemName) === 'Hot'}<span class='storage-tag shelf'>" (t #"Hot") #"</span>{/if}</td>\n")
+      ;; Where the item is kept: its values of the storage hierarchies.
+      #"            <td class='storage-cell'>{#if storageOf(line.itemName)}<span class='storage-tag'>{storageOf(line.itemName)}</span>{/if}</td>\n"
       #"")
     #"            <td>{#if lines.length > 1}<button type='button' class='btn secondary small' onclick={() => removeLine(line.key)}>&#x2715;</button>{/if}</td>\n"
     #"          </tr>\n        {/each}\n      </tbody>\n    </table>\n"

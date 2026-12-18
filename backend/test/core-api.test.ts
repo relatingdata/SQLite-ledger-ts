@@ -156,8 +156,8 @@ test('the product accounts nest by location under its division, item under its c
   await ok('createUncategorizedItem', '', 'Umbrella');
   await ok('createUncategorizedItem', '', 'Boots');
   await ok('setHierarchyTag', 'Umbrella', 'Category', 'Rainwear');
-  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail', '', '');
-  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail', '', '');
+  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail');
+  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail');
   await ok('setHierarchyTag', 'Main Street', 'Division', 'North');
   // Size tells one umbrella from another: a product shape names it.
   await ok('defineProductShape', '', 'Size,Size');
@@ -202,7 +202,7 @@ test('a location\'s storage is an account per space, any combination of hierarch
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   await ok('createBusiness', 'Frost', '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', 'Frost', 'Actual');
-  await ok('createAndConfigureLocation', '', 'Cellar', 'Hobart', 'Retail', '', '');
+  await ok('createAndConfigureLocation', '', 'Cellar', 'Hobart', 'Retail');
   const storage = async () => readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage')
     .map((r) => `${r.path} ${r.balance_minor}${r.virtual === 'true' ? ' (virtual)' : ''}`);
   // No space defined: no storage.
@@ -225,12 +225,22 @@ test('a location\'s storage is an account per space, any combination of hierarch
   await ok('createUncategorizedItem', '', 'Lager');
   await ok('receiveIntoStorageStock', 'Cellar', '', '', '', 'Lager', '4', '', 'Cold,Keg', 'Temperature,Temperature,Container,Container');
   assert.match(await ok('getStorageSpaceReport'), /Cellar,SPACE-KEG-COLD,30,4,26,true/);
-  // A location's bottle capacity is the Bottle value of the Storage Tier hierarchy.
-  await ok('saveLocation', 'Cellar', '', 'Hobart', 'Retail', 'false', '120', '', 'Australia/Hobart');
-  assert.ok((await storage()).includes('Storage › Cellar › Bottle 120'));
-  assert.match(await ok('getLocationByName', 'Cellar'), /^ok,Cellar,Hobart,Retail,120,,/);
   // Never posted to by hand.
   assert.equal(readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage' && r.postable === 'true').length, 0);
+});
+
+test('a lot is a value of a hierarchy the business names, and the expiring lots report finds it by its expiration date', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Thaw', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Thaw', 'Actual');
+  await ok('createUncategorizedItem', '', 'Yoghurt');
+  await ok('createAndConfigureLocation', '', 'Dairy', 'Hobart', 'Retail');
+  // No hierarchy is built in: the lot's must exist.
+  assert.equal((await call(token, 'receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12')).status, 404);
+  await ok('createHierarchy', '', 'Batch', 'Items');
+  await ok('receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12');
+  assert.match(await ok('getExpiringStock', '2026-12-15', '30'), /Yoghurt,B-7,2026-12-20,12,5/);
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {

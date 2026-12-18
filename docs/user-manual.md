@@ -217,7 +217,7 @@ and Profit and Loss name each such account by its whole combination
 A location's storage is shown the same way, under **Storage** at the
 end of the chart: each location, and under it every storage space the
 business has defined --- any combination of values of its hierarchies,
-such as Cold × Keg, or a bottle or carton capacity. The **Storage
+such as Cold × Keg. The **Storage
 Capacity** form on the Locations page sets a location's capacity in a
 space, which creates that account; a capacity never set stays virtual.
 Receiving a product whose values include a space's (a Cold Keg) takes
@@ -243,9 +243,9 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ## Locations, in more detail
 
-Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and real, physical capacity. A real retail outlet tracks both shelving (bottles) and floor area (cartons), and, separately, real cold storage --- genuinely smaller, distinct real estate, not a subdivision of the same shelf space. A warehouse deals in full cartons only.
+Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and, if you want it, physical capacity.
 
-**Storage capacity is a real combination of location and storage type** (room-temperature, refrigerated) --- the same, structural kind of combination a product's own bottle/six-pack/carton tiers already are, not two separate, independently-managed locations linked only by name. *(Design stated here; today's actual, built mechanism still models refrigerated storage as a second, name-linked location entity rather than a genuine second facet of the one location --- this section describes the intended, corrected shape, not yet the current, live behavior.)*
+**Storage capacity is a combination of the location and storage spaces you define yourself.** Nothing about storage is built in: a business that cares only about shelf height defines a hierarchy with High and Low; one that also cares where defines Inside and Outside, and its spaces are every combination (High Inside, Low Outside, and so on) --- any number of such factors. Cold storage is just a value you define, not a separate location. The **Storage Capacity** form on the Locations page sets how much room a location has in a space.
 
 **Item size within a storage section is a real, further constraint, not yet resolved to one specific design here** --- a shelf or fridge section built for 330ml cans or bottles has a fixed physical height a 750ml bottle simply cannot fit into, independent of how much numeric space is nominally left. Whether this is modeled as a size-class compatibility check alongside the existing count, or as capacity measured in a real physical unit each item consumes proportionally, is still an open design decision.
 
@@ -271,11 +271,11 @@ Items → Beer → Amber → Amber Ale 330ml Aluminum Can (Cold)
 
 Each parenthesized detail in the item's own real name --- (Ale), (330ml), (Aluminum Can), (Cold) --- names one real, independent dimension the actual, sellable item is a genuine combination of. This is deliberately not yet a rigid, structured field for each dimension; today it's real, plain naming convention, readable by a person and consistent enough for reports (below) to group by. A later, more structured version of this same idea, where each dimension is a real, separate, independently-managed set of values, is real, planned, but not yet built --- see the Programmer's Manual for the design.
 
-### Storage Origin: the one dimension already made explicit
+### Where an item is kept
 
-Of those parenthesized dimensions, one --- whether an item needs to be kept refrigerated (**Cold**) or lives on an ordinary shelf (**Hot**) --- is already a real, explicit setting on the item itself, not just a word in its own name. Setting this correctly matters directly: **Cash Sale**, **Cash Purchase**, **AR Sale**, and **AP Purchase** all show a real "Storage" column next to each line item, tagging it Cold or Hot the moment its own real name is typed in --- a genuine, live check against the item's own setting, the same one used to automatically route a dispatch to the correct real refrigerated location behind the scenes.
+An item's own values of the hierarchies your product shapes name --- say a Keeping hierarchy with Cold and Shelf --- say where it is kept. **Cash Sale**, **Cash Purchase**, **AR Sale** and **AP Purchase** show them in a "Storage" column next to each line as soon as the item is typed in, and stock of that item takes up that space wherever it is received.
 
-![An item correctly tagged Cold, and another correctly tagged Hot, shown live while typing a real Cash Sale.](manual-images/storage_origin_verified.png)
+![Two items, one kept Cold and one on the Shelf, in the business's own Keeping hierarchy, shown while typing a Cash Sale.](manual-images/storage_origin_verified.png)
 
 ### The Profit & Loss report walks this hierarchy automatically
 
@@ -480,9 +480,9 @@ Before any real trading, the owner's own real capital contribution --- $5,000.00
 
 ## Opening with one location and one item
 
-A business starts with one location selling one item --- not a fully-built org chart. **Locations** creates **Main Street Cellar**, a retail outlet in Adelaide, with its own real 120-bottle shelf capacity and 10-carton capacity, set directly on the same screen at creation. It has no division at all yet --- the division field is simply left blank --- since this business genuinely has no further structure to put it in.
+A business starts with one location selling one item --- not a fully-built org chart. **Locations** creates **Main Street Cellar**, a retail outlet in Adelaide. It has no division at all yet --- the division field is simply left blank --- since this business genuinely has no further structure to put it in.
 
-![The retail outlet, Main Street Cellar, created with its own real shelf and carton capacity, no division yet.](manual-images-tutorial/retail_created.png)
+![The retail outlet, Main Street Cellar, created, no division yet.](manual-images-tutorial/retail_created.png)
 
 The **Items Catalog** then creates the simplest possible item: a block of **Ice**, with genuinely no category at all --- not even a "General" catch-all. The system itself must be able to operate with zero hierarchy (no categories, divisions, or profit centers), and this is the real, live proof: the "+ Item (unassigned)" action adds Ice directly under the Items root, no category ever created or selected.
 
@@ -540,7 +540,7 @@ Everything from here on is genuine growth, carried out through the **Business St
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
-A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. Its bottle and carton capacity are optional; left blank, as here, the warehouse tracks no capacity until one is set on the Locations page.
+A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
 
 The business has no hierarchy of its locations yet, so it names one: **Division**, typed into "+ New Hierarchy" on the Org Chart tab (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the **New value --- Division** form that now appears.
 
@@ -1037,28 +1037,28 @@ Each location's physical storage space is kept too, as a count of its own,
 never as money: it never appears on the Trial Balance or any financial
 report.
 
-- A location is measured in **bottles** when its *bottle capacity* is set
-  (a shop), and otherwise in **cartons** from its *carton capacity* (a
-  warehouse). Each location has one unit, set by which capacity you gave it.
-- Setting a capacity on the location records it as **Installed**, all of
-  it **Remaining**; changing it records the difference. Until a capacity
-  is set the Chart of Accounts shows it as virtual, under Storage.
-- Bottles and cartons are only two storage spaces. Any combination of
-  values of the business's hierarchies (say Temperature × Container:
-  Cold Keg) is a space too, set with the **Storage Capacity** form; stock
-  received with those values takes it up.
-- Every unit received there moves space from Remaining to **Occupied**,
-  and every unit sold, transferred out or written off moves it back. In a
-  carton location, bottles are converted with the item's own carton size
-  (its preferred provider's package quantity: 12 for wine, 24 for beer).
+- The spaces are yours: any combination of values of hierarchies you
+  define (High or Low shelving, Inside or Outside, Cold or Ambient, a
+  Keg or a Carton --- as many factors as you like). A location has room
+  in a space once you set its capacity there with the **Storage
+  Capacity** form; until then the Chart of Accounts shows it as
+  virtual, under Storage.
+- Setting a capacity records it as **Installed**, all of it
+  **Remaining**; changing it records the difference.
+- Stock received at a location takes up each space there whose values
+  it has --- given when it is received, or its item's own --- moving
+  room from Remaining to **Occupied**; stock sold, transferred out or
+  written off moves it back. Opening containers frees the container's
+  space and takes up the space of what was inside.
 - Installed always equals Occupied plus Remaining; the report's
   *Balanced?* column checks it.
-- Nothing stops a delivery that would overfill a location: Remaining then
-  goes below zero, which is how you see it.
+- Nothing stops a delivery that would overfill a space: Remaining then
+  goes below zero, which is how you see it, and the stock listing marks
+  the location *Over capacity*.
 
-> **Example.** Riverside is set up with a bottle capacity of 1,000. After
-> receiving 360 bottles and selling 115, it shows Installed 1,000,
-> Occupied 245, Remaining 755.
+> **Example.** Riverside has 1,000 of Low Inside shelving. After
+> receiving 360 bottles kept Low Inside and selling 115, it shows
+> Installed 1,000, Occupied 245, Remaining 755.
 
 **Where to see it:** *Inventory → Inventory and Storage* (also a tile on
 the Reports page) shows each location's Installed, Occupied and Remaining

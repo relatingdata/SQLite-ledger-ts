@@ -314,8 +314,6 @@ export const itemsRootId = async (business: string) => {
   return tree.find((e) => e.name === 'Items' && e.parent_id === biz?.id)?.id;
 };
 
-/** A location's refrigerated section: a location of its own. */
-export const COLD_SUFFIX = ' \u2014 Refrigerated';
 export const ownLocations = async (business: string) => (await listLocations(asBusinessName(business)));
 
 export interface Context {

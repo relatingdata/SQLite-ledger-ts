@@ -131,28 +131,28 @@ Each location's physical storage space is kept too, as a count of its own,
 never as money: it never appears on the Trial Balance or any financial
 report.
 
-- A location is measured in **bottles** when its *bottle capacity* is set
-  (a shop), and otherwise in **cartons** from its *carton capacity* (a
-  warehouse). Each location has one unit, set by which capacity you gave it.
-- Setting a capacity on the location records it as **Installed**, all of
-  it **Remaining**; changing it records the difference. Until a capacity
-  is set the Chart of Accounts shows it as virtual, under Storage.
-- Bottles and cartons are only two storage spaces. Any combination of
-  values of the business's hierarchies (say Temperature × Container:
-  Cold Keg) is a space too, set with the **Storage Capacity** form; stock
-  received with those values takes it up.
-- Every unit received there moves space from Remaining to **Occupied**,
-  and every unit sold, transferred out or written off moves it back. In a
-  carton location, bottles are converted with the item's own carton size
-  (its preferred provider's package quantity: 12 for wine, 24 for beer).
+- The spaces are yours: any combination of values of hierarchies you
+  define (High or Low shelving, Inside or Outside, Cold or Ambient, a
+  Keg or a Carton --- as many factors as you like). A location has room
+  in a space once you set its capacity there with the **Storage
+  Capacity** form; until then the Chart of Accounts shows it as
+  virtual, under Storage.
+- Setting a capacity records it as **Installed**, all of it
+  **Remaining**; changing it records the difference.
+- Stock received at a location takes up each space there whose values
+  it has --- given when it is received, or its item's own --- moving
+  room from Remaining to **Occupied**; stock sold, transferred out or
+  written off moves it back. Opening containers frees the container's
+  space and takes up the space of what was inside.
 - Installed always equals Occupied plus Remaining; the report's
   *Balanced?* column checks it.
-- Nothing stops a delivery that would overfill a location: Remaining then
-  goes below zero, which is how you see it.
+- Nothing stops a delivery that would overfill a space: Remaining then
+  goes below zero, which is how you see it, and the stock listing marks
+  the location *Over capacity*.
 
-> **Example.** Riverside is set up with a bottle capacity of 1,000. After
-> receiving 360 bottles and selling 115, it shows Installed 1,000,
-> Occupied 245, Remaining 755.
+> **Example.** Riverside has 1,000 of Low Inside shelving. After
+> receiving 360 bottles kept Low Inside and selling 115, it shows
+> Installed 1,000, Occupied 245, Remaining 755.
 
 **Where to see it:** *Inventory → Inventory and Storage* (also a tile on
 the Reports page) shows each location's Installed, Occupied and Remaining

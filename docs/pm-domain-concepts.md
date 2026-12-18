@@ -19,9 +19,10 @@ Comments and a word shown through a translation lookup are not code that
 names a hierarchy; nor is a literal naming an entity of the application's
 own that a tutorial's hierarchy happens to share a name with (the gate's
 `APPLICATION_NAMES`: `Storage`, the Chart of Accounts branch of each
-location's storage accounts). The hierarchies the application defines for
-itself (Department, Profit Center, Storage Tier) are described where they
-are used.
+location's storage accounts). The hierarchies the application makes for
+features of its own (Department, for the organisation chart, and Profit
+Center, for projects) are described where they are used; every
+hierarchy of locations, items or storage is the business's own.
 
 ## Sale and purchase of services (non-inventory items)
 

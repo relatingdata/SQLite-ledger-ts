@@ -797,7 +797,7 @@ Downloaded files are kept in `STEP_RUNNER_FILES_DIR`, or
 (revenue to Sales Revenue, tax to Sales Tax Payable), `Add Item
 Source` (a known supplier of an item, at a price, preferred or not),
 `Set Item Location Levels` (the stock listing's minimum, maximum and
-reorder levels), `Set Item Storage Origin` and `Set Employee Salary`.
+reorder levels) and `Set Employee Salary`.
 Each calls the `API_REGISTRY` function of its name in camel case with
 `Simple` on the end (`createSalesInvoiceSimple`), configured in
 `application/application.entities` like every call the runner makes.

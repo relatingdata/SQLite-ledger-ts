@@ -4,7 +4,7 @@
 # 2026-12-15T23:40:09Z from the API
 "Call","switchSession","Rain Shop","Actual"
 # 2026-12-15T23:40:09Z from the API
-"Call","createAndConfigureLocation","","Main Street","Brisbane","Retail","100","10"
+"Call","createAndConfigureLocation","","Main Street","Brisbane","Retail"
 # 2026-12-15T23:40:09Z from the API
 "Call","createUncategorizedItem","","Umbrella"
 # 2026-12-15T23:40:09Z from the API

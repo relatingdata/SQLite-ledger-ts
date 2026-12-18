@@ -504,9 +504,7 @@
         (a3 :Field
           (Name . locationType)
           (Selector . ".generic-form fieldset >> nth=2 >> select")
-          (Type . select))
-        (a4 :Field (Name . bottleCapacity) (Selector . ".generic-form fieldset >> nth=4 >> input"))
-        (a5 :Field (Name . cartonCapacity) (Selector . ".generic-form fieldset >> nth=5 >> input")))
+          (Type . select)))
       ("Create Location Hierarchy Via Structure Popup" :Step
         (Call . createHierarchySimple)
         (Path . "/setup/business-structure")
@@ -595,6 +593,9 @@
           (Name . password)
           (Selector . ".form-card fieldset:has(legend:has-text('Password')) input"))
         (a2 :Field (Name . roles) (Selector . ".form-card .multiselect") (Type . check_by_text)))
+      ("Define Product Shape" :Step (Call . defineProductShape) (Mode . api)
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Name . dimensions)))
       ("Delete Department Via Structure Popup" :Step
         (Call . deleteDepartmentViaStructurePopup)
         (Opens . ".box:has-text('Temp Dept');;key:Delete")
@@ -1020,6 +1021,10 @@
         (a2 :Field (Field . toCurrency) (Name . toCurrency))
         (a3 :Field (Field . buyRate) (Name . buyRate) (Type . rate))
         (a4 :Field (Field . sellRate) (Name . sellRate) (Type . rate)))
+      ("Set Hierarchy Tag" :Step (Call . setHierarchyTag) (Mode . api)
+        (a0 :Field (Name . entityName))
+        (a1 :Field (Name . hierarchyName))
+        (a2 :Field (Name . parentName)))
       ("Set Item Cost and Pack Size" :Step
         (Call . setItemCostAndPackSize)
         (Check . item_source_registered)
@@ -1038,9 +1043,6 @@
         (a3 :Field (Name . minLevel))
         (a4 :Field (Name . maxLevel))
         (a5 :Field (Name . reorderLevel)))
-      ("Set Item Storage Origin" :Step (Call . setItemStorageOriginSimple) (Mode . api)
-        (a0 :Field (Name . itemName))
-        (a1 :Field (Name . origin)))
       ("Set Storage Capacity" :Step (Call . setStorageCapacity) (Mode . api)
         (a0 :Field (Name . businessName))
         (a1 :Field (Name . locationName))

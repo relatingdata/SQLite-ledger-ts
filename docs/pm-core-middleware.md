@@ -92,7 +92,7 @@ dimension the business has nothing of drops out. Each value but the
 last is a total account (`product-total`, `Header`, its `Total Of`
 the dimension); the last is the product's own account (`leaf-name`):
 Sales Revenue › North › Main Street › Rainwear › Umbrella › Large. A
-hierarchy a posting gives that is no dimension (a `Lot`) is part of the
+hierarchy a posting gives that is no dimension (a lot's) is part of the
 account's name.
 
 There is one account per product, never a tag on a journal line, and
@@ -125,28 +125,32 @@ Large, so the nested accounts read as one line each; the statements'
 trees keep the nesting.
 
 **Storage.** A location's storage is kept in accounts too, one per
-storage space: a combination of values of hierarchies (`as-space`),
-any the business defines. The spaces a location can have
-(`storage-spaces`) are every combination of each product shape's
-hierarchies (Temperature × Container: Cold Keg, Ambient Keg) and each
-value of the Storage Tier hierarchy (the `Location` record's bottle and
-carton capacities are its Bottle and Carton values). A space's account
-is `Capacity Installed` for the location and those values, with
-`Capacity Remaining` and `Capacity Occupied` beside it, in the
-session's ledger or else Actual (`storage-instance`), its unit
-`SPACE-` and its values (`space-unit`). Setting a capacity
-(`setStorageCapacity`, the *Storage Capacity* form on Locations, or
-the record's `Storage` fields, `define-capacity`) posts the change
-(`storage-definition`), which opens them; `location-capacity` reads
-it back, undefined while the account is virtual. A movement of a
+storage space: a combination of values of hierarchies the business
+defines (`as-space`), High or Low, Inside or Outside, or any Cartesian
+product of any number of such factors. No hierarchy, value or space is
+built in. The spaces a location can have (`storage-spaces`) are every
+combination of each product shape's hierarchies, and any other
+combination a capacity was set in. A space's account is `Capacity
+Installed` for the location and those values, with `Capacity
+Remaining` and `Capacity Occupied` beside it, in the session's ledger
+or else Actual (`storage-instance`), its unit `SPACE-` and its values
+(`space-unit`). Setting a capacity (`setStorageCapacity`, the
+*Storage Capacity* form on Locations, `define-capacity`) posts the
+change (`storage-definition`), which opens them; `location-capacity`
+reads it back, undefined while the account is virtual. A movement of a
 product into or out of a location (`movement-space`) takes or frees
-each space set there whose values the product has, and Bottle space
-when it names no Storage Tier. `convertStorageSpace` converts free
-space from one space into another at the rate between their units.
-`getAccounts` lists storage after the five statement types
-(`storage-rows`): Storage, each location, and under it each space
-nested by its values, `type` Storage, virtual until set, never posted
-to by hand.
+each space set there whose values the product has, given by the
+movement or its item's own (a tag); opening containers
+(`openStorageContainer`) frees the space of the container's value and
+takes the space of what it held, both values of the hierarchy it names.
+`convertStorageSpace` converts free space from one space into another
+at the rate between their units. The stock listing marks a location
+over capacity in each space whose Remaining is below zero. An item's
+`kept_in` (`kept-in`) is its own values of the product shapes'
+hierarchies, which the sale and purchase lines show. `getAccounts`
+lists storage after the five statement types (`storage-rows`):
+Storage, each location, and under it each space nested by its values,
+`type` Storage, virtual until set, never posted to by hand.
 
 Quantities live beside the money under
 `Quantities` (`quantity-account`), in the item's own unit, and
@@ -158,6 +162,7 @@ Tested by:
 - "each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each" (`backend/test/core-api.test.ts`)
 - "the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
 - "a location's storage is an account per space, any combination of hierarchies' values, virtual until its capacity is set" (`backend/test/core-api.test.ts`)
+- "a lot is a value of a hierarchy the business names, and the expiring lots report finds it by its expiration date" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 
@@ -327,7 +332,7 @@ does not balance.
 | `time-card` | job, cost, reference \| date | the job's Work in Progress | Wages Payable (opened under Liability) |
 | `job-close` | job, cost \| date | Job Costs (opened under Expense) | the job's Work in Progress |
 | `assembly` | assembly, quantity, from, to \| reference (`ASSEMBLY-…`), date | the assembly's On Hand at the destination the quantity and Inventory the materials' cost; each material's Assembled | each material's On Hand at the source and Inventory its cost; the assembly's Assembled |
-| `container-opening` | location, item, containers, units | the location's carton space freed | its bottle space taken up |
+| `container-opening` | location, item, from, containers, to, units | the space of what was inside (to) taken up | the containers' space (from) freed |
 | `currency-purchase` | currency, quantity, total \| date | the currency's cash the quantity; the home currency's clearing account the total | the home cash the total; the currency's clearing account the quantity |
 | `currency-sale` | the same | the home cash the total; the currency's clearing account the quantity | the currency's cash the quantity; the home clearing account the cost; FX Gain/Loss (opened under Income) the gain |
 | `clocking-on` | resource, rate, service, expense | the order counter accounts for an hour of the service item at the rate | |
@@ -428,7 +433,7 @@ on its Functions and Posting rules; the names below are theirs.
 | Staged entries | Staged entries, kept in the ledger (`Staged`, kinds `Staged Entry` and `Staged Line`) until posted or discarded: `stageLine`, `stagedEntries`, `post-staged`, `discard-staged`. A journal typed a line at a time and the batches awaiting approval both use them. |
 | The ledger | `getAccounts`, `openAccount`, `renameAccount`, `closeAccount` (the Chart of Accounts screen), the journal typed by hand (`stageLine`, `postJournalEntry`), the batches (`listStagedEntries`, `listStagedPayments` — those paying a provider — and `discardStagedEntry`), recurring entries (`listRecurringJournals` with each one's next occurrence, `createRecurringJournal` from its line items), posted entries (`listJournalEntries`, each an occurrence of a recurring entry showing its recurrence; `getJournalEntry`, `reverseJournalEntry`) and the period lock (`getPeriodStatus`, `closePeriod`, `reopenPeriod`). |
 | Reports and the year end | the Trial Balance (`getTrialBalance`: its rows in every currency, the home currency's totals, each currency's totals), `getProfitAndLoss` and `getBalanceSheet` (each statement's lines and its accounts as a tree, totals rolled up; cost of goods sold apart in the Profit and Loss), and the year end: `getReportingPeriods` (from the business's financial-year start and reporting frequency), `previewCloseBooks`, `closeBooks` (a closing entry, which the Profit and Loss leaves out), `createLedger`, `resolveRolloverLines` (the rollover worked out and not kept, `preview-rollover`) and `rolloverToNewPeriod`. two ledgers of a business side by side, `getTrialBalanceComparison` (each account's debit and credit in each) and `getProfitAndLossComparison` (income and expenses in each, closing entries left out; the variance is the second ledger less the first); and `getStockOutRiskReport`, each item and location whose daily use over the window would run it out before its quickest source's `Lead Time Days`. |
-| Structure, items and stock | locations (`listLocations`, `createLocation`, `saveLocation`, `deleteLocation` — refused for a location with stock or postings — and `getLocationOpenHours`, `setLocationOpenHours` from line items), location types (`getLocationTypes`: the application's and the business's own; `createLocationType`) and `getHierarchy` (each hierarchy's values and what it is of). Its items (`listItems`, `createItem`, `deleteItem` — refused with stock or postings — `getItem`, `setItem`), hierarchies and their values (`createHierarchy`, `deleteHierarchy`, `createHierarchyValue`, `deleteHierarchyValue`), tags (`setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`), item sources (`listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`: one relation `Source: <provider>` on the item each, the preferred one its `Preferred Source`) `getHierarchyTree` and `getProfitCenters` (the core keeps none). Its `getInventoryListingByLocation` (each location's stock, group, total and fullness, with each item's levels), `setItemLocationLevels` (min, max, reorder) and `completeCashPurchase` (each line received at its cost, paid on the spot). Its `receiveItems` (a quantity only), `transferItems`, `writeOffItems` (at the stock's first-in, first-out cost), `getItemLocation`, `getBelowReorderStock`, `lookupByUpc`, and stock takes (`createStockTake` — kind `Stock Take`, a `Count Line` per item held, with what the books expect — `getStockTake`, `recordStockTakeCount`, `completeStockTake` through `ops.stockTake`). `receiveIntoStorageStock` (stock received at a location, into a value of a storage hierarchy when one is given, a quantity only), `openStorageContainer` (`ops.openContainer`), `convertStorageSpace` (`convert-space`: free space in one storage tier, Bottle or Carton, turned into space in the other at the sell rate from `SPACE-<FROM>` to `SPACE-<TO>`, the location's capacities changing by as much), `getStorageSpaceReport` (`ops.storageSpace`: each location's installed, occupied and remaining space in each tier it has), `receiveLot` (stock received as a value of the items' `Lot` hierarchy, with its `Received Date` and `Expiration Date`), `getExpiringStock` (each lot held that expires within so many days), and the business's product shapes (`getProductShapes`, `defineProductShape`: kind `Product Shape` under `Product Shapes`, its `Dimensions` each a hierarchy). `getLocationByName`, `saveHierarchyPrototype` and `createHierarchyFromPrototype` (`ops`), `getHierarchyLinksPointingAt` (the things whose hierarchy relation points at a value), `saveBusinessTypeAnswers` (each an `Answer: <question>` of the business) and `getBusinessConfigurationReport` (everything the business's setup captured: its addresses and phones, partners, nominated bank accounts, currencies, hierarchies and their values, locations, items, answers and business type). |
+| Structure, items and stock | locations (`listLocations`, `createLocation`, `saveLocation`, `deleteLocation` — refused for a location with stock or postings — and `getLocationOpenHours`, `setLocationOpenHours` from line items), location types (`getLocationTypes`: the application's and the business's own; `createLocationType`) and `getHierarchy` (each hierarchy's values and what it is of). Its items (`listItems`, `createItem`, `deleteItem` — refused with stock or postings — `getItem`, `setItem`), hierarchies and their values (`createHierarchy`, `deleteHierarchy`, `createHierarchyValue`, `deleteHierarchyValue`), tags (`setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`), item sources (`listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`: one relation `Source: <provider>` on the item each, the preferred one its `Preferred Source`) `getHierarchyTree` and `getProfitCenters` (the core keeps none). Its `getInventoryListingByLocation` (each location's stock, group, total and fullness, with each item's levels), `setItemLocationLevels` (min, max, reorder) and `completeCashPurchase` (each line received at its cost, paid on the spot). Its `receiveItems` (a quantity only), `transferItems`, `writeOffItems` (at the stock's first-in, first-out cost), `getItemLocation`, `getBelowReorderStock`, `lookupByUpc`, and stock takes (`createStockTake` — kind `Stock Take`, a `Count Line` per item held, with what the books expect — `getStockTake`, `recordStockTakeCount`, `completeStockTake` through `ops.stockTake`). `receiveIntoStorageStock` (stock received at a location, into a value of a storage hierarchy when one is given, a quantity only), `openStorageContainer` (`ops.openContainer`), `convertStorageSpace` (`convert-space`: free space in one storage space turned into space in another at the sell rate from `SPACE-<FROM>` to `SPACE-<TO>`, the location's capacities changing by as much), `setStorageCapacity` (a location's capacity in a storage space), `getStorageSpaceReport` (`ops.storageSpace`: each location's installed, occupied and remaining space in each space it has set), `receiveLot` (stock received at a location as a value of a hierarchy the business names, with its `Received Date` and `Expiration Date`), `getExpiringStock` (each lot held that expires within so many days: any value of the account's dimensions with an `Expiration Date`), and the business's product shapes (`getProductShapes`, `defineProductShape`: kind `Product Shape` under `Product Shapes`, its `Dimensions` each a hierarchy). `getLocationByName`, `saveHierarchyPrototype` and `createHierarchyFromPrototype` (`ops`), `getHierarchyLinksPointingAt` (the things whose hierarchy relation points at a value), `saveBusinessTypeAnswers` (each an `Answer: <question>` of the business) and `getBusinessConfigurationReport` (everything the business's setup captured: its addresses and phones, partners, nominated bank accounts, currencies, hierarchies and their values, locations, items, answers and business type). |
 | Contacts | creating customers, providers, manufacturers (`createManufacturer`) and employees, `listContacts` (of a type), a contact's details (`getContact`, `setContact`, each a relation of the contact) and its typed addresses, phones and contact people (`getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`), one record per type, the types from the application data (`listContactTypes`, `createContact` of any of them, `listAddressTypes`, `listPhoneTypes`, `listContactPersonTypes`); departments (`listDepartments`, `createDepartment`, `deleteDepartment`), an employee's department and manager (`setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`), the organisation charts (`getOrgChartStructure` by department, `getOrganizationChart` by where people work) and `payEmployeeWages` (`ops.payWages`; paid now unless on account). A location holds typed addresses, phones and contact people just as a contact does. a customer registers at the self-service terminal with no one signed in (`registerCustomer`): a contact of the Global Business of type Customer, with its details, `Card Label`, `Password Hash` and `Verification Status` pending, made by the installation's own user (`INSTALL_USER`); staff list those awaiting verification (`listPendingCustomers`) and approve or reject each (`verifyCustomer`). an employee's weekly schedule at each location they work at (`getEmployeeSchedule`, `setEmployeeSchedule`, whose lines replace the schedule held there), kept under the employee's `Schedules`, a node per location holding a node per day with its `Starts` and `Ends`. |
 | The entity tree | for the Entity Editor and the entity tree: `getEntityTree` (the store's things and folders, a business's or all, with an account's balance and unit; relations are shown on their thing, not as entities), `createEntity`, `supersedeEntity` (rename and relation; an entity is not moved to another parent), `renameEntity` and `revokeEntity` (retires it; refused with postings or things under it). |
 | Two axes at once | the reports that break the business down along two axes at once (`frontend/src/lib/matrix-api.ts`); an axis is Item, Location, Consolidated or one of the business's hierarchies. `getAxisValues` gives each axis's values and the side it groups (item or location); `getProfitAndLossByAxis` a full Profit and Loss (`encode-profit-and-loss`, which the Profit and Loss itself uses) for each value of an outer axis and, within it, of an inner one, either narrowed to one value, closing entries left out (an account falls along an axis by `axis-value`, `reports.UNASSIGNED` when it has no value there); `getCube` a total per measure for each row value and column value, the measures given one a field (`postings:±<account>|<account>`, the balances of the accounts under those named, signed; `onHand`; `stockValue`, the value held; `onHandAt:cost` or `onHandAt:retail`). |
@@ -905,7 +910,7 @@ thing a page does in several gestures:
 | `closeBooksSimple`, `rolloverToNewPeriodSimple` | the year closed; its balances carried into a new ledger |
 
 Among the others, `approveStagedEntrySimple`, `stagePaymentSimple`,
-`setEmployeeSalarySimple`, `setItemStorageOriginSimple` and
+`setEmployeeSalarySimple` and
 `createRecurringJournalSimple` (a recurring journal of two lines);
 `setTranslationSimple` and `createEntitySimple` change the vocabulary as
 the Translations screen does (`add-word`: the application's own in the

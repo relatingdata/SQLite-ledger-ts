@@ -40,9 +40,9 @@ Before any real trading, the owner's own real capital contribution --- $5,000.00
 
 ## Opening with one location and one item
 
-A business starts with one location selling one item --- not a fully-built org chart. **Locations** creates **Main Street Cellar**, a retail outlet in Adelaide, with its own real 120-bottle shelf capacity and 10-carton capacity, set directly on the same screen at creation. It has no division at all yet --- the division field is simply left blank --- since this business genuinely has no further structure to put it in.
+A business starts with one location selling one item --- not a fully-built org chart. **Locations** creates **Main Street Cellar**, a retail outlet in Adelaide. It has no division at all yet --- the division field is simply left blank --- since this business genuinely has no further structure to put it in.
 
-![The retail outlet, Main Street Cellar, created with its own real shelf and carton capacity, no division yet.](manual-images-tutorial/retail_created.png)
+![The retail outlet, Main Street Cellar, created, no division yet.](manual-images-tutorial/retail_created.png)
 
 The **Items Catalog** then creates the simplest possible item: a block of **Ice**, with genuinely no category at all --- not even a "General" catch-all. The system itself must be able to operate with zero hierarchy (no categories, divisions, or profit centers), and this is the real, live proof: the "+ Item (unassigned)" action adds Ice directly under the Items root, no category ever created or selected.
 
@@ -100,7 +100,7 @@ Everything from here on is genuine growth, carried out through the **Business St
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
-A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. Its bottle and carton capacity are optional; left blank, as here, the warehouse tracks no capacity until one is set on the Locations page.
+A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
 
 The business has no hierarchy of its locations yet, so it names one: **Division**, typed into "+ New Hierarchy" on the Org Chart tab (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the **New value --- Division** form that now appears.
 

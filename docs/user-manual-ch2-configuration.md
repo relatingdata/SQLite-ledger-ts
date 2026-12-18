@@ -61,7 +61,7 @@ and Profit and Loss name each such account by its whole combination
 A location's storage is shown the same way, under **Storage** at the
 end of the chart: each location, and under it every storage space the
 business has defined --- any combination of values of its hierarchies,
-such as Cold × Keg, or a bottle or carton capacity. The **Storage
+such as Cold × Keg. The **Storage
 Capacity** form on the Locations page sets a location's capacity in a
 space, which creates that account; a capacity never set stays virtual.
 Receiving a product whose values include a space's (a Cold Keg) takes
@@ -87,9 +87,9 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ## Locations, in more detail
 
-Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and real, physical capacity. A real retail outlet tracks both shelving (bottles) and floor area (cartons), and, separately, real cold storage --- genuinely smaller, distinct real estate, not a subdivision of the same shelf space. A warehouse deals in full cartons only.
+Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and, if you want it, physical capacity.
 
-**Storage capacity is a real combination of location and storage type** (room-temperature, refrigerated) --- the same, structural kind of combination a product's own bottle/six-pack/carton tiers already are, not two separate, independently-managed locations linked only by name. *(Design stated here; today's actual, built mechanism still models refrigerated storage as a second, name-linked location entity rather than a genuine second facet of the one location --- this section describes the intended, corrected shape, not yet the current, live behavior.)*
+**Storage capacity is a combination of the location and storage spaces you define yourself.** Nothing about storage is built in: a business that cares only about shelf height defines a hierarchy with High and Low; one that also cares where defines Inside and Outside, and its spaces are every combination (High Inside, Low Outside, and so on) --- any number of such factors. Cold storage is just a value you define, not a separate location. The **Storage Capacity** form on the Locations page sets how much room a location has in a space.
 
 **Item size within a storage section is a real, further constraint, not yet resolved to one specific design here** --- a shelf or fridge section built for 330ml cans or bottles has a fixed physical height a 750ml bottle simply cannot fit into, independent of how much numeric space is nominally left. Whether this is modeled as a size-class compatibility check alongside the existing count, or as capacity measured in a real physical unit each item consumes proportionally, is still an open design decision.
 
@@ -115,11 +115,11 @@ Items → Beer → Amber → Amber Ale 330ml Aluminum Can (Cold)
 
 Each parenthesized detail in the item's own real name --- (Ale), (330ml), (Aluminum Can), (Cold) --- names one real, independent dimension the actual, sellable item is a genuine combination of. This is deliberately not yet a rigid, structured field for each dimension; today it's real, plain naming convention, readable by a person and consistent enough for reports (below) to group by. A later, more structured version of this same idea, where each dimension is a real, separate, independently-managed set of values, is real, planned, but not yet built --- see the Programmer's Manual for the design.
 
-### Storage Origin: the one dimension already made explicit
+### Where an item is kept
 
-Of those parenthesized dimensions, one --- whether an item needs to be kept refrigerated (**Cold**) or lives on an ordinary shelf (**Hot**) --- is already a real, explicit setting on the item itself, not just a word in its own name. Setting this correctly matters directly: **Cash Sale**, **Cash Purchase**, **AR Sale**, and **AP Purchase** all show a real "Storage" column next to each line item, tagging it Cold or Hot the moment its own real name is typed in --- a genuine, live check against the item's own setting, the same one used to automatically route a dispatch to the correct real refrigerated location behind the scenes.
+An item's own values of the hierarchies your product shapes name --- say a Keeping hierarchy with Cold and Shelf --- say where it is kept. **Cash Sale**, **Cash Purchase**, **AR Sale** and **AP Purchase** show them in a "Storage" column next to each line as soon as the item is typed in, and stock of that item takes up that space wherever it is received.
 
-![An item correctly tagged Cold, and another correctly tagged Hot, shown live while typing a real Cash Sale.](manual-images/storage_origin_verified.png)
+![Two items, one kept Cold and one on the Shelf, in the business's own Keeping hierarchy, shown while typing a Cash Sale.](manual-images/storage_origin_verified.png)
 
 ### The Profit & Loss report walks this hierarchy automatically
 

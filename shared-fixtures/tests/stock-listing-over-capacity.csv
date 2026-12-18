@@ -1,9 +1,16 @@
-# The stock listing warns "Over capacity" on a location holding more
-# bottles than its storage space (150 in a store with room for 100),
-# and not on one within its space.
+# The stock listing warns "Over capacity" on a location holding more in
+# a storage space than its capacity (150 on a store's Floor shelving,
+# room for 100), and not on one within it. The space is the business's
+# own: a Shelving hierarchy with a Floor value, and the item kept on it.
 "Include","../common/business.csv"
 "Include","../common/two-locations-in-divisions.csv"
 "Include","../common/item.csv"
+"Create Hierarchy","${business}","Shelving","Items","@api"
+"Create Hierarchy Value","${business}","Shelving","Floor","@api"
+"Define Product Shape","${business}","Shelving,Shelving"
+"Set Hierarchy Tag","${item}","Shelving","Floor"
+"Set Storage Capacity","${business}","Head Office","Shelving,Shelving","Floor","100"
+"Set Storage Capacity","${business}","Warehouse B","Shelving,Shelving","Floor","100"
 "Cash Purchase","${business}","Head Office","${item}","150","300","Actual"
 "Cash Purchase","${business}","Warehouse B","${item}","10","300","Actual"
 "Open Page","/stock/listing"

@@ -3,7 +3,7 @@
 # and in its own currency, each currency balancing on its own.
 "Set","currency","CAD"
 "Include","../common/business.csv"
-"Create Location","${business}","Border Store","Stanstead","Retail","120","10"
+"Create Location","${business}","Border Store","Stanstead","Retail"
 "Create Item No Category","${business}","Maple Syrup 500ml"
 "Ensure Item Inventory Account","${business}","Maple Syrup 500ml"
 "Cash Purchase","${business}","Border Store","Maple Syrup 500ml","100","650","Actual"
