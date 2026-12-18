@@ -3,7 +3,6 @@
 # nothing more is proposed.
 "Include","../common/business.csv"
 "Set","location","Main Street Cellar"
-"Set","locationType","Retail"
 "Include","../common/location.csv"
 "Include","../common/item.csv"
 "Set","provider","Harbour Beverage Wholesale"

@@ -125,7 +125,7 @@ A real, complete reference of every real screen this application has a route for
 | Stock Movement | Implemented |
 | Assembly BOM Transfer | Implemented |
 
-![The Stock Transfer screen — moving real, physical stock between two locations in the same city.](manual-images/stock_transfer.png)
+![The Stock Transfer screen — moving stock between any two locations.](manual-images/stock_transfer.png)
 
 ## Shipping
 

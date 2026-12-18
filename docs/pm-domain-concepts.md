@@ -19,10 +19,11 @@ Comments and a word shown through a translation lookup are not code that
 names a hierarchy; nor is a literal naming an entity of the application's
 own that a tutorial's hierarchy happens to share a name with (the gate's
 `APPLICATION_NAMES`: `Storage`, the Chart of Accounts branch of each
-location's storage accounts). The hierarchies the application makes for
-features of its own (Department, for the organisation chart, and Profit
-Center, for projects) are described where they are used; every
-hierarchy of locations, items or storage is the business's own.
+location's storage accounts). The application makes no hierarchy of its
+own and classifies nothing: every hierarchy --- of locations (a City, a
+State, Urban or Rural, Retail or Warehouse), of items, of storage, of
+contacts (a department) --- is one the business defines, and any of
+them is optional.
 
 ## Sale and purchase of services (non-inventory items)
 

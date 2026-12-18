@@ -295,18 +295,15 @@
         (againstOuter :Behaviour
           (Code . "(choices, v) => againstAxis(choices, v.outerAxis ?? '')")
           (Doc . "/** The axes the outer axis allows: on the other side from it. */"))
+        (otherThanFrom :Behaviour
+          (Code . "(choices, v) => choices.filter((c) => c.value !== v.fromLocation)")
+          (Doc . "/** Every location but fromLocation. */"))
         (otherThanLedgerA :Behaviour
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.ledgerA)")
           (Doc . "/** Every ledger but the one chosen as ledger A. */"))
         (otherThanReference :Behaviour
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.referenceLanguage)")
-          (Doc . "/** Every language but the reference language. */"))
-        (sameCityAsFrom :Behaviour
-          (Code . "(choices, v) => {
-                     const city = choices.find((c) => c.value === v.fromLocation)?.city;
-                     return choices.filter((c) => c.value !== v.fromLocation && c.city === city);
-                   }")
-          (Doc . "/** Other locations in the same city as fromLocation. */")))
+          (Doc . "/** Every language but the reference language. */")))
       (formActions :Behaviours (Type . "(c: Context, v: Values) => Promise<Values | void>")
         (addAnyHierarchy :Behaviour
           (Code . "async (c, v) => {
@@ -350,11 +347,12 @@
         (addDepartment :Behaviour
           (Code . "async (c, v) => {
                      const name = v.departmentName?.trim() ?? '';
-                     if (!name) throw new Error(t('Enter a name.'));
-                     await createDepartment(c.business, name);
+                     if (!name || !v.departmentHierarchy) throw new Error(t('Enter a name.'));
+                     await createDepartment(c.business, v.departmentHierarchy, name);
                      return { message: t('Saved.') };
                    }")
-          (Doc . "/** Adds a department (departmentName) to the business. */"))
+          (Doc . "/** Adds a department (departmentName), a value of a hierarchy of the
+                   * business's own (departmentHierarchy), with its own expense accounts. */"))
         (addEmployeeAt :Behaviour
           (Code . "async (_c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -447,14 +445,6 @@
                    }")
           (Doc . "/** Adds a location hierarchy (hierarchyName), empty or from a
                    * prototype (startFrom), and shows it. */"))
-        (addLocationType :Behaviour
-          (Code . "async (_c, v) => {
-                     const name = v.newType?.trim() ?? '';
-                     if (!name) throw new Error(t('Enter a name.'));
-                     await createLocationType(name);
-                     return { locationType: name };
-                   }")
-          (Doc . "/** Adds a location type (newType), chosen in the forms it goes into. */"))
         (addOrgGroup :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -466,14 +456,13 @@
         (addOrgLocation :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
-                     const city = v.extra?.trim() ?? '';
-                     if (!name || !city) throw new Error(t('Location name and city are both required.'));
+                     if (!name) throw new Error(t('Enter a name.'));
                      await createEntity({ name, parentId: await locationsRootId(c.business) });
-                     await saveLocation(name, { city, location_type: 'Retail', is_billing_address: false, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
+                     await saveLocation(name, { is_billing_address: false, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, c.business);
                      if (v.group && v.hierarchy) await setHierarchyTag(name, v.hierarchy, v.group);
                    }")
-          (Doc . "/** Adds a location (name, its city extra) in a value (group) of a
-                   * location hierarchy (hierarchy): Retail, in the browser's time zone. */"))
+          (Doc . "/** Adds a location (name) in a value (group) of a location hierarchy
+                   * (hierarchy), in the browser's time zone. */"))
         (addPosTerminal :Behaviour
           (Code . "async (c, v) => {
                      if (!v.location || !v.terminalName?.trim()) throw new Error(t('Terminal name') + ': ' + t('Enter a name.'));
@@ -735,26 +724,19 @@
         (createLocationNamed :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
-                     const city = v.city?.trim() ?? '';
-                     if (!name || !city) throw new Error(t('Location name and city are both required.'));
-                     await createLocation(name, c.business, { city, location_type: v.locationType || 'Retail', is_billing_address: false, timezone: v.timezone || 'UTC' });
+                     if (!name) throw new Error(t('Enter a name.'));
+                     await createLocation(name, c.business, { is_billing_address: false, timezone: v.timezone || 'UTC' });
                      return { location: name, inserting: '' };
                    }")
-          (Doc . "/** Creates a location (name, city, locationType, timezone) and chooses it. */"))
+          (Doc . "/** Creates a location (name, timezone) and chooses it. */"))
         (createStructureLocation :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
                      if (!name) throw new Error(t('Enter a name.'));
-                     await createLocation(name, c.business, {
-                       city: v.city?.trim() ?? '',
-                       location_type: v.locationType || 'Retail',
-                       is_billing_address: false,
-                       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                     });
+                     await createLocation(name, c.business, { is_billing_address: false, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
                      return { message: t('Saved.') };
                    }")
-          (Doc . "/** Creates a location (name, city, locationType and optional bottle
-                   * and carton capacities) in the browser's own time zone. */"))
+          (Doc . "/** Creates a location (name) in the browser's own time zone. */"))
         (createUser :Behaviour
           (Code . "async (_c, v) => {
                      const roleNames = (v.roles ?? '').split(',').filter(Boolean);
@@ -1217,10 +1199,10 @@
           (Doc . "/** Saves the item picked (picked): its description, unit and UPC. */"))
         (saveLocationDetails :Behaviour
           (Code . "async (c, v) => {
-                     await saveLocation(v.location, { city: v.city, location_type: v.locationType, is_billing_address: false, timezone: v.timezone }, c.business);
+                     await saveLocation(v.location, { is_billing_address: false, timezone: v.timezone }, c.business);
                      return { message: 'Saved.' };
                    }")
-          (Doc . "/** Saves the location chosen (location): its type, time zone and city. */"))
+          (Doc . "/** Saves the location chosen (location): its time zone. */"))
         (saveLocationTag :Behaviour
           (Code . "async (_c, v) => {
                      if (v.value) await setHierarchyTag(v.picked, v.key, v.value);
@@ -1242,11 +1224,11 @@
         (saveOrgLocation :Behaviour
           (Code . "async (c, v) => {
                      const loc = await getLocationByName(v.picked);
-                     await saveLocation(v.picked, { city: v.city, location_type: v.locationType, is_billing_address: loc.is_billing_address, timezone: loc.timezone }, c.business);
+                     await saveLocation(v.picked, { is_billing_address: loc.is_billing_address, timezone: loc.timezone }, c.business);
                      await setLocationOpenHours(asLocationName(v.picked), weeklyLines(v.openHours).map((h) => ({ day: h.day, opens_at: h.from_time, closes_at: h.to_time })));
                      return { message: 'Saved.' };
                    }")
-          (Doc . "/** Saves the location picked (picked): its city, type and open hours. */"))
+          (Doc . "/** Saves the location picked (picked): its open hours. */"))
         (saveOtherSchedule :Behaviour
           (Code . "async (_c, v) => {
                      const location = v.otherLocation === '+' ? v.newLocation : v.otherLocation;
@@ -1393,8 +1375,8 @@
           (Code . "() => ({ financialYear: '2026-27', financialYearStart: `${new Date().getFullYear()}-07-01`, businessType: 'Sole Trader', prototype: 'English', reportingFrequency: 'annual' })")
           (Doc . "/** A new business: this year's financial year, from 1 July, annual. */"))
         (newLocation :Behaviour
-          (Code . "() => ({ name: '', city: '', locationType: 'Retail', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })")
-          (Doc . "/** A new location: Retail, in the browser's own time zone. */"))
+          (Code . "() => ({ name: '', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })")
+          (Doc . "/** A new location, in the browser's own time zone. */"))
         (pageSize :Behaviour
           (Code . "() => ({ pageSize: String(auth.current?.user.page_size ?? 20) })")
           (Doc . "/** The user's page size. */"))
@@ -1402,8 +1384,8 @@
           (Code . "() => ({ transdate: todayIsoDate() })")
           (Doc . "/** A payment or receipt: today. */"))
         (structureLocation :Behaviour
-          (Code . "() => ({ locationType: 'Retail' })")
-          (Doc . "/** A new location of the business structure: Retail. */")))
+          (Code . "() => ({ name: '' })")
+          (Doc . "/** A new location of the business structure. */")))
       (formOutcomes :Behaviours
         (Doc . "/** A form whose saving says what was done (an Outcome shown under it). */")
         (Type . "(c: Context, v: Values) => Promise<Outcome>")
@@ -2439,7 +2421,7 @@
                        { title: t('Banking Details'), table: 'banks', rows: r.bankAccounts.map((b) => line(b.name, { name: b.name, routing: b.routingDetail, number: b.accountNumber })) },
                        lines('Currencies', [`${t('Home currency')}: ${r.homeCurrency ?? '\\u2014'}`, ...(r.secondaryCurrencies.length > 0 ? [`${t('Also trades in')}: ${r.secondaryCurrencies.join(', ')}`] : [])]),
                        lines('Hierarchies', r.hierarchies.map((h) => `${t(h.hierarchy)}${h.of ? ` (${t(h.of)})` : ''}: ${h.values.length > 0 ? h.values.join(', ') : t('None recorded.')}`)),
-                       { title: t('Locations'), table: 'locations', rows: r.locations.map((l) => line(l.name, { name: l.name, city: l.city, type: l.locationType })) },
+                       { title: t('Locations'), table: 'locations', rows: r.locations.map((l) => line(l.name, { name: l.name })) },
                        lines('Products', r.products),
                        lines('Notes to the Financial Statements', r.notes.map((n) => n.text)),
                      ] }] };
@@ -2549,7 +2531,6 @@
                            key: `${group}/${l.location}`,
                            name: l.location,
                            headClass: 'location-head',
-                           detail: l.city ?? undefined,
                            tags: l.capacity.overCapacity ? [{ text: t('Over capacity'), class: 'capacity-warning', title: l.capacity.overCapacity }] : [],
                            figure: l.total_on_hand.toLocaleString(),
                            columns,
@@ -2904,13 +2885,9 @@
           (Code . "async (c, v) => {
                      const all = await ownLocations(c.business);
                      const loc = all.find((l) => l.name === v.location);
-                     return {
-                       locationType: loc?.location_type ?? '',
-                       timezone: loc?.timezone ?? 'UTC',
-                       city: loc?.city ?? '',
-                     };
+                     return { timezone: loc?.timezone ?? 'UTC' };
                    }")
-          (Doc . "/** The location chosen (location): its type, time zone and city. */"))
+          (Doc . "/** The location chosen (location): its time zone. */"))
         (moveFrom :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.picked || !v.hierarchy) return { moveHierarchy: v.hierarchy ?? '', moveTarget: '' };
@@ -2933,11 +2910,11 @@
                    * at the location filed under (pickedMember). */"))
         (orgLocation :Behaviour
           (Code . "async (_c, v) => {
-                     if (v.pickedKind !== 'member' || !v.picked) return { city: '', locationType: 'Retail', openHours: '[]' };
-                     const [loc, hours] = await Promise.all([getLocationByName(v.picked), getLocationOpenHours(asLocationName(v.picked))]);
-                     return { city: loc.city, locationType: loc.location_type, openHours: weeklyJson(hours.map((h) => ({ day: h.day, from: h.opens_at, to: h.closes_at }))) };
+                     if (v.pickedKind !== 'member' || !v.picked) return { openHours: '[]' };
+                     const hours = await getLocationOpenHours(asLocationName(v.picked));
+                     return { openHours: weeklyJson(hours.map((h) => ({ day: h.day, from: h.opens_at, to: h.closes_at }))) };
                    }")
-          (Doc . "/** The location picked (picked): its city, type and open hours. */"))
+          (Doc . "/** The location picked (picked): its open hours. */"))
         (orgManagerFrom :Behaviour
           (Code . "async (c, v) => {
                      if (v.pickedKind !== 'employee' || !v.picked) return { managerOf: '', manager: '' };
@@ -3086,19 +3063,16 @@
           (Doc . "/** The ledgers of a business (given as the first argument). */"))
         (locationEntries :Behaviour
           (Code . "async (business) =>
-                     (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name, note: `${l.city} \\u00b7 ${l.location_type}` }))")
-          (Doc . "/** The business's locations, each with its city and type. */"))
+                     (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name }))")
+          (Doc . "/** The business's locations. */"))
         (locationHierarchies :Behaviour
           (Code . "async (business) => hierarchiesOf(await getHierarchy(business), 'Locations').map((h) => ({ value: h.hierarchy, label: h.hierarchy }))")
           (Doc . "/** The business's location hierarchies, by name. */"))
         (locationPrototypes :Behaviour
           (Code . "async () => (await listHierarchyPrototypes()).filter((p) => p.of === 'Locations').map((p) => ({ value: p.prototype, label: `${t('From')} ${p.prototype}` }))")
           (Doc . "/** The prototypes a location hierarchy can start from. */"))
-        (locationTypes :Behaviour
-          (Code . "async () => (await getLocationTypes()).map((x) => ({ value: x, label: x }))")
-          (Doc . "/** Every location type (getLocationTypes). */"))
         (locations :Behaviour
-          (Code . "async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name, city: l.city ?? undefined }))"))
+          (Code . "async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name }))"))
         (manufacturers :Behaviour
           (Code . "async (business) => named((await listContacts(asBusinessName(business), 'Manufacturer')).map((name) => ({ name })))")
           (Doc . "/** The manufacturers, by name. */"))
@@ -3135,15 +3109,14 @@
                    * location hierarchy shown) can move: a location within a value or
                    * none, a value within another value it does not hold or at the top,
                    * an employee into a department or none. */"))
-        (outletsNear :Behaviour
-          (Code . "async (warehouse) => {
-                     if (!warehouse) return [];
+        (otherLocations :Behaviour
+          (Code . "async (from) => {
+                     if (!from) return [];
                      const all = await listLocations(asBusinessName(session.current?.businessName ?? ''));
-                     const city = all.find((l) => l.name === warehouse)?.city;
-                     return all.filter((l) => l.location_type === 'Retail' && l.city === city).map((l) => ({ value: l.name, label: l.name }));
+                     return all.filter((l) => l.name !== from).map((l) => ({ value: l.name, label: l.name }));
                    }")
-          (Doc . "/** The session business's retail outlets in the same city as a warehouse
-                   * (given as the first argument); none until one is. */"))
+          (Doc . "/** The session business's locations but one (given as the first
+                   * argument); none until it is. */"))
         (parentableEntities :Behaviour
           (Code . "async () => {
                      const es = await getEntityTree();
@@ -3192,12 +3165,6 @@
                    }")
           (Doc . "/** The business's reporting periods, from its financial-year start and
                    * reporting frequency (none when it has not stored them). */"))
-        (retailStores :Behaviour
-          (Code . "async (business) =>
-                     (await listLocations(asBusinessName(business)))
-                       .filter((l) => l.location_type === 'Retail')
-                       .map((l) => ({ value: l.name, label: `${t(l.name)} (${l.city})` }))")
-          (Doc . "/** The business's retail stores, with their city. */"))
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
@@ -3232,11 +3199,7 @@
           (Doc . "/** Every customer and provider, by name. */"))
         (unshippedDispatches :Behaviour
           (Code . "async (business, ledger) => (await listUnshippedDispatches(asBusinessName(business), asLedgerName(ledger))).map((d) => ({ value: d.reference, label: `${d.reference} \\u2014 ${d.customer} (${d.transdate})` }))")
-          (Doc . "/** The dispatches not shipped yet. */"))
-        (warehouses :Behaviour
-          (Code . "async (business) =>
-                     (await listLocations(asBusinessName(business))).filter((l) => l.location_type === 'Warehouse').map((l) => ({ value: l.name, label: l.name }))")
-          (Doc . "/** The business's warehouses. */")))
+          (Doc . "/** The dispatches not shipped yet. */")))
       (states :Behaviours
         (Doc . "/** A forms screen's state, from its parameters: a name its sections'
                  * When State matches, and lines to show. */")
@@ -3341,13 +3304,6 @@
           (Doc . "/** A General Journal entry (its lines as JSON in lines): balanced
                    * when it can be saved; the ledger's period status and the balance,
                    * and a warning when its date (date) is in a closed period. */"))
-        (locationKind :Behaviour
-          (Code . "async (c, v) => {
-                     if (!v.location) return { state: '' };
-                     const loc = (await ownLocations(c.business)).find((l) => l.name === v.location);
-                     return { state: loc?.location_type === 'Retail' ? 'retail' : 'warehouse' };
-                   }")
-          (Doc . "/** The location chosen (location): retail, or warehouse (any other type). */"))
         (newBusiness :Behaviour
           (Code . "async (_c, v) => ({ state: v.created ? 'created' : 'new' })")
           (Doc . "/** A new business: created once it has been (created), new before. */"))
@@ -3855,8 +3811,9 @@
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . currency) (Type . text)))
       (addDepartmentViaStructurePopup :Call
-        (Do . (lambda (businessName departmentName) (create-department (inst session businessName 'undefined) departmentName) 'ok))
+        (Do . (lambda (businessName hierarchyName departmentName) (create-department (inst session businessName 'undefined) hierarchyName departmentName) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
+        (- :Parameter (Name . hierarchyName) (Type . select))
         (- :Parameter (Name . departmentName) (Type . text)))
       (addItemGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
@@ -4408,13 +4365,11 @@
         (- :Parameter (Name . quantity))
         (- :Parameter (Name . reference)))
       (createAndConfigureLocation :Call
-        (Do . (lambda (businessName locationName city locationType)
-                (create-location (inst session businessName 'undefined) locationName city locationType #"Australia/Adelaide")
+        (Do . (lambda (businessName locationName)
+                (create-location (inst session businessName 'undefined) locationName #"Australia/Adelaide")
                 'ok))
         (- :Parameter (Name . businessName) (Type . text))
-        (- :Parameter (Name . locationName) (Type . text))
-        (- :Parameter (Name . city) (Type . text))
-        (- :Parameter (Name . locationType) (Type . select)))
+        (- :Parameter (Name . locationName) (Type . text)))
       (createBusiness :Call
         (Do . (lambda (businessName financialYearLabel businessType homeCurrency secondaryCurrencies)
                 (create-business (global session) businessName financialYearLabel (optional businessType) (optional homeCurrency) (optional secondaryCurrencies))
@@ -4447,15 +4402,16 @@
         (- :Parameter (Name . parent) (Type . select)))
       (createDepartment :Call
         (Client . createDepartment)
-        (Do . (lambda (businessName name)
+        (Do . (lambda (businessName hierarchyName name)
               (let ((i (inst session businessName 'undefined)) (n (string:trim name)))
               (if (=:= n #"") (refuse #"A department needs a name."))
-              (let ((v (core:transaction (core) (lambda () (create-department i n)))))
+              (let ((v (core:transaction (core) (lambda () (create-department i hierarchyName n)))))
               (tuple 'row (list (id v) (name v)))))))
-        (Takes . "business: string, name: string")
+        (Takes . "business: string, hierarchyName: string, name: string")
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . name))
         (- :Parameter (Name . business))
+        (- :Parameter (Name . hierarchyName))
         (- :Parameter (Name . name)))
       (createEmployeeAt :Call
         (Do . (lambda (businessName employeeName locationName) (create-employee (inst session businessName 'undefined) employeeName locationName) 'ok))
@@ -4512,7 +4468,7 @@
         (Client . createHierarchy)
         (Do . (lambda (businessName hierarchyName of)
               (let ((i (inst session businessName 'undefined)))
-              (if (not (lists:member of (list #"Items" #"Locations"))) (refuse #"A hierarchy is of Items or Locations."))
+              (if (not (lists:member of (list #"Items" #"Locations" #"Contacts"))) (refuse #"A hierarchy is of Items, Locations or Contacts."))
               (core:transaction (core) (lambda () (hierarchy i (string:trim hierarchyName) of)))
               (tuple 'row (list (string:trim hierarchyName))))))
         (Reads . "(f): { name: string } => ({ name: f[0] })")
@@ -4538,7 +4494,7 @@
         (- :Parameter (Name . hierarchyName) (Type . text)))
       (createHierarchySimple :Call
         (Do . (lambda (businessName hierarchyName of)
-                (if (not (lists:member of (list #"Items" #"Locations"))) (refuse #"of must be one of Items, Locations."))
+                (if (not (lists:member of (list #"Items" #"Locations" #"Contacts"))) (refuse #"of must be one of Items, Locations, Contacts."))
                 (hierarchy (inst session businessName 'undefined) hierarchyName of) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . hierarchyName) (Type . text))
@@ -4635,31 +4591,18 @@
         (- :Parameter (Name . ledger) (Type . text)))
       (createLocation :Call
         (Client . createLocation)
-        (Do . (lambda (name businessName city locationType isBillingAddress timezone)
+        (Do . (lambda (name businessName isBillingAddress timezone)
               (let ((i (inst session businessName 'undefined)) (n (string:trim name)))
-              (if (orelse (=:= n #"") (blank? city)) (refuse #"A location needs a name and a city."))
+              (if (=:= n #"") (refuse #"A location needs a name."))
               (if (=/= (existing i #"Locations" n) 'undefined) (refuse (cat (list #"A location named \"" n #"\" already exists."))))
-              (save-location i n city locationType isBillingAddress timezone))))
+              (save-location i n isBillingAddress timezone))))
         (Doc . "// A single atomic server-side request \u2014 see docs/pm-frontend-reference.md.")
-        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.timezone")
+        (Sends . "name, business, String(input.is_billing_address), input.timezone")
         (Takes . "name: string, business: string, input: LocationInput")
         (- :Parameter (Name . name))
         (- :Parameter (Name . business))
-        (- :Parameter (Name . input.city))
-        (- :Parameter (Name . input.location_type))
         (- :Parameter (Name . "String(input.is_billing_address)"))
         (- :Parameter (Name . input.timezone)))
-      (createLocationType :Call
-        (Client . createLocationType)
-        (Do . (lambda (name)
-              (let ((n (string:trim name)) (i (inst session 'undefined 'undefined)))
-              (if (=:= n #"") (refuse #"A location type needs a name."))
-              (if (lists:member n (location-types i)) (refuse (cat (list #"\"" n #"\" is already a location type."))))
-              (thing-in i #"Location Types" n #"Location Type")
-              (tuple 'row (list n)))))
-        (Reads . "(f): { name: string } => ({ name: f[0] })")
-        (Takes . "name: string")
-        (- :Parameter (Name . name)))
       (createManufacturer :Call
         (Do . (lambda (name)
                 (let ((i (inst session 'undefined 'undefined)))
@@ -5471,7 +5414,7 @@
                               (encode-list (funcall split (value-or (id b) #"Secondary Currencies" #"") #"[\\s|,]+"))
                               (encode-list (lists:map (lambda (h) (encode-list (list (name h) (or-blank (hierarchy-kind i (name h))) (encode-list (hierarchy-values h)))))
                                                       (hierarchies-of i)))
-                              (encode-list (lists:map (lambda (l) (encode-list (list (name l) (value-or (id l) #"City" #"") (related-name (id l) #"Location Type")))) (locations-of i)))
+                              (encode-list (lists:map (lambda (l) (encode-list (list (name l)))) (locations-of i)))
                               (encode-list (lists:map (fun name 1) (items-of i)))
                               (encode-list (lists:filtermap (lambda (c) (case (string:prefix (name c) #"Answer: ")
                                                                           ('nomatch 'false)
@@ -5497,7 +5440,7 @@
           (Parse . "decodeRecordList(['hierarchy', 'of', 'values'], f[7]).map((r) => ({ hierarchy: r.hierarchy, of: (r.of || undefined) as HierarchyKind | undefined, values: decodeStringList(r.values) }))"))
         (- :Field
           (Name . locations)
-          (Parse . "decodeRecordList(['name', 'city', 'locationType'], f[8]).map((r) => ({ name: r.name, city: r.city, locationType: r.locationType }))"))
+          (Parse . "decodeRecordList(['name'], f[8]).map((r) => ({ name: r.name }))"))
         (- :Field (Name . products) (Parse . "decodeStringList(f[9])"))
         (- :Field (Name . chartOfAccountsPrototype) (Parse . "f[11] || null"))
         (- :Field
@@ -5949,7 +5892,6 @@
                      if (!group) {
                        group = {
                          location: f.location,
-                         city: f.city || null,
                          group: (f.group || null) as HierarchyGroupName | null,
                          rows: [],
                          total_on_hand: Number(f.total_on_hand),
@@ -5976,7 +5918,7 @@
                  (held (inventory-listing i))
                  (levels (item-levels i))
                  (spaces (storage-space i)))
-              (tuple 'table (list #"location" #"city" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level")
+              (tuple 'table (list #"location" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level")
                    (lists:flatmap
                      (lambda (l)
                        (let* ((items (case (lists:keyfind (name l) 1 held) ('false '()) ((tuple _ rows) rows)))
@@ -5984,7 +5926,7 @@
                               (group (if (blank? hierarchyName) #"" (related-name (id l) hierarchyName)))
                               (over (lists:filtermap (lambda (s) (if (< (element 5 s) 0) (tuple 'true (space-name (element 2 s))) 'false))
                                                      (lists:filter (lambda (s) (=:= (element 1 s) (name l))) spaces)))
-                              (head (list (name l) (value-or (id l) #"City" #"") group total (cat (lists:join #", " over)))))
+                              (head (list (name l) group total (cat (lists:join #", " over)))))
                          (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"")))
                            (lists:map (lambda (r)
                                         (let ((lv (levels-at i (element 1 r) (name l))))
@@ -6113,7 +6055,7 @@
       (getLocationByName :Call
         (Client . getLocationByName)
         (Do . (lambda (name) (let ((i (inst session 'undefined 'undefined))) (tuple 'row (location-row i (location i name))))))
-        (Reads . "(f): LocationRecord => ({ name: f[0], city: f[1], location_type: f[2], timezone: f[3], is_billing_address: f[4] === 'true', })")
+        (Reads . "(f): LocationRecord => ({ name: f[0], timezone: f[1], is_billing_address: f[2] === 'true', })")
         (Takes . "name: string")
         (- :Parameter (Name . name)))
       (getLocationCurrencies :Call
@@ -6139,14 +6081,6 @@
         (Gives . OpenHoursLine)
         (Takes . "locationName: LocationName")
         (- :Parameter (Name . locationName)))
-      (getLocationTypes :Call
-        (As . table)
-        (Client . getLocationTypes)
-        (Do . (lambda ()
-              (tuple 'table (list #"name")
-                 (lists:map (lambda (n) (list n)) (location-types (if (=:= session 'undefined) 'undefined (inst session 'undefined 'undefined)))))))
-        (Reads . "(f): string => f.name")
-        (Takes . ""))
       (getMe :Call (Do . (lambda () (tuple 'row (tl (user-row #"" (map-get session 'user)))))))
       (getMenuTree :Call
         (Client . getMenuTree)
@@ -7029,12 +6963,10 @@
         (As . table)
         (Client . listDepartments)
         (Do . (lambda (businessName)
-                ;; The business's departments (the values of its Department
-                ;; hierarchy), by name.
+                ;; The business's departments (values of its hierarchies with
+                ;; accounts of their own), by name.
                 (let* ((i (inst session businessName 'undefined))
-                       (names (case (existing i #"Hierarchy" #"Department")
-                                ('undefined '())
-                                (h (lists:sort (lists:map (fun name 1) (things (id h) #"Value")))))))
+                       (names (departments i)))
                   (tuple 'table (list #"id" #"name")
                          (element 2 (lists:foldl (lambda (n acc) (tuple (+ (element 1 acc) 1) (++ (element 2 acc) (list (list (element 1 acc) n)))))
                                                  (tuple 1 '()) names))))))
@@ -7178,7 +7110,7 @@
               (let ((i (inst session businessName 'undefined)))
               (tuple 'table (++ (record-header #"Location") (list #"is_billing_address"))
                    (lists:map (lambda (l) (location-row i l)) (records-of i #"Location"))))))
-        (Reads . "(f): LocationRecord => ({ name: f.name, city: f.city, location_type: f.location_type, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, })")
+        (Reads . "(f): LocationRecord => ({ name: f.name, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
       (listPendingCustomers :Call
@@ -8297,17 +8229,15 @@
         (- :Parameter (Name . prototypeName) (Type . text)))
       (saveLocation :Call
         (Client . saveLocation)
-        (Do . (lambda (name businessName city locationType isBillingAddress timezone)
+        (Do . (lambda (name businessName isBillingAddress timezone)
               (let ((i (inst session businessName 'undefined)))
               (if (=:= (existing i #"Locations" name) 'undefined) (not-found (cat (list #"No location named \"" name #"\"."))))
-              (save-location i name city locationType isBillingAddress timezone))))
+              (save-location i name isBillingAddress timezone))))
         (Doc . "// Scoped by business, like createLocation \u2014 see docs/pm-frontend-reference.md.")
-        (Sends . "name, business, input.city, input.location_type, String(input.is_billing_address), input.timezone")
+        (Sends . "name, business, String(input.is_billing_address), input.timezone")
         (Takes . "name: string, input: LocationInput, business: string")
         (- :Parameter (Name . name))
         (- :Parameter (Name . business))
-        (- :Parameter (Name . input.city))
-        (- :Parameter (Name . input.location_type))
         (- :Parameter (Name . "String(input.is_billing_address)"))
         (- :Parameter (Name . input.timezone)))
       (selectBusiness :Call
@@ -10069,10 +9999,13 @@
                   (relate i (id contact) #"Contact Type" (id (localise i #"Contact Types" type #"Contact Type")))
                   contact))))
       (create-department :Function
-        (Do . (lambda (i department-name)
-                ;; A department is a group, with its own Payroll and Other
-                ;; Expenses accounts.
-                (let* ((v (group-value i #"Department" department-name))
+        (Do . (lambda (i hierarchy-name department-name)
+                ;; A department is a value of a hierarchy the business defines
+                ;; (any: a Department, a Workshop, a Team), with its own Payroll
+                ;; and Other Expenses accounts.
+                (if (=:= (existing i #"Hierarchy" hierarchy-name) 'undefined)
+                  (not-found (cat (list #"No hierarchy named \"" hierarchy-name #"\"."))))
+                (let* ((v (group-value i hierarchy-name department-name))
                        (accounts (thing i department-name (id (department-folder i)) #"Account")))
                   (relate i (id accounts) #"Department" (id v))
                   (lists:foreach (lambda (a)
@@ -10133,15 +10066,9 @@
       (create-ledger :Function
         (Do . (lambda (i ledger-name) (thing i ledger-name (id (branch i #"Ledgers")) #"Ledger"))))
       (create-location :Function
-        (Do . (lambda (i location-name city location-type timezone)
+        (Do . (lambda (i location-name timezone)
                 (let ((location (thing-in i #"Locations" location-name #"Location")))
-                  (lists:foreach (lambda (fact)
-                                   (let (((tuple relation v) fact))
-                                     (if (not (blank? v)) (relate i (id location) relation (string:trim v)))))
-                                 (list (tuple #"City" city) (tuple #"Timezone" timezone)))
-                  (if (not (blank? location-type))
-                    (relate i (id location) #"Location Type"
-                            (id (localise i #"Location Types" (string:trim location-type) #"Location Type"))))
+                  (if (not (blank? timezone)) (relate i (id location) #"Timezone" (string:trim timezone)))
                   location))))
       (create-plant :Function
         (Do . (lambda (i plant-name rate owned-or-hired hire-vendor)
@@ -10338,14 +10265,17 @@
         (Do . (lambda (i) (thing i #"Departments" (id (chart-account i #"Expense")) #"Account"))))
       (department-value :Function
         (Do . (lambda (i department-name)
-                (case (value-node i #"Department" department-name)
-                  ('undefined (not-found (cat (list #"No department named \"" department-name #"\"."))))
-                  (v v)))))
-      (departments :Function
+                (case (lists:search (lambda (v) (=:= (name v) department-name)) (department-values i))
+                  ((tuple 'value v) v)
+                  ('false (not-found (cat (list #"No department named \"" department-name #"\"."))))))))
+      (department-values :Function
         (Do . (lambda (i)
-                (case (existing i #"Hierarchy" #"Department")
-                  ('undefined '())
-                  (h (lists:sort (lists:map (fun name 1) (things (id h) #"Value"))))))))
+                ;; The values of any hierarchies that are departments: those
+                ;; with accounts of their own under Departments.
+                (lists:filtermap (lambda (a) (case (related (id a) #"Department") ('undefined 'false) (v (tuple 'true v))))
+                                 (things (id (department-folder i)) #"Account")))))
+      (departments :Function
+        (Do . (lambda (i) (lists:sort (lists:map (fun name 1) (department-values i))))))
       (discard-draft-invoice :Function
         (Do . (lambda (i reference)
                 (case (existing i #"Invoices" reference)
@@ -11109,14 +11039,6 @@
                 ;; The location as its kind declares it, then whether it is the
                 ;; business's billing location.
                 (++ (record-row l #"Location") (list (=:= (value (core:business i) #"Billing Location") (name l)))))))
-      (location-types :Function
-        (Do . (lambda (i)
-                ;; The location types: the application's, then the business's own.
-                (lists:usort (++ (type-names #"Location Types" #"Location Type")
-                                 (if (=:= i 'undefined) '()
-                                   (case (existing-branch i #"Location Types")
-                                     ('undefined '())
-                                     (own (lists:map (fun name 1) (things (id own) #"Location Type"))))))))))
       (locations-of :Function (Do . (lambda (i) (records-of i #"Location"))))
       (locked-through :Function
         (Do . (lambda (i account)
@@ -11146,7 +11068,6 @@
                   (refuse (cat (list #"A project named \"" project-name #"\" already exists."))))
                 (let* ((project (thing-in i #"Projects" project-name #"Project"))
                        (milestone (thing i (cat (list project-name #" " (em-dash) #" Invoicing " (em-dash) #" " target)) (id project) #"Milestone"))
-                       (profit-center (group-value i #"Profit Center" (cat (list project-name #" " (em-dash) #" Profit Center"))))
                        (expense (thing i (cat (list project-name #" " (em-dash) #" Labour & Plant")) (id (chart-account i #"Expense")) #"Account")))
                   (relate i (id project) #"Client" (id client))
                   (relate i (id project) #"Requested Start" date)
@@ -11154,8 +11075,6 @@
                   (relate i (id project) #"Proposal" (id proposal))
                   (relate i (id milestone) #"Milestone Type" #"Invoicing")
                   (relate i (id milestone) #"Due Date" target)
-                  (relate i (id expense) #"Profit Center" (id profit-center))
-                  (relate i (id project) #"Profit Center" (id profit-center))
                   (relate i (id project) #"Project Expense Account" (id expense))
                   (core:copy i (id (child (id proposal) #"Lines")) (id (ensure i #"Lines" (id project))))
                   (let ((completion
@@ -12453,11 +12372,11 @@
                     (relate i (id made) #"Hierarchy Of" (id (branch i of)))
                     (copy-prototype-values i tree 'undefined (id made)))))))
       (save-location :Function
-        (Do . (lambda (i location-name city location-type billing timezone)
+        (Do . (lambda (i location-name billing timezone)
                 (core:transaction (core)
                   (lambda ()
                     (let ((l (record-make i #"Location" location-name)))
-                      (record-set i l #"Location" (list city location-type timezone))
+                      (record-set i l #"Location" (list timezone))
                       (if (=:= billing #"true") (relate i (core:business i) #"Billing Location" (name l)))))))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
@@ -13486,10 +13405,7 @@
       (Location
         (Doc . "A business's location: a shop, a warehouse, an office. Kept under its Locations.")
         (Under . Locations)
-        (a0 :Field (Name . city) (Relation . City))
-        (a1 :Field (Name . location_type) (Relation . "Location Type") (Within . "Location Types"))
-        (a2 :Field (Name . timezone) (Relation . Timezone)))
-      ("Location Type")
+        (a0 :Field (Name . timezone) (Relation . Timezone)))
       ("Menu Link")
       ("Menu Section" (Ordered > /Root/Active))
       (Milestone)
@@ -13530,9 +13446,6 @@
       (German :Language)
       (Hebrew :Language (Direction . RTL))
       (Italian :Language))
-    ("Location Types"
-      (Retail :"Location Type")
-      (Warehouse :"Location Type"))
     (Menu (Ordered > /Root/Active)
       (- :"Menu Section" (Label . "General Ledger")
         (- :"Menu Link" (Href . "/post") (Label . "General Journal"))
@@ -13602,7 +13515,7 @@
         (- :"Menu Link" (Href . "/hr") (Label . Payroll)))
       (- :"Menu Section" (Label . Logistics)
         (- :"Menu Link" (Href . "/stock/transfer") (Label . "Stock Transfer"))
-        (- :"Menu Link" (Href . "/stock/restock") (Label . "Restock Retail Outlets"))
+        (- :"Menu Link" (Href . "/stock/restock") (Label . Restock))
         (- :"Menu Link" (Href . "/logistics/assembly-bom") (Label . "Assembly BOM Transfer"))
         (- :"Menu Link" (Href . "/reports/stock-movement") (Label . "Stock Movement Report"))
         (- :"Menu Link" (Href . "/reports/below-reorder") (Label . "Below Reorder"))
@@ -14167,9 +14080,6 @@
                        (to-of (product stock destination)))
                 (check (require-storable stock #"transferred")
                        (require-positive quantity)
-                       (let ((from-city (value (id source) #"City")) (to-city (value (id destination) #"City")))
-                         (if (andalso (=/= from-city 'undefined) (=/= to-city 'undefined) (=/= from-city to-city))
-                           (refuse (cat (list #"\"" from #"\" and \"" to #"\" are in different cities.")))))
                        (require-on-hand i from-of quantity #"transfer"))
                 (where (cost (cost-of i from-of quantity)))
                 (reference (free-reference i reference))
@@ -14364,9 +14274,7 @@
         (- :Field (Name . homeCurrency) (Type . "string | null"))
         (- :Field (Name . secondaryCurrencies) (Type . "string[]"))
         (- :Field (Name . hierarchies) (Type . "HierarchyWithValues[]"))
-        (- :Field
-          (Name . locations)
-          (Type . "{ name: string; city: string; locationType: string }[]"))
+        (- :Field (Name . locations) (Type . "{ name: string }[]"))
         (- :Field (Name . products) (Type . "string[]"))
         (- :Field (Name . chartOfAccountsPrototype) (Type . "string | null"))
         (- :Field (Name . notes) (Type . "{ name: string; text: string }[]")))
@@ -14554,7 +14462,7 @@
       (HierarchyWithValues :Record
         (- :Field (Name . hierarchy))
         (- :Field
-          (Doc . "/** Undefined for the application's own hierarchies (Department, ...). */")
+          (Doc . "/** Undefined for a hierarchy not said to be of anything. */")
           (Name . of)
           (Optional . yes)
           (Type . HierarchyKind))
@@ -14572,7 +14480,6 @@
         (- :Field (Name . discrepancies) (Type . "EInvoiceDiscrepancy[]")))
       (InventoryListingLocationGroup :Record
         (- :Field (Name . location))
-        (- :Field (Name . city) (Type . "string | null"))
         (- :Field (Name . group) (Type . "HierarchyGroupName | null"))
         (- :Field (Name . rows) (Type . "InventoryListingRow[]"))
         (- :Field (Name . total_on_hand) (Type . number))
@@ -14705,8 +14612,6 @@
         (Doc . "// ---------------------------------------------------------------------------
                 // Locations, per-location stock, transfers, below-reorder, and Stock Takes
                 // ---------------------------------------------------------------------------")
-        (- :Field (Name . city))
-        (- :Field (Name . location_type))
         (- :Field (Name . is_billing_address) (Type . boolean))
         (- :Field (Name . timezone)))
       (LoginResponse :Record
@@ -16422,8 +16327,7 @@
         (- :Entry (Control . amount) (Label . Debit) (Name . debit))
         (- :Entry (Control . amount) (Label . Credit) (Name . credit)))
       ("/locations" :Screen
-        (Intro . "Retail outlets and warehouses \u2014 each has a real street address and phone number (the exact same mechanism already used for customers and providers), a city (locations in the same city can transfer stock between each other), and the real physical capacity of the space. Retail outlets track both shelving (bottles) and floor area (cartons), and, separately, real cold storage (sparkling wine, some beer) \u2014 genuinely smaller, distinct real estate, not a subdivision of the same shelf space, with its own real total. A warehouse deals in full cartons only.")
-        (State . locationKind)
+        (Intro . "The business's locations \u2014 shops, warehouses, offices, whatever it has. Each has a street address and phone number (the same mechanism as customers and providers) and a time zone; how locations are classified (by city, state, urban or rural, retail or warehouse) is up to the business, through hierarchies it defines, and stock moves between any two of them.")
         (Template . forms)
         (Title . Locations)
         (- :Field (Control . hidden) (Name . location))
@@ -16445,24 +16349,7 @@
           (Title . "New Location")
           ("When Param" . inserting)
           (a0 :Field (Label . "Location name, e.g. Downtown Cellar") (Name . name))
-          (a1 :Field (Label . City) (Name . city))
-          (a2 :Field
-            (Choices . locationTypes)
-            (Control . select)
-            (Label . Type)
-            (Name . locationType))
-          (a3 :Field (Choices . timezones) (Control . select) (Label . Timezone) (Name . timezone)))
-        (- :Section
-          (Action . addLocationType)
-          (Into . "newLocation details")
-          (Name . newType)
-          ("Submit Label" . "+ Add type")
-          ("When Param" . inserting)
-          (a0 :Field
-            (Label . "New location type")
-            (Name . newType)
-            (Placeholder . "New type\u2026")
-            (Reset . yes)))
+          (a1 :Field (Choices . timezones) (Control . select) (Label . Timezone) (Name . timezone)))
         (- :Section
           (Action . saveLocationDetails)
           ("Entity Param" . location)
@@ -16472,33 +16359,22 @@
           (Uses . "AddressList PhoneList ContactList")
           ("When Param" . location)
           (a0 :Field
-            (Choices . locationTypes)
-            (Control . select)
-            (Label . Type)
-            (Name . locationType))
-          (a1 :Field
             (Choices . timezones)
             (Control . select)
             (Hint . "Used to decide what calendar day a sale or stock movement here happened on, in this location's own local time.")
             (Label . Timezone)
-            (Name . timezone))
-          (a2 :Field
-            (Hint . "Decides whether stock can transfer directly between locations \u2014 separate from any address above.")
-            (Label . City)
-            (Name . city)))
+            (Name . timezone)))
         (- :Section
           (Name . currencies)
           (Table . locationCurrencies)
           (Title . "Currencies this location trades in")
-          ("When Param" . location)
-          ("When State" . retail))
+          ("When Param" . location))
         (- :Section
           (Action . nominateLocationCurrency)
           (Intro . "Nearly every real location trades only in its business's own home currency \u2014 this is only for a location genuinely near a national border, or one that otherwise takes real cash in another currency.")
           (Name . currency)
           ("Submit Label" . "+ Nominate a further currency")
           ("When Param" . location)
-          ("When State" . retail)
           (a0 :Field
             (Label . Currency)
             (Name . currencyCode)
@@ -16698,7 +16574,7 @@
           ("Propose Label" . "Propose the orders")
           (Title . "Stock at or below its reorder level")))
       ("/pos" :Screen (State . posSale) (Template . forms) (Title . "POS Terminal")
-        (- :Field (Choices . retailStores) (Default . first) (Label . Store) (Name . location))
+        (- :Field (Choices . locations) (Default . first) (Label . Store) (Name . location))
         (- :Field
           (Choices . posTerminals)
           ("Choices From" . location)
@@ -17016,9 +16892,7 @@
         (- :Entry (Label . "Bank Account") (Name . name) (Table . banks))
         (- :Entry (Label . "Routing Detail") (Name . routing) (Table . banks))
         (- :Entry (Label . "Account Number") (Name . number) (Table . banks))
-        (- :Entry (Label . Name) (Name . name) (Table . locations))
-        (- :Entry (Label . City) (Name . city) (Table . locations))
-        (- :Entry (Label . Type) (Name . type) (Table . locations)))
+        (- :Entry (Label . Name) (Name . name) (Table . locations)))
       ("/reports/cash-flow-forecast" :Screen
         ("Empty Text" . "No anticipated movements within this horizon.")
         (Intro . "A real, forward-looking projection \u2014 not the historical Cashflow Statement. Every real, outstanding invoice is assumed to land on its own due date; genuinely recurring cash movements (rent, subscriptions) are projected from their own real schedule. Home currency only, for now.")
@@ -17498,13 +17372,7 @@
           (Name . location)
           (Uses . "AddressList PhoneList")
           ("When State" . location)
-          (a0 :Field (Label . City) (Name . city))
-          (a1 :Field
-            (Control . select)
-            (Label . Type)
-            (Name . locationType)
-            (Options . "Retail=Retail Warehouse=Warehouse"))
-          (a2 :Field
+          (a0 :Field
             (Control . weekly)
             (Label . "Open hours")
             (Name . openHours)
@@ -17687,13 +17555,7 @@
           ("Submit Label" . "Create Location")
           (Tab . structure)
           (Title . "New Location")
-          (a0 :Field (Label . "Location name") (Name . name) (Reset . yes))
-          (a1 :Field (Label . City) (Name . city) (Reset . yes))
-          (a2 :Field
-            (Choices . locationTypes)
-            (Control . select)
-            (Label . "Location type")
-            (Name . locationType)))
+          (a0 :Field (Label . "Location name") (Name . name) (Reset . yes)))
         (- :Section
           (Action . addOrgGroup)
           ("Heading Param" . hierarchy)
@@ -17713,7 +17575,13 @@
             (Label . "New Department")
             (Name . departmentName)
             (Placeholder . "Department name, e.g. Sales")
-            (Reset . yes)))
+            (Reset . yes))
+          (a00 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "Hierarchy\u2026")
+            (Label . Hierarchy)
+            (Name . departmentHierarchy)))
         (- :Section
           (Name . categoriesIntro)
           (Tab . categories)
@@ -17800,7 +17668,7 @@
             (Control . select)
             (Label . Type)
             (Name . of)
-            (Options . "Items=Of_items Locations=Of_locations"))))
+            (Options . "Items=Of_items Locations=Of_locations Contacts=Of_contacts"))))
       ("/setup/chart-of-accounts" :Screen
         ("Delete Submits" . delete)
         ("Delete When State" . editable)
@@ -18502,21 +18370,21 @@
           (Placeholder . optional)
           (Reset . yes)))
       ("/stock/restock" :Screen
-        (Intro . "Move real stock from a warehouse to a retail outlet \u2014 the same real picking, shelf order, and tick-off confirmation as a customer order, but a real internal transfer, no invoice or revenue involved.")
+        (Intro . "Move stock from one location to another \u2014 a warehouse to a shop, a shop to a shop, or back \u2014 with the same picking, shelf order, and tick-off confirmation as a customer order, but an internal transfer, no invoice or revenue involved.")
         (State . restock)
         (Template . forms)
-        (Title . "Restock Retail Outlets")
+        (Title . Restock)
         (- :Field
-          (Choices . warehouses)
-          (Empty . "Select warehouse\u2026")
-          (Label . Warehouse)
+          (Choices . locations)
+          (Empty . "Select location\u2026")
+          (Label . "From location")
           (Name . warehouse)
           (Reacts . warehouseChosen))
         (- :Field
-          (Choices . outletsNear)
+          (Choices . otherLocations)
           ("Choices From" . warehouse)
-          (Empty . "Select outlet\u2026")
-          (Label . "Retail outlet")
+          (Empty . "Select location\u2026")
+          (Label . "To location")
           (Name . outlet)
           (Reacts . outletChosen))
         (- :Field (Control . hidden) (Name . runReference))
@@ -18729,7 +18597,7 @@
       ("/stock/transfer" :Screen
         (Action . transfer)
         ("Fail Text" . "Could not transfer.")
-        (Intro . "Move stock between two locations in the same city \u2014 a warehouse dispatching to its local retail outlets, for example. Not a sale: no revenue, no customer, just the item's own real Inventory value moving between the two real, location-scoped accounts it sits in, along with the physical stock itself.")
+        (Intro . "Move stock between any two locations \u2014 a warehouse dispatching to a shop, a shop returning stock, for example. Not a sale: no revenue, no customer, just the item's own real Inventory value moving between the two real, location-scoped accounts it sits in, along with the physical stock itself.")
         ("Submit Label" . Transfer)
         (Template . transaction)
         (Title . "Stock Transfer")
@@ -18751,7 +18619,7 @@
           (Choices . locations)
           (Control . choose)
           (Empty . "Select location\u2026")
-          (Filter . sameCityAsFrom)
+          (Filter . otherThanFrom)
           (Label . "To location")
           (Name . toLocation))
         (- :Field (Control . number) (Label . Quantity) (Name . quantity) (Reset . yes))

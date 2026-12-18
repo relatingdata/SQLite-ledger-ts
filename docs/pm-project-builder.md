@@ -56,10 +56,10 @@ also makes the project.
 
 A project (under `Projects`) records its `Client`, `Requested Start`,
 `Target Completion Date` and `Proposal`, and a copy of the proposal's
-lines. It has an Invoicing `Milestone` due on the target date, its own
-`Profit Center` (a value of the Profit Center hierarchy) and its own
-expense account, `<project> — Labour & Plant`, under Expense and tagged
-with that profit center (`Project Expense Account`).
+lines. It has an Invoicing `Milestone` due on the target date and its
+own expense account, `<project> — Labour & Plant`, under Expense
+(`Project Expense Account`). Nothing classifies a project but the
+business's own hierarchies.
 
 ### Scheduling: a conflict moves the booking later, never refuses it
 

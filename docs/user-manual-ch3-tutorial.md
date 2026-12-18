@@ -100,7 +100,7 @@ Everything from here on is genuine growth, carried out through the **Business St
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
-A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
+A second location first: **Head Office**, which this business uses as its warehouse, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
 
 The business has no hierarchy of its locations yet, so it names one: **Division**, typed into "+ New Hierarchy" on the Org Chart tab (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the **New value --- Division** form that now appears.
 

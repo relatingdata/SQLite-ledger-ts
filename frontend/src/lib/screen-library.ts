@@ -85,8 +85,6 @@ import {
   saveLocation,
   createLocation,
   deleteLocation,
-  getLocationTypes,
-  createLocationType,
   getLocationCurrencies,
   nominateLocationCurrency,
   convertStorageSpace,

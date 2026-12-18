@@ -488,7 +488,7 @@ Configuration*, "Behaviour by name"):
   provider fills that source's price (`reactions.providerPrice`). The
   order is staged and posted in one step.
 - **Stock Transfer** (`actions.transfer`). The destination list holds
-  only locations in the source's city (`filters.sameCityAsFrom`), and
+  every location but the source (`filters.otherThanFrom`), and
   the on-hand quantity follows the item and source
   (`reactions.onHand`, `reactions.fromLocationChanged`). One call,
   `transferItems`, moves the stock and its value at first-in-first-out
@@ -528,9 +528,9 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 Generated from the forms template. **Suggestions**
 (`lineLoads.restockSuggestions`) list every product below its reorder
-level at the selected outlet, with the quantity that tops it up to its
-maximum; they are loaded again only when the warehouse or outlet
-changes, so edits to the lines survive generating the picking list.
+level at the location restocked (To location), with the quantity that
+tops it up to its maximum, from any other (From location); they are
+loaded again only when either changes, so edits to the lines survive generating the picking list.
 The picking list (`formRecords.restockPicking`) is read back from the
 backend, which remembers each line ticked off (`tickPicked`); the run
 dispatches (`dispatchRestock`) only once every line is (`states.restock`:
@@ -633,8 +633,8 @@ trigger submit itself.)
 
 ## `/pos` — the POS terminal screen
 
-Generated from the forms template. The store (`sources.retailStores`:
-the retail locations; the first chosen) and its
+Generated from the forms template. The store (`sources.locations`:
+any location; the first chosen) and its
 terminal: a POS terminal is one cash drawer in one currency
 (`docs/multicurrency-design.md`): an ordinary outlet has none and sells
 in the home currency; a border-town outlet may have one per currency.
@@ -1018,9 +1018,13 @@ Department/Manager:
   and never nested in the Items catalog tree, so values nest to any
   depth, as a location hierarchy's values can.
 - **Employee ↔ Department/Manager** is two entity links on the
-  employee (`setEmployeeDepartment`/`setEmployeeManager`, over
-  `setEntityLink`), since neither is a reporting hierarchy (*The Entity
-  Model*, "Departments and the Org Chart").
+  employee (`setEmployeeDepartment`/`setEmployeeManager`). A
+  department is a value of any hierarchy the business defines (of
+  Contacts, say a Team or a Workshop), chosen in the New Department
+  form (`departmentHierarchy`), which `createDepartment` gives its own
+  Payroll and Other Expenses accounts under Departments
+  (`create-department`); the departments are the values with such
+  accounts (`department-values`).
 
 **Entry point**: a tile on New Business, and a "Business Structure"
 entry under Configuration (a `Menu Link` of the application's `Menu`).
@@ -1028,22 +1032,20 @@ entry under Configuration (a `Menu Link` of the application's `Menu`).
 ## `/locations` — Locations setup and storage actions
 
 Generated from the forms template. The business's locations
-(`sources.locationEntries`, each with its city and type) are a list:
+(`sources.locationEntries`) are a list:
 picking one sets the `location` parameter, Insert opens the New
 location form (`formActions.createLocationNamed`, from
 `formInitials.newLocation`) and Delete deletes the one picked
-(`formActions.deleteLocation`, after asking). `states.locationKind`
-tells a retail location from a warehouse.
+(`formActions.deleteLocation`, after asking). A location has a name,
+an address, phones and a time zone; nothing classifies it but the
+business's own hierarchies.
 
 A location's storage is set with the **Storage Capacity** form
 (`formActions.setStorage`): a value of one hierarchy, and of a second
 if given (the call takes any number), and the capacity.
 
 **Timezones** (`sources.timezones`) are every IANA identifier `Intl`
-knows (the same data Luxon uses on the backend). **Location types**
-(`sources.locationTypes`, `getLocationTypes`) can be added (`formActions.addLocationType`,
-`createLocationType`), as address and phone types can; the new type is
-chosen in the New location and the location's own form.
+knows (the same data Luxon uses on the backend).
 
 **Storage actions** (Open Container, Convert Storage Space;
 `formActions.openContainer`, `formActions.convertStorage`) use the
@@ -1056,14 +1058,14 @@ in the other at the rate between them (`convert-space`).
 
 **Nominated currencies** (`tables.locationCurrencies`,
 `formActions.nominateLocationCurrency`, `docs/multicurrency-design.md`)
-are the further currencies a retail location trades in, usually none.
+are the further currencies a location trades in, usually none.
 
 Creating a location waits for the whole backend call, which also posts
 its Storage Capacity accounts.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "location-addresses-by-keyboard" (`shared-fixtures/tests/location-addresses-by-keyboard.csv`)
-- "location-type-added-on-the-fly" (`shared-fixtures/tests/location-type-added-on-the-fly.csv`)
+- "location-has-no-built-in-classification" (`shared-fixtures/tests/location-has-no-built-in-classification.csv`)
 
 ## `/arap/cash-purchase` and `/arap/cash-sale` — Cash Purchase and Cash Sale
 

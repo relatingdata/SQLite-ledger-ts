@@ -1,0 +1,15 @@
+# A location is made with a name and a timezone only: the application
+# builds in no location type (Retail, Warehouse) and no city class; a
+# city is only a line of a postal address. Any classification of
+# locations is a hierarchy the user defines.
+"Include","../common/business.csv"
+"Open Page","/locations"
+"Focus",".list-toolbar"
+"Press Key","Insert"
+"Fill",".generic-form fieldset >> nth=0 >> input","Test Pop-up Stall"
+"Page Lacks",".generic-form","Retail"
+"Page Lacks",".generic-form","Location type"
+"Focus",".generic-form fieldset >> nth=0 >> input"
+"Press Key","Enter"
+"Page Shows",".entry","Test Pop-up Stall"
+"Check Entity Exists","Test Pop-up Stall","@ui-only"

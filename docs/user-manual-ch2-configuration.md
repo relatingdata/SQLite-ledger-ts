@@ -87,7 +87,7 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ## Locations, in more detail
 
-Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and, if you want it, physical capacity.
+Locations are whatever places the business has --- shops, warehouses, offices. Each has a street address, phone numbers and a time zone, and nothing else is built in: whether a location is retail or a warehouse, which city or state it is in, urban or rural, is up to you, through hierarchies you define (or not). Stock moves between any two locations, and restocking goes in any direction --- warehouse to shop, shop to shop, or back.
 
 **Storage capacity is a combination of the location and storage spaces you define yourself.** Nothing about storage is built in: a business that cares only about shelf height defines a hierarchy with High and Low; one that also cares where defines Inside and Outside, and its spaces are every combination (High Inside, Low Outside, and so on) --- any number of such factors. Cold storage is just a value you define, not a separate location. The **Storage Capacity** form on the Locations page sets how much room a location has in a space.
 

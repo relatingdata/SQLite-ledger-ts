@@ -45,9 +45,7 @@
         (a0 :Field (Name . businessName))
         (a1 :Field
           (Name . locationName)
-          (Selector . "fieldset:has(> legend:text-is('Location name')) input"))
-        (a2 :Field (Field . city) (Name . city))
-        (a3 :Field (Field . locationType) (Name . locationType) (Type . select)))
+          (Selector . "fieldset:has(> legend:text-is('Location name')) input")))
       ("Add Prototype Line" :Step (Call . addPrototypeLineSimple) (Mode . api)
         (a0 :Field (Name . prototypeName))
         (a1 :Field (Name . businessName))
@@ -413,7 +411,8 @@
         (Path . "/setup/business-structure")
         (Submits . ".generic-form:has(input[placeholder='Department name, e.g. Sales']) button:has-text('Create')")
         (a0 :Field (Name . businessName))
-        (a1 :Field (Field . departmentName) (Name . departmentName)))
+        (a1 :Field (Field . departmentHierarchy) (Name . hierarchyName) (Type . select))
+        (a2 :Field (Field . departmentName) (Name . departmentName)))
       ("Create Employee" :Step
         (Call . createEmployeeAt)
         (Opens . "button.tree-item.location:text-is('{{locationName}}');;key:Insert")
@@ -499,12 +498,7 @@
         (Path . "/locations")
         (Submits . "button:has-text('Create')")
         (a0 :Field (Name . businessName))
-        (a1 :Field (Name . locationName) (Selector . ".generic-form fieldset >> nth=0 >> input"))
-        (a2 :Field (Name . city) (Selector . ".generic-form fieldset >> nth=1 >> input"))
-        (a3 :Field
-          (Name . locationType)
-          (Selector . ".generic-form fieldset >> nth=2 >> select")
-          (Type . select)))
+        (a1 :Field (Name . locationName) (Selector . ".generic-form fieldset >> nth=0 >> input")))
       ("Create Location Hierarchy Via Structure Popup" :Step
         (Call . createHierarchySimple)
         (Path . "/setup/business-structure")

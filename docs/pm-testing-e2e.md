@@ -736,9 +736,7 @@ steps are skipped, so a test still builds and checks its data there.
   the session to it; its screen's check verifies it exists.
 - `bank-account.csv` nominates the bank account `${bank}` and builds
   its currency structure.
-- `location.csv` creates the location `${location}` (`${locationType}`,
-  Retail, in `${city}`), with storage space, through the API: the
-  Locations form has no capacity fields.
+- `location.csv` creates the location `${location}` through the API.
 - `division-hierarchy.csv`, `division.csv` and
   `two-locations-in-divisions.csv` give the business its Division
   hierarchy, put `${location}` in the division `${division}`, and build
@@ -842,7 +840,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "invoices-source-filter-and-pages" (`shared-fixtures/tests/invoices-source-filter-and-pages.csv`)
 - "items-categories-insert-delete" (`shared-fixtures/tests/items-categories-insert-delete.csv`)
 - "location-addresses-by-keyboard" (`shared-fixtures/tests/location-addresses-by-keyboard.csv`)
-- "location-type-added-on-the-fly" (`shared-fixtures/tests/location-type-added-on-the-fly.csv`)
+- "location-has-no-built-in-classification" (`shared-fixtures/tests/location-has-no-built-in-classification.csv`)
 - "profit-and-loss-by-division-and-category" (`shared-fixtures/tests/profit-and-loss-by-division-and-category.csv`)
 - "purchase-order-known-suppliers" (`shared-fixtures/tests/purchase-order-known-suppliers.csv`)
 - "restock-retail-outlet" (`shared-fixtures/tests/restock-retail-outlet.csv`)

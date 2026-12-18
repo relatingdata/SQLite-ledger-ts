@@ -9,19 +9,19 @@ By the end of the tutorial the business has:
 - one storage location, **Site Store**, holding the materials bought in for the jobs (concrete footings and a timber frame kit);
 - three employees, **Jordan Smith** (site management), **Casey Brown** (licensed electrician) and **Morgan Lee** (framing and general labour), each with their own hourly wage;
 - two accepted projects, **123 Oak St** for Oak St Family Trust and **456 River Road** for Riverside Developments, quoted from the same Medium Dwelling prototype at 36 300.00 each and starting in January 2027;
-- the labour and plant each project has cost so far, posted to that project's own Profit Center: 32 000.00 for 123 Oak St, 37 000.00 for 456 River Road.
+- the labour and plant each project has cost so far, posted to that project's own Labour & Plant account: 32 000.00 for 123 Oak St, 37 000.00 for 456 River Road.
 
 \clearpage
 
-## Logging in, and choosing a Profit Center
+## Logging in
 
-![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/01-login.png){height=70%}
+![Logging in](manual-images-project-builder-tutorial-tui/01-login.png){height=70%}
 
 \clearpage
 
-This business has Profit Centers --- one per accepted project --- so the session page asks for one as well as the business, ledger and language. **(none)** works across the whole business, as every screen below does:
+The session page asks for the business, ledger and language; every screen below works across the whole business:
 
-![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/02-session.png){height=70%}
+![Choosing the business and ledger](manual-images-project-builder-tutorial-tui/02-session.png){height=70%}
 
 \clearpage
 
@@ -87,7 +87,7 @@ The same Balance Sheet as of **2027-06-30**, typed into its as-of date: by then 
 
 ## Quoted price versus cost
 
-**Profit and Loss**, over all time: the whole business first, then each project's own Profit Center, then the sales. The two quotes together come to 72 600.00; the projects have cost 69 000.00 so far --- 123 Oak St 32 000.00, 456 River Road, the one whose crew and excavator were pushed back by the double-booking, 37 000.00:
+**Profit and Loss**, over all time: the whole business first, then each project's own Labour & Plant, then the sales. The two quotes together come to 72 600.00; the projects have cost 69 000.00 so far --- 123 Oak St 32 000.00, 456 River Road, the one whose crew and excavator were pushed back by the double-booking, 37 000.00:
 
 ![Quoted price versus cost — Profit and Loss](manual-images-project-builder-tutorial-tui/14-profit-and-loss.png){height=70%}
 

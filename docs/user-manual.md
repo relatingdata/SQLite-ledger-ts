@@ -243,7 +243,7 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ## Locations, in more detail
 
-Locations are real retail outlets and warehouses --- each has a real street address and phone number, a real city (locations in the same city can transfer stock between each other), and, if you want it, physical capacity.
+Locations are whatever places the business has --- shops, warehouses, offices. Each has a street address, phone numbers and a time zone, and nothing else is built in: whether a location is retail or a warehouse, which city or state it is in, urban or rural, is up to you, through hierarchies you define (or not). Stock moves between any two locations, and restocking goes in any direction --- warehouse to shop, shop to shop, or back.
 
 **Storage capacity is a combination of the location and storage spaces you define yourself.** Nothing about storage is built in: a business that cares only about shelf height defines a hierarchy with High and Low; one that also cares where defines Inside and Outside, and its spaces are every combination (High Inside, Low Outside, and so on) --- any number of such factors. Cold storage is just a value you define, not a separate location. The **Storage Capacity** form on the Locations page sets how much room a location has in a space.
 
@@ -540,7 +540,7 @@ Everything from here on is genuine growth, carried out through the **Business St
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
-A second location first: **Head Office**, a warehouse in Adelaide, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
+A second location first: **Head Office**, which this business uses as its warehouse, added with the **New Location** form on the Org Chart tab. It tracks no storage capacity until one is set on the Locations page.
 
 The business has no hierarchy of its locations yet, so it names one: **Division**, typed into "+ New Hierarchy" on the Org Chart tab (any name would do; the screens follow whichever is chosen). Its first value comes next: **Adelaide Metro**, created with the **New value --- Division** form that now appears.
 
@@ -852,9 +852,9 @@ no such risk.
 
 ## Running the jobs
 
-Both projects get a dedicated Profit Center of their own the moment
-they're accepted — a clean, separate ledger of exactly what each job
-costs, never mixed with the other. Materials are bought and received
+Both projects get an expense account of their own the moment they're
+accepted — Labour & Plant, a clean, separate record of exactly what
+each job costs, never mixed with the other. Materials are bought and received
 into Site Store; an employee and a piece of plant each clock in and
 out against their own project, posting real labour and plant cost
 straight to that project's own account.
@@ -895,7 +895,7 @@ make test-e2e-project-builder-tutorial-browser  # the same tutorial, through a r
 And, for a heavier, repeated proof — the same overlapping-project-pair
 cycle run three times in a row against one fresh database, each cycle
 on its own, non-overlapping dates, checked by real, computed rules
-(every Profit Center's own totals reconcile to its own project's
+(every project's own Labour & Plant totals reconcile to its own
 postings only, a Schedule Risk is raised exactly where a real
 double-booking was engineered and nowhere else, every accepted project
 has its own real Invoicing Milestone, and the business as a whole stays
@@ -1742,19 +1742,19 @@ By the end of the tutorial the business has:
 - one storage location, **Site Store**, holding the materials bought in for the jobs (concrete footings and a timber frame kit);
 - three employees, **Jordan Smith** (site management), **Casey Brown** (licensed electrician) and **Morgan Lee** (framing and general labour), each with their own hourly wage;
 - two accepted projects, **123 Oak St** for Oak St Family Trust and **456 River Road** for Riverside Developments, quoted from the same Medium Dwelling prototype at 36 300.00 each and starting in January 2027;
-- the labour and plant each project has cost so far, posted to that project's own Profit Center: 32 000.00 for 123 Oak St, 37 000.00 for 456 River Road.
+- the labour and plant each project has cost so far, posted to that project's own Labour & Plant account: 32 000.00 for 123 Oak St, 37 000.00 for 456 River Road.
 
 \clearpage
 
-## Logging in, and choosing a Profit Center
+## Logging in
 
-![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/01-login.png){height=70%}
+![Logging in](manual-images-project-builder-tutorial-tui/01-login.png){height=70%}
 
 \clearpage
 
-This business has Profit Centers --- one per accepted project --- so the session page asks for one as well as the business, ledger and language. **(none)** works across the whole business, as every screen below does:
+The session page asks for the business, ledger and language; every screen below works across the whole business:
 
-![Logging in, and choosing a Profit Center](manual-images-project-builder-tutorial-tui/02-session.png){height=70%}
+![Choosing the business and ledger](manual-images-project-builder-tutorial-tui/02-session.png){height=70%}
 
 \clearpage
 
@@ -1820,7 +1820,7 @@ The same Balance Sheet as of **2027-06-30**, typed into its as-of date: by then 
 
 ## Quoted price versus cost
 
-**Profit and Loss**, over all time: the whole business first, then each project's own Profit Center, then the sales. The two quotes together come to 72 600.00; the projects have cost 69 000.00 so far --- 123 Oak St 32 000.00, 456 River Road, the one whose crew and excavator were pushed back by the double-booking, 37 000.00:
+**Profit and Loss**, over all time: the whole business first, then each project's own Labour & Plant, then the sales. The two quotes together come to 72 600.00; the projects have cost 69 000.00 so far --- 123 Oak St 32 000.00, 456 River Road, the one whose crew and excavator were pushed back by the double-booking, 37 000.00:
 
 ![Quoted price versus cost — Profit and Loss](manual-images-project-builder-tutorial-tui/14-profit-and-loss.png){height=70%}
 
@@ -2108,7 +2108,7 @@ A real, complete reference of every real screen this application has a route for
 | Stock Movement | Implemented |
 | Assembly BOM Transfer | Implemented |
 
-![The Stock Transfer screen — moving real, physical stock between two locations in the same city.](manual-images/stock_transfer.png)
+![The Stock Transfer screen — moving stock between any two locations.](manual-images/stock_transfer.png)
 
 ## Shipping
 

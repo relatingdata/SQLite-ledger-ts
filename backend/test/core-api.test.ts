@@ -156,8 +156,8 @@ test('the product accounts nest by location under its division, item under its c
   await ok('createUncategorizedItem', '', 'Umbrella');
   await ok('createUncategorizedItem', '', 'Boots');
   await ok('setHierarchyTag', 'Umbrella', 'Category', 'Rainwear');
-  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail');
-  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail');
+  await ok('createAndConfigureLocation', '', 'Main Street');
+  await ok('createAndConfigureLocation', '', 'Pier');
   await ok('setHierarchyTag', 'Main Street', 'Division', 'North');
   // Size tells one umbrella from another: a product shape names it.
   await ok('defineProductShape', '', 'Size,Size');
@@ -202,7 +202,7 @@ test('a location\'s storage is an account per space, any combination of hierarch
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   await ok('createBusiness', 'Frost', '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', 'Frost', 'Actual');
-  await ok('createAndConfigureLocation', '', 'Cellar', 'Hobart', 'Retail');
+  await ok('createAndConfigureLocation', '', 'Cellar');
   const storage = async () => readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage')
     .map((r) => `${r.path} ${r.balance_minor}${r.virtual === 'true' ? ' (virtual)' : ''}`);
   // No space defined: no storage.
@@ -235,12 +235,29 @@ test('a lot is a value of a hierarchy the business names, and the expiring lots 
   await ok('createBusiness', 'Thaw', '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', 'Thaw', 'Actual');
   await ok('createUncategorizedItem', '', 'Yoghurt');
-  await ok('createAndConfigureLocation', '', 'Dairy', 'Hobart', 'Retail');
+  await ok('createAndConfigureLocation', '', 'Dairy');
   // No hierarchy is built in: the lot's must exist.
   assert.equal((await call(token, 'receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12')).status, 404);
   await ok('createHierarchy', '', 'Batch', 'Items');
   await ok('receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12');
   assert.match(await ok('getExpiringStock', '2026-12-15', '30'), /Yoghurt,B-7,2026-12-20,12,5/);
+});
+
+test('a department is a value of any hierarchy the business defines; none is built in', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Ward', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Ward', 'Actual');
+  assert.equal((await call(token, 'createDepartment', 'Ward', 'Team', 'Kitchen')).status, 404);
+  await ok('createHierarchy', '', 'Team', 'Contacts');
+  await ok('createDepartment', 'Ward', 'Team', 'Kitchen');
+  assert.match(await ok('listDepartments', 'Ward'), /Kitchen/);
+  // Its own expense accounts, under Departments.
+  const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
+  assert.ok(rows.some((r) => r.path === 'Expense › Departments › Kitchen › Payroll'));
+  // A location has no built-in city or type: just a name and a time zone.
+  await ok('createAndConfigureLocation', '', 'Back Room');
+  assert.match(await ok('getLocationByName', 'Back Room'), /^ok,Back Room,Australia\/Adelaide,false$/);
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {

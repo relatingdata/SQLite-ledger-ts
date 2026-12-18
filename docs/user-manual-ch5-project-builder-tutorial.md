@@ -76,9 +76,9 @@ no such risk.
 
 ## Running the jobs
 
-Both projects get a dedicated Profit Center of their own the moment
-they're accepted — a clean, separate ledger of exactly what each job
-costs, never mixed with the other. Materials are bought and received
+Both projects get an expense account of their own the moment they're
+accepted — Labour & Plant, a clean, separate record of exactly what
+each job costs, never mixed with the other. Materials are bought and received
 into Site Store; an employee and a piece of plant each clock in and
 out against their own project, posting real labour and plant cost
 straight to that project's own account.
@@ -119,7 +119,7 @@ make test-e2e-project-builder-tutorial-browser  # the same tutorial, through a r
 And, for a heavier, repeated proof — the same overlapping-project-pair
 cycle run three times in a row against one fresh database, each cycle
 on its own, non-overlapping dates, checked by real, computed rules
-(every Profit Center's own totals reconcile to its own project's
+(every project's own Labour & Plant totals reconcile to its own
 postings only, a Schedule Risk is raised exactly where a real
 double-booking was engineered and nowhere else, every accepted project
 has its own real Invoicing Milestone, and the business as a whole stays

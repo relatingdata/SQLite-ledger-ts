@@ -18,7 +18,7 @@ vocabulary and translation entities, by key.
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
-| `Contact Types`, `Location Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), location, address, phone or contact person can be | Written here; the core loads them at installation |
+| `Contact Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), address, phone or contact person can be | Written here; the core loads them at installation |
 | `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `(Header . yes)` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
 | `Kinds` | Kind of thing | Written here. A record kind (`Location`, `Item`) also declares where a business keeps its records (`Under`, a branch) and their fields in order (kind `Field`): `Name` (the column a call reads it as), `Relation` (the relation that holds it) and, for a field that names another thing, `Within` (the branch that thing is found in). See "Record kinds" below |
 
@@ -135,7 +135,7 @@ takes its base screen's (Variants, below):
 | `transaction` | Cash Purchase, Cash Sale, AP Purchase, AR Sale, Purchase Order, Sales Order, Stock Receipt, Stock Dispatch, Stock Transfer, Quotations, RFQ | `Title`, `Intro`, `Action`, `Totals`, `Total Label`, `Party` / `Party Label`, `Submit Label`, `Fail Text`; its `Field` and `Column` things |
 | `report` | Journal Entry, Trial Balance, Balance Sheet, Below Reorder, Inventory and Storage, Aged Receivables/Payables, Reminders, Customer Statement, Sales Report, Cash Flow Forecast, Business Configuration Report, Stock-Out Risk, Journal Entries, Compare Ledgers | `Title`, `Intro` (`{NAME}` in it is the business or ledger, by `Intro Name`; optional), `Report`, `Clear Label`, `Empty Text` with an `Empty Link` to `Empty Href`; parameter `Field`s (`(Control . ledger)` chooses the ledger); one `Entry` per column |
 | `drill` | Profit and Loss, Stock Movement Report, Inventory Listing | `Title`, `Intro`, `Report`, `Title Line`, `Empty Text`, `Clear Label`; parameter `Field`s in a row of controls |
-| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock Retail Outlets, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt, Business Structure | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
+| `forms` | Account Settings, Accounting Periods, Vocabulary, Projects, HR / Payroll, Write-offs & Expiration, Stock Take, Restock, Contacts, Invoices, Home, Log in, Session, Configuration, Customer Registration, Chart of Accounts, General Journal, New Business, AP Payment, AR Receipt, Business Structure | `Title`, `Intro`, `Status`, `State`, `State Class`, `Tabs`, parameter `Field`s; one `Section` per form (`When State`, `Tab`, `Outcome`, `Outline`, `Table`, `Card`, `Columns`) (`Title`, `Action`, `Submit Label`, `Initial`, `Preview`; or `Each`, `Empty Text`: a form per record), its `Field`s under it |
 | `list` | Bank Accounts, Hierarchies, Translations, Users, Structured Editor | `Title`, `Intro`, `Records`, `Key`, `Insert`, `Delete`, `List Title`, `Hint`, `Empty Text`, `Lists Title`, `Lists Class`, `Modes`, `Needs Role`; `Entry` columns, `Field`s of the insert form; `Section`s with `Records` (more lists, `Of` another), `Table`, `Button`, `Cards`, `Lines`, `Each`, `Search`, `Pickers`, `Grid`, `Form Of`, or an always-open `Card` form |
 | `tree` | Entity Tree | `Title`, `Intro` (`Intro Html`: markup), `Tree` (the runtime's `trees`: nodes by dot-separated path, each a name and tags) |
 | `review` | Year End Close | `Title`, `Intro`, `Intro Note`; parameter `Field`s; one `Section` per entry proposed (`Title`, `Intro`, `Hint`, `Propose`, `Propose Label`, `Proposal Title`, `Accept`, `Accept Label`), its own `Field`s under it |
@@ -600,9 +600,9 @@ from the library, or from where the library imports it. The tables:
   `reportingPeriods`, `equityAccounts`, `bankAccountCandidates`,
   `bankScopes`, `hierarchyPrototypes`, `languages`, `roles`, `businesses`,
   `employees`, `expenseAccounts`, `expenseHeads`, `assetHeads`, `ledgersOf`,
-  `profitCentersOf`, `warehouses`, `outletsNear`, `manufacturers`, `postedInvoices`);
+  `profitCentersOf`, `otherLocations`, `manufacturers`, `postedInvoices`);
   a choice can name its `group`;
-- `filters`: narrowing one field's choices by the others (`sameCityAsFrom`,
+- `filters`: narrowing one field's choices by the others (`otherThanFrom`,
   `againstInner`, `againstOuter`, `otherThanLedgerA`, `otherThanReference`);
 - `reactions`: run when a field changes, returning a patch of values,
   narrowed choices and an information line (`onHand`,

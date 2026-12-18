@@ -16,7 +16,7 @@
 "Stage Journal Line","JE-OWNER-CAPITAL","${business}","Actual","Owner's Capital","-1000000"
 "Post Journal Entry","JE-OWNER-CAPITAL","${business}","Actual"
 # One store on the border, one item, bought in CAD.
-"Create Location","${business}","Border Store","Stanstead","Retail"
+"Create Location","${business}","Border Store"
 "Create Item No Category","${business}","Maple Syrup 500ml"
 "Ensure Item Inventory Account","${business}","Maple Syrup 500ml"
 "Cash Purchase","${business}","Border Store","Maple Syrup 500ml","100","650","Actual"

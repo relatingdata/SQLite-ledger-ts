@@ -292,7 +292,7 @@ export function decodeProfitAndLossByGroupTree(encoded: string): ProfitAndLossBy
 }
 // Generic replacement for the former, privileged getDivisions() — see docs/pm-frontend-reference.md.
 /** What a business's own hierarchy is of: its items or its locations (docs/pm-core-middleware.md). */
-export type HierarchyKind = 'Items' | 'Locations';
+export type HierarchyKind = 'Items' | 'Locations' | 'Contacts';
 /** The business's hierarchies of its items, or of its locations, in the
  * order they were created. */
 export const hierarchiesOf = (hierarchy: HierarchyWithValues[], kind: HierarchyKind): HierarchyWithValues[] => hierarchy.filter((h) => h.of === kind);
