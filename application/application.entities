@@ -1326,6 +1326,16 @@
                      return { message: t('Saved.') };
                    }")
           (Doc . "/** Sets whom the employee picked (picked) reports to (manager), or no one. */"))
+        (setStorage :Behaviour
+          (Code . "async (c, v) => {
+                     const pairs = [[v.capacityHierarchy, v.capacityValue], [v.capacityHierarchy2, v.capacityValue2]].filter(([h, x]) => h && x);
+                     if (!v.location || pairs.length === 0 || !v.capacity) throw new Error(t('Fill in a hierarchy, its value and the capacity.'));
+                     await setStorageCapacity(c.business, v.location, pairs.map(([h]) => [h, h] as [string, string]), pairs.map(([, x]) => x), v.capacity);
+                     return { message: t('Storage capacity set.') };
+                   }")
+          (Doc . "/** Sets the location's (location) capacity in a storage space: the value of
+                   * one hierarchy (capacityHierarchy, capacityValue), and of another
+                   * if given (capacityHierarchy2, capacityValue2). */"))
         (setTranslation :Behaviour
           (Code . "async (_c, v) => {
                      const text = (v.text ?? '').trim();
@@ -4396,8 +4406,13 @@
                 ;; Free space at a location (itemName) converted from one
                 ;; storage tier into another (the space-conversion posting
                 ;; rule).
-                (let ((first (lambda (field) (case (csv-fields field) ((cons v _) v) ('() #"")))))
-                  (convert-space (inst session businessName ledger) itemName (funcall first fromValues) (funcall first toValues)
+                ;; The spaces are values of the dimensions' hierarchies; with
+                ;; none, of the Storage Tier hierarchy.
+                (let ((space (lambda (values) (let ((hs (lists:map (lambda (dh) (element 2 dh)) (shape-of definitionDimensions)))
+                                                    (vs (csv-fields values)))
+                                                (if (=:= hs '()) (case vs ((cons v _) (string:trim v)) ('() #""))
+                                                  (lists:zip hs (lists:sublist vs (length hs))))))))
+                  (convert-space (inst session businessName ledger) itemName (funcall space fromValues) (funcall space toValues)
                                  (n quantity) (optional reference))
                   'ok)))
         (Doc . "// Reuses the Hierarchy/Product mechanism \u2014 see docs/pm-frontend-reference.md.")
@@ -6725,7 +6740,7 @@
                                     (case (lists:filter (lambda (x) (=:= (element 1 x) (name l))) space)
                                       ('() (list (list (name l) #"" #"" #"" #"" #"")))
                                       (mine (lists:map (lambda (x) (let (((tuple _ tier installed occupied remaining) x))
-                                                                     (list (name l) (cat (list #"SPACE-" (string:uppercase tier))) installed occupied remaining
+                                                                     (list (name l) (space-unit tier) installed occupied remaining
                                                                            (=:= installed (+ occupied remaining)))))
                                                        mine))))
                                   (locations-of i)))))))
@@ -8659,6 +8674,33 @@
         (Sends . "profitCenterName ?? undefined")
         (Takes . "profitCenterName: string | null")
         (- :Parameter (Name . "profitCenterName ?? undefined")))
+      (setStorageCapacity :Call
+        (Client . setStorageCapacity)
+        (Do . (lambda (businessName locationName dimensions values capacity)
+                ;; A location's capacity in a storage space, a combination of
+                ;; values of the dimensions' hierarchies: the change posted
+                ;; (storage-definition), which opens its account.
+                (let* ((i (inst session businessName 'undefined))
+                       (hs (lists:map (lambda (dh) (element 2 dh)) (shape-of dimensions)))
+                       (vs (lists:map (fun string trim 1) (csv-fields values))))
+                  (if (orelse (=:= hs '()) (=/= (length hs) (length vs))) (refuse #"A storage space is a value of each of its hierarchies."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (lists:foreach (lambda (hv) (if (=:= (existing i #"Hierarchy" (element 1 hv)) 'undefined)
+                                                    (not-found (cat (list #"No hierarchy named \"" (element 1 hv) #"\"."))))
+                                                  (if (=:= (hierarchy-value-named i (element 1 hv) (element 2 hv)) 'undefined)
+                                                    (not-found (cat (list #"\"" (element 1 hv) #"\" has no value \"" (element 2 hv) #"\".")))))
+                                     (lists:zip hs vs))
+                      (if (=:= (to-number capacity) 'undefined) (refuse (cat (list #"\"" capacity #"\" is not a number."))))
+                      (define-capacity i (location i locationName) (lists:zip hs vs) capacity)))
+                  'ok)))
+        (Sends . "businessName, locationName, encodeShape(dimensions), encodeStringList(values), capacity")
+        (Takes . "businessName: string, locationName: string, dimensions: [string, string][], values: string[], capacity: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . locationName))
+        (- :Parameter (Name . dimensions))
+        (- :Parameter (Name . values))
+        (- :Parameter (Name . capacity)))
       (setTaxRate :Call
         (Client . setTaxRate)
         (Column . "0")
@@ -9503,6 +9545,13 @@
       (application-vocabulary :Function
         (Do . (lambda () (child (id (at (list #"Application"))) #"Vocabulary"))))
       (as-of-date :Function (Do . (lambda (text) (if (blank? text) (today) text))))
+      (as-space :Function
+        (Do . (lambda (space)
+                ;; A storage space: a combination of values of hierarchies,
+                ;; #(Hierarchy Value) by name, sorted; a bare name is a value of
+                ;; the Storage Tier hierarchy (a location's bottle or carton
+                ;; capacity).
+                (if (is_binary space) (list (tuple #"Storage Tier" space)) (lists:sort space)))))
       (at :Function
         (Do . (lambda (names)
                 ;; The entity at Root/NAMES..., or not found.
@@ -9652,18 +9701,20 @@
         (Do . (lambda (i)
                 (let ((users (existing-branch i #"Users"))) (if (=:= users 'undefined) '() (things (id users) #"User"))))))
       (capacity-account :Function
-        (Do . (lambda (i group location tier)
-                (let ((v (group-value i #"Storage Tier" tier)))
-                  (quantity-account i (cat (list #"Capacity " group))
-                                    (map 'item 'undefined 'location location 'extra (list (tuple #"Storage Tier" v)))
-                                    (cat (list #"SPACE-" (string:uppercase tier))))))))
+        (Do . (lambda (i group location space)
+                ;; A location's Capacity Installed, Remaining or Occupied account
+                ;; for a storage space, opened if new.
+                (quantity-account i (cat (list #"Capacity " group))
+                                  (map 'item 'undefined 'location location
+                                       'extra (lists:map (lambda (p) (tuple (element 1 p) (group-value i (element 1 p) (element 2 p)))) (as-space space)))
+                                  (space-unit space)))))
       (capacity-lines :Function
-        (Do . (lambda (i location tier delta)
+        (Do . (lambda (i location space delta)
                 ;; The change in the space a location has in use, when its
-                ;; capacity in the tier is set (location-capacity).
-                (if (orelse (=:= location 'undefined) (=:= delta 0) (=:= (location-capacity i location tier) 'undefined)) '()
-                  (list (tuple (id (capacity-account i #"Occupied" location tier)) delta)
-                        (tuple (id (capacity-account i #"Remaining" location tier)) (- delta)))))))
+                ;; capacity in that space is set (location-capacity).
+                (if (orelse (=:= location 'undefined) (=:= delta 0) (=:= (location-capacity i location space) 'undefined)) '()
+                  (list (tuple (id (capacity-account i #"Occupied" location space)) delta)
+                        (tuple (id (capacity-account i #"Remaining" location space)) (- delta)))))))
       (carry-forward :Function
         (Do . (lambda (i correction of difference v)
                 ;; A year-end correction after the new year opened is made in
@@ -9763,6 +9814,13 @@
                 (cond ((=/= (re:run description #"fee|charge|commission" '(caseless)) 'nomatch) #"Bank Charges")
                       ((=/= (re:run description #"interest" '(caseless)) 'nomatch) (if (> amount 0) #"Interest Received" #"Interest Paid"))
                       ('true #"Bank Suspense")))))
+      ("classing?" :Function
+        (Do . (lambda (i dimension)
+                ;; Whether a dimension classes a location or an item (a
+                ;; Division, a Category): one value each, its own or
+                ;; Miscellaneous, rather than any.
+                (andalso (not (lists:member dimension (list #"Item" #"Location")))
+                         (not (lists:member dimension (shape-hierarchies i)))))))
       (clearing :Function
         (Do . (lambda (i currency)
                 (in-currency i (thing i #"FX Conversion Clearing" (id (chart-account i #"Asset")) #"Account") currency))))
@@ -9851,17 +9909,17 @@
                   ('() -1)
                   ((cons h more) (if (lists:member h names) n (column-of more names (+ n 1))))))))
       (combinations :Function
-        (Do . (lambda (i dims chosen item location)
-                ;; Each choice of a value for each dimension, as a list of things.
-                (case dims
-                  ('() (list (lists:reverse chosen)))
-                  ((cons d more)
-                   (lists:flatmap
-                     (lambda (c) (combinations i more (cons c chosen) (if (=:= d #"Item") c item) (if (=:= d #"Location") c location)))
-                     (case d
-                       (#"Item" (items-of i))
-                       (#"Location" (locations-of i))
-                       (_ (case (tag-of (list item location) d) ('undefined (hierarchy-values-of i d)) (v (list v)))))))))))
+        (Do . (lambda (i dims location item)
+                ;; Each path of values of the dimensions for a location and an
+                ;; item, as a list of things ('miscellaneous for none).
+                (lists:foldl
+                  (lambda (d paths)
+                    (let ((choices (cond ((=:= d #"Location") (list location))
+                                         ((=:= d #"Item") (list item))
+                                         ((classing? i d) (list (case (tag-of (list item location) d) ('undefined 'miscellaneous) (v v))))
+                                         ('true (case (tag-of (list item location) d) ('undefined (hierarchy-values-of i d)) (v (list v)))))))
+                      (lists:flatmap (lambda (p) (lists:map (lambda (c) (++ p (list c))) choices)) paths)))
+                  (list '()) dims))))
       (complete-year-end-stock-take :Function
         (Do . (lambda (i as-of)
                 (require-date as-of)
@@ -9941,22 +9999,20 @@
                             (tuple 'true (name c)) 'false)))
                       (if (=:= root 'undefined) '() (things (id root) #"Contact"))))))))
       (convert-space :Function
-        (Do . (lambda (i location-name from-name to-name quantity reference)
-                ;; Free space in one tier converted into space in another at
-                ;; the sell rate between them (the space-conversion posting
-                ;; rule), which changes the location's capacities.
+        (Do . (lambda (i location-name from to quantity reference)
+                ;; Free space in one storage space converted into space in another
+                ;; at the sell rate between their units (the space-conversion
+                ;; posting rule), which changes the location's capacities.
                 (require-positive quantity)
-                (let* ((location (location i location-name))
-                       (from (tier-named from-name))
-                       (to (tier-named to-name)))
-                  (if (=:= from to) (refuse #"Space is converted from one tier into another."))
-                  (let ((rate (exchange-rate i (cat (list #"SPACE-" (string:uppercase from))) (cat (list #"SPACE-" (string:uppercase to))) 'sell)))
-                    (if (=:= rate 'undefined) (refuse (cat (list #"Converting " from #" space into " to #" space has no rate."))))
+                (let ((location (location i location-name)))
+                  (if (=:= (as-space from) (as-space to)) (refuse #"Space is converted from one storage space into another."))
+                  (let ((rate (exchange-rate i (space-unit from) (space-unit to) 'sell)))
+                    (if (=:= rate 'undefined) (refuse (cat (list #"Converting " (space-name from) #" space into " (space-name to) #" space has no rate."))))
                     (let* ((to-quantity (round-half-up (/ (* quantity rate) 10000)))
                            (free (if (=:= (location-capacity i location from) 'undefined) 0
                                    (balance (id (capacity-account i #"Remaining" location from))))))
-                      (if (> quantity free) (refuse (cat (list #"\"" location-name #"\" has only " (num free) #" " from #" space free."))))
-                      (space-conversion i (map 'location location 'from from 'to to 'quantity quantity 'to-quantity to-quantity
+                      (if (> quantity free) (refuse (cat (list #"\"" location-name #"\" has only " (num free) #" " (space-name from) #" space free."))))
+                      (space-conversion i (map 'location location 'from (as-space from) 'to (as-space to) 'quantity quantity 'to-quantity to-quantity
                                                'reference reference))))))))
       (copy-from-prototype :Function
         (Do . (lambda (i hierarchy-name from parent)
@@ -10279,14 +10335,14 @@
                 (let ((sign (if (< minor 0) #"-" #"")) (a (abs (round minor))))
                   (cat (list sign (integer_to_binary (div a 100)) #"." (iolist_to_binary (io_lib:format "~2..0B" (list (rem a 100))))))))))
       (define-capacity :Function
-        (Do . (lambda (i location tier text)
-                ;; A location's space in a storage tier set, from text (blank
+        (Do . (lambda (i location space text)
+                ;; A location's capacity in a storage space set, from text (blank
                 ;; leaves it): the change posted (storage-definition), which
                 ;; opens its accounts the first time.
                 (if (blank? text) 'ok
                   (let* ((s (storage-instance i))
-                         (delta (- (n (string:trim text)) (or-zero (location-capacity s location tier)))))
-                    (if (=/= delta 0) (storage-definition s (map 'location location 'tier tier 'delta delta)))
+                         (delta (- (n (string:trim text)) (or-zero (location-capacity s location space)))))
+                    (if (=/= delta 0) (storage-definition s (map 'location location 'space (as-space space) 'delta delta)))
                     'ok)))))
       (delete-department :Function
         (Do . (lambda (i department-name)
@@ -10683,6 +10739,12 @@
                   (h (case (related (id h) #"Hierarchy Of")
                        ('undefined 'undefined)
                        (t (if (lists:member (name t) (list #"Items" #"Locations")) (name t) 'undefined))))))))
+      (hierarchy-names :Function
+        (Do . (lambda (i)
+                ;; The business's hierarchies' names, in the order they were made.
+                (case (existing-branch i #"Hierarchy")
+                  ('undefined '())
+                  (b (lists:map (fun name 1) (things (id b) #"Hierarchy")))))))
       (hierarchy-tree :Function
         (Do . (lambda (i hierarchy-name)
                 ;; Every value, then every item or location in one, each as
@@ -10710,6 +10772,10 @@
                   (case (if (=:= h 'undefined) 'false (lists:search (lambda (x) (=:= (name x) v)) (all (id h) #"Value")))
                     ((tuple 'value x) x)
                     ('false (not-found (cat (list #"No \"" v #"\" in " hierarchy-name #".")))))))))
+      (hierarchy-value-named :Function
+        (Do . (lambda (i h v)
+                ;; A hierarchy's value by name, or undefined.
+                (case (lists:search (lambda (x) (=:= (name x) v)) (hierarchy-values-of i h)) ((tuple 'value x) x) ('false 'undefined)))))
       (hierarchy-values :Function
         (Do . (lambda (h) (lists:map (fun name 1) (all (id h) #"Value")))))
       (hierarchy-values-of :Function
@@ -11047,15 +11113,16 @@
                      made))))))
       (location :Function (Do . (lambda (i wanted) (require i #"Locations" wanted #"location"))))
       (location-capacity :Function
-        (Do . (lambda (i location tier)
-                ;; The space a location has in a storage tier: what its Capacity
+        (Do . (lambda (i location space)
+                ;; The space a location has in a storage space: what its Capacity
                 ;; Installed account holds; undefined while that account is
                 ;; virtual (storage-rows).
                 (let* ((s (storage-instance i))
-                       (h (existing s #"Hierarchy" #"Storage Tier"))
-                       (v (if (=:= h 'undefined) 'undefined (child (id h) tier))))
-                  (if (=:= v 'undefined) 'undefined
-                    (case (existing-quantity-account s #"Capacity Installed" (map 'item 'undefined 'location location 'extra (list (tuple #"Storage Tier" v))))
+                       (extra (lists:map (lambda (p) (let ((h (existing s #"Hierarchy" (element 1 p))))
+                                                       (tuple (element 1 p) (if (=:= h 'undefined) 'undefined (child (id h) (element 2 p))))))
+                                         (as-space space))))
+                  (if (lists:keymember 'undefined 2 extra) 'undefined
+                    (case (existing-quantity-account s #"Capacity Installed" (map 'item 'undefined 'location location 'extra extra))
                       ('undefined 'undefined)
                       (a (- (balance (id a))))))))))
       (location-currencies :Function
@@ -11214,6 +11281,23 @@
                   (if (> d last)
                     (calendar:gregorian_days_to_date (+ (calendar:date_to_gregorian_days y2 m2 last) (- d last)))
                     (tuple y2 m2 d))))))
+      (movement-space :Function
+        (Do . (lambda (i of delta)
+                ;; The space a movement of a product into or out of its location
+                ;; takes or frees: each space set there whose values the product
+                ;; has (a Cold Keg), and Bottle space when the product names no
+                ;; Storage Tier.
+                (let* ((location (map-get of 'location))
+                       (has (lists:map (lambda (e) (tuple (element 1 e) (name (element 2 e)))) (maps:get 'extra of '())))
+                       (tiered (lists:keymember #"Storage Tier" 1 has)))
+                  (if (=:= location 'undefined) '()
+                    (lists:flatmap
+                      (lambda (space)
+                        (if (orelse (lists:all (lambda (p) (lists:member p has)) space)
+                                    (andalso (not tiered) (=:= space (as-space #"Bottle"))))
+                          (capacity-lines i location space delta)
+                          '()))
+                      (storage-spaces i)))))))
       (n :Function (Do . (lambda (text) (or-zero (to-number text)))))
       (name :Function (Do . (lambda (n) (map-get n 'name))))
       (named-in-tree :Function
@@ -11802,12 +11886,19 @@
         (Do . (lambda (i header product) (product-under i (chart-account i header) product 'undefined))))
       (product-dimensions :Function
         (Do . (lambda (i)
-                ;; What a mandatory header's accounts nest by, in order: Item and
-                ;; Location, each when the business has one, then each hierarchy
-                ;; its product shapes name that has values, in the shapes' order.
-                (++ (if (=:= (items-of i) '()) '() (list #"Item"))
-                    (if (=:= (locations-of i) '()) '() (list #"Location"))
-                    (lists:filter (lambda (h) (=/= (hierarchy-values-of i h) '())) (shape-hierarchies i))))))
+                ;; What a mandatory header's accounts nest by, in order: the
+                ;; hierarchies of locations (a Division), then Location; the
+                ;; hierarchies of items (a Category), then Item; then each
+                ;; hierarchy the product shapes name, which tells one of an
+                ;; item apart from another (a Size, a Package). A hierarchy
+                ;; with no values, and Location or Item with none, drops out.
+                (let* ((shaped (lists:filter (lambda (h) (=/= (hierarchy-values-of i h) '())) (shape-hierarchies i)))
+                       (classing (lambda (of) (lists:filter (lambda (h) (andalso (not (lists:member h shaped)) (=:= (hierarchy-kind i h) of)
+                                                                                (=/= (hierarchy-values-of i h) '())))
+                                                            (hierarchy-names i)))))
+                  (++ (if (=:= (locations-of i) '()) '() (++ (funcall classing #"Locations") (list #"Location")))
+                      (if (=:= (items-of i) '()) '() (++ (funcall classing #"Items") (list #"Item")))
+                      shaped)))))
       (product-levels :Function
         (Do . (lambda (i product)
                 ;; #(Dimension Value) for each dimension, Value undefined where the
@@ -12639,6 +12730,12 @@
                       ((=/= (map-get n 'relation) 'undefined) 'false)
                       ((=:= (map-get n 'parent) 'undefined) 'true)
                       ('true (=/= (map-get (core:get (core) (map-get n 'parent)) 'relation) (id n)))))))
+      (space-name :Function
+        (Do . (lambda (space) (cat (lists:join (unicode:characters_to_binary (list 32 215 32)) (lists:map (lambda (p) (element 2 p)) (as-space space)))))))
+      (space-unit :Function
+        (Do . (lambda (space)
+                ;; A space's unit, SPACE- and its values: SPACE-BOTTLE.
+                (cat (list #"SPACE-" (string:uppercase (cat (lists:join #"-" (lists:map (lambda (p) (element 2 p)) (as-space space))))))))))
       (split-csv :Function
         (Do . (lambda (line cur acc quoted)
                 (case line
@@ -12862,44 +12959,63 @@
       (storage-rows :Function
         (Do . (lambda (i)
                 ;; The business's storage as accounts, after the statement types:
-                ;; Storage, each location, and its space in each storage tier,
-                ;; virtual until its capacity is set (accounts-list's rows).
-                (case (locations-of i)
-                  ('() '())
-                  (locations
-                   (cons (tuple #"Storage" #"Storage" #"" 'true 'false #"" 0 'undefined 'false (list #"Storage"))
-                         (lists:flatmap
-                           (lambda (l)
-                             (let ((tiers (lists:map (lambda (tier) (tuple tier (location-capacity i l tier))) (storage-tiers))))
-                               (cons (tuple (name l) #"Storage" #"Storage" 'true 'false #"" 0 'undefined
-                                            (lists:all (lambda (tc) (=:= (element 2 tc) 'undefined)) tiers) (list #"Storage" (name l)))
-                                     (lists:map (lambda (tc)
-                                                  (let (((tuple tier c) tc))
-                                                    (tuple tier #"Storage" (name l) 'false 'false (cat (list #"SPACE-" (string:uppercase tier)))
-                                                           (or-zero c) 'undefined (=:= c 'undefined) (list #"Storage" (name l) tier))))
-                                                tiers))))
-                           locations)))))))
+                ;; Storage, each location, and under it each storage space nested
+                ;; by its values (storage-spaces), virtual until its capacity is
+                ;; set; a total virtual while nothing under it is set.
+                (let ((spaces (storage-spaces i)))
+                  (if (orelse (=:= (locations-of i) '()) (=:= spaces '())) '()
+                    (cons (tuple #"Storage" #"Storage" #"" 'true 'false #"" 0 'undefined 'false (list #"Storage"))
+                          (lists:flatmap
+                            (lambda (l)
+                              (let* ((leaves (lists:map (lambda (s) (tuple (++ (list #"Storage" (name l)) (lists:map (lambda (p) (element 2 p)) s)) s (location-capacity i l s))) spaces))
+                                     (set-under (lambda (prefix) (lists:any (lambda (lf) (andalso (lists:prefix prefix (element 1 lf)) (=/= (element 3 lf) 'undefined))) leaves))))
+                                (element 2
+                                  (lists:foldl
+                                    (lambda (lf acc)
+                                      (let* (((tuple path space capacity) lf)
+                                             (prefixes (lists:map (lambda (k) (lists:sublist path k)) (lists:seq 2 (- (length path) 1))))
+                                             ((tuple seen out) acc)
+                                             (totals (lists:filtermap
+                                                       (lambda (p) (if (lists:member p seen) 'false
+                                                                     (tuple 'true (tuple (lists:last p) #"Storage" (lists:nth (- (length p) 1) p) 'true 'false #"" 0 'undefined
+                                                                                         (not (funcall set-under p)) p))))
+                                                       prefixes)))
+                                        (tuple (++ seen prefixes)
+                                               (++ out totals (list (tuple (lists:last path) #"Storage" (lists:nth (- (length path) 1) path) 'false 'false (space-unit space)
+                                                                          (or-zero capacity) 'undefined (=:= capacity 'undefined) path))))))
+                                    (tuple '() '()) leaves))))
+                            (locations-of i))))))))
       (storage-space :Function
         (Do . (lambda (i)
-                ;; Each location's space in each tier it has set:
-                ;; #(Location Tier Installed Occupied Remaining).
+                ;; Each location's space in each storage space it has set:
+                ;; #(Location Space Installed Occupied Remaining), Space the
+                ;; combination of values.
                 (lists:flatmap
                   (lambda (location)
                     (lists:filtermap
-                      (lambda (tier)
-                        (case (location-capacity i location tier)
+                      (lambda (space)
+                        (case (location-capacity i location space)
                           ('undefined 'false)
                           (installed
-                           (let ((read (lambda (group)
-                                         (case (existing-quantity-account (storage-instance i) (cat (list #"Capacity " group))
-                                                                          (map 'item 'undefined 'location location
-                                                                               'extra (list (tuple #"Storage Tier" (child (id (existing (storage-instance i) #"Hierarchy" #"Storage Tier")) tier)))))
-                                           ('undefined 0)
-                                           (a (balance (id a)))))))
-                             (tuple 'true (tuple (name location) tier installed (funcall read #"Occupied") (funcall read #"Remaining")))))))
-                      (storage-tiers)))
+                           (let ((read (lambda (group) (balance (id (capacity-account (storage-instance i) group location space))))))
+                             (tuple 'true (tuple (name location) space installed (funcall read #"Occupied") (funcall read #"Remaining")))))))
+                      (storage-spaces i)))
                   (locations-of i)))))
-      (storage-tiers :Function (Do . (lambda () (list #"Bottle" #"Carton"))))
+      (storage-spaces :Function
+        (Do . (lambda (i)
+                ;; The storage spaces a location can have, each a combination of
+                ;; values: every combination of each product shape's hierarchies,
+                ;; and each value of the Storage Tier hierarchy (Bottle, Carton),
+                ;; each once.
+                (let* ((shapes (case (existing-branch i #"Product Shapes")
+                                 ('undefined '())
+                                 (root (lists:map (lambda (s) (lists:map (lambda (dh) (element 2 dh)) (shape-of (value-or (id s) #"Dimensions" #""))))
+                                                  (things (id root) #"Product Shape")))))
+                       (combos (lambda (hs) (lists:foldl (lambda (h acc) (lists:flatmap (lambda (c) (lists:map (lambda (v) (++ c (list (tuple h (name v))))) (hierarchy-values-of i h))) acc))
+                                                         (list '()) hs)))
+                       (all (++ (lists:map (lambda (v) (list (tuple #"Storage Tier" (name v)))) (hierarchy-values-of i #"Storage Tier"))
+                                (lists:flatmap combos shapes))))
+                  (lists:foldl (lambda (s acc) (let ((k (as-space s))) (if (orelse (=:= k '()) (lists:member k acc)) acc (++ acc (list k))))) '() all)))))
       (sum :Function
         (Do . (lambda (f values) (lists:foldl (lambda (v s) (+ s (funcall f v))) 0 values))))
       (summarise :Function
@@ -13003,12 +13119,6 @@
                 (lists:filtermap (lambda (ck)
                                    (if (orelse (=:= kind 'any) (=:= (element 2 ck) kind)) (tuple 'true (element 1 ck)) 'false))
                                  (core:things (core) parent)))))
-      (tier-named :Function
-        (Do . (lambda (text)
-                (case (string:lowercase (string:trim text))
-                  (#"bottle" #"Bottle")
-                  (#"carton" #"Carton")
-                  (_ (refuse (cat (list #"\"" text #"\" is not a storage tier (Bottle or Carton)."))))))))
       (till-location :Function
         (Do . (lambda (i terminal)
                 (case (lists:search (lambda (l) (let ((tills (child (id l) #"Terminals")))
@@ -13287,12 +13397,19 @@
       (virtual-paths :Function
         (Do . (lambda (i)
                 ;; The paths of names under a mandatory header of the business's
-                ;; products: Miscellaneous, then each combination of a value of
-                ;; each dimension (product-dimensions); an item or location that
-                ;; has its own value of a hierarchy (a tag) takes only that one.
-                (cons (list (miscellaneous))
-                      (lists:filtermap (lambda (combo) (if (=:= combo '()) 'false (tuple 'true (lists:map (fun name 1) combo))))
-                                       (combinations i (product-dimensions i) '() 'undefined 'undefined))))))
+                ;; products: Miscellaneous, then for each location and item each
+                ;; path of the dimensions (product-dimensions): a hierarchy that
+                ;; classes takes the location's or item's own value, else
+                ;; Miscellaneous; one that tells apart takes its own value (a
+                ;; tag), else every value.
+                (let* ((dims (product-dimensions i))
+                       (each (lambda (d) (if (lists:member d dims) (case d (#"Item" (items-of i)) (_ (locations-of i))) (list 'undefined)))))
+                  (cons (list (miscellaneous))
+                        (lists:filtermap
+                          (lambda (path) (if (=:= path '()) 'false
+                                           (tuple 'true (lists:map (lambda (v) (if (=:= v 'miscellaneous) (miscellaneous) (name v))) path))))
+                          (lists:flatmap (lambda (l) (lists:flatmap (lambda (it) (combinations i dims l it)) (funcall each #"Item")))
+                                         (funcall each #"Location"))))))))
       (virtual-products :Function
         (Do . (lambda (i rows)
                 ;; rows with, after each mandatory header, what the business's
@@ -13628,7 +13745,7 @@
                                     (let ((c (cost-of i of used)))
                                       (tuple c (++ (list (tuple (id (quantity-account i #"On Hand" of 'undefined)) (- used))
                                                          (tuple (id (quantity-account i #"Assembled" (product (map-get of 'item) 'undefined) 'undefined)) used))
-                                                   (capacity-lines i (map-get of 'location) #"Bottle" (- used))
+                                                   (movement-space i of (- used))
                                                    (if (> c 0) (list (tuple (id (product-account i #"Inventory" of)) (- c))) '()))))))
                                 materials))
                        (cost (lists:foldl (lambda (p t) (+ t (element 1 p))) 0 parts)))
@@ -13720,7 +13837,7 @@
                 (lines
                   (debit (quantity-account i #"On Hand" of 'undefined) difference)
                   (credit (quantity-account i #"Count Adjustment" (product (map-get of 'item) 'undefined) 'undefined) difference)
-                  (if (=/= difference 0) (capacity-lines i (map-get of 'location) #"Bottle" difference) '())
+                  (if (=/= difference 0) (movement-space i of difference) '())
                   (debit (product-account i #"Inventory" of) value)
                   (credit (product-account i #"Write-offs" of) value))
                 (relations (about of)
@@ -13847,7 +13964,7 @@
                 (lines
                   (debit (quantity-account i #"On Hand" of 'undefined) difference)
                   (credit (quantity-account i #"Brought Forward" (product (map-get of 'item) 'undefined) 'undefined) difference)
-                  (if (=/= difference 0) (capacity-lines i (map-get of 'location) #"Bottle" difference) '())
+                  (if (=/= difference 0) (movement-space i of difference) '())
                   (debit (product-account i #"Inventory" of) value)
                   (credit (account-named i #"Retained Earnings") value))
                 (relations (about of)
@@ -13915,7 +14032,7 @@
                     (debit (product-account i #"Inventory" of) cost)
                     (debit (quantity-account i #"On Hand" of 'undefined) quantity)
                     (credit (quantity-account i #"Units Bought" (product stock 'undefined) 'undefined) quantity)
-                    (capacity-lines i (map-get of 'location) #"Bottle" quantity))
+                    (movement-space i of quantity))
                   (when (not storable)
                     (debit (product-account i #"Cost of Goods Sold" of) cost))
                   (element 1 order-part))
@@ -13969,7 +14086,7 @@
                     (credit (product-account i #"Inventory" of) cost)
                     (credit (quantity-account i #"On Hand" of 'undefined) quantity)
                     (debit (quantity-account i #"Units Sold" (product stock 'undefined) 'undefined) quantity)
-                    (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
+                    (movement-space i of (- quantity)))
                   (element 1 order-part))
                 (relations (about of)
                            (element 2 order-part)
@@ -14037,7 +14154,7 @@
                 (lines
                   (credit (quantity-account i #"On Hand" of 'undefined) quantity)
                   (debit (quantity-account i #"Units Sold" (product (map-get of 'item) 'undefined) 'undefined) quantity)
-                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity)))
+                  (movement-space i of (- quantity)))
                 (relations (about of)))))
       (stock-issue :Posting
         (Do . (posting (item location quantity into reference &optional date)
@@ -14054,7 +14171,7 @@
                 (lines
                   (credit (quantity-account i #"On Hand" of 'undefined) quantity)
                   (debit (quantity-account i #"Issued" (product (map-get of 'item) 'undefined) 'undefined) quantity)
-                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
+                  (movement-space i of (- quantity))
                   (debit into cost)
                   (credit (product-account i #"Inventory" of) cost))
                 (relations (about of))
@@ -14075,7 +14192,7 @@
                 (lines
                   (debit (quantity-account i #"On Hand" of 'undefined) quantity)
                   (credit (quantity-account i #"Units Bought" (product (map-get of 'item) 'undefined) 'undefined) quantity)
-                  (capacity-lines i (map-get of 'location) #"Bottle" quantity))
+                  (movement-space i of quantity))
                 (relations (about of)))))
       (stock-transfer :Posting
         (Do . (posting (item from to quantity reference)
@@ -14105,13 +14222,13 @@
                   (debit (product-account i #"Inventory" to-of) cost))
                 (relations (list (tuple #"Item" (id stock)) (tuple #"Location" (id destination)) (tuple #"From Location" (id source)))))))
       (storage-definition :Posting
-        (Do . (posting (location tier delta)
-                ;; A location's space in a storage tier set or changed: its
+        (Do . (posting (location space delta)
+                ;; A location's capacity in a storage space set or changed: its
                 ;; Remaining debited and its Installed credited the change.
-                (reference (generated (cat (list #"STORAGE-" (name location) #"-" (string:uppercase tier)))))
+                (reference (generated (cat (list #"STORAGE-" (name location) #"-" (string:uppercase (space-name space))))))
                 (lines
-                  (debit (capacity-account i #"Remaining" location tier) delta)
-                  (credit (capacity-account i #"Installed" location tier) delta))
+                  (debit (capacity-account i #"Remaining" location space) delta)
+                  (credit (capacity-account i #"Installed" location space) delta))
                 (relations (list (tuple #"Location" (id location)))))))
       (time-card :Posting
         (Do . (posting (job cost reference &optional date)
@@ -14184,7 +14301,7 @@
                 (lines
                   (credit (quantity-account i #"On Hand" of 'undefined) quantity)
                   (debit (quantity-account i #"Written Off" (product (map-get of 'item) 'undefined) 'undefined) quantity)
-                  (capacity-lines i (map-get of 'location) #"Bottle" (- quantity))
+                  (movement-space i of (- quantity))
                   (debit (product-account i #"Write-offs" of) cost)
                   (credit (product-account i #"Inventory" of) cost))
                 (relations (about of))))))
@@ -16530,7 +16647,40 @@
             (Empty . "To\u2026")
             (Label . To)
             (Name . convertTo))
-          (a3 :Field (Label . Quantity) (Name . convertQuantity) (Reset . yes))))
+          (a3 :Field (Label . Quantity) (Name . convertQuantity) (Reset . yes)))
+        (- :Section
+          (Action . setStorage)
+          (Name . capacity)
+          ("Submit Label" . "Set Capacity")
+          (Title . "Storage Capacity")
+          ("When Param" . location)
+          (a0 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "Hierarchy\u2026")
+            (Label . Hierarchy)
+            (Name . capacityHierarchy))
+          (a1 :Field
+            (Choices . hierarchyValues)
+            ("Choices From" . capacityHierarchy)
+            (Control . select)
+            (Empty . "Value\u2026")
+            (Label . Value)
+            (Name . capacityValue))
+          (a2 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "Hierarchy\u2026")
+            (Label . "And hierarchy")
+            (Name . capacityHierarchy2))
+          (a3 :Field
+            (Choices . hierarchyValues)
+            ("Choices From" . capacityHierarchy2)
+            (Control . select)
+            (Empty . "Value\u2026")
+            (Label . "And value")
+            (Name . capacityValue2))
+          (a4 :Field (Label . Capacity) (Name . capacity) (Reset . yes))))
       ("/login" :Screen
         ("Fieldset Class" . "card-legend form login-form")
         (Frame . app-frame)

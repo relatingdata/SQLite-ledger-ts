@@ -1041,6 +1041,12 @@
       ("Set Item Storage Origin" :Step (Call . setItemStorageOriginSimple) (Mode . api)
         (a0 :Field (Name . itemName))
         (a1 :Field (Name . origin)))
+      ("Set Storage Capacity" :Step (Call . setStorageCapacity) (Mode . api)
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Name . locationName))
+        (a2 :Field (Name . dimensions))
+        (a3 :Field (Name . values))
+        (a4 :Field (Name . capacity)))
       ("Set Translation" :Step
         (Call . setTranslationSimple)
         (Check . translation_matches)

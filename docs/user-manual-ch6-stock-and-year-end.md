@@ -137,6 +137,10 @@ report.
 - Setting a capacity on the location records it as **Installed**, all of
   it **Remaining**; changing it records the difference. Until a capacity
   is set the Chart of Accounts shows it as virtual, under Storage.
+- Bottles and cartons are only two storage spaces. Any combination of
+  values of the business's hierarchies (say Temperature × Container:
+  Cold Keg) is a space too, set with the **Storage Capacity** form; stock
+  received with those values takes it up.
 - Every unit received there moves space from Remaining to **Occupied**,
   and every unit sold, transferred out or written off moves it back. In a
   carton location, bottles are converted with the item's own carton size

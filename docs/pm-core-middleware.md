@@ -78,18 +78,22 @@ Sold, Inventory and Write-offs. A header is a total account: it is
 never posted to, and `getAccounts` gives it `postable` false. Under
 each is `Miscellaneous` (`miscellaneous`), the null product, then the
 Cartesian product of the business's dimensions (`product-dimensions`),
-nested in their order: Item, Location, then each hierarchy its product
-shapes name (`shape-hierarchies`), Division and Category no different
-from Size or Package. A dimension the business has nothing of drops
-out. Each value of a dimension but the last is a total account
-(`product-total`, `Header`, its `Total Of` the dimension); the last
-is the product's own account (`leaf-name`): Sales Revenue › Umbrella ›
-Main Street › Rainwear › Large. A product that gives no value of a
-dimension has Miscellaneous at that level. An item or location that has
-its own value of a hierarchy (a tag) gives it (`normal-product`); a
-posting may give any other (a combination: `completePosSale`'s and
-`receiveIntoStorageStock`'s shape and values). A hierarchy a posting
-gives that is no dimension (a `Lot`) is part of the account's name.
+nested in this order: the hierarchies of locations (a Division), then
+Location; the hierarchies of items (a Category), then Item; then each
+hierarchy a product shape names (`shape-hierarchies`), which tells one
+of an item apart from another (a Size, a Package, a storage space). A
+hierarchy of locations or items that no shape names classes (`classing?`):
+a location or item has one value of it, its own (a tag), or
+Miscellaneous. A hierarchy a shape names tells apart: a posting gives
+its value (a combination: `completePosSale`'s and
+`receiveIntoStorageStock`'s shape and values), an item's or location's
+own value when it has one (`normal-product`), else Miscellaneous. A
+dimension the business has nothing of drops out. Each value but the
+last is a total account (`product-total`, `Header`, its `Total Of`
+the dimension); the last is the product's own account (`leaf-name`):
+Sales Revenue › North › Main Street › Rainwear › Umbrella › Large. A
+hierarchy a posting gives that is no dimension (a `Lot`) is part of the
+account's name.
 
 There is one account per product, never a tag on a journal line, and
 it is created by the first posting that needs it, by hand or by an
@@ -98,9 +102,9 @@ operation (`product-under`, which finds it anywhere under the header,
 `open-product`). Until then the chart shows it, and each total above
 it, as **virtual** (`virtual-products`, `virtual-paths`,
 `combinations`): `getAccounts` lists, after each mandatory header,
-Miscellaneous and every combination not opened under it, an item's or
-location's tag the only value it takes of that hierarchy, with
-`virtual` true. The chart's own accounts not opened yet are virtual
+Miscellaneous and, for each location and item, every path not opened
+under it, with `virtual` true: a classing hierarchy its own value or
+Miscellaneous, a telling-apart one its own value or every value. The chart's own accounts not opened yet are virtual
 too. On the Chart of Accounts screen a virtual account is tagged
 *virtual* and choosing it shows nothing.
 
@@ -120,17 +124,29 @@ its `Combination` (`statement-name`): Umbrella at Pier — Rainwear —
 Large, so the nested accounts read as one line each; the statements'
 trees keep the nesting.
 
-**Storage.** A location's space in each storage tier (`storage-tiers`:
-Bottle, Carton) is an account too, `Capacity Installed` for the
-location and the tier, with `Capacity Remaining` and `Capacity
-Occupied` beside it, in the session's ledger or else Actual
-(`storage-instance`). Setting a capacity (the `Location` record's
-`Storage` fields, `define-capacity`) posts the change
+**Storage.** A location's storage is kept in accounts too, one per
+storage space: a combination of values of hierarchies (`as-space`),
+any the business defines. The spaces a location can have
+(`storage-spaces`) are every combination of each product shape's
+hierarchies (Temperature × Container: Cold Keg, Ambient Keg) and each
+value of the Storage Tier hierarchy (the `Location` record's bottle and
+carton capacities are its Bottle and Carton values). A space's account
+is `Capacity Installed` for the location and those values, with
+`Capacity Remaining` and `Capacity Occupied` beside it, in the
+session's ledger or else Actual (`storage-instance`), its unit
+`SPACE-` and its values (`space-unit`). Setting a capacity
+(`setStorageCapacity`, the *Storage Capacity* form on Locations, or
+the record's `Storage` fields, `define-capacity`) posts the change
 (`storage-definition`), which opens them; `location-capacity` reads
-it back, undefined while the account is virtual. `getAccounts` lists
-them after the five statement types (`storage-rows`): Storage, each
-location, and its space in each tier, `type` Storage, virtual until
-set, never posted to by hand.
+it back, undefined while the account is virtual. A movement of a
+product into or out of a location (`movement-space`) takes or frees
+each space set there whose values the product has, and Bottle space
+when it names no Storage Tier. `convertStorageSpace` converts free
+space from one space into another at the rate between their units.
+`getAccounts` lists storage after the five statement types
+(`storage-rows`): Storage, each location, and under it each space
+nested by its values, `type` Storage, virtual until set, never posted
+to by hand.
 
 Quantities live beside the money under
 `Quantities` (`quantity-account`), in the item's own unit, and
@@ -140,8 +156,8 @@ statement. `account-types` names the five statement types.
 Tested by:
 
 - "each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each" (`backend/test/core-api.test.ts`)
-- "the product accounts nest by item, location and each hierarchy of a product shape; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
-- "a location's space in each storage tier is an account, virtual until its capacity is set, which posts to it" (`backend/test/core-api.test.ts`)
+- "the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
+- "a location's storage is an account per space, any combination of hierarchies' values, virtual until its capacity is set" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 
@@ -330,7 +346,7 @@ does not balance.
 | `bank-items` | account, statement-date, postings | the bank's own items on a statement, each to the bank account or its category's account | |
 | `translation` | date, postings | foreign balances translated into the reporting currency (`preview-translation`) | |
 | `space-conversion` | location, from, to, quantity, to-quantity \| reference | the first tier's Installed the quantity; the second's Remaining what it converts to | the first tier's Remaining; the second's Installed |
-| `storage-definition` | location, tier, delta | the tier's Remaining the change | its Installed |
+| `storage-definition` | location, space, delta | the space's Remaining the change | its Installed |
 
 `invoicing` posts under the invoice's reference and date; for a
 counterparty in a foreign currency the account and the tax account are

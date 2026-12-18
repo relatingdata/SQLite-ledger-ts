@@ -141,60 +141,63 @@ test('each mandatory header is a total account over Miscellaneous and the Cartes
   assert.deepEqual([balance('Write-offs', 'Miscellaneous'), balance('Expense', 'Miscellaneous'), balance('Write-offs', 'Snow')], ['700', '300', '50']);
 });
 
-test('the product accounts nest by item, location and each hierarchy of a product shape; any of them opens on its first posting, by hand or not', async () => {
+test('the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); };
   await ok('createBusiness', 'Hail', '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', 'Hail', 'Actual');
+  await ok('createHierarchy', '', 'Division', 'Locations');
+  await ok('createHierarchyValue', '', 'Division', 'North', '');
   await ok('createHierarchy', '', 'Category', 'Items');
   await ok('createHierarchyValue', '', 'Category', 'Rainwear', '');
-  await ok('createHierarchyValue', '', 'Category', 'Footwear', '');
   await ok('createHierarchy', '', 'Size', 'Items');
   await ok('createHierarchyValue', '', 'Size', 'Small', '');
   await ok('createHierarchyValue', '', 'Size', 'Large', '');
   await ok('createUncategorizedItem', '', 'Umbrella');
   await ok('createUncategorizedItem', '', 'Boots');
   await ok('setHierarchyTag', 'Umbrella', 'Category', 'Rainwear');
-  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail', '100', '10');
-  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail', '100', '10');
-  await ok('defineProductShape', '', 'Category,Category,Size,Size');
+  await ok('createAndConfigureLocation', '', 'Main Street', 'Brisbane', 'Retail', '', '');
+  await ok('createAndConfigureLocation', '', 'Pier', 'Brisbane', 'Retail', '', '');
+  await ok('setHierarchyTag', 'Main Street', 'Division', 'North');
+  // Size tells one umbrella from another: a product shape names it.
+  await ok('defineProductShape', '', 'Size,Size');
   const accounts = async () => readCsv((await call(token, 'getAccounts')).body.slice(3));
   const under = (rows: Record<string, string>[], path: string) =>
     rows.filter((r) => r.path.startsWith(`Income › Sales Revenue › ${path}`)).map((r) => `${r.path.slice('Income › Sales Revenue › '.length)}${r.header === 'true' ? ' (total)' : ''}${r.virtual === 'true' ? ' (virtual)' : ''}`);
 
-  // Umbrella is Rainwear, its tag; Boots has none, so every Category.
+  // Division over Location, Category over Item, then Size: Main Street is
+  // North's, Pier no division's; Umbrella is Rainwear, Boots no category's.
   let rows = await accounts();
-  assert.deepEqual(under(rows, 'Umbrella › Pier'), [
-    'Umbrella › Pier (total) (virtual)', 'Umbrella › Pier › Rainwear (total) (virtual)',
-    'Umbrella › Pier › Rainwear › Small (virtual)', 'Umbrella › Pier › Rainwear › Large (virtual)',
+  assert.deepEqual(under(rows, 'North › Main Street › '), [
+    'North › Main Street › Rainwear (total) (virtual)', 'North › Main Street › Rainwear › Umbrella (total) (virtual)',
+    'North › Main Street › Rainwear › Umbrella › Small (virtual)', 'North › Main Street › Rainwear › Umbrella › Large (virtual)',
+    'North › Main Street › Miscellaneous (total) (virtual)', 'North › Main Street › Miscellaneous › Boots (total) (virtual)',
+    'North › Main Street › Miscellaneous › Boots › Small (virtual)', 'North › Main Street › Miscellaneous › Boots › Large (virtual)',
   ]);
-  assert.deepEqual(under(rows, 'Boots › Pier › ').map((p) => p.replace(' (virtual)', '')), [
-    'Boots › Pier › Rainwear (total)', 'Boots › Pier › Rainwear › Small', 'Boots › Pier › Rainwear › Large',
-    'Boots › Pier › Footwear (total)', 'Boots › Pier › Footwear › Small', 'Boots › Pier › Footwear › Large',
-  ]);
-  const large = rows.find((r) => r.path === 'Income › Sales Revenue › Umbrella › Pier › Rainwear › Large')!;
-  assert.deepEqual([large.postable, large.post_as], ['true', 'Sales Revenue › Umbrella › Pier › Rainwear › Large']);
+  assert.ok(under(rows, 'Miscellaneous › Pier › Rainwear › Umbrella › Large').length === 1);
+  const large = rows.find((r) => r.path === 'Income › Sales Revenue › North › Main Street › Rainwear › Umbrella › Large')!;
+  assert.deepEqual([large.postable, large.post_as], ['true', 'Sales Revenue › North › Main Street › Rainwear › Umbrella › Large']);
 
   // By hand: a virtual account's path opens it and the totals above it; a
   // total is refused.
   const post = (lines: string[]) => callCore([`createRecurringJournal,,,J-${lines.length},2026-07-01,monthly,Adjust,1`, ...lines].map(csvEscapeLine).join('\n'), token);
-  assert.equal((await post(['Write-offs › Umbrella,5,Adjust,', 'Cash and Bank,-5,Adjust,'])).status, 400);
-  const opened = await post(['Write-offs › Umbrella › Pier › Rainwear › Large,700,Adjust,', 'Cash and Bank,-700,Adjust,']);
+  assert.equal((await post(['Write-offs › North,5,Adjust,', 'Cash and Bank,-5,Adjust,'])).status, 400);
+  const opened = await post(['Write-offs › Miscellaneous › Pier › Rainwear › Umbrella › Large,700,Adjust,', 'Cash and Bank,-700,Adjust,']);
   assert.equal(opened.status, 200, opened.body);
   await ok('listRecurringJournals');
   // Not by hand: a purchase gives no size, so Miscellaneous.
   await ok('cashPurchaseSimple', '', 'Main Street', 'Umbrella', '5', '100', '');
   rows = await accounts();
   const at = (path: string) => rows.find((r) => r.path === path);
-  assert.deepEqual([at('Expense › Write-offs › Umbrella › Pier › Rainwear › Large')?.balance_minor, at('Expense › Write-offs › Umbrella › Pier')?.virtual], ['700', 'false']);
-  assert.equal(at('Expense › Write-offs › Umbrella › Main Street')?.virtual, 'true');
-  assert.equal(at('Asset › Inventory › Umbrella › Main Street › Rainwear › Miscellaneous')?.balance_minor, '500');
+  assert.deepEqual([at('Expense › Write-offs › Miscellaneous › Pier › Rainwear › Umbrella › Large')?.balance_minor, at('Expense › Write-offs › Miscellaneous › Pier')?.virtual], ['700', 'false']);
+  assert.equal(at('Expense › Write-offs › North › Main Street')?.virtual, 'true');
+  assert.equal(at('Asset › Inventory › North › Main Street › Rainwear › Umbrella › Miscellaneous')?.balance_minor, '500');
 
   // A statement's lines name a product's account by its whole product.
   assert.match((await call(token, 'getTrialBalance')).body, /Umbrella at Pier \\u\{2014\} Rainwear \\u\{2014\} Large/);
 });
 
-test('a location\'s space in each storage tier is an account, virtual until its capacity is set, which posts to it', async () => {
+test('a location\'s storage is an account per space, any combination of hierarchies\' values, virtual until its capacity is set', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   await ok('createBusiness', 'Frost', '2026-27', 'sole trader', 'AUD', '', '');
@@ -202,13 +205,30 @@ test('a location\'s space in each storage tier is an account, virtual until its 
   await ok('createAndConfigureLocation', '', 'Cellar', 'Hobart', 'Retail', '', '');
   const storage = async () => readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage')
     .map((r) => `${r.path} ${r.balance_minor}${r.virtual === 'true' ? ' (virtual)' : ''}`);
-  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0 (virtual)', 'Storage › Cellar › Bottle 0 (virtual)', 'Storage › Cellar › Carton 0 (virtual)']);
+  // No space defined: no storage.
+  assert.deepEqual(await storage(), []);
+  // Spaces are what the business defines: here Temperature × Container.
+  await ok('createHierarchy', '', 'Temperature', 'Items');
+  await ok('createHierarchyValue', '', 'Temperature', 'Cold', '');
+  await ok('createHierarchyValue', '', 'Temperature', 'Ambient', '');
+  await ok('createHierarchy', '', 'Container', 'Items');
+  await ok('createHierarchyValue', '', 'Container', 'Keg', '');
+  await ok('defineProductShape', '', 'Temperature,Temperature,Container,Container');
+  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0 (virtual)',
+    'Storage › Cellar › Keg 0 (virtual)', 'Storage › Cellar › Keg › Cold 0 (virtual)', 'Storage › Cellar › Keg › Ambient 0 (virtual)']);
   // Setting a capacity posts it (storage-definition); a change posts the difference.
+  await ok('setStorageCapacity', '', 'Cellar', 'Temperature,Temperature,Container,Container', 'Cold,Keg', '40');
+  await ok('setStorageCapacity', '', 'Cellar', 'Temperature,Temperature,Container,Container', 'Cold,Keg', '30');
+  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0',
+    'Storage › Cellar › Keg 0', 'Storage › Cellar › Keg › Cold 30', 'Storage › Cellar › Keg › Ambient 0 (virtual)']);
+  // A product received with those values takes that space.
+  await ok('createUncategorizedItem', '', 'Lager');
+  await ok('receiveIntoStorageStock', 'Cellar', '', '', '', 'Lager', '4', '', 'Cold,Keg', 'Temperature,Temperature,Container,Container');
+  assert.match(await ok('getStorageSpaceReport'), /Cellar,SPACE-KEG-COLD,30,4,26,true/);
+  // A location's bottle capacity is the Bottle value of the Storage Tier hierarchy.
   await ok('saveLocation', 'Cellar', '', 'Hobart', 'Retail', 'false', '120', '', 'Australia/Hobart');
-  assert.deepEqual(await storage(), ['Storage 0', 'Storage › Cellar 0', 'Storage › Cellar › Bottle 120', 'Storage › Cellar › Carton 0 (virtual)']);
-  await ok('saveLocation', 'Cellar', '', 'Hobart', 'Retail', 'false', '80', '', 'Australia/Hobart');
-  assert.deepEqual((await storage())[2], 'Storage › Cellar › Bottle 80');
-  assert.match(await ok('getLocationByName', 'Cellar'), /^ok,Cellar,Hobart,Retail,80,,/);
+  assert.ok((await storage()).includes('Storage › Cellar › Bottle 120'));
+  assert.match(await ok('getLocationByName', 'Cellar'), /^ok,Cellar,Hobart,Retail,120,,/);
   // Never posted to by hand.
   assert.equal(readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage' && r.postable === 'true').length, 0);
 });

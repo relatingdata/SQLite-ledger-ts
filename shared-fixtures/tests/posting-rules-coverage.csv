@@ -26,6 +26,8 @@
 "Check Profit And Loss Totals","${business}","Actual","","","10000","35800","@api"
 "Set Exchange Rate","${business}","SPACE-CARTON","SPACE-BOTTLE","120000","120000","@api"
 "Convert Storage Space","${business}","Actual","Cellar","","Carton","Bottle","2","","@api"
+# A storage space is any combination of values; here the Storage Tier's Carton.
+"Set Storage Capacity","${business}","Cellar","Storage Tier,Storage Tier","Carton","20","@api"
 "Check Trial Balance Balanced","${business}","Actual",""
 "Close Books","${business}","Actual","2026-12-31","Retained Earnings","@api"
 "Create Ledger","${business}","Next","@api"

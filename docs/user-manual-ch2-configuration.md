@@ -38,14 +38,14 @@ Sales Revenue, Cost of Goods Sold, Inventory and Write-offs are total
 accounts: nothing is posted to them, they add up what is under them.
 Under each there is a Miscellaneous account, for what belongs to no
 item and no location, and then an account for every combination the
-business can trade in, nested: each item, under it each location, and
-under that each value of every hierarchy a product shape names (a
-Category, a Size, a Package --- a Division or a Category is no
-different from any other). An item that is in a category, or a location
-in a division, is only ever under that one; a size it does not say
-comes in every size. So Sales Revenue › Umbrella › Main Street ›
-Rainwear › Large is the large umbrella's sales at Main Street, and
-Sales Revenue › Umbrella adds up every umbrella sold anywhere.
+business can trade in, nested: each division, the locations in it,
+each category, the items in it, and then whatever tells one of an item
+apart from another --- a Size, a Package --- the hierarchies a product
+shape names. A location or item that has no division or category is
+under Miscellaneous at that level. So Sales Revenue › North › Main
+Street › Rainwear › Umbrella › Large is the large umbrellas sold at
+Main Street, and Sales Revenue › North adds up everything the North
+division sold.
 
 None of these accounts exists until something is posted to it --- a
 sale, a purchase, a write-off, or a General Journal line --- and the
@@ -59,9 +59,13 @@ and Profit and Loss name each such account by its whole combination
 (*Umbrella at Main Street — Rainwear — Large*), one line each.
 
 A location's storage is shown the same way, under **Storage** at the
-end of the chart: each location, and its space in bottles and in
-cartons. Setting a location's capacity creates that account; a
-capacity never set stays virtual.
+end of the chart: each location, and under it every storage space the
+business has defined --- any combination of values of its hierarchies,
+such as Cold × Keg, or a bottle or carton capacity. The **Storage
+Capacity** form on the Locations page sets a location's capacity in a
+space, which creates that account; a capacity never set stays virtual.
+Receiving a product whose values include a space's (a Cold Keg) takes
+up that space.
 
 ![Creating a new business, with a real Chart of Accounts prototype selected for reuse.](manual-images/m_new_business.png)
 

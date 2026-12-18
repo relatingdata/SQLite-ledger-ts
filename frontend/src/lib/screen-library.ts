@@ -41,6 +41,7 @@ import {
   getItemLocation,
   listItemSources,
   setHierarchyTag,
+  setStorageCapacity,
   getHierarchyAssignments,
   setItem,
   getItem,
