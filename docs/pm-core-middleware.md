@@ -897,6 +897,7 @@ thing a page does in several gestures:
 | `createUserSimple`, `setUserRolesSimple` | a user who can sign in, with roles (a comma-separated list); a user's roles |
 | `createHierarchySimple`, `createHierarchyValueSimple`, `createItemGroupValue`, `addItemGroupValueViaStructurePopup`, `addLocationGroupValueViaStructurePopup` | a hierarchy of items or locations; a value of one (made if not there) |
 | `createHierarchyValueWithin`, `setHierarchyParentSimple`, `setLocationGroup`, `tagItemHierarchy` | a value made within another; an item, location or value put in a value of a hierarchy |
+| `setAddressSimple` | a contact's or location's address of a type, its lines one by one (`setTypedAddress` takes them as a record) |
 | `saveHierarchyPrototypeSimple`, `createHierarchyFromPrototypeSimple` | a hierarchy kept as a prototype; a hierarchy made from one |
 | `addDepartmentViaStructurePopup`, `deleteDepartmentViaStructurePopup`, `assignEmployeeDepartmentViaStructurePopup`, `setEmployeeManagerViaStructurePopup` | the Structure screen's department popup: a department, its removal, an employee's department and manager |
 | `renameEntitySimple` | a thing renamed by its name (and its parent's, where two share a name) |

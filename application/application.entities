@@ -295,9 +295,6 @@
         (againstOuter :Behaviour
           (Code . "(choices, v) => againstAxis(choices, v.outerAxis ?? '')")
           (Doc . "/** The axes the outer axis allows: on the other side from it. */"))
-        (otherThanFrom :Behaviour
-          (Code . "(choices, v) => choices.filter((c) => c.value !== v.fromLocation)")
-          (Doc . "/** Every location but fromLocation. */"))
         (otherThanLedgerA :Behaviour
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.ledgerA)")
           (Doc . "/** Every ledger but the one chosen as ledger A. */"))
@@ -471,6 +468,15 @@
                    }")
           (Doc . "/** Adds a POS terminal (terminalName, its currency terminalCurrency)
                    * to the store chosen (location), and chooses it. */"))
+        (addRule :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.ruleUse || !v.ruleHierarchy) throw new Error(t('Choose a use and a hierarchy.'));
+                     const name = await addLocationRule(c.business, v.ruleUse, v.ruleHierarchy, v.ruleFrom ?? '', v.ruleTo ?? '', v.ruleSame === 'yes' ? 'yes' : '');
+                     return { message: `${t('Added.')} ${name.name}` };
+                   }")
+          (Doc . "/** Adds a location rule: for a use (ruleUse), stated in a hierarchy
+                   * (ruleHierarchy), the value moved from (ruleFrom) and to (ruleTo),
+                   * and whether both are the same (ruleSame). */"))
         (addStructureItemHierarchy :Behaviour
           (Code . "async (c, v) => {
                      const name = v.itemHierarchyName?.trim() ?? '';
@@ -518,6 +524,13 @@
           (Doc . "/** Approves a draft purchase invoice (key: its id): posts it to the
                    * expense account (expenseAccount) and the tax account (taxAccount,
                    * Sales Tax Payable when none is given). */"))
+        (bindAddress :Behaviour
+          (Code . "async (c, v) => {
+                     await bindAddressLine(c.business, v.addressLine || 'city', v.lineHierarchy ?? '');
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** Binds an address line (addressLine) to a hierarchy (lineHierarchy),
+                   * or unbinds it (none). */"))
         (bookTime :Behaviour
           (Code . "async (c, v) => {
                      if (!v.job) throw new Invalid(t('Choose the job first.'));
@@ -1089,6 +1102,13 @@
                      await deleteItemSource(Number(v.key));
                    }")
           (Doc . "/** Removes an item source (key: its id). */"))
+        (removeRule :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.ruleName) throw new Error(t('Choose a rule.'));
+                     await removeLocationRule(c.business, v.ruleName);
+                     return { message: t('Removed.') };
+                   }")
+          (Doc . "/** Removes the location rule chosen (ruleName). */"))
         (removeTaxRate :Behaviour
           (Code . "async (c, v) => {
                      await removeTaxRate(asBusinessName(c.business), v.key);
@@ -1498,6 +1518,10 @@
       (formRecords :Behaviours
         (Doc . "/** The records of a forms Section with Each. */")
         (Type . "(c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>")
+        (addressBindings :Behaviour
+          (Code . "async (c) =>
+                     (await listAddressBindings(c.business)).map((b) => ({ key: b.line, title: b.line, values: {}, options: {}, readonly: true, cells: { line: b.line, hierarchy: t(b.hierarchy) } }))")
+          (Doc . "/** The address lines the business binds to its hierarchies. */"))
         (bankCurrencyPairs :Behaviour
           (Code . "async (_c, _p, v) => {
                      if (!v?.created) return [];
@@ -1591,6 +1615,13 @@
           (Doc . "/** The business's other location hierarchies (but the one shown,
                    * hierarchy), each with the value of it the location picked (picked) is
                    * tagged with. */"))
+        (locationRules :Behaviour
+          (Code . "async (c) =>
+                     (await listLocationRules(c.business)).map((r) => ({
+                       key: r.name, title: r.name, values: {}, options: {}, readonly: true,
+                       cells: { rule: r.name, use: t(r.use), hierarchy: t(r.hierarchy), from: r.from ? t(r.from) : t('Any'), to: r.use === 'Point of Sale' ? '' : r.to ? t(r.to) : t('Any'), same: r.same ? t('Same') : '' },
+                     }))")
+          (Doc . "/** The business's location rules. */"))
         (outstandingPurchases :Behaviour
           (Code . "(c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? '', v?.amount ?? '')")
           (Doc . "/** The provider's (party) posted purchases with something outstanding,
@@ -2224,8 +2255,13 @@
           (Doc . "/** The display language chosen (language): the screen's words in it,
                    * remembered in this browser, and its text direction. */"))
         (fromLocationChanged :Behaviour
-          (Code . "async (_c, v) => ({ values: { toLocation: '' }, info: await onHandAtFrom(v) })")
-          (Doc . "/** A new location to leave from: the destination must be chosen again. */"))
+          (Code . "async (c, v) => ({
+                     values: { toLocation: '' },
+                     choices: { toLocation: v.fromLocation ? (await allowedLocations(c.business, 'Transfer', v.fromLocation)).map((n) => ({ value: n, label: n })) : undefined },
+                     info: await onHandAtFrom(v),
+                   })")
+          (Doc . "/** A new location to leave from: the destination must be chosen again,
+                   * from the other locations the business's Transfer rules allow. */"))
         (innerAxisChanged :Behaviour
           (Code . "(c, v) => keepAxesApart(c, v, 'innerAxis')")
           (Doc . "/** The inner axis changed: the outer one stays only on the other side. */"))
@@ -2421,7 +2457,7 @@
                        { title: t('Banking Details'), table: 'banks', rows: r.bankAccounts.map((b) => line(b.name, { name: b.name, routing: b.routingDetail, number: b.accountNumber })) },
                        lines('Currencies', [`${t('Home currency')}: ${r.homeCurrency ?? '\\u2014'}`, ...(r.secondaryCurrencies.length > 0 ? [`${t('Also trades in')}: ${r.secondaryCurrencies.join(', ')}`] : [])]),
                        lines('Hierarchies', r.hierarchies.map((h) => `${t(h.hierarchy)}${h.of ? ` (${t(h.of)})` : ''}: ${h.values.length > 0 ? h.values.join(', ') : t('None recorded.')}`)),
-                       { title: t('Locations'), table: 'locations', rows: r.locations.map((l) => line(l.name, { name: l.name })) },
+                       { title: t('Locations'), table: 'locations', rows: r.locations.map((l) => line(l.name, { name: l.name, groups: l.groups })) },
                        lines('Products', r.products),
                        lines('Notes to the Financial Statements', r.notes.map((n) => n.text)),
                      ] }] };
@@ -3040,14 +3076,19 @@
           (Doc . "/** The item prototypes a new item hierarchy can start from. */"))
         (items :Behaviour (Code . "async (business) => named((await listItems(business)).rows)"))
         (journalAccounts :Behaviour
-          (Code . "async (business, ledger) =>
-                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable).map((a) => ({ value: a.post_as, label: `${(a.post_as === a.name ? t(a.name) : a.post_as === a.parent ? `${t(a.parent)} \u2014 ${t(a.name)}` : a.post_as.split(' \u203a ').map((s) => t(s)).join(' \u203a '))}${a.unit ? ` (${a.unit})` : ''}` }))")
+          (Code . "async (business, ledger) => {
+                     const accounts = (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable).map((a) => ({ value: a.post_as, label: `${a.post_as.split(' \u203a ').map((s) => t(s)).join(' \u203a ')}${a.unit ? ` (${a.unit})` : ''}` }));
+                     const taken = new Set(accounts.map((a) => a.value));
+                     const items = (await listItems(business)).rows.filter((i) => !taken.has(i.name)).map((i) => ({ value: i.name, label: t(i.name) }));
+                     return [...accounts, ...items];
+                   }")
           (Doc . "/** The accounts a General Journal line can post to: postable accounts
-                   * with no children (a header's Miscellaneous by its header's name,
-                   * shown under it), of the business's own Chart of Accounts prototype,
+                   * with no children, each by the name it is posted to (a header's
+                   * Miscellaneous by its header's name), of the business's own Chart of Accounts prototype,
                    * and accounts with no prototype at all; a rollover's ledger node is
                    * not a child, and is not offered. Each names its number and, when it
-                   * has one, its currency. */"))
+                   * has one, its currency. And each item, by its name: its Inventory
+                   * with no location, as the backend takes it (account-named). */"))
         (languages :Behaviour
           (Code . "async () => (await getLanguages()).map((l) => ({ value: l.name, label: l.name }))")
           (Doc . "/** The languages, by name. */"))
@@ -3063,14 +3104,21 @@
           (Doc . "/** The ledgers of a business (given as the first argument). */"))
         (locationEntries :Behaviour
           (Code . "async (business) =>
-                     (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name }))")
-          (Doc . "/** The business's locations. */"))
+                     (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name, note: (l.classes ?? []).join(' \u00b7 ') || undefined }))")
+          (Doc . "/** The business's locations, each noting the values of the business's
+                   * hierarchies it is in. */"))
         (locationHierarchies :Behaviour
           (Code . "async (business) => hierarchiesOf(await getHierarchy(business), 'Locations').map((h) => ({ value: h.hierarchy, label: h.hierarchy }))")
           (Doc . "/** The business's location hierarchies, by name. */"))
         (locationPrototypes :Behaviour
           (Code . "async () => (await listHierarchyPrototypes()).filter((p) => p.of === 'Locations').map((p) => ({ value: p.prototype, label: `${t('From')} ${p.prototype}` }))")
           (Doc . "/** The prototypes a location hierarchy can start from. */"))
+        (locationRuleNames :Behaviour
+          (Code . "async (business) => (await listLocationRules(business)).map((r) => ({ value: r.name, label: r.name }))")
+          (Doc . "/** The business's location rules, by name. */"))
+        (locationUses :Behaviour
+          (Code . "async () => ['Point of Sale', 'Restock', 'Transfer'].map((u) => ({ value: u, label: t(u) }))")
+          (Doc . "/** What a location rule governs. */"))
         (locations :Behaviour
           (Code . "async (business) => (await listLocations(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name }))"))
         (manufacturers :Behaviour
@@ -3109,14 +3157,6 @@
                    * location hierarchy shown) can move: a location within a value or
                    * none, a value within another value it does not hold or at the top,
                    * an employee into a department or none. */"))
-        (otherLocations :Behaviour
-          (Code . "async (from) => {
-                     if (!from) return [];
-                     const all = await listLocations(asBusinessName(session.current?.businessName ?? ''));
-                     return all.filter((l) => l.name !== from).map((l) => ({ value: l.name, label: l.name }));
-                   }")
-          (Doc . "/** The session business's locations but one (given as the first
-                   * argument); none until it is. */"))
         (parentableEntities :Behaviour
           (Code . "async () => {
                      const es = await getEntityTree();
@@ -3126,6 +3166,9 @@
                    }")
           (Doc . "/** Every entity a parent or relation can be: all but the Vocabulary's
                    * childless children (and Vocabulary itself). */"))
+        (posLocations :Behaviour
+          (Code . "async (business) => (await allowedLocations(business, 'Point of Sale', '')).map((n) => ({ value: n, label: t(n) }))")
+          (Doc . "/** The locations the business's Point of Sale rules allow to sell. */"))
         (posTerminals :Behaviour
           (Code . "async (location) =>
                      location
@@ -3165,6 +3208,11 @@
                    }")
           (Doc . "/** The business's reporting periods, from its financial-year start and
                    * reporting frequency (none when it has not stored them). */"))
+        (restockDestinations :Behaviour
+          (Code . "async (from) => from ? (await allowedLocations(session.current?.businessName ?? '', 'Restock', from)).map((n) => ({ value: n, label: n })) : []")
+          (Doc . "/** Where a location (given as the first argument) can restock: the
+                   * other locations the business's Restock rules allow; none until
+                   * it is given. */"))
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
@@ -3199,7 +3247,12 @@
           (Doc . "/** Every customer and provider, by name. */"))
         (unshippedDispatches :Behaviour
           (Code . "async (business, ledger) => (await listUnshippedDispatches(asBusinessName(business), asLedgerName(ledger))).map((d) => ({ value: d.reference, label: `${d.reference} \\u2014 ${d.customer} (${d.transdate})` }))")
-          (Doc . "/** The dispatches not shipped yet. */")))
+          (Doc . "/** The dispatches not shipped yet. */"))
+        (valuesOfHierarchy :Behaviour
+          (Code . "async (hierarchy) =>
+                     hierarchy ? ((await getHierarchy(asBusinessName(session.current?.businessName ?? ''))).find((h) => h.hierarchy === hierarchy)?.values ?? []).map((x) => ({ value: x, label: t(x) })) : []")
+          (Doc . "/** The values of a hierarchy (given as the first argument); none until
+                   * it is given. */")))
       (states :Behaviours
         (Doc . "/** A forms screen's state, from its parameters: a name its sections'
                  * When State matches, and lines to show. */")
@@ -3836,6 +3889,23 @@
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . hierarchyName) (Type . select))
         (- :Parameter (Name . valueName) (Type . text)))
+      (addLocationRule :Call
+        (Client . addLocationRule)
+        (Do . (lambda (businessName use hierarchyName fromValue toValue sameValue)
+                ;; A rule the business states in its own hierarchies for one
+                ;; use of its locations (add-location-rule).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (add-location-rule i (trimmed use) (trimmed hierarchyName) (trimmed fromValue) (trimmed toValue)
+                                                                    (lists:member (string:lowercase (trimmed sameValue)) (list #"yes" #"true"))))))))))
+        (Reads . "(f): { name: string } => ({ name: f[0] })")
+        (Takes . "businessName: string, use: string, hierarchyName: string, fromValue: string, toValue: string, sameValue: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . use))
+        (- :Parameter (Name . hierarchyName))
+        (- :Parameter (Name . fromValue))
+        (- :Parameter (Name . toValue))
+        (- :Parameter (Name . sameValue)))
       (addOrUpdateItemSource :Call
         (Client . addOrUpdateItemSource)
         (Do . (lambda (itemName manufacturerName vendorName vendorSku vendorUpc priceMinor currency packageQuantity isPreferred preferenceNotes)
@@ -3907,6 +3977,19 @@
         (- :Parameter (Name . "String(allocatedMinor)"))
         (- :Parameter (Name . allocationDate))
         (- :Parameter (Name . paymentAccount)))
+      (allowedLocations :Call
+        (As . table)
+        (Client . allowedLocations)
+        (Do . (lambda (businessName use fromLocation)
+                ;; The locations the business's rules for a use allow: where a
+                ;; location can move stock to, or (no location) where it can sell.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name") (lists:map (lambda (n) (list n)) (allowed-locations i use (trimmed fromLocation)))))))
+        (Reads . "(f): string => f.name")
+        (Takes . "businessName: string, use: string, fromLocation: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . use))
+        (- :Parameter (Name . fromLocation)))
       (approvePayableSimple :Call
         (Do . (lambda (businessName ledger expenseAccount reference)
                 (post-invoice (inst session businessName ledger) reference expenseAccount 'undefined) 'ok))
@@ -3947,6 +4030,21 @@
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . employeeName) (Type . text))
         (- :Parameter (Name . departmentName) (Type . select)))
+      (bindAddressLine :Call
+        (Client . bindAddressLine)
+        (Do . (lambda (businessName line hierarchyName)
+                ;; An address line (city, region, postal_code, country) bound to
+                ;; one of the business's hierarchies, or (none named) unbound.
+                (let ((i (inst session businessName 'undefined)) (h (trimmed hierarchyName)))
+                  (if (not (lists:member line (address-lines))) (refuse #"An address line is city, region, postal_code or country."))
+                  (if (andalso (not (blank? h)) (=:= (existing i #"Hierarchy" h) 'undefined)) (not-found (cat (list #"No hierarchy named \"" h #"\"."))))
+                  (core:transaction (core)
+                    (lambda () (relate i (id (thing-in i #"Address Lines" line #"Address Line")) #"Hierarchy" (if (blank? h) 'null h))))
+                  'ok)))
+        (Takes . "businessName: string, line: string, hierarchyName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . line))
+        (- :Parameter (Name . hierarchyName)))
       (bookTimeToJob :Call
         (Client . bookTimeToJob)
         (Do . (lambda (businessName ledger job reference employee hours date)
@@ -4239,6 +4337,7 @@
                  (reference (free-reference i (cat (list #"POS-" date))))
                  (k (length lines)))
               (if (=:= lines '()) (refuse #"A sale needs at least one line."))
+              (if (not (blank? locationName)) (require-move-allowed i #"Point of Sale" locationName 'undefined))
               (let* ((total (core:transaction (core)
                             (lambda ()
                               (element 2 (lists:foldl
@@ -4468,7 +4567,7 @@
         (Client . createHierarchy)
         (Do . (lambda (businessName hierarchyName of)
               (let ((i (inst session businessName 'undefined)))
-              (if (not (lists:member of (list #"Items" #"Locations" #"Contacts"))) (refuse #"A hierarchy is of Items, Locations or Contacts."))
+              (if (not (lists:member of (hierarchy-kinds))) (refuse #"A hierarchy is of Items, Locations, Contacts or Anything."))
               (core:transaction (core) (lambda () (hierarchy i (string:trim hierarchyName) of)))
               (tuple 'row (list (string:trim hierarchyName))))))
         (Reads . "(f): { name: string } => ({ name: f[0] })")
@@ -4494,7 +4593,7 @@
         (- :Parameter (Name . hierarchyName) (Type . text)))
       (createHierarchySimple :Call
         (Do . (lambda (businessName hierarchyName of)
-                (if (not (lists:member of (list #"Items" #"Locations" #"Contacts"))) (refuse #"of must be one of Items, Locations, Contacts."))
+                (if (not (lists:member of (hierarchy-kinds))) (refuse #"of must be one of Items, Locations, Contacts, Anything."))
                 (hierarchy (inst session businessName 'undefined) hierarchyName of) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . hierarchyName) (Type . text))
@@ -5058,6 +5157,7 @@
         (Do . (lambda (runReference businessName ledger warehouseName retailOutletName transdate)
               (let ((i (inst session businessName ledger)))
               (if (=:= lines '()) (refuse #"Nothing to dispatch."))
+              (require-move-allowed i #"Restock" warehouseName retailOutletName)
               (core:transaction (core)
               (lambda ()
                 (lists:foreach (lambda (lk)
@@ -5414,7 +5514,7 @@
                               (encode-list (funcall split (value-or (id b) #"Secondary Currencies" #"") #"[\\s|,]+"))
                               (encode-list (lists:map (lambda (h) (encode-list (list (name h) (or-blank (hierarchy-kind i (name h))) (encode-list (hierarchy-values h)))))
                                                       (hierarchies-of i)))
-                              (encode-list (lists:map (lambda (l) (encode-list (list (name l)))) (locations-of i)))
+                              (encode-list (lists:map (lambda (l) (encode-list (list (name l) (cat (lists:join #", " (classes-of i l)))))) (locations-of i)))
                               (encode-list (lists:map (fun name 1) (items-of i)))
                               (encode-list (lists:filtermap (lambda (c) (case (string:prefix (name c) #"Answer: ")
                                                                           ('nomatch 'false)
@@ -5440,7 +5540,7 @@
           (Parse . "decodeRecordList(['hierarchy', 'of', 'values'], f[7]).map((r) => ({ hierarchy: r.hierarchy, of: (r.of || undefined) as HierarchyKind | undefined, values: decodeStringList(r.values) }))"))
         (- :Field
           (Name . locations)
-          (Parse . "decodeRecordList(['name'], f[8]).map((r) => ({ name: r.name }))"))
+          (Parse . "decodeRecordList(['name', 'groups'], f[8]).map((r) => ({ name: r.name, groups: r.groups }))"))
         (- :Field (Name . products) (Parse . "decodeStringList(f[9])"))
         (- :Field (Name . chartOfAccountsPrototype) (Parse . "f[11] || null"))
         (- :Field
@@ -6878,6 +6978,16 @@
         (- :Parameter (Name . item) (Type . select))
         (- :Parameter (Name . location) (Type . select))
         (- :Parameter (Name . quantity) (Type . text)))
+      (listAddressBindings :Call
+        (As . table)
+        (Client . listAddressBindings)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"line" #"hierarchy")
+                         (lists:map (lambda (b) (list (element 1 b) (element 2 b))) (address-bindings i))))))
+        (Reads . "(f): { line: string; hierarchy: string } => ({ line: f.line, hierarchy: f.hierarchy })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listAddressTypes :Call
         (As . table)
         (Client . listAddressTypes)
@@ -7103,14 +7213,25 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . "String(limit)"))
         (- :Parameter (Name . "String(offset)")))
+      (listLocationRules :Call
+        (As . table)
+        (Client . listLocationRules)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"use" #"hierarchy" #"from" #"to" #"same")
+                         (lists:map (lambda (r) (cons (name r) (lists:map (lambda (k) (value-or (id r) k #"")) (list #"Use" #"Hierarchy" #"From" #"To" #"Same"))))
+                                    (location-rules i 'any))))))
+        (Reads . "(f): { name: string; use: string; hierarchy: string; from: string; to: string; same: boolean } => ({ name: f.name, use: f.use, hierarchy: f.hierarchy, from: f.from, to: f.to, same: f.same === 'yes' })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listLocations :Call
         (As . table)
         (Client . listLocations)
         (Do . (lambda (businessName)
               (let ((i (inst session businessName 'undefined)))
-              (tuple 'table (++ (record-header #"Location") (list #"is_billing_address"))
-                   (lists:map (lambda (l) (location-row i l)) (records-of i #"Location"))))))
-        (Reads . "(f): LocationRecord => ({ name: f.name, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, })")
+              (tuple 'table (++ (record-header #"Location") (list #"is_billing_address" #"classes"))
+                   (lists:map (lambda (l) (++ (location-row i l) (list (cat (lists:join #", " (classes-of i l)))))) (records-of i #"Location"))))))
+        (Reads . "(f): LocationRecord => ({ name: f.name, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, classes: f.classes ? f.classes.split(', ') : [] })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
       (listPendingCustomers :Call
@@ -7378,11 +7499,17 @@
               (let ((i (inst session businessName ledger)))
               (core:transaction (core)
               (lambda ()
-                (case (shape-of definitionDimensions)
-                  ((cons (tuple _ h) _) (lists:foreach (lambda (v) (value-of i h v)) (++ (field-list containerValues) (field-list unitValues))))
-                  (_ 'ok))
-                (container-opening i (map 'location locationName 'item itemName
-                                          'containers (case (n cartonsOpened) (0 1) (c c)) 'units (n unitsProduced)))))
+                ;; The container's space freed and the units' taken: the values
+                ;; of the hierarchy the definition names.
+                (let ((h (case (shape-of definitionDimensions)
+                           ((cons (tuple _ h) _) h)
+                           (_ (refuse #"Opening containers names the hierarchy of their values.")))))
+                  (lists:foreach (lambda (v) (value-of i h v)) (++ (field-list containerValues) (field-list unitValues)))
+                  (container-opening i (map 'location locationName 'item itemName
+                                            'from (lists:map (lambda (v) (tuple h v)) (field-list containerValues))
+                                            'containers (case (n cartonsOpened) (0 1) (c c))
+                                            'to (lists:map (lambda (v) (tuple h v)) (field-list unitValues))
+                                            'units (n unitsProduced))))))
               'ok)))
         (Sends . "input.business, input.ledger, input.location, input.item, encodeShape(input.definitionDimensions), encodeStringList(input.containerValues), String(input.cartonsOpened), encodeStringList(input.unitValues), String(input.unitsProduced), input.reference")
         (Takes . "input: {
@@ -7475,6 +7602,7 @@
       (posSaleAtTerminalSimple :Call
         (Do . (lambda (businessName locationName terminalName itemName quantity unitPriceMinor transdate)
                 (let ((i (inst session businessName 'undefined)))
+                  (require-move-allowed i #"Point of Sale" locationName 'undefined)
                   (sell i (trade (map 'item itemName 'location locationName 'quantity (n quantity) 'unit (n unitPriceMinor)
                                       'date (optional transdate) 'currency (terminal-currency i locationName terminalName))))
                   'ok)))
@@ -7497,6 +7625,7 @@
       (posSalePaidInSimple :Call
         (Do . (lambda (businessName locationName terminalName paidIn itemName quantity unitPriceMinor transdate)
                 (let ((i (inst session businessName 'undefined)))
+                  (require-move-allowed i #"Point of Sale" locationName 'undefined)
                   (sell i (trade (map 'item itemName 'location locationName 'quantity (n quantity) 'unit (n unitPriceMinor)
                                       'date (optional transdate) 'currency (sale-currency i locationName terminalName paidIn))))
                   'ok)))
@@ -8038,6 +8167,17 @@
         (Do . (lambda (reference) (set-quote-status (inst session 'undefined 'undefined) reference #"rejected")))
         (Takes . "reference: string")
         (- :Parameter (Name . reference)))
+      (removeLocationRule :Call
+        (Client . removeLocationRule)
+        (Do . (lambda (businessName ruleName)
+                (let* ((i (inst session businessName 'undefined))
+                       (r (existing i #"Location Rules" ruleName)))
+                  (if (=:= r 'undefined) (not-found (cat (list #"No location rule \"" ruleName #"\"."))))
+                  (core:transaction (core) (lambda () (relate i (id r) #"Retired" 'true)))
+                  'ok)))
+        (Takes . "businessName: string, ruleName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ruleName)))
       (removeTaxRate :Call
         (Client . removeTaxRate)
         (Do . (lambda (businessName taxName) (remove-tax-rate (inst session businessName 'undefined) taxName)))
@@ -8279,6 +8419,21 @@
         (Reads . "(f): { new_level: number } => ({ new_level: Number(f[0]) })")
         (Takes . "counterparty: string")
         (- :Parameter (Name . counterparty)))
+      (setAddressSimple :Call
+        (Do . (lambda (holderName addressType companyName addressLine1 addressLine2 city region postalCode country)
+                (set-typed (inst session 'undefined 'undefined) holderName #"Addresses" #"Address Types" #"Address Type" addressType
+                           (list #"business_name" #"address_line1" #"address_line2" #"city" #"region" #"postal_code" #"country")
+                           (list companyName addressLine1 addressLine2 city region postalCode country))
+                'ok))
+        (- :Parameter (Name . holderName) (Type . text))
+        (- :Parameter (Name . addressType) (Type . text))
+        (- :Parameter (Name . companyName) (Type . text))
+        (- :Parameter (Name . addressLine1) (Type . text))
+        (- :Parameter (Name . addressLine2) (Type . text))
+        (- :Parameter (Name . city) (Type . text))
+        (- :Parameter (Name . region) (Type . text))
+        (- :Parameter (Name . postalCode) (Type . text))
+        (- :Parameter (Name . country) (Type . text)))
       (setBomComponent :Call
         (Client . setBomComponent)
         (Code . "async (itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[] }> => ({
@@ -8899,6 +9054,20 @@
       (switchSession :Call
         (Do . (lambda (businessName ledger)
                 (set-session session businessName (if (blank? ledger) #"Actual" ledger)))))
+      (tagAddress :Call
+        (Client . tagAddress)
+        (Do . (lambda (holderName addressType hierarchyName valueName)
+                ;; A contact's or location's address put in a value of a
+                ;; hierarchy (of Anything, or of what holds it).
+                (let* ((i (inst session 'undefined 'undefined))
+                       ((tuple a branch) (address-node i holderName addressType)))
+                  (core:transaction (core) (lambda () (group-thing i a branch hierarchyName (value-of i hierarchyName valueName))))
+                  'ok)))
+        (Takes . "holderName: string, addressType: string, hierarchyName: string, valueName: string")
+        (- :Parameter (Name . holderName))
+        (- :Parameter (Name . addressType))
+        (- :Parameter (Name . hierarchyName))
+        (- :Parameter (Name . valueName)))
       (tagItemHierarchy :Call
         (Do . (lambda (businessName itemName hierarchyName valueName) (set-group (inst session businessName 'undefined) itemName hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -8913,8 +9082,9 @@
       (transferItems :Call
         (Client . transferItems)
         (Do . (lambda (businessName ledger itemName fromLocationName toLocationName quantity reference unused)
-              (stock-transfer (inst session businessName ledger)
-                          (map 'item itemName 'from fromLocationName 'to toLocationName 'quantity (n quantity) 'reference reference))
+              (let ((i (inst session businessName ledger)))
+                (require-move-allowed i #"Transfer" fromLocationName toLocationName)
+                (stock-transfer i (map 'item itemName 'from fromLocationName 'to toLocationName 'quantity (n quantity) 'reference reference)))
               'ok))
         (Doc . "// UNUSED (checkpoint 426): no references found anywhere. Commented out, not deleted. See docs/unused-functions.md
                 // export const dispatchItems = (
@@ -8933,9 +9103,10 @@
         (- :Parameter (Name . undefined)))
       (transferItemsSimple :Call
         (Do . (lambda (businessName itemName fromLocationName toLocationName quantity reference ledger)
-                (stock-transfer (inst session businessName ledger)
-                                (map 'item itemName 'from fromLocationName 'to toLocationName 'quantity (n quantity)
-                                     'reference (if (blank? reference) (cat (list #"TRANSFER-" itemName)) reference)))
+                (let ((i (inst session businessName ledger)))
+                  (require-move-allowed i #"Transfer" fromLocationName toLocationName)
+                  (stock-transfer i (map 'item itemName 'from fromLocationName 'to toLocationName 'quantity (n quantity)
+                                     'reference (if (blank? reference) (cat (list #"TRANSFER-" itemName)) reference))))
                 'ok))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . itemName) (Type . select))
@@ -9047,7 +9218,9 @@
     (Components
       (AddressList :Component
         ("Calls deleteTypedAddress" > /Root/Application/Calls/deleteTypedAddress)
+        ("Calls getHierarchy" > /Root/Application/Calls/getHierarchy)
         ("Calls getTypedAddresses" > /Root/Application/Calls/getTypedAddresses)
+        ("Calls listAddressBindings" > /Root/Application/Calls/listAddressBindings)
         ("Calls listAddressTypes" > /Root/Application/Calls/listAddressTypes)
         ("Calls setTypedAddress" > /Root/Application/Calls/setTypedAddress)
         (Source . "frontend/src/lib/components/AddressList.svelte")
@@ -9367,6 +9540,28 @@
                        ((tuple y2 m2 d2) (calendar:gregorian_days_to_date n)))
                   (iolist_to_binary (io_lib:format "~4..0B-~2..0B-~2..0B" (list y2 m2 d2)))))))
       (add-days-from :Function (Do . (lambda (date days) (add-days date days))))
+      (add-location-rule :Function
+        (Do . (lambda (i use h from to same)
+                ;; A location rule: for a use, the hierarchy it is stated in, the
+                ;; value the location moved from (or sold at) is in, the value
+                ;; the one moved to is in, and whether both are in the same.
+                (if (not (lists:member use (location-uses))) (refuse #"A location rule is for Point of Sale, Restock or Transfer."))
+                (if (=:= (existing i #"Hierarchy" h) 'undefined) (not-found (cat (list #"No hierarchy named \"" h #"\"."))))
+                (lists:foreach (lambda (v) (if (andalso (not (blank? v)) (=:= (value-node i h v) 'undefined))
+                                             (not-found (cat (list #"No value \"" v #"\" in " h #".")))))
+                               (list from to))
+                (if (andalso (=:= use #"Point of Sale") (orelse (not (blank? to)) same))
+                  (refuse #"A point-of-sale rule names only the value the location is in."))
+                (if (andalso (blank? from) (blank? to) (not same)) (refuse #"A location rule names a value, or Same."))
+                (let* ((rule-name (cat (list use #": " h #": " (if (blank? from) #"any" from)
+                                             (if (=:= use #"Point of Sale") #""
+                                               (cat (list #" to " (if (blank? to) #"any" to) (if same #" (same)" #"")))))))
+                       (r (thing-in i #"Location Rules" rule-name #"Location Rule")))
+                  (relate i (id r) #"Retired" 'null)
+                  (lists:foreach (lambda (p) (relate i (id r) (element 1 p) (if (blank? (element 2 p)) 'null (element 2 p))))
+                                 (list (tuple #"Use" use) (tuple #"Hierarchy" h) (tuple #"From" from) (tuple #"To" to)
+                                       (tuple #"Same" (if same #"yes" #""))))
+                  rule-name))))
       (add-word :Function
         (Do . (lambda (i word)
                 ;; A word of the vocabulary the session changes: the
@@ -9375,6 +9570,28 @@
                 (case (vocabulary-word i word)
                   ('undefined (thing i word (id (if (global? i) (ensure i #"Vocabulary" (id (at (list #"Application")))) (branch i #"Vocabulary"))) #"Word"))
                   (found found)))))
+      (address-bindings :Function
+        (Do . (lambda (i)
+                ;; Each address line the business binds to one of its
+                ;; hierarchies, as #(Line Hierarchy).
+                (case (existing-branch i #"Address Lines")
+                  ('undefined '())
+                  (root (lists:filtermap (lambda (l) (case (value (id l) #"Hierarchy") ('undefined 'false) (#"" 'false) (h (tuple 'true (tuple (name l) h)))))
+                                         (things (id root) #"Address Line")))))))
+      (address-lines :Function
+        (Do . (lambda ()
+                ;; The lines of an address that can be bound to a hierarchy.
+                (list #"city" #"region" #"postal_code" #"country"))))
+      (address-node :Function
+        (Do . (lambda (i holder-name address-type)
+                ;; A contact's or location's address of a type, and the branch
+                ;; its holder is of.
+                (let* ((holder (contact-or-location i holder-name))
+                       (folder (child (id holder) #"Addresses"))
+                       (a (if (=:= folder 'undefined) 'undefined (child (id folder) address-type))))
+                  (if (=:= a 'undefined)
+                    (not-found (cat (list #"\"" holder-name #"\" has no " address-type #" address."))))
+                  (tuple a (thing-branch i holder))))))
       (age-bucket :Function
         (Do . (lambda (overdue terms)
                 (if (=:= terms 0)
@@ -9429,6 +9646,16 @@
                   (folder (sum (lambda (a) (if (orelse (=:= as-of 'undefined) (=< (value-or (id a) #"Date" #"") as-of))
                                              (or-zero (number-of (id a) #"Amount")) 0))
                                (children (id folder))))))))
+      (allowed-locations :Function
+        (Do . (lambda (i use from)
+                ;; The locations a use allows: other than one location, where
+                ;; that location can move to (from blank: each location itself).
+                (lists:filtermap (lambda (l)
+                                   (cond ((blank? from) (if (move-allowed? i use (name l) 'undefined) (tuple 'true (name l)) 'false))
+                                         ((=:= (name l) from) 'false)
+                                         ((move-allowed? i use from (name l)) (tuple 'true (name l)))
+                                         ('true 'false)))
+                                 (locations-of i)))))
       (anything :Function
         (Do . (lambda (i wanted)
                 ;; Anything of the business that can be put in a group, by name.
@@ -9555,6 +9782,20 @@
                                  'quantity (if (=:= sold 0) 'undefined sold)
                                  'unit-price (if (=:= sold 0) 'undefined (round-half-up (/ revenue sold)))
                                  'amount revenue 'tax tax))))))))
+      (bind-address-lines :Function
+        (Do . (lambda (i record branch fields values)
+                ;; An address saved: each line bound to a hierarchy is a value
+                ;; of it, and the address is grouped in that value.
+                (lists:foreach
+                  (lambda (b)
+                    (let* (((tuple line h) b)
+                           (text (case (lists:keyfind line 1 (lists:zip fields (lists:sublist (++ values (lists:duplicate (length fields) #"")) (length fields))))
+                                   ('false #"") ((tuple _ x) (string:trim x)))))
+                      (if (blank? text) (relate i (id record) h 'null)
+                        (case (value-node i h text)
+                          ('undefined (refuse (cat (list #"\"" text #"\" is not a value of " h #"."))))
+                          (v (group-thing i record branch h v))))))
+                  (address-bindings i)))))
       ("blank?" :Function
         (Do . (lambda (text) (orelse (=:= text 'undefined) (=:= (string:trim text) #"")))))
       (bom-table :Function
@@ -9589,6 +9830,15 @@
                   (relate i (id account) #"Bank Account" (id bank))
                   (if (andalso (=/= home 'undefined) (=/= currency home)) (relate i (id account) #"Unit" currency))
                   account))))
+      (business-ledgers :Function
+        (Do . (lambda (i)
+                ;; The instance of each of the business's ledgers, for the same
+                ;; user; the instance itself when it has none listed.
+                (case (existing-branch i #"Ledgers")
+                  ('undefined (list i))
+                  (root (case (things (id root) #"Ledger")
+                          ('() (list i))
+                          (ls (lists:map (lambda (l) (for-ledger i (name l))) ls))))))))
       (business-of :Function (Do . (lambda (i) (core:get (core) (core:business i)))))
       (business-users :Function
         (Do . (lambda (i)
@@ -9702,6 +9952,12 @@
                   home))))
       (child :Function (Do . (lambda (parent name) (core:child (core) parent name))))
       (children :Function (Do . (lambda (parent) (core:children (core) parent))))
+      (classes-of :Function
+        (Do . (lambda (i t)
+                ;; The values a thing is in, one per hierarchy that groups it, in
+                ;; the order the hierarchies were made.
+                (lists:filtermap (lambda (h) (case (related (id t) (name h)) ('undefined 'false) (v (tuple 'true (name v)))))
+                                 (hierarchies-of i)))))
       (classify-statement-line :Function
         (Do . (lambda (description amount)
                 (cond ((=/= (re:run description #"fee|charge|commission" '(caseless)) 'nomatch) #"Bank Charges")
@@ -10005,12 +10261,16 @@
                 ;; and Other Expenses accounts.
                 (if (=:= (existing i #"Hierarchy" hierarchy-name) 'undefined)
                   (not-found (cat (list #"No hierarchy named \"" hierarchy-name #"\"."))))
-                (let* ((v (group-value i hierarchy-name department-name))
-                       (accounts (thing i department-name (id (department-folder i)) #"Account")))
-                  (relate i (id accounts) #"Department" (id v))
-                  (lists:foreach (lambda (a)
-                                   (relate i (id (thing i a (id accounts) #"Account")) #"Department" (id v)))
-                                 (list #"Payroll" #"Other Expenses"))
+                (let ((v (group-value i hierarchy-name department-name)))
+                  (relate i (id v) #"Is Department" #"yes")
+                  ;; Its accounts, in every ledger of the business.
+                  (lists:foreach
+                    (lambda (il)
+                      (let ((accounts (thing il department-name (id (department-folder il)) #"Account")))
+                        (relate il (id accounts) #"Department" (id v))
+                        (lists:foreach (lambda (a) (relate il (id (thing il a (id accounts) #"Account")) #"Department" (id v)))
+                                       (list #"Payroll" #"Other Expenses"))))
+                    (business-ledgers i))
                   v))))
       (create-employee :Function
         (Do . (lambda (i employee-name location-name)
@@ -10235,9 +10495,13 @@
       (delete-department :Function
         (Do . (lambda (i department-name)
                 (let* ((v (department-value i department-name))
-                       (folder (lists:search (lambda (a) (case (related (id a) #"Department") ('undefined 'false) (d (=:= (id d) (id v)))))
-                                             (things (id (department-folder i)) #"Account")))
-                       (accounts (case folder ((tuple 'value f) (++ (all (id f) #"Account") (list f))) ('false '()))))
+                       (accounts (lists:flatmap
+                                   (lambda (il)
+                                     (case (lists:search (lambda (a) (case (related (id a) #"Department") ('undefined 'false) (d (=:= (id d) (id v)))))
+                                                         (things (id (department-folder il)) #"Account"))
+                                       ((tuple 'value f) (++ (all (id f) #"Account") (list f)))
+                                       ('false '())))
+                                   (business-ledgers i))))
                   (lists:foreach (lambda (a) (if (core:has_lines (core) (id a))
                                                (refuse (cat (list #"\"" department-name #"\" has postings and cannot be deleted.")))))
                                  accounts)
@@ -10271,9 +10535,10 @@
       (department-values :Function
         (Do . (lambda (i)
                 ;; The values of any hierarchies that are departments: those
-                ;; with accounts of their own under Departments.
-                (lists:filtermap (lambda (a) (case (related (id a) #"Department") ('undefined 'false) (v (tuple 'true v))))
-                                 (things (id (department-folder i)) #"Account")))))
+                ;; the business made one (create-department), whatever the
+                ;; ledger; each ledger opens its accounts.
+                (lists:flatmap (lambda (h) (lists:filter (lambda (v) (=:= (value (id v) #"Is Department") #"yes")) (things (id h) #"Value")))
+                               (hierarchies-of i)))))
       (departments :Function
         (Do . (lambda (i) (lists:sort (lists:map (fun name 1) (department-values i))))))
       (discard-draft-invoice :Function
@@ -10595,6 +10860,15 @@
         (Do . (lambda (i thing-name hierarchy-name)
                 (let ((t (case (value-node i hierarchy-name thing-name) ('undefined (anything i thing-name)) (v v))))
                   (if (=:= t 'undefined) 'undefined (value (id t) hierarchy-name))))))
+      (group-thing :Function
+        (Do . (lambda (i t branch hierarchy-name v)
+                ;; Puts a thing (of a branch, or an address of a thing of it) in
+                ;; a value of a hierarchy: a hierarchy of Items, Locations or
+                ;; Contacts takes only those; one of Anything, or not said, any.
+                (let ((kind (hierarchy-kind i hierarchy-name)))
+                  (if (andalso (lists:member kind (list #"Items" #"Locations" #"Contacts")) (=/= kind branch))
+                    (refuse (cat (list #"\"" hierarchy-name #"\" is a hierarchy of " (string:lowercase kind) #"; \"" (name t) #"\" is not one."))))
+                  (relate i (id t) hierarchy-name (id v))))))
       (group-value :Function
         (Do . (lambda (i hierarchy-name v) (thing i v (id (hierarchy i hierarchy-name 'undefined)) #"Value"))))
       (hash-password :Function
@@ -10624,12 +10898,18 @@
                   h))))
       (hierarchy-kind :Function
         (Do . (lambda (i hierarchy-name)
-                ;; What a hierarchy is of, Items or Locations, if it records it.
+                ;; What a hierarchy is of (Items, Locations, Contacts or
+                ;; Anything), if it records it.
                 (case (existing i #"Hierarchy" hierarchy-name)
                   ('undefined 'undefined)
                   (h (case (related (id h) #"Hierarchy Of")
                        ('undefined 'undefined)
-                       (t (if (lists:member (name t) (list #"Items" #"Locations")) (name t) 'undefined))))))))
+                       (t (if (lists:member (name t) (hierarchy-kinds)) (name t) 'undefined))))))))
+      (hierarchy-kinds :Function
+        (Do . (lambda ()
+                ;; What a hierarchy can be of: its members are of that branch,
+                ;; or anything at all.
+                (list #"Items" #"Locations" #"Contacts" #"Anything"))))
       (hierarchy-names :Function
         (Do . (lambda (i)
                 ;; The business's hierarchies' names, in the order they were made.
@@ -10638,25 +10918,32 @@
                   (b (lists:map (fun name 1) (things (id b) #"Hierarchy")))))))
       (hierarchy-tree :Function
         (Do . (lambda (i hierarchy-name)
-                ;; Every value, then every item or location in one, each as
-                ;; #(Name Kind Parent), Parent undefined at the top.
+                ;; Every value, then every item, location, contact or address
+                ;; in one, each as #(Name Kind Parent), Parent undefined at the
+                ;; top; an address is named "Holder: Type".
                 (case (existing i #"Hierarchy" hierarchy-name)
                   ('undefined '())
                   (h (let* ((values (things (id h) #"Value"))
-                            (ids (lists:map (fun id 1) values)))
+                            (ids (lists:map (fun id 1) values))
+                            (member-in (lambda (t label kind)
+                                         (case (related (id t) hierarchy-name)
+                                           ('undefined '())
+                                           (p (if (lists:member (id p) ids) (list (tuple label kind (name p))) '()))))))
                        (++ (lists:map (lambda (v) (tuple (name v) #"value" (value (id v) hierarchy-name))) values)
                            (lists:flatmap
                              (lambda (pair)
                                (let (((tuple b kind) pair))
                                  (case (existing-branch i b)
                                    ('undefined '())
-                                   (root (lists:filtermap
+                                   (root (lists:flatmap
                                            (lambda (t)
-                                             (case (related (id t) hierarchy-name)
-                                               ('undefined 'false)
-                                               (p (if (lists:member (id p) ids) (tuple 'true (tuple (name t) kind (name p))) 'false))))
+                                             (++ (funcall member-in t (name t) kind)
+                                                 (case (child (id t) #"Addresses")
+                                                   ('undefined '())
+                                                   (folder (lists:flatmap (lambda (a) (funcall member-in a (cat (list (name t) #": " (name a))) #"address"))
+                                                                          (children (id folder)))))))
                                            (things (id root) 'any))))))
-                             (list (tuple #"Locations" #"location") (tuple #"Items" #"item"))))))))))
+                             (list (tuple #"Locations" #"location") (tuple #"Items" #"item") (tuple #"Contacts" #"contact"))))))))))
       (hierarchy-value :Function
         (Do . (lambda (i hierarchy-name v)
                 (let ((h (existing i #"Hierarchy" hierarchy-name)))
@@ -11039,6 +11326,17 @@
                 ;; The location as its kind declares it, then whether it is the
                 ;; business's billing location.
                 (++ (record-row l #"Location") (list (=:= (value (core:business i) #"Billing Location") (name l)))))))
+      (location-rules :Function
+        (Do . (lambda (i use)
+                ;; The business's location rules for a use (any use: 'any).
+                (case (existing-branch i #"Location Rules")
+                  ('undefined '())
+                  (root (lists:filter (lambda (r) (orelse (=:= use 'any) (=:= (value-or (id r) #"Use" #"") use)))
+                                      (things (id root) #"Location Rule")))))))
+      (location-uses :Function
+        (Do . (lambda ()
+                ;; What a location rule governs.
+                (list #"Point of Sale" #"Restock" #"Transfer"))))
       (locations-of :Function (Do . (lambda (i) (records-of i #"Location"))))
       (locked-through :Function
         (Do . (lambda (i account)
@@ -11169,6 +11467,16 @@
                   (if (> d last)
                     (calendar:gregorian_days_to_date (+ (calendar:date_to_gregorian_days y2 m2 last) (- d last)))
                     (tuple y2 m2 d))))))
+      ("move-allowed?" :Function
+        (Do . (lambda (i use from to)
+                ;; Whether the business's rules for a use allow it: for each
+                ;; hierarchy its rules name, one of them matches. No rules, no
+                ;; limit.
+                (let ((rules (location-rules i use)))
+                  (lists:all (lambda (h)
+                               (lists:any (lambda (r) (rule-matches? i r from to))
+                                          (lists:filter (lambda (r) (=:= (value-or (id r) #"Hierarchy" #"") h)) rules)))
+                             (lists:usort (lists:map (lambda (r) (value-or (id r) #"Hierarchy" #"")) rules)))))))
       (movement-space :Function
         (Do . (lambda (i of delta)
                 ;; The space a movement of a product into or out of its location
@@ -12210,6 +12518,12 @@
         (Do . (lambda (date)
                 (if (=:= (re:run date #"^\\d{4}-\\d{2}-\\d{2}$") 'nomatch)
                   (refuse (cat (list #"The year-end date must be given as YYYY-MM-DD, not \"" date #"\".")))))))
+      (require-move-allowed :Function
+        (Do . (lambda (i use from to)
+                (if (not (move-allowed? i use from to))
+                  (refuse (if (=:= to 'undefined)
+                            (cat (list #"The business's location rules do not allow " (string:lowercase use) #" at \"" from #"\"."))
+                            (cat (list #"The business's location rules do not allow " (string:lowercase use) #" from \"" from #"\" to \"" to #"\"."))))))))
       (require-new-account-name :Function
         (Do . (lambda (i wanted)
                 (if (=:= wanted #"") (refuse #"An account needs a name."))
@@ -12296,6 +12610,20 @@
         (Do . (lambda (x)
                 ;; Halves up, as the screens round.
                 (if (is_integer x) x (floor (+ x 0.5))))))
+      ("rule-matches?" :Function
+        (Do . (lambda (i r from to)
+                ;; Whether a move from one location to another (or, to
+                ;; undefined, a location itself) keeps to a rule: the first in
+                ;; its From value, the second in its To value, both in the same
+                ;; value when it says Same.
+                (let* ((h (value-or (id r) #"Hierarchy" #""))
+                       (fv (related (id (location i from)) h))
+                       (tv (if (=:= to 'undefined) 'undefined (related (id (location i to)) h)))
+                       (in (lambda (v wanted) (orelse (blank? wanted) (within-value? v (value-node i h wanted) h)))))
+                  (andalso (funcall in fv (value-or (id r) #"From" #""))
+                           (orelse (=:= to 'undefined) (funcall in tv (value-or (id r) #"To" #"")))
+                           (orelse (=/= (value-or (id r) #"Same" #"") #"yes")
+                                   (andalso (=/= fv 'undefined) (=/= tv 'undefined) (=:= (id fv) (id tv)))))))))
       (sale-call :Function
         (Do . (lambda (session businessName locationName itemName quantity unitPriceMinor ledger)
                 (sell (inst session businessName ledger)
@@ -12433,14 +12761,7 @@
                    (let ((t (anything i thing-name)))
                      (if (=:= t 'undefined)
                        (not-found (cat (list #"Nothing named \"" thing-name #"\" to put in " hierarchy-name #"."))))
-                     (let* ((kind (hierarchy-kind i hierarchy-name))
-                            (loc (existing i #"Locations" thing-name))
-                            (is-location (andalso (=/= loc 'undefined) (=:= (id loc) (id t)))))
-                       (if (andalso (=:= kind #"Locations") (not is-location))
-                         (refuse (cat (list #"\"" hierarchy-name #"\" is a hierarchy of locations; \"" thing-name #"\" is not one."))))
-                       (if (andalso (=:= kind #"Items") is-location)
-                         (refuse (cat (list #"\"" hierarchy-name #"\" is a hierarchy of items; \"" thing-name #"\" is a location."))))
-                       (relate i (id t) hierarchy-name (id (value-of i hierarchy-name v))))))
+                     (group-thing i t (thing-branch i t) hierarchy-name (value-of i hierarchy-name v))))
                   (own
                    (let ((parent (value-node i hierarchy-name v)))
                      (if (=:= parent 'undefined) (not-found (cat (list #"No value \"" v #"\" in " hierarchy-name #"."))))
@@ -12527,10 +12848,12 @@
                   (refuse (cat (list #"\"" type #"\" is not one of the " (string:lowercase types) #"."))))
                 (core:transaction (core)
                   (lambda ()
-                    (let ((record (ensure i type (id (ensure i folder (id (contact-or-location i holder-name)))))))
+                    (let* ((holder (contact-or-location i holder-name))
+                           (record (ensure i type (id (ensure i folder (id holder))))))
                       (relate i (id record) #"Retired" 'null)
                       (lists:foreach (lambda (fv) (relate i (id record) (element 1 fv) (if (blank? (element 2 fv)) 'null (string:trim (element 2 fv)))))
-                                     (lists:zip fields (lists:sublist (++ values (lists:duplicate (length fields) #"")) (length fields))))))))))
+                                     (lists:zip fields (lists:sublist (++ values (lists:duplicate (length fields) #"")) (length fields))))
+                      (if (=:= folder #"Addresses") (bind-address-lines i record (thing-branch i holder) fields values))))))))
       (set-user-roles :Function
         (Do . (lambda (i username roles)
                 ;; A user holds exactly the roles named, each the business's
@@ -12993,6 +13316,17 @@
                      (core:relate i (id made) #"Kind" (kind-id kind))
                      made))
                   (found found)))))
+      (thing-branch :Function
+        (Do . (lambda (i t)
+                ;; The branch a thing is one of: Items, Locations or Contacts,
+                ;; or undefined for anything else.
+                (lists:foldl (lambda (b found)
+                               (if (=/= found 'undefined) found
+                                 (case (existing i b (name t))
+                                   ('undefined 'undefined)
+                                   (x (if (=:= (id x) (id t)) b 'undefined)))))
+                             'undefined
+                             (list #"Items" #"Locations" #"Contacts")))))
       (thing-in :Function
         (Do . (lambda (i branch-name wanted kind) (thing i wanted (id (branch i branch-name)) kind))))
       (things :Function
@@ -13133,6 +13467,10 @@
                   (tuple (sum (lambda (b) (max 0 (element 3 b))) balances)
                          (sum (lambda (b) (max 0 (- (element 3 b)))) balances)
                          (lists:map (lambda (b) (tuple (id (element 1 b)) (statement-name (element 1 b)) (element 2 b) (element 3 b))) balances))))))
+      (trimmed :Function
+        (Do . (lambda (x)
+                ;; A text trimmed; nothing, when none was given.
+                (if (blank? x) #"" (string:trim x)))))
       (type-names :Function
         (Do . (lambda (branch-name kind) (lists:map (fun name 1) (things (id (at (list #"Application" branch-name))) kind)))))
       (type-of :Function
@@ -13357,6 +13695,12 @@
         (Do . (lambda (i job-name)
                 (let ((header (thing i #"Work in Progress" (id (chart-account i #"Asset")) #"Account")))
                   (thing i (cat (list #"Work in Progress " (em-dash) #" " job-name)) (id header) #"Account")))))
+      ("within-value?" :Function
+        (Do . (lambda (v f hierarchy-name)
+                ;; Whether a value is a value, or is within it, in a hierarchy.
+                (cond ((orelse (=:= v 'undefined) (=:= f 'undefined)) 'false)
+                      ((=:= (id v) (id f)) 'true)
+                      ('true (within-value? (related (id v) hierarchy-name) f hierarchy-name))))))
       (words-of :Function
         (Do . (lambda (vocabulary) (if (=:= vocabulary 'undefined) '() (things (id vocabulary) #"Word")))))
       (xml-escape :Function
@@ -13367,6 +13711,7 @@
     (Kinds
       (Account)
       (Action)
+      ("Address Line")
       ("Address Type")
       ("Bank Account")
       (Behaviour)
@@ -13406,6 +13751,7 @@
         (Doc . "A business's location: a shop, a warehouse, an office. Kept under its Locations.")
         (Under . Locations)
         (a0 :Field (Name . timezone) (Relation . Timezone)))
+      ("Location Rule")
       ("Menu Link")
       ("Menu Section" (Ordered > /Root/Active))
       (Milestone)
@@ -13557,7 +13903,7 @@
         (- :"Menu Link" (Href . "/setup/users") (Label . Users) ("Required Roles" . Administrator))
         (- :"Menu Link"
           (Href . "/locations")
-          (Label . Warehouses)
+          (Label . Locations)
           ("Required Roles" . Administrator))
         (- :"Menu Link"
           (Href . "/setup/bank-accounts")
@@ -13580,6 +13926,10 @@
         (- :"Menu Link"
           (Href . "/setup/hierarchy")
           (Label . "Hierarchies & Products")
+          ("Required Roles" . Administrator))
+        (- :"Menu Link"
+          (Href . "/setup/location-rules")
+          (Label . "Location Rules")
           ("Required Roles" . Administrator))
         (- :"Menu Link"
           (Href . "/setup/vocabulary")
@@ -14274,7 +14624,7 @@
         (- :Field (Name . homeCurrency) (Type . "string | null"))
         (- :Field (Name . secondaryCurrencies) (Type . "string[]"))
         (- :Field (Name . hierarchies) (Type . "HierarchyWithValues[]"))
-        (- :Field (Name . locations) (Type . "{ name: string }[]"))
+        (- :Field (Name . locations) (Type . "{ name: string; groups: string }[]"))
         (- :Field (Name . products) (Type . "string[]"))
         (- :Field (Name . chartOfAccountsPrototype) (Type . "string | null"))
         (- :Field (Name . notes) (Type . "{ name: string; text: string }[]")))
@@ -14454,10 +14804,11 @@
         (- :Field (Name . values) (Type . number)))
       (HierarchyTreeNode :Record
         (Doc . "/** A hierarchy of the business as a tree: every value, then every
-                 * location or item in one, each with the value it is within (null at
-                 * the top) \u2014 see docs/pm-core-middleware.md, \"Values nest to any depth\". */")
+                 * location, item, contact or address (named Holder: Type) in one,
+                 * each with the value it is within (null at the top) \u2014 see
+                 * docs/pm-core-middleware.md, \"Values nest to any depth\". */")
         (- :Field (Name . name))
-        (- :Field (Name . kind) (Type . "'value' | 'location' | 'item'"))
+        (- :Field (Name . kind) (Type . "'value' | 'location' | 'item' | 'contact' | 'address'"))
         (- :Field (Name . parent) (Type . "string | null")))
       (HierarchyWithValues :Record
         (- :Field (Name . hierarchy))
@@ -16574,7 +16925,7 @@
           ("Propose Label" . "Propose the orders")
           (Title . "Stock at or below its reorder level")))
       ("/pos" :Screen (State . posSale) (Template . forms) (Title . "POS Terminal")
-        (- :Field (Choices . locations) (Default . first) (Label . Store) (Name . location))
+        (- :Field (Choices . posLocations) (Default . first) (Label . Store) (Name . location))
         (- :Field
           (Choices . posTerminals)
           ("Choices From" . location)
@@ -16892,7 +17243,8 @@
         (- :Entry (Label . "Bank Account") (Name . name) (Table . banks))
         (- :Entry (Label . "Routing Detail") (Name . routing) (Table . banks))
         (- :Entry (Label . "Account Number") (Name . number) (Table . banks))
-        (- :Entry (Label . Name) (Name . name) (Table . locations)))
+        (- :Entry (Label . Name) (Name . name) (Table . locations))
+        (- :Entry (Label . Groups) (Name . groups) (Table . locations)))
       ("/reports/cash-flow-forecast" :Screen
         ("Empty Text" . "No anticipated movements within this horizon.")
         (Intro . "A real, forward-looking projection \u2014 not the historical Cashflow Statement. Every real, outstanding invoice is assumed to land on its own due date; genuinely recurring cash movements (rent, subscriptions) are projected from their own real schedule. Home currency only, for now.")
@@ -17668,7 +18020,7 @@
             (Control . select)
             (Label . Type)
             (Name . of)
-            (Options . "Items=Of_items Locations=Of_locations Contacts=Of_contacts"))))
+            (Options . "Items=Of_items Locations=Of_locations Contacts=Of_contacts Anything=Of_anything"))))
       ("/setup/chart-of-accounts" :Screen
         ("Delete Submits" . delete)
         ("Delete When State" . editable)
@@ -17791,7 +18143,7 @@
           (a3 :Field
             (Control . select)
             (Name . of)
-            (Options . "Items=Of_items Locations=Of_locations")))
+            (Options . "Items=Of_items Locations=Of_locations Contacts=Of_contacts Anything=Of_anything")))
         (- :Section
           (Confirm . yes)
           (Delete . deleteHierarchyValue)
@@ -17849,6 +18201,95 @@
           ("Submit Label" . "Save shape")
           (a0 :Field (Name . dimension) (Placeholder . "Dimension name (e.g. Location)"))
           (a1 :Field (Name . hierarchy) (Placeholder . "Hierarchy (e.g. Location)"))))
+      ("/setup/location-rules" :Screen
+        (Intro . "Rules the business states in its own hierarchies about where its locations can sell, restock and transfer to \u2014 transfers only within the same City value, say, or restocking only from a Location Type value Warehouse to Retail. With no rule for a use, any location can. And the address lines (city, region, postal code, country) bound to a hierarchy: an address's line is then a value of it, and groups the address there.")
+        (Template . forms)
+        (Title . "Location Rules")
+        (- :Section
+          (Columns . "rule=Rule use=Use hierarchy=Hierarchy from=From to=To same=Same")
+          (Each . locationRules)
+          ("Empty Text" . "No rules: any location can sell, restock and transfer to any other.")
+          (Name . rules)
+          (Title . Rules))
+        (- :Section
+          (Action . addRule)
+          (Card . form-card)
+          (Name . addRule)
+          ("Submit Label" . "Add rule")
+          (Title . "Add a rule")
+          (a0 :Field
+            (Choices . locationUses)
+            (Control . select)
+            (Empty . "Use\u2026")
+            (Label . Use)
+            (Name . ruleUse)
+            (Reset . yes))
+          (a1 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "Hierarchy\u2026")
+            (Label . Hierarchy)
+            (Name . ruleHierarchy)
+            (Reset . yes))
+          (a2 :Field
+            (Choices . valuesOfHierarchy)
+            ("Choices From" . ruleHierarchy)
+            (Control . select)
+            (Empty . Any)
+            (Hint . "The value the location sold at, or moved from, is in.")
+            (Label . From)
+            (Name . ruleFrom)
+            (Reset . yes))
+          (a3 :Field
+            (Choices . valuesOfHierarchy)
+            ("Choices From" . ruleHierarchy)
+            (Control . select)
+            (Empty . Any)
+            (Hint . "The value the location moved to is in.")
+            (Label . To)
+            (Name . ruleTo)
+            (Reset . yes))
+          (a4 :Field
+            (Control . checkbox)
+            (Hint . "Both locations in the same value")
+            (Label . Same)
+            (Name . ruleSame)
+            (Reset . yes)))
+        (- :Section
+          (Action . removeRule)
+          (Card . form-card)
+          (Name . removeRule)
+          ("Submit Label" . Remove)
+          (Title . "Remove a rule")
+          (a0 :Field
+            (Choices . locationRuleNames)
+            (Control . select)
+            (Empty . "Rule\u2026")
+            (Label . Rule)
+            (Name . ruleName)))
+        (- :Section
+          (Columns . "line=Address_line hierarchy=Hierarchy")
+          (Each . addressBindings)
+          ("Empty Text" . "No address line is bound to a hierarchy.")
+          (Name . bindings)
+          (Title . "Address lines"))
+        (- :Section
+          (Action . bindAddress)
+          (Card . form-card)
+          (Name . bind)
+          ("Submit Label" . Bind)
+          (Title . "Bind an address line")
+          (a0 :Field
+            (Control . select)
+            (Label . "Address line")
+            (Name . addressLine)
+            (Options . "city=City_line region=Region_line postal_code=Postal_code_line country=Country_line"))
+          (a1 :Field
+            (Choices . hierarchies)
+            (Control . select)
+            (Empty . "(none)")
+            (Label . "Bound to")
+            (Name . lineHierarchy))))
       ("/setup/new-business" :Screen
         (Intro . "Creates a brand-new business and its Actual and Budget ledgers, ready to transact in. Its business type is its chart of accounts: a sole trader, a partnership and a company each record their owners differently, so their equity accounts differ; the rest of the chart is the same. The accounts of the business type chosen are listed below.")
         (State . newBusiness)
@@ -18381,7 +18822,7 @@
           (Name . warehouse)
           (Reacts . warehouseChosen))
         (- :Field
-          (Choices . otherLocations)
+          (Choices . restockDestinations)
           ("Choices From" . warehouse)
           (Empty . "Select location\u2026")
           (Label . "To location")
@@ -18619,7 +19060,6 @@
           (Choices . locations)
           (Control . choose)
           (Empty . "Select location\u2026")
-          (Filter . otherThanFrom)
           (Label . "To location")
           (Name . toLocation))
         (- :Field (Control . number) (Label . Quantity) (Name . quantity) (Reset . yes))

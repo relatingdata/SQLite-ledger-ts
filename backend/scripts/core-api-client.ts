@@ -277,6 +277,24 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   translation_matches: async (a, api) => (await api.must('getTranslation', [a.concept, a.language])).row[0] === a.translationText,
   location_in_hierarchy_group: async (a, api) => (await api.must('getGroup', [a.businessName, a.locationName, a.hierarchyName])).row[0] === a.valueName,
   in_hierarchy_value: async (a, api) => (await api.must('getGroup', [a.businessName, a.entityName, a.hierarchyName])).row[0] === a.valueName,
+  // The locations the business's rules for a use allow, from a location
+  // (or, with none, to sell): exactly those listed.
+  allowed_locations_are: async (a, api) => {
+    const allowed = (await api.must('allowedLocations', [a.businessName ?? '', a.use, a.fromLocation ?? ''])).table.map((r) => r.name);
+    return allowed.join(', ') === list(a.expected).join(', ');
+  },
+  // The values of the business's hierarchies a location is in, in order.
+  location_groups_are: async (a, api) =>
+    (await api.must('listLocations', [a.businessName ?? ''])).table.find((r) => r.name === a.locationName)?.classes === list(a.groups).join(', '),
+  // The group the stock listing, by a hierarchy, puts a location in.
+  stock_listing_group_is: async (a, api) =>
+    (await api.must('getInventoryListingByLocation', [a.businessName ?? '', a.hierarchyName])).table.find((r) => r.location === a.locationName)?.group === a.valueName,
+  // What a value of a hierarchy groups (locations, items, contacts, and
+  // addresses named Holder: Type), in any order.
+  hierarchy_members_are: async (a, api) => {
+    const members = (await api.must('getHierarchyTree', [a.businessName ?? '', a.hierarchyName])).table.filter((r) => r.kind !== 'value' && r.parent === a.valueName).map((r) => r.name).sort();
+    return members.join('|') === a.expected.split('|').map((x) => x.trim()).filter(Boolean).sort().join('|');
+  },
   hierarchy_prototype_exists: async (a, api) => (await api.must('listHierarchyPrototypes', [a.businessName])).table.some((r) => r.prototype === a.prototypeName),
   // What an invoice (either side) has outstanding.
   invoice_outstanding: async (a, api) => {

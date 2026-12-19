@@ -17,6 +17,14 @@
 # Retail's own single-shop-floor model.
 "Create Location","${business}","Raw Materials Store"
 "Create Location","${business}","Finished Goods Store"
+"Set","location","Raw Materials Store"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
+"Set","location","Finished Goods Store"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
 # One real supplier of raw aluminum/glass/timber/hardware, one real
 # trade customer buying finished assemblies.
 "Create Provider","${business}","Statewide Timber & Glass Supplies","Provider"
@@ -510,6 +518,10 @@
 # A third real location - the actual production floor, distinct from
 # both the raw-material warehouse and the finished-goods warehouse.
 "Create Location","${business}","Factory"
+"Set","location","Factory"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
 # A location hierarchy the business calls Division, with two values -
 # the warehousing locations grouped apart from the production floor -
 # named and used through the Business Structure popup's "+ New
@@ -536,7 +548,7 @@
 # bare name globally, not per-department.
 # The business's departments are values of a hierarchy of its own,
 # Workshop: nothing about departments is built in.
-"Create Hierarchy","${business}","Workshop","Contacts","@api"
+"Create Hierarchy","${business}","Workshop","Contacts"
 "Create Department Via Structure Popup","${business}","Workshop","Aluminum Cutting"
 "Rename Entity","${business}","Payroll","Aluminum Cutting — Payroll","Aluminum Cutting"
 "Rename Entity","${business}","Other Expenses","Aluminum Cutting — Other Expenses","Aluminum Cutting"

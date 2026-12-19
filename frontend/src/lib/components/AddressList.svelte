@@ -1,12 +1,26 @@
 <script lang="ts">
   import { typedLists } from '$lib/typed-lists';
-  import { translations } from '$lib/state.svelte';
+  import { session, translations } from '$lib/state.svelte';
+  import { getHierarchy, listAddressBindings } from '$lib/api';
   import TypedList from '$lib/components/TypedList.svelte';
 
   let { entityName }: { entityName: string } = $props();
   const kind = typedLists.AddressList;
 
   // Combined address box, split across address_line1/2 — see docs/pm-frontend-reference.md.
+  // The values a line bound to one of the business's hierarchies can be
+  // (Location Rules: Address lines), offered as it is typed.
+  let bound = $state<Record<string, string[]>>({});
+  $effect(() => {
+    const business = session.current?.businessName;
+    if (!business) return;
+    Promise.all([listAddressBindings(business), getHierarchy(business)])
+      .then(([bindings, hierarchies]) => {
+        bound = Object.fromEntries(bindings.map((b) => [b.line, hierarchies.find((h) => h.hierarchy === b.hierarchy)?.values ?? []]));
+      })
+      .catch(() => (bound = {}));
+  });
+
   function combinedLines(a: { address_line1?: string | null; address_line2?: string | null }): string {
     return [a.address_line1, a.address_line2].filter(Boolean).join('\n');
   }
@@ -44,13 +58,18 @@
       placeholder="e.g. Unit 4, 42 Market Street"
     ></textarea>
     <div class="row-2">
-      <input value={String(values.city ?? '')} oninput={(e) => (values.city = e.currentTarget.value)} placeholder={translations.current['City'] ?? 'City'} />
-      <input value={String(values.region ?? '')} oninput={(e) => (values.region = e.currentTarget.value)} placeholder="Region / State" />
+      <input list="addr-city-{entityName}" value={String(values.city ?? '')} oninput={(e) => (values.city = e.currentTarget.value)} placeholder={translations.current['City'] ?? 'City'} />
+      <input list="addr-region-{entityName}" value={String(values.region ?? '')} oninput={(e) => (values.region = e.currentTarget.value)} placeholder="Region / State" />
     </div>
     <div class="row-2">
-      <input value={String(values.postal ?? '')} oninput={(e) => (values.postal = e.currentTarget.value)} placeholder={translations.current['Postal code'] ?? 'Postal code'} />
-      <input value={String(values.country ?? '')} oninput={(e) => (values.country = e.currentTarget.value)} placeholder={translations.current['Country'] ?? 'Country'} />
+      <input list="addr-postal_code-{entityName}" value={String(values.postal ?? '')} oninput={(e) => (values.postal = e.currentTarget.value)} placeholder={translations.current['Postal code'] ?? 'Postal code'} />
+      <input list="addr-country-{entityName}" value={String(values.country ?? '')} oninput={(e) => (values.country = e.currentTarget.value)} placeholder={translations.current['Country'] ?? 'Country'} />
     </div>
+    {#each Object.entries(bound) as [line, choices]}
+      <datalist id="addr-{line}-{entityName}">
+        {#each choices as v}<option value={v}></option>{/each}
+      </datalist>
+    {/each}
   {/snippet}
   {#snippet display(a)}
     {#if a.business_name}<div><strong>{a.business_name}</strong></div>{/if}

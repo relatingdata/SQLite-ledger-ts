@@ -260,6 +260,63 @@ test('a department is a value of any hierarchy the business defines; none is bui
   assert.match(await ok('getLocationByName', 'Back Room'), /^ok,Back Room,Australia\/Adelaide,false$/);
 });
 
+test('a classification is data: a hierarchy groups locations, contacts and addresses, and rules stated in hierarchies limit where locations sell, restock and transfer', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const refused = async (pattern: RegExp, ...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.ok(r.status >= 400, `${args[0]} was not refused`); assert.match(r.body, pattern); };
+  const names = async (...args: string[]) => readCsv((await ok(...args)).slice(3)).map((r) => r.name);
+  await ok('createBusiness', 'Sort', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Sort', 'Actual');
+  // City groups anything; Location Type only locations.
+  await ok('createHierarchy', '', 'City', 'Anything');
+  await ok('createHierarchy', '', 'Location Type', 'Locations');
+  for (const v of ['Adelaide', 'Mount Barker']) await ok('createHierarchyValueSimple', 'Sort', 'City', v);
+  for (const v of ['Retail', 'Warehouse']) await ok('createHierarchyValueSimple', 'Sort', 'Location Type', v);
+  const places: [string, string, string][] = [['Head Office', 'Adelaide', 'Warehouse'], ['Main Street Cellar', 'Adelaide', 'Retail'], ['Mount Barker Depot', 'Mount Barker', 'Warehouse'], ['Hills Cellar', 'Mount Barker', 'Retail']];
+  for (const [l, city, type] of places) {
+    await ok('createAndConfigureLocation', '', l);
+    await ok('setLocationGroup', 'Sort', l, 'City', city);
+    await ok('setLocationGroup', 'Sort', l, 'Location Type', type);
+  }
+  const listed = readCsv((await ok('listLocations', 'Sort')).slice(3));
+  assert.equal(listed.find((r) => r.name === 'Main Street Cellar')?.classes, 'Adelaide, Retail');
+  await ok('createCustomerSimple', 'Sort', 'Gamma', '');
+  await refused(/hierarchy of locations/, 'setHierarchyTag', 'Gamma', 'Location Type', 'Retail');
+  await ok('setHierarchyTag', 'Gamma', 'City', 'Adelaide');
+  // An address's city line bound to City: a value of it, grouping the address.
+  await ok('bindAddressLine', 'Sort', 'city', 'City');
+  await refused(/not a value of City/, 'setTypedAddress', 'Gamma', 'Delivery', '', '1 Main St', '', 'Perth', '', '', '');
+  await ok('setTypedAddress', 'Gamma', 'Delivery', '', '1 Main St', '', 'Adelaide', 'SA', '5000', '');
+  await ok('setTypedAddress', 'Hills Cellar', 'Delivery', '', '9 Hill Rd', '', 'Mount Barker', '', '', '');
+  await refused(/hierarchy of locations/, 'tagAddress', 'Gamma', 'Delivery', 'Location Type', 'Retail');
+  await ok('tagAddress', 'Hills Cellar', 'Delivery', 'Location Type', 'Retail');
+  const tree = readCsv((await ok('getHierarchyTree', 'Sort', 'City')).slice(3));
+  assert.deepEqual(tree.filter((n) => n.parent === 'Adelaide').map((n) => `${n.kind}:${n.name}`).sort(),
+    ['address:Gamma: Delivery', 'contact:Gamma', 'location:Head Office', 'location:Main Street Cellar']);
+  assert.ok(tree.some((n) => n.kind === 'address' && n.name === 'Hills Cellar: Delivery' && n.parent === 'Mount Barker'));
+  // No rules, no limit.
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Transfer', 'Head Office'), ['Main Street Cellar', 'Mount Barker Depot', 'Hills Cellar']);
+  // The rules the application once had built in, stated in the business's own hierarchies.
+  await ok('addLocationRule', 'Sort', 'Transfer', 'City', '', '', 'yes');
+  await ok('addLocationRule', 'Sort', 'Restock', 'City', '', '', 'yes');
+  await ok('addLocationRule', 'Sort', 'Restock', 'Location Type', 'Warehouse', 'Retail', '');
+  await ok('addLocationRule', 'Sort', 'Point of Sale', 'Location Type', 'Retail', '', '');
+  await refused(/only the value/, 'addLocationRule', 'Sort', 'Point of Sale', 'City', 'Adelaide', 'Adelaide', '');
+  assert.equal(readCsv((await ok('listLocationRules', 'Sort')).slice(3)).length, 4);
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Transfer', 'Head Office'), ['Main Street Cellar']);
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Restock', 'Head Office'), ['Main Street Cellar']);
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Restock', 'Main Street Cellar'), []);
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Point of Sale', ''), ['Main Street Cellar', 'Hills Cellar']);
+  await refused(/do not allow transfer from \W+Head Office\W+ to \W+Mount Barker Depot/, 'transferItemsSimple', 'Sort', 'Anything', 'Head Office', 'Mount Barker Depot', '1', '', '');
+  const back = await callCore(['dispatchRestockRun,R-1,Sort,,Main Street Cellar,Head Office,', 'Anything,1'].join('\n'), token);
+  assert.match(back.body, /do not allow restock from \W+Main Street Cellar\W+ to \W+Head Office/);
+  // A return from a shop to its warehouse is one more rule.
+  await ok('addLocationRule', 'Sort', 'Restock', 'Location Type', 'Retail', 'Warehouse', '');
+  assert.deepEqual(await names('allowedLocations', 'Sort', 'Restock', 'Main Street Cellar'), ['Head Office']);
+  await ok('removeLocationRule', 'Sort', 'Transfer: City: any to any (same)');
+  assert.equal((await names('allowedLocations', 'Sort', 'Transfer', 'Head Office')).length, 3);
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');

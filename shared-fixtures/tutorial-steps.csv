@@ -26,6 +26,12 @@
 # but no division at all yet (the division field is left blank) -
 # this business genuinely has zero structure beyond one shop, for now.
 "Create Location","${business}","Main Street Cellar","@picture:retail_created"
+# Its city and its type are the business's own hierarchies, City and
+# Location Type, not anything the application builds in.
+"Set","location","Main Street Cellar"
+"Set","city","Adelaide"
+"Set","locationType","Retail"
+"Include","common/classify-location.csv"
 # The simplest possible item: a block of Ice, with NO category at all
 # - not even a "General" one. Per direct instruction, the system must
 # be able to operate with zero hierarchy (no categories, divisions, or
@@ -152,6 +158,10 @@
 # dedicated Locations screen, has no capacity fields of its own -
 # capacity can still be set afterwards on the Locations page itself).
 "Add Location Via Structure Popup","${business}","Head Office","@picture:structure_popup_location_added"
+"Set","location","Head Office"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
 # The business names its hierarchy of locations, Division, in the
 # popup's "+ New Hierarchy", and gives it its first value, "Adelaide
 # Metro", with "+ Division" (docs/user-manual-ch2-configuration.md).
@@ -173,6 +183,10 @@
 "Create Hierarchy Value","${business}","Division","South Australia"
 "Move In Business Setup","${business}","Adelaide Metro","Division","South Australia"
 "Add Location Via Structure Popup","${business}","Mount Barker Depot"
+"Set","location","Mount Barker Depot"
+"Set","city","Mount Barker"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
 "Move In Business Setup","${business}","Mount Barker Depot","Division","South Australia","@picture:business_setup_nested_divisions"
 "Check Value Within","${business}","Main Street Cellar","Division","Adelaide Metro"
 # The Division tree is saved as a prototype, for any business to start
@@ -198,7 +212,7 @@
 # snacking-adleman.md.
 # Departments are values of a hierarchy the business defines; here
 # one called Team.
-"Create Hierarchy","${business}","Team","Contacts","@api"
+"Create Hierarchy","${business}","Team","Contacts"
 "Create Department Via Structure Popup","${business}","Team","Warehouse Ops","@picture:structure_popup_department_created"
 # Jordan Lee starts out Unassigned (no department) — the popup's own
 # "Move…" action on an Employee box means "change Department" (never
@@ -277,6 +291,14 @@
 # now, not Highland Brewing Co by name - see "Cash Sale and Cash
 # Purchase" in docs/pm-core-middleware.md.
 "Cash Purchase","${business}","Head Office","Amber Ale 330ml","96","350","Actual 2027-28","@picture:cash_purchase_done"
+# Where the business's locations may sell and move stock is its own
+# rule, stated in its own hierarchies on Location Rules: transfers stay
+# within a City, restocking goes from a Warehouse to a Retail outlet in
+# its City, and only a Retail location has a till.
+"Add Location Rule","${business}","Transfer","City","","","true"
+"Add Location Rule","${business}","Restock","City","","","true"
+"Add Location Rule","${business}","Restock","Location Type","Warehouse","Retail",""
+"Add Location Rule","${business}","Point of Sale","Location Type","Retail","","","@picture:location_rules"
 # Stock Transfer: 24 bottles (1 whole carton) warehouse to retail,
 # leaving 72 at the warehouse, per Chapter 3's own numbers.
 "Transfer Items","${business}","Amber Ale 330ml","Head Office","Main Street Cellar","24","TRANSFER-AMBER-1","Actual 2027-28","@check:transfer_landed","@picture:transfer_done"

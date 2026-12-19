@@ -176,6 +176,12 @@ Receiving the order at Head Office --- through **Cash Purchase**, since this tut
 
 ![The cash purchase received and paid — 96 bottles at $3.50 each.](manual-images-tutorial/cash_purchase_done.png)
 
+## Where the locations may sell and move stock
+
+Main Street Cellar is in the City of Adelaide and is a Retail outlet; Head Office is an Adelaide Warehouse; Mount Barker Depot a Warehouse in Mount Barker. City and Location Type are this business's own hierarchies --- the application has neither built in --- and so are the rules it states in them on **Location Rules**: stock transfers stay within a City, restocking goes from a Warehouse to a Retail outlet in its City, and only a Retail location has a till.
+
+![Location Rules: the business's own rules, stated in its City and Location Type.](manual-images-tutorial/location_rules.png)
+
 ## Transferring stock from the warehouse to the retail outlet
 
 A real stock transfer moves part of what Head Office received through to Main Street Cellar, ready to actually sell --- the same, real quantity leaving the warehouse's own stock and arriving at the outlet's own stock, never duplicated or lost in transit. This tutorial's own transfer moves 24 real bottles (one whole carton's worth) of the 96 just received, leaving 72 still at Head Office, under the reference `TRANSFER-AMBER-1`.

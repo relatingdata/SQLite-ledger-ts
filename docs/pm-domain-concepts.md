@@ -10,7 +10,11 @@ suggestions in the User Manual and words in the Vocabulary. A business
 can have none, or several of each kind (Region and Store Format for its
 locations, Category and Bottle Size for its items). Each hierarchy under
 `{business} › Hierarchy` records what it is of (`Hierarchy Of`, its
-`Items` or `Locations`). `make check-hierarchy-names`
+`Items`, `Locations`, `Contacts` or `Anything`): one of the first three takes
+only things of that branch (or their addresses), one of `Anything` any
+thing at all, a City grouping locations, contacts and addresses alike
+(`hierarchy-kinds`, `group-thing`). Only a hierarchy of `Locations` or
+`Items` nests the product accounts (`product-dimensions`). `make check-hierarchy-names`
 (`scripts/check-hierarchy-names.ts`) collects every hierarchy name the
 fixtures create and fails if one appears as a string literal in
 `frontend/src`, `tui/src`, the step runner and its
@@ -19,11 +23,47 @@ Comments and a word shown through a translation lookup are not code that
 names a hierarchy; nor is a literal naming an entity of the application's
 own that a tutorial's hierarchy happens to share a name with (the gate's
 `APPLICATION_NAMES`: `Storage`, the Chart of Accounts branch of each
-location's storage accounts). The application makes no hierarchy of its
+location's storage accounts; `City`, the city line of a postal address). The application makes no hierarchy of its
 own and classifies nothing: every hierarchy --- of locations (a City, a
 State, Urban or Rural, Retail or Warehouse), of items, of storage, of
 contacts (a department) --- is one the business defines, and any of
 them is optional.
+
+## Classifications and rules are data
+
+What the application once built in --- a location's City and its
+Location Type (Retail or Warehouse), and the rules it built on them ---
+is the business's own data. A location, a contact, an item or an
+address is put in a value of any hierarchy (`set-group`, `tagAddress`);
+`classes-of` lists the values a thing is in, and the hierarchy tree
+(`hierarchy-tree`) lists every location, item, contact and address
+("Holder: Type") in each value. An address line (city, region,
+postal_code, country) bound to a hierarchy (`bindAddressLine`,
+`address-bindings`) must be one of its values, and saving the address
+puts it there (`bind-address-lines`).
+
+A **location rule** (`add-location-rule`, under `{business} › Location
+Rules`) is for one use --- Point of Sale, Restock or Transfer
+(`location-uses`) --- and is stated in one hierarchy: the value the
+location sold at or moved from is in (From), the value the one moved to
+is in (To), and whether both are in the same value (Same); a value
+within another counts as in it (`within-value?`). With no rule for a
+use there is no limit; otherwise, for each hierarchy its rules name, one
+of them must match (`move-allowed?`). `dispatchRestockRun`, the transfer
+calls and the till's sales refuse what the rules do not allow
+(`require-move-allowed`); `allowedLocations` (`allowed-locations`) gives
+the screens their choices.
+
+The tests build these classifications themselves (`shared-fixtures/common/classify-location.csv`:
+City and Location Type, both of `Anything` so that, like the built-in
+ones, they nest no product account), and
+`classification-as-data-matches-built-in` checks, output for output,
+that the data gives what the built-in code gave.
+
+Tested by:
+
+- "a classification is data: a hierarchy groups locations, contacts and addresses, and rules stated in hierarchies limit where locations sell, restock and transfer" (`backend/test/core-api.test.ts`)
+- "classification-as-data-matches-built-in" (`shared-fixtures/tests/classification-as-data-matches-built-in.csv`)
 
 ## Sale and purchase of services (non-inventory items)
 

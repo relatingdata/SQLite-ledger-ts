@@ -243,7 +243,9 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ## Locations, in more detail
 
-Locations are whatever places the business has --- shops, warehouses, offices. Each has a street address, phone numbers and a time zone, and nothing else is built in: whether a location is retail or a warehouse, which city or state it is in, urban or rural, is up to you, through hierarchies you define (or not). Stock moves between any two locations, and restocking goes in any direction --- warehouse to shop, shop to shop, or back.
+Locations are whatever places the business has --- shops, warehouses, offices. Each has a street address, phone numbers and a time zone, and nothing else is built in: whether a location is retail or a warehouse, which city or state it is in, urban or rural, is up to you, through hierarchies you define (or not). Stock moves between any two locations, and restocking goes in any direction --- warehouse to shop, shop to shop, or back --- unless you say otherwise.
+
+**Location Rules** (Setup → Location Rules) are where you say otherwise, in your own hierarchies. A rule is for selling at the till, restocking or transferring, and names a hierarchy and its values: "transfers only within the same City", "restocking only from a Warehouse to a Retail outlet", "the till only at Retail". With no rule for something, any location can do it; with several, for each hierarchy they name one of them must hold. The screens offer only what the rules allow, and the ledger refuses the rest. A hierarchy can also be of **Anything**, so one City groups locations, customers and providers, and their addresses alike. The same screen binds an address's city, region, postal code or country line to a hierarchy: the line is then one of its values (offered as you type) and the address is grouped there.
 
 **Storage capacity is a combination of the location and storage spaces you define yourself.** Nothing about storage is built in: a business that cares only about shelf height defines a hierarchy with High and Low; one that also cares where defines Inside and Outside, and its spaces are every combination (High Inside, Low Outside, and so on) --- any number of such factors. Cold storage is just a value you define, not a separate location. The **Storage Capacity** form on the Locations page sets how much room a location has in a space.
 
@@ -615,6 +617,12 @@ Amber Ale's real cost and real pack size are registered against this specific su
 Receiving the order at Head Office --- through **Cash Purchase**, since this tutorial's own business pays on the spot rather than carrying an outstanding supplier balance --- brings the real, physical stock onto the books at cost, converted back to its own real, individual bottle count (96 bottles, at $3.50 each) the moment it is actually receipted, since every other real screen (Stock Transfer, POS, the Trial Balance itself) tracks real, physical stock in real, individual units throughout, never in cartons. Cash Purchase always posts to the business's own "Cash" provider --- a real, genuine Purchase Invoice is created and the Accounts Payable balance briefly opens, the same as an ordinary on-account purchase, before being paid off in full the same instant, reducing the real cash/bank balance directly.
 
 ![The cash purchase received and paid — 96 bottles at $3.50 each.](manual-images-tutorial/cash_purchase_done.png)
+
+## Where the locations may sell and move stock
+
+Main Street Cellar is in the City of Adelaide and is a Retail outlet; Head Office is an Adelaide Warehouse; Mount Barker Depot a Warehouse in Mount Barker. City and Location Type are this business's own hierarchies --- the application has neither built in --- and so are the rules it states in them on **Location Rules**: stock transfers stay within a City, restocking goes from a Warehouse to a Retail outlet in its City, and only a Retail location has a till.
+
+![Location Rules: the business's own rules, stated in its City and Location Type.](manual-images-tutorial/location_rules.png)
 
 ## Transferring stock from the warehouse to the retail outlet
 

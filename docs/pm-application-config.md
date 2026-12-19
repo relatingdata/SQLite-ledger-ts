@@ -600,10 +600,11 @@ from the library, or from where the library imports it. The tables:
   `reportingPeriods`, `equityAccounts`, `bankAccountCandidates`,
   `bankScopes`, `hierarchyPrototypes`, `languages`, `roles`, `businesses`,
   `employees`, `expenseAccounts`, `expenseHeads`, `assetHeads`, `ledgersOf`,
-  `profitCentersOf`, `otherLocations`, `manufacturers`, `postedInvoices`);
+  `profitCentersOf`, `restockDestinations`, `posLocations`,
+  `locationUses`, `locationRuleNames`, `valuesOfHierarchy`, `manufacturers`,
+  `postedInvoices`);
   a choice can name its `group`;
-- `filters`: narrowing one field's choices by the others (`otherThanFrom`,
-  `againstInner`, `againstOuter`, `otherThanLedgerA`, `otherThanReference`);
+- `filters`: narrowing one field's choices by the others (`againstInner`, `againstOuter`, `otherThanLedgerA`, `otherThanReference`);
 - `reactions`: run when a field changes, returning a patch of values,
   narrowed choices and an information line (`onHand`,
   `fromLocationChanged`, `itemSources`, `providerPrice`, `orderStatus`,

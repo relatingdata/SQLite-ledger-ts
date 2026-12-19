@@ -1,0 +1,10 @@
+# Puts the location ${location} in the City ${city} and the Location
+# Type ${locationType}: values of two hierarchies the business defines
+# for itself, made here if new (both of Anything, so they group without
+# nesting its product accounts). Nothing about either is built in.
+"Create Hierarchy","${business}","City","Anything","@api"
+"Create Hierarchy Value","${business}","City","${city}","@api"
+"Set Hierarchy Tag","${location}","City","${city}"
+"Create Hierarchy","${business}","Location Type","Anything","@api"
+"Create Hierarchy Value","${business}","Location Type","${locationType}","@api"
+"Set Hierarchy Tag","${location}","Location Type","${locationType}"

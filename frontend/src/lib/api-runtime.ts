@@ -292,10 +292,15 @@ export function decodeProfitAndLossByGroupTree(encoded: string): ProfitAndLossBy
 }
 // Generic replacement for the former, privileged getDivisions() — see docs/pm-frontend-reference.md.
 /** What a business's own hierarchy is of: its items or its locations (docs/pm-core-middleware.md). */
-export type HierarchyKind = 'Items' | 'Locations' | 'Contacts';
+export type HierarchyKind = 'Items' | 'Locations' | 'Contacts' | 'Anything';
 /** The business's hierarchies of its items, or of its locations, in the
  * order they were created. */
-export const hierarchiesOf = (hierarchy: HierarchyWithValues[], kind: HierarchyKind): HierarchyWithValues[] => hierarchy.filter((h) => h.of === kind);
+// A hierarchy of Anything groups things of every kind: offered after the
+// kind's own, so a screen that starts on the first starts on one of those.
+export const hierarchiesOf = (hierarchy: HierarchyWithValues[], kind: HierarchyKind): HierarchyWithValues[] => [
+  ...hierarchy.filter((h) => h.of === kind),
+  ...hierarchy.filter((h) => h.of === 'Anything'),
+];
 export type ReportingFrequency = 'annual' | 'biannual' | 'quarterly' | 'monthly';
 export function parseJournalSummary(f: Record<string, string>): JournalSummary {
   return {
@@ -413,6 +418,8 @@ export function decodeInvoice(encoded: string): Invoice {
 }
 export interface LocationRecord extends LocationInput {
   name: string;
+  /** The values of the business's hierarchies the location is in, one per hierarchy. */
+  classes?: string[];
 }
 export const parseEmployeeClock = (f: string[]): EmployeeClock => ({ employee: f[0], po_reference: f[1], project_expense_account: f[2], clocked_in_at: f[3] });
 export interface EmployeeScheduleLine extends ScheduleLine {

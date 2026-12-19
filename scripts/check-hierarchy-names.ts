@@ -46,6 +46,7 @@ for (const file of walk(join(ROOT, 'shared-fixtures'))) {
 // entity is: a literal there names it, not the business's hierarchy.
 const APPLICATION_NAMES: Record<string, string> = {
   Storage: "the Chart of Accounts branch holding each location's storage-space accounts",
+  City: "the city line of a postal address, which the business may bind to a hierarchy of its own (Location Rules)",
 };
 for (const name of Object.keys(APPLICATION_NAMES)) names.delete(name);
 

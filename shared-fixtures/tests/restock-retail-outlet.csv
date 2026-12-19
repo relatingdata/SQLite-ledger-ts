@@ -1,11 +1,18 @@
-# Restock: the stock below its reorder level at the location restocked
-# is suggested for restocking from another; the picking list cannot be
-# dispatched until every line is ticked off.
+# Restock Retail Outlets: the outlet's stock below its reorder level is
+# suggested for restocking from the warehouse in the same city; the
+# picking list cannot be dispatched until every line is ticked off. The
+# warehouse, the outlet and their city are the business's own data (City
+# and Location Type hierarchies), and so are the rules that restocking
+# goes from a Warehouse to a Retail outlet in the same City.
 "Include","../common/business.csv"
 "Set","location","Head Office"
+"Set","locationType","Warehouse"
 "Include","../common/location.csv"
 "Set","location","Main Street Cellar"
+"Set","locationType","Retail"
 "Include","../common/location.csv"
+"Add Location Rule","${business}","Restock","City","","","true","@api"
+"Add Location Rule","${business}","Restock","Location Type","Warehouse","Retail","","@api"
 "Include","../common/item.csv"
 "Cash Purchase","${business}","Head Office","${item}","24","300","Actual"
 "Transfer Items","${business}","${item}","Head Office","Main Street Cellar","2","TRANSFER-1","Actual"

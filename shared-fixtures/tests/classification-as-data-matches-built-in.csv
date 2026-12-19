@@ -1,0 +1,66 @@
+# The classifications the application once built in - each location's
+# City and its Location Type (Retail or Warehouse), and the rules built
+# on them - made here as the business's own data (two hierarchies and
+# four location rules) give what the built-in code gave (commit
+# e5e89b3), output for output: a transfer only to another location in
+# the same city (sameCityAsFrom and the stock-transfer refusal);
+# restocking only from a warehouse to a retail outlet in its city
+# (warehouses, outletsNear); the till only at a retail store
+# (retailStores); the stock listing's city; a location noted with its
+# city and type. And City groups addresses too: an address's city line,
+# bound to it, is one of its values.
+"Include","../common/business.csv"
+"Set","location","Head Office"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","../common/location.csv"
+"Set","location","Main Street Cellar"
+"Set","locationType","Retail"
+"Include","../common/location.csv"
+"Set","location","Mount Barker Depot"
+"Set","city","Mount Barker"
+"Set","locationType","Warehouse"
+"Include","../common/location.csv"
+"Set","location","Hills Cellar"
+"Set","locationType","Retail"
+"Include","../common/location.csv"
+# No rule, no limit: any location to any other.
+"Check Allowed Locations","${business}","Transfer","Head Office","Main Street Cellar, Mount Barker Depot, Hills Cellar"
+"Check Allowed Locations","${business}","Point of Sale","","Head Office, Main Street Cellar, Mount Barker Depot, Hills Cellar"
+# The built-in rules, stated in the business's own hierarchies.
+"Add Location Rule","${business}","Transfer","City","","","true"
+"Add Location Rule","${business}","Restock","City","","","true"
+"Add Location Rule","${business}","Restock","Location Type","Warehouse","Retail",""
+"Add Location Rule","${business}","Point of Sale","Location Type","Retail","",""
+# sameCityAsFrom: the other locations in the city.
+"Check Allowed Locations","${business}","Transfer","Head Office","Main Street Cellar"
+"Check Allowed Locations","${business}","Transfer","Hills Cellar","Mount Barker Depot"
+# outletsNear: a warehouse's retail outlets in its city; none from an outlet.
+"Check Allowed Locations","${business}","Restock","Head Office","Main Street Cellar"
+"Check Allowed Locations","${business}","Restock","Mount Barker Depot","Hills Cellar"
+"Check Allowed Locations","${business}","Restock","Main Street Cellar",""
+# retailStores: where the till sells.
+"Check Allowed Locations","${business}","Point of Sale","","Main Street Cellar, Hills Cellar"
+# The stock listing's city column, and the location's city and type.
+"Check Stock Listing Group","${business}","City","Main Street Cellar","Adelaide"
+"Check Stock Listing Group","${business}","City","Hills Cellar","Mount Barker"
+"Check Location Groups","${business}","Main Street Cellar","Adelaide, Retail"
+"Open Page","/locations"
+"Page Shows",".entry:has-text('Main Street Cellar')","Adelaide \u{b7} Retail"
+# The screens offer only what the rules allow.
+"Open Page","/stock/restock"
+"Select Option","fieldset:has(> legend:text-is('From location')) select","Head Office"
+"Page Has Option","fieldset:has(> legend:text-is('To location')) select","Main Street Cellar","true"
+"Page Has Option","fieldset:has(> legend:text-is('To location')) select","Mount Barker Depot","false"
+"Page Has Option","fieldset:has(> legend:text-is('To location')) select","Hills Cellar","false"
+"Open Page","/pos"
+"Page Has Option","fieldset:has(> legend:text-is('Store')) select","Main Street Cellar","true"
+"Page Has Option","fieldset:has(> legend:text-is('Store')) select","Head Office","false"
+# An address's city line bound to City: the address is grouped there.
+"Bind Address Line","${business}","city","City"
+"Set Address","Main Street Cellar","Delivery","","1 Main Street","","Adelaide","SA","5000","Australia"
+"Create Customer","${business}","Gamma Wines","","@api"
+"Set Address","Gamma Wines","Delivery","","2 Hill Road","","Mount Barker","SA","5251","Australia"
+"Set Hierarchy Tag","Gamma Wines","City","Mount Barker"
+"Check Hierarchy Members","${business}","City","Adelaide","Head Office|Main Street Cellar|Main Street Cellar: Delivery"
+"Check Hierarchy Members","${business}","City","Mount Barker","Mount Barker Depot|Hills Cellar|Gamma Wines|Gamma Wines: Delivery"

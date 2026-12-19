@@ -488,7 +488,9 @@ Configuration*, "Behaviour by name"):
   provider fills that source's price (`reactions.providerPrice`). The
   order is staged and posted in one step.
 - **Stock Transfer** (`actions.transfer`). The destination list holds
-  every location but the source (`filters.otherThanFrom`), and
+  the other locations the business's Transfer rules allow from the source
+  (`reactions.fromLocationChanged`, `allowedLocations`; every other
+  location when it has none), and
   the on-hand quantity follows the item and source
   (`reactions.onHand`, `reactions.fromLocationChanged`). One call,
   `transferItems`, moves the stock and its value at first-in-first-out
@@ -529,7 +531,8 @@ Tests (*Testing: Unit*, "Running the tests"):
 Generated from the forms template. **Suggestions**
 (`lineLoads.restockSuggestions`) list every product below its reorder
 level at the location restocked (To location), with the quantity that
-tops it up to its maximum, from any other (From location); they are
+tops it up to its maximum, from any location (From location) to
+the locations its Restock rules allow (`sources.restockDestinations`); they are
 loaded again only when either changes, so edits to the lines survive generating the picking list.
 The picking list (`formRecords.restockPicking`) is read back from the
 backend, which remembers each line ticked off (`tickPicked`); the run
@@ -795,7 +798,10 @@ relation each prototype account and each business carries), plus accounts with n
 (contacts, and the business's own copied accounts). A child that a
 rollover made, named after the new ledger and related to it
 (`rolloverToNewPeriod`), does not count as a child: the account it
-carries forward is still offered, and the ledger node is not.
+carries forward is still offered, and the ledger node is not. Each is offered by the name it is posted to (`post_as`: a header's
+Miscellaneous by the header's name, a product account by its path from
+its header, virtual ones included), and each item by its own name, its
+Inventory with no location, as the backend takes a name (`account-named`).
 
 **One side per line**: typing a debit clears the line's credit, and the
 other way round.
@@ -1021,10 +1027,11 @@ Department/Manager:
   employee (`setEmployeeDepartment`/`setEmployeeManager`). A
   department is a value of any hierarchy the business defines (of
   Contacts, say a Team or a Workshop), chosen in the New Department
-  form (`departmentHierarchy`), which `createDepartment` gives its own
-  Payroll and Other Expenses accounts under Departments
-  (`create-department`); the departments are the values with such
-  accounts (`department-values`).
+  form (`departmentHierarchy`), which `createDepartment` marks a
+  department and gives its own Payroll and Other Expenses accounts under
+  Departments in every ledger of the business (`create-department`,
+  `business-ledgers`); the departments are the values so marked, whatever
+  the ledger (`department-values`).
 
 **Entry point**: a tile on New Business, and a "Business Structure"
 entry under Configuration (a `Menu Link` of the application's `Menu`).
@@ -1066,6 +1073,30 @@ its Storage Capacity accounts.
 Tests (*Testing: Unit*, "Running the tests"):
 - "location-addresses-by-keyboard" (`shared-fixtures/tests/location-addresses-by-keyboard.csv`)
 - "location-has-no-built-in-classification" (`shared-fixtures/tests/location-has-no-built-in-classification.csv`)
+
+## `/setup/location-rules` — Location Rules
+
+Generated from the forms template. **Rules** (`formRecords.locationRules`,
+`listLocationRules`) are what the business states, in its own hierarchies,
+about where its locations can sell, restock and transfer to;
+**Add a rule** (`formActions.addRule`, `addLocationRule`) takes the use
+(`sources.locationUses`), the hierarchy, the value moved from (or sold at)
+and the value moved to (`sources.valuesOfHierarchy`, Any when blank), and
+whether both must be in the same value; **Remove a rule**
+(`formActions.removeRule`, `removeLocationRule`). **Address lines**
+(`formRecords.addressBindings`, `listAddressBindings`) are the lines of an
+address bound to a hierarchy; **Bind an address line**
+(`formActions.bindAddress`, `bindAddressLine`). The address form
+(`AddressList`) offers a bound line's values as it is typed.
+
+The screens follow the rules: the Point of Sale store list
+(`sources.posLocations`), and the restock and transfer destinations; a
+location in a list notes the values it is in (`classes` of
+`listLocations`), and the Business Configuration Report lists them as its
+Groups.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "classification-as-data-matches-built-in" (`shared-fixtures/tests/classification-as-data-matches-built-in.csv`)
 
 ## `/arap/cash-purchase` and `/arap/cash-sale` — Cash Purchase and Cash Sale
 

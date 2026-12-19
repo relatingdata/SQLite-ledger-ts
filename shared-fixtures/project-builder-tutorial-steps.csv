@@ -14,6 +14,10 @@
 # actually receives - the real contention story below is about Labour/
 # Plant, not materials, so materials stay deliberately minimal.
 "Create Location","${business}","Site Store"
+"Set","location","Site Store"
+"Set","city","Adelaide"
+"Set","locationType","Warehouse"
+"Include","common/classify-location.csv"
 "Create Provider","${business}","Statewide Building Supplies","Provider"
 "Create Customer","${business}","Oak St Family Trust","Customer"
 "Create Customer","${business}","Riverside Developments","Customer"
