@@ -243,21 +243,44 @@ test('a lot is a value of a hierarchy the business names, and the expiring lots 
   assert.match(await ok('getExpiringStock', '2026-12-15', '30'), /Yoghurt,B-7,2026-12-20,12,5/);
 });
 
-test('a department is a value of any hierarchy the business defines; none is built in', async () => {
+test('pay is the business\'s own pay items: withholdings and on-costs by rate or scale, each cost once, direct with the time booked to a job and the rest indirect', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
-  await ok('createBusiness', 'Ward', '2026-27', 'sole trader', 'AUD', '', '');
-  await ok('switchSession', 'Ward', 'Actual');
-  assert.equal((await call(token, 'createDepartment', 'Ward', 'Team', 'Kitchen')).status, 404);
-  await ok('createHierarchy', '', 'Team', 'Contacts');
-  await ok('createDepartment', 'Ward', 'Team', 'Kitchen');
-  assert.match(await ok('listDepartments', 'Ward'), /Kitchen/);
-  // Its own expense accounts, under Departments.
-  const rows = readCsv((await call(token, 'getAccounts')).body.slice(3));
-  assert.ok(rows.some((r) => r.path === 'Expense › Departments › Kitchen › Payroll'));
-  // A location has no built-in city or type: just a name and a time zone.
-  await ok('createAndConfigureLocation', '', 'Back Room');
-  assert.match(await ok('getLocationByName', 'Back Room'), /^ok,Back Room,Australia\/Adelaide,false$/);
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Payroll Co', 'Actual', account, ''))[1]);
+  await ok('createBusiness', 'Payroll Co', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Payroll Co', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Yard');
+  await ok('createEmployeeAt', 'Payroll Co', 'Kim', 'Yard');
+  await ok('setEmployeeWageSimple', 'Kim', '5000');
+  await ok('createProviderSimple', 'Payroll Co', 'Tax Office', '');
+  await ok('createProviderSimple', 'Payroll Co', 'Super Fund', '');
+  await ok('createCustomerSimple', 'Payroll Co', 'Ann', '');
+  // No department, no built-in levy or super: the business's own items.
+  assert.equal((await call(token, 'listDepartments', 'Payroll Co')).status, 404);
+  await ok('setPayPeriods', 'Payroll Co', '52');
+  await ok('setPayItem', 'Payroll Co', 'Income tax', 'Withholding', '', '0:0,1820000:19,4500000:32.5', 'Pay', '', '', 'Tax Office', '', '');
+  await ok('setPayItem', 'Payroll Co', 'Superannuation', 'On-cost', '12', '', '', 'Superannuation Expense', '', 'Super Fund', '', '');
+  await ok('setPayItem', 'Payroll Co', 'Payroll tax', 'On-cost', '', '0:0,100000:5', 'Year to date', 'Payroll Tax', 'Payroll Tax Payable', '', '', '');
+  assert.equal(readCsv((await ok('listPayItems', 'Payroll Co')).slice(3)).length, 3);
+  // Ten hours on a job: a direct cost of it, owed to Kim when booked.
+  await ok('openJobSimple', 'Payroll Co', 'Fence', 'Ann');
+  await ok('bookTimeToJobSimple', 'Payroll Co', 'Fence', 'TC-1', 'Kim', '10');
+  // A week of 40 hours: $2,000 gross, $500 of it already the job's.
+  // Income tax on $104,000 a year by the scale, over 52: $466.67. Super
+  // 12%: $240, a quarter of it the job's. Payroll tax on the year to date
+  // above $1,000: $50, a quarter the job's.
+  assert.equal(await ok('payEmployeeWages', 'Payroll Co', 'Actual', 'Kim', '40', '', '', ''), 'ok,0,,200000,46667,29000,153333');
+  assert.equal(await balance('Wages'), 150000);
+  assert.equal(await balance('Work in Progress \u2014 Fence'), 50000 + 6000 + 1250);
+  assert.equal(await balance('Superannuation Expense'), 18000);
+  assert.equal(await balance('Payroll Tax'), 3750);
+  // Another week, all indirect: payroll tax on the year to date, less what it came to.
+  assert.equal(await ok('payEmployeeWages', 'Payroll Co', 'Actual', 'Kim', '40', '', '', ''), 'ok,0,,200000,46667,34000,153333');
+  assert.equal(await balance('Wages'), 350000);
+  assert.equal(await balance('Payroll Tax'), 13750);
+  // More time booked than a pay comes to is refused.
+  await ok('bookTimeToJobSimple', 'Payroll Co', 'Fence', 'TC-2', 'Kim', '50');
+  assert.match((await call(token, 'payEmployeeWages', 'Payroll Co', 'Actual', 'Kim', '10', '', '', '')).body, /was booked to jobs/);
 });
 
 test('a classification is data: a hierarchy groups locations, contacts and addresses, and rules stated in hierarchies limit where locations sell, restock and transfer', async () => {

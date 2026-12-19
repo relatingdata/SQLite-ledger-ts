@@ -28,7 +28,7 @@ Every picture below is drawn from real text, captured from the running terminal 
 
 ## General Journal
 
-The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages and overhead against the eight departments, and the sales. Reached fresh:
+The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages for the eight workshops and the factory rent, and the sales. Reached fresh:
 
 ![General Journal](manual-images-manufacturing-tutorial-tui/05-general-journal.png){height=70%}
 
@@ -52,7 +52,7 @@ Shown only as it opens; this chapter creates no second business:
 
 ## Business Structure
 
-**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and the eight departments, one per workshop, each with its employees and whom they report to.:
+**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and its employees, each in the workshop they work in (the business's own Workshop hierarchy, chosen with its button) or at the Factory, with whom they report to.:
 
 ![Business Structure — Org Chart](manual-images-manufacturing-tutorial-tui/08-business-structure.png){height=70%}
 

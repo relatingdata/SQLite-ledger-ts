@@ -96,7 +96,7 @@ With a single Ice stall's first year closed out, the owner puts in a further, re
 
 ## Growing the business, through Business Structure
 
-Everything from here on is genuine growth, carried out through the **Business Structure** screen --- reachable from **Configuration → Business Structure** at any time, or from the **Business Structure** tile shown right after creating a business. It is a graphical, editable view over a business's locations, its departments and employees, and its hierarchies of its locations and of its items, in three tabs (**Org Chart**, **Item Hierarchies**, **Other Hierarchies**), built from the same backend calls as the dedicated Locations, Hierarchies & Products, Business Setup and Inventory Catalog pages --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
+Everything from here on is genuine growth, carried out through the **Business Structure** screen --- reachable from **Configuration → Business Structure** at any time, or from the **Business Structure** tile shown right after creating a business. It is a graphical, editable view over a business's locations and employees, and its hierarchies of its locations and of its items, in three tabs (**Org Chart**, **Item Hierarchies**, **Other Hierarchies**), built from the same backend calls as the dedicated Locations, Hierarchies & Products, Business Setup and Inventory Catalog pages --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
@@ -127,6 +127,12 @@ One further growth step, on the **Item Hierarchies** tab: the business names its
 **Business Setup** is where the business's own first, real employee, **Jordan Lee**, is created, based at Head Office --- ready to receive incoming stock and later staff the retail counter.
 
 ![The business's own first, real employee created.](manual-images-tutorial/employee_created.png)
+
+The business's people are grouped the way its locations are: by a hierarchy it names itself. Here it is **Team**, a hierarchy of its contacts, with a first value, **Warehouse Ops**, added on the Business Structure screen's Org Chart tab; Jordan Lee's box is then moved into it. Nothing about teams, workshops or departments is built in.
+
+![A Team value, Warehouse Ops, added on the Org Chart tab.](manual-images-tutorial/structure_popup_team_value_created.png)
+
+![Jordan Lee moved into Warehouse Ops.](manual-images-tutorial/structure_popup_employee_team_assigned.png)
 
 ## Creating the next items
 

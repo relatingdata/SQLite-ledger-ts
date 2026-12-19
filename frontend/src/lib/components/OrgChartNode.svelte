@@ -1,6 +1,6 @@
 <script lang="ts">
   // The org chart a forms screen's Org Chart section draws: typed boxes
-  // (groups of locations, locations, departments, employees), their
+  // (values of a hierarchy, locations, employees), their
   // containment lines, and a dashed line from each employee to their
   // manager. Clicking a box (or Enter on it) picks it; what is done with
   // the box picked is the screen's own sections (docs/pm-frontend-reference.md).
@@ -32,7 +32,6 @@
     const map: Record<OrgChartBoxKind, string> = {
       division: groupLabel || 'Group',
       location: 'Location',
-      department: 'Department',
       employee: 'Employee',
       unassigned: 'Unassigned',
     };
@@ -132,9 +131,6 @@
   }
   .box-location {
     border-left-color: var(--brass);
-  }
-  .box-department {
-    border-left-color: #7a9a6a;
   }
   .box-employee {
     border-left-color: #a97b8c;

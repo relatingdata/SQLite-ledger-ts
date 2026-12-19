@@ -35,7 +35,7 @@ The same menu as the web app's, its sections across the top bar:
 
 ## Business Structure
 
-Site Store, and the three employees, not yet in any department --- this builder keeps its structure simple:
+Site Store, and the three employees, in no team yet --- this builder keeps its structure simple:
 
 ![Business Structure](manual-images-project-builder-tutorial-tui/08-business-structure.png){height=70%}
 

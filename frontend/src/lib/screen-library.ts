@@ -262,12 +262,12 @@ import {
   getInvoiceById,
   postInvoiceById,
   getMenuTree,
-  createDepartment,
-  listDepartments,
-  deleteDepartment,
   getOrgChartStructure,
-  setEmployeeDepartment,
-  deleteEmployeeDepartment,
+  setPayItem,
+  removePayItem,
+  listPayItems,
+  setPayPeriods,
+  getPayPeriods,
   setEmployeeManager,
   deleteEmployeeManager,
   stageAPPayment,
@@ -980,9 +980,8 @@ export const restockLines = (v: Values): RestockLineInput[] =>
   (JSON.parse(v.restockLines || '[]') as Values[]).filter((l) => l.item && Number(l.quantity) > 0).map((l) => ({ item: l.item, quantity: Number(l.quantity) }));
 
 // Accounts the Balance Sheet and P&L rest on: never renamed or deleted
-// from the Chart of Accounts screen. Departments is the container of the
-// department subtrees; the departments in it stay deletable.
-export const STRUCTURAL_ACCOUNTS = new Set(['Chart of Accounts', 'Asset', 'Liability', 'Equity', 'Income', 'Expense', 'Sales Revenue', 'Cost of Goods Sold', 'Inventory', 'Departments']);
+// from the Chart of Accounts screen.
+export const STRUCTURAL_ACCOUNTS = new Set(['Chart of Accounts', 'Asset', 'Liability', 'Equity', 'Income', 'Expense', 'Sales Revenue', 'Cost of Goods Sold', 'Inventory']);
 export const entityById = async (id: string) => (id ? (await getEntityTree()).find((e) => String(e.id) === id) ?? null : null);
 
 /** How a Lines section's rows change as they are edited: a change to a

@@ -1325,7 +1325,7 @@
 ;; An Org Chart section: the runtime's orgCharts (given the parameters)
 ;; drawn by OrgChartNode, the boxes of its Group Param's hierarchy named
 ;; after it. Clicking a box picks it: its Sets parameter is the box's
-;; label, with Kind its kind (division, location, department, employee).
+;; label, with Kind its kind (division, location, employee).
 ;; Delete, pressed on the chart, runs its Delete Action on the one
 ;; picked. Its Hint is under it.
 (defun org-charted (s sections)

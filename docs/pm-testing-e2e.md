@@ -497,7 +497,7 @@ and `common/bank-account.csv` and then runs in two ledgers:
    `ice_profit_and_loss_after_close`, `ice_balance_sheet_after_close`).
 2. **`Actual 2027-28`**, after `Create Ledger` and `Rollover To New
    Period`: the business grows into a wine retailer through the
-   Business Structure screen (Head Office, divisions, departments,
+   Business Structure screen (Head Office, divisions, teams,
    employees, categories) and trades: items, a provider and a customer,
    a purchase order, cash purchases and sales, a transfer, two POS
    sales, and Storage and Container movements.

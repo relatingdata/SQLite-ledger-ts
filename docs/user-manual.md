@@ -402,7 +402,18 @@ Beyond a party's own address and phone number, a real, named person can be attac
 
 ![A real "Credit Manager" contact attached to a real vendor, with name, phone, and email all shown together.](manual-images/m_contact_persons.png)
 
-## Making your reports insightful and more useful with Hierarchies
+## Paying employees --- wages, withholdings and on-costs
+
+An employee is owed their pay, as a provider is owed an invoice. Their wage is a cost once, and it is either **direct** or **indirect**: the hours booked to a job (a time card) or clocked to a project are a direct cost of that job or project, owed to the employee when booked; when the employee is paid, only the rest of their gross goes to the wages account, as an indirect cost.
+
+What is taken out of their pay and put on top of it is the business's own, set on **HR / Payroll → Pay Items** --- nothing about any country's tax is built in:
+
+- A **withholding** is taken from what the employee is owed and owed instead to whoever collects it: income tax withheld for the tax office (the ATO, Inland Revenue), a levy, a union fee.
+- An **on-cost** is paid by the business on top: superannuation or a pension contribution, payroll tax for the state revenue office. It is a cost in the same direct and indirect shares as the wage.
+
+Each comes to a **rate** (a percentage of the gross) or follows a progressive **scale**: brackets of *From:Percent*, From in cents --- `0:0,1820000:16,4500000:30` taxes nothing to $18,200 a year, 16% of the next part to $45,000 and 30% above. A scale works on the pay over a year (the pay times the business's pay periods per year, its amount divided back) or on the year to date, so a payroll tax with an annual threshold comes out right over the year. Each is payable to a contact (the tax office as a provider, a super fund) or to an account, and applies to everyone or only to the employees in a value of one of the business's hierarchies. **Pay periods** says how many times a year the business pays: 12, 26, 52.
+
+
 
 A **Hierarchy** is an organisational reporting hierarchy the business defines for itself, separate from what a product is actually called. Hierarchies organise reporting in a completely flexible way: different views of your **locations** against your **item sales and cost of goods sold** (the Profit and Loss, Sales and Margin), and of your **locations** against your **item inventories** (Stock on Hand, Stock Movement). None is pre-seeded or special: a new business starts with no hierarchy at all, and the application knows no hierarchy by name. Each one is a hierarchy either of your **locations** (where something happened) or of your **items** (what was sold, bought or held), and you say which when you create it. **Business Setup** asks for a name the first time you organise your locations --- a region, a city, a line of business, however the business is structured --- and the screen's headings and labels follow the name you choose. Items are organised the same way, from the Items Catalog or **Create/Edit Hierarchy**. "Division" and "Category" are simply the names many businesses find natural for these two, and the examples in this manual use them. Any hierarchy, once created, can be renamed, removed, or joined by further, real ones of its own --- Storage temperature, glass size, a seasonal range, anything that's actually useful to see broken out on a report.
 
@@ -538,7 +549,7 @@ With a single Ice stall's first year closed out, the owner puts in a further, re
 
 ## Growing the business, through Business Structure
 
-Everything from here on is genuine growth, carried out through the **Business Structure** screen --- reachable from **Configuration → Business Structure** at any time, or from the **Business Structure** tile shown right after creating a business. It is a graphical, editable view over a business's locations, its departments and employees, and its hierarchies of its locations and of its items, in three tabs (**Org Chart**, **Item Hierarchies**, **Other Hierarchies**), built from the same backend calls as the dedicated Locations, Hierarchies & Products, Business Setup and Inventory Catalog pages --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
+Everything from here on is genuine growth, carried out through the **Business Structure** screen --- reachable from **Configuration → Business Structure** at any time, or from the **Business Structure** tile shown right after creating a business. It is a graphical, editable view over a business's locations and employees, and its hierarchies of its locations and of its items, in three tabs (**Org Chart**, **Item Hierarchies**, **Other Hierarchies**), built from the same backend calls as the dedicated Locations, Hierarchies & Products, Business Setup and Inventory Catalog pages --- never a separate, parallel mechanism of its own. See the Programmer's Manual for the full design.
 
 ![The Business Structure screen, opened over Tutorial Wine Retail Business.](manual-images-tutorial/structure_popup_location_added.png)
 
@@ -569,6 +580,12 @@ One further growth step, on the **Item Hierarchies** tab: the business names its
 **Business Setup** is where the business's own first, real employee, **Jordan Lee**, is created, based at Head Office --- ready to receive incoming stock and later staff the retail counter.
 
 ![The business's own first, real employee created.](manual-images-tutorial/employee_created.png)
+
+The business's people are grouped the way its locations are: by a hierarchy it names itself. Here it is **Team**, a hierarchy of its contacts, with a first value, **Warehouse Ops**, added on the Business Structure screen's Org Chart tab; Jordan Lee's box is then moved into it. Nothing about teams, workshops or departments is built in.
+
+![A Team value, Warehouse Ops, added on the Org Chart tab.](manual-images-tutorial/structure_popup_team_value_created.png)
+
+![Jordan Lee moved into Warehouse Ops.](manual-images-tutorial/structure_popup_employee_team_assigned.png)
 
 ## Creating the next items
 
@@ -1627,7 +1644,7 @@ Every picture below is drawn from real text, captured from the running terminal 
 
 ## General Journal
 
-The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages and overhead against the eight departments, and the sales. Reached fresh:
+The journal every one of this tutorial's entries posts through --- the owner's capital, the raw-material purchases, the bill-of-materials reclassifications, the week's wages for the eight workshops and the factory rent, and the sales. Reached fresh:
 
 ![General Journal](manual-images-manufacturing-tutorial-tui/05-general-journal.png){height=70%}
 
@@ -1651,7 +1668,7 @@ Shown only as it opens; this chapter creates no second business:
 
 ## Business Structure
 
-**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and the eight departments, one per workshop, each with its employees and whom they report to.:
+**Org Chart** --- the three locations in two divisions (**Production**, with the Factory; **Warehousing**, with the Raw Materials Store and the Finished Goods Store), and its employees, each in the workshop they work in (the business's own Workshop hierarchy, chosen with its button) or at the Factory, with whom they report to.:
 
 ![Business Structure — Org Chart](manual-images-manufacturing-tutorial-tui/08-business-structure.png){height=70%}
 
@@ -1776,7 +1793,7 @@ The same menu as the web app's, its sections across the top bar:
 
 ## Business Structure
 
-Site Store, and the three employees, not yet in any department --- this builder keeps its structure simple:
+Site Store, and the three employees, in no team yet --- this builder keeps its structure simple:
 
 ![Business Structure](manual-images-project-builder-tutorial-tui/08-business-structure.png){height=70%}
 

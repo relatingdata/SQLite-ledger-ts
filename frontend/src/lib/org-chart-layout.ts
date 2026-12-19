@@ -9,13 +9,13 @@
 // Kept entirely free of Svelte/DOM so it can be unit-tested in isolation
 // (see org-chart-layout.test.ts).
 
-export type OrgChartBoxKind = 'division' | 'location' | 'department' | 'employee' | 'unassigned';
+export type OrgChartBoxKind = 'division' | 'location' | 'employee' | 'unassigned';
 
 export interface OrgChartBoxInput {
   /** Unique within the whole chart. */
   id: string;
-  /** Containment parent (division contains locations, department contains
-   * employees, etc). null/absent (or pointing at an id not in the input
+  /** Containment parent (a value contains values, locations and
+   * employees). null/absent (or pointing at an id not in the input
    * set) makes this box a top-level root. */
   parentId: string | null;
   label: string;
@@ -115,7 +115,7 @@ export function layoutOrgChart(nodes: OrgChartBoxInput[]): OrgChartLayout {
     }));
 
   // Reports-to lines: independent of the containment tree entirely, can
-  // cross department/division/location subtrees — only requires both ends
+  // cross value and location subtrees — only requires both ends
   // to be real boxes actually placed above.
   const connectors: LayoutConnector[] = nodes
     .filter((n) => n.managerId && byId.has(n.managerId) && xOf.has(n.id) && xOf.has(n.managerId))

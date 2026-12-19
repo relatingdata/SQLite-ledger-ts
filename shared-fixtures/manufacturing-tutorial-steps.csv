@@ -503,7 +503,7 @@
 "Dispatch Stock Quantity","SALE-C-INT","${business}","Actual","Internal Door Unit - Complete","Finished Goods Store","6"
 "Dispatch Stock Quantity","SALE-C-PATIO","${business}","Actual","Sliding Patio Door Unit - Complete","Finished Goods Store","2"
 "Check Stock Nonnegative","${business}"
-# --- Factory expansion: a real Factory location, real Departments/
+# --- Factory expansion: a real Factory location, a Workshop hierarchy and
 # Employees for the eight workshops behind every assembly above, real
 # Divisions/Categories/Process tags across every real location and
 # item, ~10 more real suppliers, and two real bulk 6.1m raw-material
@@ -533,48 +533,21 @@
 "Move Location To Group","${business}","Raw Materials Store","Division","Warehousing"
 "Move Location To Group","${business}","Factory","Division","Production"
 "Move Location To Group","${business}","Finished Goods Store","Division","Warehousing"
-# Eight real workshops, modelled as real, postable Departments (per
-# the earlier feasibility check: a literal BOM 'Labour/Plant' line has
-# no real UI on the Items page's own BOM card - only the separate
-# Project Builder/Recipe system wires that kind - so a workshop's own
-# real wage/overhead cost is a real Department posting instead, not a
-# BOM line). Each department auto-provisions two real, postable
-# accounts named literally 'Payroll'/'Other Expenses' (db.ts's own
-# createAndConfigureDepartment) - renamed immediately, one department
-# at a time, via the real Setup -> Chart of Accounts 'Rename' feature
-# (driven here by name rather than a tree click - see db.ts's own
-# renameEntityByName), since every department reuses those same two
-# literal leaf names and the journal's own account picker resolves a
-# bare name globally, not per-department.
-# The business's departments are values of a hierarchy of its own,
-# Workshop: nothing about departments is built in.
+# Eight workshops: values of a hierarchy of the business's own,
+# Workshop, of its contacts, so that its people are grouped by the
+# workshop they work in. Nothing about workshops (or departments) is
+# built in.
 "Create Hierarchy","${business}","Workshop","Contacts"
-"Create Department Via Structure Popup","${business}","Workshop","Aluminum Cutting"
-"Rename Entity","${business}","Payroll","Aluminum Cutting — Payroll","Aluminum Cutting"
-"Rename Entity","${business}","Other Expenses","Aluminum Cutting — Other Expenses","Aluminum Cutting"
-"Create Department Via Structure Popup","${business}","Workshop","Aluminum Assembly"
-"Rename Entity","${business}","Payroll","Aluminum Assembly — Payroll","Aluminum Assembly"
-"Rename Entity","${business}","Other Expenses","Aluminum Assembly — Other Expenses","Aluminum Assembly"
-"Create Department Via Structure Popup","${business}","Workshop","Wood Cutting"
-"Rename Entity","${business}","Payroll","Wood Cutting — Payroll","Wood Cutting"
-"Rename Entity","${business}","Other Expenses","Wood Cutting — Other Expenses","Wood Cutting"
-"Create Department Via Structure Popup","${business}","Workshop","Wood Assembly"
-"Rename Entity","${business}","Payroll","Wood Assembly — Payroll","Wood Assembly"
-"Rename Entity","${business}","Other Expenses","Wood Assembly — Other Expenses","Wood Assembly"
-"Create Department Via Structure Popup","${business}","Workshop","Glass Cutting"
-"Rename Entity","${business}","Payroll","Glass Cutting — Payroll","Glass Cutting"
-"Rename Entity","${business}","Other Expenses","Glass Cutting — Other Expenses","Glass Cutting"
-"Create Department Via Structure Popup","${business}","Workshop","Glazing"
-"Rename Entity","${business}","Payroll","Glazing — Payroll","Glazing"
-"Rename Entity","${business}","Other Expenses","Glazing — Other Expenses","Glazing"
-"Create Department Via Structure Popup","${business}","Workshop","Door Framing & Lock Fitting"
-"Rename Entity","${business}","Payroll","Door Framing & Lock Fitting — Payroll","Door Framing & Lock Fitting"
-"Rename Entity","${business}","Other Expenses","Door Framing & Lock Fitting — Other Expenses","Door Framing & Lock Fitting"
-"Create Department Via Structure Popup","${business}","Workshop","Packaging"
-"Rename Entity","${business}","Payroll","Packaging — Payroll","Packaging"
-"Rename Entity","${business}","Other Expenses","Packaging — Other Expenses","Packaging"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Aluminum Cutting"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Aluminum Assembly"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Wood Cutting"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Wood Assembly"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Glass Cutting"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Glazing"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Door Framing & Lock Fitting"
+"Add Location Group Value Via Structure Popup","${business}","Workshop","Packaging"
 # Ten real employees/skilled craftsmen, all based at the Factory,
-# assigned to their own workshop's Department, with the floor
+# each in their own workshop, with the floor
 # supervisor and the two-hand Packaging bay reporting lines set via
 # the same real Org Chart 'Reports to...' action.
 "Create Employee","${business}","Mia Carrington","Factory"
@@ -587,16 +560,16 @@
 "Create Employee","${business}","Jack Fenwick","Factory"
 "Create Employee","${business}","Grace Oyelaran","Factory"
 "Create Employee","${business}","Marcus Oduya","Factory"
-"Assign Employee Department Via Structure Popup","${business}","Mia Carrington","Aluminum Cutting"
-"Assign Employee Department Via Structure Popup","${business}","Noah Bartlett","Aluminum Assembly"
-"Assign Employee Department Via Structure Popup","${business}","Olivia Tran","Wood Cutting"
-"Assign Employee Department Via Structure Popup","${business}","Liam Petrakis","Wood Assembly"
-"Assign Employee Department Via Structure Popup","${business}","Ava Sorensen","Glass Cutting"
-"Assign Employee Department Via Structure Popup","${business}","Ethan Marsh","Glazing"
-"Assign Employee Department Via Structure Popup","${business}","Isla Nguyen","Door Framing & Lock Fitting"
-"Assign Employee Department Via Structure Popup","${business}","Jack Fenwick","Packaging"
-"Assign Employee Department Via Structure Popup","${business}","Grace Oyelaran","Door Framing & Lock Fitting"
-"Assign Employee Department Via Structure Popup","${business}","Marcus Oduya","Packaging"
+"Move Employee To Group","${business}","Mia Carrington","Workshop","Aluminum Cutting"
+"Move Employee To Group","${business}","Noah Bartlett","Workshop","Aluminum Assembly"
+"Move Employee To Group","${business}","Olivia Tran","Workshop","Wood Cutting"
+"Move Employee To Group","${business}","Liam Petrakis","Workshop","Wood Assembly"
+"Move Employee To Group","${business}","Ava Sorensen","Workshop","Glass Cutting"
+"Move Employee To Group","${business}","Ethan Marsh","Workshop","Glazing"
+"Move Employee To Group","${business}","Isla Nguyen","Workshop","Door Framing & Lock Fitting"
+"Move Employee To Group","${business}","Jack Fenwick","Workshop","Packaging"
+"Move Employee To Group","${business}","Grace Oyelaran","Workshop","Door Framing & Lock Fitting"
+"Move Employee To Group","${business}","Marcus Oduya","Workshop","Packaging"
 "Set Employee Manager Via Structure Popup","${business}","Mia Carrington","Grace Oyelaran"
 "Set Employee Manager Via Structure Popup","${business}","Noah Bartlett","Grace Oyelaran"
 "Set Employee Manager Via Structure Popup","${business}","Olivia Tran","Grace Oyelaran"
@@ -678,7 +651,7 @@
 "Tag Item Hierarchy","${business}","Internal Door Unit - Complete","Category","Complete Units"
 "Tag Item Hierarchy","${business}","Sliding Patio Door Unit - Complete","Category","Complete Units"
 # A real Other Hierarchy - 'Process' - the production stage each item
-# belongs to, independent of (coarser than) the eight Departments'
+# belongs to, independent of (coarser than) the eight workshops'
 # own workshop-level granularity.
 "Create Hierarchy","${business}","Process","Items"
 "Create Hierarchy Value","${business}","Process","Cutting"
@@ -710,29 +683,14 @@
 "Tag Item Hierarchy","${business}","Rear Door Unit - Complete","Process","Packaging"
 "Tag Item Hierarchy","${business}","Internal Door Unit - Complete","Process","Packaging"
 "Tag Item Hierarchy","${business}","Sliding Patio Door Unit - Complete","Process","Packaging"
-# A weekly wage run and a small overhead run against every real
-# Department's own, now-renamed Payroll/Other Expenses accounts - the
-# same real two-staged-then-posted journal entry shape as every other
-# posting in this fixture, just with eight/eight lines instead of a
-# handful.
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Aluminum Cutting — Payroll","115000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Aluminum Assembly — Payroll","115000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Wood Cutting — Payroll","110000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Wood Assembly — Payroll","110000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Glass Cutting — Payroll","115000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Glazing — Payroll","115000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Door Framing & Lock Fitting — Payroll","265000"
-"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Packaging — Payroll","185000"
+# A week's wages for the eight workshops' ten people, and the
+# factory's rent: this tutorial charges no workshop time to a job, so
+# the wages are an indirect cost (Wages), as the rent is. Which
+# workshop each employee works in is the Workshop hierarchy's.
+"Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Wages","1130000"
 "Stage Journal Line","JE-WAGES-WK1","${business}","Actual","Cash and Bank","-1130000"
 "Post Journal Entry","JE-WAGES-WK1","${business}","Actual"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Aluminum Cutting — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Aluminum Assembly — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Wood Cutting — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Wood Assembly — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Glass Cutting — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Glazing — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Door Framing & Lock Fitting — Other Expenses","12000"
-"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Packaging — Other Expenses","12000"
+"Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Rent","96000"
 "Stage Journal Line","JE-OVERHEAD-WK1","${business}","Actual","Cash and Bank","-96000"
 "Post Journal Entry","JE-OVERHEAD-WK1","${business}","Actual"
 # Bulk aluminum: 3 real 6.1m lengths bought and received, real-

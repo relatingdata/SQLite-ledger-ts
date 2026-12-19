@@ -346,11 +346,11 @@ business on one page, by section, and a tile to the session page.
 
 A `Section` with `Org Chart` draws the runtime's `orgCharts` (given
 the parameters) with `OrgChartNode`: boxes of the values of a hierarchy
-(labelled with its `Group Param`'s value), locations, departments and
+(labelled with its `Group Param`'s value), locations and
 employees, each in its containing box, and a dashed line from an
 employee to their manager. Clicking a box sets its `Sets` parameter to
 the box's label and the parameter named after it with `Kind` to the
-box's kind (`division`, `location`, `department`, `employee`); Delete
+box's kind (`division`, `location`, `employee`); Delete
 on the chart runs its `Delete Action` on the one picked; its `Hint` is
 under it. What is done with the box picked is the screen's other
 sections (shown by `When Param` on the kind).

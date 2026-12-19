@@ -163,7 +163,7 @@ Tested by:
 - "the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
 - "a location's storage is an account per space, any combination of hierarchies' values, virtual until its capacity is set" (`backend/test/core-api.test.ts`)
 - "a lot is a value of a hierarchy the business names, and the expiring lots report finds it by its expiration date" (`backend/test/core-api.test.ts`)
-- "a department is a value of any hierarchy the business defines; none is built in" (`backend/test/core-api.test.ts`)
+- "pay is the business's own pay items: withholdings and on-costs by rate or scale, each cost once, direct with the time booked to a job and the rest indirect" (`backend/test/core-api.test.ts`)
 
 ## The core in Erlang (`core/core.erl`)
 
@@ -328,9 +328,9 @@ does not balance.
 | `write-off` | item, quantity \| location, reference (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand the quantity; Inventory the cost |
 | `stock-issue` | item, location, quantity, into (an account), reference \| date | Issued the quantity; the account the cost | On Hand the quantity; Inventory the cost |
 | `order` | side (purchase or sales), reference, counterparty, item, quantity, value \| date | the order counter accounts (`order-lines`): nothing is owed yet | |
-| `wages` | employee \| hours, paid | Wages the gross; the employee the levy; Superannuation Expense the super; when paid, the employee the net | the employee the gross; Medicare Levy Payable the levy; Superannuation Payable the super; when paid, Cash and Bank the net |
+| `wages` | employee, gross, direct, items \| paid, wages-account | the wages account the gross less the direct part; the employee each withholding; each on-cost's direct share to the accounts the time was charged to and the rest to its expense account; when paid, the employee the net | the employee the gross less the direct part; each pay item's payee (or payable account) its amount; when paid, Cash and Bank the net |
 | `freight` | dispatch, freight \| date | Freight Out (opened under Expense) | Cash and Bank |
-| `time-card` | job, cost, reference \| date | the job's Work in Progress | Wages Payable (opened under Liability) |
+| `time-card` | job, cost, employee, reference \| date | the job's Work in Progress (a direct cost) | the employee (what they are owed) |
 | `job-close` | job, cost \| date | Job Costs (opened under Expense) | the job's Work in Progress |
 | `assembly` | assembly, quantity, from, to \| reference (`ASSEMBLY-…`), date | the assembly's On Hand at the destination the quantity and Inventory the materials' cost; each material's Assembled | each material's On Hand at the source and Inventory its cost; the assembly's Assembled |
 | `container-opening` | location, item, from, containers, to, units | the space of what was inside (to) taken up | the containers' space (from) freed |
@@ -367,13 +367,31 @@ leaves (`cost-of`).
 
 `stock-issue` returns the cost it issued. `order` relates the entry
 to the counterparty and the item, with its `Status` placed. `wages`
-pays by the hour (the employee's `Wage Per Hour` times the hours, which
-must be given) or a month of salary (`Salary Per Year` over 12, no
-hours), refuses an employee with neither, takes the Medicare levy at the
-business's `Medicare Levy Rate` (1.5% if none) and superannuation at its
-`Superannuation Rate` (12% if none), rounding half up, posts as
-`WAGES-…` and returns `#(Gross Levy Super Net)`; `pay-wages` calls
-it. `freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
+posts what `pay-wages` works out, as `WAGES-…`, and returns
+`#(Gross Withheld On-costs Net)`. `pay-wages` pays by the hour (the
+employee's `Wage Per Hour` times the hours, which must be given) or a
+pay period of salary (`Salary Per Year` over the business's `Pay Periods
+Per Year`, `pay-periods`, no hours), refusing an employee with neither.
+The direct part is the time booked to jobs (`time-card`) and projects
+(`clock-off`) since the employee was last paid (`note-direct`,
+`unpaid-direct`, `clear-direct`): each a cost of what it was booked to
+and owed to the employee when booked, so the pay charges only the rest
+to the wages account (indirect), and refuses a pay smaller than the
+time booked. Each of the business's pay items (`pay-items`,
+`pay-items-for`: everyone's, or those for a value of a hierarchy the
+employee is in) comes to its `Rate` percent of the gross, or its
+progressive `Scale` (`scale-amount`: From:Percent brackets) on the
+gross over a year (times the pay periods, then divided by them) or on
+the ledger's year to date (`ytd`, `note-pay-item`: what it has come to
+so far taken off), rounding half up (`pay-item-amount`). A
+`Withholding` (income tax, a levy) is taken from what the employee is
+owed; an `On-cost` (superannuation, payroll tax) is charged in the same
+direct and indirect shares as the wage (`pay-item-lines`); each is owed
+to its payee's own account, else its payable account (`pay-item-payable`,
+`pay-account`). Nothing about income tax, levies, superannuation or
+payroll tax is built in: a business makes its own (`setPayItem`,
+`set-pay-item`, `listPayItems`, `removePayItem`, `setPayPeriods`,
+`getPayPeriods`). `freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
 `time-card` a job's time at the employee's hourly wage (`book-time`)
 and `job-close` `JOB-<job>-CLOSE` (`close-job`, *Jobs*).
 
@@ -434,7 +452,7 @@ on its Functions and Posting rules; the names below are theirs.
 | The ledger | `getAccounts`, `openAccount`, `renameAccount`, `closeAccount` (the Chart of Accounts screen), the journal typed by hand (`stageLine`, `postJournalEntry`), the batches (`listStagedEntries`, `listStagedPayments` — those paying a provider — and `discardStagedEntry`), recurring entries (`listRecurringJournals` with each one's next occurrence, `createRecurringJournal` from its line items), posted entries (`listJournalEntries`, each an occurrence of a recurring entry showing its recurrence; `getJournalEntry`, `reverseJournalEntry`) and the period lock (`getPeriodStatus`, `closePeriod`, `reopenPeriod`). |
 | Reports and the year end | the Trial Balance (`getTrialBalance`: its rows in every currency, the home currency's totals, each currency's totals), `getProfitAndLoss` and `getBalanceSheet` (each statement's lines and its accounts as a tree, totals rolled up; cost of goods sold apart in the Profit and Loss), and the year end: `getReportingPeriods` (from the business's financial-year start and reporting frequency), `previewCloseBooks`, `closeBooks` (a closing entry, which the Profit and Loss leaves out), `createLedger`, `resolveRolloverLines` (the rollover worked out and not kept, `preview-rollover`) and `rolloverToNewPeriod`. two ledgers of a business side by side, `getTrialBalanceComparison` (each account's debit and credit in each) and `getProfitAndLossComparison` (income and expenses in each, closing entries left out; the variance is the second ledger less the first); and `getStockOutRiskReport`, each item and location whose daily use over the window would run it out before its quickest source's `Lead Time Days`. |
 | Structure, items and stock | locations (`listLocations`, `createLocation`, `saveLocation`, `deleteLocation` — refused for a location with stock or postings — and `getLocationOpenHours`, `setLocationOpenHours` from line items) and `getHierarchy` (each hierarchy's values and what it is of). Its items (`listItems`, `createItem`, `deleteItem` — refused with stock or postings — `getItem`, `setItem`), hierarchies and their values (`createHierarchy`, `deleteHierarchy`, `createHierarchyValue`, `deleteHierarchyValue`), tags (`setHierarchyTag`, `getHierarchyTag`, `deleteHierarchyTag`, `getHierarchyAssignments`), item sources (`listItemSources`, `addOrUpdateItemSource`, `deleteItemSource`: one relation `Source: <provider>` on the item each, the preferred one its `Preferred Source`) `getHierarchyTree` and `getProfitCenters` (the core keeps none). Its `getInventoryListingByLocation` (each location's stock, group, total and fullness, with each item's levels), `setItemLocationLevels` (min, max, reorder) and `completeCashPurchase` (each line received at its cost, paid on the spot). Its `receiveItems` (a quantity only), `transferItems`, `writeOffItems` (at the stock's first-in, first-out cost), `getItemLocation`, `getBelowReorderStock`, `lookupByUpc`, and stock takes (`createStockTake` — kind `Stock Take`, a `Count Line` per item held, with what the books expect — `getStockTake`, `recordStockTakeCount`, `completeStockTake` through `ops.stockTake`). `receiveIntoStorageStock` (stock received at a location, into a value of a storage hierarchy when one is given, a quantity only), `openStorageContainer` (`ops.openContainer`), `convertStorageSpace` (`convert-space`: free space in one storage space turned into space in another at the sell rate from `SPACE-<FROM>` to `SPACE-<TO>`, the location's capacities changing by as much), `setStorageCapacity` (a location's capacity in a storage space), `getStorageSpaceReport` (`ops.storageSpace`: each location's installed, occupied and remaining space in each space it has set), `receiveLot` (stock received at a location as a value of a hierarchy the business names, with its `Received Date` and `Expiration Date`), `getExpiringStock` (each lot held that expires within so many days: any value of the account's dimensions with an `Expiration Date`), and the business's product shapes (`getProductShapes`, `defineProductShape`: kind `Product Shape` under `Product Shapes`, its `Dimensions` each a hierarchy). `getLocationByName`, `saveHierarchyPrototype` and `createHierarchyFromPrototype` (`ops`), `getHierarchyLinksPointingAt` (the things whose hierarchy relation points at a value), `saveBusinessTypeAnswers` (each an `Answer: <question>` of the business) and `getBusinessConfigurationReport` (everything the business's setup captured: its addresses and phones, partners, nominated bank accounts, currencies, hierarchies and their values, locations, items, answers and business type). |
-| Contacts | creating customers, providers, manufacturers (`createManufacturer`) and employees, `listContacts` (of a type), a contact's details (`getContact`, `setContact`, each a relation of the contact) and its typed addresses, phones and contact people (`getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`), one record per type, the types from the application data (`listContactTypes`, `createContact` of any of them, `listAddressTypes`, `listPhoneTypes`, `listContactPersonTypes`); departments (`listDepartments`, `createDepartment`, `deleteDepartment`), an employee's department and manager (`setEmployeeDepartment`, `deleteEmployeeDepartment`, `setEmployeeManager`, `deleteEmployeeManager`), the organisation charts (`getOrgChartStructure` by department, `getOrganizationChart` by where people work) and `payEmployeeWages` (`ops.payWages`; paid now unless on account). A location holds typed addresses, phones and contact people just as a contact does. a customer registers at the self-service terminal with no one signed in (`registerCustomer`): a contact of the Global Business of type Customer, with its details, `Card Label`, `Password Hash` and `Verification Status` pending, made by the installation's own user (`INSTALL_USER`); staff list those awaiting verification (`listPendingCustomers`) and approve or reject each (`verifyCustomer`). an employee's weekly schedule at each location they work at (`getEmployeeSchedule`, `setEmployeeSchedule`, whose lines replace the schedule held there), kept under the employee's `Schedules`, a node per location holding a node per day with its `Starts` and `Ends`. |
+| Contacts | creating customers, providers, manufacturers (`createManufacturer`) and employees, `listContacts` (of a type), a contact's details (`getContact`, `setContact`, each a relation of the contact) and its typed addresses, phones and contact people (`getTypedAddresses`, `setTypedAddress`, `deleteTypedAddress`, `getTypedPhones`, `setTypedPhone`, `deleteTypedPhone`, `getTypedContactPersons`, `setTypedContactPerson`, `deleteTypedContactPerson`), one record per type, the types from the application data (`listContactTypes`, `createContact` of any of them, `listAddressTypes`, `listPhoneTypes`, `listContactPersonTypes`); an employee's manager (`setEmployeeManager`, `deleteEmployeeManager`) and value of any hierarchy (`setEmployeeGroup`), the organisation charts (`getOrgChartStructure`: each employee, where they work and their manager, `getOrganizationChart` by where people work) and `payEmployeeWages` (`ops.payWages`; paid now unless on account). A location holds typed addresses, phones and contact people just as a contact does. a customer registers at the self-service terminal with no one signed in (`registerCustomer`): a contact of the Global Business of type Customer, with its details, `Card Label`, `Password Hash` and `Verification Status` pending, made by the installation's own user (`INSTALL_USER`); staff list those awaiting verification (`listPendingCustomers`) and approve or reject each (`verifyCustomer`). an employee's weekly schedule at each location they work at (`getEmployeeSchedule`, `setEmployeeSchedule`, whose lines replace the schedule held there), kept under the employee's `Schedules`, a node per location holding a node per day with its `Starts` and `Ends`. |
 | The entity tree | for the Entity Editor and the entity tree: `getEntityTree` (the store's things and folders, a business's or all, with an account's balance and unit; relations are shown on their thing, not as entities), `createEntity`, `supersedeEntity` (rename and relation; an entity is not moved to another parent), `renameEntity` and `revokeEntity` (retires it; refused with postings or things under it). |
 | Two axes at once | the reports that break the business down along two axes at once (`frontend/src/lib/matrix-api.ts`); an axis is Item, Location, Consolidated or one of the business's hierarchies. `getAxisValues` gives each axis's values and the side it groups (item or location); `getProfitAndLossByAxis` a full Profit and Loss (`encode-profit-and-loss`, which the Profit and Loss itself uses) for each value of an outer axis and, within it, of an inner one, either narrowed to one value, closing entries left out (an account falls along an axis by `axis-value`, `reports.UNASSIGNED` when it has no value there); `getCube` a total per measure for each row value and column value, the measures given one a field (`postings:±<account>|<account>`, the balances of the accounts under those named, signed; `onHand`; `stockValue`, the value held; `onHandAt:cost` or `onHandAt:retail`). |
 | Banking | an account of the chart is registered as a bank account with a `Bank Scope` (the business or a group of it) and an optional `Overdraft Limit` (`getBankAccounts`, `registerBankAccount`, `unregisterBankAccount`); the bank accounts a business banks with (`nominateBankAccount`) and its Cash at Bank accounts for each bank account and currency (`buildBankCurrencyStructure`, `addBankAccount`, which keeps the routing detail and account number); currencies (`addBusinessCurrency`, `setContactCurrency`, `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency`, `previewTranslation`, `translateToReportingCurrency`, and a location's further `Currencies`: `getLocationCurrencies`, `nominateLocationCurrency`); the cash position (`getCashPosition`: the registered accounts' balances and overdraft limits by currency, and the headroom) and `getCashFlowForecast` (home-currency cash from the registered accounts, what customers owe coming in and what is owed to providers going out on their due dates, and each recurring entry's future occurrences for what they move in those accounts, the lowest balance and the first date it falls below the overdraft limit); and bank reconciliation (`previewReconciliation`, `postBankItems`, `closeReconciliation`). |
@@ -754,8 +772,7 @@ Configuration records things and their relations:
 - Things: `createLocation`, `createItem`, `storable?`,
   `createContact`, `create-employee`, `setEmployeeManager`, `create-plant`,
   `ensure-skill`, `tag-skill`, `set-item-source`, `item-source`.
-- Hierarchy: `set-group`, `group-of`, `createDepartment`, `deleteDepartment`,
-  `setEmployeeDepartment`, `rename-by-name`.
+- Hierarchy: `set-group`, `group-of`, `rename-by-name`.
 - Recipes (bills of materials, prototypes, proposals, projects):
   `set-line`, `get-lines`, `removeLine` (a line retired),
   `recipe-owner`, `create-prototype`,
@@ -808,9 +825,8 @@ and every quantity unit each adding up to zero on their own.
   profit is untouched. `rollover` records the link: the old ledger's
   `Carried Forward To` relation and the new ledger's `Opened On`.
 - People and plant: `clockInToProject`, `clockOutOfProject`, `clock-on`,
-  `clock-off`, and `payWages` (returning a `Payslip`). The Medicare levy
-  and superannuation rates are relations of the business, defaulting to the
-  statutory figures.
+  `clock-off`, and `payEmployeeWages` (`pay-wages`); the pay items and pay
+  periods are the business's own.
 - Corrections and period end: `reverse-entry`, `closePeriod`, `closeBooks`
   (its lines from `closing-lines`), `createLedger`, `rollover`
   (`preview-rollover` works it out and keeps nothing). Each ledger has its own accounts; `rollover`
@@ -899,7 +915,7 @@ thing a page does in several gestures:
 | `createHierarchyValueWithin`, `setHierarchyParentSimple`, `setLocationGroup`, `tagItemHierarchy` | a value made within another; an item, location or value put in a value of a hierarchy |
 | `setAddressSimple` | a contact's or location's address of a type, its lines one by one (`setTypedAddress` takes them as a record) |
 | `saveHierarchyPrototypeSimple`, `createHierarchyFromPrototypeSimple` | a hierarchy kept as a prototype; a hierarchy made from one |
-| `addDepartmentViaStructurePopup`, `deleteDepartmentViaStructurePopup`, `assignEmployeeDepartmentViaStructurePopup`, `setEmployeeManagerViaStructurePopup` | the Structure screen's department popup: a department, its removal, an employee's department and manager |
+| `setEmployeeGroup`, `setEmployeeManagerViaStructurePopup` | the Structure screen's org chart: an employee put in a value of a hierarchy; an employee's manager |
 | `renameEntitySimple` | a thing renamed by its name (and its parent's, where two share a name) |
 | `addBusinessCurrencySimple`, `setContactCurrencySimple`, `nominateBankAccountSimple`, `buildBankCurrencyStructureSimple`, `addBankAccountSimple` | a currency of the business; a contact's currency; a bank account the business banks with; its Cash at Bank account in a currency; a bank account opened in one |
 | `cashPurchaseSimple`, `cashSaleSimple`, `posSaleSimple`, `posSaleInLedgerSimple`, `posSalePaidInSimple` | one line bought or sold on the spot at a location (in a ledger; at a till, paid into one of its drawers) |

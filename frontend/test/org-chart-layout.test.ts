@@ -17,9 +17,9 @@ test('layoutOrgChart: no two boxes ever overlap, and depth strictly matches cont
     { id: 'loc:Shop B', parentId: 'div:North', label: 'Shop B', kind: 'location' },
     { id: 'div:South', parentId: null, label: 'South', kind: 'division' },
     { id: 'loc:Shop C', parentId: 'div:South', label: 'Shop C', kind: 'location' },
-    { id: 'dept:Sales', parentId: null, label: 'Sales', kind: 'department' },
-    { id: 'emp:Alice', parentId: 'dept:Sales', label: 'Alice', kind: 'employee' },
-    { id: 'emp:Bob', parentId: 'dept:Sales', label: 'Bob', kind: 'employee', managerId: 'emp:Alice' },
+    { id: 'div:Sales', parentId: null, label: 'Sales', kind: 'division' },
+    { id: 'emp:Alice', parentId: 'div:Sales', label: 'Alice', kind: 'employee' },
+    { id: 'emp:Bob', parentId: 'div:Sales', label: 'Bob', kind: 'employee', managerId: 'emp:Alice' },
   ];
 
   const layout = layoutOrgChart(nodes);
@@ -38,7 +38,7 @@ test('layoutOrgChart: no two boxes ever overlap, and depth strictly matches cont
   const north = byId.get('div:North')!;
   const shopA = byId.get('loc:Shop A')!;
   assert.ok(shopA.y > north.y, 'a location sits below its division');
-  assert.equal(shopA.y - north.y, (layout.boxes.find((b) => b.id === 'dept:Sales')!.y === north.y ? 1 : 1) * (BOX_HEIGHT + 56), 'exactly one row down');
+  assert.equal(shopA.y - north.y, (layout.boxes.find((b) => b.id === 'div:Sales')!.y === north.y ? 1 : 1) * (BOX_HEIGHT + 56), 'exactly one row down');
 
   // Reports-to connector only drawn when both ends are real, placed boxes.
   assert.equal(layout.connectors.length, 1);

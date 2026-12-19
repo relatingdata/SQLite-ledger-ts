@@ -420,7 +420,7 @@ keeping its parent and account number; its name first from
 
 **Structural anchors**: the five top-level report categories, and the
 few further anchors the reports rest on (Sales Revenue, Cost of Goods
-Sold, Inventory, Departments), cannot be renamed or deleted here, even
+Sold, Inventory), cannot be renamed or deleted here, even
 where `revokeEntity` would allow it, because the Balance Sheet and P&L
 are built on them.
 
@@ -964,8 +964,7 @@ the Entity Tree and Locations.
 
 ## `/setup/business-structure` — Business Structure
 
-An editable picture of one business's locations, its departments and
-employees, its hierarchies of locations and of items, and their
+An editable picture of one business's locations and employees, its hierarchies of locations and of items, and their
 values, using the same calls as the Locations, Setup → Hierarchies,
 Business Setup and Items screens. It is a generated `forms` screen in
 three tabs: Org Chart, Item Hierarchies and Other Hierarchies. Any of
@@ -973,7 +972,8 @@ them can be left alone; a business may have no locations and no
 hierarchies at all.
 
 **No hierarchy is named in the code.** The Org Chart shows one of the
-business's location hierarchies and the Item Hierarchies tab one of
+business's hierarchies of locations, of contacts or of anything
+(`sources.chartHierarchies`) and the Item Hierarchies tab one of
 its item hierarchies, each chosen with `hierarchy-choice` buttons (the
 first by default; the choices are read again after each save, so one
 just created appears); "+ New Hierarchy" names a new one of that kind,
@@ -984,20 +984,20 @@ a value to it, and asks which kind when it creates one
 (`addAnyHierarchy`).
 
 **The org chart** (an `Org Chart` section, `orgCharts.businessOrgChart`,
-drawn by `OrgChartNode.svelte`) has the values of the location
-hierarchy as boxes nested as they are, the locations in each (those in
-none under Unassigned), the departments with their employees (those
-in none under "Unassigned (no department)"), and a dashed line from
-each employee to their manager. Clicking a box picks it (`picked`,
-`pickedKind`); Delete deletes a location, a value or a department
-after asking (`deleteOrgBox`); an employee is only (re)assigned here.
-The box picked has a panel (`side-panel`) under the chart: **Move…**
-moves a location or a value within a value (a value never within
-itself or one it holds, `sources.orgMoveTargets`) or an employee into
-a department (`moveOrgBox`), and an employee's **Reports to…** sets
-their manager (`setPickedManager`). Under them are the forms for a new
-location, a new value of the hierarchy shown, and a new
-department.
+drawn by `OrgChartNode.svelte`) has the values of the hierarchy
+shown as boxes nested as they are, the locations in each (those in
+none under Unassigned), each employee in their value of it, else at
+the location they work at (`getOrgChartStructure`), and a dashed line
+from each employee to their manager. Clicking a box picks it
+(`picked`, `pickedKind`); Delete deletes a location or a value after
+asking (`deleteOrgBox`); an employee is only (re)assigned here. The
+box picked has a panel (`side-panel`) under the chart: **Move…** moves
+a location, an employee or a value within a value (a value never
+within itself or one it holds, `sources.orgMoveTargets`, `moveOrgBox`),
+and an employee's **Reports to…** sets their manager
+(`setPickedManager`). Under them are the forms for a new location and
+a new value of the hierarchy shown. Nothing about departments is built
+in: a team or a workshop is a value of a hierarchy the business makes.
 
 **The item hierarchy** is a group tree of its values (`groupTrees.itemValues`):
 Insert adds a value within the one picked, "New top-level value" one at
@@ -1006,8 +1006,8 @@ another value or to the top.
 
 **Every reposition here is a hierarchy *tag*, never a structural
 reparent** — a Location ↔ a value of the location hierarchy, an item
-hierarchy's value ↔ its parent value, and Employee ↔
-Department/Manager:
+hierarchy's value ↔ its parent value, an Employee ↔ a value, and
+Employee ↔ Manager:
 
 - **A Location's value of the location hierarchy** is a tag on the Location
   (`setHierarchyTag`/`deleteHierarchyTag`, `frontend/src/lib/api.ts`,
@@ -1023,15 +1023,9 @@ Department/Manager:
   Hierarchy registry (`ensureHierarchyValue`/`createHierarchyValue`)
   and never nested in the Items catalog tree, so values nest to any
   depth, as a location hierarchy's values can.
-- **Employee ↔ Department/Manager** is two entity links on the
-  employee (`setEmployeeDepartment`/`setEmployeeManager`). A
-  department is a value of any hierarchy the business defines (of
-  Contacts, say a Team or a Workshop), chosen in the New Department
-  form (`departmentHierarchy`), which `createDepartment` marks a
-  department and gives its own Payroll and Other Expenses accounts under
-  Departments in every ledger of the business (`create-department`,
-  `business-ledgers`); the departments are the values so marked, whatever
-  the ledger (`department-values`).
+- **An Employee's value** of a hierarchy of contacts or of anything is a
+  tag on the employee, the same `setHierarchyTag`/`deleteHierarchyTag`
+  pair; their manager is an entity link (`setEmployeeManager`).
 
 **Entry point**: a tile on New Business, and a "Business Structure"
 entry under Configuration (a `Menu Link` of the application's `Menu`).
@@ -1163,7 +1157,7 @@ top-level group. Delete removes what is selected
 (`formActions.deleteOrgPicked`, after asking).
 
 **Location detail** (`sectionLoads.orgLocation`,
-`formActions.saveOrgLocation`): the city, type and weekly open hours,
+`formActions.saveOrgLocation`): the weekly open hours,
 its addresses and phones; and the location's value in each of the
 business's other location hierarchies (`formRecords.locationOtherTags`,
 `getHierarchyTag`), saved one by one (`formActions.saveLocationTag`:
@@ -1178,6 +1172,20 @@ lists the locations where the employee has a schedule
 Employment; "+ Add a location" offers the others
 (`sources.employeeNewLocations`), and each schedule is saved by
 `formActions.saveOtherSchedule` (`sectionLoads.otherSchedule`).
+
+**Pay** (`/hr`, generated): **Pay Wages** pays the employee chosen
+(`outcomes.payWages`, `payEmployeeWages`) for the hours worked, or a pay
+period of their salary (`states.employeePay`, `getPayPeriods`), and shows
+the gross, what the pay items withheld and put on top, and the net.
+**Pay Items** lists the business's own pay items (`formRecords.payItems`,
+`listPayItems`) and saves one (`formActions.addPayItem`, `setPayItem`): a
+withholding or an on-cost, at a rate or on a progressive scale over the
+pay or the year to date, payable to a contact (`sources.contactNames`) or
+an account, for everyone or for a value of a hierarchy
+(`sources.chartHierarchies`, `sources.valuesOfHierarchy`); removes one
+(`formActions.removePayItemNow`, `sources.payItemNames`); and sets the
+pay periods per year (`sectionLoads.payPeriods`,
+`formActions.savePayPeriods`, `setPayPeriods`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)

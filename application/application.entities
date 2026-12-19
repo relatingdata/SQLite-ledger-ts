@@ -341,15 +341,6 @@
                    }")
           (Doc . "/** Records a foreign currency the business trades in (currency); it
                    * opens no bank account. */"))
-        (addDepartment :Behaviour
-          (Code . "async (c, v) => {
-                     const name = v.departmentName?.trim() ?? '';
-                     if (!name || !v.departmentHierarchy) throw new Error(t('Enter a name.'));
-                     await createDepartment(c.business, v.departmentHierarchy, name);
-                     return { message: t('Saved.') };
-                   }")
-          (Doc . "/** Adds a department (departmentName), a value of a hierarchy of the
-                   * business's own (departmentHierarchy), with its own expense accounts. */"))
         (addEmployeeAt :Behaviour
           (Code . "async (_c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -460,6 +451,16 @@
                    }")
           (Doc . "/** Adds a location (name) in a value (group) of a location hierarchy
                    * (hierarchy), in the browser's time zone. */"))
+        (addPayItem :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.itemName ?? '').trim();
+                     if (!name) throw new Error(t('Enter a name.'));
+                     await setPayItem(c.business, name, v.itemKind || 'Withholding', v.itemRate ?? '', v.itemScale ?? '', (v.itemOver ?? 'Pay').replace(/_/g, ' '), v.itemExpense ?? '', v.itemPayable ?? '', v.itemPayee ?? '', v.itemAppliesHierarchy ?? '', v.itemAppliesValue ?? '');
+                     return { message: `${t('Saved.')} ${name}` };
+                   }")
+          (Doc . "/** Saves a pay item (itemName): its kind, rate or scale and what the
+                   * scale is over, its payee or payable account, its expense account,
+                   * and whom it applies to. */"))
         (addPosTerminal :Behaviour
           (Code . "async (c, v) => {
                      if (!v.location || !v.terminalName?.trim()) throw new Error(t('Terminal name') + ': ' + t('Enter a name.'));
@@ -793,16 +794,15 @@
         (deleteOrgBox :Behaviour
           (Code . "async (c, v) => {
                      const kind = v.pickedKind ?? '';
-                     if (!v.picked || !['location', 'division', 'department'].includes(kind)) return;
+                     if (!v.picked || !['location', 'division'].includes(kind)) return;
                      if (!confirmed(`${t('Delete this? It cannot be undone.')}\\n\\n${t(v.picked)}`)) return;
                      if (kind === 'location') await deleteLocation(v.picked, c.business);
-                     else if (kind === 'division') await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
-                     else await deleteDepartment(v.picked, c.business);
+                     else await deleteHierarchyValue(c.business, v.hierarchy, v.picked);
                      return { picked: '', pickedKind: '' };
                    }")
           (Doc . "/** Deletes the org chart's box picked (picked, of the kind pickedKind),
-                   * after asking: a location, a value of the location hierarchy shown
-                   * (hierarchy) or a department. An employee is not deleted here. */"))
+                   * after asking: a location, or a value of the hierarchy shown
+                   * (hierarchy). An employee is not deleted here. */"))
         (deleteOrgPicked :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.picked || !confirmed(`${t('Delete this? It cannot be undone.')}\\n\\n${t(v.picked)}`)) return;
@@ -911,19 +911,14 @@
                    * value (itemMoveTarget), or to the top. */"))
         (moveOrgBox :Behaviour
           (Code . "async (_c, v) => {
-                     if (v.pickedKind === 'employee') {
-                       if (v.destination) await setEmployeeDepartment(v.picked, v.destination);
-                       else await deleteEmployeeDepartment(v.picked);
-                     } else {
-                       if (v.destination === v.picked) throw new Error(t('A value cannot be within itself.'));
-                       if (v.destination) await setHierarchyTag(v.picked, v.hierarchy, v.destination);
-                       else await deleteHierarchyTag(v.picked, v.hierarchy);
-                     }
+                     if (v.destination === v.picked) throw new Error(t('A value cannot be within itself.'));
+                     if (v.destination) await setHierarchyTag(v.picked, v.hierarchy, v.destination);
+                     else await deleteHierarchyTag(v.picked, v.hierarchy);
                      return { message: t('Saved.') };
                    }")
-          (Doc . "/** Moves the org chart's box picked (picked): a location or a value
-                   * within a value of the location hierarchy shown (hierarchy), or out of
-                   * any; an employee into a department, or out of any (destination). */"))
+          (Doc . "/** Moves the org chart's box picked (picked): a location, an employee
+                   * or a value into a value of the hierarchy shown (hierarchy), or out of
+                   * any (destination). */"))
         (moveOrgPicked :Behaviour
           (Code . "async (_c, v) => {
                      if (v.moveTarget === v.picked) throw new Error(t('A value cannot be within itself.'));
@@ -1102,6 +1097,13 @@
                      await deleteItemSource(Number(v.key));
                    }")
           (Doc . "/** Removes an item source (key: its id). */"))
+        (removePayItemNow :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.removeItemName) throw new Error(t('Choose a pay item.'));
+                     await removePayItem(c.business, v.removeItemName);
+                     return { message: t('Removed.') };
+                   }")
+          (Doc . "/** Removes the pay item chosen (removeItemName). */"))
         (removeRule :Behaviour
           (Code . "async (c, v) => {
                      if (!v.ruleName) throw new Error(t('Choose a rule.'));
@@ -1266,6 +1268,12 @@
                      if (auth.current) auth.set({ ...auth.current, user: { ...auth.current.user, page_size: pageSize } });
                    }")
           (Doc . "/** The user's page size: a whole number from 5 to 200. */"))
+        (savePayPeriods :Behaviour
+          (Code . "async (c, v) => {
+                     await setPayPeriods(c.business, v.payPeriods ?? '');
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** Saves how many times a year the business pays (payPeriods). */"))
         (saveVocabulary :Behaviour
           (Code . "async (c, v) => {
                      const business = (await getEntityTree()).find((e) => e.name === c.business);
@@ -1476,17 +1484,17 @@
                        title: `${t('Paid')}: ${paid.reference}`,
                        lines: [
                          { label: t('Gross'), value: amount(paid.grossMinor) },
-                         { label: t('Medicare levy withheld'), value: amount(paid.medicareLevyMinor) },
-                         { label: t('Superannuation (employer cost)'), value: amount(paid.superannuationMinor) },
+                         { label: t('Withheld from the employee'), value: amount(paid.withheldMinor) },
+                         { label: t('On-costs (employer cost)'), value: amount(paid.onCostsMinor) },
                          { label: t('Net paid to employee'), value: amount(paid.netMinor) },
                        ],
                      };
                    }")
           (Doc . "/** Pays the employee chosen (employee) on a date (transdate): an hourly
-                   * employee for the hours worked (hours), a salaried one a month of the
-                   * yearly salary; on account, or paid at once (paymentMethod cash or
-                   * eft). Gross, the Medicare levy withheld, the superannuation accrued
-                   * on top, and the net paid. */"))
+                   * employee for the hours worked (hours), a salaried one a pay period of
+                   * the yearly salary; on account, or paid at once (paymentMethod cash or
+                   * eft). Gross, what the business's pay items withheld and put on top,
+                   * and the net paid. */"))
         (registerCustomer :Behaviour
           (Code . "async (_c, v) => {
                      const name = (v.name ?? '').trim();
@@ -1629,6 +1637,13 @@
         (outstandingSales :Behaviour
           (Code . "(c, _p, v) => outstandingInvoices(c, 'AR', v?.party ?? '', v?.amount ?? '')")
           (Doc . "/** The customer's (party) posted sales with something outstanding. */"))
+        (payItems :Behaviour
+          (Code . "async (c) =>
+                     (await listPayItems(c.business)).map((p) => ({
+                       key: p.name, title: p.name, values: {}, options: {}, readonly: true,
+                       cells: { name: p.name, kind: t(p.kind), rate: p.rate ? `${p.rate}%` : '', scale: p.scale, over: p.scale ? t(p.over || 'Pay') : '', payee: p.payee || p.payableAccount || `${p.name} Payable`, applies: p.appliesHierarchy ? `${p.appliesHierarchy}: ${p.appliesValue}` : t('Everyone') },
+                     }))")
+          (Doc . "/** The business's pay items. */"))
         (pendingCustomers :Behaviour
           (Code . "async () =>
                      (await listPendingCustomers()).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: false, cells: { name: t(p.name), email: p.email ?? '', phone: p.phone ?? '', card: p.card_label ?? t('(none given)') } }))"))
@@ -2015,7 +2030,7 @@
         (Type . "(c: Context, v: Values) => Promise<OrgChartBox[]>")
         (businessOrgChart :Behaviour
           (Code . "async (c, v) => {
-                     const [locations, departments, chart] = await Promise.all([listLocations(asBusinessName(c.business)), listDepartments(c.business), getOrgChartStructure(c.business)]);
+                     const [locations, chart] = await Promise.all([listLocations(asBusinessName(c.business)), getOrgChartStructure(c.business)]);
                      const tree = v.hierarchy ? await getHierarchyTree(c.business, v.hierarchy) : [];
                      const values = tree.filter((n) => n.kind === 'value');
                      const byName = (a: string, b: string) => a.localeCompare(b);
@@ -2029,23 +2044,26 @@
                        const at = tree.find((n) => n.kind === 'location' && n.name === l)?.parent ?? null;
                        boxes.push({ key: `loc:${l}`, parentId: at ? `div:${at}` : 'unassigned:locations', label: l, kind: 'location' });
                      }
-                     for (const d of departments.map((d) => d.name).sort(byName)) boxes.push({ key: `dept:${d}`, parentId: null, label: d, kind: 'department' });
-                     boxes.push({ key: 'unassigned:departments', parentId: null, label: 'Unassigned (no department)', kind: 'unassigned' });
-                     const employee = (e: { name: string; managerName?: string | null }, department: string | null): OrgChartBox => ({
-                       key: `emp:${e.name}`,
-                       parentId: department ? `dept:${department}` : 'unassigned:departments',
-                       label: e.name,
-                       kind: 'employee',
-                       managerId: e.managerName ? `emp:${e.managerName}` : null,
-                     });
-                     for (const d of chart.departments) for (const e of d.employees) boxes.push(employee(e, d.name));
-                     for (const e of chart.unassignedEmployees) boxes.push(employee(e, null));
+                     // An employee sits in their value of the hierarchy shown, else at
+                     // the location they work at, else unassigned.
+                     const people = chart.employees.filter((e) => !tree.some((n) => n.kind === 'contact' && n.name === e.name) && !e.location);
+                     if (people.length > 0) boxes.push({ key: 'unassigned:people', parentId: null, label: 'Unassigned', kind: 'unassigned' });
+                     for (const e of chart.employees) {
+                       const at = tree.find((n) => n.kind === 'contact' && n.name === e.name)?.parent ?? null;
+                       boxes.push({
+                         key: `emp:${e.name}`,
+                         parentId: at ? `div:${at}` : e.location ? `loc:${e.location}` : 'unassigned:people',
+                         label: e.name,
+                         kind: 'employee',
+                         managerId: e.managerName ? `emp:${e.managerName}` : null,
+                       });
+                     }
                      return boxes;
                    }")
-          (Doc . "/** The business's locations in the values of one of its location
-                   * hierarchies (hierarchy), values within values and the locations in
-                   * none unassigned; and its departments with their employees, the
-                   * employees in none unassigned, each employee's manager drawn. */")))
+          (Doc . "/** The values of one of the business's hierarchies (hierarchy), values
+                   * within values; its locations in them (those in none unassigned);
+                   * and its employees, each in their value of it, else at the location
+                   * they work at, each employee's manager drawn. */")))
       (outlines :Behaviours
         (Doc . "/** What a forms screen shows as an outline. */")
         (Type . "(c: Context) => Promise<OutlinePart[]>")
@@ -2955,8 +2973,7 @@
           (Code . "async (c, v) => {
                      if (v.pickedKind !== 'employee' || !v.picked) return { managerOf: '', manager: '' };
                      const chart = await getOrgChartStructure(c.business);
-                     const all = [...chart.departments.flatMap((d) => d.employees), ...chart.unassignedEmployees];
-                     return { managerOf: v.picked, manager: all.find((e) => e.name === v.picked)?.managerName ?? '' };
+                     return { managerOf: v.picked, manager: chart.employees.find((e) => e.name === v.picked)?.managerName ?? '' };
                    }")
           (Doc . "/** The employee picked (picked), for the manager's choices, and whom
                    * they report to now. */"))
@@ -2964,10 +2981,6 @@
           (Code . "async (c, v) => {
                      const moveBox = `${v.pickedKind ?? ''}\\u0000${v.picked ?? ''}\\u0000${v.hierarchy ?? ''}`;
                      if (!v.picked) return { moveBox, destination: '' };
-                     if (v.pickedKind === 'employee') {
-                       const chart = await getOrgChartStructure(c.business);
-                       return { moveBox, destination: chart.departments.find((d) => d.employees.some((e) => e.name === v.picked))?.name ?? '' };
-                     }
                      return { moveBox, destination: v.hierarchy ? ((await getHierarchyTag(v.picked, v.hierarchy)).parentName ?? '') : '' };
                    }")
           (Doc . "/** The org chart's box picked (picked, pickedKind) and the location
@@ -2979,7 +2992,10 @@
                      return { employee: v.picked, newLocation: '', schedule: weeklyJson(schedule.map((x) => ({ day: x.day, from: x.starts_at, to: x.ends_at }))) };
                    }")
           (Doc . "/** The employee's (picked) weekly schedule at another location
-                   * (otherLocation), empty for a new one; the employee, for its choices. */")))
+                   * (otherLocation), empty for a new one; the employee, for its choices. */"))
+        (payPeriods :Behaviour
+          (Code . "async (c) => ({ payPeriods: await getPayPeriods(c.business) })")
+          (Doc . "/** How many times a year the business pays its people. */")))
       (sources :Behaviours (Type . "(business: string, ledger: string) => Promise<Choice[]>")
         (assemblyItems :Behaviour
           (Code . "async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x }))")
@@ -3017,6 +3033,17 @@
         (businesses :Behaviour
           (Code . "async () => (await getBusinesses()).map((b) => ({ value: b.name, label: b.name }))")
           (Doc . "/** Every business, by name. */"))
+        (chartHierarchies :Behaviour
+          (Code . "async (business) => {
+                     const all = await getHierarchy(business);
+                     return ['Locations', 'Contacts', 'Anything'].flatMap((of) => all.filter((h) => h.of === of)).map((h) => ({ value: h.hierarchy, label: h.hierarchy }));
+                   }")
+          (Doc . "/** The business's hierarchies an org chart can group by: of its
+                   * locations, of its contacts (its employees among them), or of
+                   * anything. */"))
+        (contactNames :Behaviour
+          (Code . "async (business) => (await listContacts(asBusinessName(business), '')).sort().map((n) => ({ value: n, label: n }))")
+          (Doc . "/** Every contact of the business, by name. */"))
         (currencies :Behaviour
           (Code . "async (business, ledger) =>
                      (await getReportCurrencies(asBusinessName(business), asLedgerName(ledger))).map((c, i) => ({ value: c, label: i === 0 ? `${c || t('Home currency')} (${t('Home currency').toLowerCase()})` : c }))")
@@ -3134,7 +3161,7 @@
           (Code . "async (employee) => {
                      if (!employee) return [];
                      const chart = await getOrgChartStructure(session.current?.businessName ?? '');
-                     const names = [...chart.departments.flatMap((d) => d.employees.map((e) => e.name)), ...chart.unassignedEmployees.map((e) => e.name)];
+                     const names = chart.employees.map((e) => e.name);
                      return [{ value: '', label: t('No manager') }, ...names.filter((n) => n !== employee).sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: t(n) }))];
                    }")
           (Doc . "/** Whom an employee (the employee given) can report to: no one, or any
@@ -3143,20 +3170,19 @@
           (Code . "async (box) => {
                      const [kind, name, hierarchy] = box.split('\\u0000');
                      const business = session.current?.businessName ?? '';
-                     if (kind === 'employee') return [{ value: '', label: t('Unassigned (no department)') }, ...(await listDepartments(business)).map((d) => ({ value: d.name, label: t(d.name) }))];
                      if (!hierarchy) return [];
                      const tree = await getHierarchyTree(business, hierarchy);
                      const values = tree.filter((n) => n.kind === 'value').map((n) => n.name);
-                     if (kind === 'location') return [{ value: '', label: t('Unassigned') }, ...values.map((x) => ({ value: x, label: t(x) }))];
+                     if (kind === 'location' || kind === 'employee') return [{ value: '', label: t('Unassigned') }, ...values.map((x) => ({ value: x, label: t(x) }))];
                      if (kind !== 'division') return [];
                      const parentOf = Object.fromEntries(tree.filter((n) => n.kind === 'value').map((n) => [n.name, n.parent]));
                      const held = (x: string | null): boolean => x === name || (x != null && held(parentOf[x] ?? null));
                      return [{ value: '', label: t('(top level)') }, ...values.filter((x) => !held(x)).map((x) => ({ value: x, label: t(x) }))];
                    }")
           (Doc . "/** Where an org chart's box (as moveBox gives it: kind, name and the
-                   * location hierarchy shown) can move: a location within a value or
-                   * none, a value within another value it does not hold or at the top,
-                   * an employee into a department or none. */"))
+                   * hierarchy shown) can move: a location or an employee within a value
+                   * or none, a value within another value it does not hold or at the
+                   * top. */"))
         (parentableEntities :Behaviour
           (Code . "async () => {
                      const es = await getEntityTree();
@@ -3166,6 +3192,9 @@
                    }")
           (Doc . "/** Every entity a parent or relation can be: all but the Vocabulary's
                    * childless children (and Vocabulary itself). */"))
+        (payItemNames :Behaviour
+          (Code . "async (business) => (await listPayItems(business)).map((p) => ({ value: p.name, label: p.name }))")
+          (Doc . "/** The business's pay items, by name. */"))
         (posLocations :Behaviour
           (Code . "async (business) => (await allowedLocations(business, 'Point of Sale', '')).map((n) => ({ value: n, label: t(n) }))")
           (Doc . "/** The locations the business's Point of Sale rules allow to sell. */"))
@@ -3295,19 +3324,20 @@
           (Doc . "/** The contact chosen (contact): an employee (wage or salary) or any
                    * other contact; its credit standing as a note. */"))
         (employeePay :Behaviour
-          (Code . "async (_c, v) => {
+          (Code . "async (c, v) => {
                      if (!v.employee) return { state: '' };
                      const contact = await getContact(v.employee);
                      if (!contact) return { state: '' };
                      if (contact.wage_minor_per_hour) return { state: 'hourly', lines: [{ label: t('Hourly wage'), value: `${amount(contact.wage_minor_per_hour)}/hour` }] };
                      if (contact.salary_minor_per_year) {
                        const year = contact.salary_minor_per_year;
-                       return { state: 'salaried', lines: [{ label: t('Annual salary'), value: `${amount(year)}/year \\u2014 ${t('this pays one real month')}: ${amount(Math.round(year / 12))}` }] };
+                       const periods = Number(await getPayPeriods(c.business)) || 0;
+                       return { state: 'salaried', lines: [{ label: t('Annual salary'), value: periods ? `${amount(year)}/year \\u2014 ${t('this pays one pay period')}: ${amount(Math.round(year / periods))}` : `${amount(year)}/year` }] };
                      }
                      return { state: 'norate', note: t('No real wage or salary configured for this employee yet \\u2014 set one on the Contacts page first.') };
                    }")
           (Doc . "/** How the employee chosen (employee) is paid: hourly (the wage), salaried
-                   * (the salary, and the month a payment covers), or norate (neither set
+                   * (the salary, and the pay period a payment covers), or norate (neither set
                    * yet); nothing until one is chosen. */"))
         (invoiceState :Behaviour
           (Code . "async (_c, v) => {
@@ -3636,7 +3666,6 @@
           (Miscellaneous :Account)
           (Office :Account)
           (Rent :Account)
-          ("Superannuation Expense" :Account)
           (Utilities :Account
             (Electricity :Account)
             (Gas :Account)
@@ -3652,9 +3681,7 @@
         (Liability :Account
           ("Accounts Payable" :Account)
           ("Loans Payable" :Account)
-          ("Medicare Levy Payable" :Account)
-          ("Sales Tax Payable" :Account)
-          ("Superannuation Payable" :Account))
+          ("Sales Tax Payable" :Account))
         (Questions
           (a0 :Question (Text . "Number of share classes"))
           (a1 :Question (Text . "Names of share classes"))
@@ -3678,7 +3705,6 @@
           (Miscellaneous :Account)
           (Office :Account)
           (Rent :Account)
-          ("Superannuation Expense" :Account)
           (Utilities :Account
             (Electricity :Account)
             (Gas :Account)
@@ -3694,9 +3720,7 @@
         (Liability :Account
           ("Accounts Payable" :Account)
           ("Loans Payable" :Account)
-          ("Medicare Levy Payable" :Account)
-          ("Sales Tax Payable" :Account)
-          ("Superannuation Payable" :Account))
+          ("Sales Tax Payable" :Account))
         (Questions
           (a0 :Question (Text . "Number of partners"))
           (a1 :Question (Text . "Names of partners"))
@@ -3718,7 +3742,6 @@
           (Miscellaneous :Account)
           (Office :Account)
           (Rent :Account)
-          ("Superannuation Expense" :Account)
           (Utilities :Account
             (Electricity :Account)
             (Gas :Account)
@@ -3734,9 +3757,7 @@
         (Liability :Account
           ("Accounts Payable" :Account)
           ("Loans Payable" :Account)
-          ("Medicare Levy Payable" :Account)
-          ("Sales Tax Payable" :Account)
-          ("Superannuation Payable" :Account))
+          ("Sales Tax Payable" :Account))
         (Questions
           (a0 :Question (Text . "Number of share classes"))
           (a1 :Question (Text . "Names of share classes"))
@@ -3758,7 +3779,6 @@
           (Miscellaneous :Account)
           (Office :Account)
           (Rent :Account)
-          ("Superannuation Expense" :Account)
           (Utilities :Account
             (Electricity :Account)
             (Gas :Account)
@@ -3774,9 +3794,7 @@
         (Liability :Account
           ("Accounts Payable" :Account)
           ("Loans Payable" :Account)
-          ("Medicare Levy Payable" :Account)
-          ("Sales Tax Payable" :Account)
-          ("Superannuation Payable" :Account))
+          ("Sales Tax Payable" :Account))
         (Questions
           (a0 :Question (Text . "Owner name")))))
     (Calls
@@ -3863,11 +3881,6 @@
         (Do . (lambda (businessName currency) (tuple 'row (list (add-currency (inst session businessName 'undefined) currency)))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . currency) (Type . text)))
-      (addDepartmentViaStructurePopup :Call
-        (Do . (lambda (businessName hierarchyName departmentName) (create-department (inst session businessName 'undefined) hierarchyName departmentName) 'ok))
-        (- :Parameter (Name . businessName) (Type . text))
-        (- :Parameter (Name . hierarchyName) (Type . select))
-        (- :Parameter (Name . departmentName) (Type . text)))
       (addItemGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -4025,11 +4038,6 @@
         (- :Parameter (Name . fromLocation) (Type . select_value))
         (- :Parameter (Name . toLocation) (Type . select_value))
         (- :Parameter (Name . reference) (Type . text)))
-      (assignEmployeeDepartmentViaStructurePopup :Call
-        (Do . (lambda (businessName employeeName departmentName) (set-employee-department (inst session businessName 'undefined) employeeName departmentName)))
-        (- :Parameter (Name . businessName) (Type . text))
-        (- :Parameter (Name . employeeName) (Type . text))
-        (- :Parameter (Name . departmentName) (Type . select)))
       (bindAddressLine :Call
         (Client . bindAddressLine)
         (Do . (lambda (businessName line hierarchyName)
@@ -4499,19 +4507,6 @@
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . customerName) (Type . text))
         (- :Parameter (Name . parent) (Type . select)))
-      (createDepartment :Call
-        (Client . createDepartment)
-        (Do . (lambda (businessName hierarchyName name)
-              (let ((i (inst session businessName 'undefined)) (n (string:trim name)))
-              (if (=:= n #"") (refuse #"A department needs a name."))
-              (let ((v (core:transaction (core) (lambda () (create-department i hierarchyName n)))))
-              (tuple 'row (list (id v) (name v)))))))
-        (Takes . "business: string, hierarchyName: string, name: string")
-        (- :Field (Name . id) (Type . number))
-        (- :Field (Name . name))
-        (- :Parameter (Name . business))
-        (- :Parameter (Name . hierarchyName))
-        (- :Parameter (Name . name)))
       (createEmployeeAt :Call
         (Do . (lambda (businessName employeeName locationName) (create-employee (inst session businessName 'undefined) employeeName locationName) 'ok))
         (- :Parameter (Name . businessName) (Type . text))
@@ -4959,24 +4954,6 @@
         (Takes . "itemName: string, componentItem: string")
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . componentItem)))
-      (deleteDepartment :Call
-        (Client . deleteDepartment)
-        (Do . (lambda (name businessName)
-              (let ((i (inst session businessName 'undefined)))
-              (core:transaction (core) (lambda () (delete-department i name))))))
-        (Takes . "name: string, business: string")
-        (- :Parameter (Name . name))
-        (- :Parameter (Name . business)))
-      (deleteDepartmentViaStructurePopup :Call
-        (Do . (lambda (businessName departmentName) (delete-department (inst session businessName 'undefined) departmentName)))
-        (- :Parameter (Name . businessName) (Type . text))
-        (- :Parameter (Name . departmentName) (Type . text)))
-      (deleteEmployeeDepartment :Call
-        (Client . deleteEmployeeDepartment)
-        (Do . (lambda (employeeName)
-              (let ((i (inst session 'undefined 'undefined))) (relate i (id (contact i employeeName)) #"Department" 'null))))
-        (Takes . "employeeName: string")
-        (- :Parameter (Name . employeeName)))
       (deleteEmployeeManager :Call
         (Client . deleteEmployeeManager)
         (Do . (lambda (employeeName)
@@ -6245,39 +6222,16 @@
       (getOrgChartStructure :Call
         (Client . getOrgChartStructure)
         (Code . "async (business: string): Promise<OrgChartStructure> => {
-                   const rawRows = await callTable('getOrgChartStructure', [business], (f) => f);
-                   const departments: OrgChartDepartment[] = [];
-                   const byName = new Map<string, OrgChartDepartment>();
-                   const unassignedEmployees: OrgChartEmployee[] = [];
-                   for (const r of rawRows) {
-                     if (r.section === 'unassigned') {
-                       unassignedEmployees.push({ name: r.employeeName, location: r.location || null, managerName: r.managerName || null });
-                       continue;
-                     }
-                     let dept = byName.get(r.department);
-                     if (!dept) {
-                       dept = { name: r.department, employees: [] };
-                       byName.set(r.department, dept);
-                       departments.push(dept);
-                     }
-                     if (r.employeeName !== '') dept.employees.push({ name: r.employeeName, location: r.location || null, managerName: r.managerName || null });
-                   }
-                   return { business, departments, unassignedEmployees };
+                   const rows = await callTable('getOrgChartStructure', [business], (f) => f);
+                   return { business, employees: rows.map((r) => ({ name: r.employeeName, location: r.location || null, managerName: r.managerName || null })) };
                  }")
         (Do . (lambda (businessName)
-              (let* ((i (inst session businessName 'undefined))
-                 (staff (lists:map (lambda (e) (list (name e) (related-name (id e) #"Department") (related-name (id e) #"Place of Employment") (related-name (id e) #"Manager")))
-                                   (employees-of i))))
-              (tuple 'table (list #"section" #"department" #"employeeName" #"location" #"managerName")
-                   (++ (lists:flatmap (lambda (d)
-                                        (case (lists:filter (lambda (e) (=:= (lists:nth 2 e) d)) staff)
-                                          ('() (list (list #"department" d #"" #"" #"")))
-                                          (in (lists:map (lambda (e) (list #"department" d (lists:nth 1 e) (lists:nth 3 e) (lists:nth 4 e))) in))))
-                                      (departments i))
-                       (lists:filtermap (lambda (e) (if (=:= (lists:nth 2 e) #"")
-                                                      (tuple 'true (list #"unassigned" #"" (lists:nth 1 e) (lists:nth 3 e) (lists:nth 4 e)))
-                                                      'false))
-                                        staff))))))
+              ;; The business's employees, each with where they work and whom
+              ;; they report to.
+              (let ((i (inst session businessName 'undefined)))
+                (tuple 'table (list #"employeeName" #"location" #"managerName")
+                       (lists:map (lambda (e) (list (name e) (related-name (id e) #"Place of Employment") (related-name (id e) #"Manager")))
+                                  (employees-of i))))))
         (- :Parameter (Name . business)))
       (getOrganizationChart :Call
         (Client . getOrganizationChart)
@@ -6322,6 +6276,14 @@
                                             ('() (list (list #"group" group (name l) #"")))
                                             (here (lists:map (lambda (e) (list #"group" group (name l) (element 1 e))) here)))))
                                       (if (=:= root 'undefined) '() (things (id root) #"Location"))))))))
+        (- :Parameter (Name . businessName)))
+      (getPayPeriods :Call
+        (Client . getPayPeriods)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (case (number-of (core:business i) #"Pay Periods Per Year") ('undefined #"") (n (num n))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
       (getPeriodStatus :Call
         (Client . getPeriodStatus)
@@ -7069,21 +7031,6 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType)))
-      (listDepartments :Call
-        (As . table)
-        (Client . listDepartments)
-        (Do . (lambda (businessName)
-                ;; The business's departments (values of its hierarchies with
-                ;; accounts of their own), by name.
-                (let* ((i (inst session businessName 'undefined))
-                       (names (departments i)))
-                  (tuple 'table (list #"id" #"name")
-                         (element 2 (lists:foldl (lambda (n acc) (tuple (+ (element 1 acc) 1) (++ (element 2 acc) (list (list (element 1 acc) n)))))
-                                                 (tuple 1 '()) names))))))
-        (Takes . "business: string")
-        (- :Field (Name . id) (Type . number))
-        (- :Field (Name . name))
-        (- :Parameter (Name . businessName)))
       (listDraftInvoices :Call
         (Client . listDraftInvoices)
         (Do . (lambda (businessName ledger invoiceType)
@@ -7234,6 +7181,23 @@
         (Reads . "(f): LocationRecord => ({ name: f.name, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, classes: f.classes ? f.classes.split(', ') : [] })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
+      (listPayItems :Call
+        (As . table)
+        (Client . listPayItems)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"kind" #"rate" #"scale" #"over" #"expenseAccount" #"payableAccount" #"payee" #"appliesHierarchy" #"appliesValue")
+                         (lists:map (lambda (p)
+                                      (list (name p) (value-or (id p) #"Pay Kind" #"")
+                                            (case (number-of (id p) #"Rate") ('undefined #"") (r (num r)))
+                                            (value-or (id p) #"Scale" #"") (value-or (id p) #"Over" #"")
+                                            (value-or (id p) #"Expense Account" #"") (value-or (id p) #"Payable Account" #"")
+                                            (related-name (id p) #"Payee")
+                                            (value-or (id p) #"Applies Hierarchy" #"") (value-or (id p) #"Applies Value" #"")))
+                                    (pay-items i))))))
+        (Gives . PayItem)
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listPendingCustomers :Call
         (As . table)
         (Client . listPendingCustomers)
@@ -7537,12 +7501,12 @@
       (payEmployeeWages :Call
         (Client . payEmployeeWages)
         (Do . (lambda (businessName ledger employeeName hours wagesExpenseAccount paymentMethod transdate)
-                ;; An employee paid (the wages posting rule): by the hour or a
-                ;; month of salary, paid now unless on account.
-                (let (((tuple gross levy super net)
+                ;; An employee paid (pay-wages): by the hour or a period of
+                ;; salary, paid now unless on account.
+                (let (((tuple gross withheld oncosts net)
                        (pay-wages (inst session businessName ledger) employeeName (if (blank? hours) 'undefined (n hours))
-                                  (=/= paymentMethod #"onaccount"))))
-                  (tuple 'row (list 0 #"" gross levy super net)))))
+                                  (andalso (not (blank? paymentMethod)) (=/= paymentMethod #"onaccount")) wagesExpenseAccount)))
+                  (tuple 'row (list 0 #"" gross withheld oncosts net)))))
         (Gives . PayWagesResult)
         (Sends . "input.business, input.ledger, input.employeeName, input.hours === undefined ? undefined : String(input.hours), input.wagesExpenseAccount, input.paymentMethod, input.transdate")
         (Takes . "input: {
@@ -8178,6 +8142,17 @@
         (Takes . "businessName: string, ruleName: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ruleName)))
+      (removePayItem :Call
+        (Client . removePayItem)
+        (Do . (lambda (businessName name)
+                (let* ((i (inst session businessName 'undefined))
+                       (p (existing i #"Pay Items" name)))
+                  (if (=:= p 'undefined) (not-found (cat (list #"No pay item \"" name #"\"."))))
+                  (core:transaction (core) (lambda () (relate i (id p) #"Retired" 'true)))
+                  'ok)))
+        (Takes . "businessName: string, name: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . name)))
       (removeTaxRate :Call
         (Client . removeTaxRate)
         (Do . (lambda (businessName taxName) (remove-tax-rate (inst session businessName 'undefined) taxName)))
@@ -8508,14 +8483,12 @@
               (relate (core:installer (core)) (id (at (list #"Application" #"Languages"))) #"Default" language)))
         (Takes . "language: string")
         (- :Parameter (Name . language)))
-      (setEmployeeDepartment :Call
-        (Client . setEmployeeDepartment)
-        (Do . (lambda (employeeName departmentName)
-              (let ((i (inst session 'undefined 'undefined)))
-              (core:transaction (core) (lambda () (set-employee-department i employeeName departmentName))))))
-        (Takes . "employeeName: string, departmentName: string")
-        (- :Parameter (Name . employeeName))
-        (- :Parameter (Name . departmentName)))
+      (setEmployeeGroup :Call
+        (Do . (lambda (businessName employeeName hierarchyName valueName) (set-group (inst session businessName 'undefined) employeeName hierarchyName valueName)))
+        (- :Parameter (Name . businessName) (Type . text))
+        (- :Parameter (Name . employeeName) (Type . text))
+        (- :Parameter (Name . hierarchyName) (Type . select))
+        (- :Parameter (Name . valueName) (Type . select)))
       (setEmployeeManager :Call
         (Client . setEmployeeManager)
         (Do . (lambda (employeeName managerName)
@@ -8709,6 +8682,39 @@
         (Sends . "String(pageSize)")
         (Takes . "pageSize: number")
         (- :Parameter (Name . "String(pageSize)")))
+      (setPayItem :Call
+        (Client . setPayItem)
+        (Do . (lambda (businessName name kind rate scale over expenseAccount payableAccount payee appliesHierarchy appliesValue)
+                ;; A pay item of the business, made or changed (set-pay-item).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (set-pay-item i (trimmed name) (trimmed kind) (trimmed rate) (trimmed scale) (trimmed over)
+                                                               (trimmed expenseAccount) (trimmed payableAccount) (trimmed payee)
+                                                               (trimmed appliesHierarchy) (trimmed appliesValue)))))))))
+        (Reads . "(f): { name: string } => ({ name: f[0] })")
+        (Takes . "businessName: string, name: string, kind: string, rate: string, scale: string, over: string, expenseAccount: string, payableAccount: string, payee: string, appliesHierarchy: string, appliesValue: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . kind))
+        (- :Parameter (Name . rate))
+        (- :Parameter (Name . scale))
+        (- :Parameter (Name . over))
+        (- :Parameter (Name . expenseAccount))
+        (- :Parameter (Name . payableAccount))
+        (- :Parameter (Name . payee))
+        (- :Parameter (Name . appliesHierarchy))
+        (- :Parameter (Name . appliesValue)))
+      (setPayPeriods :Call
+        (Client . setPayPeriods)
+        (Do . (lambda (businessName periods)
+                ;; How many times a year the business pays its people.
+                (let ((i (inst session businessName 'undefined)) (n (to-number (trimmed periods))))
+                  (if (orelse (=:= n 'undefined) (=< n 0)) (refuse #"Pay periods per year is a number more than nothing."))
+                  (core:transaction (core) (lambda () (relate i (core:business i) #"Pay Periods Per Year" (num n))))
+                  'ok)))
+        (Takes . "businessName: string, periods: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . periods)))
       (setSessionBusiness :Call
         (Client . setSessionBusiness)
         (Do . (lambda (businessName)
@@ -9816,7 +9822,8 @@
                       (let ((node (require-open-job i job-name))
                             (cost (round-half-up (* hours wage))))
                         (require-new-card i node reference #"time card")
-                        (time-card i (map 'job job-name 'cost cost 'reference reference 'date date))
+                        (time-card i (map 'job job-name 'cost cost 'employee employee 'reference reference 'date date))
+                        (note-direct i (contact i employee) (wip-account i job-name) cost)
                         (record-card i node (tuple #"time" reference date employee hours cost)))))))))
       (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
       (build-bank-currency-structure :Function
@@ -9830,15 +9837,6 @@
                   (relate i (id account) #"Bank Account" (id bank))
                   (if (andalso (=/= home 'undefined) (=/= currency home)) (relate i (id account) #"Unit" currency))
                   account))))
-      (business-ledgers :Function
-        (Do . (lambda (i)
-                ;; The instance of each of the business's ledgers, for the same
-                ;; user; the instance itself when it has none listed.
-                (case (existing-branch i #"Ledgers")
-                  ('undefined (list i))
-                  (root (case (things (id root) #"Ledger")
-                          ('() (list i))
-                          (ls (lists:map (lambda (l) (for-ledger i (name l))) ls))))))))
       (business-of :Function (Do . (lambda (i) (core:get (core) (core:business i)))))
       (business-users :Function
         (Do . (lambda (i)
@@ -9970,6 +9968,11 @@
                 ;; Miscellaneous, rather than any.
                 (andalso (not (lists:member dimension (list #"Item" #"Location")))
                          (not (lists:member dimension (shape-hierarchies i)))))))
+      (clear-direct :Function
+        (Do . (lambda (i person)
+                (case (child (id person) #"Unpaid Direct")
+                  ('undefined 'ok)
+                  (held (lists:foreach (lambda (at) (relate i (id at) #"Amount" #"0")) (children (id held))))))))
       (clearing :Function
         (Do . (lambda (i currency)
                 (in-currency i (thing i #"FX Conversion Clearing" (id (chart-account i #"Asset")) #"Account") currency))))
@@ -9985,6 +9988,10 @@
                         (let* ((started (calendar:rfc3339_to_system_time (binary_to_list (value (id order) #"Clocked On At")) '(#(unit millisecond))))
                                (hours (/ (- (erlang:system_time 'millisecond) started) 3600000)))
                           (clocking-off i (map 'order order 'resource node 'cost (round-half-up (* hours rate)) 'hours hours 'payee (funcall payee)))
+                          (case (existing i #"Contacts" (name node))
+                            ('undefined 'ok)
+                            (c (if (=:= (id c) (id node))
+                                 (note-direct i node (related (id order) #"Project Expense Account") (round-half-up (* hours rate))))))
                           (relate i (id node) #"Open Clock" 'null)))))))))
       (clock-on :Function
         (Do . (lambda (i clock expense-account)
@@ -10254,24 +10261,6 @@
                 (let ((contact (thing-in i #"Contacts" contact-name #"Contact")))
                   (relate i (id contact) #"Contact Type" (id (localise i #"Contact Types" type #"Contact Type")))
                   contact))))
-      (create-department :Function
-        (Do . (lambda (i hierarchy-name department-name)
-                ;; A department is a value of a hierarchy the business defines
-                ;; (any: a Department, a Workshop, a Team), with its own Payroll
-                ;; and Other Expenses accounts.
-                (if (=:= (existing i #"Hierarchy" hierarchy-name) 'undefined)
-                  (not-found (cat (list #"No hierarchy named \"" hierarchy-name #"\"."))))
-                (let ((v (group-value i hierarchy-name department-name)))
-                  (relate i (id v) #"Is Department" #"yes")
-                  ;; Its accounts, in every ledger of the business.
-                  (lists:foreach
-                    (lambda (il)
-                      (let ((accounts (thing il department-name (id (department-folder il)) #"Account")))
-                        (relate il (id accounts) #"Department" (id v))
-                        (lists:foreach (lambda (a) (relate il (id (thing il a (id accounts) #"Account")) #"Department" (id v)))
-                                       (list #"Payroll" #"Other Expenses"))))
-                    (business-ledgers i))
-                  v))))
       (create-employee :Function
         (Do . (lambda (i employee-name location-name)
                 (let ((employee (create-contact i employee-name #"Employee")))
@@ -10492,23 +10481,6 @@
                          (delta (- (n (string:trim text)) (or-zero (location-capacity s location space)))))
                     (if (=/= delta 0) (storage-definition s (map 'location location 'space (as-space space) 'delta delta)))
                     'ok)))))
-      (delete-department :Function
-        (Do . (lambda (i department-name)
-                (let* ((v (department-value i department-name))
-                       (accounts (lists:flatmap
-                                   (lambda (il)
-                                     (case (lists:search (lambda (a) (case (related (id a) #"Department") ('undefined 'false) (d (=:= (id d) (id v)))))
-                                                         (things (id (department-folder il)) #"Account"))
-                                       ((tuple 'value f) (++ (all (id f) #"Account") (list f)))
-                                       ('false '())))
-                                   (business-ledgers i))))
-                  (lists:foreach (lambda (a) (if (core:has_lines (core) (id a))
-                                               (refuse (cat (list #"\"" department-name #"\" has postings and cannot be deleted.")))))
-                                 accounts)
-                  (if (lists:any (lambda (c) (case (related (id c) #"Department") ('undefined 'false) (d (=:= (id d) (id v)))))
-                                 (things (id (branch i #"Contacts")) 'any))
-                    (refuse (cat (list #"\"" department-name #"\" still has employees and cannot be deleted."))))
-                  (lists:foreach (lambda (n) (relate i (id n) #"Retired" 'true)) (++ accounts (list v)))))))
       (delete-typed :Function
         (Do . (lambda (i holder-name folder type)
                 (let* ((f (child (id (contact-or-location i holder-name)) folder))
@@ -10525,22 +10497,6 @@
                     ('undefined (not-found (cat (list #"No order named \"" (map-get trade 'order) #"\"."))))
                     (order (tuple (reversed (order-lines i side item (map-get trade 'quantity) value-minor))
                                   (list (tuple #"Order" (id order))))))))))
-      (department-folder :Function
-        (Do . (lambda (i) (thing i #"Departments" (id (chart-account i #"Expense")) #"Account"))))
-      (department-value :Function
-        (Do . (lambda (i department-name)
-                (case (lists:search (lambda (v) (=:= (name v) department-name)) (department-values i))
-                  ((tuple 'value v) v)
-                  ('false (not-found (cat (list #"No department named \"" department-name #"\"."))))))))
-      (department-values :Function
-        (Do . (lambda (i)
-                ;; The values of any hierarchies that are departments: those
-                ;; the business made one (create-department), whatever the
-                ;; ledger; each ledger opens its accounts.
-                (lists:flatmap (lambda (h) (lists:filter (lambda (v) (=:= (value (id v) #"Is Department") #"yes")) (things (id h) #"Value")))
-                               (hierarchies-of i)))))
-      (departments :Function
-        (Do . (lambda (i) (lists:sort (lists:map (fun name 1) (department-values i))))))
       (discard-draft-invoice :Function
         (Do . (lambda (i reference)
                 (case (existing i #"Invoices" reference)
@@ -11565,6 +11521,19 @@
                                  (product-dimensions i))))
                   (maps:put 'extra (lists:sort (++ extra tagged)) product)))))
       (not-found :Function (Do . (lambda (message) (throw (tuple 'not_found message)))))
+      (note-direct :Function
+        (Do . (lambda (i person account amount)
+                ;; Time an employee worked charged direct to an account (a job's
+                ;; Work in Progress, a project's expense account), kept until
+                ;; the employee is next paid.
+                (let ((held (ensure i #"Unpaid Direct" (id person))))
+                  (let ((at (ensure i (integer_to_binary (id account)) (id held))))
+                    (relate i (id at) #"Amount" (num (+ (case (number-of (id at) #"Amount") ('undefined 0) (n n)) amount))))))))
+      (note-pay-item :Function
+        (Do . (lambda (i item gross amount)
+                (lists:foreach (lambda (p) (let ((key (cat (list (element 1 p) #": " (name (ledger-of i))))))
+                                             (relate i (id item) key (num (+ (ytd i item (element 1 p)) (element 2 p))))))
+                               (list (tuple #"Base" gross) (tuple #"Accrued" amount))))))
       (num :Function
         (Do . (lambda (n)
                 ;; A number as text.
@@ -11786,10 +11755,108 @@
         (Do . (lambda ()
                 ;; Between the names of a path of accounts: " \u203a ", as UTF-8.
                 (unicode:characters_to_binary (list 32 8250 32)))))
+      (pay-account :Function
+        (Do . (lambda (i account-name type)
+                ;; An account a pay item names: the one of that name, or one
+                ;; made under Liability or Expense.
+                (case (find-account-in (things (id (accounts-root i)) #"Account") account-name)
+                  ('undefined (thing i account-name (id (chart-account i type)) #"Account"))
+                  (a a)))))
+      (pay-item-amount :Function
+        (Do . (lambda (i item person gross)
+                ;; What a pay item comes to on a gross: its rate of it; or its
+                ;; scale on the gross over a year (that over the pay periods),
+                ;; or, cumulative, on the year so far in this ledger less what
+                ;; it has already come to.
+                (let ((scale (value-or (id item) #"Scale" #"")))
+                  (if (blank? scale)
+                    (round-half-up (/ (* gross (case (number-of (id item) #"Rate") ('undefined 0) (r r))) 100))
+                    (case (value-or (id item) #"Over" #"Pay")
+                      (#"Year to date"
+                       (let ((base (ytd i item #"Base")) (accrued (ytd i item #"Accrued")))
+                         (- (round-half-up (scale-amount scale (+ base gross))) accrued)))
+                      (_ (let ((periods (pay-periods i)))
+                           (round-half-up (/ (scale-amount scale (* gross periods)) periods))))))))))
+      (pay-item-lines :Function
+        (Do . (lambda (i x owed direct gross)
+                ;; One pay item's lines in a pay run (#(Account Amount)): a
+                ;; withholding from the employee to its payable; an on-cost to
+                ;; each direct account in its share of the gross, the rest to its
+                ;; expense account, all owed to its payable.
+                (let* (((tuple item kind amount) x)
+                       (payable (pay-item-payable i item)))
+                  (if (=:= kind #"Withholding")
+                    (list (tuple (id owed) amount) (tuple (id payable) (- amount)))
+                    (let* ((shares (lists:map (lambda (d) (tuple (id (element 1 d)) (round-half-up (/ (* amount (element 2 d)) gross)))) direct))
+                           (rest (- amount (sum (lambda (s) (element 2 s)) shares)))
+                           (expense (pay-account i (value-or (id item) #"Expense Account" (name item)) #"Expense")))
+                      (lists:filter (lambda (l) (=/= (element 2 l) 0))
+                                    (++ shares (list (tuple (id expense) rest) (tuple (id payable) (- amount)))))))))))
+      (pay-item-payable :Function
+        (Do . (lambda (i item)
+                ;; Who a pay item is owed to: its payee's own account, else its
+                ;; payable account, else one named after it.
+                (case (related (id item) #"Payee")
+                  ('undefined (pay-account i (value-or (id item) #"Payable Account" (cat (list (name item) #" Payable"))) #"Liability"))
+                  (payee (contact-account i payee))))))
+      (pay-items :Function
+        (Do . (lambda (i)
+                (case (existing-branch i #"Pay Items")
+                  ('undefined '())
+                  (root (things (id root) #"Pay Item"))))))
+      (pay-items-for :Function
+        (Do . (lambda (i person)
+                ;; The pay items that apply to an employee: those that apply to
+                ;; everyone, and those for a value of a hierarchy the employee
+                ;; is in.
+                (lists:filter (lambda (p)
+                                (let ((h (value-or (id p) #"Applies Hierarchy" #"")))
+                                  (orelse (blank? h)
+                                          (within-value? (related (id person) h) (value-node i h (value-or (id p) #"Applies Value" #"")) h))))
+                              (pay-items i)))))
+      (pay-periods :Function
+        (Do . (lambda (i)
+                ;; How many times a year the business pays its people.
+                (case (number-of (core:business i) #"Pay Periods Per Year")
+                  ('undefined (refuse #"Set how many times a year the business pays its people (Pay Items)."))
+                  (n n)))))
       (pay-wages :Function
-        (Do . (lambda (i employee-name hours paid)
-                ;; The wages posting rule: #(Gross Levy Super Net).
-                (wages i (map 'employee employee-name 'hours hours 'paid paid)))))
+        (Do . (lambda (i employee-name hours paid wages-account)
+                ;; An employee paid (the wages posting rule): by the hour (their
+                ;; Wage Per Hour times the hours) or a period of salary (their
+                ;; Salary Per Year over the business's pay periods), the direct
+                ;; part what was booked to jobs and projects since the last pay,
+                ;; and each pay item the business defines; then that booked time
+                ;; and each cumulative item's year so far brought up to date.
+                ;; #(Gross Withheld On-costs Net).
+                (let* ((person (contact i employee-name))
+                       (wage (number-of (id person) #"Wage Per Hour"))
+                       (salary (number-of (id person) #"Salary Per Year"))
+                       (gross (cond ((=/= wage 'undefined)
+                                     (if (orelse (=:= hours 'undefined) (=< hours 0))
+                                       (refuse (cat (list #"\"" employee-name #"\" is paid by the hour: the hours worked must be given.")))
+                                       (round-half-up (* hours wage))))
+                                    ((=/= salary 'undefined)
+                                     (if (andalso (=/= hours 'undefined) (=/= hours 0))
+                                       (refuse (cat (list #"\"" employee-name #"\" is on a salary: hours worked do not apply.")))
+                                       (round-half-up (/ salary (pay-periods i)))))
+                                    ('true (refuse (cat (list #"\"" employee-name #"\" has no wage or salary set."))))))
+                       (direct (unpaid-direct i person))
+                       (direct-total (sum (lambda (d) (element 2 d)) direct)))
+                  (if (> direct-total gross)
+                    (refuse (cat (list #"More of \"" employee-name #"\"'s time was booked to jobs and projects (" (num direct-total)
+                                       #") than this pay comes to (" (num gross) #")."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let* ((items (lists:filtermap (lambda (p) (case (pay-item-amount i p person gross)
+                                                                     (0 'false)
+                                                                     (a (tuple 'true (tuple p (value-or (id p) #"Pay Kind" #"") a)))))
+                                                     (pay-items-for i person)))
+                             (result (wages i (map 'employee employee-name 'gross gross 'direct direct 'items items 'paid paid
+                                                   'wages-account wages-account))))
+                        (clear-direct i person)
+                        (lists:foreach (lambda (x) (note-pay-item i (element 1 x) gross (element 3 x))) items)
+                        result)))))))
       (pdf-document :Function
         (Do . (lambda (pages)
                 ;; A PDF of pages, each a list of #(X Y Size Bold Text Align):
@@ -12706,6 +12773,23 @@
                     (let ((l (record-make i #"Location" location-name)))
                       (record-set i l #"Location" (list timezone))
                       (if (=:= billing #"true") (relate i (core:business i) #"Billing Location" (name l)))))))))
+      (scale-amount :Function
+        (Do . (lambda (scale amount)
+                ;; A progressive scale's amount on an amount: each bracket's
+                ;; percentage of the part of the amount in it. A scale is
+                ;; From:Percent pairs, From in minor units, rising.
+                (let ((brackets (lists:map (lambda (b) (case (binary:split b #":") ((list from pct) (tuple (to-number (string:trim from)) (to-number (string:trim pct))))
+                                                         (_ (refuse (cat (list #"\"" b #"\" is not From:Percent."))))))
+                                           (lists:filter (lambda (b) (not (blank? b))) (binary:split scale #"," '(global))))))
+                  (element 2 (lists:foldl
+                               (lambda (b acc)
+                                 (let* (((tuple from pct) b)
+                                        (upto (case (lists:dropwhile (lambda (x) (=< (element 1 x) from)) brackets)
+                                                ((cons (tuple next _) _) next)
+                                                ('() 'infinity)))
+                                        (part (max 0 (- (if (=:= upto 'infinity) amount (min amount upto)) from))))
+                                   (tuple 'ok (+ (element 2 acc) (/ (* part pct) 100)))))
+                               (tuple 'ok 0) brackets))))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
       (secondary-currencies :Function
@@ -12735,9 +12819,6 @@
                         (refuse (cat (list contact-name #" already has postings in " current #": its currency cannot change."))))
                       (if (andalso (=/= code home) (not (lists:member code (secondary-currencies i)))) (add-currency i code))
                       (relate i (id account) #"Unit" (if (=:= code home) 'null code))))))))
-      (set-employee-department :Function
-        (Do . (lambda (i employee-name department-name)
-                (relate i (id (contact i employee-name)) #"Department" (id (department-value i department-name))))))
       (set-employee-manager :Function
         (Do . (lambda (i employee-name manager-name)
                 (let ((employee (contact i employee-name))
@@ -12802,6 +12883,31 @@
       (set-own :Function
         (Do . (lambda (session relation text)
                 (let ((i (global session))) (relate i (id (user-of i)) relation text)))))
+      (set-pay-item :Function
+        (Do . (lambda (i name kind rate scale over expense-account payable-account payee applies-hierarchy applies-value)
+                ;; A pay item of the business: a Withholding (taken from the
+                ;; employee's pay) or an On-cost (paid by the business on top),
+                ;; at a rate (a percentage of the gross) or on a progressive
+                ;; scale (on the pay over a year, or the year to date), owed to a
+                ;; payee or a payable account, for everyone or the employees in a
+                ;; value of a hierarchy.
+                (if (blank? name) (refuse #"A pay item needs a name."))
+                (if (not (lists:member kind (list #"Withholding" #"On-cost"))) (refuse #"A pay item is a Withholding or an On-cost."))
+                (if (andalso (blank? rate) (blank? scale)) (refuse #"A pay item needs a rate or a scale."))
+                (if (andalso (not (blank? rate)) (=:= (to-number rate) 'undefined)) (refuse (cat (list #"\"" rate #"\" is not a percentage."))))
+                (if (not (blank? scale)) (scale-amount scale 0))
+                (if (not (lists:member over (list #"" #"Pay" #"Year to date"))) (refuse #"A scale is over the Pay or the Year to date."))
+                (if (andalso (not (blank? applies-hierarchy)) (=:= (value-node i applies-hierarchy applies-value) 'undefined))
+                  (not-found (cat (list #"No value \"" applies-value #"\" in " applies-hierarchy #"."))))
+                (let ((p (thing-in i #"Pay Items" name #"Pay Item")))
+                  (relate i (id p) #"Retired" 'null)
+                  (lists:foreach (lambda (kv) (relate i (id p) (element 1 kv) (if (blank? (element 2 kv)) 'null (element 2 kv))))
+                                 (list (tuple #"Pay Kind" kind) (tuple #"Scale" scale) (tuple #"Over" over)
+                                       (tuple #"Expense Account" expense-account) (tuple #"Payable Account" payable-account)
+                                       (tuple #"Applies Hierarchy" applies-hierarchy) (tuple #"Applies Value" applies-value)))
+                  (relate i (id p) #"Rate" (if (blank? rate) 'null (num (to-number rate))))
+                  (relate i (id p) #"Payee" (if (blank? payee) 'null (id (contact i payee))))
+                  name))))
       (set-quote-status :Function
         (Do . (lambda (i reference to)
                 (let ((e (entry i reference)))
@@ -13530,6 +13636,17 @@
                   (u u)))))
       (unit-of-item :Function
         (Do . (lambda (item) (string:uppercase (value-or (id item) #"Unit Of Measure" #"UNITS")))))
+      (unpaid-direct :Function
+        (Do . (lambda (i person)
+                ;; #(Account Amount) for each account time the employee worked
+                ;; was charged direct to since they were last paid.
+                (case (child (id person) #"Unpaid Direct")
+                  ('undefined '())
+                  (held (lists:filtermap (lambda (at) (case (number-of (id at) #"Amount")
+                                                        ('undefined 'false)
+                                                        (0 'false)
+                                                        (n (tuple 'true (tuple (core:get (core) (binary_to_integer (name at))) n)))))
+                                         (children (id held))))))))
       (use-credits :Function
         (Do . (lambda (i type counterparty date)
                 ;; Uses a counterparty's open credit notes on their open
@@ -13706,7 +13823,14 @@
       (xml-escape :Function
         (Do . (lambda (text)
                 (lists:foldl (lambda (p t) (binary:replace t (element 1 p) (element 2 p) '(global))) text
-                             (list (tuple #"&" #"&amp;") (tuple #"<" #"&lt;") (tuple #">" #"&gt;") (tuple #"\"" #"&quot;") (tuple #"'" #"&apos;")))))))
+                             (list (tuple #"&" #"&amp;") (tuple #"<" #"&lt;") (tuple #">" #"&gt;") (tuple #"\"" #"&quot;") (tuple #"'" #"&apos;"))))))
+      (ytd :Function
+        (Do . (lambda (i item what)
+                ;; A cumulative pay item's year so far in this ledger: its Base
+                ;; (the gross it has been on) or what it has Accrued.
+                (case (number-of (id item) (cat (list what #": " (name (ledger-of i)))))
+                  ('undefined 0)
+                  (n n))))))
     (Hierarchies)
     (Kinds
       (Account)
@@ -13756,6 +13880,7 @@
       ("Menu Section" (Ordered > /Root/Active))
       (Milestone)
       (Parameter)
+      ("Pay Item")
       ("Phone Type")
       (Plant)
       (Posting)
@@ -14451,14 +14576,15 @@
                   (credit (capacity-account i #"Installed" location space) delta))
                 (relations (list (tuple #"Location" (id location)))))))
       (time-card :Posting
-        (Do . (posting (job cost reference &optional date)
-                ;; Time booked to a job at the employee's wage: the job's
-                ;; Work in Progress debited, Wages Payable credited.
+        (Do . (posting (job cost employee reference &optional date)
+                ;; Time booked to a job at the employee's wage: a direct cost,
+                ;; the job's Work in Progress debited, and owed to the
+                ;; employee.
                 (reference reference)
                 (date date)
                 (lines
                   (debit (wip-account i job) cost)
-                  (credit (thing i #"Wages Payable" (id (chart-account i #"Liability")) #"Account") cost)))))
+                  (credit (contact-account i (contact i employee)) cost)))))
       (translation :Posting
         (Do . (posting (date postings)
                 ;; Foreign balances translated into the reporting currency
@@ -14468,45 +14594,32 @@
                 (date date)
                 (lines (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) postings)))))
       (wages :Posting
-        (Do . (posting (employee &optional hours paid)
-                ;; Pays an employee by the hour (their Wage Per Hour times the
-                ;; hours) or a month of salary (their Salary Per Year over
-                ;; 12): Wages debited the gross and the employee credited it;
-                ;; the Medicare levy (the business's Medicare Levy Rate, 1.5%
-                ;; if none) withheld from the employee to Medicare Levy
-                ;; Payable; superannuation (its Superannuation Rate, 12% if
-                ;; none) to Superannuation Expense and Payable; and when paid,
-                ;; the net from Cash and Bank to the employee. Returns
-                ;; #(Gross Levy Super Net).
+        (Do . (posting (employee gross direct items &optional paid wages-account)
+                ;; An employee's pay for a period (pay-wages works it out): the
+                ;; gross owed to the employee, its cost once --- the part
+                ;; already charged direct to jobs and projects (direct, booked
+                ;; then) and the rest to the wages account (indirect, now);
+                ;; each pay item: a withholding taken from what the employee is
+                ;; owed into what its payee is owed, an on-cost charged in the
+                ;; same direct and indirect shares as the wage and owed to its
+                ;; payee; and when paid, the net from Cash and Bank to the
+                ;; employee. Returns #(Gross Withheld On-costs Net).
                 (where (person (contact i employee))
-                       (wage (number-of (id person) #"Wage Per Hour"))
-                       (salary (number-of (id person) #"Salary Per Year"))
-                       (gross (cond ((=/= wage 'undefined)
-                                     (if (orelse (=:= hours 'undefined) (=< hours 0))
-                                       (refuse (cat (list #"\"" employee #"\" is paid by the hour: the hours worked must be given.")))
-                                       (round-half-up (* hours wage))))
-                                    ((=/= salary 'undefined)
-                                     (if (andalso (=/= hours 'undefined) (=/= hours 0))
-                                       (refuse (cat (list #"\"" employee #"\" is on a salary: hours worked do not apply.")))
-                                       (round-half-up (/ salary 12))))
-                                    ('true (refuse (cat (list #"\"" employee #"\" has no wage or salary set."))))))
-                       (levy (round-half-up (* gross (case (number-of (core:business i) #"Medicare Levy Rate") ('undefined 0.015) (r r)))))
-                       (super (round-half-up (* gross (case (number-of (core:business i) #"Superannuation Rate") ('undefined 0.12) (r r)))))
-                       (net (- gross levy))
-                       (owed (contact-account i person)))
+                       (owed (contact-account i person))
+                       (direct-total (sum (lambda (d) (element 2 d)) direct))
+                       (withheld (sum (lambda (x) (if (=:= (element 2 x) #"Withholding") (element 3 x) 0)) items))
+                       (oncosts (sum (lambda (x) (if (=:= (element 2 x) #"On-cost") (element 3 x) 0)) items))
+                       (net (- gross withheld)))
                 (reference (generated #"WAGES"))
                 (lines
-                  (debit (account-named i #"Wages") gross)
-                  (credit owed gross)
-                  (debit owed levy)
-                  (credit (account-named i #"Medicare Levy Payable") levy)
-                  (debit (account-named i #"Superannuation Expense") super)
-                  (credit (account-named i #"Superannuation Payable") super)
+                  (debit (account-named i (if (blank? wages-account) #"Wages" wages-account)) (- gross direct-total))
+                  (credit owed (- gross direct-total))
+                  (lists:flatmap (lambda (x) (pay-item-lines i x owed direct gross)) items)
                   (when (=:= paid 'true)
                     (debit owed net)
                     (credit (account-named i #"Cash and Bank") net)))
                 (relations (list (tuple #"Counterparty" (id person))))
-                (returns (tuple gross levy super net)))))
+                (returns (tuple gross withheld oncosts net)))))
       (write-off :Posting
         (Do . (posting (item quantity &optional location reference)
                 ;; Damaged, lost or expired stock: its cost, oldest first,
@@ -14755,12 +14868,6 @@
         (- :Field (Name . as_of_date))
         (- :Field (Name . lines) (Type . "StatementLine[]"))
         (- :Field (Name . total_outstanding_minor) (Type . number)))
-      (DepartmentRecord :Record
-        (Doc . "// Department CRUD + Employee \u2194 Department/Manager \u2014 mirrors deleteLocation's
-                // own business-scoped, name-based conventions. See backend/src/routes/departments.ts
-                // and /root/.claude/plans/stateful-snacking-adleman.md.")
-        (- :Field (Name . id) (Type . number))
-        (- :Field (Name . name)))
       (EInvoiceDiscrepancy :Record
         (- :Field (Name . field))
         (- :Field (Name . poValue))
@@ -15023,29 +15130,36 @@
         (- :Field (Name . tax_minor) (Optional . yes) (Type . number))
         (- :Field (Name . transdate) (Optional . yes))
         (- :Field (Name . description) (Optional . yes)))
-      (OrgChartDepartment :Record
-        (- :Field (Name . name))
-        (- :Field (Name . employees) (Type . "OrgChartEmployee[]")))
       (OrgChartEmployee :Record
         (- :Field (Name . name))
         (- :Field (Name . location) (Type . "string | null"))
         (- :Field (Name . managerName) (Type . "string | null")))
       (OrgChartStructure :Record
         (- :Field (Name . business))
-        (- :Field (Name . departments) (Type . "OrgChartDepartment[]"))
-        (- :Field (Name . unassignedEmployees) (Type . "OrgChartEmployee[]")))
+        (- :Field (Name . employees) (Type . "OrgChartEmployee[]")))
       (OrganizationChart :Record
         (- :Field (Name . business) (Type . BusinessName))
         (- :Field (Name . companyWideEmployees) (Type . "string[]"))
         (- :Field
           (Name . groups)
           (Type . "{ group: HierarchyGroupName; locations: { location: string; employees: string[] }[] }[]")))
+      (PayItem :Record
+        (- :Field (Name . name))
+        (- :Field (Name . kind))
+        (- :Field (Name . rate))
+        (- :Field (Name . scale))
+        (- :Field (Name . over))
+        (- :Field (Name . expenseAccount))
+        (- :Field (Name . payableAccount))
+        (- :Field (Name . payee))
+        (- :Field (Name . appliesHierarchy))
+        (- :Field (Name . appliesValue)))
       (PayWagesResult :Record
         (- :Field (Name . invoiceId) (Type . number))
         (- :Field (Name . reference))
         (- :Field (Name . grossMinor) (Type . number))
-        (- :Field (Name . medicareLevyMinor) (Type . number))
-        (- :Field (Name . superannuationMinor) (Type . number))
+        (- :Field (Name . withheldMinor) (Type . number))
+        (- :Field (Name . onCostsMinor) (Type . number))
         (- :Field (Name . netMinor) (Type . number)))
       (PendingCustomer :Record
         (- :Field (Name . name))
@@ -16157,10 +16271,10 @@
             (Placeholder . "Scan or type a barcode")
             (Reset . yes))))
       ("/hr" :Screen
-        (Intro . "A real employee is treated as a real Accounts Payable counterparty \u2014 the same mechanism a provider invoice already uses. Paying wages debits Wages (or the employee's own monthly salary), withholds a real Medicare levy from their own pay, and accrues real superannuation as a separate, additional employer cost.")
+        (Intro . "An employee is owed their pay, as a provider is owed an invoice. Their time booked to a job or a project is a direct cost of it, owed to them when booked; paying them charges the rest of their gross to the wages account, as an indirect cost. The business's own pay items take withholdings (income tax by its scale, say) from what they are owed and put on-costs (superannuation, payroll tax) on top, each owed to its payee.")
         (State . employeePay)
         ("State Class" . pay-rate)
-        (Tabs . "pay=Pay_Wages directory=Org_Chart")
+        (Tabs . "pay=Pay_Wages items=Pay_Items directory=Org_Chart")
         (Template . forms)
         (Title . "HR / Payroll")
         (- :Field
@@ -16192,7 +16306,100 @@
             (Label . "Payment method")
             (Name . paymentMethod)
             (Options . "onaccount=On_account_(pay_later) cash=Cash eft=EFT")))
-        (- :Section (Name . chart) (Outline . orgChart) (Tab . directory)))
+        (- :Section (Name . chart) (Outline . orgChart) (Tab . directory))
+        (- :Section
+          (Columns . "name=Pay_item kind=Kind rate=Rate scale=Scale over=Over payee=Payable_to applies=Applies_to")
+          (Each . payItems)
+          ("Empty Text" . "No pay items: an employee is paid their gross, nothing withheld or on top.")
+          (Name . items)
+          (Tab . items)
+          (Title . "Pay items"))
+        (- :Section
+          (Action . addPayItem)
+          (Card . form-card)
+          (Name . addItem)
+          ("Submit Label" . "Save pay item")
+          (Tab . items)
+          (Title . "A pay item")
+          (a0 :Field
+            (Label . "Pay item")
+            (Name . itemName)
+            (Placeholder . "e.g. Income tax")
+            (Reset . yes))
+          (a1 :Field
+            (Control . select)
+            (Label . "Withheld or on top")
+            (Name . itemKind)
+            (Options . "Withholding=Withheld_from_the_employee On-cost=On_top,_paid_by_the_business"))
+          (a2 :Field
+            (Hint . "A percentage of the gross; or leave it blank and give a scale.")
+            (Label . "Rate (%)")
+            (Name . itemRate)
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Progressive brackets From:Percent, From in cents, e.g. 0:0,1820000:16,4500000:30")
+            (Label . Scale)
+            (Name . itemScale)
+            (Reset . yes))
+          (a4 :Field
+            (Control . select)
+            (Label . "Scale over")
+            (Name . itemOver)
+            (Options . "Pay=The_pay,_over_a_year Year_to_date=The_year_to_date"))
+          (a5 :Field
+            (Choices . contactNames)
+            (Control . select)
+            (Empty . "(an account instead)")
+            (Label . "Payable to")
+            (Name . itemPayee))
+          (a6 :Field
+            (Label . "Payable account")
+            (Name . itemPayable)
+            (Placeholder . "e.g. PAYG Withholding Payable")
+            (Reset . yes))
+          (a7 :Field
+            (Label . "Expense account")
+            (Name . itemExpense)
+            (Placeholder . "On-costs only, e.g. Payroll Tax")
+            (Reset . yes))
+          (a8 :Field
+            (Choices . chartHierarchies)
+            (Control . select)
+            (Empty . "(everyone)")
+            (Label . "Applies to")
+            (Name . itemAppliesHierarchy))
+          (a9 :Field
+            (Choices . valuesOfHierarchy)
+            ("Choices From" . itemAppliesHierarchy)
+            (Control . select)
+            (Empty . Any)
+            (Label . "Applies to value")
+            (Name . itemAppliesValue)))
+        (- :Section
+          (Action . removePayItemNow)
+          (Card . form-card)
+          (Name . removeItem)
+          ("Submit Label" . Remove)
+          (Tab . items)
+          (Title . "Remove a pay item")
+          (a0 :Field
+            (Choices . payItemNames)
+            (Control . select)
+            (Empty . "Pay item\u2026")
+            (Label . "Pay item to remove")
+            (Name . removeItemName)))
+        (- :Section
+          (Action . savePayPeriods)
+          (Card . form-card)
+          (Load . payPeriods)
+          (Name . periods)
+          ("Submit Label" . Save)
+          (Tab . items)
+          (Title . "Pay periods")
+          (a0 :Field
+            (Hint . "How many times a year the business pays its people: 12 monthly, 26 fortnightly, 52 weekly.")
+            (Label . "Pay periods per year")
+            (Name . payPeriods))))
       ("/invoices" :Screen
         (State . invoiceState)
         (Template . forms)
@@ -17823,7 +18030,7 @@
         (- :Field (Control . hidden) (Name . nodeMember))
         (- :Field
           ("Button Class" . "btn secondary small hierarchy-choice")
-          (Choices . locationHierarchies)
+          (Choices . chartHierarchies)
           (Class . hierarchy-bar)
           (Control . toggle)
           (Default . first)
@@ -17842,7 +18049,7 @@
         (- :Section
           (Name . structureIntro)
           (Tab . structure)
-          (Text . "Where this business physically operates, and who works there \u2014 locations and their groups, departments, and employees, all in one chart. Add as many as you like, or skip this entirely and come back to it later from the Locations and Employees screens."))
+          (Text . "Where this business physically operates, and who works there \u2014 locations and employees, grouped by any hierarchy the business defines, all in one chart. Add as many as you like, or skip this entirely and come back to it later from the Locations and Employees screens."))
         (- :Section
           (Action . addLocationHierarchy)
           (Name . newHierarchy)
@@ -17862,7 +18069,7 @@
         (- :Section
           ("Delete Action" . deleteOrgBox)
           ("Group Param" . hierarchy)
-          (Hint . "Select a box, then press Delete to remove it. Locations, their groups and Departments delete here; Employees are only (re)assigned here \u2014 see the Employees screen to add or remove one.")
+          (Hint . "Select a box, then press Delete to remove it. Locations and the values they are grouped in delete here; Employees are only (re)assigned here \u2014 see the Employees screen to add or remove one.")
           (Name . chart)
           ("Org Chart" . businessOrgChart)
           (Sets . picked)
@@ -17917,23 +18124,6 @@
           (Tab . structure)
           ("When Param" . hierarchy)
           (a0 :Field (Label . "New value") (Name . name) (Placeholder . "New value") (Reset . yes)))
-        (- :Section
-          (Action . addDepartment)
-          (Name . newDepartment)
-          ("Submit Label" . Create)
-          (Tab . structure)
-          (Title . "New Department")
-          (a0 :Field
-            (Label . "New Department")
-            (Name . departmentName)
-            (Placeholder . "Department name, e.g. Sales")
-            (Reset . yes))
-          (a00 :Field
-            (Choices . hierarchies)
-            (Control . select)
-            (Empty . "Hierarchy\u2026")
-            (Label . Hierarchy)
-            (Name . departmentHierarchy)))
         (- :Section
           (Name . categoriesIntro)
           (Tab . categories)

@@ -1,5 +1,6 @@
 # The posting rules no other test reaches, each posted once: stock
-# written off, wages paid, an entry reversed, a monthly rent recurring
+# written off, wages paid (with the business's own pay items: a 1.5%
+# levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring
 # twice, an invoice on account,
 # storage space converted between two spaces of the business's own
 # Shelf (High and Low), and a year-end count that is
@@ -17,6 +18,8 @@
 "Check Profit And Loss Totals","${business}","Actual","","","0","200","@api"
 "Create Employee","${business}","Mia Carrington","Cellar","@api"
 "Set Employee Wage","Mia Carrington","3000","@api"
+"Save Pay Item","${business}","Medicare levy","Withholding","1.5","","","","Medicare Levy Payable","","","","@api"
+"Save Pay Item","${business}","Superannuation","On-cost","12","","","Superannuation Expense","Superannuation Payable","","","","@api"
 "Pay Employee Wages","${business}","Actual","Mia Carrington","10","","","","@api"
 "Check Account Balance","${business}","Actual","Wages","30000","@api"
 "Stage Journal Line","JE-RENT","${business}","Actual","Rent","5000","@api"

@@ -26,7 +26,7 @@ own that a tutorial's hierarchy happens to share a name with (the gate's
 location's storage accounts; `City`, the city line of a postal address). The application makes no hierarchy of its
 own and classifies nothing: every hierarchy --- of locations (a City, a
 State, Urban or Rural, Retail or Warehouse), of items, of storage, of
-contacts (a department) --- is one the business defines, and any of
+contacts (a team, a workshop) --- is one the business defines, and any of
 them is optional.
 
 ## Classifications and rules are data

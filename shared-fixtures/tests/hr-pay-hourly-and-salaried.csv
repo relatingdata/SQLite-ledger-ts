@@ -1,13 +1,18 @@
-# HR pays an hourly employee for the hours worked (38.5 h at $28.50,
-# less a 1.5% Medicare levy, with 12% superannuation on top) and a
-# salaried one a month of a yearly salary ($88,000 / 12), with no hours
-# to enter; the org chart shows both at their location.
+# HR pays an hourly employee for the hours worked (38.5 h at $28.50) and
+# a salaried one a month of a yearly salary ($88,000 over 12 pay periods),
+# with no hours to enter; the org chart shows both at their location.
+# What is withheld and put on top is the business's own pay items, made
+# here on the Pay Items tab: a Medicare levy of 1.5% withheld, and
+# superannuation of 12% on top. Nothing about either is built in.
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Create Employee","${business}","Chloe Ferraro","${location}"
 "Set Employee Wage","Chloe Ferraro","2850"
 "Create Employee","${business}","Isla Fairweather","${location}"
 "Set Employee Salary","Isla Fairweather","8800000"
+"Set Pay Periods","${business}","12"
+"Save Pay Item","${business}","Medicare levy","Withholding","1.5","","","","Medicare Levy Payable","","",""
+"Save Pay Item","${business}","Superannuation","On-cost","12","","","Superannuation Expense","Superannuation Payable","","",""
 "Open Page","/hr"
 "Select Option",".form-card select >> nth=0","Chloe Ferraro"
 "Page Shows",".pay-rate","28.50"
