@@ -665,6 +665,13 @@ element (`&.app-frame` is `.generated.app-frame`, the framed login and
 session pages, whose form is a small box in the middle). Templates emit
 class names only.
 
+Widths come from the first rules, not from each screen: a button (`.btn`)
+is as wide as its label, never stretched across its form or column; a
+form's field (`.generic-form > fieldset`, and the fields of `.fields-row`,
+`.review-card` and `.grid-card`) is at most 26rem wide, its hint wrapping
+inside it; a row's growing field (`fieldset.grow`, a description) at most
+30rem. A field holding a textarea (a pasted statement) keeps the width.
+
 ### Checking the generated screens
 
 The step runner's browser path drives the generated pages the

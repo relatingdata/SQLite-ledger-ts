@@ -21252,6 +21252,17 @@
           ("Submit Label" . Approve)
           (Title . "Payments awaiting approval"))))
     (Styles (Ordered > /Root/Active)
+      (- :Rule (Selector . ".btn") (width . fit-content))
+      (- :Rule
+        (Selector . ".generic-form > fieldset")
+        (box-sizing . border-box)
+        (max-width . "26rem")
+        (width . "100%"))
+      (- :Rule
+        (Selector . ".fields-row > fieldset:not(:has(textarea)), .review-card > fieldset, .grid-card > fieldset")
+        (box-sizing . border-box)
+        (max-width . "26rem"))
+      (- :Rule (Selector . ".row > fieldset.grow, .controls > fieldset.grow") (max-width . "30rem"))
       (- :Rule
         (Selector . ".report-table .group-heading td")
         (font-weight . "700")
