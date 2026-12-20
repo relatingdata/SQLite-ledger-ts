@@ -164,6 +164,8 @@ Tested by:
 - "a location's storage is an account per space, any combination of hierarchies' values, virtual until its capacity is set" (`backend/test/core-api.test.ts`)
 - "a lot is a value of a hierarchy the business names, and the expiring lots report finds it by its expiration date" (`backend/test/core-api.test.ts`)
 - "pay is the business's own pay items: withholdings and on-costs by rate or scale, each cost once, direct with the time booked to a job and the rest indirect" (`backend/test/core-api.test.ts`)
+- "a payroll prototype makes a country's or a province's pay items, accounts and payees the business's own" (`backend/test/core-api.test.ts`)
+- "payroll-prototype" (`shared-fixtures/tests/payroll-prototype.csv`)
 
 ## The core in Erlang (`core/core.erl`)
 
@@ -381,9 +383,12 @@ time booked. Each of the business's pay items (`pay-items`,
 `pay-items-for`: everyone's, or those for a value of a hierarchy the
 employee is in) comes to its `Rate` percent of the gross, or its
 progressive `Scale` (`scale-amount`: From:Percent brackets) on the
-gross over a year (times the pay periods, then divided by them) or on
-the ledger's year to date (`ytd`, `note-pay-item`: what it has come to
-so far taken off), rounding half up (`pay-item-amount`). A
+gross over a year (`Over` Pay: times the pay periods, then divided by
+them), or cumulatively on the employee's or the business's year to date
+in this ledger (`Employee year to date`, `Business year to date`: `ytd`,
+`ytd-key`, `note-pay-item`, what it has come to so far taken off; a wage
+base or a threshold is a bracket of the scale), rounding half up
+(`pay-item-amount`). A
 `Withholding` (income tax, a levy) is taken from what the employee is
 owed; an `On-cost` (superannuation, payroll tax) is charged in the same
 direct and indirect shares as the wage (`pay-item-lines`); each is owed
@@ -391,7 +396,31 @@ to its payee's own account, else its payable account (`pay-item-payable`,
 `pay-account`). Nothing about income tax, levies, superannuation or
 payroll tax is built in: a business makes its own (`setPayItem`,
 `set-pay-item`, `listPayItems`, `removePayItem`, `setPayPeriods`,
-`getPayPeriods`). `freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
+`getPayPeriods`), or starts from a **payroll prototype**.
+
+The payroll prototypes are application data (`Payroll Prototypes`, each
+a `Payroll Prototype` of `Pay Item`s with their relations, its `Country`,
+the one it `Extends`, its `Pay Periods Per Year` and the `Source` of its
+figures): Australia (PAYG withholding by the 2026-27 scale, with and
+without the tax-free threshold, the Medicare levy and its low-income
+band, the superannuation guarantee) and each state's and territory's
+payroll tax; the United States (federal withholding by filing status,
+Social Security to its wage base, Medicare and its additional rate,
+FUTA), California and Texas; Canada (federal tax, CPP and CPP2, EI, each
+employer share), Ontario (with its employer health tax), British
+Columbia and Alberta. A threshold that tapers is the bracket that gives
+the same tax; what a scale cannot say (a rate that depends on total
+wages, a surtax, a credit other than the basic personal amount) is
+named in the prototype's Source. `listPayrollPrototypes`
+(`payroll-prototypes`) lists them; `applyPayrollPrototype`
+(`apply-payroll-prototype`) makes one's items the business's own, the
+one it extends first, each payee a provider and each hierarchy an item
+applies to one of contacts with its value (an employee's filing status,
+whether they claim the tax-free threshold), and its pay periods the
+business's unless it has its own; `savePayrollPrototype`
+(`save-payroll-prototype`) saves a business's items as a new one.
+
+`freight` posts `SHIP-<dispatch>` (`ship`, *Shipping*),
 `time-card` a job's time at the employee's hourly wage (`book-time`)
 and `job-close` `JOB-<job>-CLOSE` (`close-job`, *Jobs*).
 

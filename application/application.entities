@@ -512,6 +512,14 @@
                    }")
           (Doc . "/** Allocates a payment (its reference, amount, date and account) to the
                    * invoice chosen (invoice). */"))
+        (applyPrototype :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.prototypeName) throw new Error(t('Choose a payroll prototype.'));
+                     const made = await applyPayrollPrototype(c.business, v.prototypeName);
+                     return { message: `${t('Applied.')} ${made}` };
+                   }")
+          (Doc . "/** Makes a payroll prototype's pay items the business's own
+                   * (prototypeName). */"))
         (approveCustomer :Behaviour
           (Code . "async (_c, v) => {
                      await verifyCustomer(v.key, true);
@@ -1274,6 +1282,15 @@
                      return { message: t('Saved.') };
                    }")
           (Doc . "/** Saves how many times a year the business pays (payPeriods). */"))
+        (savePrototype :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.newPrototypeName ?? '').trim();
+                     if (!name) throw new Error(t('Enter a name.'));
+                     await savePayrollPrototype(c.business, name);
+                     return { message: `${t('Saved.')} ${name}` };
+                   }")
+          (Doc . "/** Saves the business's pay items as a payroll prototype
+                   * (newPrototypeName). */"))
         (saveVocabulary :Behaviour
           (Code . "async (c, v) => {
                      const business = (await getEntityTree()).find((e) => e.name === c.business);
@@ -3195,6 +3212,9 @@
         (payItemNames :Behaviour
           (Code . "async (business) => (await listPayItems(business)).map((p) => ({ value: p.name, label: p.name }))")
           (Doc . "/** The business's pay items, by name. */"))
+        (payrollPrototypes :Behaviour
+          (Code . "async () => (await listPayrollPrototypes()).map((p) => ({ value: p.name, label: p.name, note: p.source }))")
+          (Doc . "/** The payroll prototypes, each noting where its figures come from. */"))
         (posLocations :Behaviour
           (Code . "async (business) => (await allowedLocations(business, 'Point of Sale', '')).map((n) => ({ value: n, label: t(n) }))")
           (Doc . "/** The locations the business's Point of Sale rules allow to sell. */"))
@@ -4003,6 +4023,17 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . use))
         (- :Parameter (Name . fromLocation)))
+      (applyPayrollPrototype :Call
+        (Client . applyPayrollPrototype)
+        (Do . (lambda (businessName prototypeName)
+                ;; A payroll prototype's pay items made the business's own
+                ;; (apply-payroll-prototype).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (integer_to_binary (length (core:transaction (core) (lambda () (apply-payroll-prototype i (trimmed prototypeName)))))))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
       (approvePayableSimple :Call
         (Do . (lambda (businessName ledger expenseAccount reference)
                 (post-invoice (inst session businessName ledger) reference expenseAccount 'undefined) 'ok))
@@ -7198,6 +7229,17 @@
         (Gives . PayItem)
         (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
+      (listPayrollPrototypes :Call
+        (As . table)
+        (Client . listPayrollPrototypes)
+        (Do . (lambda ()
+                ;; The payroll prototypes, each with its country, the one it
+                ;; extends, where its figures come from and its pay items.
+                (tuple 'table (list #"name" #"country" #"extends" #"source" #"items")
+                       (lists:map (lambda (p) (list (name p) (value-or (id p) #"Country" #"") (value-or (id p) #"Extends" #"") (value-or (id p) #"Source" #"")
+                                                    (cat (lists:join #"; " (lists:map (fun name 1) (things (id p) #"Pay Item"))))))
+                                  (payroll-prototypes)))))
+        (Reads . "(f): { name: string; country: string; extends: string; source: string; items: string[] } => ({ name: f.name, country: f.country, extends: f.extends, source: f.source, items: f.items ? f.items.split('; ') : [] })"))
       (listPendingCustomers :Call
         (As . table)
         (Client . listPendingCustomers)
@@ -8355,6 +8397,15 @@
         (- :Parameter (Name . business))
         (- :Parameter (Name . "String(input.is_billing_address)"))
         (- :Parameter (Name . input.timezone)))
+      (savePayrollPrototype :Call
+        (Client . savePayrollPrototype)
+        (Do . (lambda (businessName prototypeName)
+                (let ((i (inst session businessName 'undefined)))
+                  (core:transaction (core) (lambda () (save-payroll-prototype i (trimmed prototypeName))))
+                  'ok)))
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
       (selectBusiness :Call
         (Do . (lambda (businessName) (set-session session businessName #"Actual"))))
       (sellCurrency :Call
@@ -9672,6 +9723,35 @@
         (Do . (lambda () (things (id (at (list #"Application" #"Roles"))) #"Role"))))
       (application-vocabulary :Function
         (Do . (lambda () (child (id (at (list #"Application"))) #"Vocabulary"))))
+      (apply-payroll-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; A payroll prototype's pay items made the business's own,
+                ;; those of the one it extends first: each payee a provider,
+                ;; each hierarchy it applies to one of contacts with its value,
+                ;; and its pay periods the business's unless it has its own.
+                ;; The names of the items made.
+                (let ((p (lists:search (lambda (x) (=:= (name x) prototype-name)) (payroll-prototypes))))
+                  (case p
+                    ('false (not-found (cat (list #"No payroll prototype named \"" prototype-name #"\"."))))
+                    ((tuple 'value proto)
+                     (let ((base (case (value-or (id proto) #"Extends" #"") (#"" '()) (e (apply-payroll-prototype i e)))))
+                       (if (andalso (=:= (number-of (core:business i) #"Pay Periods Per Year") 'undefined)
+                                    (not (blank? (value-or (id proto) #"Pay Periods Per Year" #""))))
+                         (relate i (core:business i) #"Pay Periods Per Year" (value-or (id proto) #"Pay Periods Per Year" #"")))
+                       (++ base
+                           (lists:map
+                             (lambda (item)
+                               (let ((v (lambda (k) (value-or (id item) k #""))))
+                                 (case (funcall v #"Payee")
+                                   (#"" 'ok)
+                                   (payee (if (=:= (existing i #"Contacts" payee) 'undefined) (create-contact i payee #"Provider"))))
+                                 (case (funcall v #"Applies Hierarchy")
+                                   (#"" 'ok)
+                                   (h (hierarchy i h #"Contacts") (value-of i h (funcall v #"Applies Value"))))
+                                 (set-pay-item i (name item) (funcall v #"Pay Kind") (funcall v #"Rate") (funcall v #"Scale") (funcall v #"Over")
+                                               (funcall v #"Expense Account") (funcall v #"Payable Account") (funcall v #"Payee")
+                                               (funcall v #"Applies Hierarchy") (funcall v #"Applies Value"))))
+                             (things (id proto) #"Pay Item"))))))))))
       (as-of-date :Function (Do . (lambda (text) (if (blank? text) (today) text))))
       (as-space :Function
         (Do . (lambda (space)
@@ -11530,10 +11610,13 @@
                   (let ((at (ensure i (integer_to_binary (id account)) (id held))))
                     (relate i (id at) #"Amount" (num (+ (case (number-of (id at) #"Amount") ('undefined 0) (n n)) amount))))))))
       (note-pay-item :Function
-        (Do . (lambda (i item gross amount)
-                (lists:foreach (lambda (p) (let ((key (cat (list (element 1 p) #": " (name (ledger-of i))))))
-                                             (relate i (id item) key (num (+ (ytd i item (element 1 p)) (element 2 p))))))
-                               (list (tuple #"Base" gross) (tuple #"Accrued" amount))))))
+        (Do . (lambda (i item person gross amount)
+                ;; A cumulative pay item's year so far brought up to date, the
+                ;; business's and the employee's.
+                (lists:foreach (lambda (who)
+                                 (lists:foreach (lambda (p) (relate i (id item) (ytd-key i (element 1 p) who) (num (+ (ytd i item (element 1 p) who) (element 2 p)))))
+                                                (list (tuple #"Base" gross) (tuple #"Accrued" amount))))
+                               (list 'undefined person)))))
       (num :Function
         (Do . (lambda (n)
                 ;; A number as text.
@@ -11766,17 +11849,19 @@
         (Do . (lambda (i item person gross)
                 ;; What a pay item comes to on a gross: its rate of it; or its
                 ;; scale on the gross over a year (that over the pay periods),
-                ;; or, cumulative, on the year so far in this ledger less what
-                ;; it has already come to.
+                ;; or, cumulative, on the employee's or the business's year so
+                ;; far in this ledger less what it has already come to.
                 (let ((scale (value-or (id item) #"Scale" #"")))
                   (if (blank? scale)
                     (round-half-up (/ (* gross (case (number-of (id item) #"Rate") ('undefined 0) (r r))) 100))
                     (case (value-or (id item) #"Over" #"Pay")
-                      (#"Year to date"
-                       (let ((base (ytd i item #"Base")) (accrued (ytd i item #"Accrued")))
+                      (#"Pay" (let ((periods (pay-periods i)))
+                                (round-half-up (/ (scale-amount scale (* gross periods)) periods))))
+                      (over
+                       (let* ((who (if (=:= over #"Employee year to date") person 'undefined))
+                              (base (ytd i item #"Base" who)) (accrued (ytd i item #"Accrued" who)))
                          (- (round-half-up (scale-amount scale (+ base gross))) accrued)))
-                      (_ (let ((periods (pay-periods i)))
-                           (round-half-up (/ (scale-amount scale (* gross periods)) periods))))))))))
+              ))))))
       (pay-item-lines :Function
         (Do . (lambda (i x owed direct gross)
                 ;; One pay item's lines in a pay run (#(Account Amount)): a
@@ -11855,8 +11940,15 @@
                              (result (wages i (map 'employee employee-name 'gross gross 'direct direct 'items items 'paid paid
                                                    'wages-account wages-account))))
                         (clear-direct i person)
-                        (lists:foreach (lambda (x) (note-pay-item i (element 1 x) gross (element 3 x))) items)
+                        (lists:foreach (lambda (x) (note-pay-item i (element 1 x) person gross (element 3 x))) items)
                         result)))))))
+      (payroll-prototypes :Function
+        (Do . (lambda ()
+                ;; The payroll prototypes: a country's or a province's pay
+                ;; items, as the application or a business saved them.
+                (case (child (id (at (list #"Application"))) #"Payroll Prototypes")
+                  ('undefined '())
+                  (root (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id root) #"Payroll Prototype")))))))
       (pdf-document :Function
         (Do . (lambda (pages)
                 ;; A PDF of pages, each a list of #(X Y Size Bold Text Align):
@@ -12773,6 +12865,28 @@
                     (let ((l (record-make i #"Location" location-name)))
                       (record-set i l #"Location" (list timezone))
                       (if (=:= billing #"true") (relate i (core:business i) #"Billing Location" (name l)))))))))
+      (save-payroll-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; The business's pay items saved as a payroll prototype, with
+                ;; its pay periods, for any business to apply.
+                (let ((root (ensure i #"Payroll Prototypes" (id (at (list #"Application"))))))
+                  (if (blank? prototype-name) (refuse #"A payroll prototype needs a name."))
+                  (if (=/= (child (id root) prototype-name) 'undefined)
+                    (refuse (cat (list #"A payroll prototype named \"" prototype-name #"\" already exists."))))
+                  (if (=:= (pay-items i) '()) (refuse #"The business has no pay items to save."))
+                  (let ((made (thing i prototype-name (id root) #"Payroll Prototype")))
+                    (case (number-of (core:business i) #"Pay Periods Per Year")
+                      ('undefined 'ok)
+                      (n (relate i (id made) #"Pay Periods Per Year" (num n))))
+                    (relate i (id made) #"Source" (cat (list #"Saved from " (name (core:get (core) (core:business i))))))
+                    (lists:foreach
+                      (lambda (p)
+                        (let ((copy (thing i (name p) (id made) #"Pay Item")))
+                          (lists:foreach (lambda (k) (case (value (id p) k) ('undefined 'ok) (x (relate i (id copy) k x))))
+                                         (list #"Pay Kind" #"Rate" #"Scale" #"Over" #"Expense Account" #"Payable Account" #"Applies Hierarchy" #"Applies Value"))
+                          (case (related-name (id p) #"Payee") (#"" 'ok) (payee (relate i (id copy) #"Payee" payee)))))
+                      (pay-items i))
+                    prototype-name)))))
       (scale-amount :Function
         (Do . (lambda (scale amount)
                 ;; A progressive scale's amount on an amount: each bracket's
@@ -12896,7 +13010,8 @@
                 (if (andalso (blank? rate) (blank? scale)) (refuse #"A pay item needs a rate or a scale."))
                 (if (andalso (not (blank? rate)) (=:= (to-number rate) 'undefined)) (refuse (cat (list #"\"" rate #"\" is not a percentage."))))
                 (if (not (blank? scale)) (scale-amount scale 0))
-                (if (not (lists:member over (list #"" #"Pay" #"Year to date"))) (refuse #"A scale is over the Pay or the Year to date."))
+                (if (not (lists:member over (list #"" #"Pay" #"Employee year to date" #"Business year to date")))
+                  (refuse #"A scale is over the Pay, the Employee year to date or the Business year to date."))
                 (if (andalso (not (blank? applies-hierarchy)) (=:= (value-node i applies-hierarchy applies-value) 'undefined))
                   (not-found (cat (list #"No value \"" applies-value #"\" in " applies-hierarchy #"."))))
                 (let ((p (thing-in i #"Pay Items" name #"Pay Item")))
@@ -13825,12 +13940,16 @@
                 (lists:foldl (lambda (p t) (binary:replace t (element 1 p) (element 2 p) '(global))) text
                              (list (tuple #"&" #"&amp;") (tuple #"<" #"&lt;") (tuple #">" #"&gt;") (tuple #"\"" #"&quot;") (tuple #"'" #"&apos;"))))))
       (ytd :Function
-        (Do . (lambda (i item what)
-                ;; A cumulative pay item's year so far in this ledger: its Base
-                ;; (the gross it has been on) or what it has Accrued.
-                (case (number-of (id item) (cat (list what #": " (name (ledger-of i)))))
+        (Do . (lambda (i item what who)
+                ;; A cumulative pay item's year so far in this ledger, the
+                ;; business's or (who) an employee's: its Base (the gross it has
+                ;; been on) or what it has Accrued.
+                (case (number-of (id item) (ytd-key i what who))
                   ('undefined 0)
-                  (n n))))))
+                  (n n)))))
+      (ytd-key :Function
+        (Do . (lambda (i what who)
+                (cat (list what #": " (name (ledger-of i)) (if (=:= who 'undefined) #"" (cat (list #": " (integer_to_binary (id who)))))))))))
     (Hierarchies)
     (Kinds
       (Account)
@@ -13881,6 +14000,7 @@
       (Milestone)
       (Parameter)
       ("Pay Item")
+      ("Payroll Prototype")
       ("Phone Type")
       (Plant)
       (Posting)
@@ -14065,6 +14185,301 @@
           (Label . Translations)
           ("Required Roles" . Administrator))))
     (Menus)
+    ("Payroll Prototypes"
+      (Australia :"Payroll Prototype"
+        (Country . Australia)
+        ("Pay Periods Per Year" . "26")
+        (Source . "ATO resident rates from 1 July 2026; Medicare levy 2% with the 2025-26 low-income band; superannuation guarantee 12%")
+        ("Income tax (no tax-free threshold)" :"Pay Item"
+          ("Applies Hierarchy" . "Tax-Free Threshold")
+          ("Applies Value" . "Not claimed")
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "PAYG Withholding Payable")
+          (Payee . "Australian Taxation Office")
+          (Scale . "0:15,4500000:30,13500000:37,19000000:45"))
+        ("Income tax (tax-free threshold claimed)" :"Pay Item"
+          ("Applies Hierarchy" . "Tax-Free Threshold")
+          ("Applies Value" . Claimed)
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "PAYG Withholding Payable")
+          (Payee . "Australian Taxation Office")
+          (Scale . "0:0,1820000:15,4500000:30,13500000:37,19000000:45"))
+        ("Medicare levy" :"Pay Item"
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "PAYG Withholding Payable")
+          (Payee . "Australian Taxation Office")
+          (Scale . "0:0,2801100:10,3501300:2"))
+        ("Superannuation guarantee" :"Pay Item"
+          ("Expense Account" . "Superannuation Expense")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Superannuation Payable")
+          (Rate . "12")))
+      ("Australia: Australian Capital Territory" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "ACT Revenue Office: payroll tax 2026-27 (the higher rates for larger employers not modelled), on the business's wages over the year to date")
+        ("Payroll tax (Australian Capital Territory)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "ACT Revenue Office")
+          (Scale . "0:0,175000000:6.75")))
+      ("Australia: New South Wales" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "Revenue NSW: payroll tax 2026-27, on the business's wages over the year to date")
+        ("Payroll tax (New South Wales)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "Revenue NSW")
+          (Scale . "0:0,120000000:5.45")))
+      ("Australia: Northern Territory" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "Territory Revenue Office: payroll tax 2026-27 (the deduction tapering to $7.5m), on the business's wages over the year to date")
+        ("Payroll tax (Northern Territory)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "Territory Revenue Office")
+          (Scale . "0:0,250000000:8.25,750000000:5.5")))
+      ("Australia: Queensland" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "Queensland Revenue Office: payroll tax 2026-27 (the deduction tapering to $10.4m; the 4.95% rate above $6.5m not modelled), on the business's wages over the year to date")
+        ("Payroll tax (Queensland)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "Queensland Revenue Office")
+          (Scale . "0:0,130000000:5.4286,1040000000:4.75")))
+      ("Australia: South Australia" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "RevenueSA: payroll tax 2026-27 (the rate phasing in from $1.5m to $1.7m), on the business's wages over the year to date")
+        ("Payroll tax (South Australia)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . RevenueSA)
+          (Scale . "0:0,150000000:27.225,170000000:4.95")))
+      ("Australia: Tasmania" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "State Revenue Office Tasmania: payroll tax 2026-27, on the business's wages over the year to date")
+        ("Payroll tax (Tasmania)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "State Revenue Office Tasmania")
+          (Scale . "0:0,125000000:4,200000000:6.1")))
+      ("Australia: Victoria" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "State Revenue Office Victoria: payroll tax 2026-27 (the deduction tapering from $3m to $5m), on the business's wages over the year to date")
+        ("Payroll tax (Victoria)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . "State Revenue Office Victoria")
+          (Scale . "0:0,100000000:4.85,300000000:7.275,500000000:4.85")))
+      ("Australia: Western Australia" :"Payroll Prototype"
+        (Country . Australia)
+        (Extends . Australia)
+        (Source . "RevenueWA: payroll tax 2026-27 (the threshold tapering to $7.5m), on the business's wages over the year to date")
+        ("Payroll tax (Western Australia)" :"Pay Item"
+          ("Expense Account" . "Payroll Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Payroll Tax Payable")
+          (Payee . RevenueWA)
+          (Scale . "0:0,100000000:6.3462,750000000:5.5")))
+      (Canada :"Payroll Prototype"
+        (Country . Canada)
+        ("Pay Periods Per Year" . "26")
+        (Source . "CRA T4127 January 2026: federal brackets less the basic personal amount ($16,452); CPP 5.95% from $3,500 to $74,600 and CPP2 4% to $85,000, the employer the same; EI 1.63% to $68,900, the employer 1.4 times")
+        ("CPP (employee)" :"Pay Item"
+          (Over . "Employee year to date")
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,350000:5.95,7460000:4,8500000:0"))
+        ("CPP (employer)" :"Pay Item"
+          ("Expense Account" . "CPP Expense")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,350000:5.95,7460000:4,8500000:0"))
+        ("EI (employee)" :"Pay Item"
+          (Over . "Employee year to date")
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:1.63,6890000:0"))
+        ("EI (employer)" :"Pay Item"
+          ("Expense Account" . "EI Expense")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:2.282,6890000:0"))
+        ("Federal income tax" :"Pay Item"
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,1645200:14,5852300:20.5,11704500:26,18144000:29,25848200:33")))
+      ("Canada: Alberta" :"Payroll Prototype"
+        (Country . Canada)
+        (Extends . Canada)
+        (Source . "CRA T4127 January 2026: Alberta brackets less its basic personal amount ($22,769)")
+        ("Alberta income tax" :"Pay Item"
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,2276900:8,6120000:10,15425900:12,18511100:13,24681300:14,37022000:15")))
+      ("Canada: British Columbia" :"Payroll Prototype"
+        (Country . Canada)
+        (Extends . Canada)
+        (Source . "CRA T4127 January 2026: British Columbia brackets less its basic personal amount ($13,216)")
+        ("British Columbia income tax" :"Pay Item"
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,1321600:5.6,5036300:7.7,10072800:10.5,11564800:12.29,14043000:14.7,19040500:16.8,26554500:20.5")))
+      ("Canada: Ontario" :"Payroll Prototype"
+        (Country . Canada)
+        (Extends . Canada)
+        (Source . "CRA T4127 January 2026: Ontario brackets less its basic personal amount ($12,989); the surtax and health premium not modelled; employer health tax 1.95% over a $1m exemption")
+        ("Ontario employer health tax" :"Pay Item"
+          ("Expense Account" . "Employer Health Tax")
+          (Over . "Business year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "Employer Health Tax Payable")
+          (Payee . "Ontario Ministry of Finance")
+          (Scale . "0:0,100000000:1.95"))
+        ("Ontario income tax" :"Pay Item"
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Source Deductions Payable")
+          (Payee . "Canada Revenue Agency")
+          (Scale . "0:0,1298900:5.05,5389100:9.15,10778500:11.16,15000000:12.16,22000000:13.16")))
+      ("United States" :"Payroll Prototype"
+        (Country . "United States")
+        ("Pay Periods Per Year" . "26")
+        (Source . "IRS 2026 brackets less the Publication 15-T standard withholding allowance; Social Security 6.2% to $184,500; Medicare 1.45% and 0.9% over $200,000; FUTA 0.6% on the first $7,000")
+        ("Federal income tax (head of household)" :"Pay Item"
+          ("Applies Hierarchy" . "Filing Status")
+          ("Applies Value" . "Head of household")
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Federal Income Tax Withheld")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:0,1555000:10,3325000:12,8300000:22,12125000:24,21730000:32,27175000:35,65615000:37"))
+        ("Federal income tax (married filing jointly)" :"Pay Item"
+          ("Applies Hierarchy" . "Filing Status")
+          ("Applies Value" . "Married filing jointly")
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Federal Income Tax Withheld")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:0,1930000:10,4410000:12,12010000:22,23070000:24,42285000:32,53175000:35,78800000:37"))
+        ("Federal income tax (single)" :"Pay Item"
+          ("Applies Hierarchy" . "Filing Status")
+          ("Applies Value" . Single)
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "Federal Income Tax Withheld")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:0,750000:10,1990000:12,5790000:22,11320000:24,20927500:32,26372500:35,64810000:37"))
+        ("Federal unemployment (FUTA)" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "FUTA Payable")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:0.6,700000:0"))
+        ("Medicare (employee)" :"Pay Item"
+          (Over . "Employee year to date")
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "FICA Payable")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:1.45,20000000:2.35"))
+        ("Medicare (employer)" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "FICA Payable")
+          (Payee . "Internal Revenue Service")
+          (Rate . "1.45"))
+        ("Social Security (employee)" :"Pay Item"
+          (Over . "Employee year to date")
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "FICA Payable")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:6.2,18450000:0"))
+        ("Social Security (employer)" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "FICA Payable")
+          (Payee . "Internal Revenue Service")
+          (Scale . "0:6.2,18450000:0")))
+      ("United States: California" :"Payroll Prototype"
+        (Country . "United States")
+        (Extends . "United States")
+        (Source . "EDD 2026 Method B, single with one allowance (its low-income exemption the band at nothing); SDI 1.3% with no wage limit; UI 3.4% (a new employer's rate) and ETT 0.1% on the first $7,000")
+        ("California SDI" :"Pay Item"
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "SDI Payable")
+          (Payee . "Employment Development Department")
+          (Rate . "1.3"))
+        ("California employment training tax" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "SUI Payable")
+          (Payee . "Employment Development Department")
+          (Scale . "0:0.1,700000:0"))
+        ("California income tax (single)" :"Pay Item"
+          ("Applies Hierarchy" . "Filing Status")
+          ("Applies Value" . Single)
+          (Over . Pay)
+          ("Pay Kind" . Withholding)
+          ("Payable Account" . "State Income Tax Withheld")
+          (Payee . "Employment Development Department")
+          (Scale . "0:0,1889600:2.2,3197000:4.4,4715800:6.6,6324800:8.8,7843000:10.23,37718500:11.33,45147700:12.43,74865900:13.53,100570600:14.63"))
+        ("California unemployment insurance" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "SUI Payable")
+          (Payee . "Employment Development Department")
+          (Scale . "0:3.4,700000:0")))
+      ("United States: Texas" :"Payroll Prototype"
+        (Country . "United States")
+        (Extends . "United States")
+        (Source . "Texas Workforce Commission: no state income tax; unemployment tax 2.7% (a new employer's rate) on the first $9,000")
+        ("Texas unemployment tax" :"Pay Item"
+          ("Expense Account" . "Payroll Taxes")
+          (Over . "Employee year to date")
+          ("Pay Kind" . On-cost)
+          ("Payable Account" . "SUI Payable")
+          (Payee . "Texas Workforce Commission")
+          (Scale . "0:2.7,900000:0"))))
     ("Phone Types"
       (Fax :"Phone Type")
       (Home :"Phone Type")
@@ -16345,7 +16760,7 @@
             (Control . select)
             (Label . "Scale over")
             (Name . itemOver)
-            (Options . "Pay=The_pay,_over_a_year Year_to_date=The_year_to_date"))
+            (Options . "Pay=The_pay,_over_a_year Employee_year_to_date=The_employee's_year_to_date Business_year_to_date=The_business's_year_to_date"))
           (a5 :Field
             (Choices . contactNames)
             (Control . select)
@@ -16375,6 +16790,32 @@
             (Empty . Any)
             (Label . "Applies to value")
             (Name . itemAppliesValue)))
+        (- :Section
+          (Action . applyPrototype)
+          (Card . form-card)
+          (Name . applyPrototype)
+          ("Submit Label" . Apply)
+          (Tab . items)
+          (Title . "Start from a payroll prototype")
+          (a0 :Field
+            (Choices . payrollPrototypes)
+            (Control . select)
+            (Empty . "Prototype\u2026")
+            (Hint . "A country's or a province's pay items, with their accounts and payees; a province brings its country's too. Change any after.")
+            (Label . "Payroll prototype")
+            (Name . prototypeName)))
+        (- :Section
+          (Action . savePrototype)
+          (Card . form-card)
+          (Name . savePrototype)
+          ("Submit Label" . "Save as prototype")
+          (Tab . items)
+          (Title . "Save these pay items as a prototype")
+          (a0 :Field
+            (Label . "Prototype name")
+            (Name . newPrototypeName)
+            (Placeholder . "e.g. Our award staff")
+            (Reset . yes)))
         (- :Section
           (Action . removePayItemNow)
           (Card . form-card)

@@ -93,6 +93,13 @@
           (Name . name)
           (Selector . ".word-list-card input[placeholder='e.g. Balance Sheet']"))
         (a1 :Field (Name . parent)))
+      ("Apply Payroll Prototype" :Step
+        (Call . applyPayrollPrototype)
+        (Opens . "button:has-text('Pay Items')")
+        (Path . "/hr")
+        (Submits . "button:text-is('Apply')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Field . prototypeName) (Name . prototypeName) (Type . select)))
       ("Approve Payable" :Step
         (Call . approvePayableSimple)
         (Check . entry_posted)

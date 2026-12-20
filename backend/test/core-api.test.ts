@@ -260,7 +260,7 @@ test('pay is the business\'s own pay items: withholdings and on-costs by rate or
   await ok('setPayPeriods', 'Payroll Co', '52');
   await ok('setPayItem', 'Payroll Co', 'Income tax', 'Withholding', '', '0:0,1820000:19,4500000:32.5', 'Pay', '', '', 'Tax Office', '', '');
   await ok('setPayItem', 'Payroll Co', 'Superannuation', 'On-cost', '12', '', '', 'Superannuation Expense', '', 'Super Fund', '', '');
-  await ok('setPayItem', 'Payroll Co', 'Payroll tax', 'On-cost', '', '0:0,100000:5', 'Year to date', 'Payroll Tax', 'Payroll Tax Payable', '', '', '');
+  await ok('setPayItem', 'Payroll Co', 'Payroll tax', 'On-cost', '', '0:0,100000:5', 'Business year to date', 'Payroll Tax', 'Payroll Tax Payable', '', '', '');
   assert.equal(readCsv((await ok('listPayItems', 'Payroll Co')).slice(3)).length, 3);
   // Ten hours on a job: a direct cost of it, owed to Kim when booked.
   await ok('openJobSimple', 'Payroll Co', 'Fence', 'Ann');
@@ -338,6 +338,42 @@ test('a classification is data: a hierarchy groups locations, contacts and addre
   assert.deepEqual(await names('allowedLocations', 'Sort', 'Restock', 'Main Street Cellar'), ['Head Office']);
   await ok('removeLocationRule', 'Sort', 'Transfer: City: any to any (same)');
   assert.equal((await names('allowedLocations', 'Sort', 'Transfer', 'Head Office')).length, 3);
+});
+
+test('a payroll prototype makes a country\'s or a province\'s pay items, accounts and payees the business\'s own', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const protos = readCsv((await ok('listPayrollPrototypes')).slice(3));
+  assert.equal(protos.length, 16);
+  assert.ok(protos.some((p) => p.name === 'Canada: Ontario' && p.extends === 'Canada'));
+  // Australia, New South Wales: a fortnightly salary of $91,000 a year.
+  await ok('createBusiness', 'Proto AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Proto AU', 'Actual');
+  assert.equal(await ok('applyPayrollPrototype', 'Proto AU', 'Australia: New South Wales'), 'ok,5');
+  assert.equal(await ok('getPayPeriods', 'Proto AU'), 'ok,26');
+  assert.ok((await ok('listContacts', 'Proto AU', 'Provider')).includes('Australian Taxation Office'));
+  await ok('createAndConfigureLocation', '', 'Office');
+  await ok('createEmployeeAt', 'Proto AU', 'Sam', 'Office');
+  await ok('setEmployeeSalarySimple', 'Sam', '9100000');
+  await ok('setHierarchyTag', 'Sam', 'Tax-Free Threshold', 'Claimed');
+  // Tax $17,820 a year over 26: $685.38; Medicare 2%: $70; super 12%: $420;
+  // payroll tax nothing below the $1.2m threshold.
+  assert.equal(await ok('payEmployeeWages', 'Proto AU', 'Actual', 'Sam', '', '', '', ''), 'ok,0,,350000,75538,42000,274462');
+  // United States, California: a single employee, 80 hours at $50 a fortnight.
+  await ok('createBusiness', 'Proto US', '2026', 'sole trader', 'USD', '', '');
+  await ok('switchSession', 'Proto US', 'Actual');
+  assert.equal(await ok('applyPayrollPrototype', 'Proto US', 'United States: California'), 'ok,12');
+  await ok('createAndConfigureLocation', '', 'Shop');
+  await ok('createEmployeeAt', 'Proto US', 'Lee', 'Shop');
+  await ok('setEmployeeWageSimple', 'Lee', '5000');
+  await ok('setHierarchyTag', 'Lee', 'Filing Status', 'Single');
+  // Withheld: federal $613.15, Social Security $248, Medicare $58,
+  // California $229.60, SDI $52. On top: Social Security $248, Medicare
+  // $58, FUTA $24, UI $136, ETT $4.
+  assert.equal(await ok('payEmployeeWages', 'Proto US', 'Actual', 'Lee', '80', '', '', ''), 'ok,0,,400000,120075,47000,279925');
+  // A business's own pay items saved as a prototype any business can apply.
+  await ok('savePayrollPrototype', 'Proto US', 'Our California staff');
+  assert.equal(readCsv((await ok('listPayrollPrototypes')).slice(3)).find((p) => p.name === 'Our California staff')?.items.split('; ').length, 12);
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {

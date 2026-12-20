@@ -1183,14 +1183,18 @@ withholding or an on-cost, at a rate or on a progressive scale over the
 pay or the year to date, payable to a contact (`sources.contactNames`) or
 an account, for everyone or for a value of a hierarchy
 (`sources.chartHierarchies`, `sources.valuesOfHierarchy`); removes one
-(`formActions.removePayItemNow`, `sources.payItemNames`); and sets the
-pay periods per year (`sectionLoads.payPeriods`,
+(`formActions.removePayItemNow`, `sources.payItemNames`); starts from a
+payroll prototype (`formActions.applyPrototype`,
+`sources.payrollPrototypes`, `applyPayrollPrototype`) or saves the
+business's items as one (`formActions.savePrototype`,
+`savePayrollPrototype`); and sets the pay periods per year (`sectionLoads.payPeriods`,
 `formActions.savePayPeriods`, `setPayPeriods`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)
 - "employee-second-location-schedule" (`shared-fixtures/tests/employee-second-location-schedule.csv`)
 - "hr-pay-hourly-and-salaried" (`shared-fixtures/tests/hr-pay-hourly-and-salaried.csv`)
+- "payroll-prototype" (`shared-fixtures/tests/payroll-prototype.csv`)
 
 ## `/items` — the Items catalog tree
 

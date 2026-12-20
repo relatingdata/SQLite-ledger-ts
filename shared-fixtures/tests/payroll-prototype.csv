@@ -1,0 +1,24 @@
+# A payroll prototype makes a country's and a province's pay items the
+# business's own, with their accounts and payees: here Australia and
+# Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy,
+# the superannuation guarantee and Queensland payroll tax). An employee
+# on $91,000 a year, paid fortnightly and claiming the tax-free threshold
+# (a value of the prototype's own Tax-Free Threshold hierarchy), is paid
+# $3,500.00 gross: $685.38 tax and $70.00 levy withheld, $420.00 super on
+# top, $2,744.62 net.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Apply Payroll Prototype","${business}","Australia: Queensland"
+"Page Shows","table","Payroll tax (Queensland)"
+"Page Shows","table","Australian Taxation Office"
+"Create Employee","${business}","Sam Okafor","${location}"
+"Set Employee Salary","Sam Okafor","9100000"
+"Set Hierarchy Tag","Sam Okafor","Tax-Free Threshold","Claimed"
+"Open Page","/hr"
+"Select Option",".form-card select >> nth=0","Sam Okafor"
+"Page Shows",".pay-rate","500.00"
+"Click","button:has-text('Pay employee')"
+"Page Shows",".pay-result","500.00"
+"Page Shows",".pay-result","755.38"
+"Page Shows",".pay-result","420.00"
+"Page Shows",".pay-result","744.62"
