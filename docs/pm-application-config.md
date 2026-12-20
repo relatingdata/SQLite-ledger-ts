@@ -671,6 +671,8 @@ form's field (`.generic-form > fieldset`, and the fields of `.fields-row`,
 `.review-card` and `.grid-card`) is at most 26rem wide, its hint wrapping
 inside it; a row's growing field (`fieldset.grow`, a description) at most
 30rem. A field holding a textarea (a pasted statement) keeps the width.
+A section's box (`fieldset.section-box`) has its title in the legend on
+its edge, and an action button (`.btn.action`, a form's own) is centred.
 
 ### Checking the generated screens
 

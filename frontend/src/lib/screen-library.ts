@@ -289,6 +289,7 @@ import {
   listAssetClasses,
   listDepreciationPrototypes,
   listFixedAssets,
+  previewDepreciation,
   setAssetClass,
   deleteEmployeeManager,
   stageAPPayment,

@@ -1203,16 +1203,28 @@ jurisdiction's return for a period (`formOutcomes.showTaxReturn`,
 (`formActions.saveTaxAuthority`, `sources.providers`) and adds or changes
 a box of its return (`formActions.saveReturnBox`, `setTaxReturnBox`).
 
-Fixed Assets (`/gl/fixed-assets`) has three tabs. **Register** lists the
-assets (`formRecords.fixedAssets`), buys one (`formActions.acquireAsset`,
-`sources.assetClassNames`, `sources.taxRates`), depreciates them all to a
-day (`formOutcomes.depreciateAssets`) and sells or scraps one
-(`formActions.disposeAsset`, `sources.fixedAssetNames`). **Asset Classes**
+Depreciated Assets (`/gl/fixed-assets`) has five tabs. **Register** lists
+the assets (`formRecords.fixedAssets`) and buys one from a provider on a
+purchase invoice (**Purchase of Asset**: `formActions.acquireAsset`,
+`sources.assetClassNames`, `sources.providers`, `sources.taxRates`).
+**Depreciate** shows the depreciation proposed to a day
+(`formOutcomes.proposeDepreciation`, `previewDepreciation`) and posts it
+(`formActions.postDepreciation`). **Sale of Asset** lists the assets held
+with their depreciation and book value (`formRecords.heldAssets`) and
+sells one to a customer on a sales invoice, or scraps it
+(`formActions.disposeAsset`, `sources.fixedAssetNames`,
+`sources.customers`). **Asset Classes**
 starts from a prototype (`formActions.useDepreciationPrototype`,
 `sources.depreciationPrototypes`), lists the classes
 (`formRecords.assetClasses`) and saves one (`formActions.saveAssetClass`).
 **Tax Depreciation** shows an asset's schedule
 (`formOutcomes.taxDepreciation`).
+
+In the forms template a section with a Title is a box with its title on
+the box's edge (`fieldset.section-box`, its legend), as the page's own
+title is on the page's box; a section that also names a Card keeps that
+class on the box. The action buttons of every template (`.btn.action`,
+and a form's own button) are centred under what they act on.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)

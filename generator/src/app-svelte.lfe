@@ -107,7 +107,7 @@
         #"")
       #"    {#if error}<p class='error'>{error}</p>{/if}\n"
       #"    {#if message}<p class='success'>{message}</p>{/if}\n"
-      #"    <button class='btn' onclick={submit} disabled={submitting" (if (== columns '()) #"" #" || filled.length === 0") #"}>\n"
+      #"    <button class='btn action' onclick={submit} disabled={submitting" (if (== columns '()) #"" #" || filled.length === 0") #"}>\n"
       #"      {submitting ? t('Saving') + '\\u2026' : t(" (js (val s id #"Submit Label" #"Save")) #")}\n"
       #"    </button>\n"
       (case (val s id #"Download")
@@ -1173,15 +1173,25 @@
                                    ((=/= (val s sec #"Menu") 'undefined) (menu-block s sec))
                                    ((andalso (== (val s sec #"Action") 'undefined) (== (val s sec #"Outcome") 'undefined) (== (val s sec #"Each") 'undefined) (== (app-view:things s sec) '())) (section-extras s sec))
                                    ('true (form-section s sec))))
-                      (body (case (val s sec #"Card")
-                              ('undefined inner)
-                              (c (list #"  <div class='card " c #"'>\n" inner #"  </div>\n")))))
+                      (boxed (andalso (=/= (val s sec #"Title") 'undefined) (titled-in-box? s sec)))
+                      (body (cond (boxed (list #"  <fieldset class='card-legend section-box"
+                                               (case (val s sec #"Card") ('undefined #"") (c (list #" card " c)))
+                                               #"'>\n  <legend>{t(" (js (val s sec #"Title")) #")}</legend>\n" inner #"  </fieldset>\n"))
+                                  ((=/= (val s sec #"Card") 'undefined) (list #"  <div class='card " (val s sec #"Card") #"'>\n" inner #"  </div>\n"))
+                                  ('true inner))))
                  (roles-when s sec
                    (param-test s sec
                      (case (val s sec #"When State")
                        ('undefined body)
                        (w (list #"  {#if " (states-test w) #"}\n" body #"  {/if}\n")))))))
              (list sec))))
+
+;; A section whose Title is the legend on its own box's edge: a table of
+;; figures, a form, an Outcome or a list of records (the others show
+;; their titles their own way).
+(defun titled-in-box? (s sec)
+  (lists:all (lambda (k) (== (val s sec k) 'undefined))
+             (list #"Outline" #"Text" #"Lines" #"Pick" #"Tree" #"Group Tree" #"Org Chart" #"Menu")))
 
 ;; When Param: shown only while that parameter has one of the values In
 ;; (separated by spaces, - for none); with no In, while it has any value.
@@ -1431,8 +1441,7 @@
 ;; the table's empty text, or the Empty Text, when it has no rows.
 (defun forms-table-block (s sec)
   (let ((tb (list #"table_" (val s sec #"Name"))))
-    (list (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h3>{t(" (js ti) #")}</h3>\n")))
-          (lists:map (lambda (f) (list #"  <fieldset class='table-parameter'><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend><input type="
+    (list (lists:map (lambda (f) (list #"  <fieldset class='table-parameter'><legend>" (t (val s f #"Label" (val s f #"Name"))) #"</legend><input type="
                                        (js (val s f #"Control" #"number")) #" bind:value={" (form-values s sec) #"." (val s f #"Name") #"} /></fieldset>\n"))
                      (app-view:things s sec))
           #"  {#if " tb #"}\n"
@@ -1527,7 +1536,7 @@
       #"  <div class='button-row'>\n"
       (if (=/= (val s sec #"No Add") 'undefined) #""
         (list #"  <button type='button' class='btn secondary' onclick={() => (lines_" n #" = " add #")}>" (t (val s sec #"Add Label" #"Add")) #"</button>\n"))
-      #"  <button class='btn' onclick={submitLines_" n #"} disabled={lines_" n #".length === 0" enabled #"}>" (t (val s sec #"Submit Label" #"Save")) #"</button>\n"
+      #"  <button class='btn action' onclick={submitLines_" n #"} disabled={lines_" n #".length === 0" enabled #"}>" (t (val s sec #"Submit Label" #"Save")) #"</button>\n"
       (case (val s sec #"Cancel Label") ('undefined #"") (c (list #"  <button type='button' class='btn secondary' onclick={cancelLines_" n #"}>" (t c) #"</button>\n")))
       #"  </div>\n")))
 
@@ -1576,7 +1585,6 @@
          (fields (app-view:things s sec))
          (saves (=/= (val s sec #"Action") 'undefined)))
     (list
-      (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h4>{t(" (js ti) #")}</h4>\n")))
       #"  {#if " records #".length === 0}<p class='dim'>" (t (val s sec #"Empty Text" #"None")) #"</p>\n  {:else}\n"
       (case (val s sec #"Intro") ('undefined #"") (i (list #"  <p class='dim'>" (t i) #"</p>\n")))
       #"  <table class='each-table'>\n    <thead><tr>"
@@ -1672,7 +1680,6 @@
          (n (val s sec #"Name"))
          (form (list
                  (section-extras s sec)
-                 (case (val s sec #"Title") ('undefined #"") (ti (list #"  <h3>{t(" (js ti) #")}</h3>\n")))
                  (case (val s sec #"Intro") ('undefined #"") (i (list #"  <p class='dim'>" (t i) #"</p>\n")))
                  #"  <Form\n    fields={[\n"
                  (form-fields s fields #"options" #"      ")
@@ -1853,7 +1860,7 @@
       #"    {#if !proposed" at #" && !outcome" at #"}\n"
       (case (val s sec #"Hint") ('undefined #"") (h (list #"      <p class='hint'>" (t h) #"</p>\n")))
       #"      {#if failed" at #"}<p class='error'>{failed" at #"}</p>{/if}\n"
-      #"      <button class='btn' onclick={() => propose(" name #", " by #")} disabled={busy" at #"}>{busy" at #" ? t('Loading') + '\\u2026' : t(" (js (val s sec #"Propose Label")) #")}</button>\n"
+      #"      <button class='btn action' onclick={() => propose(" name #", " by #")} disabled={busy" at #"}>{busy" at #" ? t('Loading') + '\\u2026' : t(" (js (val s sec #"Propose Label")) #")}</button>\n"
       #"    {/if}\n"
       #"    {#if proposed" at #"}\n"
       #"      {@const p = proposed" at #"}\n"
@@ -1868,7 +1875,7 @@
       #"        {#if failed" at #"}<p class='error'>{failed" at #"}</p>{/if}\n"
       #"        <div class='decision-row'>\n"
       #"          <button class='btn secondary' onclick={() => reject(" name #")} disabled={busy" at #"}>{t('Reject')}</button>\n"
-      #"          <button class='btn' onclick={() => accept(" name #", " accept #")} disabled={busy" at #"}>{busy" at #" ? t('Loading') + '\\u2026' : t(" (js (val s sec #"Accept Label")) #")}</button>\n"
+      #"          <button class='btn action' onclick={() => accept(" name #", " accept #")} disabled={busy" at #"}>{busy" at #" ? t('Loading') + '\\u2026' : t(" (js (val s sec #"Accept Label")) #")}</button>\n"
       #"        </div>\n"
       #"      </div>\n"
       #"    {/if}\n"
@@ -2269,7 +2276,7 @@
   (let ((n (val s p #"Name")))
     (list (case (val s p #"Title") ('undefined #"") (ti (list #"        <h3>" (t ti) #"</h3>\n")))
           (lists:map (lambda (f) (inline-control s f n (list #"act_" n #"()") #"void 0" #"        ")) (list-fields s p))
-          #"        <button class='btn' onclick={act_" n #"}>" (t (val s p #"Submit Label" #"Save")) #"</button>\n"
+          #"        <button class='btn action' onclick={act_" n #"}>" (t (val s p #"Submit Label" #"Save")) #"</button>\n"
           #"        {#if failures." n #"}<p class='error small'>{failures." n #"}</p>{/if}\n")))
 
 ;; A form per record (formRecords: Each), each saved on its own (Action,
@@ -2507,7 +2514,7 @@
       #"        </div>\n      {/each}\n"
       #"      <div class='line-actions'>\n"
       #"        <button class='btn-secondary' onclick={() => (lines." n #" = [...lines." n #", " (blank s (list-fields s l)) #"])}>" (t (val s l #"Add Label" #"Add")) #"</button>\n"
-      #"        <button class='btn' onclick={save_" n #"} disabled={busy." n #"}>{busy." n #" ? '\\u2026' : t(" (js (val s l #"Submit Label" #"Save")) #")}</button>\n"
+      #"        <button class='btn action' onclick={save_" n #"} disabled={busy." n #"}>{busy." n #" ? '\\u2026' : t(" (js (val s l #"Submit Label" #"Save")) #")}</button>\n"
       #"      </div>\n    </div>\n")))
 ;; --- the tree template -------------------------------------------------------
 ;;

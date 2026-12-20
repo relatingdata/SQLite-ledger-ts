@@ -851,27 +851,32 @@ the life unless said, `dv-rate`), `Table` (each year in service its
 percentage of the cost, `table-depreciation`, `table-percents`) or
 `None`; nothing is built in.
 
-A fixed asset (kind `Fixed Asset`, under `Fixed Assets`) is bought by
-`acquire-asset` (`acquireFixedAsset`): its class, `In Service`, `Cost`
-and `Residual`, and `asset-acquisition` (`ASSET-<name>`) debits the
-class's account; given a tax code, the tax is treated as a purchase's
-(`tax-treatment`), so GST on a capital purchase is claimed and appears
-on the return, and tax that cannot be claimed is part of the cost. It is
-paid from Cash and Bank, another account, or owed to a contact
-(`paid-from-account`). Each entry about an asset carries `Asset`, `Asset
-Event` (Acquired, Depreciated, Disposed) and `Asset Amount`, so what a
-ledger holds of an asset is read from its entries (`asset-history`,
-`asset-state`, `assets-of`), never stored. `depreciate-assets`
-(`depreciateFixedAssets`) depreciates each asset the ledger holds from
-the day after it last was to a day (`book-depreciation`,
-`depreciation-amount`, by days of a 365-day year, never past the
-residual value; `next-day`, `prev-day`, `shift-day`) and posts
+A fixed asset (kind `Fixed Asset`, under `Fixed Assets`) is bought from
+a provider by `acquire-asset` (`acquireFixedAsset`): a purchase invoice
+on account (`post-on-account`, its reference given or `ASSET-<name>`)
+of its cost to its class's account, taxed by a tax code like any
+purchase, so GST on a capital purchase is claimed and appears on the
+return and tax that cannot be claimed is part of the cost; the invoice
+is paid as any other. The asset keeps its class, `In Service`, `Cost`
+and `Residual`, and the invoice's entry (`invoice-entry`) is marked as
+its acquisition (`mark-asset-entry`). Each entry about an asset carries
+`Asset`, `Asset Event` (Acquired, Depreciated, Disposed) and `Asset
+Amount`, so what a ledger holds of an asset is read from its entries
+(`asset-history`, `asset-state`, `assets-of`), never stored.
+`proposed-depreciation` (`previewDepreciation`) proposes each held
+asset's depreciation from the day after it last was to a day
+(`book-depreciation`, `depreciation-amount`, by days of a 365-day year,
+never past the residual value; `next-day`, `prev-day`, `shift-day`),
+posting nothing; `depreciate-assets` (`depreciateFixedAssets`) posts it,
 `depreciation` (`DEP-<name>-<date>`: Depreciation debited, the
 accumulated depreciation credited). `dispose-asset`
-(`disposeFixedAsset`) depreciates it to the day, then posts
-`asset-disposal` (`DISPOSAL-<name>`): the proceeds in, the accumulated
-depreciation and cost off, the difference to `Gain on Disposal of
-Assets` or `Loss on Disposal of Assets`. `listFixedAssets` lists them.
+(`disposeFixedAsset`) depreciates it to the day; sold, it raises a sales
+invoice on account to the customer of the proceeds to the class's
+account, taxed by its code; then `asset-disposal` (`DISPOSAL-<name>`)
+takes the accumulated depreciation off and credits the class's account
+its cost less the proceeds, the difference to `Gain on Disposal of
+Assets` or `Loss on Disposal of Assets`. Scrapped, there is no
+invoice. `listFixedAssets` lists them.
 
 Depreciation for tax is a schedule, not posted:
 `tax-depreciation-schedule` (`getTaxDepreciation`, `tax-years`) works
