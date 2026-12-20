@@ -152,7 +152,7 @@ down.
 | Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` |
 | Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` |
 | Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` |
-| Taxes (`/setup/taxes`) | `listTaxRates`, `setTaxRate`, `removeTaxRate` |
+| Taxes (`/setup/taxes`) | `listTaxCodes`, `setTaxCode`, `removeTaxRate`, `listTaxPrototypes`, `applyTaxPrototype`, `listTaxJurisdictions`, `setTaxAuthority`, `setTaxReturnBox`, `getTaxReturn`, `settleTaxReturn` |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
@@ -1189,6 +1189,18 @@ payroll prototype (`formActions.applyPrototype`,
 business's items as one (`formActions.savePrototype`,
 `savePayrollPrototype`); and sets the pay periods per year (`sectionLoads.payPeriods`,
 `formActions.savePayPeriods`, `setPayPeriods`).
+
+Taxes (`/setup/taxes`) has two tabs. **Tax Codes** starts from a tax
+prototype (`formActions.useTaxPrototype`, `sources.taxPrototypes`),
+lists the codes (`formRecords.taxRates`, `listTaxCodes`; `removeTaxRate`)
+and saves one (`formActions.addTaxRate`, `setTaxCode`): its rate,
+jurisdiction, claimable share, reverse charge and account. **Returns**
+lists the jurisdictions (`formRecords.taxJurisdictions`), shows a
+jurisdiction's return for a period (`formOutcomes.showTaxReturn`,
+`getTaxReturn`, `sources.taxJurisdictionNames`), settles it
+(`formActions.settleReturn`, `settleTaxReturn`), names its authority
+(`formActions.saveTaxAuthority`, `sources.providers`) and adds or changes
+a box of its return (`formActions.saveReturnBox`, `setTaxReturnBox`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)

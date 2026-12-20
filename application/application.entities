@@ -493,11 +493,14 @@
                      const name = (v.taxName ?? '').trim();
                      const percent = Number((v.taxPercent ?? '').replace('%', '').trim());
                      if (!name || v.taxPercent === undefined || v.taxPercent.trim() === '' || !Number.isFinite(percent)) throw new Invalid(t('Enter the tax\\'s name and its rate as a percentage.'));
-                     const account = await setTaxRate(asBusinessName(c.business), name, Math.round(percent * 100), v.jurisdiction ?? '');
+                     const account = await setTaxCode(asBusinessName(c.business), name, String(percent), v.jurisdiction ?? '', (v.taxClaimable ?? '').replace('%', '').trim(), v.taxReverse === 'yes' ? 'yes' : '', (v.taxAccount ?? '').trim());
                      return { message: `${t('Saved.')} ${name} \\u2014 ${account}` };
                    }")
-          (Doc . "/** Adds a tax rate, or changes one of that name (taxName): its rate as
-                   * a percentage (taxPercent, e.g. 10 or 7.25) and its jurisdiction. */"))
+          (Doc . "/** Adds a tax code, or changes one of that name (taxName): its rate as
+                   * a percentage (taxPercent, e.g. 10 or 7.25), its jurisdiction, the
+                   * share of its tax a purchase claims back (taxClaimable, 100 unless
+                   * said), whether it is a reverse charge (taxReverse) and the account
+                   * its tax goes to (taxAccount, its own Payable unless said). */"))
         (addVocabularyWord :Behaviour
           (Code . "async (_c, v) => {
                      if (!(v.word ?? '').trim()) return;
@@ -1291,6 +1294,24 @@
                    }")
           (Doc . "/** Saves the business's pay items as a payroll prototype
                    * (newPrototypeName). */"))
+        (saveReturnBox :Behaviour
+          (Code . "async (c, v) => {
+                     const box = (v.boxName ?? '').trim();
+                     if (!v.boxJurisdiction || !box || !(v.boxFormula ?? '').trim()) throw new Invalid(t('Enter the jurisdiction, the box and its formula.'));
+                     await setTaxReturnBox(asBusinessName(c.business), v.boxJurisdiction, box, (v.boxLabel ?? '').trim(), v.boxFormula.trim(), (v.boxOrder ?? '').trim());
+                     return { message: `${t('Saved.')} ${box}` };
+                   }")
+          (Doc . "/** Adds a return box, or changes one of that name (boxName), to a
+                   * jurisdiction's (boxJurisdiction) return: its label (boxLabel), its
+                   * formula (boxFormula) and its place (boxOrder). */"))
+        (saveTaxAuthority :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.authorityJurisdiction || !v.authority) throw new Invalid(t('Choose a jurisdiction and its authority.'));
+                     await setTaxAuthority(asBusinessName(c.business), v.authorityJurisdiction, v.authority);
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** The provider (authority) a jurisdiction's (authorityJurisdiction)
+                   * returns are settled with. */"))
         (saveVocabulary :Behaviour
           (Code . "async (c, v) => {
                      const business = (await getEntityTree()).find((e) => e.name === c.business);
@@ -1354,6 +1375,14 @@
                    }")
           (Doc . "/** A word's (parent, or key when translating many) text (text) in a
                    * language (key, or targetLanguage); a blank text changes nothing. */"))
+        (settleReturn :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.settleJurisdiction || !v.settleFrom || !v.settleTo) throw new Invalid(t('Choose a jurisdiction and the period.'));
+                     const done = await settleTaxReturn(asBusinessName(c.business), asLedgerName(c.ledger), v.settleJurisdiction, v.settleFrom, v.settleTo);
+                     return { message: `${t('Settled.')} ${done.reference}: ${amount(done.net)}` };
+                   }")
+          (Doc . "/** Settles a jurisdiction's (settleJurisdiction) return for a period
+                   * (settleFrom to settleTo) with its authority. */"))
         (shipDispatch :Behaviour
           (Code . "async (c, v) => {
                      if (!v.dispatch || !v.carrier?.trim()) throw new Invalid(t('Choose the dispatch and enter its carrier.'));
@@ -1390,6 +1419,14 @@
                      await confirmRestockPickedLine(v.runReference, v.key, asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Ticks off a line (key) of the run (runReference) as picked. */"))
+        (useTaxPrototype :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.taxPrototype) throw new Invalid(t('Choose a prototype.'));
+                     const made = await applyTaxPrototype(asBusinessName(c.business), v.taxPrototype);
+                     return { message: `${t('Applied.')} ${v.taxPrototype}: ${made}` };
+                   }")
+          (Doc . "/** Makes a tax prototype's (taxPrototype) codes, return boxes and
+                   * authority the business's own. */"))
         (writeOff :Behaviour
           (Code . "async (c, v) => {
                      await writeOffItems({
@@ -1539,7 +1576,18 @@
                      return { title: `Thanks, ${name}!`, lines: [], note: \"Your registration is complete. Please hand this screen to a staff member \\u2014 they'll verify your card and activate your account.\" };
                    }")
           (Doc . "/** A customer registering themselves: name, email and password (twice)
-                   * needed; a card only by its type and last 4 digits. */")))
+                   * needed; a card only by its type and last 4 digits. */"))
+        (showTaxReturn :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.returnJurisdiction || !v.returnFrom || !v.returnTo) throw new Error(t('Choose a jurisdiction and the period.'));
+                     const boxes = await getTaxReturn(asBusinessName(c.business), asLedgerName(c.ledger), v.returnJurisdiction, v.returnFrom, v.returnTo);
+                     return {
+                       title: `${v.returnJurisdiction}: ${v.returnFrom} \u2013 ${v.returnTo}`,
+                       lines: boxes.map((b) => ({ label: b.label ? `${b.box} ${b.label}` : b.box, value: amount(b.amount) })),
+                     };
+                   }")
+          (Doc . "/** A jurisdiction's (returnJurisdiction) return for a period
+                   * (returnFrom to returnTo): each box and its amount. */")))
       (formRecords :Behaviours
         (Doc . "/** The records of a forms Section with Each. */")
         (Type . "(c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>")
@@ -1750,13 +1798,21 @@
                    }")
           (Doc . "/** The stock take's (takeId) lines counted differently from what was
                    * expected, by how much, each with a unit cost (unitCost) to value it. */"))
+        (taxJurisdictions :Behaviour
+          (Code . "async (c) =>
+                     (await listTaxJurisdictions(asBusinessName(c.business))).map((j) => ({
+                       key: j.name, title: j.name, values: {}, options: {}, readonly: true,
+                       cells: { name: j.name, authority: j.authority, settled: j.settledThrough, boxes: String(j.boxes) },
+                     }))")
+          (Doc . "/** The business's tax jurisdictions: each authority, the date its
+                   * returns are settled through, and its return's boxes. */"))
         (taxRates :Behaviour
           (Code . "async (c) =>
-                     (await listTaxRates(asBusinessName(c.business))).map((r) => ({
+                     (await listTaxCodes(asBusinessName(c.business))).map((r) => ({
                        key: r.name, title: r.name, values: {}, options: {}, readonly: false,
-                       cells: { name: r.name, rate: `${(r.rate / 100).toFixed(2)}%`, jurisdiction: r.jurisdiction, account: r.account },
+                       cells: { name: r.name, rate: `${(r.rate / 100).toFixed(2)}%`, jurisdiction: r.jurisdiction, claimable: `${r.claimable}%`, reverse: r.reverseCharge ? t('Reverse charge') : '', account: r.account },
                      }))")
-          (Doc . "/** The business's tax rates. */"))
+          (Doc . "/** The business's tax codes. */"))
         (vocabularyConcepts :Behaviour
           (Code . "async () =>
                      (await getConceptsWithAlternates()).map((concept) => {
@@ -3278,6 +3334,12 @@
                    }")
           (Doc . "/** What stock movements group by: the business's location hierarchies,
                    * Location, Provider, then its item hierarchies. */"))
+        (taxJurisdictionNames :Behaviour
+          (Code . "async (business) => (await listTaxJurisdictions(asBusinessName(business))).map((j) => ({ value: j.name, label: j.name }))")
+          (Doc . "/** The business's tax jurisdictions, by name. */"))
+        (taxPrototypes :Behaviour
+          (Code . "async () => (await listTaxPrototypes()).map((p) => ({ value: p.name, label: p.name }))")
+          (Doc . "/** The tax prototypes, by name. */"))
         (taxRates :Behaviour
           (Code . "async (business) => (await listTaxRates(asBusinessName(business))).map((r) => ({ value: r.name, label: `${r.name} (${(r.rate / 100).toFixed(2)}%)` }))")
           (Doc . "/** The business's tax rates, by name. */"))
@@ -4034,6 +4096,15 @@
         (Takes . "businessName: string, prototypeName: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . prototypeName)))
+      (applyTaxPrototype :Call
+        (Client . applyTaxPrototype)
+        (Do . (lambda (businessName prototypeName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (integer_to_binary (core:transaction (core) (lambda () (apply-tax-prototype i (trimmed prototypeName))))))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
       (approvePayableSimple :Call
         (Do . (lambda (businessName ledger expenseAccount reference)
                 (post-invoice (inst session businessName ledger) reference expenseAccount 'undefined) 'ok))
@@ -4158,6 +4229,21 @@
         (- :Parameter (Name . quantity) (Type . text))
         (- :Parameter (Name . unitCostMinor) (Type . money))
         (- :Parameter (Name . ledger) (Type . text)))
+      (cashPurchaseTaxedSimple :Call
+        (Do . (lambda (businessName locationName itemName quantity unitCostMinor taxCode transdate)
+                ;; A purchase paid on the spot, taxed by a tax code.
+                (let ((i (inst session businessName 'undefined)))
+                  (if (not (tax-code? i taxCode)) (refuse (cat (list #"No tax code named \"" taxCode #"\"."))))
+                  (purchase i (trade (map 'item itemName 'location locationName 'quantity (n quantity) 'unit (n unitCostMinor)
+                                          'date (optional transdate) 'tax-code taxCode)))
+                  'ok)))
+        (- :Parameter (Name . businessName) (Type . text))
+        (- :Parameter (Name . locationName) (Type . text))
+        (- :Parameter (Name . itemName) (Type . text))
+        (- :Parameter (Name . quantity) (Type . text))
+        (- :Parameter (Name . unitCostMinor) (Type . money))
+        (- :Parameter (Name . taxCode) (Type . text))
+        (- :Parameter (Name . transdate) (Type . text)))
       (cashSaleSimple :Call
         (Do . (lambda (businessName locationName itemName quantity unitPriceMinor ledger)
                 (sale-call session businessName locationName itemName quantity unitPriceMinor ledger) 'ok))
@@ -4167,6 +4253,21 @@
         (- :Parameter (Name . quantity) (Type . text))
         (- :Parameter (Name . unitPriceMinor) (Type . money))
         (- :Parameter (Name . ledger) (Type . text)))
+      (cashSaleTaxedSimple :Call
+        (Do . (lambda (businessName locationName itemName quantity unitPriceMinor taxCode transdate)
+                ;; A sale paid on the spot, taxed by a tax code.
+                (let ((i (inst session businessName 'undefined)))
+                  (if (not (tax-code? i taxCode)) (refuse (cat (list #"No tax code named \"" taxCode #"\"."))))
+                  (sell i (trade (map 'item itemName 'location locationName 'quantity (n quantity) 'unit (n unitPriceMinor)
+                                      'date (optional transdate) 'tax-code taxCode)))
+                  'ok)))
+        (- :Parameter (Name . businessName) (Type . text))
+        (- :Parameter (Name . locationName) (Type . text))
+        (- :Parameter (Name . itemName) (Type . text))
+        (- :Parameter (Name . quantity) (Type . text))
+        (- :Parameter (Name . unitPriceMinor) (Type . money))
+        (- :Parameter (Name . taxCode) (Type . text))
+        (- :Parameter (Name . transdate) (Type . text)))
       (changeOwnPassword :Call
         (Client . changeOwnPassword)
         (Do . (lambda (currentPassword newPassword)
@@ -4340,7 +4441,8 @@
                                                    (q (n quantity)) (u (n unit))
                                                    (ref (if (=:= k 1) reference (cat (list reference #"-" (integer_to_binary (element 1 acc)))))))
                                               (purchase i (trade (map 'item item 'quantity q 'unit u 'location (optional locationName) 'tax tax
-                                                                      'reference ref 'date (optional transdate))))
+                                                                      'reference ref 'date (optional transdate)
+                                                                      'tax-code (if (tax-code? i taxAccount) taxAccount 'undefined))))
                                               (tuple (+ (element 1 acc) 1) (+ (element 2 acc) (round-half-up (* q u)) tax))))
                                           (tuple 1 0) lines))))))
               (tuple 'row (list 0 reference total))))))
@@ -4388,7 +4490,8 @@
                                                     (tax (n (case rest ((cons t _) t) (_ #""))))
                                                     (ref (if (=:= k 1) reference (cat (list reference #"-" (integer_to_binary (element 1 acc)))))))
                                                (sell i (trade (map 'item item 'quantity q 'unit price 'location (optional locationName) 'tax tax
-                                                                   'reference ref 'date date 'currency paid-in)))
+                                                                   'reference ref 'date date 'currency paid-in
+                                                                   'tax-code (if (tax-code? i taxAccount) taxAccount 'undefined))))
                                                (tuple (+ (element 1 acc) 1) (+ (element 2 acc) (round-half-up (* q price)) tax))))
                                            (tuple 1 0) lines)))))
                    (tendered (if (blank? cashTenderedMinor) total (n cashTenderedMinor))))
@@ -6736,6 +6839,22 @@
                                                                            (=:= installed (+ occupied remaining)))))
                                                        mine))))
                                   (locations-of i)))))))
+      (getTaxReturn :Call
+        (As . table)
+        (Client . getTaxReturn)
+        (Do . (lambda (businessName ledger jurisdiction fromDate toDate)
+                ;; A jurisdiction's return for a period, box by box.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"box" #"label" #"amount")
+                         (lists:map (lambda (b) (list (element 1 b) (element 2 b) (num (element 3 b))))
+                                    (tax-return i jurisdiction fromDate toDate))))))
+        (Reads . "(f): { box: string; label: string; amount: number } => ({ box: f.box, label: f.label, amount: Number(f.amount) })")
+        (Takes . "businessName: string, ledger: string, jurisdiction: string, fromDate: string, toDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . jurisdiction))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate)))
       (getTerminalDrawers :Call
         (As . table)
         (Client . getTerminalDrawers)
@@ -7344,6 +7463,47 @@
         (- :Field (Name . debit_minor) (Type . number))
         (- :Field (Name . credit_minor) (Type . number))
         (- :Field (Name . balanced) (Type . boolean)))
+      (listTaxCodes :Call
+        (As . table)
+        (Client . listTaxCodes)
+        (Do . (lambda (businessName)
+                ;; The business's tax codes: each rate, what a purchase can
+                ;; claim, a reverse charge, its account.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"rate" #"jurisdiction" #"account" #"claimable" #"reverseCharge")
+                         (lists:map (lambda (r)
+                                      (let ((node (existing i #"Tax Rates" (element 1 r))))
+                                        (++ (tuple_to_list r)
+                                            (list (case (number-of (id node) #"Claimable") ('undefined #"100") (p (num p)))
+                                                  (value-or (id node) #"Reverse Charge" #"")))))
+                                    (tax-rates i))))))
+        (Reads . "(f): { name: string; rate: number; jurisdiction: string; account: string; claimable: number; reverseCharge: boolean } => ({ name: f.name, rate: Number(f.rate), jurisdiction: f.jurisdiction, account: f.account, claimable: Number(f.claimable), reverseCharge: f.reverseCharge === 'yes' })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
+      (listTaxJurisdictions :Call
+        (As . table)
+        (Client . listTaxJurisdictions)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"authority" #"settledThrough" #"boxes")
+                         (case (existing-branch i #"Tax Jurisdictions")
+                           ('undefined '())
+                           (root (lists:map (lambda (j) (list (name j) (related-name (id j) #"Authority") (value-or (id j) #"Settled Through" #"")
+                                                              (integer_to_binary (length (tax-return-boxes i (name j))))))
+                                            (things (id root) #"Tax Jurisdiction"))))))))
+        (Reads . "(f): { name: string; authority: string; settledThrough: string; boxes: number } => ({ name: f.name, authority: f.authority, settledThrough: f.settledThrough, boxes: Number(f.boxes) })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
+      (listTaxPrototypes :Call
+        (As . table)
+        (Client . listTaxPrototypes)
+        (Do . (lambda ()
+                (tuple 'table (list #"name" #"jurisdiction" #"source")
+                       (case (child (id (at (list #"Application"))) #"Tax Prototypes")
+                         ('undefined '())
+                         (root (lists:map (lambda (p) (list (name p) (value-or (id p) #"Jurisdiction" #"") (value-or (id p) #"Source" #"")))
+                                          (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id root) #"Tax Prototype"))))))))
+        (Reads . "(f): { name: string; jurisdiction: string; source: string } => ({ name: f.name, jurisdiction: f.jurisdiction, source: f.source })"))
       (listTaxRates :Call
         (As . table)
         (Client . listTaxRates)
@@ -8808,6 +8968,36 @@
         (- :Parameter (Name . dimensions))
         (- :Parameter (Name . values))
         (- :Parameter (Name . capacity)))
+      (setTaxAuthority :Call
+        (Client . setTaxAuthority)
+        (Do . (lambda (businessName jurisdiction authority)
+                ;; Who a jurisdiction's tax is paid to (a contact).
+                (let ((i (inst session businessName 'undefined)))
+                  (core:transaction (core) (lambda () (relate i (id (tax-jurisdiction i (trimmed jurisdiction))) #"Authority" (id (contact i authority)))))
+                  'ok)))
+        (Takes . "businessName: string, jurisdiction: string, authority: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . jurisdiction))
+        (- :Parameter (Name . authority)))
+      (setTaxCode :Call
+        (Client . setTaxCode)
+        (Do . (lambda (businessName name percent jurisdiction claimable reverseCharge account)
+                ;; A tax code (set-tax-code): its rate as a percentage.
+                (let ((i (inst session businessName 'undefined)) (p (to-number (trimmed percent))))
+                  (if (orelse (=:= p 'undefined) (< p 0) (> p 100)) (refuse #"A tax rate is between 0% and 100%."))
+                  (tuple 'row (list (element 4 (core:transaction (core)
+                                                 (lambda () (set-tax-code i name (round-half-up (* p 100)) (trimmed jurisdiction) (trimmed claimable)
+                                                                          (lists:member (string:lowercase (trimmed reverseCharge)) (list #"yes" #"true"))
+                                                                          (trimmed account))))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, name: string, percent: string, jurisdiction: string, claimable: string, reverseCharge: string, account: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . percent))
+        (- :Parameter (Name . jurisdiction))
+        (- :Parameter (Name . claimable))
+        (- :Parameter (Name . reverseCharge))
+        (- :Parameter (Name . account)))
       (setTaxRate :Call
         (Client . setTaxRate)
         (Column . "0")
@@ -8816,6 +9006,28 @@
         (Doc . "/** Adds or changes a tax rate; its account. */")
         (Sends . "business, name, String(rate), jurisdiction")
         (Takes . "business: BusinessName, name: string, rate: number, jurisdiction: string"))
+      (setTaxReturnBox :Call
+        (Client . setTaxReturnBox)
+        (Do . (lambda (businessName jurisdiction box label formula order)
+                ;; A box of a jurisdiction's return: its label, its formula
+                ;; (tax-term) and its place.
+                (let ((i (inst session businessName 'undefined)))
+                  (if (blank? box) (refuse #"A return box needs a name."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((b (thing i (trimmed box) (id (tax-jurisdiction i (trimmed jurisdiction))) #"Tax Return Box")))
+                        (relate i (id b) #"Retired" 'null)
+                        (relate i (id b) #"Label" (trimmed label))
+                        (relate i (id b) #"Formula" (if (blank? formula) #"0" (trimmed formula)))
+                        (relate i (id b) #"Order" (if (blank? order) #"0" (trimmed order))))))
+                  'ok)))
+        (Takes . "businessName: string, jurisdiction: string, box: string, label: string, formula: string, order: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . jurisdiction))
+        (- :Parameter (Name . box))
+        (- :Parameter (Name . label))
+        (- :Parameter (Name . formula))
+        (- :Parameter (Name . order)))
       (setTranslation :Call
         (Client . setTranslation)
         (Do . (lambda (entity language text)
@@ -8919,6 +9131,21 @@
         (- :Parameter (Name . scope))
         (- :Parameter (Name . "String(scopeId)"))
         (- :Parameter (Name . preferredAlternateName)))
+      (settleTaxReturn :Call
+        (Client . settleTaxReturn)
+        (Do . (lambda (businessName ledger jurisdiction fromDate toDate)
+                ;; A jurisdiction's tax for a period settled with its
+                ;; authority (settle-tax-return): the entry and the net owed.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple reference net) (core:transaction (core) (lambda () (settle-tax-return i jurisdiction fromDate toDate toDate)))))
+                  (tuple 'row (list reference (num net))))))
+        (Reads . "(f): { reference: string; net: number } => ({ reference: f[0], net: Number(f[1]) })")
+        (Takes . "businessName: string, ledger: string, jurisdiction: string, fromDate: string, toDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . jurisdiction))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate)))
       (shipDispatchSimple :Call
         (Do . (lambda (businessName dispatch carrier tracking freightMinor)
                 (ship (inst session businessName 'undefined) dispatch carrier tracking (today) (n freightMinor))))
@@ -9752,6 +9979,30 @@
                                                (funcall v #"Expense Account") (funcall v #"Payable Account") (funcall v #"Payee")
                                                (funcall v #"Applies Hierarchy") (funcall v #"Applies Value"))))
                              (things (id proto) #"Pay Item"))))))))))
+      (apply-tax-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; A tax prototype made the business's own: its codes, its
+                ;; jurisdiction's authority (a provider) and its return boxes.
+                ;; The number of codes.
+                (let ((p (case (child (id (at (list #"Application"))) #"Tax Prototypes")
+                           ('undefined 'undefined)
+                           (root (child (id root) prototype-name)))))
+                  (if (=:= p 'undefined) (not-found (cat (list #"No tax prototype named \"" prototype-name #"\"."))))
+                  (let* ((v (lambda (n k) (value-or (id n) k #"")))
+                         (jurisdiction (funcall v p #"Jurisdiction"))
+                         (authority (funcall v p #"Authority"))
+                         (j (tax-jurisdiction i jurisdiction)))
+                    (if (not (blank? authority))
+                      (progn (if (=:= (existing i #"Contacts" authority) 'undefined) (create-contact i authority #"Provider"))
+                             (relate i (id j) #"Authority" (id (contact i authority)))))
+                    (lists:foreach (lambda (b)
+                                     (let ((box (thing i (name b) (id j) #"Tax Return Box")))
+                                       (lists:foreach (lambda (k) (relate i (id box) k (funcall v b k))) (list #"Label" #"Formula" #"Order"))))
+                                   (things (id p) #"Tax Return Box"))
+                    (length (lists:map (lambda (c)
+                                         (set-tax-code i (name c) (round-half-up (* 100 (to-number (funcall v c #"Percent")))) jurisdiction
+                                                       (funcall v c #"Claimable") (=:= (funcall v c #"Reverse Charge") #"yes") (funcall v c #"Account")))
+                                       (things (id p) #"Tax Rate"))))))))
       (as-of-date :Function (Do . (lambda (text) (if (blank? text) (today) text))))
       (as-space :Function
         (Do . (lambda (space)
@@ -12101,7 +12352,8 @@
                                  (t (trade (map 'item (map-get l 'item) 'quantity q
                                                 'unit (case (map-get l 'unit-price) ('undefined (round-half-up (/ (map-get l 'amount) q))) (p p))
                                                 'location (optional location) 'counterparty counterparty 'tax (map-get l 'tax)
-                                                'reference (cat (list reference #"-" (num k))) 'date (optional date))))
+                                                'reference (cat (list reference #"-" (num k))) 'date (optional date)
+                                                'tax-code (if (tax-code? i tax-account) tax-account 'undefined))))
                                  (e (if (=:= type #"AP") (purchase i t) (sell i t))))
                             (relate i (id e) #"Invoice" (map-get created 'id))
                             (+ k 1)))
@@ -13043,6 +13295,21 @@
                 (instance (map-get session 'user) business ledger)
                 (server:put_session (map-get session 'token)
                                     (map 'user (map-get session 'user) 'business business 'ledger ledger)))))
+      (set-tax-code :Function
+        (Do . (lambda (i name rate jurisdiction claimable reverse account)
+                ;; A tax code: a tax rate with the share of its tax a purchase
+                ;; can claim back (100% unless said), whether the buyer
+                ;; charges it itself (a reverse charge), and the account its
+                ;; tax goes to (its own <name> Payable unless said).
+                (let (((tuple n r j _) (set-tax-rate i name rate jurisdiction))
+                      (node (existing i #"Tax Rates" (string:trim name))))
+                  (if (andalso (not (blank? claimable)) (orelse (=:= (to-number claimable) 'undefined) (< (to-number claimable) 0) (> (to-number claimable) 100)))
+                    (refuse #"The share that can be claimed is a percentage, 0 to 100."))
+                  (relate i (id node) #"Claimable" (if (blank? claimable) 'null (num (to-number claimable))))
+                  (relate i (id node) #"Reverse Charge" (if reverse #"yes" 'null))
+                  (relate i (id node) #"Account" (if (blank? account) 'null account))
+                  (if (not (blank? account)) (pay-account i account #"Liability"))
+                  (tuple n r j (if (blank? account) (cat (list n #" Payable")) account))))))
       (set-tax-rate :Function
         (Do . (lambda (i tax-name rate jurisdiction)
                 ;; A tax rate in hundredths of a percent, with its own
@@ -13089,6 +13356,35 @@
                     (lambda (role)
                       (relate i (id user) (cat (list #"Role: " role)) (id (localise i #"Roles" role #"Role"))))
                     roles)))))
+      (settle-tax-return :Function
+        (Do . (lambda (i jurisdiction from to date)
+                ;; A period's tax settled with the jurisdiction's authority:
+                ;; each code's account cleared of the period's tax (what was
+                ;; charged on sales and reverse charges, less what purchases
+                ;; claim), the net owed to (or by) the authority. The period
+                ;; must follow the one last settled.
+                (let* ((j (case (existing i #"Tax Jurisdictions" jurisdiction)
+                            ('undefined (not-found (cat (list #"No tax jurisdiction \"" jurisdiction #"\"."))))
+                            (x x)))
+                       (authority (case (related (id j) #"Authority")
+                                    ('undefined (refuse (cat (list #"Name the authority " jurisdiction #"'s tax is paid to."))))
+                                    (a a)))
+                       (through (value-or (id j) #"Settled Through" #"")))
+                  (if (andalso (not (blank? through)) (=< from through))
+                    (refuse (cat (list jurisdiction #"'s tax is settled through " through #"."))))
+                  (let* ((figures (tax-figures i jurisdiction from to))
+                         (by-code (lists:foldl (lambda (r acc)
+                                                 (let* (((tuple side code _ tax claim rev) r)
+                                                        (owed (if (=:= side #"Sales") tax (- rev claim))))
+                                                   (orddict:update_counter code owed acc)))
+                                               (orddict:new) figures))
+                         (lines (lists:map (lambda (p) (tuple (id (account-named i (element 4 (tax-rate i (element 1 p))))) (element 2 p))) by-code))
+                         (net (sum (lambda (l) (element 2 l)) lines))
+                         (e (tax-settlement i (map 'reference (free-reference i (cat (list #"TAX-" jurisdiction #"-" to)))
+                                                   'lines (cons (tuple (id (contact-account i authority)) (- net)) lines)
+                                                   'authority authority 'date date))))
+                    (relate i (id j) #"Settled Through" to)
+                    (tuple (name e) net))))))
       (shape-hierarchies :Function
         (Do . (lambda (i)
                 ;; The hierarchies the business's product shapes name, each once,
@@ -13493,6 +13789,32 @@
                          (left (if (=:= n q) more (cons (tuple (- q n) (if (=:= c 'undefined) 'undefined (- c share))) more)))
                          ((tuple cost rest) (take-lots left (- quantity n) price)))
                     (tuple (+ share cost) rest))))))
+      ("tax-code?" :Function
+        (Do . (lambda (i name)
+                ;; Whether a name is one of the business's tax codes.
+                (andalso (not (blank? name)) (=/= (lists:keyfind name 1 (tax-rates i)) 'false)))))
+      (tax-figures :Function
+        (Do . (lambda (i jurisdiction from to)
+                ;; The taxed entries of a period (dated from FROM to TO) under
+                ;; a jurisdiction's codes, as #(Side Code Net Tax Claimable
+                ;; Reverse).
+                (let ((codes (lists:filtermap (lambda (r) (if (=:= (element 3 r) jurisdiction) (tuple 'true (element 1 r)) 'false)) (tax-rates i))))
+                  (case (child (id (ledger-of i)) #"Entries")
+                    ('undefined '())
+                    (root (lists:filtermap
+                            (lambda (e)
+                              (let ((code (value (id e) #"Tax Code"))
+                                    (date (core:entry_date (core) (id e))))
+                                (if (andalso (lists:member code codes) (is_binary date) (>= date from) (=< date to))
+                                  (tuple 'true (tuple (value (id e) #"Tax Side") code
+                                                      (or-zero (number-of (id e) #"Tax Net")) (or-zero (number-of (id e) #"Tax Amount"))
+                                                      (or-zero (number-of (id e) #"Tax Claimable")) (or-zero (number-of (id e) #"Tax Reverse"))))
+                                  'false)))
+                            (children (id root)))))))))
+      (tax-jurisdiction :Function
+        (Do . (lambda (i jurisdiction)
+                (if (blank? jurisdiction) (refuse #"Name the jurisdiction."))
+                (thing-in i #"Tax Jurisdictions" jurisdiction #"Tax Jurisdiction"))))
       (tax-on :Function
         (Do . (lambda (amount rate)
                 (let ((t (round-half-up (/ (* (abs amount) rate) 10000))))
@@ -13511,8 +13833,84 @@
                             (lambda (n)
                               (if (=/= (value (id n) #"Removed") 'undefined) 'false
                                 (tuple 'true (tuple (name n) (or-zero (number-of (id n) #"Rate")) (value-or (id n) #"Jurisdiction" #"")
-                                                    (cat (list (name n) #" Payable"))))))
+                                                    (value-or (id n) #"Account" (cat (list (name n) #" Payable")))))))
                             (things (id root) #"Tax Rate"))))))))
+      (tax-return :Function
+        (Do . (lambda (i jurisdiction from to)
+                ;; A jurisdiction's return for a period: each box, its label
+                ;; and its amount, as #(Box Label Amount).
+                (let ((figures (tax-figures i jurisdiction from to)))
+                  (lists:reverse
+                    (lists:foldl
+                      (lambda (b done)
+                        (let* ((formula (value-or (id b) #"Formula" #"0"))
+                               (parts (re:split formula #" ([+-]) " (list (tuple 'return 'binary))))
+                               (amount (element 2 (lists:foldl (lambda (p acc)
+                                                                 (case p
+                                                                   (#"+" (tuple 1 (element 2 acc)))
+                                                                   (#"-" (tuple -1 (element 2 acc)))
+                                                                   (_ (tuple 1 (+ (element 2 acc) (* (element 1 acc) (tax-term figures p (lists:map (lambda (d) (tuple (element 1 d) (element 3 d))) done))))))))
+                                                               (tuple 1 0) parts))))
+                          (cons (tuple (name b) (value-or (id b) #"Label" #"") amount) done)))
+                      '() (tax-return-boxes i jurisdiction)))))))
+      (tax-return-boxes :Function
+        (Do . (lambda (i jurisdiction)
+                ;; A jurisdiction's return boxes, in their order.
+                (case (existing i #"Tax Jurisdictions" jurisdiction)
+                  ('undefined '())
+                  (j (lists:sort (lambda (a b) (=< (or-zero (number-of (id a) #"Order")) (or-zero (number-of (id b) #"Order"))))
+                                 (things (id j) #"Tax Return Box")))))))
+      (tax-term :Function
+        (Do . (lambda (figures term done)
+                ;; One term of a box's formula: [Box] (an earlier box), a
+                ;; number, or Side.Measure (sales or purchases; net, tax,
+                ;; gross, claimable or reverse) over all the codes or those
+                ;; after a colon, comma separated.
+                (let ((t (string:trim term)))
+                  (case (andalso (> (byte_size t) 2) (=:= (binary:part t 0 1) #"["))
+                    ('true
+                     (case (lists:keyfind (binary:part t 1 (- (byte_size t) 2)) 1 done)
+                       ('false (refuse (cat (list #"A box's formula names " t #", not an earlier box."))))
+                       ((tuple _ v) v)))
+                    ('false (case (to-number t)
+                         ('undefined
+                          (let* (((list what codes) (case (binary:split t #":") ((list w) (list w 'all)) ((list w c) (list w (lists:map (lambda (x) (string:trim x)) (binary:split c #"," '(global)))))))
+                                 ((list side measure) (case (binary:split what #".") ((list s m) (list s m)) (_ (refuse (cat (list #"\"" t #"\" is not Side.Measure.")))))))
+                            (sum (lambda (r)
+                                   (let (((tuple s c net tax claim rev) r))
+                                     (if (andalso (=:= (string:lowercase s) (string:lowercase side)) (orelse (=:= codes 'all) (lists:member c codes)))
+                                       (case measure
+                                         (#"net" net) (#"tax" tax) (#"gross" (+ net tax)) (#"claimable" claim) (#"reverse" rev)
+                                         (_ (refuse (cat (list #"\"" measure #"\" is not net, tax, gross, claimable or reverse.")))))
+                                       0)))
+                                 figures)))
+                         (n n))))))))
+      (tax-treatment :Function
+        (Do . (lambda (i code side net given)
+                ;; How a tax code taxes a sale or a purchase of a net amount
+                ;; (the tax given, else the code's rate of it): the tax
+                ;; charged, the account it goes to, on a purchase the part
+                ;; that can be claimed and the part that adds to the cost,
+                ;; and a reverse charge's tax (the buyer charges it itself);
+                ;; and the entry's relations for the return. No code: the tax
+                ;; given, all of it claimed, as before.
+                (case code
+                  ('undefined (map 'tax (or-zero given) 'charged (or-zero given) 'claimable (or-zero given) 'cost 0 'reverse 0 'relations '()))
+                  (_ (let* ((node (existing i #"Tax Rates" code))
+                            ((tuple _ rate _ account) (tax-rate i code))
+                            (tax (if (orelse (=:= given 'undefined) (== given 0)) (round-half-up (/ (* net rate) 10000)) given))
+                            (claimable-pct (case (number-of (id node) #"Claimable") ('undefined 100) (p p)))
+                            (reverse (=:= (value-or (id node) #"Reverse Charge" #"") #"yes"))
+                            (purchase (=:= side #"Purchases"))
+                            (claimable (if purchase (round-half-up (/ (* tax claimable-pct) 100)) 0)))
+                       (map 'tax tax 'account account
+                            'charged (if (andalso purchase reverse) 0 tax)
+                            'claimable claimable
+                            'cost (if purchase (- tax claimable) 0)
+                            'reverse (if (andalso purchase reverse) tax 0)
+                            'relations (list (tuple #"Tax Code" code) (tuple #"Tax Side" side) (tuple #"Tax Net" (num net))
+                                             (tuple #"Tax Amount" (num tax)) (tuple #"Tax Claimable" (num claimable))
+                                             (tuple #"Tax Reverse" (num (if (andalso purchase reverse) tax 0)))))))))))
       (terminal-contacts :Function
         (Do . (lambda ()
                 (ensure (core:installer (core)) #"Contacts" (id (child (id (at (list #"Businesses"))) (global-business)))))))
@@ -13593,7 +13991,7 @@
                 ;; location, counterparty, tax, order, reference, date and
                 ;; currency may be left out.
                 (maps:merge (map 'location 'undefined 'counterparty 'undefined 'tax 0 'order 'undefined
-                                 'reference 'undefined 'date 'undefined 'currency 'undefined)
+                                 'reference 'undefined 'date 'undefined 'currency 'undefined 'tax-code 'undefined)
                             fields))))
       (trade-product :Function
         (Do . (lambda (i item-name location-name)
@@ -14022,7 +14420,10 @@
       ("Staged Line")
       ("Statement Line")
       ("Stock Take")
+      ("Tax Jurisdiction")
+      ("Tax Prototype")
       ("Tax Rate")
+      ("Tax Return Box")
       (Terminal)
       (Tile)
       (Use)
@@ -14671,16 +15072,20 @@
                        (party-account (contact-account i party))
                        (unit (case (unit-of (id party-account)) (#"" 'undefined) (u u)))
                        (sign (if (=:= (map-get inv 'type) #"AR") 1 -1))
+                       (code (case (map-get inv 'tax-code) (#"" 'undefined) (c c)))
+                       (taxed (tax-treatment i code (if (=:= sign 1) #"Sales" #"Purchases") (map-get inv 'total) (map-get inv 'tax)))
+                       (charged (map-get taxed 'charged))
                        (taxed-to (cond ((not (blank? tax-account)) tax-account)
-                                       ((=/= (map-get inv 'tax-code) #"") (element 4 (tax-rate i (map-get inv 'tax-code))))
+                                       ((=/= code 'undefined) (map-get taxed 'account))
                                        ('true #"Sales Tax Payable"))))
                 (reference (name invoice))
                 (date (map-get inv 'date))
                 (lines
-                  (debit party-account (* sign (+ (map-get inv 'total) (map-get inv 'tax))))
-                  (credit (in-currency i (account-named i account) unit) (* sign (map-get inv 'total)))
-                  (credit (in-currency i (account-named i taxed-to) unit) (* sign (map-get inv 'tax))))
-                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice)))))))
+                  (debit party-account (* sign (+ (map-get inv 'total) charged)))
+                  (credit (in-currency i (account-named i account) unit) (* sign (+ (map-get inv 'total) (map-get taxed 'cost))))
+                  (credit (in-currency i (account-named i taxed-to) unit)
+                          (if (=:= sign 1) charged (- (map-get taxed 'reverse) (map-get taxed 'claimable)))))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice))) (map-get taxed 'relations)))))
       (job-close :Posting
         (Do . (posting (job cost &optional date)
                 ;; A job closed: its cost from its Work in Progress to Job
@@ -14699,15 +15104,19 @@
                 ;; (AP) credits the provider and debits the expense account
                 ;; (Expense if none) and the tax account.
                 (where (party (contact i counterparty))
-                       (sign (if (=:= side #"AR") 1 -1)))
+                       (sign (if (=:= side #"AR") 1 -1))
+                       (code (if (tax-code? i tax-account) tax-account 'undefined))
+                       (taxed (tax-treatment i code (if (=:= side #"AR") #"Sales" #"Purchases") amount tax))
+                       (charged (map-get taxed 'charged))
+                       (to (case code ('undefined (if (blank? tax-account) #"Sales Tax Payable" tax-account)) (_ (map-get taxed 'account)))))
                 (reference (free-reference i reference))
                 (date date)
                 (lines
-                  (debit (contact-account i party) (* sign (+ amount tax)))
+                  (debit (contact-account i party) (* sign (+ amount charged)))
                   (credit (account-named i (cond ((not (blank? revenue-account)) revenue-account) ((=:= side #"AR") #"Sales Revenue") ('true #"Expense")))
-                          (* sign amount))
-                  (credit (account-named i (if (blank? tax-account) #"Sales Tax Payable" tax-account)) (* sign tax)))
-                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" invoice))))))
+                          (* sign (+ amount (map-get taxed 'cost))))
+                  (credit (account-named i to) (if (=:= side #"AR") charged (- (map-get taxed 'reverse) (map-get taxed 'claimable)))))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" invoice)) (map-get taxed 'relations)))))
       (opening :Posting
         (Do . (posting (as-of lines carried-from)
                 ;; A new ledger's opening entry, posted in it: every balance
@@ -14771,7 +15180,7 @@
                   (reversed (core:entry_lines (core) (id proposal))))
                 (relations (list (tuple #"Order" (id proposal)) (tuple #"Counterparty" (id client)))))))
       (purchase :Posting
-        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
+        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order tax-code)
                 ;; A purchase. The payee (the provider, or Cash and Bank) is
                 ;; credited the cost and its tax; Purchases Tax Claimed is
                 ;; debited the tax. Stock is debited to Inventory at its cost,
@@ -14783,24 +15192,27 @@
                        (stock (map-get of 'item))
                        (storable (storable? stock))
                        (cost (* quantity unit))
-                       (tax-paid (or-zero tax))
+                       (taxed (tax-treatment i tax-code #"Purchases" (round-half-up cost) tax))
+                       (tax-paid (map-get taxed 'charged))
                        (payee (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (order-part (delivery i 'purchase fields stock cost)))
                 (reference (if (blank? reference) (generated #"PURCHASE") reference))
                 (date date)
                 (lines
                   (credit (if (=:= payee 'undefined) (account-named i #"Cash and Bank") (contact-account i payee)) (+ cost tax-paid))
-                  (debit (account-named i #"Purchases Tax Claimed") tax-paid)
+                  (debit (account-named i (maps:get 'account taxed #"Purchases Tax Claimed")) (map-get taxed 'claimable))
+                  (credit (account-named i (maps:get 'account taxed #"Purchases Tax Claimed")) (map-get taxed 'reverse))
                   (when storable
-                    (debit (product-account i #"Inventory" of) cost)
+                    (debit (product-account i #"Inventory" of) (+ cost (map-get taxed 'cost)))
                     (debit (quantity-account i #"On Hand" of 'undefined) quantity)
                     (credit (quantity-account i #"Units Bought" (product stock 'undefined) 'undefined) quantity)
                     (movement-space i of quantity))
                   (when (not storable)
-                    (debit (product-account i #"Cost of Goods Sold" of) cost))
+                    (debit (product-account i #"Cost of Goods Sold" of) (+ cost (map-get taxed 'cost))))
                   (element 1 order-part))
                 (relations (about of)
                            (element 2 order-part)
+                           (map-get taxed 'relations)
                            (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
       (recurring-occurrence :Posting
         (Do . (posting (reference lines date template &optional description)
@@ -14821,7 +15233,7 @@
                 (lines (reversed (core:entry_lines (core) (id entry))))
                 (relations (list (tuple #"Reversal Of" (id entry)))))))
       (sell :Posting
-        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order)
+        (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order tax-code)
                 ;; A sale. The payer (the customer, or the cash in the
                 ;; sale's currency) is debited the price and its tax; Sales
                 ;; Revenue is credited the price and Sales Tax Payable the
@@ -14834,7 +15246,8 @@
                        (stock (map-get of 'item))
                        (storable (storable? stock))
                        (revenue (* quantity unit))
-                       (tax-due (or-zero tax))
+                       (taxed (tax-treatment i tax-code #"Sales" (round-half-up revenue) tax))
+                       (tax-due (map-get taxed 'tax))
                        (payer (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (cost (if storable (progn (require-on-hand i of quantity #"sell") (cost-of i of quantity)) 0))
                        (order-part (delivery i 'sales fields stock revenue)))
@@ -14843,7 +15256,7 @@
                 (lines
                   (debit (if (=:= payer 'undefined) (cash-in i currency) (in-currency i (contact-account i payer) currency)) (+ revenue tax-due))
                   (credit (in-currency i (product-account i #"Sales Revenue" of) currency) revenue)
-                  (credit (in-currency i (account-named i #"Sales Tax Payable") currency) tax-due)
+                  (credit (in-currency i (account-named i (maps:get 'account taxed #"Sales Tax Payable")) currency) tax-due)
                   (when storable
                     (debit (product-account i #"Cost of Goods Sold" of) cost)
                     (credit (product-account i #"Inventory" of) cost)
@@ -14853,6 +15266,7 @@
                   (element 1 order-part))
                 (relations (about of)
                            (element 2 order-part)
+                           (map-get taxed 'relations)
                            (if (=:= payer 'undefined)
                              (case (home-value i currency (+ revenue tax-due))
                                ('undefined '())
@@ -14990,6 +15404,14 @@
                   (debit (capacity-account i #"Remaining" location space) delta)
                   (credit (capacity-account i #"Installed" location space) delta))
                 (relations (list (tuple #"Location" (id location)))))))
+      (tax-settlement :Posting
+        (Do . (posting (reference lines authority &optional date)
+                ;; A tax return settled: each tax code's account cleared of
+                ;; the period's tax, the net to the authority.
+                (reference reference)
+                (date date)
+                (lines lines)
+                (relations (list (tuple #"Counterparty" (id authority)))))))
       (time-card :Posting
         (Do . (posting (job cost employee reference &optional date)
                 ;; Time booked to a job at the employee's wage: a direct cost,
@@ -19065,23 +19487,40 @@
           ("Submit Label" . "Reopen period")
           (Title . "Reopen period")))
       ("/setup/taxes" :Screen
-        (Intro . "The business's own taxes \u2014 GST, VAT, a state sales tax \u2014 each with its rate, its jurisdiction and the liability account its tax goes to, opened when the tax is added. An invoice given a tax rate taxes each line given no tax at it, and posts the tax to its account.")
+        (Intro . "The business's own taxes \u2014 GST, VAT, a state sales tax \u2014 each code with its rate, its jurisdiction, the share of its tax a purchase claims back, and the liability account its tax goes to. A sale or a purchase given a code is taxed at it; tax that cannot be claimed is part of the cost. A jurisdiction's return adds up its codes' sales and purchases by each box's formula, and settling it pays the authority what is owed.")
+        (Tabs . "codes=Tax_Codes returns=Returns")
         (Template . forms)
         (Title . Taxes)
         (- :Section
+          (Action . useTaxPrototype)
+          (Card . form-card)
+          (Name . prototype)
+          ("Submit Label" . Apply)
+          (Tab . codes)
+          (Title . "Start from a prototype")
+          (a0 :Field
+            (Choices . taxPrototypes)
+            (Control . select)
+            (Empty . "Prototype\u2026")
+            (Hint . "A country's or a province's tax codes, its return's boxes and the authority to pay.")
+            (Label . "Tax prototype")
+            (Name . taxPrototype)))
+        (- :Section
           (Action . removeTaxRate)
-          (Columns . "name=Tax rate=Rate jurisdiction=Jurisdiction account=Account")
+          (Columns . "name=Tax rate=Rate jurisdiction=Jurisdiction claimable=Claimable reverse=Reverse_charge account=Account")
           (Each . taxRates)
           ("Empty Text" . "No tax rates yet.")
           (Name . rates)
           ("Submit Label" . Remove)
-          (Title . "Tax rates"))
+          (Tab . codes)
+          (Title . "Tax codes"))
         (- :Section
           (Action . addTaxRate)
           (Card . form-card)
           (Name . add)
           ("Submit Label" . "Save tax rate")
-          (Title . "Add or change a tax rate")
+          (Tab . codes)
+          (Title . "Add or change a tax code")
           (a0 :Field (Label . Tax) (Name . taxName) (Placeholder . "e.g. GST") (Reset . yes))
           (a1 :Field
             (Label . "Rate (%)")
@@ -19092,7 +19531,108 @@
             (Label . Jurisdiction)
             (Name . jurisdiction)
             (Placeholder . "e.g. Australia")
-            (Reset . yes))))
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "The share of its tax a purchase claims back; 100 unless said, 0 when none can be.")
+            (Label . "Claimable (%)")
+            (Name . taxClaimable)
+            (Placeholder . "e.g. 100")
+            (Reset . yes))
+          (a4 :Field
+            (Control . checkbox)
+            (Hint . "The buyer charges the tax itself, and claims it back.")
+            (Label . "Reverse charge")
+            (Name . taxReverse)
+            (Reset . yes))
+          (a5 :Field
+            (Hint . "Its own Payable unless said.")
+            (Label . "Tax account")
+            (Name . taxAccount)
+            (Placeholder . "e.g. GST Payable")
+            (Reset . yes)))
+        (- :Section
+          (Columns . "name=Jurisdiction authority=Authority settled=Settled_through boxes=Boxes")
+          (Each . taxJurisdictions)
+          ("Empty Text" . "No jurisdictions yet: a tax code names one.")
+          (Name . jurisdictions)
+          (Tab . returns)
+          (Title . Jurisdictions))
+        (- :Section
+          (Name . return)
+          (Outcome . showTaxReturn)
+          ("Result Class" . "card tax-return")
+          ("Submit Label" . "Show return")
+          (Tab . returns)
+          (Title . Return)
+          (a0 :Field
+            (Choices . taxJurisdictionNames)
+            (Control . select)
+            (Empty . "Jurisdiction\u2026")
+            (Label . "Return for")
+            (Name . returnJurisdiction))
+          (a1 :Field (Control . date) (Label . From) (Name . returnFrom))
+          (a2 :Field (Control . date) (Label . To) (Name . returnTo)))
+        (- :Section
+          (Action . settleReturn)
+          (Card . form-card)
+          (Name . settle)
+          ("Submit Label" . "Settle return")
+          (Tab . returns)
+          (Title . "Settle a return")
+          (a0 :Field
+            (Choices . taxJurisdictionNames)
+            (Control . select)
+            (Empty . "Jurisdiction\u2026")
+            (Hint . "Posts each code's tax owed, net, to the authority; a later return starts after the period.")
+            (Label . Settle)
+            (Name . settleJurisdiction))
+          (a1 :Field (Control . date) (Label . "Period from") (Name . settleFrom))
+          (a2 :Field (Control . date) (Label . "Period to") (Name . settleTo)))
+        (- :Section
+          (Action . saveTaxAuthority)
+          (Card . form-card)
+          (Name . authority)
+          ("Submit Label" . "Save authority")
+          (Tab . returns)
+          (Title . "Who is paid")
+          (a0 :Field
+            (Choices . taxJurisdictionNames)
+            (Control . select)
+            (Empty . "Jurisdiction\u2026")
+            (Label . "Authority for")
+            (Name . authorityJurisdiction))
+          (a1 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "Provider\u2026")
+            (Label . Authority)
+            (Name . authority)))
+        (- :Section
+          (Action . saveReturnBox)
+          (Card . form-card)
+          (Name . box)
+          ("Submit Label" . "Save box")
+          (Tab . returns)
+          (Title . "Add or change a return box")
+          (a0 :Field
+            (Choices . taxJurisdictionNames)
+            (Control . select)
+            (Empty . "Jurisdiction\u2026")
+            (Label . "Box of")
+            (Name . boxJurisdiction))
+          (a1 :Field (Label . Box) (Name . boxName) (Placeholder . "e.g. 1A") (Reset . yes))
+          (a2 :Field
+            (Label . "Box label")
+            (Name . boxLabel)
+            (Placeholder . "e.g. GST on sales")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Terms added or taken away: sales or purchases . net, tax, gross, claimable or reverse, of all codes or those after a colon; [an earlier box]; a number.")
+            (Label . Formula)
+            (Name . boxFormula)
+            (Placeholder . "e.g. sales.tax:GST")
+            (Reset . yes))
+          (a4 :Field (Label . Order) (Name . boxOrder) (Placeholder . "e.g. 1") (Reset . yes))))
       ("/setup/translations" :Screen
         (Intro . "Every real word or phrase this application uses, and its own, current translation into each real, existing language \u2014 add a new language below, or edit any word directly.")
         ("Lists Class" . layout)
@@ -20599,6 +21139,189 @@
         (gap . "1rem")
         (padding . "1.6rem 1.8rem")
         (width . "320px")))
+    ("Tax Prototypes"
+      ("Australia: GST" :"Tax Prototype"
+        (Authority . "Australian Taxation Office")
+        (Jurisdiction . Australia)
+        (Source . "ATO: GST at 10%; the Business Activity Statement's GST boxes (G1-G4, G10, G11, 1A, 1B)")
+        ("1A" :"Tax Return Box" (Formula . sales.tax) (Label . "GST on sales") (Order . "7"))
+        ("1B" :"Tax Return Box"
+          (Formula . purchases.claimable)
+          (Label . "GST on purchases")
+          (Order . "8"))
+        (G1 :"Tax Return Box"
+          (Formula . sales.gross)
+          (Label . "Total sales (including GST)")
+          (Order . "1"))
+        (G10 :"Tax Return Box"
+          (Formula . "purchases.gross:GST on capital purchases")
+          (Label . "Capital purchases (including GST)")
+          (Order . "5"))
+        (G11 :"Tax Return Box"
+          (Formula . "purchases.gross:GST,GST-free,Input taxed,GST not claimable")
+          (Label . "Non-capital purchases (including GST)")
+          (Order . "6"))
+        (G2 :"Tax Return Box"
+          (Formula . "sales.net:GST-free export")
+          (Label . "Export sales")
+          (Order . "2"))
+        (G3 :"Tax Return Box"
+          (Formula . "sales.net:GST-free")
+          (Label . "Other GST-free sales")
+          (Order . "3"))
+        (G4 :"Tax Return Box"
+          (Formula . "sales.net:Input taxed")
+          (Label . "Input taxed sales")
+          (Order . "4"))
+        (GST :"Tax Rate" (Account . "GST Payable") (Percent . "10"))
+        ("GST not claimable" :"Tax Rate"
+          (Account . "GST Payable")
+          (Claimable . "0")
+          (Percent . "10"))
+        ("GST on capital purchases" :"Tax Rate" (Account . "GST Payable") (Percent . "10"))
+        (GST-free :"Tax Rate" (Account . "GST Payable") (Percent . "0"))
+        ("GST-free export" :"Tax Rate" (Account . "GST Payable") (Percent . "0"))
+        ("Input taxed" :"Tax Rate" (Account . "GST Payable") (Percent . "0"))
+        (Net :"Tax Return Box"
+          (Formula . "[1A] - [1B]")
+          (Label . "GST payable (refundable if negative)")
+          (Order . "9")))
+      ("Canada: British Columbia PST" :"Tax Prototype"
+        (Authority . "British Columbia Ministry of Finance")
+        (Jurisdiction . "British Columbia")
+        (Source . "BC PST 7%: collected on sales, not claimable on purchases")
+        (Collected :"Tax Return Box" (Formula . sales.tax) (Label . "PST collected") (Order . "2"))
+        (Due :"Tax Return Box" (Formula . "[Collected]") (Label . "PST due") (Order . "3"))
+        ("PST (British Columbia)" :"Tax Rate"
+          (Account . "PST Payable")
+          (Claimable . "0")
+          (Percent . "7"))
+        (Sales :"Tax Return Box" (Formula . sales.net) (Label . "Total sales") (Order . "1")))
+      ("Canada: GST/HST" :"Tax Prototype"
+        (Authority . "Canada Revenue Agency")
+        (Jurisdiction . Canada)
+        (Source . "CRA: GST 5%, HST 13% in Ontario, 15% in the Atlantic provinces; the GST/HST return's lines 101, 105, 108 and 109")
+        ("101" :"Tax Return Box"
+          (Formula . sales.net)
+          (Label . "Sales and other revenue")
+          (Order . "1"))
+        ("105" :"Tax Return Box" (Formula . sales.tax) (Label . "GST/HST collected") (Order . "2"))
+        ("108" :"Tax Return Box"
+          (Formula . purchases.claimable)
+          (Label . "Input tax credits")
+          (Order . "3"))
+        ("109" :"Tax Return Box"
+          (Formula . "[105] - [108]")
+          (Label . "Net tax (refund if negative)")
+          (Order . "4"))
+        (GST :"Tax Rate" (Account . "GST/HST Payable") (Percent . "5"))
+        ("GST/HST exempt" :"Tax Rate" (Account . "GST/HST Payable") (Percent . "0"))
+        ("GST/HST zero-rated" :"Tax Rate" (Account . "GST/HST Payable") (Percent . "0"))
+        ("HST (Atlantic)" :"Tax Rate" (Account . "GST/HST Payable") (Percent . "15"))
+        ("HST (Ontario)" :"Tax Rate" (Account . "GST/HST Payable") (Percent . "13")))
+      ("New Zealand: GST" :"Tax Prototype"
+        (Authority . "Inland Revenue")
+        (Jurisdiction . "New Zealand")
+        (Source . "Inland Revenue: GST at 15%; the GST return's boxes 5-15")
+        ("11" :"Tax Return Box"
+          (Formula . "purchases.gross:GST 15%")
+          (Label . "Purchases and expenses (including GST)")
+          (Order . "5"))
+        ("12" :"Tax Return Box"
+          (Formula . purchases.claimable)
+          (Label . "GST credit on purchases")
+          (Order . "6"))
+        ("15" :"Tax Return Box"
+          (Formula . "[8] - [12]")
+          (Label . "GST to pay (refund if negative)")
+          (Order . "7"))
+        ("5" :"Tax Return Box"
+          (Formula . sales.gross)
+          (Label . "Total sales and income")
+          (Order . "1"))
+        ("6" :"Tax Return Box"
+          (Formula . "sales.net:Zero-rated")
+          (Label . "Zero-rated supplies")
+          (Order . "2"))
+        ("7" :"Tax Return Box"
+          (Formula . "[5] - [6]")
+          (Label . "Sales less zero-rated")
+          (Order . "3"))
+        ("8" :"Tax Return Box"
+          (Formula . sales.tax)
+          (Label . "GST collected on sales")
+          (Order . "4"))
+        ("Exempt supply" :"Tax Rate" (Account . "GST Payable") (Percent . "0"))
+        ("GST 15%" :"Tax Rate" (Account . "GST Payable") (Percent . "15"))
+        (Zero-rated :"Tax Rate" (Account . "GST Payable") (Percent . "0")))
+      ("United Kingdom: VAT" :"Tax Prototype"
+        (Authority . "HM Revenue & Customs")
+        (Jurisdiction . "United Kingdom")
+        (Source . "HMRC: VAT at 20%, 5% and 0%; the VAT return's boxes 1-9 (boxes 2, 8 and 9 for Northern Ireland and EU trade, left at nothing)")
+        ("1" :"Tax Return Box"
+          (Formula . "sales.tax + purchases.reverse")
+          (Label . "VAT due on sales and other outputs")
+          (Order . "1"))
+        ("2" :"Tax Return Box"
+          (Formula . "0")
+          (Label . "VAT due on acquisitions from EU member states")
+          (Order . "2"))
+        ("3" :"Tax Return Box" (Formula . "[1] + [2]") (Label . "Total VAT due") (Order . "3"))
+        ("4" :"Tax Return Box"
+          (Formula . purchases.claimable)
+          (Label . "VAT reclaimed on purchases and other inputs")
+          (Order . "4"))
+        ("5" :"Tax Return Box"
+          (Formula . "[3] - [4]")
+          (Label . "Net VAT to pay or reclaim")
+          (Order . "5"))
+        ("6" :"Tax Return Box"
+          (Formula . sales.net)
+          (Label . "Total sales excluding VAT")
+          (Order . "6"))
+        ("7" :"Tax Return Box"
+          (Formula . purchases.net)
+          (Label . "Total purchases excluding VAT")
+          (Order . "7"))
+        ("8" :"Tax Return Box"
+          (Formula . "0")
+          (Label . "Total supplies to EU member states excluding VAT")
+          (Order . "8"))
+        ("9" :"Tax Return Box"
+          (Formula . "0")
+          (Label . "Total acquisitions from EU member states excluding VAT")
+          (Order . "9"))
+        (Exempt :"Tax Rate" (Account . "VAT Payable") (Percent . "0"))
+        ("Reduced rate" :"Tax Rate" (Account . "VAT Payable") (Percent . "5"))
+        ("Reverse charge" :"Tax Rate"
+          (Account . "VAT Payable")
+          (Percent . "20")
+          ("Reverse Charge" . yes))
+        ("Standard rate" :"Tax Rate" (Account . "VAT Payable") (Percent . "20"))
+        ("Standard rate, blocked" :"Tax Rate"
+          (Account . "VAT Payable")
+          (Claimable . "0")
+          (Percent . "20"))
+        ("Zero rate" :"Tax Rate" (Account . "VAT Payable") (Percent . "0")))
+      ("United States: California sales tax" :"Tax Prototype"
+        (Authority . "California Department of Tax and Fee Administration")
+        (Jurisdiction . California)
+        (Source . "CDTFA: the 7.25% statewide base rate (district taxes added by the business); sales tax is not claimed back on purchases")
+        ("California exempt sale" :"Tax Rate" (Account . "Sales Tax Payable") (Percent . "0"))
+        ("California sales tax" :"Tax Rate"
+          (Account . "Sales Tax Payable")
+          (Claimable . "0")
+          (Percent . "7.25"))
+        (Exempt :"Tax Return Box"
+          (Formula . "sales.net:California exempt sale")
+          (Label . "Exempt sales")
+          (Order . "2"))
+        (Tax :"Tax Return Box" (Formula . sales.tax) (Label . "Sales tax due") (Order . "4"))
+        (Taxable :"Tax Return Box"
+          (Formula . "[Total] - [Exempt]")
+          (Label . "Taxable sales")
+          (Order . "3"))
+        (Total :"Tax Return Box" (Formula . sales.net) (Label . "Total sales") (Order . "1"))))
     (Vocabulary
       ("Balance Sheet" :Word)
       ("Profit and Loss Statement" :Word)

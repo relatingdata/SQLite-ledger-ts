@@ -1,0 +1,26 @@
+# GST, VAT and sales taxes as data: a tax prototype (here Australia's GST)
+# makes the business's own tax codes, its Business Activity Statement's
+# boxes as formulas, and the Australian Taxation Office as the authority.
+# Ten widgets bought at $100 with GST, and four sold at $500 with GST: the
+# return's 1A is $200.00 of GST on sales, 1B the $100.00 claimed on
+# purchases, and settling it owes the authority the net $100.00.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Page Shows","table","GST-free export"
+"Page Shows","table","GST not claimable"
+"Create Item No Category","${business}","Widget","@api"
+"Cash Purchase Taxed","${business}","${location}","Widget","10","10000","GST","2026-08-01"
+"Cash Sale Taxed","${business}","${location}","Widget","4","50000","GST","2026-08-03"
+"Open Page","/setup/taxes"
+"Click","button:has-text('Returns')"
+"Page Shows","table","Australian Taxation Office"
+"Select Option","fieldset:has(> legend:text-is('Return for')) select","Australia"
+"Fill","fieldset:has(> legend:text-is('From')) input","2026-07-01"
+"Fill","fieldset:has(> legend:text-is('To')) input","2026-09-30"
+"Click","button:has-text('Show return')"
+"Page Shows",".tax-return","GST on sales"
+"Page Shows",".tax-return","200.00"
+"Page Shows",".tax-return","100.00"
+"Settle Tax Return","${business}","","Australia","2026-07-01","2026-09-30"
+"Page Shows","table","2026-09-30"

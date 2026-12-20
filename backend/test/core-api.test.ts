@@ -376,6 +376,54 @@ test('a payroll prototype makes a country\'s or a province\'s pay items, account
   assert.equal(readCsv((await ok('listPayrollPrototypes')).slice(3)).find((p) => p.name === 'Our California staff')?.items.split('; ').length, 12);
 });
 
+test('a tax prototype makes the codes, return boxes and authority; purchases claim their tax and the return settles it', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][]) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  assert.ok(readCsv((await ok('listTaxPrototypes')).slice(3)).some((p) => p.name === 'United Kingdom: VAT'));
+  // Australia: $1,000 of stock bought with GST, four sold at $500 with GST,
+  // and a $200 purchase whose GST cannot be claimed.
+  await ok('createBusiness', 'Tax AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Tax AU', 'Actual');
+  await ok('applyTaxPrototype', 'Tax AU', 'Australia: GST');
+  assert.ok((await ok('listContacts', 'Tax AU', 'Provider')).includes('Australian Taxation Office'));
+  await ok('createAndConfigureLocation', '', 'Shop');
+  await ok('createUncategorizedItem', 'Tax AU', 'Widget');
+  await ok('createUncategorizedItem', 'Tax AU', 'Lunch');
+  await withLines(['completeCashPurchase', 'Tax AU', 'Actual', 'Shop', '', 'GST', '', '2026-08-01'], [['Widget', '10', '10000', '']]);
+  await withLines(['completeCashPurchase', 'Tax AU', 'Actual', 'Shop', '', 'GST not claimable', '', '2026-08-02'], [['Lunch', '1', '20000', '']]);
+  await withLines(['completePosSale', 'Tax AU', 'Actual', 'Shop', '', '', 'GST', '', '', '2026-08-03', '', ''], [['Widget', '4', '50000', '']]);
+  const ret = readCsv((await ok('getTaxReturn', 'Tax AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).slice(3));
+  const box = (b: string) => ret.find((r) => r.box === b)?.amount;
+  assert.equal(box('G1'), '220000');
+  assert.equal(box('G11'), '132000');
+  assert.equal(box('1A'), '20000');
+  assert.equal(box('1B'), '10000');
+  assert.equal(box('Net'), '10000');
+  // The GST that cannot be claimed is part of the lunch's cost.
+  assert.equal(await ok('settleTaxReturn', 'Tax AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30').then((b) => b.split(',')[2]), '10000');
+  assert.equal((await call(token, 'settleTaxReturn', 'Tax AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).status, 400);
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Tax AU', 'Actual', account, ''))[1]);
+  assert.equal(await balance('GST Payable'), 0);
+  assert.equal(await balance('Australian Taxation Office'), -10000); // owed: a credit
+  // United Kingdom: a reverse charge purchase is both output and input VAT.
+  await ok('createBusiness', 'Tax UK', '2026-27', 'sole trader', 'GBP', '', '');
+  await ok('switchSession', 'Tax UK', 'Actual');
+  await ok('applyTaxPrototype', 'Tax UK', 'United Kingdom: VAT');
+  await ok('createAndConfigureLocation', '', 'Unit');
+  await ok('createUncategorizedItem', 'Tax UK', 'Service');
+  await withLines(['completeCashPurchase', 'Tax UK', 'Actual', 'Unit', '', 'Reverse charge', '', '2026-08-01'], [['Service', '1', '100000', '']]);
+  const uk = readCsv((await ok('getTaxReturn', 'Tax UK', 'Actual', 'United Kingdom', '2026-07-01', '2026-09-30')).slice(3));
+  const ukBox = (b: string) => uk.find((r) => r.box === b)?.amount;
+  assert.equal(ukBox('1'), '20000');
+  assert.equal(ukBox('4'), '20000');
+  assert.equal(ukBox('5'), '0');
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');

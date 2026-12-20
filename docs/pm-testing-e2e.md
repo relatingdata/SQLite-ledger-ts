@@ -814,6 +814,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "posting-rules-coverage" (`shared-fixtures/tests/posting-rules-coverage.csv`)
 - "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)
+- "tax-returns" (`shared-fixtures/tests/tax-returns.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)
 - "jobs" (`shared-fixtures/tests/jobs.csv`)
 - "goods-services" (`shared-fixtures/tests/goods-services.csv`)

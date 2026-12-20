@@ -181,6 +181,33 @@ with no tax of its own is then taxed at that rate, and when the invoice
 is posted with the tax account left blank, the tax goes to that rate's
 account.
 
+Each tax is a **tax code**. Besides its rate, a code says how much of
+its tax a purchase **claims** back (100% unless said: GST or VAT paid on
+inputs is claimed back from the tax office; 0% for a sales tax, or input
+tax that is blocked), whether it is a **reverse charge** (the buyer
+charges the tax itself and claims it back, as for services bought from
+abroad under VAT), and the **tax account** its tax goes to. A sale or
+purchase given a code is taxed at it; tax that cannot be claimed becomes
+part of what was bought.
+
+**Start from a prototype** makes a country's or a province's codes the
+business's own, with its return's boxes and the tax office to pay as a
+provider: Australia's GST (the Business Activity Statement's G1, G2, G3,
+G4, G10, G11, 1A and 1B), the United Kingdom's VAT (boxes 1 to 9), New
+Zealand's GST, Canada's GST/HST, British Columbia's PST and California's
+sales tax.
+
+The **Returns** tab shows each jurisdiction, its authority and the date
+it is settled through. **Show return** works out its return for a
+period: each box's **formula** adds and takes away terms such as
+`sales.tax` (the tax on sales), `purchases.claimable` (the tax claimed
+on purchases), `purchases.gross:GST on capital purchases` (only that
+code's purchases, tax included) or `[1A]` (an earlier box). **Settle
+return** posts what each code owes for the period against the authority,
+so the net is owed to (or refunded by) the tax office, and a later return
+starts after it. A business can add its own boxes, or change a
+prototype's, under **Add or change a return box**.
+
 ## Currencies
 
 The home currency is the business's own: it is entered on New Business

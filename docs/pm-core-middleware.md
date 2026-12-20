@@ -788,8 +788,54 @@ given no tax account posts the tax to the rate's account. Over the
 frontend API: `addTaxRateSimple`, `createTaxedSalesInvoiceSimple`, and
 `listInvoices` with each invoice's `tax_code`.
 
+A tax rate is also a tax code (`set-tax-code`, `setTaxCode`): with the
+share of its tax a purchase claims back (`Claimable`, a percentage, 100
+unless said; 0 for a tax that cannot be claimed, a sales tax or blocked
+input tax), whether it is a reverse charge (`Reverse Charge`: the buyer
+charges the tax itself and claims it back), and the account its tax goes
+to (`Account`, else `<name> Payable`). `listTaxCodes` lists them.
+A `sell` or `purchase` given a `tax-code` (`completeCashPurchase` or
+`completePosSale` whose tax account names a code, `cashPurchaseTaxedSimple`,
+`cashSaleTaxedSimple`; an on-account invoice whose tax account names one,
+or an invoice related to its code) is taxed by `tax-treatment`: the tax
+given, else the code's rate of the net. A sale credits the code's account
+the tax; a purchase debits it the claimable part and adds the rest to the
+cost (Inventory, or Cost of Goods Sold), and a reverse charge credits it
+the tax as well, so it nets to nothing but appears on both sides of the
+return. The entry carries what the return needs: `Tax Code`, `Tax Side`
+(Sales or Purchases), `Tax Net`, `Tax Amount`, `Tax Claimable` and `Tax
+Reverse`.
+
+A code's jurisdiction is a thing (kind `Tax Jurisdiction`, `tax-jurisdiction`)
+under `Tax Jurisdictions`, with its `Authority` (a provider,
+`setTaxAuthority`), the date its returns are `Settled Through`, and its
+return's boxes (kind `Tax Return Box`, `setTaxReturnBox`,
+`tax-return-boxes`): each a `Label`, an `Order` and a `Formula` of terms
+added or taken away (`tax-term`): `Side.Measure` (sales or purchases;
+net, tax, gross, claimable or reverse) over all the jurisdiction's codes
+or those after a colon, `[Box]` an earlier box, or a number.
+`listTaxJurisdictions` lists them. `getTaxReturn` (`tax-return`) works
+each box out over the taxed entries dated in a period (`tax-figures`);
+`settleTaxReturn` (`settle-tax-return`) posts `tax-settlement`
+(`TAX-<jurisdiction>-<to>`): each code's account debited what its period
+owes, the authority credited the net (debited a refund), and the
+jurisdiction settled through the period's end; a period at or before it
+is refused.
+
+Tax prototypes (`Tax Prototypes`, kind `Tax Prototype`) are application
+data: a jurisdiction, its authority, its codes and its return's boxes.
+There are Australia's GST (its Business Activity Statement's G1–G4, G10,
+G11, 1A and 1B), the United Kingdom's VAT (boxes 1–9, a reverse charge,
+blocked input tax), New Zealand's GST, Canada's GST/HST (lines 101, 105,
+108, 109), British Columbia's PST and California's sales tax, which
+cannot be claimed. `listTaxPrototypes` lists them; `applyTaxPrototype`
+(`apply-tax-prototype`) makes one's codes, boxes and authority (a
+provider) the business's own.
+
 Tests (*Testing: Unit*, "Running the tests"):
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`, by `make test-steps`)
+- "tax-returns" (`shared-fixtures/tests/tax-returns.csv`, by `make test-steps`)
+- "a tax prototype makes the codes, return boxes and authority; purchases claim their tax and the return settles it" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

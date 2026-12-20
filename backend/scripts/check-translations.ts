@@ -45,7 +45,13 @@ const KIND_OF_ATTRIBUTE: Record<string, Kind> = {
   Summary: 'help text',
 };
 let currentScreen = '';
+let currentPart = '';
 for (const line of fs.readFileSync(path.join(root, 'application/application.entities'), 'utf-8').split('\n')) {
+  // The application's parts (Screens, Behaviours, ...); a prototype's data
+  // (Tax Prototypes, Payroll Prototypes) is the business's own once applied.
+  const part = line.match(/^    \((?:"([^"]+)"|([^\s()]+))/);
+  if (part) { currentPart = part[1] ?? part[2]; currentScreen = ''; }
+  if (currentPart.endsWith('Prototypes')) continue;
   const screen = line.match(/^\s*\((?:"([^"]+)"|([^\s()]+)) :Screen\b/);
   if (screen) currentScreen = screen[1] ?? screen[2];
   for (const m of line.matchAll(/\((Title|Text|Label|Placeholder|Description|Intro|Empty|Summary) \. (?:"((?:[^"\\]|\\.)*)"|([^\s()]+))\)/g)) {
