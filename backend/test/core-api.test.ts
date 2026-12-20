@@ -424,6 +424,51 @@ test('a tax prototype makes the codes, return boxes and authority; purchases cla
   assert.equal(ukBox('5'), '0');
 });
 
+test('a fixed asset is bought, depreciated in the books, scheduled for tax by its class, and disposed of at a gain or a loss', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  assert.equal(readCsv((await ok('listDepreciationPrototypes')).slice(3)).length, 3);
+  // Australia: a $40,000 van, GST claimed as a capital purchase; straight
+  // line over 8 years in the books, diminishing value at 25% for tax.
+  await ok('createBusiness', 'Assets AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Assets AU', 'Actual');
+  await ok('applyTaxPrototype', 'Assets AU', 'Australia: GST');
+  assert.equal(await ok('applyDepreciationPrototype', 'Assets AU', 'Australia: ATO effective lives'), 'ok,5');
+  await ok('acquireFixedAsset', 'Assets AU', 'Actual', 'Van', 'Motor vehicles (cars)', '4000000', '2026-07-01', '', 'GST on capital purchases', '');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Assets AU', 'Actual', account, ''))[1]);
+  assert.equal(await balance('Motor Vehicles'), 4000000);
+  const bas = readCsv((await ok('getTaxReturn', 'Assets AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).slice(3));
+  assert.equal(bas.find((b) => b.box === 'G10')?.amount, '4400000');
+  assert.equal(bas.find((b) => b.box === '1B')?.amount, '400000');
+  assert.deepEqual((await table('depreciateFixedAssets', 'Assets AU', 'Actual', '2027-06-30')).map((d) => [d.asset, d.amount]), [['Van', '500000']]);
+  assert.deepEqual(await table('depreciateFixedAssets', 'Assets AU', 'Actual', '2027-06-30'), []);
+  const tax = await table('getTaxDepreciation', 'Assets AU', 'Actual', 'Van', '');
+  assert.deepEqual(tax.slice(0, 2).map((y) => [y.yearEnd, y.depreciation]), [['2027-06-30', '1000000'], ['2028-06-30', '750000']]);
+  // Sold for $32,000 at the end of 2027: 184 more days' depreciation, a loss.
+  assert.equal(await ok('disposeFixedAsset', 'Assets AU', 'Actual', 'Van', '2027-12-31', '3200000', '').then((b) => b.split(',')[2]), '-47945');
+  assert.equal(await balance('Motor Vehicles'), 0);
+  assert.equal(await balance('Accumulated Depreciation: Motor Vehicles'), 0);
+  assert.equal(await balance('Depreciation'), 752055);
+  assert.equal(await balance('Loss on Disposal of Assets'), 47945);
+  assert.equal((await table('listFixedAssets', 'Assets AU', 'Actual'))[0].status, 'Disposed');
+  // United States: MACRS 5-year property, the half-year table year by year.
+  await ok('createBusiness', 'Assets US', '2026', 'sole trader', 'USD', '', '');
+  await ok('switchSession', 'Assets US', 'Actual');
+  await ok('applyDepreciationPrototype', 'Assets US', 'United States: MACRS');
+  await ok('acquireFixedAsset', 'Assets US', 'Actual', 'Laptops', '5-year property (computers, cars, light trucks)', '1000000', '2026-03-01', '', '', '');
+  assert.deepEqual((await table('getTaxDepreciation', 'Assets US', 'Actual', 'Laptops', '')).map((y) => y.depreciation), ['200000', '320000', '192000', '115200', '115200', '57600']);
+  // The United Kingdom: the main pool's 18% writing down allowance.
+  await ok('createBusiness', 'Assets UK', '2026-27', 'sole trader', 'GBP', '', '');
+  await ok('switchSession', 'Assets UK', 'Actual');
+  await ok('applyDepreciationPrototype', 'Assets UK', 'United Kingdom: capital allowances');
+  await ok('acquireFixedAsset', 'Assets UK', 'Actual', 'Lathe', 'Plant and machinery (main pool)', '1000000', '2026-04-06', '', '', '');
+  assert.deepEqual((await table('getTaxDepreciation', 'Assets UK', 'Actual', 'Lathe', '')).slice(0, 2).map((y) => [y.yearEnd, y.depreciation]), [['2027-04-05', '180000'], ['2028-04-05', '147600']]);
+  // A class of the business's own.
+  assert.equal(await ok('setAssetClass', 'Assets UK', 'Tools', 'Straight line', '3', '', '', 'Table', '', '', '100', ''), 'ok,Tools');
+  assert.equal((await call(token, 'setAssetClass', 'Assets UK', 'Bad', 'Sum of digits', '', '', '', '', '', '', '', '')).status, 400);
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');

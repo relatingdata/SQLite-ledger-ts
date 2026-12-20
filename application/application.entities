@@ -302,6 +302,19 @@
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.referenceLanguage)")
           (Doc . "/** Every language but the reference language. */")))
       (formActions :Behaviours (Type . "(c: Context, v: Values) => Promise<Values | void>")
+        (acquireAsset :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.assetName ?? '').trim();
+                     const cost = parseMinorUnits(v.assetCost ?? '');
+                     if (!name || !v.assetClass || !cost || cost <= 0 || !v.assetDate) throw new Invalid(t('Enter the asset, its class, its cost and the day it went into service.'));
+                     const residual = (v.assetResidual ?? '').trim() ? parseMinorUnits(v.assetResidual ?? '') : 0;
+                     const reference = await acquireFixedAsset(asBusinessName(c.business), asLedgerName(c.ledger), name, v.assetClass, String(cost), v.assetDate, String(residual ?? 0), v.assetTaxCode ?? '', (v.assetPaidFrom ?? '').trim());
+                     return { message: `${t('Added.')} ${name}: ${reference}` };
+                   }")
+          (Doc . "/** Buys a fixed asset (assetName) of a class (assetClass) at a cost
+                   * (assetCost, net of tax), in service from a day (assetDate), with a
+                   * residual value (assetResidual), a tax code (assetTaxCode) and paid
+                   * from an account or owed to a contact (assetPaidFrom). */"))
         (addAnyHierarchy :Behaviour
           (Code . "async (c, v) => {
                      const name = v.anyHierarchyName?.trim() ?? '';
@@ -849,6 +862,16 @@
                    }")
           (Doc . "/** Dispatches the run: its stock moves from the warehouse to the outlet;
                    * the run is done. */"))
+        (disposeAsset :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.disposeAsset || !v.disposeDate) throw new Invalid(t('Choose the asset and the day.'));
+                     const proceeds = (v.disposeProceeds ?? '').trim() ? parseMinorUnits(v.disposeProceeds ?? '') : 0;
+                     const done = await disposeFixedAsset(asBusinessName(c.business), asLedgerName(c.ledger), v.disposeAsset, v.disposeDate, String(proceeds ?? 0), (v.disposeTo ?? '').trim());
+                     return { message: `${t('Disposed.')} ${done.reference}: ${done.gain >= 0 ? t('Gain') : t('Loss')} ${amount(Math.abs(done.gain))}` };
+                   }")
+          (Doc . "/** Sells or scraps a fixed asset (disposeAsset) on a day (disposeDate)
+                   * for its proceeds (disposeProceeds), received into an account or
+                   * owed by a contact (disposeTo). */"))
         (exportEInvoice :Behaviour
           (Code . "async (_c, v) => {
                      const invoice = await getInvoiceById(Number(v.invoice));
@@ -1147,6 +1170,19 @@
                    }")
           (Doc . "/** Reverses a journal entry (id, on date): a new offsetting entry, then
                    * back to the journal. */"))
+        (saveAssetClass :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.className ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the asset class.'));
+                     const method = (m: string | undefined) => ({ sl: 'Straight line', dv: 'Diminishing value', table: 'Table', none: 'None' } as Record<string, string>)[m ?? ''] ?? '';
+                     await setAssetClass(asBusinessName(c.business), name, method(v.bookMethod), v.bookLife ?? '', v.bookRate ?? '', v.bookTable ?? '',
+                                         method(v.taxMethod), v.taxLife ?? '', v.taxRate ?? '', v.taxTable ?? '', v.classAccount ?? '');
+                     return { message: `${t('Saved.')} ${name}` };
+                   }")
+          (Doc . "/** Adds an asset class, or changes one of that name (className): its
+                   * method in the books (bookMethod) and for tax (taxMethod), each with a
+                   * life in years, a rate or a table of percentages, and its account
+                   * (classAccount). */"))
         (saveCatalogEntry :Behaviour
           (Code . "async (c, v) => {
                      const name = (v.catalogName ?? '').trim();
@@ -1419,6 +1455,14 @@
                      await confirmRestockPickedLine(v.runReference, v.key, asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Ticks off a line (key) of the run (runReference) as picked. */"))
+        (useDepreciationPrototype :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.depreciationPrototype) throw new Invalid(t('Choose a prototype.'));
+                     const made = await applyDepreciationPrototype(asBusinessName(c.business), v.depreciationPrototype);
+                     return { message: `${t('Applied.')} ${v.depreciationPrototype}: ${made}` };
+                   }")
+          (Doc . "/** Makes a depreciation prototype's (depreciationPrototype) asset
+                   * classes the business's own. */"))
         (useTaxPrototype :Behaviour
           (Code . "async (c, v) => {
                      if (!v.taxPrototype) throw new Invalid(t('Choose a prototype.'));
@@ -1509,6 +1553,18 @@
                    * structure, its partners, its questions' answers in questions), its
                    * financial year's start and reporting frequency, and any further
                    * currencies taken as cash (currencies); and its own admin user. */"))
+        (depreciateAssets :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.depreciateTo) throw new Error(t('Give the day to depreciate to.'));
+                     const done = await depreciateFixedAssets(asBusinessName(c.business), asLedgerName(c.ledger), v.depreciateTo);
+                     return {
+                       title: `${t('Depreciated to')} ${v.depreciateTo}`,
+                       lines: done.map((d) => ({ label: d.asset, value: amount(d.amount) })),
+                       note: done.length ? undefined : t('Nothing to depreciate.'),
+                     };
+                   }")
+          (Doc . "/** Depreciates every fixed asset in the books to a day
+                   * (depreciateTo): each asset and its depreciation. */"))
         (importEInvoice :Behaviour
           (Code . "async (c, v) => {
                      if (!v.xml || !v.provider) throw new Error(t('Provider'));
@@ -1587,7 +1643,18 @@
                      };
                    }")
           (Doc . "/** A jurisdiction's (returnJurisdiction) return for a period
-                   * (returnFrom to returnTo): each box and its amount. */")))
+                   * (returnFrom to returnTo): each box and its amount. */"))
+        (taxDepreciation :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.scheduleAsset) throw new Error(t('Choose the asset.'));
+                     const years = await getTaxDepreciation(asBusinessName(c.business), asLedgerName(c.ledger), v.scheduleAsset, (v.scheduleYearStart ?? '').trim());
+                     return {
+                       title: `${v.scheduleAsset}: ${t('Tax depreciation')}`,
+                       lines: years.map((y) => ({ label: y.yearEnd, value: `${amount(y.opening)} \\u2212 ${amount(y.depreciation)} = ${amount(y.closing)}` })),
+                     };
+                   }")
+          (Doc . "/** A fixed asset's (scheduleAsset) depreciation for tax, year by year,
+                   * its tax years starting on a day (scheduleYearStart, MM-DD). */")))
       (formRecords :Behaviours
         (Doc . "/** The records of a forms Section with Each. */")
         (Type . "(c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>")
@@ -1595,6 +1662,15 @@
           (Code . "async (c) =>
                      (await listAddressBindings(c.business)).map((b) => ({ key: b.line, title: b.line, values: {}, options: {}, readonly: true, cells: { line: b.line, hierarchy: t(b.hierarchy) } }))")
           (Doc . "/** The address lines the business binds to its hierarchies. */"))
+        (assetClasses :Behaviour
+          (Code . "async (c) =>
+                     (await listAssetClasses(asBusinessName(c.business))).map((r) => {
+                       const how = (m: string, life: string, rate: string, table: string) =>
+                         !m || m === 'None' ? t('None') : `${t(m)}${life ? ` ${life} ${t('years')}` : ''}${rate ? ` ${rate}%` : ''}${table ? ` ${table}%` : ''}`;
+                       return { key: r.name, title: r.name, values: {}, options: {}, readonly: true,
+                                cells: { name: r.name, book: how(r.method, r.life, r.rate, r.table), tax: how(r.taxMethod, r.taxLife, r.taxRate, r.taxTable), account: r.account } };
+                     })")
+          (Doc . "/** The business's asset classes. */"))
         (bankCurrencyPairs :Behaviour
           (Code . "async (_c, _p, v) => {
                      if (!v?.created) return [];
@@ -1640,6 +1716,13 @@
                      }))")
           (Doc . "/** The draft purchase invoices in the session's ledger, awaiting
                    * approval. */"))
+        (fixedAssets :Behaviour
+          (Code . "async (c) =>
+                     (await listFixedAssets(asBusinessName(c.business), asLedgerName(c.ledger))).map((a) => ({
+                       key: a.name, title: a.name, values: {}, options: {}, readonly: true,
+                       cells: { name: a.name, assetClass: a.assetClass, inService: a.inService, cost: money(a.cost), accumulated: money(a.accumulated), bookValue: money(a.bookValue), status: t(a.status) },
+                     }))")
+          (Doc . "/** The business's fixed assets as the ledger has them. */"))
         (itemSources :Behaviour
           (Code . "async (_c, _p, v) =>
                      !v?.picked || v.pickedKind !== 'member'
@@ -3073,6 +3156,9 @@
         (assemblyItems :Behaviour
           (Code . "async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x }))")
           (Doc . "/** The items that have a bill of materials. */"))
+        (assetClassNames :Behaviour
+          (Code . "async (business) => (await listAssetClasses(asBusinessName(business))).map((c) => ({ value: c.name, label: c.name }))")
+          (Doc . "/** The business's asset classes, by name. */"))
         (assetHeads :Behaviour
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.parent === 'Asset').map((a) => ({ value: a.name, label: a.name }))")
@@ -3129,6 +3215,9 @@
         (dateFormats :Behaviour
           (Code . "async () => ['dd/mm/yyyy', 'mm/dd/yyyy', 'dd.mm.yyyy', 'dd-mm-yyyy', 'yyyy-mm-dd'].map((f) => ({ value: f, label: f }))")
           (Doc . "/** How a user's dates can be written. */"))
+        (depreciationPrototypes :Behaviour
+          (Code . "async () => (await listDepreciationPrototypes()).map((p) => ({ value: p.name, label: p.name }))")
+          (Doc . "/** The depreciation prototypes, by name. */"))
         (employeeNewLocations :Behaviour
           (Code . "async (employee) => {
                      if (!employee) return [];
@@ -3156,6 +3245,9 @@
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.parent === 'Expense').map((a) => ({ value: a.name, label: a.name }))")
           (Doc . "/** The accounts directly under Expense. */"))
+        (fixedAssetNames :Behaviour
+          (Code . "async (business, ledger) => (await listFixedAssets(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.status === 'Held').map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** The fixed assets the ledger holds, by name. */"))
         (hierarchies :Behaviour
           (Code . "async (business) => (await getHierarchy(business)).map((h) => ({ value: h.hierarchy, label: h.hierarchy }))")
           (Doc . "/** The business's hierarchies (getHierarchy), by name. */"))
@@ -3932,6 +4024,25 @@
         (Do . (lambda (reference) (set-quote-status (inst session 'undefined 'undefined) reference #"accepted")))
         (Takes . "reference: string")
         (- :Parameter (Name . reference)))
+      (acquireFixedAsset :Call
+        (Client . acquireFixedAsset)
+        (Do . (lambda (businessName ledger name assetClass costMinor inService residualMinor taxCode paidFrom)
+                ;; A fixed asset bought (acquire-asset): its cost net of tax.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (acquire-asset i name assetClass (n costMinor) (trimmed inService)
+                                                                (if (blank? residualMinor) 0 (n residualMinor)) (trimmed taxCode) (trimmed paidFrom)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, name: string, assetClass: string, costMinor: string, inService: string, residualMinor: string, taxCode: string, paidFrom: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . assetClass))
+        (- :Parameter (Name . costMinor))
+        (- :Parameter (Name . inService))
+        (- :Parameter (Name . residualMinor))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . paidFrom)))
       (addBankAccount :Call
         (Client . addBankAccount)
         (Column . "0")
@@ -4085,6 +4196,15 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . use))
         (- :Parameter (Name . fromLocation)))
+      (applyDepreciationPrototype :Call
+        (Client . applyDepreciationPrototype)
+        (Do . (lambda (businessName prototypeName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (integer_to_binary (core:transaction (core) (lambda () (apply-depreciation-prototype i prototypeName)))))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
       (applyPayrollPrototype :Call
         (Client . applyPayrollPrototype)
         (Do . (lambda (businessName prototypeName)
@@ -5226,6 +5346,22 @@
                 // vocabulary-alternate target.")
         (Takes . "word: string")
         (- :Parameter (Name . word)))
+      (depreciateFixedAssets :Call
+        (As . table)
+        (Client . depreciateFixedAssets)
+        (Do . (lambda (businessName ledger toDate)
+                ;; Every asset depreciated in the books to a day
+                ;; (depreciate-assets): each asset, its depreciation and entry.
+                (let ((i (inst session businessName ledger)))
+                  (if (blank? toDate) (refuse #"Give the day to depreciate to."))
+                  (tuple 'table (list #"asset" #"amount" #"reference")
+                         (lists:map (lambda (r) (list (element 1 r) (num (element 2 r)) (element 3 r)))
+                                    (core:transaction (core) (lambda () (depreciate-assets i (trimmed toDate)))))))))
+        (Reads . "(f): { asset: string; amount: number; reference: string } => ({ asset: f.asset, amount: Number(f.amount), reference: f.reference })")
+        (Takes . "businessName: string, ledger: string, toDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . toDate)))
       (discardDraftInvoice :Call
         (Client . discardDraftInvoice)
         (Do . (lambda (invoiceId)
@@ -5314,6 +5450,23 @@
         (- :Parameter (Name . itemName) (Type . text))
         (- :Parameter (Name . locationName) (Type . text))
         (- :Parameter (Name . quantity) (Type . text)))
+      (disposeFixedAsset :Call
+        (Client . disposeFixedAsset)
+        (Do . (lambda (businessName ledger name disposalDate proceedsMinor paidTo)
+                ;; A fixed asset sold or scrapped (dispose-asset).
+                (let* ((i (inst session businessName ledger))
+                       ((tuple reference gain) (core:transaction (core)
+                                                 (lambda () (dispose-asset i name (trimmed disposalDate)
+                                                                           (if (blank? proceedsMinor) 0 (n proceedsMinor)) (trimmed paidTo))))))
+                  (tuple 'row (list reference (num gain))))))
+        (Reads . "(f): { reference: string; gain: number } => ({ reference: f[0], gain: Number(f[1]) })")
+        (Takes . "businessName: string, ledger: string, name: string, disposalDate: string, proceedsMinor: string, paidTo: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . disposalDate))
+        (- :Parameter (Name . proceedsMinor))
+        (- :Parameter (Name . paidTo)))
       (ensureItemInventoryAccountSimple :Call
         (Do . (lambda (businessName itemName)
                 (let ((i (inst session businessName 'undefined))) (product-account i #"Inventory" (product (item i itemName) 'undefined)) 'ok)))
@@ -6839,6 +6992,26 @@
                                                                            (=:= installed (+ occupied remaining)))))
                                                        mine))))
                                   (locations-of i)))))))
+      (getTaxDepreciation :Call
+        (As . table)
+        (Client . getTaxDepreciation)
+        (Do . (lambda (businessName ledger name yearStart)
+                ;; An asset's depreciation for tax, year by year
+                ;; (tax-depreciation-schedule), its tax years starting on the
+                ;; day given (MM-DD), else the business's own, else 01-01.
+                (let* ((i (inst session businessName ledger))
+                       (own (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #""))
+                       (start (cond ((not (blank? yearStart)) (trimmed yearStart)) ((not (blank? own)) own) ('true #"01-01"))))
+                  (if (=:= (re:run start #"^[01][0-9]-[0-3][0-9]$") 'nomatch) (refuse #"A tax year starts on a month and a day, MM-DD."))
+                  (tuple 'table (list #"yearEnd" #"opening" #"depreciation" #"closing")
+                         (lists:map (lambda (r) (list (element 1 r) (num (element 2 r)) (num (element 3 r)) (num (element 4 r))))
+                                    (tax-depreciation-schedule i (fixed-asset i name) start))))))
+        (Reads . "(f): { yearEnd: string; opening: number; depreciation: number; closing: number } => ({ yearEnd: f.yearEnd, opening: Number(f.opening), depreciation: Number(f.depreciation), closing: Number(f.closing) })")
+        (Takes . "businessName: string, ledger: string, name: string, yearStart: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . yearStart)))
       (getTaxReturn :Call
         (As . table)
         (Client . getTaxReturn)
@@ -7118,6 +7291,20 @@
                                     (items-of i))))))
         (Doc . "/** The items that have a bill of materials. */")
         (Takes . ""))
+      (listAssetClasses :Call
+        (As . table)
+        (Client . listAssetClasses)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"method" #"life" #"rate" #"table" #"taxMethod" #"taxLife" #"taxRate" #"taxTable" #"account")
+                         (lists:map (lambda (c) (cons (name c) (lists:map (lambda (k) (value-or (id c) k #""))
+                                                                           (list #"Method" #"Life" #"Rate" #"Table" #"Tax Method" #"Tax Life" #"Tax Rate" #"Tax Table" #"Account"))))
+                                    (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (branch i #"Asset Classes")) #"Asset Class")))))))
+        (Doc . "/** The business's asset classes: each method, life, rate and table in
+                 * the books and for tax, and its account. */")
+        (Reads . "(f): { name: string; method: string; life: string; rate: string; table: string; taxMethod: string; taxLife: string; taxRate: string; taxTable: string; account: string } => ({ name: f.name, method: f.method, life: f.life, rate: f.rate, table: f.table, taxMethod: f.taxMethod, taxLife: f.taxLife, taxRate: f.taxRate, taxTable: f.taxTable, account: f.account })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listBusinessCurrencies :Call
         (As . table)
         (Client . listBusinessCurrencies)
@@ -7181,6 +7368,17 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType)))
+      (listDepreciationPrototypes :Call
+        (As . table)
+        (Client . listDepreciationPrototypes)
+        (Do . (lambda ()
+                (tuple 'table (list #"name" #"yearStart" #"source")
+                       (case (child (id (at (list #"Application"))) #"Depreciation Prototypes")
+                         ('undefined '())
+                         (root (lists:map (lambda (p) (list (name p) (value-or (id p) #"Tax Year Start" #"") (value-or (id p) #"Source" #"")))
+                                          (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id root) #"Depreciation Prototype"))))))))
+        (Reads . "(f): { name: string; yearStart: string; source: string } => ({ name: f.name, yearStart: f.yearStart, source: f.source })")
+        (Takes . ""))
       (listDraftInvoices :Call
         (Client . listDraftInvoices)
         (Do . (lambda (businessName ledger invoiceType)
@@ -7190,6 +7388,26 @@
         (Doc . "/** The draft invoices of one type awaiting approval, oldest first. */")
         (Reads . "(f): Invoice[] => decodeStringList(f[0]).map(decodeInvoice)")
         (Takes . "business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP'"))
+      (listFixedAssets :Call
+        (As . table)
+        (Client . listFixedAssets)
+        (Do . (lambda (businessName ledger)
+                ;; The business's fixed assets as the ledger has them: class,
+                ;; day in service, cost, depreciation so far, book value and
+                ;; whether held or disposed of.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"name" #"assetClass" #"inService" #"cost" #"accumulated" #"bookValue" #"status")
+                         (lists:map (lambda (a)
+                                      (let ((s (asset-state i a)))
+                                        (list (name a) (name (map-get s 'class)) (map-get s 'in-service) (num (map-get s 'cost))
+                                              (num (map-get s 'accumulated))
+                                              (num (if (map-get s 'disposed) 0 (- (map-get s 'cost) (map-get s 'accumulated))))
+                                              (cond ((map-get s 'disposed) #"Disposed") ((map-get s 'acquired) #"Held") ('true #"Not in this ledger")))))
+                                    (assets-of i))))))
+        (Reads . "(f): { name: string; assetClass: string; inService: string; cost: number; accumulated: number; bookValue: number; status: string } => ({ name: f.name, assetClass: f.assetClass, inService: f.inService, cost: Number(f.cost), accumulated: Number(f.accumulated), bookValue: Number(f.bookValue), status: f.status })")
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (listHierarchyPrototypes :Call
         (As . table)
         (Client . listHierarchyPrototypes)
@@ -8620,6 +8838,27 @@
         (- :Parameter (Name . region) (Type . text))
         (- :Parameter (Name . postalCode) (Type . text))
         (- :Parameter (Name . country) (Type . text)))
+      (setAssetClass :Call
+        (Client . setAssetClass)
+        (Do . (lambda (businessName name method life rate table taxMethod taxLife taxRate taxTable account)
+                ;; An asset class (set-asset-class).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (set-asset-class i name (trimmed method) (trimmed life) (trimmed rate) (trimmed table)
+                                                                  (trimmed taxMethod) (trimmed taxLife) (trimmed taxRate) (trimmed taxTable) (trimmed account)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, name: string, method: string, life: string, rate: string, table: string, taxMethod: string, taxLife: string, taxRate: string, taxTable: string, account: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . method))
+        (- :Parameter (Name . life))
+        (- :Parameter (Name . rate))
+        (- :Parameter (Name . table))
+        (- :Parameter (Name . taxMethod))
+        (- :Parameter (Name . taxLife))
+        (- :Parameter (Name . taxRate))
+        (- :Parameter (Name . taxTable))
+        (- :Parameter (Name . account)))
       (setBomComponent :Call
         (Client . setBomComponent)
         (Code . "async (itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[] }> => ({
@@ -9667,6 +9906,112 @@
       (Employee :"Contact Type" ("Header Account" . "Accounts Payable"))
       (Manufacturer :"Contact Type" ("Header Account" . "Accounts Payable"))
       (Provider :"Contact Type" ("Header Account" . "Accounts Payable")))
+    ("Depreciation Prototypes"
+      ("Australia: ATO effective lives" :"Depreciation Prototype"
+        (Source . "ATO: the decline in value of depreciating assets by the diminishing value method (200% over the effective life) from the day held, and capital works at 2.5% a year; effective lives as the Commissioner gives for common assets (TR 2022/1) \u2014 check each against it. In the books, straight line over the same life.")
+        ("Tax Year Start" . "07-01")
+        ("Buildings (capital works)" :"Asset Class"
+          (Account . Buildings)
+          (Life . "40")
+          (Method . "Straight line")
+          ("Tax Life" . "40")
+          ("Tax Method" . "Straight line"))
+        ("Computers (desktop)" :"Asset Class"
+          (Account . "Computer Equipment")
+          (Life . "4")
+          (Method . "Straight line")
+          ("Tax Life" . "4")
+          ("Tax Method" . "Diminishing value"))
+        ("Computers (laptop)" :"Asset Class"
+          (Account . "Computer Equipment")
+          (Life . "2")
+          (Method . "Straight line")
+          ("Tax Life" . "2")
+          ("Tax Method" . "Diminishing value"))
+        ("Motor vehicles (cars)" :"Asset Class"
+          (Account . "Motor Vehicles")
+          (Life . "8")
+          (Method . "Straight line")
+          ("Tax Life" . "8")
+          ("Tax Method" . "Diminishing value"))
+        ("Office furniture" :"Asset Class"
+          (Account . "Furniture and Fittings")
+          (Life . "10")
+          (Method . "Straight line")
+          ("Tax Life" . "10")
+          ("Tax Method" . "Diminishing value")))
+      ("United Kingdom: capital allowances" :"Depreciation Prototype"
+        (Source . "HMRC capital allowances: the main pool at 18% and the special rate pool at 6% a year, writing down allowances on each asset; full expensing (companies) and first-year allowances on new zero-emission cars at 100%; the structures and buildings allowance at 3% a year. Pools are kept asset by asset here. In the books, straight line.")
+        ("Tax Year Start" . "04-06")
+        ("Cars (over 50g/km CO2)" :"Asset Class"
+          (Account . "Motor Vehicles")
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . "Diminishing value")
+          ("Tax Rate" . "6"))
+        ("Cars (up to 50g/km CO2)" :"Asset Class"
+          (Account . "Motor Vehicles")
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . "Diminishing value")
+          ("Tax Rate" . "18"))
+        ("Cars (zero emission, new)" :"Asset Class"
+          (Account . "Motor Vehicles")
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . Table)
+          ("Tax Table" . "100"))
+        ("Integral features (special rate pool)" :"Asset Class"
+          (Account . "Integral Features")
+          (Life . "15")
+          (Method . "Straight line")
+          ("Tax Method" . "Diminishing value")
+          ("Tax Rate" . "6"))
+        ("Plant and machinery (full expensing)" :"Asset Class"
+          (Account . "Plant and Machinery")
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . Table)
+          ("Tax Table" . "100"))
+        ("Plant and machinery (main pool)" :"Asset Class"
+          (Account . "Plant and Machinery")
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . "Diminishing value")
+          ("Tax Rate" . "18"))
+        ("Structures and buildings" :"Asset Class"
+          (Account . Buildings)
+          (Life . "50")
+          (Method . "Straight line")
+          ("Tax Life" . "33.33")
+          ("Tax Method" . "Straight line")))
+      ("United States: MACRS" :"Depreciation Prototype"
+        (Source . "IRS MACRS, the general depreciation system: 5-year and 7-year property by the half-year convention tables (Publication 946, table A-1), nonresidential real property over 39 years and residential rental property over 27.5 years straight line (by days here, not the mid-month convention). In the books, straight line.")
+        ("Tax Year Start" . "01-01")
+        ("5-year property (computers, cars, light trucks)" :"Asset Class"
+          (Account . Equipment)
+          (Life . "5")
+          (Method . "Straight line")
+          ("Tax Method" . Table)
+          ("Tax Table" . "20,32,19.2,11.52,11.52,5.76"))
+        ("7-year property (office furniture, fixtures)" :"Asset Class"
+          (Account . "Furniture and Fixtures")
+          (Life . "7")
+          (Method . "Straight line")
+          ("Tax Method" . Table)
+          ("Tax Table" . "14.29,24.49,17.49,12.49,8.93,8.92,8.93,4.46"))
+        ("Nonresidential real property (39-year)" :"Asset Class"
+          (Account . Buildings)
+          (Life . "39")
+          (Method . "Straight line")
+          ("Tax Life" . "39")
+          ("Tax Method" . "Straight line"))
+        ("Residential rental property (27.5-year)" :"Asset Class"
+          (Account . Buildings)
+          (Life . "27.5")
+          (Method . "Straight line")
+          ("Tax Life" . "27.5")
+          ("Tax Method" . "Straight line"))))
     (Functions
       (about :Function
         (Do . (lambda (of)
@@ -9788,6 +10133,33 @@
                     (account-types)))
                   (storage-rows i)))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
+      (accumulated-name :Function
+        (Do . (lambda (account)
+                ;; The account an asset class's depreciation accumulates in.
+                (cat (list #"Accumulated Depreciation: " account)))))
+      (acquire-asset :Function
+        (Do . (lambda (i name class-name cost date residual tax-code paid-from)
+                ;; A fixed asset bought: recorded with its class, its cost
+                ;; (with any tax that cannot be claimed), the day it went into
+                ;; service and its residual value, and posted
+                ;; (asset-acquisition). The entry's reference.
+                (let ((class (asset-class i class-name))
+                      (n (string:trim name)))
+                  (if (blank? n) (refuse #"Name the asset."))
+                  (if (=/= (existing i #"Fixed Assets" n) 'undefined) (refuse (cat (list #"There is already an asset named \"" n #"\"."))))
+                  (if (not (andalso (is_integer cost) (> cost 0))) (refuse #"An asset costs more than nothing."))
+                  (if (andalso (not (blank? tax-code)) (not (tax-code? i tax-code))) (refuse (cat (list #"No tax code named \"" tax-code #"\"."))))
+                  (if (blank? date) (refuse #"Give the day the asset went into service."))
+                  (let* ((code (if (blank? tax-code) 'undefined tax-code))
+                         (taxed (tax-treatment i code #"Purchases" cost 'undefined))
+                         (full (+ cost (maps:get 'cost taxed)))
+                         (asset (thing-in i #"Fixed Assets" n #"Fixed Asset")))
+                    (if (> residual full) (refuse #"The residual value is more than the asset cost."))
+                    (relate i (id asset) #"Asset Class" (id class))
+                    (relate i (id asset) #"In Service" date)
+                    (relate i (id asset) #"Cost" (num full))
+                    (relate i (id asset) #"Residual" (num residual))
+                    (name (asset-acquisition i (map 'asset asset 'cost full 'taxed taxed 'paid-from paid-from 'date date))))))))
       (active :Function (Do . (lambda () (core:active (core)))))
       (add-allocation :Function
         (Do . (lambda (i thing allocation-name amount date)
@@ -9950,6 +10322,24 @@
         (Do . (lambda () (things (id (at (list #"Application" #"Roles"))) #"Role"))))
       (application-vocabulary :Function
         (Do . (lambda () (child (id (at (list #"Application"))) #"Vocabulary"))))
+      (apply-depreciation-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; A depreciation prototype made the business's own: its asset
+                ;; classes, and its tax year's start unless the business has
+                ;; its own. The number of classes.
+                (let ((p (case (child (id (at (list #"Application"))) #"Depreciation Prototypes")
+                           ('undefined 'undefined)
+                           (root (child (id root) prototype-name)))))
+                  (if (=:= p 'undefined) (not-found (cat (list #"No depreciation prototype named \"" prototype-name #"\"."))))
+                  (let ((v (lambda (n k) (value-or (id n) k #"")))
+                        (classes (branch i #"Asset Classes")))
+                    (if (blank? (value-or (id classes) #"Tax Year Start" #""))
+                      (relate i (id classes) #"Tax Year Start" (funcall v p #"Tax Year Start")))
+                    (length (lists:map (lambda (c)
+                                         (set-asset-class i (name c) (funcall v c #"Method") (funcall v c #"Life") (funcall v c #"Rate") (funcall v c #"Table")
+                                                          (funcall v c #"Tax Method") (funcall v c #"Tax Life") (funcall v c #"Tax Rate") (funcall v c #"Tax Table")
+                                                          (funcall v c #"Account")))
+                                       (things (id p) #"Asset Class"))))))))
       (apply-payroll-prototype :Function
         (Do . (lambda (i prototype-name)
                 ;; A payroll prototype's pay items made the business's own,
@@ -10009,6 +10399,48 @@
                 ;; A storage space: a combination of values of hierarchies,
                 ;; #(Hierarchy Value) by name, in the hierarchies' order.
                 (lists:sort space))))
+      (asset-class :Function
+        (Do . (lambda (i name)
+                (case (existing i #"Asset Classes" name)
+                  ('undefined (not-found (cat (list #"No asset class named \"" name #"\"."))))
+                  (c c)))))
+      (asset-history :Function
+        (Do . (lambda (i asset)
+                ;; What the ledger holds of an asset, by date: #(Date Event
+                ;; Amount), the event Acquired, Depreciated or Disposed.
+                (case (child (id (ledger-of i)) #"Entries")
+                  ('undefined '())
+                  (root (lists:sort
+                          (lists:filtermap
+                            (lambda (e)
+                              (case (related (id e) #"Asset")
+                                ('undefined 'false)
+                                (a (if (=:= (id a) (id asset))
+                                     (tuple 'true (tuple (core:entry_date (core) (id e)) (value-or (id e) #"Asset Event" #"")
+                                                         (or-zero (number-of (id e) #"Asset Amount"))))
+                                     'false))))
+                            (children (id root)))))))))
+      (asset-state :Function
+        (Do . (lambda (i a)
+                ;; An asset as the ledger has it: its class, cost, residual
+                ;; value and day in service, its book depreciation so far, the
+                ;; day it depreciates from next, and whether the ledger has it
+                ;; bought and disposed of.
+                (let* ((history (asset-history i a))
+                       (deps (lists:filter (lambda (h) (=:= (element 2 h) #"Depreciated")) history))
+                       (in (value-or (id a) #"In Service" #"")))
+                  (map 'class (related (id a) #"Asset Class")
+                       'cost (or-zero (number-of (id a) #"Cost"))
+                       'residual (or-zero (number-of (id a) #"Residual"))
+                       'in-service in
+                       'accumulated (sum (lambda (h) (element 3 h)) deps)
+                       'from (case deps ('() in) (_ (next-day (lists:max (lists:map (lambda (h) (element 1 h)) deps)))))
+                       'acquired (lists:keymember #"Acquired" 2 history)
+                       'disposed (lists:keymember #"Disposed" 2 history))))))
+      (assets-of :Function
+        (Do . (lambda (i)
+                ;; The business's fixed assets, by name.
+                (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (branch i #"Fixed Assets")) #"Fixed Asset")))))
       (at :Function
         (Do . (lambda (names)
                 ;; The entity at Root/NAMES..., or not found.
@@ -10141,6 +10573,14 @@
                        (lists:filtermap (lambda (l) (if (=:= (map-get l 'kind) #"Material")
                                                       (tuple 'true (list (map-get l 'component) (map-get l 'quantity) (map-get l 'unit))) 'false))
                                         (get-lines i (item i item-name)))))))
+      (book-depreciation :Function
+        (Do . (lambda (i s to)
+                ;; An asset's depreciation in the books from the day it
+                ;; depreciates from next to TO, by its class's method.
+                (let ((c (map-get s 'class)))
+                  (depreciation-amount (value-or (id c) #"Method" #"None") (or-zero (number-of (id c) #"Life")) (or-zero (number-of (id c) #"Rate"))
+                                       (value-or (id c) #"Table" #"") (map-get s 'cost) (map-get s 'residual) (map-get s 'accumulated)
+                                       (map-get s 'in-service) (map-get s 'from) to)))))
       (book-time :Function
         (Do . (lambda (i job-name reference employee hours date)
                 ;; Time booked to an open job at the employee's hourly wage
@@ -10828,6 +11268,36 @@
                     ('undefined (not-found (cat (list #"No order named \"" (map-get trade 'order) #"\"."))))
                     (order (tuple (reversed (order-lines i side item (map-get trade 'quantity) value-minor))
                                   (list (tuple #"Order" (id order))))))))))
+      (depreciate-assets :Function
+        (Do . (lambda (i to)
+                ;; Each asset the ledger has bought and not disposed of,
+                ;; depreciated in the books from the day after it last was (or
+                ;; the day it went into service) to TO, an entry each
+                ;; (depreciation): #(Asset Amount Reference) each.
+                (lists:filtermap
+                  (lambda (a)
+                    (let ((s (asset-state i a)))
+                      (if (orelse (not (map-get s 'acquired)) (map-get s 'disposed) (> (map-get s 'from) to)) 'false
+                        (let ((amount (book-depreciation i s to)))
+                          (if (== amount 0) 'false
+                            (tuple 'true (tuple (name a) amount (name (depreciation i (map 'asset a 'amount amount 'date to))))))))))
+                  (assets-of i)))))
+      (depreciation-amount :Function
+        (Do . (lambda (method life rate table cost residual accumulated in-service from to)
+                ;; Depreciation from FROM to TO, both days counted: Straight
+                ;; line, the cost less the residual value over the life in
+                ;; years; Diminishing value, the value written down so far at
+                ;; the rate a year (200% over the life unless said); Table,
+                ;; each year in service its percentage of the cost; None,
+                ;; nothing. By days, a year of 365; never past the residual.
+                (let* ((held (+ 1 (days-between to from)))
+                       (left (max 0 (- cost residual accumulated)))
+                       (amount (case method
+                                 (#"Straight line" (if (> life 0) (/ (* (- cost residual) held) (* life 365)) 0))
+                                 (#"Diminishing value" (/ (* (- cost accumulated) (dv-rate rate life) held) 36500))
+                                 (#"Table" (table-depreciation table cost in-service from to))
+                                 (_ 0))))
+                  (if (< held 1) 0 (min left (round-half-up amount)))))))
       (discard-draft-invoice :Function
         (Do . (lambda (i reference)
                 (case (existing i #"Invoices" reference)
@@ -10841,9 +11311,33 @@
                 (case (staged-node i reference)
                   ('undefined (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
                   (e (relate i (id e) #"Retired" 'true))))))
+      (dispose-asset :Function
+        (Do . (lambda (i name date proceeds paid-to)
+                ;; An asset sold or scrapped: depreciated to the day, then its
+                ;; cost and depreciation taken off the books, the proceeds
+                ;; received, the difference a gain or a loss on disposal
+                ;; (asset-disposal). #(Reference Gain).
+                (let* ((a (fixed-asset i name))
+                       (s0 (asset-state i a)))
+                  (if (not (map-get s0 'acquired)) (refuse (cat (list name #" is not bought in this ledger."))))
+                  (if (map-get s0 'disposed) (refuse (cat (list name #" is already disposed of."))))
+                  (if (orelse (blank? date) (< date (map-get s0 'in-service))) (refuse (cat (list name #" is disposed of on or after the day it went into service."))))
+                  (if (=< (map-get s0 'from) date)
+                    (let ((amount (book-depreciation i s0 date)))
+                      (if (> amount 0) (depreciation i (map 'asset a 'amount amount 'date date)))))
+                  (let* ((s (asset-state i a))
+                         (gain (- proceeds (- (map-get s 'cost) (map-get s 'accumulated))))
+                         (e (asset-disposal i (map 'asset a 'cost (map-get s 'cost) 'accumulated (map-get s 'accumulated)
+                                                   'proceeds proceeds 'gain gain 'paid-to paid-to 'date date))))
+                    (tuple (name e) gain))))))
       (due-date :Function
         (Do . (lambda (i inv)
                 (add-days (map-get inv 'date) (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))))
+      (dv-rate :Function
+        (Do . (lambda (rate life)
+                ;; A diminishing value rate a year: the rate given, else 200%
+                ;; over the life.
+                (cond ((> rate 0) rate) ((> life 0) (/ 200 life)) ('true 0)))))
       (em-dash :Function
         (Do . (lambda ()
                 ;; The em dash, as UTF-8: the file itself is ASCII.
@@ -11038,6 +11532,23 @@
                 (case (lists:search (lambda (a) (andalso (not (header? (id a))) (same-product? (id a) product))) (all (id parent) #"Account"))
                   ((tuple 'value found) found)
                   ('false 'undefined)))))
+      (fixed-asset :Function
+        (Do . (lambda (i name)
+                (case (existing i #"Fixed Assets" name)
+                  ('undefined (not-found (cat (list #"No fixed asset named \"" name #"\"."))))
+                  (a a)))))
+      (fixed-asset-account :Function
+        (Do . (lambda (i account-name)
+                ;; An account under Fixed Assets: the one of that name, or
+                ;; one made there.
+                (case (find-account-in (things (id (accounts-root i)) #"Account") account-name)
+                  ('undefined (thing i account-name (id (fixed-assets-header i)) #"Account"))
+                  (a a)))))
+      (fixed-assets-header :Function
+        (Do . (lambda (i)
+                (case (find-account-in (things (id (accounts-root i)) #"Account") #"Fixed Assets")
+                  ('undefined (thing i #"Fixed Assets" (id (chart-account i #"Asset")) #"Account"))
+                  (a a)))))
       (folder :Function
         (Do . (lambda (i path)
                 (lists:foldl (lambda (n at) (thing i n (id at) #"Account")) (accounts-root i) path))))
@@ -11805,6 +12316,7 @@
                 ;; A comma-separated list of names.
                 (if (blank? text) '()
                   (lists:filter (lambda (s) (=/= s #"")) (lists:map (fun string trim 1) (binary:split text #"," '(global))))))))
+      (next-day :Function (Do . (lambda (date) (shift-day date 1))))
       (next-occurrence :Function
         (Do . (lambda (r after)
                 (let ((loop (lambda (self k)
@@ -12017,6 +12529,13 @@
       (pad-date :Function
         (Do . (lambda (y m d)
                 (cat (list y #"-" (string:pad m 2 'leading #"0") #"-" (string:pad d 2 'leading #"0"))))))
+      (paid-from-account :Function
+        (Do . (lambda (i from)
+                ;; Where money comes from or goes to: Cash and Bank unless
+                ;; said; a contact's account; else the account named.
+                (cond ((blank? from) (account-named i #"Cash and Bank"))
+                      ((=/= (existing i #"Contacts" from) 'undefined) (contact-account i (contact i from)))
+                      ('true (account-named i from))))))
       (parse-date :Function
         (Do . (lambda (text)
                 (let (((list y m d) (lists:map (fun erlang binary_to_integer 1) (binary:split text #"-" '(global)))))
@@ -12392,6 +12911,7 @@
                                   ((tuple 'value c) (string:prefix (name c) #"Source: "))
                                   ('false 'undefined)))
                     (p (name p)))))))
+      (prev-day :Function (Do . (lambda (date) (shift-day date -1))))
       (preview-assembly :Function
         (Do . (lambda (i assembly-name quantity from-name)
                 ;; What assembling would use of each material and its cost:
@@ -13171,6 +13691,33 @@
                                 (relate i (id item) #"Unit Of Measure" #"HOUR")
                                 item))
                   (found found)))))
+      (set-asset-class :Function
+        (Do . (lambda (i name method life rate table tax-method tax-life tax-rate tax-table account)
+                ;; An asset class: how its assets depreciate in the books
+                ;; (Straight line over a life in years, Diminishing value at a
+                ;; rate a year, 200% over the life unless said, a Table of
+                ;; each year's percentage of the cost, or None) and for tax
+                ;; (its own of the same), and the account under Fixed Assets
+                ;; its assets' cost goes to (the class's name unless said),
+                ;; its depreciation accumulating beside it.
+                (let ((n (string:trim name))
+                      (methods (list #"" #"Straight line" #"Diminishing value" #"Table" #"None")))
+                  (if (blank? n) (refuse #"Name the asset class."))
+                  (lists:foreach (lambda (m) (if (not (lists:member m methods))
+                                               (refuse (cat (list #"\"" m #"\" is not Straight line, Diminishing value, Table or None.")))))
+                                 (list method tax-method))
+                  (lists:foreach (lambda (x) (if (andalso (not (blank? x)) (=:= (to-number (string:trim x)) 'undefined))
+                                               (refuse (cat (list #"\"" x #"\" is not a number.")))))
+                                 (list life rate tax-life tax-rate))
+                  (let ((c (thing-in i #"Asset Classes" n #"Asset Class"))
+                        (cost-account (if (blank? account) n (string:trim account))))
+                    (lists:foreach (lambda (kv) (relate i (id c) (element 1 kv) (if (blank? (element 2 kv)) 'null (string:trim (element 2 kv)))))
+                                   (list (tuple #"Method" method) (tuple #"Life" life) (tuple #"Rate" rate) (tuple #"Table" table)
+                                         (tuple #"Tax Method" tax-method) (tuple #"Tax Life" tax-life) (tuple #"Tax Rate" tax-rate)
+                                         (tuple #"Tax Table" tax-table) (tuple #"Account" cost-account)))
+                    (fixed-asset-account i cost-account)
+                    (fixed-asset-account i (accumulated-name cost-account))
+                    n)))))
       (set-contact-currency :Function
         (Do . (lambda (i contact-name currency)
                 ;; A customer's or provider's account in a currency; refused
@@ -13403,6 +13950,10 @@
                                 ((list* d h rest) (cons (tuple d h) (funcall self self rest)))
                                 (_ '())))))
                   (funcall loop loop (field-list field))))))
+      (shift-day :Function
+        (Do . (lambda (date k)
+                (let (((tuple y m d) (calendar:gregorian_days_to_date (+ (days date) k))))
+                  (iolist_to_binary (io_lib:format "~4..0B-~2..0B-~2..0B" (list y m d)))))))
       (ship :Function
         (Do . (lambda (i dispatch carrier tracking shipped freight)
                 ;; A dispatch shipped: its shipment, and its freight posted
@@ -13746,6 +14297,23 @@
                 (let ((income (sum (lambda (b) (if (=:= (element 2 b) #"Income") (- (element 3 b)) 0)) balances))
                       (expense (sum (lambda (b) (if (=:= (element 2 b) #"Expense") (element 3 b) 0)) balances)))
                   (tuple income expense (- income expense))))))
+      (table-depreciation :Function
+        (Do . (lambda (table cost in-service from to)
+                ;; A Table's depreciation from FROM to TO: each year in
+                ;; service (the first from the day it went into service), its
+                ;; percentage of the cost over the days of it in the period.
+                (let ((start (days in-service)) (a (days from)) (b (days to)))
+                  (element 2 (lists:foldl (lambda (pct acc)
+                                            (let* (((tuple k total) acc)
+                                                   (s (+ start (* 365 (- k 1))))
+                                                   (overlap (max 0 (+ 1 (- (min b (+ s 364)) (max a s))))))
+                                              (tuple (+ k 1) (+ total (/ (* cost pct overlap) 36500)))))
+                                          (tuple 1 0) (table-percents table)))))))
+      (table-percents :Function
+        (Do . (lambda (table)
+                ;; A table's percentages, comma separated.
+                (lists:filtermap (lambda (x) (case (to-number (string:trim x)) ('undefined 'false) (p (tuple 'true p))))
+                                 (binary:split table #"," '(global))))))
       (tag-of :Function
         (Do . (lambda (holders h)
                 ;; The value of a hierarchy the first of the holders has.
@@ -13793,6 +14361,19 @@
         (Do . (lambda (i name)
                 ;; Whether a name is one of the business's tax codes.
                 (andalso (not (blank? name)) (=/= (lists:keyfind name 1 (tax-rates i)) 'false)))))
+      (tax-depreciation-schedule :Function
+        (Do . (lambda (i a year-start)
+                ;; An asset's depreciation for tax, its class's tax method on
+                ;; its cost, a tax year (starting each YEAR-START, MM-DD) at a
+                ;; time from the one it went into service in: the first year
+                ;; by the share of its days held, a Table's year by year. #(Year-End
+                ;; Opening Depreciation Closing) each.
+                (let* ((s (asset-state i a))
+                       (c (map-get s 'class))
+                       (in (map-get s 'in-service)))
+                  (tax-years (value-or (id c) #"Tax Method" #"None") (or-zero (number-of (id c) #"Tax Life")) (or-zero (number-of (id c) #"Tax Rate"))
+                             (table-percents (value-or (id c) #"Tax Table" #"")) (map-get s 'cost)
+                             in (year-end in year-start) year-start 1 (map-get s 'cost) '())))))
       (tax-figures :Function
         (Do . (lambda (i jurisdiction from to)
                 ;; The taxed entries of a period (dated from FROM to TO) under
@@ -13911,6 +14492,20 @@
                             'relations (list (tuple #"Tax Code" code) (tuple #"Tax Side" side) (tuple #"Tax Net" (num net))
                                              (tuple #"Tax Amount" (num tax)) (tuple #"Tax Claimable" (num claimable))
                                              (tuple #"Tax Reverse" (num (if (andalso purchase reverse) tax 0)))))))))))
+      (tax-years :Function
+        (Do . (lambda (method life rate table cost from end year-start k open acc)
+                (let* ((held (+ 1 (days-between end from)))
+                       (year (days-between end (year-end (shift-day end -370) year-start)))
+                       (amount (min open (round-half-up
+                                           (case method
+                                             (#"Straight line" (if (> life 0) (/ (* cost held) (* life year)) 0))
+                                             (#"Diminishing value" (/ (* open (dv-rate rate life) held) (* 100 year)))
+                                             (#"Table" (if (=< k (length table)) (/ (* cost (lists:nth k table)) 100) 0))
+                                             (_ 0))))))
+                  (if (orelse (=< open 0) (=< amount 0) (> k 40)) (lists:reverse acc)
+                    (let ((next (next-day end)))
+                      (tax-years method life rate table cost next (year-end next year-start) year-start (+ k 1) (- open amount)
+                                 (cons (tuple end open amount (- open amount)) acc))))))))
       (terminal-contacts :Function
         (Do . (lambda ()
                 (ensure (core:installer (core)) #"Contacts" (id (child (id (at (list #"Businesses"))) (global-business)))))))
@@ -14337,6 +14932,14 @@
         (Do . (lambda (text)
                 (lists:foldl (lambda (p t) (binary:replace t (element 1 p) (element 2 p) '(global))) text
                              (list (tuple #"&" #"&amp;") (tuple #"<" #"&lt;") (tuple #">" #"&gt;") (tuple #"\"" #"&quot;") (tuple #"'" #"&apos;"))))))
+      (year-end :Function
+        (Do . (lambda (date year-start)
+                ;; The last day of the year (each starting on YEAR-START,
+                ;; MM-DD) a date is in.
+                (let* ((y (binary_to_integer (binary:part date 0 4)))
+                       (this (cat (list (integer_to_binary y) #"-" year-start)))
+                       (next (if (< date this) this (cat (list (integer_to_binary (+ y 1)) #"-" year-start)))))
+                  (prev-day next)))))
       (ytd :Function
         (Do . (lambda (i item what who)
                 ;; A cumulative pay item's year so far in this ledger, the
@@ -14354,6 +14957,7 @@
       (Action)
       ("Address Line")
       ("Address Type")
+      ("Asset Class")
       ("Bank Account")
       (Behaviour)
       (Behaviours)
@@ -14368,9 +14972,11 @@
       ("Contact Type")
       ("Count Line")
       ("Credit Note")
+      ("Depreciation Prototype")
       (Entry)
       ("Exchange Rate")
       (Field)
+      ("Fixed Asset")
       (Function)
       (Heading)
       (Hierarchy)
@@ -14445,6 +15051,7 @@
         (- :"Menu Link" (Href . "/recurring") (Label . "Recurring Transactions"))
         (- :"Menu Link" (Href . "/reconciliation") (Label . Reconciliation))
         (- :"Menu Link" (Href . "/gl/fx-adjustment") (Label . "FX Adjustment"))
+        (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Fixed Assets"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
         (- :"Menu Link" (Href . "/reports/balance-sheet") (Label . "Balance Sheet"))
         (- :"Menu Link" (Href . "/reports/profit-and-loss") (Label . "Profit and Loss"))
@@ -14923,6 +15530,43 @@
                   (debit (product-account i #"Inventory" made) cost))
                 (relations (about made))
                 (returns (tuple entry cost)))))
+      (asset-acquisition :Posting
+        (Do . (posting (asset cost taxed paid-from &optional date)
+                ;; A fixed asset bought: its class's account debited its cost
+                ;; (with any tax that cannot be claimed), the tax that can be
+                ;; claimed to its tax code's account, a reverse charge's tax
+                ;; credited there; paid from an account (Cash and Bank unless
+                ;; said) or owed to a contact.
+                (where (class (related (id asset) #"Asset Class"))
+                       (claim (maps:get 'claimable taxed))
+                       (reverse (maps:get 'reverse taxed))
+                       (tax-account (maps:get 'account taxed #"Purchases Tax Claimed"))
+                       (payee (paid-from-account i paid-from)))
+                (reference (free-reference i (cat (list #"ASSET-" (name asset)))))
+                (date date)
+                (lines
+                  (debit (account-named i (value (id class) #"Account")) cost)
+                  (debit (account-named i tax-account) claim)
+                  (credit (account-named i tax-account) reverse)
+                  (credit payee (- (+ cost claim) reverse)))
+                (relations (++ (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Acquired") (tuple #"Asset Amount" (num cost)))
+                               (maps:get 'relations taxed))))))
+      (asset-disposal :Posting
+        (Do . (posting (asset cost accumulated proceeds gain paid-to &optional date)
+                ;; A fixed asset sold or scrapped: the proceeds received (into
+                ;; Cash and Bank unless said, or owed by a contact), its
+                ;; accumulated depreciation and its cost taken off, the
+                ;; difference a Gain or a Loss on Disposal of Assets.
+                (where (account (value (id (related (id asset) #"Asset Class")) #"Account")))
+                (reference (free-reference i (cat (list #"DISPOSAL-" (name asset)))))
+                (date date)
+                (lines
+                  (debit (paid-from-account i paid-to) proceeds)
+                  (debit (account-named i (accumulated-name account)) accumulated)
+                  (credit (account-named i account) cost)
+                  (credit (pay-account i #"Gain on Disposal of Assets" #"Income") (max gain 0))
+                  (debit (pay-account i #"Loss on Disposal of Assets" #"Expense") (max (- gain) 0)))
+                (relations (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Disposed") (tuple #"Asset Amount" (num proceeds)))))))
       (bank-items :Posting
         (Do . (posting (account statement-date postings)
                 ;; The bank's own items on a statement (fees, interest) as
@@ -15048,6 +15692,18 @@
                 (relations (list (tuple #"Currency Traded" currency) (tuple #"Trade Side" #"Sold")
                                  (tuple #"Trade Quantity" (num quantity)) (tuple #"Trade Cost" (num cost))))
                 (returns (tuple entry cost gain)))))
+      (depreciation :Posting
+        (Do . (posting (asset amount &optional date)
+                ;; An asset's depreciation for a period: Depreciation (an
+                ;; expense) debited, its class's accumulated depreciation
+                ;; credited.
+                (where (account (value (id (related (id asset) #"Asset Class")) #"Account")))
+                (reference (free-reference i (cat (list #"DEP-" (name asset) #"-" date))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Depreciation" #"Expense") amount)
+                  (credit (account-named i (accumulated-name account)) amount))
+                (relations (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Depreciated") (tuple #"Asset Amount" (num amount)))))))
       (freight :Posting
         (Do . (posting (dispatch freight &optional date)
                 ;; Freight paid to ship a dispatch: Freight Out (an expense)
@@ -17037,6 +17693,204 @@
             (Name . sellTotal)
             (Placeholder . "Total received, in the home currency"))
           (a3 :Field (Control . date) (Default . today) (Label . Date) (Name . sellDate))))
+      ("/gl/fixed-assets" :Screen
+        (Intro . "The business's fixed assets: each bought at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and taken off when sold or scrapped, with a gain or a loss. Each class also says how its assets depreciate for tax, a schedule of its own that is not posted.")
+        (Tabs . "register=Register classes=Asset_Classes tax=Tax_Depreciation")
+        (Template . forms)
+        (Title . "Fixed Assets")
+        (- :Section
+          (Columns . "name=Asset assetClass=Class inService=In_service cost=Cost accumulated=Depreciation bookValue=Book_value status=Status")
+          (Each . fixedAssets)
+          ("Empty Text" . "No fixed assets yet.")
+          (Name . assets)
+          (Tab . register)
+          (Title . Assets))
+        (- :Section
+          (Action . acquireAsset)
+          (Card . form-card)
+          (Name . acquire)
+          ("Submit Label" . "Add asset")
+          (Tab . register)
+          (Title . "Buy an asset")
+          (a0 :Field
+            (Label . Asset)
+            (Name . assetName)
+            (Placeholder . "e.g. Delivery van")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . assetClassNames)
+            (Control . select)
+            (Empty . "Class\u2026")
+            (Label . "Asset class")
+            (Name . assetClass))
+          (a2 :Field
+            (Hint . "Net of any tax claimed back.")
+            (Label . Cost)
+            (Name . assetCost)
+            (Placeholder . "e.g. 40000.00")
+            (Reset . yes))
+          (a3 :Field (Control . date) (Default . today) (Label . "In service") (Name . assetDate))
+          (a4 :Field
+            (Hint . "What it will be worth at the end of its life; nothing unless said.")
+            (Label . "Residual value")
+            (Name . assetResidual)
+            (Placeholder . "e.g. 5000.00")
+            (Reset . yes))
+          (a5 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Tax code")
+            (Name . assetTaxCode))
+          (a6 :Field
+            (Hint . "An account, or a provider it is owed to; Cash and Bank unless said.")
+            (Label . "Paid from")
+            (Name . assetPaidFrom)
+            (Placeholder . "e.g. Cash and Bank")
+            (Reset . yes)))
+        (- :Section
+          (Name . depreciate)
+          (Outcome . depreciateAssets)
+          ("Result Class" . "card depreciation-result")
+          ("Submit Label" . Depreciate)
+          (Tab . register)
+          (Title . Depreciate)
+          (a0 :Field
+            (Control . date)
+            (Default . today)
+            (Hint . "Each asset from the day after it was last depreciated, an entry each.")
+            (Label . "Depreciate to")
+            (Name . depreciateTo)))
+        (- :Section
+          (Action . disposeAsset)
+          (Card . form-card)
+          (Name . dispose)
+          ("Submit Label" . Dispose)
+          (Tab . register)
+          (Title . "Sell or scrap an asset")
+          (a0 :Field
+            (Choices . fixedAssetNames)
+            (Control . select)
+            (Empty . "Asset\u2026")
+            (Label . "Dispose of")
+            (Name . disposeAsset))
+          (a1 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Disposal date")
+            (Name . disposeDate))
+          (a2 :Field
+            (Label . Proceeds)
+            (Name . disposeProceeds)
+            (Placeholder . "e.g. 32000.00")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "An account, or a customer who owes it; Cash and Bank unless said.")
+            (Label . "Proceeds to")
+            (Name . disposeTo)
+            (Placeholder . "e.g. Cash and Bank")
+            (Reset . yes)))
+        (- :Section
+          (Action . useDepreciationPrototype)
+          (Card . form-card)
+          (Name . prototype)
+          ("Submit Label" . Apply)
+          (Tab . classes)
+          (Title . "Start from a prototype")
+          (a0 :Field
+            (Choices . depreciationPrototypes)
+            (Control . select)
+            (Empty . "Prototype\u2026")
+            (Hint . "A country's asset classes: their lives and methods in the books and for tax.")
+            (Label . "Depreciation prototype")
+            (Name . depreciationPrototype)))
+        (- :Section
+          (Columns . "name=Class book=Books tax=Tax account=Account")
+          (Each . assetClasses)
+          ("Empty Text" . "No asset classes yet.")
+          (Name . classes)
+          (Tab . classes)
+          (Title . "Asset classes"))
+        (- :Section
+          (Action . saveAssetClass)
+          (Card . form-card)
+          (Name . class)
+          ("Submit Label" . "Save class")
+          (Tab . classes)
+          (Title . "Add or change an asset class")
+          (a0 :Field
+            (Label . Class)
+            (Name . className)
+            (Placeholder . "e.g. Motor vehicles")
+            (Reset . yes))
+          (a1 :Field
+            (Control . select)
+            (Default . sl)
+            (Label . "Book method")
+            (Name . bookMethod)
+            (Options . "sl=Straight_line dv=Diminishing_value table=Table none=None"))
+          (a2 :Field
+            (Label . "Book life (years)")
+            (Name . bookLife)
+            (Placeholder . "e.g. 8")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Diminishing value: 200% over the life unless said.")
+            (Label . "Book rate (%)")
+            (Name . bookRate)
+            (Placeholder . "e.g. 25")
+            (Reset . yes))
+          (a4 :Field
+            (Hint . "Each year's percentage of the cost, comma separated.")
+            (Label . "Book table (%)")
+            (Name . bookTable)
+            (Placeholder . "e.g. 20,32,19.2,11.52,11.52,5.76")
+            (Reset . yes))
+          (a5 :Field
+            (Control . select)
+            (Default . dv)
+            (Label . "Tax method")
+            (Name . taxMethod)
+            (Options . "sl=Straight_line dv=Diminishing_value table=Table none=None"))
+          (a6 :Field
+            (Label . "Tax life (years)")
+            (Name . taxLife)
+            (Placeholder . "e.g. 8")
+            (Reset . yes))
+          (a7 :Field
+            (Label . "Tax rate (%)")
+            (Name . taxRate)
+            (Placeholder . "e.g. 18")
+            (Reset . yes))
+          (a8 :Field
+            (Label . "Tax table (%)")
+            (Name . taxTable)
+            (Placeholder . "e.g. 100")
+            (Reset . yes))
+          (a9 :Field
+            (Hint . "Under Fixed Assets; the class's name unless said.")
+            (Label . "Cost account")
+            (Name . classAccount)
+            (Placeholder . "e.g. Motor Vehicles")
+            (Reset . yes)))
+        (- :Section
+          (Name . schedule)
+          (Outcome . taxDepreciation)
+          ("Result Class" . "card tax-depreciation")
+          ("Submit Label" . "Show schedule")
+          (Tab . tax)
+          (Title . "Tax depreciation")
+          (a0 :Field
+            (Choices . fixedAssetNames)
+            (Control . select)
+            (Empty . "Asset\u2026")
+            (Label . "Schedule for")
+            (Name . scheduleAsset))
+          (a1 :Field
+            (Hint . "MM-DD; the prototype's, else 01-01, unless said.")
+            (Label . "Tax year starts")
+            (Name . scheduleYearStart)
+            (Placeholder . "e.g. 07-01"))))
       ("/gl/fx-adjustment" :Screen
         (Intro . "Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. Translating a date again posts only the difference.")
         (Template . review)

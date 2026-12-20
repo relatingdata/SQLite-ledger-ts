@@ -157,6 +157,7 @@ down.
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
+| Fixed Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `depreciateFixedAssets`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
 
 Each call does its whole operation in one transaction, posting what it
@@ -1201,6 +1202,17 @@ jurisdiction's return for a period (`formOutcomes.showTaxReturn`,
 (`formActions.settleReturn`, `settleTaxReturn`), names its authority
 (`formActions.saveTaxAuthority`, `sources.providers`) and adds or changes
 a box of its return (`formActions.saveReturnBox`, `setTaxReturnBox`).
+
+Fixed Assets (`/gl/fixed-assets`) has three tabs. **Register** lists the
+assets (`formRecords.fixedAssets`), buys one (`formActions.acquireAsset`,
+`sources.assetClassNames`, `sources.taxRates`), depreciates them all to a
+day (`formOutcomes.depreciateAssets`) and sells or scraps one
+(`formActions.disposeAsset`, `sources.fixedAssetNames`). **Asset Classes**
+starts from a prototype (`formActions.useDepreciationPrototype`,
+`sources.depreciationPrototypes`), lists the classes
+(`formRecords.assetClasses`) and saves one (`formActions.saveAssetClass`).
+**Tax Depreciation** shows an asset's schedule
+(`formOutcomes.taxDepreciation`).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "business-setup-divisions" (`shared-fixtures/tests/business-setup-divisions.csv`)

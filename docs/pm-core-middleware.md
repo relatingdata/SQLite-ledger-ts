@@ -837,6 +837,60 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "tax-returns" (`shared-fixtures/tests/tax-returns.csv`, by `make test-steps`)
 - "a tax prototype makes the codes, return boxes and authority; purchases claim their tax and the return settles it" (`backend/test/core-api.test.ts`)
 
+## Fixed assets and depreciation
+
+An asset class (kind `Asset Class`, `set-asset-class`, `setAssetClass`,
+`listAssetClasses`) under the business's `Asset Classes` says how its
+assets depreciate in the books (`Method`, `Life`, `Rate`, `Table`) and
+for tax (`Tax Method`, `Tax Life`, `Tax Rate`, `Tax Table`), and the
+`Account` under Fixed Assets their cost goes to (`fixed-asset-account`),
+with `Accumulated Depreciation: <account>` beside it (`accumulated-name`).
+A method is `Straight line` (the cost less the residual value over the
+life), `Diminishing value` (the written-down value at the rate, 200% over
+the life unless said, `dv-rate`), `Table` (each year in service its
+percentage of the cost, `table-depreciation`, `table-percents`) or
+`None`; nothing is built in.
+
+A fixed asset (kind `Fixed Asset`, under `Fixed Assets`) is bought by
+`acquire-asset` (`acquireFixedAsset`): its class, `In Service`, `Cost`
+and `Residual`, and `asset-acquisition` (`ASSET-<name>`) debits the
+class's account; given a tax code, the tax is treated as a purchase's
+(`tax-treatment`), so GST on a capital purchase is claimed and appears
+on the return, and tax that cannot be claimed is part of the cost. It is
+paid from Cash and Bank, another account, or owed to a contact
+(`paid-from-account`). Each entry about an asset carries `Asset`, `Asset
+Event` (Acquired, Depreciated, Disposed) and `Asset Amount`, so what a
+ledger holds of an asset is read from its entries (`asset-history`,
+`asset-state`, `assets-of`), never stored. `depreciate-assets`
+(`depreciateFixedAssets`) depreciates each asset the ledger holds from
+the day after it last was to a day (`book-depreciation`,
+`depreciation-amount`, by days of a 365-day year, never past the
+residual value; `next-day`, `prev-day`, `shift-day`) and posts
+`depreciation` (`DEP-<name>-<date>`: Depreciation debited, the
+accumulated depreciation credited). `dispose-asset`
+(`disposeFixedAsset`) depreciates it to the day, then posts
+`asset-disposal` (`DISPOSAL-<name>`): the proceeds in, the accumulated
+depreciation and cost off, the difference to `Gain on Disposal of
+Assets` or `Loss on Disposal of Assets`. `listFixedAssets` lists them.
+
+Depreciation for tax is a schedule, not posted:
+`tax-depreciation-schedule` (`getTaxDepreciation`, `tax-years`) works
+the class's tax method on the cost a tax year at a time (`year-end`,
+years starting on a day, MM-DD), the first year by its share of days
+held and a Table year by year. Depreciation prototypes (`Depreciation
+Prototypes`, kind `Depreciation Prototype`) are application data with
+their `Tax Year Start`: Australia's effective lives (diminishing value
+for tax, capital works at 2.5%), the United Kingdom's capital allowances
+(main pool 18%, special rate 6%, full expensing and zero-emission cars
+at 100%, structures and buildings at 3%) and the United States' MACRS
+(5-year and 7-year half-year tables, 27.5 and 39 years straight line).
+`listDepreciationPrototypes` lists them; `applyDepreciationPrototype`
+(`apply-depreciation-prototype`) makes one's classes the business's own.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "fixed-assets" (`shared-fixtures/tests/fixed-assets.csv`, by `make test-steps`)
+- "a fixed asset is bought, depreciated in the books, scheduled for tax by its class, and disposed of at a gain or a loss" (`backend/test/core-api.test.ts`)
+
 ## Operations
 
 Configuration records things and their relations:

@@ -61,6 +61,7 @@ frontend/src/routes/setup/vocabulary/+page.svelte
 frontend/src/routes/setup/bank-accounts/+page.svelte
 frontend/src/routes/setup/hierarchy/+page.svelte
 frontend/src/routes/setup/location-rules/+page.svelte
+frontend/src/routes/gl/fixed-assets/+page.svelte
 frontend/src/routes/setup/translations/+page.svelte
 frontend/src/routes/setup/users/+page.svelte
 frontend/src/routes/projects/+page.svelte

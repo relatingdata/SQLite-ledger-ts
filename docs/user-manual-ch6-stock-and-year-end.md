@@ -179,6 +179,34 @@ drop bounces back.
 Cost of goods sold in *Sales and Margin* is the first-in, first-out cost
 of the units sold at that location, so margin is shown per location.
 
+## Fixed assets and depreciation
+
+Fixed Assets (under General Ledger) keeps what the business owns for
+longer than a year: vans, computers, furniture, buildings. Each asset
+belongs to an **asset class**, which says how it depreciates in the
+books and, separately, for tax. **Start from a prototype** on the Asset
+Classes tab makes a country's classes the business's own: Australia's
+effective lives (diminishing value for tax), the United Kingdom's
+capital allowances (the main pool at 18%, the special rate pool at 6%,
+full expensing), or the United States' MACRS tables. A business can add
+its own classes, by straight line over a life, diminishing value at a
+rate, or a table of each year's percentage of the cost.
+
+**Buy an asset** records it at its cost, the day it went into service
+and its residual value. Given a tax code, the GST or VAT on it is
+claimed back and appears on the return (for Australia, in G10). It is
+paid from Cash and Bank unless another account or a provider is named.
+
+**Depreciate** depreciates every asset to a day, from the day after it
+last was, one entry each: Depreciation is charged and the class's
+accumulated depreciation grows. **Sell or scrap an asset** depreciates it
+to the day it goes, takes its cost and depreciation off the books, and
+shows the gain or loss against what it sold for.
+
+The **Tax Depreciation** tab shows an asset's depreciation for tax, year
+by year, by its class's tax method. It is a schedule for the tax return,
+and is not posted.
+
 ## The year-end stock take
 
 At the end of each financial year the business counts what it actually

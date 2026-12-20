@@ -1,0 +1,20 @@
+# Fixed assets as data: a depreciation prototype (here the ATO's effective
+# lives) makes the business's own asset classes. A $40,000 van, its GST
+# claimed as a capital purchase, is depreciated straight line over 8 years
+# in the books ($5,000.00 its first year) and by diminishing value at 25%
+# for tax ($10,000.00 its first income year). Sold for $32,000 at the end
+# of 2027, its book value is $32,479.45: a loss of $479.45.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST","@api"
+"Apply Depreciation Prototype","${business}","Australia: ATO effective lives"
+"Page Shows","table","Diminishing value 8 years"
+"Acquire Fixed Asset","${business}","","Delivery van","Motor vehicles (cars)","4000000","2026-07-01","","GST on capital purchases",""
+"Page Shows","table","40000.00"
+"Depreciate Fixed Assets","${business}","","2027-06-30"
+"Page Shows",".depreciation-result","5000.00"
+"Click","button:has-text('Tax Depreciation')"
+"Select Option","fieldset:has(> legend:text-is('Schedule for')) select","Delivery van"
+"Click","button:has-text('Show schedule')"
+"Page Shows",".tax-depreciation","10000.00"
+"Dispose Fixed Asset","${business}","","Delivery van","2027-12-31","3200000",""
+"Page Shows","table","Disposed"
