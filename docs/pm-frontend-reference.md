@@ -158,6 +158,8 @@ down.
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
 | Bad Debts (`/arap/bad-debts`) | `getDoubtfulDebts`, `provideDoubtfulDebts`, `writeOffDebt`, `recoverDebt`, `listDoubtfulDebtRules`, `setDoubtfulDebtRule`, `setDoubtfulPercent` |
+| Prepayments (`/gl/prepayments`) | `listPrepayments`, `prepayExpense`, `listTaxCodes` |
+| Fringe Benefits (`/hr/fringe-benefits`) | `listFringeBenefits`, `recordFringeBenefit`, `listBenefitCategories`, `listFbtPrototypes`, `applyFbtPrototype`, `getFbtReturn`, `lodgeFbtReturn` |
 | Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |
 | Depreciated Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `getDepreciationSchedule`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
@@ -1253,6 +1255,18 @@ Loans (`/gl/loans`) has four tabs. **Loans** lists them
 (`formOutcomes.loanScheduleOf`, `sources.loanNames`). **Repayments**
 repays early or pays out (`formActions.repayMoney`). **Year End** accrues
 interest (`formActions.accrueInterest`).
+
+Prepayments (`/gl/prepayments`) lists them (`formRecords.prepayments`)
+and pays one ahead (`formActions.prepayCost`, `sources.providers`,
+`sources.taxRates`).
+
+Fringe Benefits (`/hr/fringe-benefits`) has two tabs. **Benefits**
+applies an FBT prototype (`formActions.useFbtPrototype`,
+`sources.fbtPrototypes`), lists this FBT year's benefits
+(`formRecords.fringeBenefits`) and gives one
+(`formActions.giveBenefit`, `sources.employees`,
+`sources.benefitCategories`). **FBT Return** shows a year's return
+(`formOutcomes.fbtReturnFor`) and lodges it (`formActions.lodgeFbt`).
 
 In the forms template a section with a Title is a box with its title on
 the box's edge (`fieldset.section-box`, its legend), as the page's own

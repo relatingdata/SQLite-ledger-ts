@@ -227,6 +227,9 @@ The **Tax Depreciation** tab shows an asset's depreciation for tax, year
 by year, by its class's tax method. It is a schedule for the tax return,
 and is not posted.
 
+Chapter 6b follows a bakery's van, shop fit-out and laptop through five
+years, from purchase to sale, with every figure explained.
+
 ## Bad and doubtful debts
 
 Bad Debts (under Accounts Receivable) deals with what customers may never
@@ -270,6 +273,34 @@ is removed: an instalment after the payout day is reversed. At a
 financial year end, **Accrue interest** charges each loan's interest
 since its last instalment to the year it belongs to, reversing it the
 next day so the next instalment is charged in full.
+
+## Prepayments and insurance
+
+Prepayments (under General Ledger) keeps costs paid ahead for some
+months: business insurance, key person insurance on an owner or a key
+employee, a subscription, rent paid in advance. **Pay ahead** buys one
+from a provider on a purchase invoice to Prepayments, its GST or VAT
+claimed by its tax code. Its own **recurring journal**, PREPAID- and its
+name, charges it to its expense account a month at a time, the last
+month taking any rounding. The list shows what is charged so far and
+what is still prepaid.
+
+## Fringe benefits
+
+Fringe Benefits (under Human Resources) records benefits given
+employees and their families: an executive's car or leased vehicle,
+child care, school fees and education for dependants, an employee's
+higher education, compulsory training. Nothing is built in: **FBT
+prototype** makes a country's benefit categories, rate, gross-ups,
+reporting threshold and FBT year the business's own (Australia's is
+shipped). **Give a benefit** records one: who it is given to, its
+category, the days it is given, its cost or a car's base value and
+business use, what the employee pays, and how much the employee could
+otherwise have deducted. The **FBT Return** tab works out each
+benefit's taxable value for the year, grosses the values up by type,
+works out the tax, and lists each employee's reportable benefits over
+the threshold; **Lodge the return** charges the tax to FBT Payable,
+once a year.
 
 ## The year-end stock take
 

@@ -955,6 +955,20 @@
                    }")
           (Doc . "/** The picking list for the lines (restockLines) from the warehouse
                    * chosen: a new run (runReference). */"))
+        (giveBenefit :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.benefitName ?? '').trim();
+                     if (!name || !v.benefitEmployee || !v.benefitCategory || !v.benefitFrom) throw new Invalid(t('Enter the benefit, who it is given to, its category and the day it is given from.'));
+                     const minor = (x: string | undefined) => (x ?? '').trim() ? String(parseMinorUnits(x ?? '') ?? 0) : '';
+                     await recordFringeBenefit(asBusinessName(c.business), asLedgerName(c.ledger), name, v.benefitEmployee, v.benefitCategory, v.benefitFrom, v.benefitTo ?? '',
+                                               minor(v.benefitCost), minor(v.benefitBase), (v.benefitUse ?? '').trim(), minor(v.benefitContribution), (v.benefitDeductible ?? '').trim());
+                     return { message: `${t('Recorded.')} ${name}` };
+                   }")
+          (Doc . "/** Records a benefit (benefitName) given an employee (benefitEmployee) in a
+                   * category (benefitCategory) from a day (benefitFrom) until a day
+                   * (benefitTo): its cost (benefitCost), base value (benefitBase), business
+                   * use (benefitUse), the employee's contribution (benefitContribution) and
+                   * the share otherwise deductible (benefitDeductible). */"))
         (issueStores :Behaviour
           (Code . "async (c, v) => {
                      if (!v.job) throw new Invalid(t('Choose the job first.'));
@@ -967,6 +981,12 @@
         (leaveStockTake :Behaviour
           (Code . "async () => ({ takeId: '' })")
           (Doc . "/** Leaves the stock take, to start a different one. */"))
+        (lodgeFbt :Behaviour
+          (Code . "async (c, v) => {
+                     const done = await lodgeFbtReturn(asBusinessName(c.business), asLedgerName(c.ledger), v.lodgeYearEnd ?? '');
+                     return { message: `${t('Lodged.')} ${done.reference}: ${amount(done.tax)}` };
+                   }")
+          (Doc . "/** Charges the tax of the FBT year ending on a day (lodgeYearEnd). */"))
         (logIn :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.username || !v.password) throw new Error(translations.current['Username And Password Required'] ?? 'Username and password are both required.');
@@ -1114,6 +1134,20 @@
                      await postJournalEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger), v.fxCost ? Number(v.fxCost) : undefined);
                    }")
           (Doc . "/** Approves a staged entry (key: its reference): posts it. */"))
+        (prepayCost :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.prepaidName ?? '').trim();
+                     const amountMinor = parseMinorUnits(v.prepaidAmount ?? '');
+                     if (!name || !v.prepaidPayee || !amountMinor || amountMinor <= 0 || !(v.prepaidMonths ?? '').trim() || !(v.prepaidAccount ?? '').trim() || !v.prepaidStart)
+                       throw new Invalid(t('Enter the prepayment, who it is paid to, the amount, the months it covers and the account it is charged to.'));
+                     const reference = await prepayExpense(asBusinessName(c.business), asLedgerName(c.ledger), name, v.prepaidPayee, String(amountMinor), v.prepaidTaxCode ?? '', v.prepaidStart,
+                                                           v.prepaidMonths.trim(), v.prepaidAccount.trim(), (v.prepaidReference ?? '').trim());
+                     return { message: `${t('Prepaid.')} ${name}: ${reference}` };
+                   }")
+          (Doc . "/** Pays a cost ahead (prepaidName) to a provider (prepaidPayee): an
+                   * amount (prepaidAmount) taxed by a code (prepaidTaxCode), covering
+                   * months (prepaidMonths) from a day (prepaidStart), charged to an
+                   * account (prepaidAccount), on an invoice (prepaidReference). */"))
         (provideForDebts :Behaviour
           (Code . "async (c, v) => {
                      if (!v.provideOn) throw new Invalid(t('Give the day to provide to.'));
@@ -1591,6 +1625,13 @@
                    }")
           (Doc . "/** Makes a depreciation prototype's (depreciationPrototype) asset
                    * classes the business's own. */"))
+        (useFbtPrototype :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.fbtPrototypeName) throw new Invalid(t('Choose a prototype.'));
+                     const made = await applyFbtPrototype(asBusinessName(c.business), v.fbtPrototypeName);
+                     return { message: `${t('Applied.')} ${v.fbtPrototypeName}: ${made}` };
+                   }")
+          (Doc . "/** Makes an FBT prototype (fbtPrototypeName) the business's own. */"))
         (useTaxPrototype :Behaviour
           (Code . "async (c, v) => {
                      if (!v.taxPrototype) throw new Invalid(t('Choose a prototype.'));
@@ -1713,6 +1754,16 @@
                      };
                    }")
           (Doc . "/** The receivables on a day (doubtfulOn) with a share to provide for. */"))
+        (fbtReturnFor :Behaviour
+          (Code . "async (c, v) => {
+                     const rows = await getFbtReturn(asBusinessName(c.business), asLedgerName(c.ledger), v.fbtYearEnd ?? '');
+                     return {
+                       title: rows[0]?.line ?? t('FBT return'),
+                       lines: rows.slice(1).filter((r) => r.line !== 'Lodged').map((r) => ({ label: r.line.startsWith('Reportable: ') ? `${t('Reportable')}: ${r.line.slice(12)}` : t(r.line), value: amount(r.amount) })),
+                       note: rows.find((r) => r.line === 'Lodged')?.amount ? t('Lodged.') : undefined,
+                     };
+                   }")
+          (Doc . "/** The return of the FBT year ending on a day (fbtYearEnd). */"))
         (importEInvoice :Behaviour
           (Code . "async (c, v) => {
                      if (!v.xml || !v.provider) throw new Error(t('Provider'));
@@ -1910,6 +1961,13 @@
                        cells: { name: a.name, assetClass: a.assetClass, inService: a.inService, cost: money(a.cost), accumulated: money(a.accumulated), bookValue: money(a.bookValue), status: t(a.status) },
                      }))")
           (Doc . "/** The business's fixed assets as the ledger has them. */"))
+        (fringeBenefits :Behaviour
+          (Code . "async (c) =>
+                     (await listFringeBenefits(asBusinessName(c.business), asLedgerName(c.ledger), '')).map((b) => ({
+                       key: b.description, title: b.description, values: {}, options: {}, readonly: true,
+                       cells: { description: b.description, employee: b.employee, category: t(b.category), from: b.from, value: money(b.value) },
+                     }))")
+          (Doc . "/** The benefits given in the FBT year today is in. */"))
         (heldAssets :Behaviour
           (Code . "async (c) =>
                      (await listFixedAssets(asBusinessName(c.business), asLedgerName(c.ledger))).filter((a) => a.status === 'Held').map((a) => ({
@@ -2002,6 +2060,13 @@
         (phonesTypes :Behaviour
           (Code . "async () => (await listPhoneTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
           (Doc . "/** The business's phone types. */"))
+        (prepayments :Behaviour
+          (Code . "async (c) =>
+                     (await listPrepayments(asBusinessName(c.business), asLedgerName(c.ledger))).map((p) => ({
+                       key: p.name, title: p.name, values: {}, options: {}, readonly: true,
+                       cells: { name: p.name, payee: p.payee, total: money(p.total), start: p.start, months: String(p.months), expenseAccount: p.expenseAccount, charged: money(p.charged), remaining: money(p.remaining) },
+                     }))")
+          (Doc . "/** The ledger's prepayments, charged and still prepaid. */"))
         (restockPicking :Behaviour
           (Code . "async (_c, _p, v) => {
                      if (!v?.runReference) return [];
@@ -3390,6 +3455,9 @@
                    }")
           (Doc . "/** What a bank account can belong to: the business, or any group of its
                    * locations. */"))
+        (benefitCategories :Behaviour
+          (Code . "async (business) => (await listBenefitCategories(asBusinessName(business))).map((c) => ({ value: c.name, label: c.name }))")
+          (Doc . "/** The business's benefit categories, by name. */"))
         (businessCurrencies :Behaviour
           (Code . "async (business) => (await listBusinessCurrencies(asBusinessName(business))).map((x) => ({ value: x.currency, label: x.currency }))")
           (Doc . "/** The business's currencies, the home currency first. */"))
@@ -3452,6 +3520,9 @@
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.parent === 'Expense').map((a) => ({ value: a.name, label: a.name }))")
           (Doc . "/** The accounts directly under Expense. */"))
+        (fbtPrototypes :Behaviour
+          (Code . "async () => (await listFbtPrototypes()).map((name) => ({ value: name, label: name }))")
+          (Doc . "/** The FBT prototypes, by name. */"))
         (fixedAssetNames :Behaviour
           (Code . "async (business, ledger) => (await listFixedAssets(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.status === 'Held').map((a) => ({ value: a.name, label: a.name }))")
           (Doc . "/** The fixed assets the ledger holds, by name. */"))
@@ -4452,6 +4523,15 @@
         (Do . (lambda (businessName prototypeName)
                 (let ((i (inst session businessName 'undefined)))
                   (tuple 'row (list (integer_to_binary (core:transaction (core) (lambda () (apply-depreciation-prototype i prototypeName)))))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
+      (applyFbtPrototype :Call
+        (Client . applyFbtPrototype)
+        (Do . (lambda (businessName prototypeName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (integer_to_binary (core:transaction (core) (lambda () (apply-fbt-prototype i (trimmed prototypeName))))))))))
         (Reads . "(f): number => Number(f[0])")
         (Takes . "businessName: string, prototypeName: string")
         (- :Parameter (Name . businessName))
@@ -6449,6 +6529,26 @@
         (- :Field (Name . days_until_expiration) (Type . number))
         (- :Parameter (Name . asOfDate))
         (- :Parameter (Name . "String(withinDays)")))
+      (getFbtReturn :Call
+        (As . table)
+        (Client . getFbtReturn)
+        (Do . (lambda (businessName ledger yearEnd)
+                ;; An FBT year's return (fbt-return): the type 1 and type 2
+                ;; values, grossed up, the tax, and each employee's reportable
+                ;; amount.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple first last t1 t2 grossed tax reportable) (fbt-return i (trimmed yearEnd))))
+                  (tuple 'table (list #"line" #"amount")
+                         (++ (list (list (cat (list #"FBT year " first #" to " last)) #"0")
+                                   (list #"Type 1 taxable value" (num t1)) (list #"Type 2 taxable value" (num t2))
+                                   (list #"Grossed up" (num grossed)) (list #"Fringe benefits tax" (num tax))
+                                   (list #"Lodged" (if (fbt-lodged i last) #"1" #"0")))
+                             (lists:map (lambda (r) (list (cat (list #"Reportable: " (element 1 r))) (num (element 2 r)))) reportable))))))
+        (Reads . "(f): { line: string; amount: number } => ({ line: f.line, amount: Number(f.amount) })")
+        (Takes . "businessName: string, ledger: string, yearEnd: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . yearEnd)))
       (getGroup :Call
         (Do . (lambda (businessName thingName hierarchyName)
                 (tuple 'row (list (or-blank (group-of (inst session businessName 'undefined) thingName hierarchyName)))))))
@@ -7665,6 +7765,21 @@
         (Reads . "(f): { name: string; method: string; life: string; rate: string; table: string; taxMethod: string; taxLife: string; taxRate: string; taxTable: string; account: string; taxPool: string; smallPool: string } => ({ name: f.name, method: f.method, life: f.life, rate: f.rate, table: f.table, taxMethod: f.taxMethod, taxLife: f.taxLife, taxRate: f.taxRate, taxTable: f.taxTable, account: f.account, taxPool: f.taxPool, smallPool: f.smallPool })")
         (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
+      (listBenefitCategories :Call
+        (As . table)
+        (Client . listBenefitCategories)
+        (Do . (lambda (businessName)
+                ;; The business's benefit categories: each method, gross-up
+                ;; type and whether reportable.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"method" #"grossUpType" #"reportable")
+                         (case (existing-branch i #"Benefit Categories")
+                           ('undefined '())
+                           (root (lists:map (lambda (c) (list (name c) (value-or (id c) #"Method" #"") (value-or (id c) #"Gross-up Type" #"") (value-or (id c) #"Reportable" #"")))
+                                            (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id root) #"Benefit Category")))))))))
+        (Reads . "(f): { name: string; method: string; grossUpType: string; reportable: string } => ({ name: f.name, method: f.method, grossUpType: f.grossUpType, reportable: f.reportable })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listBusinessCurrencies :Call
         (As . table)
         (Client . listBusinessCurrencies)
@@ -7761,6 +7876,16 @@
         (Doc . "/** The draft invoices of one type awaiting approval, oldest first. */")
         (Reads . "(f): Invoice[] => decodeStringList(f[0]).map(decodeInvoice)")
         (Takes . "business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP'"))
+      (listFbtPrototypes :Call
+        (As . table)
+        (Client . listFbtPrototypes)
+        (Column . name)
+        (Do . (lambda ()
+                (tuple 'table (list #"name")
+                       (case (child (id (at (list #"Application"))) #"FBT Prototypes")
+                         ('undefined '())
+                         (root (lists:map (lambda (p) (list (name p))) (things (id root) #"FBT Prototype")))))))
+        (Takes . ""))
       (listFixedAssets :Call
         (As . table)
         (Client . listFixedAssets)
@@ -7782,6 +7907,25 @@
         (Takes . "businessName: string, ledger: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger)))
+      (listFringeBenefits :Call
+        (As . table)
+        (Client . listFringeBenefits)
+        (Do . (lambda (businessName ledger yearEnd)
+                ;; The benefits given in an FBT year, each its taxable value.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple first last) (fbt-year i (trimmed yearEnd))))
+                  (tuple 'table (list #"description" #"employee" #"category" #"from" #"value")
+                         (lists:filtermap (lambda (b) (let ((from (value-or (id b) #"From" #"")))
+                                                        (if (andalso (=< from last) (>= (case (value-or (id b) #"To" #"") (#"" from) (d d)) first))
+                                                          (tuple 'true (list (name b) (related-name (id b) #"Employee") (related-name (id b) #"Category") from
+                                                                             (num (element 2 (benefit-value i b first last)))))
+                                                          'false)))
+                                          (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (benefits-root i)) #"Fringe Benefit")))))))
+        (Reads . "(f): { description: string; employee: string; category: string; from: string; value: number } => ({ description: f.description, employee: f.employee, category: f.category, from: f.from, value: Number(f.value) })")
+        (Takes . "businessName: string, ledger: string, yearEnd: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . yearEnd)))
       (listHierarchyPrototypes :Call
         (As . table)
         (Client . listHierarchyPrototypes)
@@ -7993,6 +8137,25 @@
         (Column . name)
         (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Phone Types" #"Phone Type")))
         (Takes . ""))
+      (listPrepayments :Call
+        (As . table)
+        (Client . listPrepayments)
+        (Do . (lambda (businessName ledger)
+                ;; The ledger's prepayments: each payee, what was prepaid, over
+                ;; how many months from when, to which account, and what is
+                ;; charged and still prepaid today.
+                (let ((i (inst session businessName ledger)))
+                  (post-due i)
+                  (tuple 'table (list #"name" #"payee" #"total" #"start" #"months" #"expenseAccount" #"charged" #"remaining")
+                         (lists:map (lambda (p)
+                                      (let ((total (or-zero (number-of (id p) #"Total"))) (charged (prepaid-recognised i p)))
+                                        (list (name p) (related-name (id p) #"Payee") (num total) (value-or (id p) #"Start" #"")
+                                              (value-or (id p) #"Months" #"") (value-or (id p) #"Expense Account" #"") (num charged) (num (- total charged)))))
+                                    (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (prepayments-root i)) #"Prepayment")))))))
+        (Reads . "(f): { name: string; payee: string; total: number; start: string; months: number; expenseAccount: string; charged: number; remaining: number } => ({ name: f.name, payee: f.payee, total: Number(f.total), start: f.start, months: Number(f.months), expenseAccount: f.expenseAccount, charged: Number(f.charged), remaining: Number(f.remaining) })")
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (listQuotations :Call
         (As . table)
         (Client . listQuotations)
@@ -8148,6 +8311,18 @@
         (- :Field (Name . reference))
         (- :Field (Name . customer))
         (- :Field (Name . transdate)))
+      (lodgeFbtReturn :Call
+        (Client . lodgeFbtReturn)
+        (Do . (lambda (businessName ledger yearEnd)
+                ;; An FBT year's tax charged, once (lodge-fbt).
+                (let* ((i (inst session businessName ledger))
+                       ((tuple ref tax) (core:transaction (core) (lambda () (lodge-fbt i (trimmed yearEnd))))))
+                  (tuple 'row (list ref (num tax))))))
+        (Reads . "(f): { reference: string; tax: number } => ({ reference: f[0], tax: Number(f[1]) })")
+        (Takes . "businessName: string, ledger: string, yearEnd: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . yearEnd)))
       (login :Call
         (Client . apiLogin)
         (Do . (lambda (username password)
@@ -8564,6 +8739,27 @@
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (prepayExpense :Call
+        (Client . prepayExpense)
+        (Do . (lambda (businessName ledger name payee amountMinor taxCode startDate months expenseAccount reference)
+                ;; A cost paid ahead, charged a month at a time (prepay).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (prepay i name (trimmed payee) (n amountMinor) (trimmed taxCode) (trimmed startDate)
+                                                         (case (to-number (trimmed months)) ('undefined 0) (m (round m)))
+                                                         (trimmed expenseAccount) (trimmed reference)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, name: string, payee: string, amountMinor: string, taxCode: string, startDate: string, months: string, expenseAccount: string, reference: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . payee))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . startDate))
+        (- :Parameter (Name . months))
+        (- :Parameter (Name . expenseAccount))
+        (- :Parameter (Name . reference)))
       (previewAssembly :Call
         (As . table)
         (Client . previewAssembly)
@@ -8864,6 +9060,29 @@
         (- :Parameter (Name . statementDate) (Type . text))
         (- :Parameter (Name . statementBalance) (Type . money))
         (- :Parameter (Name . statement) (Type . text)))
+      (recordFringeBenefit :Call
+        (Client . recordFringeBenefit)
+        (Do . (lambda (businessName ledger description employee category fromDate toDate costMinor baseValueMinor businessUse contributionMinor otherwiseDeductible)
+                ;; A fringe benefit given an employee (record-benefit).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (record-benefit i description (trimmed employee) (trimmed category) (trimmed fromDate) (trimmed toDate)
+                                                                 (if (blank? costMinor) 0 (n costMinor)) (if (blank? baseValueMinor) 0 (n baseValueMinor))
+                                                                 (trimmed businessUse) (if (blank? contributionMinor) 0 (n contributionMinor)) (trimmed otherwiseDeductible)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, description: string, employee: string, category: string, fromDate: string, toDate: string, costMinor: string, baseValueMinor: string, businessUse: string, contributionMinor: string, otherwiseDeductible: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . description))
+        (- :Parameter (Name . employee))
+        (- :Parameter (Name . category))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate))
+        (- :Parameter (Name . costMinor))
+        (- :Parameter (Name . baseValueMinor))
+        (- :Parameter (Name . businessUse))
+        (- :Parameter (Name . contributionMinor))
+        (- :Parameter (Name . otherwiseDeductible)))
       (recordSettlement :Call
         (Client . recordSettlement)
         (Do . (lambda (invoiceType businessName ledger counterparty reference amountMinor transdate description approvedFxCostMinor)
@@ -10515,6 +10734,55 @@
           (Method . "Straight line")
           ("Tax Life" . "27.5")
           ("Tax Method" . "Straight line mid-month"))))
+    ("FBT Prototypes"
+      ("Australia: FBT" :"FBT Prototype"
+        ("FBT Rate" . "47")
+        ("FBT Year Start" . "04-01")
+        ("Reporting Threshold" . "200000")
+        (Source . "ATO fringe benefits tax: the FBT year 1 April to 31 March; 47% on the taxable value grossed up, at 2.0802 where the provider can claim GST on the benefit (type 1) and 1.8868 where it cannot (type 2); a car by the statutory formula (20% of its base value over the days it is available) or its operating cost less business use, less what the employee pays; an expense payment less the share the employee could have claimed as a deduction (the otherwise deductible rule: training required for the job); child care on the business's premises exempt; benefits over $2,000 grossed up at the type 2 rate reported on the employee's income statement. Rates as for the FBT year to 31 March 2026.")
+        ("Type 1 Gross-up" . "2.0802")
+        ("Type 2 Gross-up" . "1.8868")
+        ("Car (operating cost)" :"Benefit Category"
+          ("Gross-up Type" . "1")
+          (Method . "Operating cost")
+          (Reportable . yes))
+        ("Car (statutory formula)" :"Benefit Category"
+          ("Gross-up Type" . "1")
+          (Method . Statutory)
+          (Reportable . yes)
+          ("Statutory Rate" . "20"))
+        ("Child care fees" :"Benefit Category"
+          ("Gross-up Type" . "2")
+          (Method . "Expense payment")
+          (Reportable . yes))
+        ("Child care on the business's premises" :"Benefit Category"
+          (Method . Exempt)
+          (Reportable . no))
+        ("Compulsory work-related training" :"Benefit Category"
+          ("Gross-up Type" . "1")
+          (Method . "Expense payment")
+          ("Otherwise Deductible" . "100")
+          (Reportable . yes))
+        ("Education for dependants" :"Benefit Category"
+          ("Gross-up Type" . "2")
+          (Method . "Expense payment")
+          (Reportable . yes))
+        ("Executive vehicle lease" :"Benefit Category"
+          ("Gross-up Type" . "1")
+          (Method . "Operating cost")
+          (Reportable . yes))
+        ("Health insurance" :"Benefit Category"
+          ("Gross-up Type" . "2")
+          (Method . "Expense payment")
+          (Reportable . yes))
+        ("Higher education fees" :"Benefit Category"
+          ("Gross-up Type" . "2")
+          (Method . "Expense payment")
+          (Reportable . yes))
+        ("School fees for dependants" :"Benefit Category"
+          ("Gross-up Type" . "2")
+          (Method . "Expense payment")
+          (Reportable . yes))))
     (Functions
       (about :Function
         (Do . (lambda (of)
@@ -10889,6 +11157,22 @@
                                                           (funcall v c #"Tax Method") (funcall v c #"Tax Life") (funcall v c #"Tax Rate") (funcall v c #"Tax Table")
                                                           (funcall v c #"Account") (funcall v c #"Tax Pool") (funcall v c #"Tax Small Pool")))
                                        (things (id p) #"Asset Class"))))))))
+      (apply-fbt-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; An FBT prototype made the business's own: its year, rates,
+                ;; threshold and benefit categories. The number of categories.
+                (let ((p (case (child (id (at (list #"Application"))) #"FBT Prototypes")
+                           ('undefined 'undefined)
+                           (root (child (id root) prototype-name))))
+                      (s (branch i #"Benefit Categories")))
+                  (if (=:= p 'undefined) (not-found (cat (list #"No FBT prototype named \"" prototype-name #"\"."))))
+                  (lists:foreach (lambda (k) (relate i (id s) k (value-or (id p) k 'null)))
+                                 (list #"FBT Year Start" #"FBT Rate" #"Type 1 Gross-up" #"Type 2 Gross-up" #"Reporting Threshold"))
+                  (length (lists:map (lambda (c)
+                                       (let ((mine (thing i (name c) (id s) #"Benefit Category")))
+                                         (lists:foreach (lambda (k) (relate i (id mine) k (value-or (id c) k 'null)))
+                                                        (list #"Method" #"Gross-up Type" #"Reportable" #"Statutory Rate" #"Otherwise Deductible"))))
+                                     (things (id p) #"Benefit Category")))))))
       (apply-payroll-prototype :Function
         (Do . (lambda (i prototype-name)
                 ;; A payroll prototype's pay items made the business's own,
@@ -11092,6 +11376,32 @@
       (bank-item-category :Function
         (Do . (lambda (n)
                 (case n (#"Bank Charges" #"Expense") (#"Interest Received" #"Income") (#"Interest Paid" #"Expense") (_ #"Liability")))))
+      (benefit-value :Function
+        (Do . (lambda (i b first last)
+                ;; A benefit's taxable value in an FBT year: Statutory, its
+                ;; base value at the category's rate over the days available in
+                ;; the year; Operating cost, its cost less the business use;
+                ;; Expense payment, its cost less the share otherwise
+                ;; deductible; Exempt, nothing; less the employee's
+                ;; contribution, never below nothing. #(Category Value).
+                (let* ((c (related (id b) #"Category"))
+                       (contribution (or-zero (number-of (id b) #"Contribution")))
+                       (cost (or-zero (number-of (id b) #"Cost")))
+                       (deductible (case (number-of (id b) #"Otherwise Deductible") ('undefined (or-zero (number-of (id c) #"Otherwise Deductible"))) (d d)))
+                       (gross (case (value-or (id c) #"Method" #"Exempt")
+                                (#"Statutory"
+                                 (let* ((from (max first (value-or (id b) #"From" first)))
+                                        (to (min last (case (value-or (id b) #"To" #"") (#"" last) (d d))))
+                                        (days (max 0 (+ 1 (days-between to from)))))
+                                   (/ (* (or-zero (number-of (id b) #"Base Value")) (or-zero (number-of (id c) #"Statutory Rate")) days) 36500)))
+                                (#"Operating cost" (/ (* cost (- 100 (or-zero (number-of (id b) #"Business Use")))) 100))
+                                (#"Expense payment" (/ (* cost (- 100 deductible)) 100))
+                                (_ 0))))
+                  (tuple c (if (=:= (value-or (id c) #"Method" #"") #"Exempt") 0 (max 0 (round-half-up (- gross contribution)))))))))
+      (benefits-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of fringe benefits.
+                (ensure i #"Fringe Benefits" (id (ledger-of i))))))
       (billed-lines :Function
         (Do . (lambda (i reference)
                 ;; What one reference billed: an invoice's lines, or a sale's.
@@ -12106,6 +12416,53 @@
                       (#"Word" (=/= (lookup i #"Vocabulary" thing-name) 'undefined))
                       (#"Anything" (orelse (=/= (anything i thing-name) 'undefined) (=/= (lookup i #"Vocabulary" thing-name) 'undefined)))
                       (_ (=/= (existing i (kind-branch kind) thing-name) 'undefined))))))))
+      (fbt-lodged :Function
+        (Do . (lambda (i last)
+                ;; Whether the ledger has lodged the FBT year ending on a day
+                ;; (its fbt-liability not reversed).
+                (lists:any (lambda (de) (let ((e (element 2 de)))
+                                          (andalso (=:= (value-or (id e) #"FBT Year" #"") last) (=:= (related (id e) #"Reversed By") 'undefined))))
+                           (ledger-entries i)))))
+      (fbt-return :Function
+        (Do . (lambda (i year-end)
+                ;; An FBT year's return: each benefit given in it, its taxable
+                ;; value by gross-up type, grossed up, the tax at the rate; and
+                ;; each employee's reportable benefits grossed up at the type 2
+                ;; rate, over the threshold. #(First Last Type1 Type2 Grossed
+                ;; Tax [#(Employee Reportable)]).
+                (let* ((s (fbt-settings i))
+                       ((tuple first last) (fbt-year i year-end))
+                       (rows (lists:filtermap
+                               (lambda (b) (let ((from (value-or (id b) #"From" #"")))
+                                             (if (andalso (=< from last) (>= (case (value-or (id b) #"To" #"") (#"" from) (d d)) first))
+                                               (let (((tuple c v) (benefit-value i b first last)))
+                                                 (tuple 'true (tuple (related-name (id b) #"Employee") c v)))
+                                               'false)))
+                               (things (id (benefits-root i)) #"Fringe Benefit")))
+                       (by-type (lambda (k) (sum (lambda (r) (if (=:= (value-or (id (element 2 r)) #"Gross-up Type" #"2") k) (element 3 r) 0)) rows)))
+                       (t1 (funcall by-type #"1")) (t2 (funcall by-type #"2"))
+                       (grossed (+ (round-half-up (* t1 (map-get s 'g1))) (round-half-up (* t2 (map-get s 'g2)))))
+                       (tax (round-half-up (/ (* grossed (map-get s 'rate)) 100)))
+                       (reportable (lists:filtermap
+                                     (lambda (g) (let ((v (round-half-up (* (map-get s 'g2) (sum (lambda (r) (if (=:= (value-or (id (element 2 r)) #"Reportable" #"yes") #"yes") (element 3 r) 0)) (element 2 g))))))
+                                                   (if (> v (map-get s 'threshold)) (tuple 'true (tuple (element 1 g) v)) 'false)))
+                                     (group-by (lambda (r) (element 1 r)) rows))))
+                  (tuple first last t1 t2 grossed tax reportable)))))
+      (fbt-settings :Function
+        (Do . (lambda (i)
+                ;; The business's fringe benefits tax: its year's start
+                ;; (MM-DD), rate, gross-up rates and reporting threshold.
+                (let ((s (branch i #"Benefit Categories")))
+                  (map 'start (value-or (id s) #"FBT Year Start" #"04-01") 'rate (or-zero (number-of (id s) #"FBT Rate"))
+                       'g1 (or-zero (number-of (id s) #"Type 1 Gross-up")) 'g2 (or-zero (number-of (id s) #"Type 2 Gross-up"))
+                       'threshold (or-zero (number-of (id s) #"Reporting Threshold")))))))
+      (fbt-year :Function
+        (Do . (lambda (i year-end)
+                ;; The FBT year ending on a day (else the one today is in):
+                ;; #(First Last).
+                (let* ((start (map-get (fbt-settings i) 'start))
+                       (last (if (blank? year-end) (year-end (today) start) year-end)))
+                  (tuple (next-day (year-end (shift-day last -370) start)) last)))))
       (field-list :Function
         (Do . (lambda (field) (if (blank? field) '() (split-csv field #"" '() 'false)))))
       (find :Function
@@ -12892,6 +13249,14 @@
                   (node (case (lists:sort (lists:map (lambda (r) (string:prefix (name r) #"Reconciled ")) (things (id node) #"Reconciliation")))
                           ('() #"")
                           (dates (lists:last dates))))))))
+      (lodge-fbt :Function
+        (Do . (lambda (i year-end)
+                ;; An FBT year's tax charged (fbt-liability): Fringe Benefits
+                ;; Tax debited, FBT Payable credited; once a year.
+                (let* (((tuple _ last _ _ _ tax _) (fbt-return i year-end)))
+                  (if (fbt-lodged i last) (refuse (cat (list #"The FBT year to " last #" is lodged."))))
+                  (if (=< tax 0) (refuse #"There is no fringe benefits tax for the year."))
+                  (tuple (name (fbt-liability i (map 'tax tax 'last last 'date last))) tax)))))
       (lookup :Function
         (Do . (lambda (i branch-name wanted)
                 ;; A name in one of the business's branches, local first,
@@ -13422,7 +13787,7 @@
                 ;; expense account, all owed to its payable.
                 (let* (((tuple item kind amount) x)
                        (payable (pay-item-payable i item)))
-                  (if (=:= kind #"Withholding")
+                  (if (lists:member kind (list #"Withholding" #"Pre-tax"))
                     (list (tuple (id owed) amount) (tuple (id payable) (- amount)))
                     (let* ((shares (lists:map (lambda (d) (tuple (id (element 1 d)) (round-half-up (/ (* amount (element 2 d)) gross)))) direct))
                            (rest (- amount (sum (lambda (s) (element 2 s)) shares)))
@@ -13463,7 +13828,9 @@
                 ;; Wage Per Hour times the hours) or a period of salary (their
                 ;; Salary Per Year over the business's pay periods), the direct
                 ;; part what was booked to jobs and projects since the last pay,
-                ;; and each pay item the business defines; then that booked time
+                ;; and each pay item the business defines (pre-tax deductions
+                ;; first, the withholdings on what is left, the on-costs on the
+                ;; gross); then that booked time
                 ;; and each cumulative item's year so far brought up to date.
                 ;; #(Gross Withheld On-costs Net).
                 (let* ((person (contact i employee-name))
@@ -13485,14 +13852,23 @@
                                        #") than this pay comes to (" (num gross) #")."))))
                   (core:transaction (core)
                     (lambda ()
-                      (let* ((items (lists:filtermap (lambda (p) (case (pay-item-amount i p person gross)
-                                                                     (0 'false)
-                                                                     (a (tuple 'true (tuple p (value-or (id p) #"Pay Kind" #"") a)))))
-                                                     (pay-items-for i person)))
+                      (let* ((kind-of-item (lambda (p) (value-or (id p) #"Pay Kind" #"")))
+                             (worked (lambda (kinds base-of)
+                                       (lists:filtermap (lambda (p) (let ((kind (funcall kind-of-item p)))
+                                                                      (if (not (lists:member kind kinds)) 'false
+                                                                        (case (pay-item-amount i p person (funcall base-of kind))
+                                                                          (0 'false)
+                                                                          (a (tuple 'true (tuple p kind a (funcall base-of kind))))))))
+                                                        (pay-items-for i person))))
+                             (pre (funcall worked (list #"Pre-tax") (lambda (_) gross)))
+                             (taxable (- gross (sum (lambda (x) (element 3 x)) pre)))
+                             (worked-all (++ pre (funcall worked (list #"Withholding" #"On-cost")
+                                                          (lambda (kind) (if (=:= kind #"Withholding") taxable gross)))))
+                             (items (lists:map (lambda (x) (tuple (element 1 x) (element 2 x) (element 3 x))) worked-all))
                              (result (wages i (map 'employee employee-name 'gross gross 'direct direct 'items items 'paid paid
                                                    'wages-account wages-account))))
                         (clear-direct i person)
-                        (lists:foreach (lambda (x) (note-pay-item i (element 1 x) person gross (element 3 x))) items)
+                        (lists:foreach (lambda (x) (note-pay-item i (element 1 x) person (element 4 x) (element 3 x))) worked-all)
                         result)))))))
       (payroll-prototypes :Function
         (Do . (lambda ()
@@ -13709,6 +14085,67 @@
                                   ((tuple 'value c) (string:prefix (name c) #"Source: "))
                                   ('false 'undefined)))
                     (p (name p)))))))
+      (prepaid-recognised :Function
+        (Do . (lambda (i p)
+                ;; What of a prepayment the ledger has charged so far.
+                (sum (lambda (de) (let ((e (element 2 de)))
+                                    (case (related (id e) #"Prepayment")
+                                      ('undefined 0)
+                                      (x (if (andalso (=:= (id x) (id p)) (=:= (related (id e) #"Reversed By") 'undefined))
+                                           (or-zero (number-of (id e) #"Prepaid Amount")) 0)))))
+                     (ledger-entries i)))))
+      (prepaid-share :Function
+        (Do . (lambda (total months k)
+                ;; The K-th (from 0) month's share of a prepaid total, the
+                ;; last the rest.
+                (let ((each (round-half-up (/ total months))))
+                  (if (>= k (- months 1)) (- total (* each (- months 1))) each)))))
+      (prepay :Function
+        (Do . (lambda (i name payee amount tax-code start months expense-account reference)
+                ;; A cost paid ahead for some months (insurance, key person
+                ;; insurance, a subscription): a purchase invoice on account
+                ;; from the payee (post-on-account) to Prepayments, taxed by
+                ;; the tax code; the prepaid cost (with any tax that cannot be
+                ;; claimed) charged to its expense account a month at a time by
+                ;; a recurring journal (PREPAID-<name>), posted as it falls
+                ;; due. The invoice's reference.
+                (let ((n (string:trim name)))
+                  (if (blank? n) (refuse #"Name the prepayment."))
+                  (if (=/= (child (id (prepayments-root i)) n) 'undefined) (refuse (cat (list #"There is already a prepayment named \"" n #"\"."))))
+                  (if (=:= (existing i #"Contacts" payee) 'undefined) (refuse (cat (list #"No provider named \"" payee #"\"."))))
+                  (if (not (andalso (is_integer amount) (> amount 0))) (refuse #"A prepayment is of more than nothing."))
+                  (if (not (andalso (is_integer months) (> months 0))) (refuse #"A prepayment covers a number of months."))
+                  (if (blank? start) (refuse #"Give the day it starts."))
+                  (if (blank? expense-account) (refuse #"Name the account it is charged to."))
+                  (if (andalso (not (blank? tax-code)) (not (tax-code? i tax-code))) (refuse (cat (list #"No tax code named \"" tax-code #"\"."))))
+                  (let* ((taxed (tax-treatment i (if (blank? tax-code) 'undefined tax-code) #"Purchases" amount 'undefined))
+                         (total (+ amount (maps:get 'cost taxed)))
+                         (ref (free-reference i (if (blank? reference) (cat (list #"PREPAID-" n #"-INVOICE")) reference)))
+                         (p (thing i n (id (prepayments-root i)) #"Prepayment")))
+                    (post-on-account i #"AP" ref payee start #"" (name (prepayments-account i)) tax-code
+                                     (list (map 'description n 'quantity 'undefined 'unit-price 'undefined 'amount amount 'tax 0 'item 'undefined)))
+                    (lists:foreach (lambda (kv) (relate i (id p) (element 1 kv) (element 2 kv)))
+                                   (list (tuple #"Total" (num total)) (tuple #"Start" start) (tuple #"Months" (integer_to_binary months))
+                                         (tuple #"Expense Account" (string:trim expense-account)) (tuple #"Invoice" ref)))
+                    (relate i (id p) #"Payee" (id (contact i payee)))
+                    (pay-account i (string:trim expense-account) #"Expense")
+                    (let ((node (thing i (cat (list #"PREPAID-" n)) (id (recurring-root i)) #"Recurring Journal"))
+                          (first (prepaid-share total months 0)))
+                      (relate i (id node) #"Start Date" start)
+                      (relate i (id node) #"Recurrence" #"monthly")
+                      (relate i (id node) #"Occurrences" (integer_to_binary months))
+                      (relate i (id node) #"Description" (cat (list #"Prepaid: " n)))
+                      (relate i (id node) #"Prepayment" (id p))
+                      (lists:foreach (lambda (l) (let ((line (thing i (element 1 l) (id node) #"Recurring Line")))
+                                                   (relate i (id line) #"Amount" (num (element 2 l)))))
+                                     (list (tuple (string:trim expense-account) first) (tuple (name (prepayments-account i)) (- first))))
+                      (post-due i))
+                    ref)))))
+      (prepayments-account :Function (Do . (lambda (i) (pay-account i #"Prepayments" #"Asset"))))
+      (prepayments-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of prepayments.
+                (ensure i #"Prepayments" (id (ledger-of i))))))
       (prev-day :Function (Do . (lambda (date) (shift-day date -1))))
       (preview-assembly :Function
         (Do . (lambda (i assembly-name quantity from-name)
@@ -14034,7 +14471,7 @@
                 (map 'id (id n) 'reference (name n) 'description (value-or (id n) #"Description" #"")
                      'start (value-or (id n) #"Start Date" #"") 'recurrence (value-or (id n) #"Recurrence" #"monthly")
                      'occurrences (number-of (id n) #"Occurrences")
-                     'asset (related (id n) #"Asset") 'loan (related (id n) #"Loan") 'ended (value-or (id n) #"Ended" 'undefined)
+                     'asset (related (id n) #"Asset") 'loan (related (id n) #"Loan") 'prepayment (related (id n) #"Prepayment") 'ended (value-or (id n) #"Ended" 'undefined)
                      'lines (lists:map (lambda (l) (tuple (name l) (or-zero (number-of (id l) #"Amount")) (value-or (id l) #"Memo" #"")))
                                        (things (id n) #"Recurring Line"))))))
       (recipe-line-relations :Function
@@ -14068,6 +14505,27 @@
       (reconcilable-accounts :Function
         (Do . (lambda (i)
                 (lists:usort (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))))))
+      (record-benefit :Function
+        (Do . (lambda (i description employee category from to cost base business-use contribution deductible)
+                ;; A fringe benefit given an employee in a category: for a
+                ;; car, its base value and the days it is available (FROM to
+                ;; TO), or its operating cost and business use; for an expense
+                ;; payment, its cost and the share the employee could have
+                ;; deducted (its category's unless said); less what the
+                ;; employee pays.
+                (let ((n (string:trim description)))
+                  (if (blank? n) (refuse #"Describe the benefit."))
+                  (if (=/= (child (id (benefits-root i)) n) 'undefined) (refuse (cat (list #"There is already a benefit \"" n #"\"."))))
+                  (if (=:= (existing i #"Benefit Categories" category) 'undefined) (refuse (cat (list #"No benefit category named \"" category #"\"."))))
+                  (if (blank? from) (refuse #"Give the day the benefit is given from."))
+                  (let ((b (thing i n (id (benefits-root i)) #"Fringe Benefit")))
+                    (relate i (id b) #"Employee" (id (contact i employee)))
+                    (relate i (id b) #"Category" (id (existing i #"Benefit Categories" category)))
+                    (lists:foreach (lambda (kv) (relate i (id b) (element 1 kv) (if (blank? (element 2 kv)) 'null (element 2 kv))))
+                                   (list (tuple #"From" from) (tuple #"To" to) (tuple #"Business Use" business-use) (tuple #"Otherwise Deductible" deductible)))
+                    (lists:foreach (lambda (kv) (relate i (id b) (element 1 kv) (num (element 2 kv))))
+                                   (list (tuple #"Cost" cost) (tuple #"Base Value" base) (tuple #"Contribution" contribution)))
+                    n)))))
       (record-card :Function
         (Do . (lambda (i job card)
                 ;; CARD: #(Kind Reference Date What Quantity Cost).
@@ -14192,7 +14650,8 @@
                 ;; 0) and what its entry is marked with: as set; for an
                 ;; asset's depreciation, that year's amount of its book
                 ;; schedule; for a loan's repayments, the instalment on what
-                ;; is owed then (loan-lines). #(Lines Marks).
+                ;; is owed then (loan-lines); for a prepayment, that month's
+                ;; share (prepaid-share). #(Lines Marks).
                 (cond ((=/= (map-get r 'asset) 'undefined)
                        (let* ((a (map-get r 'asset))
                               (amount (case (catch (lists:nth (+ k 1) (book-schedule i a))) ((tuple _ _ x _) x) (_ 0))))
@@ -14200,6 +14659,11 @@
                                            (map-get r 'lines))
                                 (list (tuple #"Asset" (id a)) (tuple #"Asset Event" #"Depreciated") (tuple #"Asset Amount" (num amount))))))
                       ((=/= (map-get r 'loan) 'undefined) (loan-lines i (map-get r 'loan) k date))
+                      ((=/= (map-get r 'prepayment) 'undefined)
+                       (let* ((p (map-get r 'prepayment))
+                              (amount (prepaid-share (or-zero (number-of (id p) #"Total")) (max 1 (or-zero (number-of (id p) #"Months"))) k)))
+                         (tuple (lists:map (lambda (l) (tuple (element 1 l) (if (> (element 2 l) 0) amount (- amount)) (element 3 l))) (map-get r 'lines))
+                                (list (tuple #"Prepayment" (id p)) (tuple #"Prepaid Amount" (num amount))))))
                       ('true (tuple (map-get r 'lines) '()))))))
       (recurring-root :Function
         (Do . (lambda (i) (ensure i #"Recurring Journals" (id (ledger-of i))))))
@@ -14729,13 +15193,16 @@
       (set-pay-item :Function
         (Do . (lambda (i name kind rate scale over expense-account payable-account payee applies-hierarchy applies-value)
                 ;; A pay item of the business: a Withholding (taken from the
-                ;; employee's pay) or an On-cost (paid by the business on top),
+                ;; employee's pay), a Pre-tax deduction (taken before the
+                ;; withholdings are worked out: salary sacrificed to a health
+                ;; fund or super) or an On-cost (paid by the business on top:
+                ;; health insurance, super),
                 ;; at a rate (a percentage of the gross) or on a progressive
                 ;; scale (on the pay over a year, or the year to date), owed to a
                 ;; payee or a payable account, for everyone or the employees in a
                 ;; value of a hierarchy.
                 (if (blank? name) (refuse #"A pay item needs a name."))
-                (if (not (lists:member kind (list #"Withholding" #"On-cost"))) (refuse #"A pay item is a Withholding or an On-cost."))
+                (if (not (lists:member kind (list #"Withholding" #"Pre-tax" #"On-cost"))) (refuse #"A pay item is a Withholding, a Pre-tax deduction or an On-cost."))
                 (if (andalso (blank? rate) (blank? scale)) (refuse #"A pay item needs a rate or a scale."))
                 (if (andalso (not (blank? rate)) (=:= (to-number rate) 'undefined)) (refuse (cat (list #"\"" rate #"\" is not a percentage."))))
                 (if (not (blank? scale)) (scale-amount scale 0))
@@ -16001,6 +16468,7 @@
       ("Bank Account")
       (Behaviour)
       (Behaviours)
+      ("Benefit Category")
       (Business)
       ("Business Type")
       (Call (Ordered > /Root/Active))
@@ -16016,8 +16484,10 @@
       ("Doubtful Debt Rule")
       (Entry)
       ("Exchange Rate")
+      ("FBT Prototype")
       (Field)
       ("Fixed Asset")
+      ("Fringe Benefit")
       (Function)
       (Heading)
       (Hierarchy)
@@ -16050,6 +16520,7 @@
       ("Phone Type")
       (Plant)
       (Posting)
+      (Prepayment)
       ("Product Shape")
       (Project)
       (Prototype)
@@ -16095,6 +16566,7 @@
         (- :"Menu Link" (Href . "/gl/fx-adjustment") (Label . "FX Adjustment"))
         (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Depreciated Assets"))
         (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
+        (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
         (- :"Menu Link" (Href . "/reports/balance-sheet") (Label . "Balance Sheet"))
         (- :"Menu Link" (Href . "/reports/profit-and-loss") (Label . "Profit and Loss"))
@@ -16155,7 +16627,8 @@
         (- :"Menu Link" (Href . "/vouchers/general-ledger") (Label . "General Ledger Batch")))
       (- :"Menu Section" (Label . HR)
         (- :"Menu Link" (Href . "/contacts") (Label . "Employee Directory"))
-        (- :"Menu Link" (Href . "/hr") (Label . Payroll)))
+        (- :"Menu Link" (Href . "/hr") (Label . Payroll))
+        (- :"Menu Link" (Href . "/hr/fringe-benefits") (Label . "Fringe Benefits")))
       (- :"Menu Section" (Label . Logistics)
         (- :"Menu Link" (Href . "/stock/transfer") (Label . "Stock Transfer"))
         (- :"Menu Link" (Href . "/stock/restock") (Label . Restock))
@@ -16778,6 +17251,16 @@
                   (credit (provision-account i) (max change 0))
                   (credit (pay-account i #"Doubtful Debts" #"Expense") (max (- change) 0))
                   (debit (provision-account i) (max (- change) 0))))))
+      (fbt-liability :Posting
+        (Do . (posting (tax last &optional date)
+                ;; An FBT year's tax: Fringe Benefits Tax (an expense) debited,
+                ;; FBT Payable credited.
+                (reference (free-reference i (cat (list #"FBT-" last))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Fringe Benefits Tax" #"Expense") tax)
+                  (credit (pay-account i #"FBT Payable" #"Liability") tax))
+                (relations (list (tuple #"FBT Year" last))))))
       (freight :Posting
         (Do . (posting (dispatch freight &optional date)
                 ;; Freight paid to ship a dispatch: Freight Out (an expense)
@@ -17218,7 +17701,7 @@
                 (where (person (contact i employee))
                        (owed (contact-account i person))
                        (direct-total (sum (lambda (d) (element 2 d)) direct))
-                       (withheld (sum (lambda (x) (if (=:= (element 2 x) #"Withholding") (element 3 x) 0)) items))
+                       (withheld (sum (lambda (x) (if (lists:member (element 2 x) (list #"Withholding" #"Pre-tax")) (element 3 x) 0)) items))
                        (oncosts (sum (lambda (x) (if (=:= (element 2 x) #"On-cost") (element 3 x) 0)) items))
                        (net (- gross withheld)))
                 (reference (generated #"WAGES"))
@@ -19315,6 +19798,65 @@
             (Hint . "Each loan's interest since its last instalment, accrued on the day and reversed the next.")
             (Label . "Accrue to")
             (Name . accrueTo))))
+      ("/gl/prepayments" :Screen
+        (Intro . "Costs paid ahead for some months \u2014 business insurance, key person insurance on an owner or a key employee, a subscription, a lease paid in advance. Each is bought from a provider on a purchase invoice to Prepayments, its GST or VAT claimed by its tax code, and charged to its expense account a month at a time by its own recurring journal.")
+        (Template . forms)
+        (Title . Prepayments)
+        (- :Section
+          (Columns . "name=Prepayment payee=Paid_to total=Prepaid start=From months=Months expenseAccount=Charged_to charged=Charged remaining=Still_prepaid")
+          (Each . prepayments)
+          ("Empty Text" . "No prepayments yet.")
+          (Name . prepaymentList)
+          (Title . Prepayments))
+        (- :Section
+          (Action . prepayCost)
+          (Name . prepay)
+          ("Submit Label" . Prepay)
+          (Title . "Pay ahead")
+          (a0 :Field
+            (Label . Prepayment)
+            (Name . prepaidName)
+            (Placeholder . "e.g. Public liability 2027")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "Provider\u2026")
+            (Label . "Paid to")
+            (Name . prepaidPayee))
+          (a2 :Field
+            (Hint . "Net of any tax claimed back.")
+            (Label . "Amount prepaid")
+            (Name . prepaidAmount)
+            (Placeholder . "e.g. 2400.00")
+            (Reset . yes))
+          (a3 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Prepayment tax code")
+            (Name . prepaidTaxCode))
+          (a4 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Covers from")
+            (Name . prepaidStart))
+          (a5 :Field
+            (Label . "Months covered")
+            (Name . prepaidMonths)
+            (Placeholder . "e.g. 12")
+            (Reset . yes))
+          (a6 :Field
+            (Hint . "An expense account: Insurance, Key Person Insurance (often not deductible), Subscriptions; made when new.")
+            (Label . "Charged to")
+            (Name . prepaidAccount)
+            (Placeholder . "e.g. Insurance")
+            (Reset . yes))
+          (a7 :Field
+            (Label . "Prepayment invoice")
+            (Name . prepaidReference)
+            (Placeholder . "e.g. POL-88123")
+            (Reset . yes))))
       ("/goods-services" :Screen
         (Intro . "What the business sells: goods it keeps in stock and services it does not, each with its unit, barcode and price, grouped by one of the business's own item hierarchies. Saving a name already in the catalog changes it; a blank field is left as it is. A barcode belongs to one entry only.")
         (Template . forms)
@@ -19431,7 +19973,7 @@
             (Control . select)
             (Label . "Withheld or on top")
             (Name . itemKind)
-            (Options . "Withholding=Withheld_from_the_employee On-cost=On_top,_paid_by_the_business"))
+            (Options . "Withholding=Withheld_from_the_employee Pre-tax=Sacrificed_before_tax On-cost=On_top,_paid_by_the_business"))
           (a2 :Field
             (Hint . "A percentage of the gross; or leave it blank and give a scale.")
             (Label . "Rate (%)")
@@ -19527,6 +20069,111 @@
             (Hint . "How many times a year the business pays its people: 12 monthly, 26 fortnightly, 52 weekly.")
             (Label . "Pay periods per year")
             (Name . payPeriods))))
+      ("/hr/fringe-benefits" :Screen
+        (Intro . "Fringe benefits given employees and their families \u2014 an executive's car or leased vehicle, child care, school fees and education for dependants, an employee's higher education fees, compulsory training \u2014 and the tax on them. An FBT prototype makes a country's benefit categories, rates and year the business's own. Each benefit's taxable value follows its category: a car by the statutory formula or its operating cost, an expense payment less what the employee could have deducted, less what the employee pays. The year's return grosses the values up, works out the tax, and reports each employee's benefits over the threshold.")
+        (Tabs . "benefits=Benefits return=FBT_Return")
+        (Template . forms)
+        (Title . "Fringe Benefits")
+        (- :Section
+          (Action . useFbtPrototype)
+          (Name . fbtPrototype)
+          ("Submit Label" . Apply)
+          (Tab . benefits)
+          (Title . "Start from a prototype")
+          (a0 :Field
+            (Choices . fbtPrototypes)
+            (Control . select)
+            (Empty . "Prototype\u2026")
+            (Label . "FBT prototype")
+            (Name . fbtPrototypeName)))
+        (- :Section
+          (Columns . "description=Benefit employee=Employee category=Category from=From value=Taxable_value")
+          (Each . fringeBenefits)
+          ("Empty Text" . "No benefits this FBT year.")
+          (Name . benefitList)
+          (Tab . benefits)
+          (Title . "This FBT year's benefits"))
+        (- :Section
+          (Action . giveBenefit)
+          (Name . give)
+          ("Submit Label" . "Record benefit")
+          (Tab . benefits)
+          (Title . "Give a benefit")
+          (a0 :Field
+            (Label . Benefit)
+            (Name . benefitName)
+            (Placeholder . "e.g. Executive car 2025-26")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . employees)
+            (Control . select)
+            (Empty . "Employee\u2026")
+            (Label . "Given to")
+            (Name . benefitEmployee))
+          (a2 :Field
+            (Choices . benefitCategories)
+            (Control . select)
+            (Empty . "Category\u2026")
+            (Label . "Benefit category")
+            (Name . benefitCategory))
+          (a3 :Field (Control . date) (Default . today) (Label . "Given from") (Name . benefitFrom))
+          (a4 :Field
+            (Control . date)
+            (Hint . "A car: the last day it is available; empty, the end of the FBT year.")
+            (Label . "Given until")
+            (Name . benefitTo))
+          (a5 :Field
+            (Hint . "An expense payment's cost, or a car's operating cost.")
+            (Label . Cost)
+            (Name . benefitCost)
+            (Placeholder . "e.g. 15000.00")
+            (Reset . yes))
+          (a6 :Field
+            (Hint . "A car by the statutory formula.")
+            (Label . "Base value")
+            (Name . benefitBase)
+            (Placeholder . "e.g. 40000.00")
+            (Reset . yes))
+          (a7 :Field
+            (Hint . "A car by its operating cost.")
+            (Label . "Business use (%)")
+            (Name . benefitUse)
+            (Placeholder . "e.g. 60")
+            (Reset . yes))
+          (a8 :Field
+            (Label . "Employee's contribution")
+            (Name . benefitContribution)
+            (Placeholder . "e.g. 2000.00")
+            (Reset . yes))
+          (a9 :Field
+            (Hint . "What the employee could have claimed as a deduction; the category's unless said.")
+            (Label . "Otherwise deductible (%)")
+            (Name . benefitDeductible)
+            (Placeholder . "e.g. 100")
+            (Reset . yes)))
+        (- :Section
+          (Name . fbtReturn)
+          (Outcome . fbtReturnFor)
+          ("Result Class" . "card fbt-return")
+          ("Submit Label" . "Show return")
+          (Tab . return)
+          (Title . "FBT return")
+          (a0 :Field
+            (Control . date)
+            (Hint . "Empty, the FBT year today is in.")
+            (Label . "FBT year ending")
+            (Name . fbtYearEnd)))
+        (- :Section
+          (Action . lodgeFbt)
+          (Name . lodge)
+          ("Submit Label" . Lodge)
+          (Tab . return)
+          (Title . "Lodge the return")
+          (a0 :Field
+            (Control . date)
+            (Hint . "Charges the year's tax to Fringe Benefits Tax, owed on FBT Payable; once a year.")
+            (Label . "Lodge year ending")
+            (Name . lodgeYearEnd))))
       ("/invoices" :Screen
         (State . invoiceState)
         (Template . forms)

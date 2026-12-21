@@ -294,6 +294,7 @@ An employee is owed their pay, as a provider is owed an invoice. Their wage is a
 What is taken out of their pay and put on top of it is the business's own, set on **HR / Payroll → Pay Items** --- nothing about any country's tax is built in:
 
 - A **withholding** is taken from what the employee is owed and owed instead to whoever collects it: income tax withheld for the tax office (the ATO, Inland Revenue), a levy, a union fee.
+- A **pre-tax** item is salary sacrificed before tax (extra superannuation, a novated car lease): it is taken from the gross first, and the withholdings are worked out on what is left.
 - An **on-cost** is paid by the business on top: superannuation or a pension contribution, payroll tax for the state revenue office. It is a cost in the same direct and indirect shares as the wage.
 
 Each comes to a **rate** (a percentage of the gross) or follows a progressive **scale**: brackets of *From:Percent*, From in cents --- `0:0,1820000:16,4500000:30` taxes nothing to $18,200 a year, 16% of the next part to $45,000 and 30% above. A scale works on the pay over a year (the pay times the business's pay periods per year, its amount divided back) or on the year to date, so a payroll tax with an annual threshold comes out right over the year. Each is payable to a contact (the tax office as a provider, a super fund) or to an account, and applies to everyone or only to the employees in a value of one of the business's hierarchies. **Pay periods** says how many times a year the business pays: 12, 26, 52.

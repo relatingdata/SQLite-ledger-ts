@@ -390,7 +390,8 @@ in this ledger (`Employee year to date`, `Business year to date`: `ytd`,
 base or a threshold is a bracket of the scale), rounding half up
 (`pay-item-amount`). A
 `Withholding` (income tax, a levy) is taken from what the employee is
-owed; an `On-cost` (superannuation, payroll tax) is charged in the same
+owed, a `Pre-tax` item (salary sacrificed before tax) from the gross
+before the withholdings are worked out on what is left; an `On-cost` (superannuation, payroll tax) is charged in the same
 direct and indirect shares as the wage (`pay-item-lines`); each is owed
 to its payee's own account, else its payable account (`pay-item-payable`,
 `pay-account`). Nothing about income tax, levies, superannuation or
@@ -913,6 +914,7 @@ the mid-month convention).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "fixed-assets" (`shared-fixtures/tests/fixed-assets.csv`, by `make test-steps`)
+- "fixed-assets-example" (`shared-fixtures/tests/fixed-assets-example.csv`, by `make test-steps`: the worked example of the User Manual's Chapter 6b, whose figures it checks)
 - "a fixed asset is bought on a purchase invoice, depreciated by its recurring journal, scheduled for tax by its class, and sold on a sales invoice at a gain or a loss" (`backend/test/core-api.test.ts`)
 
 ## Bad and doubtful debts
@@ -989,6 +991,63 @@ quarterly (`occurrence-date`).
 Tests (*Testing: Unit*, "Running the tests"):
 - "loans" (`shared-fixtures/tests/loans.csv`, by `make test-steps`)
 - "a loan is drawn, repaid by its recurring journal with interest on what is owed, repaid early, paid out, and its interest accrued at the year end" (`backend/test/core-api.test.ts`)
+
+## Prepayments and insurance
+
+A cost paid ahead for some months (business insurance, key person
+insurance, a subscription, a lease paid in advance) is a `Prepayment` in
+the ledger's own register (`prepayments-root`). `prepay`
+(`prepayExpense`) buys it from a provider on a purchase invoice on
+account (`post-on-account`, `PREPAID-<name>-INVOICE` unless a reference
+is given) to Prepayments (`prepayments-account`), its tax claimed by its
+tax code; what cannot be claimed stays in the prepaid `Total`. The total
+is charged to its expense account a month at a time by a recurring
+journal (`PREPAID-<name>`, monthly, as many occurrences as months)
+related to it (`Prepayment`); `recurring-lines` works out each month's
+share when it posts (`prepaid-share`: equal shares, the last the rest),
+each occurrence marked `Prepayment` and `Prepaid Amount`.
+`listPrepayments` lists each with what is charged so far
+(`prepaid-recognised`) and still prepaid.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "prepayments" (`shared-fixtures/tests/prepayments.csv`, by `make test-steps`)
+- "a cost paid ahead is charged a month at a time by its recurring journal, and a pre-tax deduction comes off before the withholdings" (`backend/test/core-api.test.ts`)
+
+## Fringe benefits tax
+
+Nothing about fringe benefits is built in. An **FBT prototype**
+(application data `FBT Prototypes`, each an `FBT Prototype`; Australia
+is the one shipped: rate 47, year from 04-01, gross-ups 2.0802 and
+1.8868, reporting threshold 2000.00, and its `Benefit Category`s:
+executive car by the statutory formula or operating cost, leased
+vehicle, child care, school fees, education for dependants, an
+employee's higher education, compulsory training, and the rest) is
+made the business's own by `apply-fbt-prototype` (`listFbtPrototypes`,
+`applyFbtPrototype`), under its `Benefit Categories` (`fbt-settings`:
+`FBT Year Start`, `FBT Rate`, `Type 1 Gross-up`, `Type 2 Gross-up`,
+`Reporting Threshold`; `listBenefitCategories`). Each category has a
+`Method` (Statutory, Operating cost, Expense payment, Exempt), a
+`Statutory Rate`, an `Otherwise Deductible` share, a `Gross-up Type`
+and whether it is `Reportable`.
+
+`record-benefit` (`recordFringeBenefit`) records a `Fringe Benefit`
+(`benefits-root`) given an employee in a category from a day (to a day):
+its cost, a car's base value and business use, the employee's
+contribution, and its own otherwise deductible share; `listFringeBenefits`
+lists them. `benefit-value` is its taxable value in an FBT year
+(`fbt-year`): a car by its base value at the statutory rate over the
+days it was available, or its operating cost less the business use; an
+expense payment its cost less the share the employee could have
+deducted; less the contribution, never below nothing. `fbt-return`
+(`getFbtReturn`) totals the values by gross-up type, grosses them up,
+works out the tax, and reports each employee's reportable benefits
+grossed up at the type 2 rate over the threshold. `lodge-fbt`
+(`lodgeFbtReturn`, `fbt-liability`) charges the tax once a year
+(`fbt-lodged`): Fringe Benefits Tax debited, FBT Payable credited.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "fringe-benefits" (`shared-fixtures/tests/fringe-benefits.csv`, by `make test-steps`)
+- "fringe benefits are valued by their categories as data, grossed up by type, taxed for the FBT year, reported per employee, and lodged once" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

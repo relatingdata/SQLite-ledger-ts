@@ -1,0 +1,14 @@
+# Insurance as a prepayment: a year's public liability cover bought from
+# an insurer in January 2025 for $1,200 plus GST, its GST claimed, is
+# charged to Insurance $100 a month by its own recurring journal,
+# PREPAID-Public liability, all of it by now; key person insurance on the
+# owner, bought the same way, is charged to its own account.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST","@api"
+"Create Provider","${business}","Insurer","","@api"
+"Prepay Expense","${business}","","Public liability","Insurer","120000","GST","2025-01-01","12","Insurance","POL-1"
+"Page Shows","table","1200.00"
+"Prepay Expense","${business}","","Key person cover","Insurer","60000","","2025-07-01","12","Key Person Insurance","POL-2"
+"Page Shows","table","Key Person Insurance"
+"Open Page","/recurring"
+"Page Shows","table","PREPAID-Public liability"

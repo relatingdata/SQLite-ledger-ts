@@ -1,0 +1,31 @@
+# The worked example of the User Manual's Chapter 6b, which quotes these
+# figures: Hills Bakery's delivery van ($44,000 from 1 October 2022),
+# shop fit-out ($12,000 from 1 February 2023) and office laptop ($2,400
+# from 15 August 2023), depreciated straight line in the books and by
+# diminishing value for tax; the van sold for $26,000 plus GST on
+# 15 November 2026, a gain of $4,693.15.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST","@api"
+"Create Provider","${business}","Southside Motors","","@api"
+"Create Provider","${business}","Shopfitters","","@api"
+"Create Provider","${business}","Computer Shop","","@api"
+"Create Customer","${business}","Hills Catering","","@api"
+"Apply Depreciation Prototype","${business}","Australia: ATO effective lives"
+"Acquire Fixed Asset","${business}","","Delivery van","Motor vehicles (cars)","4400000","2022-10-01","","GST on capital purchases","Southside Motors","SM-2210"
+"Acquire Fixed Asset","${business}","","Shop fit-out","Office furniture","1200000","2023-02-01","","GST on capital purchases","Shopfitters","SF-118"
+"Acquire Fixed Asset","${business}","","Office laptop","Computers (laptop)","240000","2023-08-15","","GST on capital purchases","Computer Shop","CS-5521"
+"Check Account Balance","${business}","Actual","Accumulated Depreciation: Computer Equipment","-240000","@api"
+"Click","button:text-is('Depreciate')"
+"Select Option","fieldset:has(> legend:text-is('Schedule of')) select","Delivery van"
+"Click","button:has-text('Show depreciation')"
+"Page Shows",".depreciation-schedule","4113.70"
+"Page Shows",".depreciation-schedule","1386.30"
+"Click","button:has-text('Tax Depreciation')"
+"Select Option","fieldset:has(> legend:text-is('Schedule for')) select","Delivery van"
+"Click","button:has-text('Show schedule')"
+"Page Shows",".tax-depreciation","8227.40"
+"Page Shows",".tax-depreciation","15091.57"
+"Dispose Fixed Asset","${business}","","Delivery van","2026-11-15","2600000","Hills Catering","GST",""
+"Check Account Balance","${business}","Actual","Gain on Disposal of Assets","-469315","@api"
+"Check Account Balance","${business}","Actual","Motor Vehicles","0","@api"
+"Check Account Balance","${business}","Actual","Accumulated Depreciation: Motor Vehicles","0","@api"

@@ -543,6 +543,7 @@ USER_MANUAL_CHAPTERS := \
 	docs/user-manual-ch3-tutorial.md \
 	docs/user-manual-ch3b-tutorial-tui.md \
 	docs/user-manual-ch6-stock-and-year-end.md \
+	docs/user-manual-ch6b-fixed-assets-example.md \
 	docs/user-manual-ch7-terminal.md \
 	docs/user-manual-ch4b-manufacturing-tutorial-tui.md \
 	docs/user-manual-ch5b-project-builder-tutorial-tui.md \

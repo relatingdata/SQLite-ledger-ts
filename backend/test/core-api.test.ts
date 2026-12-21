@@ -636,6 +636,78 @@ test('doubtful debts are provided for by the business\'s own rules, written off 
   assert.equal((await call(token, 'writeOffDebt', 'Debts AU', 'Actual', 'INV-G1', later)).status, 400);
 });
 
+test('a cost paid ahead is charged a month at a time by its recurring journal, and a pre-tax deduction comes off before the withholdings', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  await ok('createBusiness', 'Prepaid AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Prepaid AU', 'Actual');
+  await ok('applyTaxPrototype', 'Prepaid AU', 'Australia: GST');
+  await ok('createProviderSimple', 'Prepaid AU', 'Insurer', '');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Prepaid AU', 'Actual', account, ''))[1]);
+  // A year's business insurance bought in January 2025, its GST claimed:
+  // all twelve months charged by now.
+  assert.equal(await ok('prepayExpense', 'Prepaid AU', 'Actual', 'Public liability', 'Insurer', '120000', 'GST', '2025-01-01', '12', 'Insurance', 'POL-1'), 'ok,POL-1');
+  assert.equal(await balance('Insurance'), 120000);
+  assert.equal(await balance('Insurer'), -132000);
+  // Key person insurance from 100 days ago: four months charged so far.
+  await ok('prepayExpense', 'Prepaid AU', 'Actual', 'Key person cover', 'Insurer', '60000', '', day(-100), '12', 'Key Person Insurance', '');
+  const key = readCsv((await ok('listPrepayments', 'Prepaid AU', 'Actual')).slice(3)).find((p) => p.name === 'Key person cover')!;
+  assert.deepEqual([key.charged, key.remaining], ['20000', '40000']);
+  assert.equal(await balance('Prepayments'), 40000);
+  assert.ok(readCsv((await ok('listRecurringJournals', 'Prepaid AU', 'Actual')).slice(3)).some((r) => r.reference === 'PREPAID-Key person cover'));
+  // Health insurance sacrificed from pay before tax: income tax on what is
+  // left, super on the whole gross.
+  await ok('createBusiness', 'Sacrifice Co', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Sacrifice Co', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Office');
+  await ok('createEmployeeAt', 'Sacrifice Co', 'Lee', 'Office');
+  await ok('setEmployeeWageSimple', 'Lee', '5000');
+  for (const p of ['Health Fund', 'Tax Office', 'Super Fund']) await ok('createProviderSimple', 'Sacrifice Co', p, '');
+  await ok('setPayPeriods', 'Sacrifice Co', '52');
+  await ok('setPayItem', 'Sacrifice Co', 'Health insurance', 'Pre-tax', '5', '', '', '', '', 'Health Fund', '', '');
+  await ok('setPayItem', 'Sacrifice Co', 'Income tax', 'Withholding', '20', '', '', '', '', 'Tax Office', '', '');
+  await ok('setPayItem', 'Sacrifice Co', 'Superannuation', 'On-cost', '12', '', '', 'Superannuation Expense', '', 'Super Fund', '', '');
+  assert.equal(await ok('payEmployeeWages', 'Sacrifice Co', 'Actual', 'Lee', '40', '', '', ''), 'ok,0,,200000,48000,24000,152000');
+  const owed = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Sacrifice Co', 'Actual', account, ''))[1]);
+  assert.equal(await owed('Health Fund'), -10000);
+  assert.equal(await owed('Tax Office'), -38000);
+  assert.equal(await owed('Super Fund'), -24000);
+});
+
+test('fringe benefits are valued by their categories as data, grossed up by type, taxed for the FBT year, reported per employee, and lodged once', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Benefits AU', '2025-26', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Benefits AU', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Head Office');
+  await ok('createEmployeeAt', 'Benefits AU', 'Sam', 'Head Office');
+  assert.equal(await ok('applyFbtPrototype', 'Benefits AU', 'Australia: FBT'), 'ok,10');
+  // An executive's car all year by the statutory formula: 20% of its $40,000
+  // base value, less $2,000 Sam pays: $6,000, type 1. School fees for Sam's
+  // children: $15,000, type 2. A required forklift course: otherwise
+  // deductible, nothing. Child care on the premises: exempt.
+  await ok('recordFringeBenefit', 'Benefits AU', 'Actual', "Sam's car", 'Sam', 'Car (statutory formula)', '2025-04-01', '', '', '4000000', '', '200000', '');
+  await ok('recordFringeBenefit', 'Benefits AU', 'Actual', 'School fees', 'Sam', 'School fees for dependants', '2025-05-01', '', '1500000', '', '', '', '');
+  await ok('recordFringeBenefit', 'Benefits AU', 'Actual', 'Forklift course', 'Sam', 'Compulsory work-related training', '2025-06-01', '', '300000', '', '', '', '');
+  await ok('recordFringeBenefit', 'Benefits AU', 'Actual', 'Creche', 'Sam', "Child care on the business's premises", '2025-07-01', '', '900000', '', '', '', '');
+  const values = readCsv((await ok('listFringeBenefits', 'Benefits AU', 'Actual', '2026-03-31')).slice(3));
+  assert.deepEqual(values.map((v) => [v.description, v.value]), [['Creche', '0'], ['Forklift course', '0'], ["Sam's car", '600000'], ['School fees', '1500000']]);
+  const ret = readCsv((await ok('getFbtReturn', 'Benefits AU', 'Actual', '2026-03-31')).slice(3));
+  const line = (l: string) => ret.find((r) => r.line === l)?.amount;
+  assert.equal(ret[0].line, 'FBT year 2025-04-01 to 2026-03-31');
+  assert.equal(line('Type 1 taxable value'), '600000');
+  assert.equal(line('Type 2 taxable value'), '1500000');
+  assert.equal(line('Grossed up'), String(1248120 + 2830200));
+  assert.equal(line('Fringe benefits tax'), '1916810');
+  assert.equal(line('Reportable: Sam'), '3962280');
+  assert.equal(await ok('lodgeFbtReturn', 'Benefits AU', 'Actual', '2026-03-31').then((b) => b.split(',')[2]), '1916810');
+  assert.equal(Number(splitCsvLine(await ok('getAccountBalance', 'Benefits AU', 'Actual', 'FBT Payable', ''))[1]), -1916810);
+  assert.equal((await call(token, 'lodgeFbtReturn', 'Benefits AU', 'Actual', '2026-03-31')).status, 400);
+  // The next FBT year has nothing yet.
+  assert.equal(readCsv((await ok('getFbtReturn', 'Benefits AU', 'Actual', '2027-03-31')).slice(3)).find((r) => r.line === 'Fringe benefits tax')?.amount, '0');
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');

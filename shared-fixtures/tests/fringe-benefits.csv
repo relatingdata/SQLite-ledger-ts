@@ -1,0 +1,20 @@
+# Fringe benefits tax as data: the Australian FBT prototype makes the
+# benefit categories, the FBT year from 1 April and its rates the
+# business's own. An executive's car all year by the statutory formula,
+# $6,000 after the employee's contribution, is type 1; school fees for the
+# employee's children, $15,000, type 2; a compulsory course is otherwise
+# deductible and child care on the premises exempt. Grossed up at 2.0802
+# and 1.8868 the year's tax at 47% is $19,168.10, lodged once.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Employee","${business}","Sam","${location}","@api"
+"Apply FBT Prototype","${business}","Australia: FBT"
+"Record Fringe Benefit","${business}","","Sam's car","Sam","Car (statutory formula)","2025-04-01","","","4000000","","200000",""
+"Record Fringe Benefit","${business}","","School fees","Sam","School fees for dependants","2025-05-01","","1500000","","","",""
+"Record Fringe Benefit","${business}","","Forklift course","Sam","Compulsory work-related training","2025-06-01","","300000","","","",""
+"Click","button:text-is('FBT Return')"
+"Fill","fieldset:has(> legend:text-is('FBT year ending')) input","2026-03-31"
+"Click","button:has-text('Show return')"
+"Page Shows",".fbt-return","19168.10"
+"Page Shows",".fbt-return","39622.80"
+"Lodge FBT Return","${business}","","2026-03-31"

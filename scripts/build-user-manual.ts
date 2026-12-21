@@ -26,6 +26,7 @@ const PARTS: [string, string[]][] = [
   ]],
   ['Stock and the Financial Year', [
     'user-manual-ch6-stock-and-year-end.md',
+    'user-manual-ch6b-fixed-assets-example.md',
   ]],
   ['The Terminal', [
     'user-manual-ch7-terminal.md',
