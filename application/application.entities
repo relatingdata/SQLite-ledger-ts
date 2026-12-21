@@ -1020,14 +1020,6 @@
         (openNewInvoice :Behaviour
           (Code . "async () => ({ mode: 'new', invoice: '' })")
           (Doc . "/** A new sales or purchase invoice to write. */"))
-        (postDepreciation :Behaviour
-          (Code . "async (c, v) => {
-                     if (!v.depreciateTo) throw new Invalid(t('Give the day to depreciate to.'));
-                     const done = await depreciateFixedAssets(asBusinessName(c.business), asLedgerName(c.ledger), v.depreciateTo);
-                     return { message: done.length ? `${t('Posted.')} ${done.map((d) => `${d.asset} ${amount(d.amount)}`).join(', ')}` : t('Nothing to depreciate.') };
-                   }")
-          (Doc . "/** Posts the depreciation proposed to a day (depreciateTo), an entry
-                   * each asset. */"))
         (postInvoice :Behaviour
           (Code . "async (_c, v) => {
                      await postInvoiceById(Number(v.invoice), v.account, v.taxAccount, v.restock === 'yes');
@@ -1563,6 +1555,19 @@
                    * structure, its partners, its questions' answers in questions), its
                    * financial year's start and reporting frequency, and any further
                    * currencies taken as cash (currencies); and its own admin user. */"))
+        (depreciationSchedule :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.bookAsset) throw new Error(t('Choose the asset.'));
+                     const years = await getDepreciationSchedule(asBusinessName(c.business), asLedgerName(c.ledger), v.bookAsset);
+                     return {
+                       title: `${v.bookAsset}: DEP-${v.bookAsset}`,
+                       lines: years.map((y) => ({ label: `${y.yearEnd} (${t(y.status)})`, value: `${amount(y.opening)} \\u2212 ${amount(y.depreciation)} = ${amount(y.closing)}` })),
+                       note: years.length ? undefined : t('Nothing to depreciate.'),
+                     };
+                   }")
+          (Doc . "/** A fixed asset's (bookAsset) depreciation schedule, its recurring
+                   * journal: each financial year end, the charge and the book value,
+                   * posted or to come. */"))
         (importEInvoice :Behaviour
           (Code . "async (c, v) => {
                      if (!v.xml || !v.provider) throw new Error(t('Provider'));
@@ -1603,18 +1608,6 @@
                    * the yearly salary; on account, or paid at once (paymentMethod cash or
                    * eft). Gross, what the business's pay items withheld and put on top,
                    * and the net paid. */"))
-        (proposeDepreciation :Behaviour
-          (Code . "async (c, v) => {
-                     if (!v.proposeTo) throw new Error(t('Give the day to depreciate to.'));
-                     const proposed = await previewDepreciation(asBusinessName(c.business), asLedgerName(c.ledger), v.proposeTo);
-                     return {
-                       title: `${t('Proposed to')} ${v.proposeTo}`,
-                       lines: proposed.map((p) => ({ label: p.asset, value: `${p.from} \\u2013 ${v.proposeTo}, ${t(p.method)}: ${amount(p.amount)}` })),
-                       note: proposed.length ? undefined : t('Nothing to depreciate.'),
-                     };
-                   }")
-          (Doc . "/** The depreciation proposed to a day (proposeTo), not posted: each
-                   * asset, from when, by which method, how much. */"))
         (registerCustomer :Behaviour
           (Code . "async (_c, v) => {
                      const name = (v.name ?? '').trim();
@@ -5365,22 +5358,6 @@
                 // vocabulary-alternate target.")
         (Takes . "word: string")
         (- :Parameter (Name . word)))
-      (depreciateFixedAssets :Call
-        (As . table)
-        (Client . depreciateFixedAssets)
-        (Do . (lambda (businessName ledger toDate)
-                ;; Every asset depreciated in the books to a day
-                ;; (depreciate-assets): each asset, its depreciation and entry.
-                (let ((i (inst session businessName ledger)))
-                  (if (blank? toDate) (refuse #"Give the day to depreciate to."))
-                  (tuple 'table (list #"asset" #"amount" #"reference")
-                         (lists:map (lambda (r) (list (element 1 r) (num (element 2 r)) (element 3 r)))
-                                    (core:transaction (core) (lambda () (depreciate-assets i (trimmed toDate)))))))))
-        (Reads . "(f): { asset: string; amount: number; reference: string } => ({ asset: f.asset, amount: Number(f.amount), reference: f.reference })")
-        (Takes . "businessName: string, ledger: string, toDate: string")
-        (- :Parameter (Name . businessName))
-        (- :Parameter (Name . ledger))
-        (- :Parameter (Name . toDate)))
       (discardDraftInvoice :Call
         (Client . discardDraftInvoice)
         (Do . (lambda (invoiceId)
@@ -6091,6 +6068,31 @@
         (Open . yes)
         (Reads . "(f): { language: string | null } => ({ language: f[0] || null })")
         (Takes . ""))
+      (getDepreciationSchedule :Call
+        (As . table)
+        (Client . getDepreciationSchedule)
+        (Do . (lambda (businessName ledger name)
+                ;; An asset's depreciation in the books, year by year
+                ;; (book-schedule), each year Posted, To come, or Ended (after
+                ;; the asset was disposed of).
+                (let* ((i (inst session businessName ledger))
+                       (a (fixed-asset i name)))
+                  (post-due i)
+                  (let ((posted (lists:filtermap (lambda (h) (if (=:= (element 2 h) #"Depreciated") (tuple 'true (element 1 h)) 'false)) (asset-history i a)))
+                        (ended (case (asset-schedule i a) ('undefined 'undefined) (r (value-or (id r) #"Ended" 'undefined)))))
+                    (tuple 'table (list #"yearEnd" #"opening" #"depreciation" #"closing" #"status")
+                           (lists:map (lambda (r)
+                                        (let (((tuple end open amount close) r))
+                                          (list end (num open) (num amount) (num close)
+                                                (cond ((lists:member end posted) #"Posted")
+                                                      ((andalso (=/= ended 'undefined) (> end ended)) #"Ended")
+                                                      ('true #"To come")))))
+                                      (book-schedule i a)))))))
+        (Reads . "(f): { yearEnd: string; opening: number; depreciation: number; closing: number; status: string } => ({ yearEnd: f.yearEnd, opening: Number(f.opening), depreciation: Number(f.depreciation), closing: Number(f.closing), status: f.status })")
+        (Takes . "businessName: string, ledger: string, name: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name)))
       (getEmployeeSchedule :Call
         (As . table)
         (Client . getEmployeeSchedule)
@@ -7418,6 +7420,7 @@
                 ;; day in service, cost, depreciation so far, book value and
                 ;; whether held or disposed of.
                 (let ((i (inst session businessName ledger)))
+                  (post-due i)
                   (tuple 'table (list #"name" #"assetClass" #"inService" #"cost" #"accumulated" #"bookValue" #"status")
                          (lists:map (lambda (a)
                                       (let ((s (asset-state i a)))
@@ -8220,23 +8223,6 @@
         (- :Parameter (Name . input.retainedEarningsAccount))
         (- :Parameter
           (Name . "input.hierarchyPath?.length ? encodeStringList(input.hierarchyPath) : undefined")))
-      (previewDepreciation :Call
-        (As . table)
-        (Client . previewDepreciation)
-        (Do . (lambda (businessName ledger toDate)
-                ;; The depreciation proposed to a day, not posted
-                ;; (proposed-depreciation): each asset, the day from, its
-                ;; method and amount.
-                (let ((i (inst session businessName ledger)))
-                  (if (blank? toDate) (refuse #"Give the day to depreciate to."))
-                  (tuple 'table (list #"asset" #"from" #"method" #"amount")
-                         (lists:map (lambda (p) (let (((tuple a from method amount) p)) (list (name a) from method (num amount))))
-                                    (proposed-depreciation i (trimmed toDate)))))))
-        (Reads . "(f): { asset: string; from: string; method: string; amount: number } => ({ asset: f.asset, from: f.from, method: f.method, amount: Number(f.amount) })")
-        (Takes . "businessName: string, ledger: string, toDate: string")
-        (- :Parameter (Name . businessName))
-        (- :Parameter (Name . ledger))
-        (- :Parameter (Name . toDate)))
       (previewReconciliation :Call
         (Client . previewReconciliation)
         (Do . (lambda (businessName ledger account statementDate statementBalanceMinor)
@@ -10183,8 +10169,10 @@
                 ;; account, taxed by the tax code (GST or VAT claimed, tax
                 ;; that cannot be claimed part of the cost); the asset
                 ;; recorded with its class, its cost, the day it went into
-                ;; service and its residual value, and the invoice's entry
-                ;; marked as its acquisition. The invoice's reference.
+                ;; service and its residual value, the invoice's entry marked
+                ;; as its acquisition, and its depreciation scheduled as a
+                ;; recurring journal (start-asset-schedule). The invoice's
+                ;; reference.
                 (let ((class (asset-class i class-name))
                       (n (string:trim name)))
                   (if (blank? n) (refuse #"Name the asset."))
@@ -10205,6 +10193,7 @@
                       (relate i (id asset) #"Cost" (num full))
                       (relate i (id asset) #"Residual" (num residual))
                       (mark-asset-entry i (invoice-entry i (map-get invoice 'id)) asset #"Acquired" full)
+                      (start-asset-schedule i asset)
                       ref))))))
       (active :Function (Do . (lambda () (core:active (core)))))
       (add-allocation :Function
@@ -10452,8 +10441,9 @@
                   (c c)))))
       (asset-history :Function
         (Do . (lambda (i asset)
-                ;; What the ledger holds of an asset, by date: #(Date Event
-                ;; Amount), the event Acquired, Depreciated or Disposed.
+                ;; What the ledger holds of an asset, by date, leaving out
+                ;; what is reversed: #(Date Event Amount Entry), the event
+                ;; Acquired, Depreciated or Disposed.
                 (case (child (id (ledger-of i)) #"Entries")
                   ('undefined '())
                   (root (lists:sort
@@ -10461,11 +10451,15 @@
                             (lambda (e)
                               (case (related (id e) #"Asset")
                                 ('undefined 'false)
-                                (a (if (=:= (id a) (id asset))
+                                (a (if (andalso (=:= (id a) (id asset)) (=:= (related (id e) #"Reversed By") 'undefined))
                                      (tuple 'true (tuple (core:entry_date (core) (id e)) (value-or (id e) #"Asset Event" #"")
-                                                         (or-zero (number-of (id e) #"Asset Amount"))))
+                                                         (or-zero (number-of (id e) #"Asset Amount")) (name e)))
                                      'false))))
                             (children (id root)))))))))
+      (asset-schedule :Function
+        (Do . (lambda (i a)
+                ;; The recurring journal that depreciates an asset.
+                (child (id (recurring-root i)) (cat (list #"DEP-" (name a)))))))
       (asset-state :Function
         (Do . (lambda (i a)
                 ;; An asset as the ledger has it: its class, cost, residual
@@ -10619,14 +10613,18 @@
                        (lists:filtermap (lambda (l) (if (=:= (map-get l 'kind) #"Material")
                                                       (tuple 'true (list (map-get l 'component) (map-get l 'quantity) (map-get l 'unit))) 'false))
                                         (get-lines i (item i item-name)))))))
-      (book-depreciation :Function
-        (Do . (lambda (i s to)
-                ;; An asset's depreciation in the books from the day it
-                ;; depreciates from next to TO, by its class's method.
-                (let ((c (map-get s 'class)))
-                  (depreciation-amount (value-or (id c) #"Method" #"None") (or-zero (number-of (id c) #"Life")) (or-zero (number-of (id c) #"Rate"))
-                                       (value-or (id c) #"Table" #"") (map-get s 'cost) (map-get s 'residual) (map-get s 'accumulated)
-                                       (map-get s 'in-service) (map-get s 'from) to)))))
+      (book-schedule :Function
+        (Do . (lambda (i a)
+                ;; An asset's depreciation in the books, its class's method,
+                ;; a financial year at a time from the one it went into service
+                ;; in. #(Year-End Opening Depreciation Closing) each.
+                (let* ((s (asset-state i a))
+                       (c (map-get s 'class))
+                       (in (map-get s 'in-service))
+                       (start (book-year-start i)))
+                  (schedule-years (value-or (id c) #"Method" #"None") (or-zero (number-of (id c) #"Life")) (or-zero (number-of (id c) #"Rate"))
+                                  (table-percents (value-or (id c) #"Table" #"")) (map-get s 'cost) (map-get s 'residual)
+                                  in (year-end in start) start 1 (map-get s 'cost) '())))))
       (book-time :Function
         (Do . (lambda (i job-name reference employee hours date)
                 ;; Time booked to an open job at the employee's hourly wage
@@ -10642,6 +10640,15 @@
                         (time-card i (map 'job job-name 'cost cost 'employee employee 'reference reference 'date date))
                         (note-direct i (contact i employee) (wip-account i job-name) cost)
                         (record-card i node (tuple #"time" reference date employee hours cost)))))))))
+      (book-year-start :Function
+        (Do . (lambda (i)
+                ;; The day (MM-DD) the business's financial year starts: its
+                ;; own, else its depreciation prototype's tax year, else 01-01.
+                (let ((own (value-or (core:business i) #"Financial Year Start" #""))
+                      (tax (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #"")))
+                  (cond ((=:= (re:run own #"^\\d{4}-\\d{2}-\\d{2}$") 'match) (binary:part own 5 5))
+                        ((not (blank? tax)) tax)
+                        ('true #"01-01"))))))
       (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
       (build-bank-currency-structure :Function
         (Do . (lambda (i bank-name currency)
@@ -11314,30 +11321,6 @@
                     ('undefined (not-found (cat (list #"No order named \"" (map-get trade 'order) #"\"."))))
                     (order (tuple (reversed (order-lines i side item (map-get trade 'quantity) value-minor))
                                   (list (tuple #"Order" (id order))))))))))
-      (depreciate-assets :Function
-        (Do . (lambda (i to)
-                ;; The proposed depreciation to TO posted, an entry each
-                ;; (depreciation): #(Asset Amount Reference) each.
-                (lists:map (lambda (p)
-                             (let (((tuple a _ _ amount) p))
-                               (tuple (name a) amount (name (depreciation i (map 'asset a 'amount amount 'date to))))))
-                           (proposed-depreciation i to)))))
-      (depreciation-amount :Function
-        (Do . (lambda (method life rate table cost residual accumulated in-service from to)
-                ;; Depreciation from FROM to TO, both days counted: Straight
-                ;; line, the cost less the residual value over the life in
-                ;; years; Diminishing value, the value written down so far at
-                ;; the rate a year (200% over the life unless said); Table,
-                ;; each year in service its percentage of the cost; None,
-                ;; nothing. By days, a year of 365; never past the residual.
-                (let* ((held (+ 1 (days-between to from)))
-                       (left (max 0 (- cost residual accumulated)))
-                       (amount (case method
-                                 (#"Straight line" (if (> life 0) (/ (* (- cost residual) held) (* life 365)) 0))
-                                 (#"Diminishing value" (/ (* (- cost accumulated) (dv-rate rate life) held) 36500))
-                                 (#"Table" (table-depreciation table cost in-service from to))
-                                 (_ 0))))
-                  (if (< held 1) 0 (min left (round-half-up amount)))))))
       (discard-draft-invoice :Function
         (Do . (lambda (i reference)
                 (case (existing i #"Invoices" reference)
@@ -11353,22 +11336,30 @@
                   (e (relate i (id e) #"Retired" 'true))))))
       (dispose-asset :Function
         (Do . (lambda (i name date proceeds customer tax-code reference)
-                ;; A fixed asset sold to a customer or scrapped: depreciated
-                ;; to the day; sold, a sales invoice on account
-                ;; (post-on-account) of the proceeds to its class's account,
-                ;; taxed by the tax code; then its cost and depreciation
-                ;; taken off the books, the difference a gain or a loss
-                ;; (asset-disposal). #(Reference Gain).
+                ;; A fixed asset sold to a customer or scrapped. Its
+                ;; depreciation's occurrences dated after the day are reversed
+                ;; and its recurring journal ended on the day; the part of the
+                ;; year to the day is depreciated (depreciation); sold, a sales
+                ;; invoice on account (post-on-account) of the proceeds to its
+                ;; class's account, taxed by the tax code; then its cost and
+                ;; depreciation taken off the books, the difference a gain or a
+                ;; loss (asset-disposal). #(Reference Gain).
                 (let* ((a (fixed-asset i name))
+                       (_ (post-due i))
                        (s0 (asset-state i a)))
                   (if (not (map-get s0 'acquired)) (refuse (cat (list name #" is not bought in this ledger."))))
                   (if (map-get s0 'disposed) (refuse (cat (list name #" is already disposed of."))))
                   (if (orelse (blank? date) (< date (map-get s0 'in-service))) (refuse (cat (list name #" is disposed of on or after the day it went into service."))))
                   (if (andalso (> proceeds 0) (blank? customer)) (refuse #"Name the customer the asset is sold to."))
                   (if (andalso (not (blank? tax-code)) (not (tax-code? i tax-code))) (refuse (cat (list #"No tax code named \"" tax-code #"\"."))))
-                  (if (=< (map-get s0 'from) date)
-                    (let ((amount (book-depreciation i s0 date)))
-                      (if (> amount 0) (depreciation i (map 'asset a 'amount amount 'date date)))))
+                  (lists:foreach (lambda (h) (if (andalso (=:= (element 2 h) #"Depreciated") (> (element 1 h) date))
+                                               (reverse-entry i (element 4 h) (element 1 h))))
+                                 (asset-history i a))
+                  (case (asset-schedule i a) ('undefined 'ok) (r (relate i (id r) #"Ended" date)))
+                  (let* ((s1 (asset-state i a))
+                         (part (min (max 0 (- (map-get s1 'cost) (map-get s1 'residual) (map-get s1 'accumulated)))
+                                    (part-year-depreciation i a (map-get s1 'in-service) date))))
+                    (if (> part 0) (depreciation i (map 'asset a 'amount part 'date date))))
                   (let* ((s (asset-state i a))
                          (account (value (id (map-get s 'class)) #"Account"))
                          (ref (free-reference i (if (blank? reference) (cat (list #"DISPOSAL-" (name a))) reference)))
@@ -12468,7 +12459,8 @@
                 (let ((loop (lambda (self k)
                               (if (andalso (=/= (map-get r 'occurrences) 'undefined) (>= k (map-get r 'occurrences))) '()
                                 (let ((d (occurrence-date (map-get r 'start) (map-get r 'recurrence) k)))
-                                  (if (> d through) '() (cons d (funcall self self (+ k 1)))))))))
+                                  (if (orelse (> d through) (andalso (=/= (map-get r 'ended) 'undefined) (> d (map-get r 'ended)))) '()
+                                    (cons d (funcall self self (+ k 1)))))))))
                   (funcall loop loop 0)))))
       (on-hand :Function
         (Do . (lambda (i of)
@@ -12641,6 +12633,19 @@
                    (case (re:run text #"^(\\d{1,2})/(\\d{1,2})/(\\d{4})$" '(#(capture all_but_first binary)))
                      ((tuple 'match (list d m y)) (pad-date y m d))
                      ('nomatch (statement-error (cat (list #"\"" text #"\" is not a date (YYYY-MM-DD or DD/MM/YYYY)."))))))))))
+      (part-year-depreciation :Function
+        (Do . (lambda (i a in-service date)
+                ;; The book depreciation of the financial year an asset is
+                ;; disposed of in, from the year's start (or the day it went
+                ;; into service) to the day: the year's amount by its share of
+                ;; the days; nothing when the day is the year's end (its
+                ;; occurrence posts), or the asset is written down already.
+                (case (lists:search (lambda (r) (>= (element 1 r) date)) (book-schedule i a))
+                  ('false 0)
+                  ((tuple 'value (tuple end _ amount _))
+                   (if (=:= end date) 0
+                     (let ((begin (max in-service (next-day (year-end (shift-day end -370) (book-year-start i))))))
+                       (round-half-up (/ (* amount (+ 1 (days-between date begin))) (+ 1 (days-between end begin)))))))))))
       (path-below :Function
         (Do . (lambda (at root acc)
                 (if (=:= (id at) root) acc (path-below (core:get (core) (map-get at 'parent)) root (cons at acc))))))
@@ -12888,18 +12893,22 @@
       (post-due :Function
         (Do . (lambda (i)
                 ;; Every occurrence of the recurring journals due by today posted
-                ;; (the recurring-occurrence posting rule), once each.
+                ;; (the recurring-occurrence posting rule), once each; one
+                ;; ended posts nothing after its end.
                 (core:transaction (core)
                   (lambda ()
                     (lists:foreach
                       (lambda (r)
-                        (lists:foreach
-                          (lambda (date)
-                            (let ((reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date)))))
-                              (if (=:= (entry i reference) 'undefined)
-                                (recurring-occurrence i (map 'reference reference 'lines (map-get r 'lines) 'date date
-                                                             'template (map-get r 'id) 'description (map-get r 'description))))))
-                          (occurrences-through r (today))))
+                        (let ((dates (occurrences-through r (today))))
+                          (lists:foreach
+                            (lambda (kd)
+                              (let* (((tuple k date) kd)
+                                     (reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date))))
+                                     (lines (recurring-lines i r k)))
+                                (if (andalso (=:= (entry i reference) 'undefined) (lists:any (lambda (l) (=/= (element 2 l) 0)) lines))
+                                  (recurring-occurrence i (map 'reference reference 'lines lines 'date date 'template (map-get r 'id)
+                                                               'description (map-get r 'description) 'asset (map-get r 'asset))))))
+                            (lists:zip (lists:seq 0 (- (length dates) 1)) dates))))
                       (recurring-journals i)))))))
       (post-invoice :Function
         (Do . (lambda (i reference account tax-account)
@@ -13218,20 +13227,6 @@
                                  (tuple c ds (lists:foldl (lambda (d s) (+ s (map-get d 'amount))) 0 ds)
                                         (lists:foldl (lambda (d s) (+ s (map-get d 'tax))) 0 ds))))
                              customers)))))
-      (proposed-depreciation :Function
-        (Do . (lambda (i to)
-                ;; Each asset the ledger has bought and not disposed of, with
-                ;; something to depreciate in the books from the day after it
-                ;; last was (or the day it went into service) to TO: #(Asset
-                ;; From Method Amount).
-                (lists:filtermap
-                  (lambda (a)
-                    (let ((s (asset-state i a)))
-                      (if (orelse (not (map-get s 'acquired)) (map-get s 'disposed) (> (map-get s 'from) to)) 'false
-                        (let ((amount (book-depreciation i s to)))
-                          (if (== amount 0) 'false
-                            (tuple 'true (tuple a (map-get s 'from) (value-or (id (map-get s 'class)) #"Method" #"None") amount)))))))
-                  (assets-of i)))))
       (prototype-of :Function (Do . (lambda (account) (related account #"Instance Of"))))
       (prototypes-root :Function
         (Do . (lambda (i) (ensure i #"Hierarchy Prototypes" (id (at (list #"Application")))))))
@@ -13286,6 +13281,7 @@
                 (map 'id (id n) 'reference (name n) 'description (value-or (id n) #"Description" #"")
                      'start (value-or (id n) #"Start Date" #"") 'recurrence (value-or (id n) #"Recurrence" #"monthly")
                      'occurrences (number-of (id n) #"Occurrences")
+                     'asset (related (id n) #"Asset") 'ended (value-or (id n) #"Ended" 'undefined)
                      'lines (lists:map (lambda (l) (tuple (name l) (or-zero (number-of (id l) #"Amount")) (value-or (id l) #"Memo" #"")))
                                        (things (id n) #"Recurring Line"))))))
       (recipe-line-relations :Function
@@ -13424,6 +13420,16 @@
         (Do . (lambda (i)
                 (lists:sort (lambda (a b) (=< (tuple (map-get a 'start) (map-get a 'reference)) (tuple (map-get b 'start) (map-get b 'reference))))
                             (lists:map (fun read-recurring 1) (things (id (recurring-root i)) #"Recurring Journal"))))))
+      (recurring-lines :Function
+        (Do . (lambda (i r k)
+                ;; A recurring journal's lines for its K-th occurrence (from
+                ;; 0): as set, or for an asset's depreciation, that year's
+                ;; amount of its book schedule.
+                (case (map-get r 'asset)
+                  ('undefined (map-get r 'lines))
+                  (a (let ((amount (case (catch (lists:nth (+ k 1) (book-schedule i a))) ((tuple _ _ x _) x) (_ 0))))
+                       (lists:map (lambda (l) (tuple (element 1 l) (if (> (element 2 l) 0) amount (- amount)) (element 3 l)))
+                                  (map-get r 'lines))))))))
       (recurring-root :Function
         (Do . (lambda (i) (ensure i #"Recurring Journals" (id (ledger-of i))))))
       (refuse :Function (Do . (lambda (message) (throw (tuple 'refused message)))))
@@ -13751,6 +13757,28 @@
                                (tuple 'ok 0) brackets))))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
+      (schedule-years :Function
+        (Do . (lambda (method life rate table cost residual from end year-start k open acc)
+                ;; A depreciation schedule, a year (starting each YEAR-START,
+                ;; MM-DD) at a time from FROM: Straight line, the cost less the
+                ;; residual over the life; Diminishing value, the value written
+                ;; down so far at the rate (200% over the life unless said);
+                ;; Table, each year's percentage of the cost; a part year by its
+                ;; share of the year's days; never below the residual value.
+                ;; #(Year-End Opening Depreciation Closing) each.
+                (let* ((held (+ 1 (days-between end from)))
+                       (year (days-between end (year-end (shift-day end -370) year-start)))
+                       (amount (min (- open residual)
+                                    (round-half-up
+                                      (case method
+                                        (#"Straight line" (if (> life 0) (/ (* (- cost residual) held) (* life year)) 0))
+                                        (#"Diminishing value" (/ (* open (dv-rate rate life) held) (* 100 year)))
+                                        (#"Table" (if (=< k (length table)) (/ (* cost (lists:nth k table)) 100) 0))
+                                        (_ 0))))))
+                  (if (orelse (=< (- open residual) 0) (=< amount 0) (> k 60)) (lists:reverse acc)
+                    (let ((next (next-day end)))
+                      (schedule-years method life rate table cost residual next (year-end next year-start) year-start (+ k 1) (- open amount)
+                                      (cons (tuple end open amount (- open amount)) acc))))))))
       (secondary-currencies :Function
         (Do . (lambda (i)
                 (lists:filter (lambda (c) (=/= c #""))
@@ -14154,6 +14182,32 @@
                        (lists:map (lambda (e) (list (map-get e 'reference) (map-get e 'date) (map-get e 'description) (length (map-get e 'lines))
                                                     (map-get e 'debit) (map-get e 'credit) (map-get e 'balanced)))
                                   entries)))))
+      (start-asset-schedule :Function
+        (Do . (lambda (i a)
+                ;; An asset's depreciation as a recurring journal (DEP-<asset>):
+                ;; yearly from its first financial year end, as many times as
+                ;; its book schedule has years, each occurrence's amount the
+                ;; schedule's for that year (recurring-lines); then posted as
+                ;; far as it is due.
+                (let ((years (book-schedule i a))
+                      (account (value (id (related (id a) #"Asset Class")) #"Account")))
+                  (if (=/= years '())
+                    (let* ((ref (cat (list #"DEP-" (name a))))
+                           (_ (if (orelse (=/= (child (id (recurring-root i)) ref) 'undefined) (=/= (entry i ref) 'undefined))
+                                (refuse (cat (list #"\"" ref #"\" is already used.")))))
+                           (node (thing i ref (id (recurring-root i)) #"Recurring Journal"))
+                           (first (element 3 (hd years))))
+                      (relate i (id node) #"Start Date" (element 1 (hd years)))
+                      (relate i (id node) #"Recurrence" #"yearly")
+                      (relate i (id node) #"Occurrences" (integer_to_binary (length years)))
+                      (relate i (id node) #"Description" (cat (list #"Depreciation: " (name a))))
+                      (relate i (id node) #"Asset" (id a))
+                      (lists:foreach (lambda (l)
+                                       (let ((line (thing i (name (element 1 l)) (id node) #"Recurring Line")))
+                                         (relate i (id line) #"Amount" (num (element 2 l)))))
+                                     (list (tuple (pay-account i #"Depreciation" #"Expense") first)
+                                           (tuple (account-named i (accumulated-name account)) (- first))))
+                      (post-due i)))))))
       (statement-accounts :Function
         (Do . (lambda (i)
                 ;; Every account of the ledger of the five statement types,
@@ -14370,18 +14424,6 @@
                 (let ((income (sum (lambda (b) (if (=:= (element 2 b) #"Income") (- (element 3 b)) 0)) balances))
                       (expense (sum (lambda (b) (if (=:= (element 2 b) #"Expense") (element 3 b) 0)) balances)))
                   (tuple income expense (- income expense))))))
-      (table-depreciation :Function
-        (Do . (lambda (table cost in-service from to)
-                ;; A Table's depreciation from FROM to TO: each year in
-                ;; service (the first from the day it went into service), its
-                ;; percentage of the cost over the days of it in the period.
-                (let ((start (days in-service)) (a (days from)) (b (days to)))
-                  (element 2 (lists:foldl (lambda (pct acc)
-                                            (let* (((tuple k total) acc)
-                                                   (s (+ start (* 365 (- k 1))))
-                                                   (overlap (max 0 (+ 1 (- (min b (+ s 364)) (max a s))))))
-                                              (tuple (+ k 1) (+ total (/ (* cost pct overlap) 36500)))))
-                                          (tuple 1 0) (table-percents table)))))))
       (table-percents :Function
         (Do . (lambda (table)
                 ;; A table's percentages, comma separated.
@@ -14444,9 +14486,9 @@
                 (let* ((s (asset-state i a))
                        (c (map-get s 'class))
                        (in (map-get s 'in-service)))
-                  (tax-years (value-or (id c) #"Tax Method" #"None") (or-zero (number-of (id c) #"Tax Life")) (or-zero (number-of (id c) #"Tax Rate"))
-                             (table-percents (value-or (id c) #"Tax Table" #"")) (map-get s 'cost)
-                             in (year-end in year-start) year-start 1 (map-get s 'cost) '())))))
+                  (schedule-years (value-or (id c) #"Tax Method" #"None") (or-zero (number-of (id c) #"Tax Life")) (or-zero (number-of (id c) #"Tax Rate"))
+                                  (table-percents (value-or (id c) #"Tax Table" #"")) (map-get s 'cost) 0
+                                  in (year-end in year-start) year-start 1 (map-get s 'cost) '())))))
       (tax-figures :Function
         (Do . (lambda (i jurisdiction from to)
                 ;; The taxed entries of a period (dated from FROM to TO) under
@@ -14565,20 +14607,6 @@
                             'relations (list (tuple #"Tax Code" code) (tuple #"Tax Side" side) (tuple #"Tax Net" (num net))
                                              (tuple #"Tax Amount" (num tax)) (tuple #"Tax Claimable" (num claimable))
                                              (tuple #"Tax Reverse" (num (if (andalso purchase reverse) tax 0)))))))))))
-      (tax-years :Function
-        (Do . (lambda (method life rate table cost from end year-start k open acc)
-                (let* ((held (+ 1 (days-between end from)))
-                       (year (days-between end (year-end (shift-day end -370) year-start)))
-                       (amount (min open (round-half-up
-                                           (case method
-                                             (#"Straight line" (if (> life 0) (/ (* cost held) (* life year)) 0))
-                                             (#"Diminishing value" (/ (* open (dv-rate rate life) held) (* 100 year)))
-                                             (#"Table" (if (=< k (length table)) (/ (* cost (lists:nth k table)) 100) 0))
-                                             (_ 0))))))
-                  (if (orelse (=< open 0) (=< amount 0) (> k 40)) (lists:reverse acc)
-                    (let ((next (next-day end)))
-                      (tax-years method life rate table cost next (year-end next year-start) year-start (+ k 1) (- open amount)
-                                 (cons (tuple end open amount (- open amount)) acc))))))))
       (terminal-contacts :Function
         (Do . (lambda ()
                 (ensure (core:installer (core)) #"Contacts" (id (child (id (at (list #"Businesses"))) (global-business)))))))
@@ -15923,14 +15951,18 @@
                            (map-get taxed 'relations)
                            (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
       (recurring-occurrence :Posting
-        (Do . (posting (reference lines date template &optional description)
-                ;; One occurrence of a recurring journal, as its lines were set:
-                ;; each #(AccountName Amount Memo).
+        (Do . (posting (reference lines date template &optional description asset)
+                ;; One occurrence of a recurring journal, its lines each
+                ;; #(AccountName Amount Memo); an asset's depreciation marked
+                ;; as that (asset-history).
                 (reference reference)
                 (date date)
                 (lines (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) lines))
                 (relations (++ (list (tuple #"Recurring Journal" template))
-                               (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description))))))))
+                               (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description)))
+                               (if (=:= asset 'undefined) '()
+                                 (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Depreciated")
+                                       (tuple #"Asset Amount" (num (sum (lambda (l) (max 0 (element 2 l))) lines))))))))))
       (reversal :Posting
         (Do . (posting (entry &optional date)
                 ;; A posted entry corrected by a new one with every amount
@@ -17806,30 +17838,19 @@
             (Placeholder . "e.g. INV-2041")
             (Reset . yes)))
         (- :Section
-          (Name . propose)
-          (Outcome . proposeDepreciation)
-          ("Result Class" . "card depreciation-proposed")
-          ("Submit Label" . "Show proposed")
+          (Name . books)
+          (Outcome . depreciationSchedule)
+          ("Result Class" . "card depreciation-schedule")
+          ("Submit Label" . "Show depreciation")
           (Tab . depreciate)
-          (Title . "Proposed depreciation")
+          (Title . "Depreciation schedule")
           (a0 :Field
-            (Control . date)
-            (Default . today)
-            (Hint . "Each asset from the day after it was last depreciated, by its class's method; nothing is posted.")
-            (Label . "Propose to")
-            (Name . proposeTo)))
-        (- :Section
-          (Action . postDepreciation)
-          (Name . depreciate)
-          ("Submit Label" . "Post depreciation")
-          (Tab . depreciate)
-          (Title . "Post depreciation")
-          (a0 :Field
-            (Control . date)
-            (Default . today)
-            (Hint . "Posts what is proposed to the day, an entry each.")
-            (Label . "Depreciate to")
-            (Name . depreciateTo)))
+            (Choices . fixedAssetNames)
+            (Control . select)
+            (Empty . "Asset\u2026")
+            (Hint . "A recurring journal, DEP- and the asset's name: a charge at each financial year end, posted as it falls due.")
+            (Label . "Schedule of")
+            (Name . bookAsset)))
         (- :Section
           (Columns . "name=Asset assetClass=Class inService=In_service cost=Cost accumulated=Depreciation bookValue=Book_value")
           (Each . heldAssets)

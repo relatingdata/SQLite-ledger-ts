@@ -157,7 +157,7 @@ down.
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
-| Fixed Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `depreciateFixedAssets`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
+| Depreciated Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `getDepreciationSchedule`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
 
 Each call does its whole operation in one transaction, posting what it
@@ -1207,9 +1207,9 @@ Depreciated Assets (`/gl/fixed-assets`) has five tabs. **Register** lists
 the assets (`formRecords.fixedAssets`) and buys one from a provider on a
 purchase invoice (**Purchase of Asset**: `formActions.acquireAsset`,
 `sources.assetClassNames`, `sources.providers`, `sources.taxRates`).
-**Depreciate** shows the depreciation proposed to a day
-(`formOutcomes.proposeDepreciation`, `previewDepreciation`) and posts it
-(`formActions.postDepreciation`). **Sale of Asset** lists the assets held
+**Depreciate** shows an asset's depreciation schedule, its recurring
+journal, year by year (`formOutcomes.depreciationSchedule`,
+`getDepreciationSchedule`). **Sale of Asset** lists the assets held
 with their depreciation and book value (`formRecords.heldAssets`) and
 sells one to a customer on a sales invoice, or scraps it
 (`formActions.disposeAsset`, `sources.fixedAssetNames`,

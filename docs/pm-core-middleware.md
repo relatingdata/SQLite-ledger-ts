@@ -859,18 +859,24 @@ purchase, so GST on a capital purchase is claimed and appears on the
 return and tax that cannot be claimed is part of the cost; the invoice
 is paid as any other. The asset keeps its class, `In Service`, `Cost`
 and `Residual`, and the invoice's entry (`invoice-entry`) is marked as
-its acquisition (`mark-asset-entry`). Each entry about an asset carries
+its acquisition (`mark-asset-entry`). Its depreciation is a recurring
+journal (`start-asset-schedule`, `DEP-<name>`, `asset-schedule`): yearly
+from its first financial year end (`book-year-start`: the business's
+Financial Year Start, else its depreciation prototype's Tax Year Start,
+else 01-01), as many times as its book schedule (`book-schedule`,
+`schedule-years`) has years, the template related to the asset so each
+occurrence's amount is that year's (`recurring-lines`); `post-due` posts
+each as it falls due, marked as the asset's depreciation. Each entry about an asset carries
 `Asset`, `Asset Event` (Acquired, Depreciated, Disposed) and `Asset
 Amount`, so what a ledger holds of an asset is read from its entries
-(`asset-history`, `asset-state`, `assets-of`), never stored.
-`proposed-depreciation` (`previewDepreciation`) proposes each held
-asset's depreciation from the day after it last was to a day
-(`book-depreciation`, `depreciation-amount`, by days of a 365-day year,
-never past the residual value; `next-day`, `prev-day`, `shift-day`),
-posting nothing; `depreciate-assets` (`depreciateFixedAssets`) posts it,
-`depreciation` (`DEP-<name>-<date>`: Depreciation debited, the
-accumulated depreciation credited). `dispose-asset`
-(`disposeFixedAsset`) depreciates it to the day; sold, it raises a sales
+(`asset-history`, `asset-state`, `assets-of`, leaving out what is
+reversed), never stored. `getDepreciationSchedule` shows the book
+schedule, each year Posted, To come or Ended. Nothing is removed:
+`dispose-asset` (`disposeFixedAsset`) reverses (`reverse-entry`) any
+occurrence dated after the day, ends the recurring journal on the day
+(`Ended`, which `occurrences-through` honours), and depreciates the part
+of the year to the day (`part-year-depreciation`, `depreciation`; dates
+by `next-day`, `prev-day`, `shift-day`); sold, it raises a sales
 invoice on account to the customer of the proceeds to the class's
 account, taxed by its code; then `asset-disposal` (`DISPOSAL-<name>`)
 takes the accumulated depreciation off and credits the class's account
@@ -879,7 +885,7 @@ Assets` or `Loss on Disposal of Assets`. Scrapped, there is no
 invoice. `listFixedAssets` lists them.
 
 Depreciation for tax is a schedule, not posted:
-`tax-depreciation-schedule` (`getTaxDepreciation`, `tax-years`) works
+`tax-depreciation-schedule` (`getTaxDepreciation`, `schedule-years`) works
 the class's tax method on the cost a tax year at a time (`year-end`,
 years starting on a day, MM-DD), the first year by its share of days
 held and a Table year by year. Depreciation prototypes (`Depreciation
@@ -894,7 +900,7 @@ at 100%, structures and buildings at 3%) and the United States' MACRS
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "fixed-assets" (`shared-fixtures/tests/fixed-assets.csv`, by `make test-steps`)
-- "a fixed asset is bought, depreciated in the books, scheduled for tax by its class, and disposed of at a gain or a loss" (`backend/test/core-api.test.ts`)
+- "a fixed asset is bought on a purchase invoice, depreciated by its recurring journal, scheduled for tax by its class, and sold on a sales invoice at a gain or a loss" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

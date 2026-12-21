@@ -197,18 +197,22 @@ account, paid later like any other, at its cost, with the day it went
 into service and its residual value. Given a tax code, the GST or VAT on
 it is claimed back and appears on the return (for Australia, in G10).
 
-The **Depreciate** tab first shows the **proposed depreciation** to a
-day: each asset from the day after it was last depreciated, by its
-class's method, and how much. **Post depreciation** then posts it, one
-entry each: Depreciation is charged and the class's accumulated
-depreciation grows.
+Buying an asset also schedules its depreciation as a **recurring
+journal**, DEP- and the asset's name, listed under Recurring
+Transactions: a charge at each financial year end, the first year by the
+days the asset was held, until it is written down to its residual value.
+Each year's charge posts when it falls due: Depreciation is charged and
+the class's accumulated depreciation grows. The **Depreciate** tab shows
+an asset's schedule, each year posted, to come, or ended.
 
 The **Sale of Asset** tab lists the assets held, with what each cost,
 its depreciation so far and its book value. Selling one to a customer
 raises a sales invoice for the proceeds, taxed by its code; with no
-customer it is scrapped. Either way it is depreciated to the day it
-goes, its cost and depreciation come off the books, and the gain or
-loss against what it sold for is shown.
+customer it is scrapped. Either way it is depreciated for the part of
+the year to the day it goes, its recurring journal ends that day, its
+cost and depreciation come off the books, and the gain or loss against
+what it sold for is shown. Nothing posted is ever removed: if the day is
+before a charge already posted, that charge is reversed.
 
 The **Tax Depreciation** tab shows an asset's depreciation for tax, year
 by year, by its class's tax method. It is a schedule for the tax return,

@@ -424,39 +424,53 @@ test('a tax prototype makes the codes, return boxes and authority; purchases cla
   assert.equal(ukBox('5'), '0');
 });
 
-test('a fixed asset is bought, depreciated in the books, scheduled for tax by its class, and disposed of at a gain or a loss', async () => {
+test('a fixed asset is bought on a purchase invoice, depreciated by its recurring journal, scheduled for tax by its class, and sold on a sales invoice at a gain or a loss', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
   assert.equal(readCsv((await ok('listDepreciationPrototypes')).slice(3)).length, 3);
-  // Australia: a $40,000 van, GST claimed as a capital purchase; straight
-  // line over 8 years in the books, diminishing value at 25% for tax.
-  await ok('createBusiness', 'Assets AU', '2026-27', 'sole trader', 'AUD', '', '');
+  // Australia: a $40,000 van bought on 1 July 2024, GST claimed as a capital
+  // purchase; straight line over 8 years, a charge each 30 June, posted by
+  // its recurring journal as it falls due; diminishing value at 25% for tax.
+  await ok('createBusiness', 'Assets AU', '2024-25', 'sole trader', 'AUD', '', '');
   await ok('switchSession', 'Assets AU', 'Actual');
   await ok('applyTaxPrototype', 'Assets AU', 'Australia: GST');
   assert.equal(await ok('applyDepreciationPrototype', 'Assets AU', 'Australia: ATO effective lives'), 'ok,5');
   await ok('createProviderSimple', 'Assets AU', 'Van Dealer', '');
   await ok('createCustomerSimple', 'Assets AU', 'Car Buyer', '');
-  assert.equal(await ok('acquireFixedAsset', 'Assets AU', 'Actual', 'Van', 'Motor vehicles (cars)', '4000000', '2026-07-01', '', 'GST on capital purchases', 'Van Dealer', 'VD-881'), 'ok,VD-881');
+  assert.equal(await ok('acquireFixedAsset', 'Assets AU', 'Actual', 'Van', 'Motor vehicles (cars)', '4000000', '2024-07-01', '', 'GST on capital purchases', 'Van Dealer', 'VD-881'), 'ok,VD-881');
   const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Assets AU', 'Actual', account, ''))[1]);
   assert.equal(await balance('Motor Vehicles'), 4000000);
-  const bas = readCsv((await ok('getTaxReturn', 'Assets AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).slice(3));
+  assert.equal(await balance('Van Dealer'), -4400000); // owed on the purchase invoice
+  const bas = readCsv((await ok('getTaxReturn', 'Assets AU', 'Actual', 'Australia', '2024-07-01', '2024-09-30')).slice(3));
   assert.equal(bas.find((b) => b.box === 'G10')?.amount, '4400000');
   assert.equal(bas.find((b) => b.box === '1B')?.amount, '400000');
-  assert.equal(await balance('Van Dealer'), -4400000); // owed on the purchase invoice
-  assert.deepEqual((await table('previewDepreciation', 'Assets AU', 'Actual', '2027-06-30')).map((d) => [d.asset, d.from, d.method, d.amount]), [['Van', '2026-07-01', 'Straight line', '500000']]);
-  assert.deepEqual((await table('depreciateFixedAssets', 'Assets AU', 'Actual', '2027-06-30')).map((d) => [d.asset, d.amount]), [['Van', '500000']]);
-  assert.deepEqual(await table('depreciateFixedAssets', 'Assets AU', 'Actual', '2027-06-30'), []);
+  const schedule = await table('getDepreciationSchedule', 'Assets AU', 'Actual', 'Van');
+  assert.equal(schedule.length, 8);
+  assert.deepEqual(schedule.slice(0, 3).map((y) => [y.yearEnd, y.depreciation, y.status]),
+    [['2025-06-30', '500000', 'Posted'], ['2026-06-30', '500000', 'Posted'], ['2027-06-30', '500000', 'To come']]);
+  assert.ok(readCsv((await ok('listRecurringJournals', 'Assets AU', 'Actual')).slice(3)).some((r) => r.reference === 'DEP-Van'));
+  assert.equal(await balance('Depreciation'), 1000000);
   const tax = await table('getTaxDepreciation', 'Assets AU', 'Actual', 'Van', '');
-  assert.deepEqual(tax.slice(0, 2).map((y) => [y.yearEnd, y.depreciation]), [['2027-06-30', '1000000'], ['2028-06-30', '750000']]);
-  // Sold for $32,000 at the end of 2027: 184 more days' depreciation, a loss.
-  assert.equal(await ok('disposeFixedAsset', 'Assets AU', 'Actual', 'Van', '2027-12-31', '3200000', 'Car Buyer', 'GST', '').then((b) => b.split(',')[2]), '-47945');
-  assert.equal(await balance('Car Buyer'), 3520000); // owes the sale and its GST
+  assert.deepEqual(tax.slice(0, 2).map((y) => [y.yearEnd, y.depreciation]), [['2025-06-30', '1000000'], ['2026-06-30', '750000']]);
+  // Sold for $27,000 plus GST on 20 December 2026: 173 days of the year's
+  // $5,000 charge, its recurring journal ended, a loss on its book value.
+  assert.equal(await ok('disposeFixedAsset', 'Assets AU', 'Actual', 'Van', '2026-12-20', '2700000', 'Car Buyer', 'GST', '').then((b) => b.split(',')[2]), '-63014');
+  assert.equal(await balance('Depreciation'), 1236986);
   assert.equal(await balance('Motor Vehicles'), 0);
   assert.equal(await balance('Accumulated Depreciation: Motor Vehicles'), 0);
-  assert.equal(await balance('Depreciation'), 752055);
-  assert.equal(await balance('Loss on Disposal of Assets'), 47945);
+  assert.equal(await balance('Loss on Disposal of Assets'), 63014);
+  assert.equal(await balance('Car Buyer'), 2970000); // owes the sale and its GST
+  assert.equal((await table('getDepreciationSchedule', 'Assets AU', 'Actual', 'Van'))[2].status, 'Ended');
   assert.equal((await table('listFixedAssets', 'Assets AU', 'Actual'))[0].status, 'Disposed');
+  // A disposal dated before a charge already posted: nothing is removed;
+  // the charge after the day is reversed, and the part year depreciated.
+  await ok('acquireFixedAsset', 'Assets AU', 'Actual', 'Old van', 'Motor vehicles (cars)', '800000', '2023-07-01', '', '', 'Van Dealer', '');
+  assert.equal(await balance('Depreciation'), 1236986 + 300000);
+  assert.equal(await ok('disposeFixedAsset', 'Assets AU', 'Actual', 'Old van', '2025-12-31', '', '', '', '').then((b) => b.split(',')[2]), '-549589');
+  assert.equal(await balance('Depreciation'), 1236986 + 250411);
+  assert.equal(await balance('Accumulated Depreciation: Motor Vehicles'), 0);
+  assert.deepEqual((await table('getDepreciationSchedule', 'Assets AU', 'Actual', 'Old van')).slice(0, 3).map((y) => y.status), ['Posted', 'Posted', 'Ended']);
   // United States: MACRS 5-year property, the half-year table year by year.
   await ok('createBusiness', 'Assets US', '2026', 'sole trader', 'USD', '', '');
   await ok('switchSession', 'Assets US', 'Actual');
