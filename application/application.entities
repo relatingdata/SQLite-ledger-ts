@@ -1114,6 +1114,14 @@
                      await postJournalEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger), v.fxCost ? Number(v.fxCost) : undefined);
                    }")
           (Doc . "/** Approves a staged entry (key: its reference): posts it. */"))
+        (provideForDebts :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.provideOn) throw new Invalid(t('Give the day to provide to.'));
+                     const done = await provideDoubtfulDebts(asBusinessName(c.business), asLedgerName(c.ledger), v.provideOn);
+                     return { message: `${t('Provision')} ${amount(done.required)}${done.change ? ` (${done.reference})` : ''}` };
+                   }")
+          (Doc . "/** Brings the Provision for Doubtful Debts to what is required on a day
+                   * (provideOn). */"))
         (receiveIntoStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
@@ -1165,6 +1173,15 @@
         (recordReceipt :Behaviour
           (Code . "(c, v) => recordSettlement(c, v, 'AR')")
           (Doc . "/** Records a customer's (party) receipt, as recordPayment. */"))
+        (recover :Behaviour
+          (Code . "async (c, v) => {
+                     const amountMinor = parseMinorUnits(v.recoverAmount ?? '');
+                     if (!(v.recoverInvoice ?? '').trim() || !v.recoverDate || !amountMinor || amountMinor <= 0) throw new Invalid(t('Enter the invoice, the day and the amount.'));
+                     const reference = await recoverDebt(asBusinessName(c.business), asLedgerName(c.ledger), v.recoverInvoice.trim(), v.recoverDate, String(amountMinor), (v.recoverInto ?? '').trim());
+                     return { message: `${t('Recovered.')} ${reference}` };
+                   }")
+          (Doc . "/** Records money received (recoverAmount) on a day (recoverDate) into an
+                   * account (recoverInto) for a debt written off (recoverInvoice). */"))
         (registerBankAccount :Behaviour
           (Code . "async (c, v) => {
                      if (!v.account || !v.scope) throw new Error('Account and scope are both required.');
@@ -1241,6 +1258,11 @@
                      await retireContactDetailType(asBusinessName(c.business), 'Contact Types', v.key);
                    }")
           (Doc . "/** Retires the contact type chosen (key: its name) from the business's list. */"))
+        (retireDoubtfulRule :Behaviour
+          (Code . "async (c, v) => {
+                     await setDoubtfulDebtRule(asBusinessName(c.business), v.key, '');
+                   }")
+          (Doc . "/** Retires the rule chosen (key: its days overdue). */"))
         (retirePersonType :Behaviour
           (Code . "async (c, v) => {
                      await retireContactDetailType(asBusinessName(c.business), 'Contact Person Types', v.key);
@@ -1304,6 +1326,14 @@
           (Doc . "/** The contact's (contact) details; an employee has a wage or a salary,
                    * never both (the wage wins). Its addresses, phones and contact people
                    * are kept as they are. */"))
+        (saveCustomerShare :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.shareCustomer) throw new Invalid(t('Choose the customer.'));
+                     await setDoubtfulPercent(asBusinessName(c.business), v.shareCustomer, (v.sharePercent ?? '').trim());
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** A customer's (shareCustomer) own share to provide for
+                   * (sharePercent). */"))
         (saveDefaultLanguage :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.defaultLanguage) return;
@@ -1312,6 +1342,14 @@
                    }")
           (Doc . "/** The language the login screen starts in for a new visitor
                    * (defaultLanguage). */"))
+        (saveDoubtfulRule :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.ruleDays ?? '').trim()) throw new Invalid(t('Give the days overdue.'));
+                     await setDoubtfulDebtRule(asBusinessName(c.business), v.ruleDays.trim(), (v.rulePercent ?? '').trim());
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** A share (rulePercent) of what is owed to provide for once overdue so
+                   * many days (ruleDays). */"))
         (saveEntity :Behaviour
           (Code . "async (_c, v) => {
                      const es = await getEntityTree();
@@ -1579,7 +1617,15 @@
                    }")
           (Doc . "/** Writes off broken, spoiled or expired stock: quantity of an item at
                    * a unit cost, charged to an expense account out of an inventory
-                   * account, with a reason, on a date (today when blank). */")))
+                   * account, with a reason, on a date (today when blank). */"))
+        (writeOffBadDebt :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.writeOffInvoice || !v.writeOffDate) throw new Invalid(t('Choose the invoice and the day.'));
+                     const done = await writeOffDebt(asBusinessName(c.business), asLedgerName(c.ledger), v.writeOffInvoice, v.writeOffDate);
+                     return { message: `${t('Written off.')} ${done.reference}: ${amount(done.amount)}${done.relief ? `, ${t('tax claimed back')} ${amount(done.relief)}` : ''}` };
+                   }")
+          (Doc . "/** Writes off what is still owed on a sales invoice (writeOffInvoice) on
+                   * a day (writeOffDate). */")))
       (formInitials :Behaviours (Type . "() => Values")
         (closeThrough :Behaviour
           (Code . "() => ({ throughDate: new Date().toISOString().slice(0, 10) })")
@@ -1656,6 +1702,17 @@
           (Doc . "/** A fixed asset's (bookAsset) depreciation schedule, its recurring
                    * journal: each financial year end, the charge and the book value,
                    * posted or to come. */"))
+        (doubtfulDebtsOn :Behaviour
+          (Code . "async (c, v) => {
+                     const rows = await getDoubtfulDebts(asBusinessName(c.business), asLedgerName(c.ledger), v.doubtfulOn ?? '');
+                     const total = rows.reduce((s, r) => s + r.provision, 0);
+                     return {
+                       title: `${t('Required')} ${amount(total)}`,
+                       lines: rows.map((r) => ({ label: `${r.reference} ${r.customer} (${r.overdue} ${t('days overdue')})`, value: `${r.percent}% ${t('of')} ${amount(r.outstanding)} = ${amount(r.provision)}` })),
+                       note: rows.length ? undefined : t('No doubtful debts.'),
+                     };
+                   }")
+          (Doc . "/** The receivables on a day (doubtfulOn) with a share to provide for. */"))
         (importEInvoice :Behaviour
           (Code . "async (c, v) => {
                      if (!v.xml || !v.provider) throw new Error(t('Provider'));
@@ -1831,6 +1888,13 @@
         (contactsTypes :Behaviour
           (Code . "async () => (await listContactTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
           (Doc . "/** The business's contact types. */"))
+        (doubtfulRules :Behaviour
+          (Code . "async (c) =>
+                     (await listDoubtfulDebtRules(asBusinessName(c.business))).map((r) => ({
+                       key: String(r.days), title: String(r.days), values: {}, options: {}, readonly: false,
+                       cells: { days: String(r.days), percent: `${r.percent}%` },
+                     }))")
+          (Doc . "/** The business's rules for doubtful debts. */"))
         (draftPayables :Behaviour
           (Code . "async (c) =>
                      (await listDraftInvoices(asBusinessName(c.business), asLedgerName(c.ledger), 'AP')).map((i) => ({
@@ -3543,6 +3607,9 @@
           (Doc . "/** The profit centers of a business (given as the first argument). */"))
         (providers :Behaviour
           (Code . "async (business) => named((await listContacts(asBusinessName(business), 'Provider')).map((name) => ({ name })))"))
+        (receivables :Behaviour
+          (Code . "async (business, ledger) => (await getAgedInvoices(asBusinessName(business), asLedgerName(ledger), 'AR')).map((r) => ({ value: r.reference, label: `${r.reference} ${r.counterparty} ${amount(r.outstanding_minor)}` }))")
+          (Doc . "/** The sales invoices with something owed. */"))
         (reconcilableAccounts :Behaviour
           (Code . "async (business) => (await getReconcilableAccounts(asBusinessName(business))).map((a) => ({ value: a, label: a }))")
           (Doc . "/** The accounts a bank statement can be reconciled against. */"))
@@ -6294,6 +6361,22 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . name)))
+      (getDoubtfulDebts :Call
+        (As . table)
+        (Client . getDoubtfulDebts)
+        (Do . (lambda (businessName ledger asOfDate)
+                ;; Each receivable on a day with a share to provide for
+                ;; (doubtful-debts).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"reference" #"customer" #"outstanding" #"overdue" #"percent" #"provision")
+                         (lists:map (lambda (r) (let (((tuple inv o d p v) r))
+                                                  (list (map-get inv 'reference) (map-get inv 'counterparty) (num o) (integer_to_binary d) (num p) (num v))))
+                                    (doubtful-debts i (if (blank? asOfDate) (today) (trimmed asOfDate))))))))
+        (Reads . "(f): { reference: string; customer: string; outstanding: number; overdue: number; percent: number; provision: number } => ({ reference: f.reference, customer: f.customer, outstanding: Number(f.outstanding), overdue: Number(f.overdue), percent: Number(f.percent), provision: Number(f.provision) })")
+        (Takes . "businessName: string, ledger: string, asOfDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . asOfDate)))
       (getEmployeeSchedule :Call
         (As . table)
         (Client . getEmployeeSchedule)
@@ -7657,6 +7740,18 @@
                                           (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id root) #"Depreciation Prototype"))))))))
         (Reads . "(f): { name: string; yearStart: string; source: string } => ({ name: f.name, yearStart: f.yearStart, source: f.source })")
         (Takes . ""))
+      (listDoubtfulDebtRules :Call
+        (As . table)
+        (Client . listDoubtfulDebtRules)
+        (Do . (lambda (businessName)
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"days" #"percent")
+                         (lists:map (lambda (r) (list (integer_to_binary (round (element 1 r))) (num (element 2 r)))) (doubtful-debt-rules i))))))
+        (Doc . "/** The business's rules for doubtful debts: days overdue, the share
+                 * provided for. */")
+        (Reads . "(f): { days: number; percent: number } => ({ days: Number(f.days), percent: Number(f.percent) })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listDraftInvoices :Call
         (Client . listDraftInvoices)
         (Do . (lambda (businessName ledger invoiceType)
@@ -8600,6 +8695,20 @@
                  * invoiced. */")
         (Reads . "(f) => ({ customer: f.customer, dispatches: f.dispatches ? f.dispatches.split(',') : [], amount_minor: Number(f.amount_minor), tax_minor: Number(f.tax_minor), })")
         (Takes . "business: BusinessName, ledger: LedgerName"))
+      (provideDoubtfulDebts :Call
+        (Client . provideDoubtfulDebts)
+        (Do . (lambda (businessName ledger asOfDate)
+                ;; The Provision for Doubtful Debts brought to what is
+                ;; required on a day (provide-doubtful-debts).
+                (let ((i (inst session businessName ledger)))
+                  (if (blank? asOfDate) (refuse #"Give the day to provide to."))
+                  (let (((tuple required held change ref) (core:transaction (core) (lambda () (provide-doubtful-debts i (trimmed asOfDate))))))
+                    (tuple 'row (list (num required) (num held) (num change) ref))))))
+        (Reads . "(f): { required: number; held: number; change: number; reference: string } => ({ required: Number(f[0]), held: Number(f[1]), change: Number(f[2]), reference: f[3] })")
+        (Takes . "businessName: string, ledger: string, asOfDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . asOfDate)))
       (receiveFromCustomerSimple :Call
         (Do . (lambda (businessName customerName reference amountMinor)
                 ;; A receipt from a customer, into the bank account in their currency.
@@ -8797,6 +8906,20 @@
         (- :Parameter (Name . "String(id)"))
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . "String(countedQuantity)")))
+      (recoverDebt :Call
+        (Client . recoverDebt)
+        (Do . (lambda (businessName ledger reference recoveryDate amountMinor paidInto)
+                ;; Money received for a debt written off (recover-debt).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (recover-debt i (trimmed reference) (trimmed recoveryDate) (n amountMinor) (trimmed paidInto)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, reference: string, recoveryDate: string, amountMinor: string, paidInto: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . recoveryDate))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . paidInto)))
       (registerBankAccount :Call
         (Client . registerBankAccount)
         (Do . (lambda (accountName businessName scopeName overdraftLimitMinor)
@@ -9266,6 +9389,31 @@
               (relate (core:installer (core)) (id (at (list #"Application" #"Languages"))) #"Default" language)))
         (Takes . "language: string")
         (- :Parameter (Name . language)))
+      (setDoubtfulDebtRule :Call
+        (Client . setDoubtfulDebtRule)
+        (Do . (lambda (businessName overdueDays percent)
+                ;; A rule for doubtful debts (set-doubtful-debt-rule).
+                (let ((i (inst session businessName 'undefined)))
+                  (core:transaction (core) (lambda () (set-doubtful-debt-rule i (trimmed overdueDays) (trimmed percent))))
+                  'ok)))
+        (Takes . "businessName: string, overdueDays: string, percent: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . overdueDays))
+        (- :Parameter (Name . percent)))
+      (setDoubtfulPercent :Call
+        (Client . setDoubtfulPercent)
+        (Do . (lambda (businessName customer percent)
+                ;; A customer's own share of what it owes to provide for,
+                ;; whatever its age; none, the rules alone.
+                (let ((i (inst session businessName 'undefined)))
+                  (if (andalso (not (blank? percent)) (orelse (=:= (to-number percent) 'undefined) (< (to-number percent) 0) (> (to-number percent) 100)))
+                    (refuse #"A share is a percentage, 0 to 100."))
+                  (core:transaction (core) (lambda () (relate i (id (contact i (trimmed customer))) #"Doubtful Percent" (if (blank? percent) 'null (trimmed percent)))))
+                  'ok)))
+        (Takes . "businessName: string, customer: string, percent: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . customer))
+        (- :Parameter (Name . percent)))
       (setEmployeeGroup :Call
         (Do . (lambda (businessName employeeName hierarchyName valueName) (set-group (inst session businessName 'undefined) employeeName hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -10033,6 +10181,20 @@
       (whoAmI :Call
         (Do . (lambda ()
                 (tuple 'row (list (map-get session 'user) (map-get session 'business) (map-get session 'ledger))))))
+      (writeOffDebt :Call
+        (Client . writeOffDebt)
+        (Do . (lambda (businessName ledger reference writeOffDate)
+                ;; What is still owed on a sales invoice written off
+                ;; (write-off-debt).
+                (let* ((i (inst session businessName ledger))
+                       ((tuple ref owed relief) (core:transaction (core) (lambda () (write-off-debt i (trimmed reference) (trimmed writeOffDate))))))
+                  (tuple 'row (list ref (num owed) (num relief))))))
+        (Reads . "(f): { reference: string; amount: number; relief: number } => ({ reference: f[0], amount: Number(f[1]), relief: Number(f[2]) })")
+        (Takes . "businessName: string, ledger: string, reference: string, writeOffDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . writeOffDate)))
       (writeOffItems :Call
         (Client . writeOffItems)
         (Do . (lambda (businessName ledger reference itemName quantity unitCostMinor writeOffExpenseAccount inventoryAccount reason transdate locationName)
@@ -11757,6 +11919,39 @@
                     (asset-disposal i (map 'asset a 'cost (map-get s 'cost) 'accumulated (map-get s 'accumulated)
                                            'proceeds proceeds 'gain gain 'date date))
                     (tuple ref gain))))))
+      (doubtful-debt-rules :Function
+        (Do . (lambda (i)
+                ;; The business's rules for doubtful debts, by days overdue:
+                ;; #(Days Percent), the fewest days first.
+                (case (existing-branch i #"Doubtful Debt Rules")
+                  ('undefined '())
+                  (root (lists:sort (lists:filtermap (lambda (r) (case (number-of (id r) #"Percent")
+                                                                   ('undefined 'false)
+                                                                   (p (tuple 'true (tuple (or-zero (number-of (id r) #"Overdue Days")) p)))))
+                                                     (things (id root) #"Doubtful Debt Rule"))))))))
+      (doubtful-debts :Function
+        (Do . (lambda (i as-of)
+                ;; Each receivable outstanding on a day, with its share to
+                ;; provide for: #(Invoice Outstanding Overdue Percent
+                ;; Provision), the provision on what is owed net of tax (the
+                ;; tax comes back when it is written off).
+                (lists:filtermap
+                  (lambda (row)
+                    (let* ((inv (map-get row 'invoice))
+                           (pct (doubtful-share i inv (map-get row 'overdue)))
+                           (provision (round-half-up (/ (* (net-share inv (map-get row 'outstanding)) pct) 100))))
+                      (if (> provision 0)
+                        (tuple 'true (tuple inv (map-get row 'outstanding) (map-get row 'overdue) pct provision))
+                        'false)))
+                  (aged i #"AR" as-of)))))
+      (doubtful-share :Function
+        (Do . (lambda (i inv overdue)
+                ;; The share of an invoice to provide for: its customer's own
+                ;; (Doubtful Percent), else the rule for the most days it is
+                ;; overdue by, the larger.
+                (let ((rule (lists:foldl (lambda (r acc) (if (>= overdue (element 1 r)) (element 2 r) acc)) 0 (doubtful-debt-rules i)))
+                      (own (or-zero (number-of (id (contact i (map-get inv 'counterparty))) #"Doubtful Percent"))))
+                  (max rule own)))))
       (due-date :Function
         (Do . (lambda (i inv)
                 (add-days (map-get inv 'date) (case (number-of (id (contact i (map-get inv 'counterparty))) #"Payment Terms Days") ('undefined 30) (t t))))))
@@ -12882,6 +13077,12 @@
                 ;; A comma-separated list of names.
                 (if (blank? text) '()
                   (lists:filter (lambda (s) (=/= s #"")) (lists:map (fun string trim 1) (binary:split text #"," '(global))))))))
+      (net-share :Function
+        (Do . (lambda (inv amount)
+                ;; The part of an amount owed on an invoice that is not its
+                ;; tax.
+                (let ((gross (+ (map-get inv 'total) (map-get inv 'tax))))
+                  (if (== gross 0) amount (round-half-up (/ (* amount (map-get inv 'total)) gross)))))))
       (next-day :Function (Do . (lambda (date) (shift-day date 1))))
       (next-occurrence :Function
         (Do . (lambda (r after)
@@ -13759,6 +13960,19 @@
       (prototype-of :Function (Do . (lambda (account) (related account #"Instance Of"))))
       (prototypes-root :Function
         (Do . (lambda (i) (ensure i #"Hierarchy Prototypes" (id (at (list #"Application")))))))
+      (provide-doubtful-debts :Function
+        (Do . (lambda (i as-of)
+                ;; The Provision for Doubtful Debts brought to what the rules
+                ;; and the customers' own shares require on a day
+                ;; (doubtful-debts): the difference charged to, or taken back
+                ;; from, Doubtful Debts (doubtful-debt-provision). #(Required
+                ;; Held Change Reference).
+                (let* ((required (sum (lambda (r) (element 5 r)) (doubtful-debts i as-of)))
+                       (held (provision-balance i as-of))
+                       (change (- required held)))
+                  (if (== change 0) (tuple required held 0 #"")
+                    (tuple required held change
+                           (name (doubtful-debt-provision i (map 'change change 'date as-of)))))))))
       ("provider?" :Function
         (Do . (lambda (i account-name)
                 (case (existing i #"Contacts" account-name)
@@ -13766,6 +13980,16 @@
                   (c (case (related (id c) #"Contact Type")
                        ('undefined 'false)
                        (t (=:= (case (related (id t) #"Instance Of") ('undefined (name t)) (o (name o))) #"Provider"))))))))
+      (provision-account :Function
+        (Do . (lambda (i)
+                ;; The allowance against receivables: an asset account,
+                ;; credited.
+                (pay-account i #"Provision for Doubtful Debts" #"Asset"))))
+      (provision-balance :Function
+        (Do . (lambda (i as-of)
+                ;; The Provision for Doubtful Debts held on a day (a credit,
+                ;; as a positive amount).
+                (- (maps:get (id (provision-account i)) (core:sums (core) (range 'undefined as-of) '()) 0)))))
       (quantity-account :Function
         (Do . (lambda (i group product unit)
                 ;; On Hand, Units Bought, Units Sold, On Order...: for an item,
@@ -13945,6 +14169,19 @@
                 (case (existing-branch i (value (id (at (list #"Application" #"Kinds" kind))) #"Under"))
                   ('undefined '())
                   (branch (things (id branch) kind))))))
+      (recover-debt :Function
+        (Do . (lambda (i reference date amount paid-into)
+                ;; Money received for a debt written off: into an account (Cash
+                ;; and Bank unless said); the tax relieved, in proportion, owed
+                ;; again; the rest to Bad Debts Recovered (bad-debt-recovery).
+                (let* ((inv (invoice i reference))
+                       (written (lists:filter (lambda (de) (=:= (value-or (id (element 2 de)) #"Written Off" #"") reference)) (ledger-entries i))))
+                  (if (=:= written '()) (refuse (cat (list reference #" is not written off."))))
+                  (if (not (andalso (is_integer amount) (> amount 0))) (refuse #"Recover more than nothing."))
+                  (let* ((code (map-get inv 'tax-code))
+                         (tax (if (tax-code? i code) (- amount (net-share inv amount)) 0))
+                         (e (bad-debt-recovery i (map 'invoice inv 'amount amount 'tax tax 'code code 'paid-into paid-into 'date date))))
+                    (name e))))))
       (recurring-journals :Function
         (Do . (lambda (i)
                 (lists:sort (lambda (a b) (=< (tuple (map-get a 'start) (map-get a 'reference)) (tuple (map-get b 'start) (map-get b 'reference))))
@@ -14414,6 +14651,17 @@
                         (refuse (cat (list contact-name #" already has postings in " current #": its currency cannot change."))))
                       (if (andalso (=/= code home) (not (lists:member code (secondary-currencies i)))) (add-currency i code))
                       (relate i (id account) #"Unit" (if (=:= code home) 'null code))))))))
+      (set-doubtful-debt-rule :Function
+        (Do . (lambda (i days percent)
+                ;; A share of what is owed, net of tax, provided for once a debt
+                ;; is so many days overdue; no share retires the rule.
+                (if (orelse (=:= (to-number days) 'undefined) (< (to-number days) 0)) (refuse #"Give the days overdue."))
+                (if (andalso (not (blank? percent)) (orelse (=:= (to-number percent) 'undefined) (< (to-number percent) 0) (> (to-number percent) 100)))
+                  (refuse #"A share is a percentage, 0 to 100."))
+                (let ((r (thing-in i #"Doubtful Debt Rules" (cat (list (string:trim days) #" days")) #"Doubtful Debt Rule")))
+                  (relate i (id r) #"Overdue Days" (string:trim days))
+                  (relate i (id r) #"Percent" (if (blank? percent) 'null (string:trim percent)))
+                  'ok))))
       (set-employee-manager :Function
         (Do . (lambda (i employee-name manager-name)
                 (let ((employee (contact i employee-name))
@@ -15698,6 +15946,28 @@
                       ('true (within-value? (related (id v) hierarchy-name) f hierarchy-name))))))
       (words-of :Function
         (Do . (lambda (vocabulary) (if (=:= vocabulary 'undefined) '() (things (id vocabulary) #"Word")))))
+      (write-off-debt :Function
+        (Do . (lambda (i reference date)
+                ;; What is still owed on a sales invoice written off: the
+                ;; customer credited; its tax back from its tax code's account
+                ;; (relief, on the return as a negative sale); the rest against
+                ;; the Provision for Doubtful Debts as far as it goes, then to
+                ;; Bad Debts (bad-debt-write-off). The invoice is settled by it.
+                ;; #(Reference Amount Relief).
+                (let* ((inv (invoice i reference))
+                       (_ (if (=/= (map-get inv 'type) #"AR") (refuse #"Only what customers owe is written off.")))
+                       (_ (if (blank? date) (refuse #"Give the day it is written off.")))
+                       (owed (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv 'undefined))))
+                  (if (=< owed 0) (refuse (cat (list reference #" has nothing owed."))))
+                  (let* ((net (net-share inv owed))
+                         (tax (- owed net))
+                         (code (map-get inv 'tax-code))
+                         (relief (if (andalso (> tax 0) (tax-code? i code)) tax 0))
+                         (from-provision (min (+ net (- tax relief)) (max 0 (provision-balance i date))))
+                         (e (bad-debt-write-off i (map 'invoice inv 'owed owed 'relief relief 'code code 'net net
+                                                       'from-provision from-provision 'date date))))
+                    (add-allocation i (map-get inv 'id) (name e) owed date)
+                    (tuple (name e) owed relief))))))
       (xml-escape :Function
         (Do . (lambda (text)
                 (lists:foldl (lambda (p t) (binary:replace t (element 1 p) (element 2 p) '(global))) text
@@ -15743,6 +16013,7 @@
       ("Count Line")
       ("Credit Note")
       ("Depreciation Prototype")
+      ("Doubtful Debt Rule")
       (Entry)
       ("Exchange Rate")
       (Field)
@@ -15841,6 +16112,7 @@
         (- :"Menu Link" (Href . "/arap/ar-sale") (Label . Sale))
         (- :"Menu Link" (Href . "/arap/cash-sale") (Label . "Cash Sale"))
         (- :"Menu Link" (Href . "/arap/ar-receipt") (Label . Receipt))
+        (- :"Menu Link" (Href . "/arap/bad-debts") (Label . "Bad Debts"))
         (- :"Menu Link" (Href . "/invoices?type=AR") (Label . "Sales Invoices"))
         (- :"Menu Link" (Href . "/stock/so") (Label . "Sales Order"))
         (- :"Menu Link" (Href . "/arap/quotations") (Label . Quotation))
@@ -16322,6 +16594,41 @@
                   (credit (pay-account i #"Gain on Disposal of Assets" #"Income") (max gain 0))
                   (debit (pay-account i #"Loss on Disposal of Assets" #"Expense") (max (- gain) 0)))
                 (relations (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Disposed") (tuple #"Asset Amount" (num proceeds)))))))
+      (bad-debt-recovery :Posting
+        (Do . (posting (invoice amount tax code paid-into &optional date)
+                ;; A debt written off, recovered: the money into an account,
+                ;; the tax relieved owed again, the rest Bad Debts Recovered
+                ;; (income).
+                (reference (free-reference i (cat (list #"RECOVERED-" (map-get invoice 'reference)))))
+                (date date)
+                (lines
+                  (debit (account-named i (paid-from-name i paid-into)) amount)
+                  (credit (account-named i (if (> tax 0) (element 4 (tax-rate i code)) #"Sales Tax Payable")) tax)
+                  (credit (pay-account i #"Bad Debts Recovered" #"Income") (- amount tax)))
+                (relations (++ (list (tuple #"Recovered" (map-get invoice 'reference)))
+                               (if (> tax 0)
+                                 (list (tuple #"Tax Code" code) (tuple #"Tax Side" #"Sales") (tuple #"Tax Net" (num (- amount tax)))
+                                       (tuple #"Tax Amount" (num tax)) (tuple #"Tax Claimable" (num 0)) (tuple #"Tax Reverse" (num 0)))
+                                 '()))))))
+      (bad-debt-write-off :Posting
+        (Do . (posting (invoice owed relief code net from-provision &optional date)
+                ;; A debt written off: the customer credited what is owed; the
+                ;; tax relieved debited to its code's account; the rest to the
+                ;; Provision for Doubtful Debts as far as it goes, then Bad
+                ;; Debts.
+                (where (tax-account (if (> relief 0) (element 4 (tax-rate i code)) #"Sales Tax Payable")))
+                (reference (free-reference i (cat (list #"WRITE-OFF-" (map-get invoice 'reference)))))
+                (date date)
+                (lines
+                  (credit (contact-account i (contact i (map-get invoice 'counterparty))) owed)
+                  (debit (account-named i tax-account) relief)
+                  (debit (provision-account i) from-provision)
+                  (debit (pay-account i #"Bad Debts" #"Expense") (- owed relief from-provision)))
+                (relations (++ (list (tuple #"Written Off" (map-get invoice 'reference)) (tuple #"Counterparty" (id (contact i (map-get invoice 'counterparty)))))
+                               (if (> relief 0)
+                                 (list (tuple #"Tax Code" code) (tuple #"Tax Side" #"Sales") (tuple #"Tax Net" (num (- (- owed relief))))
+                                       (tuple #"Tax Amount" (num (- relief))) (tuple #"Tax Claimable" (num 0)) (tuple #"Tax Reverse" (num 0)))
+                                 '()))))))
       (bank-items :Posting
         (Do . (posting (account statement-date postings)
                 ;; The bank's own items on a statement (fees, interest) as
@@ -16459,6 +16766,18 @@
                   (debit (pay-account i #"Depreciation" #"Expense") amount)
                   (credit (account-named i (accumulated-name account)) amount))
                 (relations (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Depreciated") (tuple #"Asset Amount" (num amount)))))))
+      (doubtful-debt-provision :Posting
+        (Do . (posting (change &optional date)
+                ;; The Provision for Doubtful Debts raised (or lowered) to what
+                ;; is required: Doubtful Debts (an expense) debited (or
+                ;; credited).
+                (reference (free-reference i (cat (list #"PROVISION-" date))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Doubtful Debts" #"Expense") (max change 0))
+                  (credit (provision-account i) (max change 0))
+                  (credit (pay-account i #"Doubtful Debts" #"Expense") (max (- change) 0))
+                  (debit (provision-account i) (max (- change) 0))))))
       (freight :Posting
         (Do . (posting (dispatch freight &optional date)
                 ;; Freight paid to ship a dispatch: Freight Out (an expense)
@@ -18049,6 +18368,118 @@
           (Name . quantity))
         (- :Column (Control . money) (Label . "Unit price") (Name . unitPriceMinor))
         (- :Column (Control . storage-badge) (Label . Storage) (Name . storage)))
+      ("/arap/bad-debts" :Screen
+        (Intro . "Debts the business may not be paid. Its rules say what share of what is owed, net of tax, to provide for once a debt is so many days overdue; a customer may have its own share. Providing brings the Provision for Doubtful Debts to what is required on a day. A debt written off is taken from the customer, its tax claimed back on the tax return, the rest against the provision, then to Bad Debts. Money received later for it is Bad Debts Recovered, its tax owed again.")
+        (Tabs . "provide=Provision writeoff=Write_Off rules=Rules")
+        (Template . forms)
+        (Title . "Bad Debts")
+        (- :Section
+          (Name . doubtful)
+          (Outcome . doubtfulDebtsOn)
+          ("Result Class" . "card doubtful-debts")
+          ("Submit Label" . "Show doubtful debts")
+          (Tab . provide)
+          (Title . "Doubtful debts")
+          (a0 :Field (Control . date) (Default . today) (Label . "Doubtful on") (Name . doubtfulOn)))
+        (- :Section
+          (Action . provideForDebts)
+          (Name . provide)
+          ("Submit Label" . Provide)
+          (Tab . provide)
+          (Title . "Provide for doubtful debts")
+          (a0 :Field
+            (Control . date)
+            (Default . today)
+            (Hint . "The provision is raised or lowered to what the rules require on the day.")
+            (Label . "Provide on")
+            (Name . provideOn)))
+        (- :Section
+          (Action . writeOffBadDebt)
+          (Name . writeoff)
+          ("Submit Label" . "Write off")
+          (Tab . writeoff)
+          (Title . "Write off a debt")
+          (a0 :Field
+            (Choices . receivables)
+            (Control . select)
+            (Empty . "Invoice\u2026")
+            (Label . "Invoice to write off")
+            (Name . writeOffInvoice))
+          (a1 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Written off on")
+            (Name . writeOffDate)))
+        (- :Section
+          (Action . recover)
+          (Name . recover)
+          ("Submit Label" . Recover)
+          (Tab . writeoff)
+          (Title . "Recover a debt written off")
+          (a0 :Field
+            (Label . "Invoice recovered")
+            (Name . recoverInvoice)
+            (Placeholder . "e.g. INV-1077")
+            (Reset . yes))
+          (a1 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Received on")
+            (Name . recoverDate))
+          (a2 :Field
+            (Label . "Amount received")
+            (Name . recoverAmount)
+            (Placeholder . "e.g. 200.00")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Cash and Bank unless said.")
+            (Label . "Received into")
+            (Name . recoverInto)
+            (Placeholder . "e.g. Cheque account")
+            (Reset . yes)))
+        (- :Section
+          (Action . retireDoubtfulRule)
+          (Columns . "days=Days_overdue percent=Provided")
+          (Each . doubtfulRules)
+          ("Empty Text" . "No rules yet.")
+          (Name . rules)
+          ("Submit Label" . Retire)
+          (Tab . rules)
+          (Title . Rules))
+        (- :Section
+          (Action . saveDoubtfulRule)
+          (Name . addRule)
+          ("Submit Label" . "Save rule")
+          (Tab . rules)
+          (Title . "Add or change a rule")
+          (a0 :Field
+            (Label . "Days overdue")
+            (Name . ruleDays)
+            (Placeholder . "e.g. 90")
+            (Reset . yes))
+          (a1 :Field
+            (Label . "Share provided (%)")
+            (Name . rulePercent)
+            (Placeholder . "e.g. 25")
+            (Reset . yes)))
+        (- :Section
+          (Action . saveCustomerShare)
+          (Name . customerShare)
+          ("Submit Label" . "Save share")
+          (Tab . rules)
+          (Title . "A customer's own share")
+          (a0 :Field
+            (Choices . customers)
+            (Control . select)
+            (Empty . "Customer\u2026")
+            (Label . "Doubtful customer")
+            (Name . shareCustomer))
+          (a1 :Field
+            (Hint . "Whatever the age of its debts; empty, the rules alone.")
+            (Label . "Customer's share (%)")
+            (Name . sharePercent)
+            (Placeholder . "e.g. 50")
+            (Reset . yes))))
       ("/arap/cash-purchase" :Screen
         ("Fail Text" . "Could not complete this purchase.")
         (Intro . "A purchase from the 'Cash' provider \u2014 posted exactly like any on-account purchase, then paid off in full the same instant, so the balance is real even if only for a moment. Choose any real location to receive stock at, including a warehouse \u2014 possibly the start of a real wholesale channel.")

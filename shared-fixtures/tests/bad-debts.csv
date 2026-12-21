@@ -1,0 +1,24 @@
+# Bad debts as data: the business's own rules provide for a tenth of what
+# is owed, net of GST, once 30 days overdue and half once 90. Two sales of
+# $1,000 and $2,000 plus GST, long overdue, need $1,500 provided. The
+# $2,200 owed by a customer gone is written off: its $200 GST claimed back
+# on the return, $2,000 from the provision; $550 received for it later is
+# $500 recovered and $50 GST owed again.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST","@api"
+"Create Customer","${business}","Slow Co","","@api"
+"Create Customer","${business}","Gone Co","","@api"
+"Set Doubtful Debt Rule","${business}","30","10"
+"Set Doubtful Debt Rule","${business}","90","50"
+"Page Shows","table","50%"
+"Create Taxed Sales Invoice","${business}","Slow Co","INV-S1","100000","GST","@api"
+"Post Sales Invoice","${business}","INV-S1","@api"
+"Create Taxed Sales Invoice","${business}","Gone Co","INV-G1","200000","GST","@api"
+"Post Sales Invoice","${business}","INV-G1","@api"
+"Open Page","/arap/bad-debts"
+"Fill","fieldset:has(> legend:text-is('Doubtful on')) input","2030-12-31"
+"Click","button:has-text('Show doubtful debts')"
+"Page Shows",".doubtful-debts","1500.00"
+"Provide For Doubtful Debts","${business}","","2030-12-31"
+"Write Off Debt","${business}","","INV-G1","2030-12-31"
+"Recover Debt","${business}","","INV-G1","2031-01-10","55000",""

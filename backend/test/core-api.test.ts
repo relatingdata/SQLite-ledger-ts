@@ -588,6 +588,54 @@ test('a loan is drawn, repaid by its recurring journal with interest on what is 
   assert.equal((await call(token, 'borrowLoan', 'Loans AU', 'Actual', 'Bad', 'Big Bank', '100000', '5', '2026-01-01', '12', 'fortnightly', '', '', '', '')).status, 400);
 });
 
+test('doubtful debts are provided for by the business\'s own rules, written off with their GST claimed back, and recovered', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  await ok('createBusiness', 'Debts AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Debts AU', 'Actual');
+  await ok('applyTaxPrototype', 'Debts AU', 'Australia: GST');
+  await ok('createCustomerSimple', 'Debts AU', 'Slow Co', '');
+  await ok('createCustomerSimple', 'Debts AU', 'Gone Co', '');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Debts AU', 'Actual', account, ''))[1]);
+  // The business's own rules: a tenth of what is owed, net of GST, once 30
+  // days overdue; half once 90.
+  await ok('setDoubtfulDebtRule', 'Debts AU', '30', '10');
+  await ok('setDoubtfulDebtRule', 'Debts AU', '90', '50');
+  await ok('setDoubtfulDebtRule', 'Debts AU', '60', '20');
+  await ok('setDoubtfulDebtRule', 'Debts AU', '60', ''); // retired
+  assert.deepEqual(readCsv((await ok('listDoubtfulDebtRules', 'Debts AU')).slice(3)).map((r) => [r.days, r.percent]), [['30', '10'], ['90', '50']]);
+  await ok('createTaxedSalesInvoiceSimple', 'Debts AU', 'Slow Co', 'INV-S1', '100000', 'GST');
+  await ok('postSalesInvoiceSimple', 'Debts AU', 'INV-S1');
+  await ok('createTaxedSalesInvoiceSimple', 'Debts AU', 'Gone Co', 'INV-G1', '200000', 'GST');
+  await ok('postSalesInvoiceSimple', 'Debts AU', 'INV-G1');
+  // 95 days overdue: half of each, and all of Gone Co's, its own share.
+  const later = day(30 + 95);
+  await ok('setDoubtfulPercent', 'Debts AU', 'Gone Co', '100');
+  const doubtful = readCsv((await ok('getDoubtfulDebts', 'Debts AU', 'Actual', later)).slice(3));
+  assert.deepEqual(doubtful.map((d) => [d.reference, d.percent, d.provision]).sort(), [['INV-G1', '100', '200000'], ['INV-S1', '50', '50000']]);
+  assert.equal(await ok('provideDoubtfulDebts', 'Debts AU', 'Actual', later).then((b) => b.split(',').slice(1, 4).join(',')), '250000,0,250000');
+  assert.equal(await balance('Provision for Doubtful Debts'), -250000);
+  assert.equal(await balance('Doubtful Debts'), 250000);
+  // Gone Co's debt written off: its $200 GST claimed back, the rest from the
+  // provision.
+  assert.equal(await ok('writeOffDebt', 'Debts AU', 'Actual', 'INV-G1', later).then((b) => b.split(',').slice(2).join(',')), '220000,20000');
+  assert.equal(await balance('Gone Co'), 0);
+  assert.equal(await balance('Provision for Doubtful Debts'), -50000);
+  assert.equal(await balance('Bad Debts'), 0);
+  const bas = readCsv((await ok('getTaxReturn', 'Debts AU', 'Actual', 'Australia', day(0), later)).slice(3));
+  assert.equal(bas.find((b) => b.box === '1A')?.amount, '10000');
+  assert.equal(readCsv((await ok('getAgedInvoices', 'Debts AU', 'Actual', 'AR', later)).slice(3)).some((r) => r.reference === 'INV-G1'), false);
+  // Already provided for, providing again changes nothing.
+  assert.equal(await ok('provideDoubtfulDebts', 'Debts AU', 'Actual', later).then((b) => b.split(',')[3]), '0');
+  // $550 received later: $50 of it GST owed again, $500 recovered.
+  await ok('recoverDebt', 'Debts AU', 'Actual', 'INV-G1', day(30 + 105), '55000', '');
+  assert.equal(await balance('Bad Debts Recovered'), -50000);
+  assert.equal(await balance('GST Payable'), -(10000 + 20000 - 20000 + 5000));
+  assert.equal((await call(token, 'recoverDebt', 'Debts AU', 'Actual', 'INV-S1', later, '100', '')).status, 400);
+  assert.equal((await call(token, 'writeOffDebt', 'Debts AU', 'Actual', 'INV-G1', later)).status, 400);
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');

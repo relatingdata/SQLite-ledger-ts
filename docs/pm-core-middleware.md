@@ -915,6 +915,39 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "fixed-assets" (`shared-fixtures/tests/fixed-assets.csv`, by `make test-steps`)
 - "a fixed asset is bought on a purchase invoice, depreciated by its recurring journal, scheduled for tax by its class, and sold on a sales invoice at a gain or a loss" (`backend/test/core-api.test.ts`)
 
+## Bad and doubtful debts
+
+The business's rules for doubtful debts (kind `Doubtful Debt Rule`,
+under `Doubtful Debt Rules`; `set-doubtful-debt-rule`,
+`setDoubtfulDebtRule`, `doubtful-debt-rules`, `listDoubtfulDebtRules`)
+each say what share (`Percent`) to provide for once a debt is so many
+days overdue (`Overdue Days`); no share retires a rule. A customer may
+have its own share whatever the age (`Doubtful Percent`,
+`setDoubtfulPercent`); the larger applies (`doubtful-share`).
+`doubtful-debts` (`getDoubtfulDebts`) takes each receivable outstanding
+on a day (`aged`) and its share of what is owed net of tax
+(`net-share`: the tax comes back when written off).
+`provide-doubtful-debts` (`provideDoubtfulDebts`) brings the Provision
+for Doubtful Debts (`provision-account`, held `provision-balance`) to
+the total, the difference to Doubtful Debts (`doubtful-debt-provision`,
+`PROVISION-<date>`).
+
+`write-off-debt` (`writeOffDebt`, `bad-debt-write-off`,
+`WRITE-OFF-<invoice>`) credits the customer what is still owed on a
+sales invoice; its tax (if the invoice has a tax code) is debited to the
+code's account, the entry carrying the code with a negative sale
+(`Tax Net`, `Tax Amount`), so the return claims it back; the rest from
+the provision as far as it goes, then Bad Debts. The write-off is
+allocated to the invoice (`add-allocation`), which is then settled, and
+the entry is marked `Written Off`. `recover-debt` (`recoverDebt`,
+`bad-debt-recovery`, `RECOVERED-<invoice>`) takes money later received
+for a debt written off into an account; its tax in proportion owed
+again (a positive sale on the return), the rest Bad Debts Recovered.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "bad-debts" (`shared-fixtures/tests/bad-debts.csv`, by `make test-steps`)
+- "doubtful debts are provided for by the business's own rules, written off with their GST claimed back, and recovered" (`backend/test/core-api.test.ts`)
+
 ## Loans and interest
 
 A loan (kind `Loan`, in the ledger's own register, `loans-root`, `loan`)

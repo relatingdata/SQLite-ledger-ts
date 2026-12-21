@@ -157,6 +157,7 @@ down.
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
+| Bad Debts (`/arap/bad-debts`) | `getDoubtfulDebts`, `provideDoubtfulDebts`, `writeOffDebt`, `recoverDebt`, `listDoubtfulDebtRules`, `setDoubtfulDebtRule`, `setDoubtfulPercent` |
 | Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |
 | Depreciated Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `getDepreciationSchedule`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
@@ -1236,6 +1237,15 @@ starts from a prototype (`formActions.useDepreciationPrototype`,
 (`formRecords.assetClasses`) and saves one (`formActions.saveAssetClass`).
 **Tax Depreciation** shows an asset's schedule
 (`formOutcomes.taxDepreciation`).
+
+Bad Debts (`/arap/bad-debts`) has three tabs. **Provision** shows the
+doubtful debts on a day (`formOutcomes.doubtfulDebtsOn`) and provides for
+them (`formActions.provideForDebts`). **Write Off** writes off a sales
+invoice (`formActions.writeOffBadDebt`, `sources.receivables`) and
+recovers one written off (`formActions.recover`). **Rules** lists the
+rules (`formRecords.doubtfulRules`, `formActions.retireDoubtfulRule`),
+saves one (`formActions.saveDoubtfulRule`) and a customer's own share
+(`formActions.saveCustomerShare`, `sources.customers`).
 
 Loans (`/gl/loans`) has four tabs. **Loans** lists them
 (`formRecords.loans`) and borrows one (`formActions.borrowMoney`,

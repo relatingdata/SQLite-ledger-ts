@@ -1201,6 +1201,26 @@ The **Tax Depreciation** tab shows an asset's depreciation for tax, year
 by year, by its class's tax method. It is a schedule for the tax return,
 and is not posted.
 
+## Bad and doubtful debts
+
+Bad Debts (under Accounts Receivable) deals with what customers may never
+pay. Its **Rules** are the business's own: once a debt is so many days
+overdue, what share of it, net of GST or VAT, to provide for (say a tenth
+at 30 days, half at 90). A customer can be given its own share, whatever
+the age of its debts.
+
+**Show doubtful debts** lists each sales invoice outstanding on a day
+with the share to provide for; **Provide** raises or lowers the
+Provision for Doubtful Debts to the total, charging the difference to
+Doubtful Debts.
+
+**Write off a debt** takes what is still owed on a sales invoice off the
+customer: the GST or VAT on it is claimed back on the tax return, the
+rest comes from the provision as far as it goes and then is charged to
+Bad Debts, and the invoice is settled. Money received later for a debt
+written off is **recovered**: Bad Debts Recovered, with its share of the
+tax owed again.
+
 ## Loans and interest
 
 Loans (under General Ledger) keeps what the business has borrowed.

@@ -63,6 +63,7 @@ frontend/src/routes/setup/hierarchy/+page.svelte
 frontend/src/routes/setup/location-rules/+page.svelte
 frontend/src/routes/gl/fixed-assets/+page.svelte
 frontend/src/routes/gl/loans/+page.svelte
+frontend/src/routes/arap/bad-debts/+page.svelte
 frontend/src/routes/setup/contact-types/+page.svelte
 frontend/src/routes/setup/translations/+page.svelte
 frontend/src/routes/setup/users/+page.svelte
