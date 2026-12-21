@@ -830,6 +830,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "cash-sale-storage-origin" (`shared-fixtures/tests/cash-sale-storage-origin.csv`)
 - "contact-addresses-by-keyboard" (`shared-fixtures/tests/contact-addresses-by-keyboard.csv`)
 - "contact-persons" (`shared-fixtures/tests/contact-persons.csv`)
+- "contact-types" (`shared-fixtures/tests/contact-types.csv`)
 - "contacts-focus" (`shared-fixtures/tests/contacts-focus.csv`)
 - "classification-as-data-matches-built-in" (`shared-fixtures/tests/classification-as-data-matches-built-in.csv`)
 - "e-invoice-export-and-import" (`shared-fixtures/tests/e-invoice-export-and-import.csv`)

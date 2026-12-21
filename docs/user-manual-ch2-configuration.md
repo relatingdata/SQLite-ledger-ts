@@ -198,7 +198,8 @@ Zealand's GST, Canada's GST/HST, British Columbia's PST and California's
 sales tax.
 
 The **Returns** tab shows each jurisdiction, its authority and the date
-it is settled through. **Show return** works out its return for a
+it is settled through in this ledger (each ledger, Actual or a budget,
+settles its own returns). **Show return** works out its return for a
 period: each box's **formula** adds and takes away terms such as
 `sales.tax` (the tax on sales), `purchases.claimable` (the tax claimed
 on purchases), `purchases.gross:GST on capital purchases` (only that
@@ -266,6 +267,19 @@ Nothing labeled plainly "Contacts" is ever shown --- and that's deliberate, the 
 Creating "a new vendor" on the Vendors screen means, underneath: a real, named party is created, then tagged as a real **Vendor** --- never shown or asked about directly, the same way choosing "Billing" for an address never asks about the word "Address" first. The same real party, tagged as a real **Employee** too, would then genuinely appear on both real screens, its own real, shared name, address, and phone number never duplicated or re-entered.
 
 **A real, open, genuinely unresolved question**: two real, different employees --- housemates, a couple --- can genuinely share one real home address, or one real home phone number. Today, each real employee's own address or phone number is its own, real, entirely independent record, even when the values happen to be identical --- there's no real way, yet, for two, separate people to genuinely share one, single record. Whether that's genuinely fine (most real-world systems already work this way) or whether a real, further sharing mechanism is actually needed is a real decision still to be made, not yet resolved.
+
+## Contact, address and phone types
+
+Contact Types (under Setup) holds the kinds of contact, contact person,
+address and phone the business uses, on four tabs. The application
+offers some (Customer, Provider, Employee and Manufacturer; Billing,
+Delivery, Shipping and Registered Office; Mobile, Landline, Home, Fax
+and Toll-Free); the business adds its own and **Retire**s those it does
+not use. Nothing is removed: a contact, an address or a phone of a
+retired type keeps it, and adding the type again brings it back. A new
+contact type names the **header account** its contacts' own accounts go
+under: Accounts Receivable for those who owe the business, Accounts
+Payable for those it owes.
 
 ## Contacts --- a real, named person, under a real, direct role
 

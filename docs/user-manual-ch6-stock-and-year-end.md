@@ -188,9 +188,18 @@ books and, separately, for tax. **Start from a prototype** on the Asset
 Classes tab makes a country's classes the business's own: Australia's
 effective lives (diminishing value for tax), the United Kingdom's
 capital allowances (the main pool at 18%, the special rate pool at 6%,
-full expensing), or the United States' MACRS tables. A business can add
-its own classes, by straight line over a life, diminishing value at a
-rate, or a table of each year's percentage of the cost.
+full expensing), or the United States' MACRS tables (buildings by the
+mid-month convention). A business can add its own classes, by straight
+line over a life, diminishing value at a rate, or a table of each year's
+percentage of the cost. Each ledger keeps its own register of assets.
+
+A class whose tax method is **Pool** puts its assets in a named **tax
+pool**, as the United Kingdom's main and special rate pools are: the
+**Tax pool** section of the Tax Depreciation tab shows each year's
+opening balance, the assets added at cost, those sold taken off at what
+they sold for, the writing down allowance and the closing balance. A
+pool no bigger than its small pool amount is written off whole, and one
+taken below nothing by a sale gives a balancing charge.
 
 **Purchase of Asset** buys it from a provider: a purchase invoice on
 account, paid later like any other, at its cost, with the day it went

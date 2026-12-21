@@ -18,7 +18,7 @@ vocabulary and translation entities, by key.
 | `Components` | Shared component in `frontend/src/lib/components` | The component's source (see below) |
 | `Screens` | Page in `frontend/src/routes`, named by route | The page's source |
 | `Languages`, `Menu` | The languages (`Direction`, the default on `Languages`) and the menu's sections and links (`Href`, `Label`, `Required Roles`) | Written here; the core loads them at installation |
-| `Contact Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types a contact (with its `Header Account`), address, phone or contact person can be | Written here; the core loads them at installation |
+| `Contact Types`, `Address Types`, `Phone Types`, `Contact Person Types` | The types the application offers a contact (with its `Header Account`), address, phone or contact person; each business adds its own and retires those it does not use (Contact Types, `/setup/contact-types`) | Written here; the core loads them at installation |
 | `Business Types` | Business type (kind `Business Type`), which is its chart of accounts: its accounts below it (kind `Account`, `(Header . yes)` on a header) | Written here; the core loads it at installation (*Core Middleware*) |
 | `Kinds` | Kind of thing | Written here. A record kind (`Location`, `Item`) also declares where a business keeps its records (`Under`, a branch) and their fields in order (kind `Field`): `Name` (the column a call reads it as), `Relation` (the relation that holds it) and, for a field that names another thing, `Within` (the branch that thing is found in). See "Record kinds" below |
 

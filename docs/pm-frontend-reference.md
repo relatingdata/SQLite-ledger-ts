@@ -841,6 +841,22 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "contact-addresses-by-keyboard" (`shared-fixtures/tests/contact-addresses-by-keyboard.csv`)
 - "contact-persons" (`shared-fixtures/tests/contact-persons.csv`)
 
+Contact Types (`/setup/contact-types`) has a tab for each list, contact,
+contact person, address and phone types: the business's list
+(`formRecords.contactsTypes`, `formRecords.peopleTypes`,
+`formRecords.addressesTypes`, `formRecords.phonesTypes`), each with
+**Retire** (`formActions.retireContactType`, `retirePersonType`,
+`retireAddressType`, `retirePhoneType`, `retireContactDetailType`) and an
+add form (`formActions.addContactType` with its header account,
+`sources.headerAccounts`; `addPersonType`, `addAddressType`,
+`addPhoneType`; `addContactDetailType`). The Depreciated Assets screen's
+Tax Depreciation tab also shows a tax pool (`formOutcomes.taxPoolSchedule`,
+`sources.taxPools`, `getTaxPool`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "contact-types" (`shared-fixtures/tests/contact-types.csv`)
+- "a business adds its own contact, address and phone types and retires the application's, removing nothing" (`backend/test/core-api.test.ts`)
+
 ## `/reports/profit-and-loss` — the two-axis P&L breakdown (generated)
 
 Generated from its description (`application/application.entities`,

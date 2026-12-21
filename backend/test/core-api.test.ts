@@ -410,6 +410,13 @@ test('a tax prototype makes the codes, return boxes and authority; purchases cla
   const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Tax AU', 'Actual', account, ''))[1]);
   assert.equal(await balance('GST Payable'), 0);
   assert.equal(await balance('Australian Taxation Office'), -10000); // owed: a credit
+  // Settled in the Actual ledger only: a Budget ledger has its own returns,
+  // and its own register of fixed assets.
+  await ok('createLedgerSimple', 'Tax AU', 'Budget');
+  await ok('switchSession', 'Tax AU', 'Budget');
+  assert.equal(readCsv((await ok('listTaxJurisdictions', 'Tax AU')).slice(3)).find((j) => j.name === 'Australia')?.settledThrough, '');
+  await ok('switchSession', 'Tax AU', 'Actual');
+  assert.equal(readCsv((await ok('listTaxJurisdictions', 'Tax AU')).slice(3)).find((j) => j.name === 'Australia')?.settledThrough, '2026-09-30');
   // United Kingdom: a reverse charge purchase is both output and input VAT.
   await ok('createBusiness', 'Tax UK', '2026-27', 'sole trader', 'GBP', '', '');
   await ok('switchSession', 'Tax UK', 'Actual');
@@ -478,16 +485,60 @@ test('a fixed asset is bought on a purchase invoice, depreciated by its recurrin
   await ok('createProviderSimple', 'Assets US', 'Shop', '');
   await ok('acquireFixedAsset', 'Assets US', 'Actual', 'Laptops', '5-year property (computers, cars, light trucks)', '1000000', '2026-03-01', '', '', 'Shop', '');
   assert.deepEqual((await table('getTaxDepreciation', 'Assets US', 'Actual', 'Laptops', '')).map((y) => y.depreciation), ['200000', '320000', '192000', '115200', '115200', '57600']);
-  // The United Kingdom: the main pool's 18% writing down allowance.
-  await ok('createBusiness', 'Assets UK', '2026-27', 'sole trader', 'GBP', '', '');
+  // Real property: straight line over 39 years from the middle of the
+  // month it went into service, 9.5 months of 2026.
+  await ok('acquireFixedAsset', 'Assets US', 'Actual', 'Office', 'Nonresidential real property (39-year)', '3900000', '2026-03-15', '', '', 'Shop', '');
+  assert.deepEqual((await table('getTaxDepreciation', 'Assets US', 'Actual', 'Office', '')).slice(0, 2).map((y) => y.depreciation), ['79167', '100000']);
+  // The United Kingdom: the main pool, written down together at 18% a
+  // year; a lathe bought in 2024 and sold in 2026 for more than the pool
+  // holds leaves a balancing charge.
+  await ok('createBusiness', 'Assets UK', '2024-25', 'sole trader', 'GBP', '', '');
   await ok('switchSession', 'Assets UK', 'Actual');
   await ok('applyDepreciationPrototype', 'Assets UK', 'United Kingdom: capital allowances');
   await ok('createProviderSimple', 'Assets UK', 'Machine Co', '');
-  await ok('acquireFixedAsset', 'Assets UK', 'Actual', 'Lathe', 'Plant and machinery (main pool)', '1000000', '2026-04-06', '', '', 'Machine Co', '');
-  assert.deepEqual((await table('getTaxDepreciation', 'Assets UK', 'Actual', 'Lathe', '')).slice(0, 2).map((y) => [y.yearEnd, y.depreciation]), [['2027-04-05', '180000'], ['2028-04-05', '147600']]);
+  await ok('createCustomerSimple', 'Assets UK', 'Machine Buyer', '');
+  await ok('acquireFixedAsset', 'Assets UK', 'Actual', 'Lathe', 'Plant and machinery (main pool)', '1000000', '2024-04-06', '', '', 'Machine Co', '');
+  assert.deepEqual(await table('getTaxDepreciation', 'Assets UK', 'Actual', 'Lathe', ''), []);
+  assert.deepEqual((await table('getTaxPool', 'Assets UK', 'Actual', 'Main pool', '')).map((y) => [y.yearEnd, y.additions, y.allowance, y.closing]),
+    [['2025-04-05', '1000000', '180000', '820000'], ['2026-04-05', '0', '147600', '672400'], ['2027-04-05', '0', '121032', '551368']]);
+  await ok('disposeFixedAsset', 'Assets UK', 'Actual', 'Lathe', '2026-06-01', '900000', 'Machine Buyer', '', '');
+  assert.deepEqual((await table('getTaxPool', 'Assets UK', 'Actual', 'Main pool', '')).slice(2).map((y) => [y.disposals, y.allowance, y.balancingCharge, y.closing]),
+    [['900000', '0', '227600', '0']]);
   // A class of the business's own.
-  assert.equal(await ok('setAssetClass', 'Assets UK', 'Tools', 'Straight line', '3', '', '', 'Table', '', '', '100', ''), 'ok,Tools');
-  assert.equal((await call(token, 'setAssetClass', 'Assets UK', 'Bad', 'Sum of digits', '', '', '', '', '', '', '', '')).status, 400);
+  assert.equal(await ok('setAssetClass', 'Assets UK', 'Tools', 'Straight line', '3', '', '', 'Table', '', '', '100', '', '', ''), 'ok,Tools');
+  assert.equal((await call(token, 'setAssetClass', 'Assets UK', 'Bad', 'Sum of digits', '', '', '', '', '', '', '', '', '', '')).status, 400);
+  assert.equal((await call(token, 'setAssetClass', 'Assets UK', 'Bad', 'Straight line', '3', '', '', 'Pool', '', '18', '', '', '', '')).status, 400); // a pool is named
+});
+
+test('a business adds its own contact, address and phone types and retires the application\'s, removing nothing', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const names = async (c: string) => readCsv((await ok(c)).slice(3)).map((r) => r.name);
+  await ok('createBusiness', 'Types Co', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Types Co', 'Actual');
+  assert.ok((await names('listAddressTypes')).includes('Shipping'));
+  await ok('addContactDetailType', 'Types Co', 'Address Types', 'Warehouse Dock', '');
+  await ok('addContactDetailType', 'Types Co', 'Phone Types', 'Satellite', '');
+  await ok('addContactDetailType', 'Types Co', 'Contact Types', 'Agent', 'Accounts Receivable');
+  assert.equal((await call(token, 'addContactDetailType', 'Types Co', 'Contact Types', 'Broker', '')).status, 400); // a contact type names its header account
+  assert.equal((await call(token, 'addContactDetailType', 'Types Co', 'Colours', 'Red', '')).status, 400);
+  assert.ok((await names('listAddressTypes')).includes('Warehouse Dock'));
+  assert.ok((await names('listContactTypes')).includes('Agent'));
+  // A contact of the business's own type, with an address and a phone of
+  // its own types.
+  await ok('createContact', 'Ace Agency', 'Agent');
+  await ok('setTypedAddress', 'Ace Agency', 'Warehouse Dock', '', '1 Dock Rd', '', 'Brisbane', 'QLD', '4000', 'Australia');
+  await ok('setTypedPhone', 'Ace Agency', 'Satellite', '+870 776 123', '');
+  // Retired, a type is off the list, and what has it keeps it.
+  await ok('retireContactDetailType', 'Types Co', 'Address Types', 'Warehouse Dock');
+  await ok('retireContactDetailType', 'Types Co', 'Phone Types', 'Fax');
+  assert.ok(!(await names('listAddressTypes')).includes('Warehouse Dock'));
+  assert.ok(!(await names('listPhoneTypes')).includes('Fax'));
+  assert.equal((await call(token, 'setTypedPhone', 'Ace Agency', 'Fax', '07 3000 0000', '')).status, 400);
+  assert.ok((await ok('getTypedAddresses', 'Ace Agency')).includes('1 Dock Rd'));
+  // Added again, it is back.
+  await ok('addContactDetailType', 'Types Co', 'Phone Types', 'Fax', '');
+  assert.ok((await names('listPhoneTypes')).includes('Fax'));
 });
 
 test('a recording replayed into a new database makes the same ledger', async () => {

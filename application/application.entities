@@ -316,6 +316,14 @@
                    * cost (assetCost, net of tax) taxed by a code (assetTaxCode), in
                    * service from a day (assetDate), with a residual value
                    * (assetResidual). */"))
+        (addAddressType :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.newAddressType ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the type.'));
+                     await addContactDetailType(asBusinessName(c.business), 'Address Types', name, '');
+                     return { message: `${t('Added.')} ${name}` };
+                   }")
+          (Doc . "/** Adds an address type (newAddressType) to the business's address types. */"))
         (addAnyHierarchy :Behaviour
           (Code . "async (c, v) => {
                      const name = v.anyHierarchyName?.trim() ?? '';
@@ -348,6 +356,14 @@
                      return { message: `\"${name}\" ${t('added under')} \"${t(v.account)}\".` };
                    }")
           (Doc . "/** A new account (childName) under the account chosen (account). */"))
+        (addContactType :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.newContactType ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the type.'));
+                     await addContactDetailType(asBusinessName(c.business), 'Contact Types', name, v.newContactTypeHeader ?? '');
+                     return { message: `${t('Added.')} ${name}` };
+                   }")
+          (Doc . "/** Adds a contact type (newContactType) to the business's contact types, its contacts under a header account (newContactTypeHeader). */"))
         (addCurrency :Behaviour
           (Code . "async (c, v) => {
                      const code = await addBusinessCurrency(asBusinessName(c.business), (v.currency ?? '').trim());
@@ -475,6 +491,22 @@
           (Doc . "/** Saves a pay item (itemName): its kind, rate or scale and what the
                    * scale is over, its payee or payable account, its expense account,
                    * and whom it applies to. */"))
+        (addPersonType :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.newPersonType ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the type.'));
+                     await addContactDetailType(asBusinessName(c.business), 'Contact Person Types', name, '');
+                     return { message: `${t('Added.')} ${name}` };
+                   }")
+          (Doc . "/** Adds a contact person type (newPersonType) to the business's contact person types. */"))
+        (addPhoneType :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.newPhoneType ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the type.'));
+                     await addContactDetailType(asBusinessName(c.business), 'Phone Types', name, '');
+                     return { message: `${t('Added.')} ${name}` };
+                   }")
+          (Doc . "/** Adds a phone type (newPhoneType) to the business's phone types. */"))
         (addPosTerminal :Behaviour
           (Code . "async (c, v) => {
                      if (!v.location || !v.terminalName?.trim()) throw new Error(t('Terminal name') + ': ' + t('Enter a name.'));
@@ -1165,6 +1197,26 @@
                      await reopenPeriod(asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Reopens the session's ledger: normal posting is allowed again. */"))
+        (retireAddressType :Behaviour
+          (Code . "async (c, v) => {
+                     await retireContactDetailType(asBusinessName(c.business), 'Address Types', v.key);
+                   }")
+          (Doc . "/** Retires the address type chosen (key: its name) from the business's list. */"))
+        (retireContactType :Behaviour
+          (Code . "async (c, v) => {
+                     await retireContactDetailType(asBusinessName(c.business), 'Contact Types', v.key);
+                   }")
+          (Doc . "/** Retires the contact type chosen (key: its name) from the business's list. */"))
+        (retirePersonType :Behaviour
+          (Code . "async (c, v) => {
+                     await retireContactDetailType(asBusinessName(c.business), 'Contact Person Types', v.key);
+                   }")
+          (Doc . "/** Retires the contact person type chosen (key: its name) from the business's list. */"))
+        (retirePhoneType :Behaviour
+          (Code . "async (c, v) => {
+                     await retireContactDetailType(asBusinessName(c.business), 'Phone Types', v.key);
+                   }")
+          (Doc . "/** Retires the phone type chosen (key: its name) from the business's list. */"))
         (reverseJournal :Behaviour
           (Code . "async (c, v) => {
                      await reverseJournalEntry(asBusinessName(c.business), asLedgerName(c.ledger), Number(v.id), v.date);
@@ -1176,15 +1228,17 @@
           (Code . "async (c, v) => {
                      const name = (v.className ?? '').trim();
                      if (!name) throw new Invalid(t('Name the asset class.'));
-                     const method = (m: string | undefined) => ({ sl: 'Straight line', dv: 'Diminishing value', table: 'Table', none: 'None' } as Record<string, string>)[m ?? ''] ?? '';
+                     const method = (m: string | undefined) => ({ sl: 'Straight line', slm: 'Straight line mid-month', dv: 'Diminishing value', table: 'Table', pool: 'Pool', none: 'None' } as Record<string, string>)[m ?? ''] ?? '';
+                     const small = (v.taxSmallPool ?? '').trim() ? parseMinorUnits(v.taxSmallPool ?? '') : 0;
                      await setAssetClass(asBusinessName(c.business), name, method(v.bookMethod), v.bookLife ?? '', v.bookRate ?? '', v.bookTable ?? '',
-                                         method(v.taxMethod), v.taxLife ?? '', v.taxRate ?? '', v.taxTable ?? '', v.classAccount ?? '');
+                                         method(v.taxMethod), v.taxLife ?? '', v.taxRate ?? '', v.taxTable ?? '', v.classAccount ?? '', (v.taxPool ?? '').trim(), small ? String(small) : '');
                      return { message: `${t('Saved.')} ${name}` };
                    }")
           (Doc . "/** Adds an asset class, or changes one of that name (className): its
                    * method in the books (bookMethod) and for tax (taxMethod), each with a
                    * life in years, a rate or a table of percentages, and its account
-                   * (classAccount). */"))
+                   * (classAccount); for a tax Pool, the pool (taxPool) and the balance
+                   * written off whole (taxSmallPool). */"))
         (saveCatalogEntry :Behaviour
           (Code . "async (c, v) => {
                      const name = (v.catalogName ?? '').trim();
@@ -1657,7 +1711,21 @@
                      };
                    }")
           (Doc . "/** A fixed asset's (scheduleAsset) depreciation for tax, year by year,
-                   * its tax years starting on a day (scheduleYearStart, MM-DD). */")))
+                   * its tax years starting on a day (scheduleYearStart, MM-DD). */"))
+        (taxPoolSchedule :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.poolName) throw new Error(t('Choose the pool.'));
+                     const years = await getTaxPool(asBusinessName(c.business), asLedgerName(c.ledger), v.poolName, (v.poolYearStart ?? '').trim());
+                     return {
+                       title: `${t(v.poolName)}: ${t('Tax depreciation')}`,
+                       lines: years.map((y) => ({ label: y.yearEnd,
+                         value: `${amount(y.opening)} + ${amount(y.additions)} \\u2212 ${amount(y.disposals)} \\u2212 ${amount(y.allowance)} = ${amount(y.closing)}${y.balancingCharge ? ` (${t('Balancing charge')} ${amount(y.balancingCharge)})` : ''}` })),
+                       note: years.length ? undefined : t('Nothing to depreciate.'),
+                     };
+                   }")
+          (Doc . "/** A tax pool's (poolName) years, starting on a day (poolYearStart,
+                   * MM-DD): opening, additions, disposals, allowance, closing, any
+                   * balancing charge. */")))
       (formRecords :Behaviours
         (Doc . "/** The records of a forms Section with Each. */")
         (Type . "(c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>")
@@ -1665,13 +1733,16 @@
           (Code . "async (c) =>
                      (await listAddressBindings(c.business)).map((b) => ({ key: b.line, title: b.line, values: {}, options: {}, readonly: true, cells: { line: b.line, hierarchy: t(b.hierarchy) } }))")
           (Doc . "/** The address lines the business binds to its hierarchies. */"))
+        (addressesTypes :Behaviour
+          (Code . "async () => (await listAddressTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
+          (Doc . "/** The business's address types. */"))
         (assetClasses :Behaviour
           (Code . "async (c) =>
                      (await listAssetClasses(asBusinessName(c.business))).map((r) => {
                        const how = (m: string, life: string, rate: string, table: string) =>
                          !m || m === 'None' ? t('None') : `${t(m)}${life ? ` ${life} ${t('years')}` : ''}${rate ? ` ${rate}%` : ''}${table ? ` ${table}%` : ''}`;
                        return { key: r.name, title: r.name, values: {}, options: {}, readonly: true,
-                                cells: { name: r.name, book: how(r.method, r.life, r.rate, r.table), tax: how(r.taxMethod, r.taxLife, r.taxRate, r.taxTable), account: r.account } };
+                                cells: { name: r.name, book: how(r.method, r.life, r.rate, r.table), tax: r.taxMethod === 'Pool' ? `${t(r.taxPool)} ${r.taxRate}%` : how(r.taxMethod, r.taxLife, r.taxRate, r.taxTable), account: r.account } };
                      })")
           (Doc . "/** The business's asset classes. */"))
         (bankCurrencyPairs :Behaviour
@@ -1711,6 +1782,9 @@
           (Doc . "/** The business's jobs and their cost so far. */
                   /** The business's catalog of goods and services, grouped by the item
                    * hierarchy chosen (groupedBy). */"))
+        (contactsTypes :Behaviour
+          (Code . "async () => (await listContactTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
+          (Doc . "/** The business's contact types. */"))
         (draftPayables :Behaviour
           (Code . "async (c) =>
                      (await listDraftInvoices(asBusinessName(c.business), asLedgerName(c.ledger), 'AP')).map((i) => ({
@@ -1805,6 +1879,12 @@
         (pendingCustomers :Behaviour
           (Code . "async () =>
                      (await listPendingCustomers()).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: false, cells: { name: t(p.name), email: p.email ?? '', phone: p.phone ?? '', card: p.card_label ?? t('(none given)') } }))"))
+        (peopleTypes :Behaviour
+          (Code . "async () => (await listContactPersonTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
+          (Doc . "/** The business's contact person types. */"))
+        (phonesTypes :Behaviour
+          (Code . "async () => (await listPhoneTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
+          (Doc . "/** The business's phone types. */"))
         (restockPicking :Behaviour
           (Code . "async (_c, _p, v) => {
                      if (!v?.runReference) return [];
@@ -3258,6 +3338,11 @@
         (fixedAssetNames :Behaviour
           (Code . "async (business, ledger) => (await listFixedAssets(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.status === 'Held').map((a) => ({ value: a.name, label: a.name }))")
           (Doc . "/** The fixed assets the ledger holds, by name. */"))
+        (headerAccounts :Behaviour
+          (Code . "async (business, ledger) =>
+                     (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.type === 'Asset' || a.type === 'Liability').map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** The accounts under Asset and Liability a contact type's contacts
+                   * can go under, as their header. */"))
         (hierarchies :Behaviour
           (Code . "async (business) => (await getHierarchy(business)).map((h) => ({ value: h.hierarchy, label: h.hierarchy }))")
           (Doc . "/** The business's hierarchies (getHierarchy), by name. */"))
@@ -3439,6 +3524,9 @@
         (taxJurisdictionNames :Behaviour
           (Code . "async (business) => (await listTaxJurisdictions(asBusinessName(business))).map((j) => ({ value: j.name, label: j.name }))")
           (Doc . "/** The business's tax jurisdictions, by name. */"))
+        (taxPools :Behaviour
+          (Code . "async (business) => [...new Set((await listAssetClasses(asBusinessName(business))).filter((c) => c.taxMethod === 'Pool' && c.taxPool).map((c) => c.taxPool))].map((p) => ({ value: p, label: p }))")
+          (Doc . "/** The business's tax pools, by name. */"))
         (taxPrototypes :Behaviour
           (Code . "async () => (await listTaxPrototypes()).map((p) => ({ value: p.name, label: p.name }))")
           (Doc . "/** The tax prototypes, by name. */"))
@@ -4086,6 +4174,18 @@
         (Do . (lambda (businessName currency) (tuple 'row (list (add-currency (inst session businessName 'undefined) currency)))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . currency) (Type . text)))
+      (addContactDetailType :Call
+        (Client . addContactDetailType)
+        (Do . (lambda (businessName listName typeName headerAccount)
+                ;; A type added to one of the business's lists (add-type).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (add-type i (trimmed listName) typeName (trimmed headerAccount)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, listName: string, typeName: string, headerAccount: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . listName))
+        (- :Parameter (Name . typeName))
+        (- :Parameter (Name . headerAccount)))
       (addItemGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -4758,8 +4858,10 @@
                 (let ((i (inst session 'undefined 'undefined)))
                   (tuple 'row (list (id (core:transaction (core) (lambda () (create-contact i (string:trim name) contactType)))))))))
         (Doc . "/** A new contact of a type. */")
+        (Reads . "(f): number => Number(f[0])")
         (Takes . "name: string, contactType: string")
-        (- :Field (Name . id) (Type . number)))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . contactType)))
       (createCustomer :Call
         (Client . createCustomer)
         (Do . (lambda (name)
@@ -7036,6 +7138,27 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . name))
         (- :Parameter (Name . yearStart)))
+      (getTaxPool :Call
+        (As . table)
+        (Client . getTaxPool)
+        (Do . (lambda (businessName ledger pool yearStart)
+                ;; A tax pool year by year (tax-pool-schedule), its tax years
+                ;; starting on the day given (MM-DD), else the business's own,
+                ;; else 01-01.
+                (let* ((i (inst session businessName ledger))
+                       (own (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #""))
+                       (start (cond ((not (blank? yearStart)) (trimmed yearStart)) ((not (blank? own)) own) ('true #"01-01"))))
+                  (if (=:= (re:run start #"^[01][0-9]-[0-3][0-9]$") 'nomatch) (refuse #"A tax year starts on a month and a day, MM-DD."))
+                  (post-due i)
+                  (tuple 'table (list #"yearEnd" #"opening" #"additions" #"disposals" #"allowance" #"balancingCharge" #"closing")
+                         (lists:map (lambda (r) (cons (element 1 r) (lists:map (lambda (k) (num (element k r))) (lists:seq 2 7))))
+                                    (tax-pool-schedule i (trimmed pool) start))))))
+        (Reads . "(f): { yearEnd: string; opening: number; additions: number; disposals: number; allowance: number; balancingCharge: number; closing: number } => ({ yearEnd: f.yearEnd, opening: Number(f.opening), additions: Number(f.additions), disposals: Number(f.disposals), allowance: Number(f.allowance), balancingCharge: Number(f.balancingCharge), closing: Number(f.closing) })")
+        (Takes . "businessName: string, ledger: string, pool: string, yearStart: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . pool))
+        (- :Parameter (Name . yearStart)))
       (getTaxReturn :Call
         (As . table)
         (Client . getTaxReturn)
@@ -7301,7 +7424,7 @@
         (As . table)
         (Client . listAddressTypes)
         (Column . name)
-        (Do . (lambda () (type-table #"Address Types" #"Address Type")))
+        (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Address Types" #"Address Type")))
         (Takes . ""))
       (listAssemblyItems :Call
         (As . table)
@@ -7320,13 +7443,13 @@
         (Client . listAssetClasses)
         (Do . (lambda (businessName)
                 (let ((i (inst session businessName 'undefined)))
-                  (tuple 'table (list #"name" #"method" #"life" #"rate" #"table" #"taxMethod" #"taxLife" #"taxRate" #"taxTable" #"account")
+                  (tuple 'table (list #"name" #"method" #"life" #"rate" #"table" #"taxMethod" #"taxLife" #"taxRate" #"taxTable" #"account" #"taxPool" #"smallPool")
                          (lists:map (lambda (c) (cons (name c) (lists:map (lambda (k) (value-or (id c) k #""))
-                                                                           (list #"Method" #"Life" #"Rate" #"Table" #"Tax Method" #"Tax Life" #"Tax Rate" #"Tax Table" #"Account"))))
+                                                                           (list #"Method" #"Life" #"Rate" #"Table" #"Tax Method" #"Tax Life" #"Tax Rate" #"Tax Table" #"Account" #"Tax Pool" #"Tax Small Pool"))))
                                     (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (branch i #"Asset Classes")) #"Asset Class")))))))
         (Doc . "/** The business's asset classes: each method, life, rate and table in
                  * the books and for tax, and its account. */")
-        (Reads . "(f): { name: string; method: string; life: string; rate: string; table: string; taxMethod: string; taxLife: string; taxRate: string; taxTable: string; account: string } => ({ name: f.name, method: f.method, life: f.life, rate: f.rate, table: f.table, taxMethod: f.taxMethod, taxLife: f.taxLife, taxRate: f.taxRate, taxTable: f.taxTable, account: f.account })")
+        (Reads . "(f): { name: string; method: string; life: string; rate: string; table: string; taxMethod: string; taxLife: string; taxRate: string; taxTable: string; account: string; taxPool: string; smallPool: string } => ({ name: f.name, method: f.method, life: f.life, rate: f.rate, table: f.table, taxMethod: f.taxMethod, taxLife: f.taxLife, taxRate: f.taxRate, taxTable: f.taxTable, account: f.account, taxPool: f.taxPool, smallPool: f.smallPool })")
         (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
       (listBusinessCurrencies :Call
@@ -7362,14 +7485,15 @@
         (As . table)
         (Client . listContactPersonTypes)
         (Column . name)
-        (Do . (lambda () (type-table #"Contact Person Types" #"Contact Person Type")))
+        (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Contact Person Types" #"Contact Person Type")))
         (Takes . ""))
       (listContactTypes :Call
         (As . table)
         (Client . listContactTypes)
         (Column . name)
-        (Do . (lambda () (type-table #"Contact Types" #"Contact Type")))
-        (Doc . "/** The contact types (Customer, Provider, Employee, Manufacturer). */"))
+        (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Contact Types" #"Contact Type")))
+        (Doc . "/** The business's contact types: the application's (Customer, Provider,
+                 * Employee, Manufacturer) it has not retired, and its own. */"))
       (listContacts :Call
         (As . table)
         (Client . listContacts)
@@ -7427,7 +7551,7 @@
                                         (list (name a) (name (map-get s 'class)) (map-get s 'in-service) (num (map-get s 'cost))
                                               (num (map-get s 'accumulated))
                                               (num (if (map-get s 'disposed) 0 (- (map-get s 'cost) (map-get s 'accumulated))))
-                                              (cond ((map-get s 'disposed) #"Disposed") ((map-get s 'acquired) #"Held") ('true #"Not in this ledger")))))
+                                              (if (map-get s 'disposed) #"Disposed" #"Held"))))
                                     (assets-of i))))))
         (Reads . "(f): { name: string; assetClass: string; inService: string; cost: number; accumulated: number; bookValue: number; status: string } => ({ name: f.name, assetClass: f.assetClass, inService: f.inService, cost: Number(f.cost), accumulated: Number(f.accumulated), bookValue: Number(f.bookValue), status: f.status })")
         (Takes . "businessName: string, ledger: string")
@@ -7620,7 +7744,7 @@
         (As . table)
         (Client . listPhoneTypes)
         (Column . name)
-        (Do . (lambda () (type-table #"Phone Types" #"Phone Type")))
+        (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Phone Types" #"Phone Type")))
         (Takes . ""))
       (listQuotations :Call
         (As . table)
@@ -7727,11 +7851,14 @@
         (As . table)
         (Client . listTaxJurisdictions)
         (Do . (lambda (businessName)
+                ;; The business's tax jurisdictions: each authority, the day
+                ;; the session's ledger has its tax settled through, and its
+                ;; return's boxes.
                 (let ((i (inst session businessName 'undefined)))
                   (tuple 'table (list #"name" #"authority" #"settledThrough" #"boxes")
                          (case (existing-branch i #"Tax Jurisdictions")
                            ('undefined '())
-                           (root (lists:map (lambda (j) (list (name j) (related-name (id j) #"Authority") (value-or (id j) #"Settled Through" #"")
+                           (root (lists:map (lambda (j) (list (name j) (related-name (id j) #"Authority") (settled-through i j)
                                                               (integer_to_binary (length (tax-return-boxes i (name j))))))
                                             (things (id root) #"Tax Jurisdiction"))))))))
         (Reads . "(f): { name: string; authority: string; settledThrough: string; boxes: number } => ({ name: f.name, authority: f.authority, settledThrough: f.settledThrough, boxes: Number(f.boxes) })")
@@ -8673,6 +8800,17 @@
         (- :Parameter (Name . input.oldLedger))
         (- :Parameter (Name . input.newLedger))
         (- :Parameter (Name . input.asOfDate)))
+      (retireContactDetailType :Call
+        (Client . retireContactDetailType)
+        (Do . (lambda (businessName listName typeName)
+                ;; A type taken off one of the business's lists (retire-type).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (retire-type i (trimmed listName) (trimmed typeName)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, listName: string, typeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . listName))
+        (- :Parameter (Name . typeName)))
       (reverseEntrySimple :Call
         (Do . (lambda (businessName ledger reference reversalDate)
                 ;; A posted entry reversed by its reference.
@@ -8865,14 +9003,15 @@
         (- :Parameter (Name . country) (Type . text)))
       (setAssetClass :Call
         (Client . setAssetClass)
-        (Do . (lambda (businessName name method life rate table taxMethod taxLife taxRate taxTable account)
+        (Do . (lambda (businessName name method life rate table taxMethod taxLife taxRate taxTable account taxPool smallPoolMinor)
                 ;; An asset class (set-asset-class).
                 (let ((i (inst session businessName 'undefined)))
                   (tuple 'row (list (core:transaction (core)
                                       (lambda () (set-asset-class i name (trimmed method) (trimmed life) (trimmed rate) (trimmed table)
-                                                                  (trimmed taxMethod) (trimmed taxLife) (trimmed taxRate) (trimmed taxTable) (trimmed account)))))))))
+                                                                  (trimmed taxMethod) (trimmed taxLife) (trimmed taxRate) (trimmed taxTable) (trimmed account)
+                                                                  (trimmed taxPool) (trimmed smallPoolMinor)))))))))
         (Reads . "(f): string => f[0]")
-        (Takes . "businessName: string, name: string, method: string, life: string, rate: string, table: string, taxMethod: string, taxLife: string, taxRate: string, taxTable: string, account: string")
+        (Takes . "businessName: string, name: string, method: string, life: string, rate: string, table: string, taxMethod: string, taxLife: string, taxRate: string, taxTable: string, account: string, taxPool: string, smallPoolMinor: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . name))
         (- :Parameter (Name . method))
@@ -8883,7 +9022,9 @@
         (- :Parameter (Name . taxLife))
         (- :Parameter (Name . taxRate))
         (- :Parameter (Name . taxTable))
-        (- :Parameter (Name . account)))
+        (- :Parameter (Name . account))
+        (- :Parameter (Name . taxPool))
+        (- :Parameter (Name . smallPoolMinor)))
       (setBomComponent :Call
         (Client . setBomComponent)
         (Code . "async (itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[] }> => ({
@@ -9966,20 +10107,24 @@
           ("Tax Life" . "10")
           ("Tax Method" . "Diminishing value")))
       ("United Kingdom: capital allowances" :"Depreciation Prototype"
-        (Source . "HMRC capital allowances: the main pool at 18% and the special rate pool at 6% a year, writing down allowances on each asset; full expensing (companies) and first-year allowances on new zero-emission cars at 100%; the structures and buildings allowance at 3% a year. Pools are kept asset by asset here. In the books, straight line.")
+        (Source . "HMRC capital allowances: the main pool at 18% and the special rate pool at 6% a year, writing down allowances on each pool, small pools of \u00a31,000 or less written off, and a balancing charge when a pool goes below nothing; full expensing (companies) and first-year allowances on new zero-emission cars at 100%; the structures and buildings allowance at 3% a year. In the books, straight line.")
         ("Tax Year Start" . "04-06")
         ("Cars (over 50g/km CO2)" :"Asset Class"
           (Account . "Motor Vehicles")
           (Life . "5")
           (Method . "Straight line")
-          ("Tax Method" . "Diminishing value")
-          ("Tax Rate" . "6"))
+          ("Tax Method" . Pool)
+          ("Tax Pool" . "Special rate pool")
+          ("Tax Rate" . "6")
+          ("Tax Small Pool" . "100000"))
         ("Cars (up to 50g/km CO2)" :"Asset Class"
           (Account . "Motor Vehicles")
           (Life . "5")
           (Method . "Straight line")
-          ("Tax Method" . "Diminishing value")
-          ("Tax Rate" . "18"))
+          ("Tax Method" . Pool)
+          ("Tax Pool" . "Main pool")
+          ("Tax Rate" . "18")
+          ("Tax Small Pool" . "100000"))
         ("Cars (zero emission, new)" :"Asset Class"
           (Account . "Motor Vehicles")
           (Life . "5")
@@ -9990,8 +10135,10 @@
           (Account . "Integral Features")
           (Life . "15")
           (Method . "Straight line")
-          ("Tax Method" . "Diminishing value")
-          ("Tax Rate" . "6"))
+          ("Tax Method" . Pool)
+          ("Tax Pool" . "Special rate pool")
+          ("Tax Rate" . "6")
+          ("Tax Small Pool" . "100000"))
         ("Plant and machinery (full expensing)" :"Asset Class"
           (Account . "Plant and Machinery")
           (Life . "5")
@@ -10002,8 +10149,10 @@
           (Account . "Plant and Machinery")
           (Life . "5")
           (Method . "Straight line")
-          ("Tax Method" . "Diminishing value")
-          ("Tax Rate" . "18"))
+          ("Tax Method" . Pool)
+          ("Tax Pool" . "Main pool")
+          ("Tax Rate" . "18")
+          ("Tax Small Pool" . "100000"))
         ("Structures and buildings" :"Asset Class"
           (Account . Buildings)
           (Life . "50")
@@ -10011,7 +10160,7 @@
           ("Tax Life" . "33.33")
           ("Tax Method" . "Straight line")))
       ("United States: MACRS" :"Depreciation Prototype"
-        (Source . "IRS MACRS, the general depreciation system: 5-year and 7-year property by the half-year convention tables (Publication 946, table A-1), nonresidential real property over 39 years and residential rental property over 27.5 years straight line (by days here, not the mid-month convention). In the books, straight line.")
+        (Source . "IRS MACRS, the general depreciation system: 5-year and 7-year property by the half-year convention tables (Publication 946, table A-1), nonresidential real property over 39 years and residential rental property over 27.5 years straight line by the mid-month convention. In the books, straight line.")
         ("Tax Year Start" . "01-01")
         ("5-year property (computers, cars, light trucks)" :"Asset Class"
           (Account . Equipment)
@@ -10030,13 +10179,13 @@
           (Life . "39")
           (Method . "Straight line")
           ("Tax Life" . "39")
-          ("Tax Method" . "Straight line"))
+          ("Tax Method" . "Straight line mid-month"))
         ("Residential rental property (27.5-year)" :"Asset Class"
           (Account . Buildings)
           (Life . "27.5")
           (Method . "Straight line")
           ("Tax Life" . "27.5")
-          ("Tax Method" . "Straight line"))))
+          ("Tax Method" . "Straight line mid-month"))))
     (Functions
       (about :Function
         (Do . (lambda (of)
@@ -10176,7 +10325,7 @@
                 (let ((class (asset-class i class-name))
                       (n (string:trim name)))
                   (if (blank? n) (refuse #"Name the asset."))
-                  (if (=/= (existing i #"Fixed Assets" n) 'undefined) (refuse (cat (list #"There is already an asset named \"" n #"\"."))))
+                  (if (=/= (child (id (assets-root i)) n) 'undefined) (refuse (cat (list #"There is already an asset named \"" n #"\"."))))
                   (if (not (andalso (is_integer cost) (> cost 0))) (refuse #"An asset costs more than nothing."))
                   (if (andalso (not (blank? tax-code)) (not (tax-code? i tax-code))) (refuse (cat (list #"No tax code named \"" tax-code #"\"."))))
                   (if (blank? date) (refuse #"Give the day the asset went into service."))
@@ -10187,7 +10336,7 @@
                     (if (> residual full) (refuse #"The residual value is more than the asset cost."))
                     (let* ((invoice (post-on-account i #"AP" ref provider date #"" (value (id class) #"Account") tax-code
                                                      (list (map 'description n 'quantity 'undefined 'unit-price 'undefined 'amount cost 'tax 0 'item 'undefined))))
-                           (asset (thing-in i #"Fixed Assets" n #"Fixed Asset")))
+                           (asset (thing i n (id (assets-root i)) #"Fixed Asset")))
                       (relate i (id asset) #"Asset Class" (id class))
                       (relate i (id asset) #"In Service" date)
                       (relate i (id asset) #"Cost" (num full))
@@ -10253,6 +10402,22 @@
                                  (list (tuple #"Use" use) (tuple #"Hierarchy" h) (tuple #"From" from) (tuple #"To" to)
                                        (tuple #"Same" (if same #"yes" #""))))
                   rule-name))))
+      (add-type :Function
+        (Do . (lambda (i list-name type-name header-account)
+                ;; A type the business adds to a list, or takes back after
+                ;; retiring; a contact type names the header account its
+                ;; contacts' accounts go under. Nothing is removed.
+                (let* (((tuple branch kind) (type-list list-name))
+                       (n (string:trim type-name)))
+                  (if (blank? n) (refuse #"Name the type."))
+                  (if (andalso (=:= kind #"Contact Type") (blank? header-account) (=:= (lookup i branch n) 'undefined))
+                    (refuse #"Name the header account a contact type's contacts go under."))
+                  (let ((node (case (lookup i branch n)
+                                ('undefined (thing i n (id (branch i branch)) kind))
+                                (_ (localise i branch n kind)))))
+                    (relate i (id node) #"Retired" 'null)
+                    (if (not (blank? header-account)) (relate i (id node) #"Header Account" (string:trim header-account)))
+                    n)))))
       (add-word :Function
         (Do . (lambda (i word)
                 ;; A word of the vocabulary the session changes: the
@@ -10373,7 +10538,7 @@
                     (length (lists:map (lambda (c)
                                          (set-asset-class i (name c) (funcall v c #"Method") (funcall v c #"Life") (funcall v c #"Rate") (funcall v c #"Table")
                                                           (funcall v c #"Tax Method") (funcall v c #"Tax Life") (funcall v c #"Tax Rate") (funcall v c #"Tax Table")
-                                                          (funcall v c #"Account")))
+                                                          (funcall v c #"Account") (funcall v c #"Tax Pool") (funcall v c #"Tax Small Pool")))
                                        (things (id p) #"Asset Class"))))))))
       (apply-payroll-prototype :Function
         (Do . (lambda (i prototype-name)
@@ -10480,7 +10645,12 @@
       (assets-of :Function
         (Do . (lambda (i)
                 ;; The business's fixed assets, by name.
-                (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (branch i #"Fixed Assets")) #"Fixed Asset")))))
+                (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (assets-root i)) #"Fixed Asset")))))
+      (assets-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of fixed assets: each ledger buys its
+                ;; own.
+                (ensure i #"Fixed Assets" (id (ledger-of i))))))
       (at :Function
         (Do . (lambda (names)
                 ;; The entity at Root/NAMES..., or not found.
@@ -11574,7 +11744,7 @@
                   ('false 'undefined)))))
       (fixed-asset :Function
         (Do . (lambda (i name)
-                (case (existing i #"Fixed Assets" name)
+                (case (child (id (assets-root i)) name)
                   ('undefined (not-found (cat (list #"No fixed asset named \"" name #"\"."))))
                   (a a)))))
       (fixed-asset-account :Function
@@ -12322,6 +12492,11 @@
                   (if (> d last)
                     (calendar:gregorian_days_to_date (+ (calendar:date_to_gregorian_days y2 m2 last) (- d last)))
                     (tuple y2 m2 d))))))
+      (months-through :Function
+        (Do . (lambda (from to)
+                ;; The months from FROM's to TO's, both counted.
+                (let ((m (lambda (d) (+ (* 12 (binary_to_integer (binary:part d 0 4))) (binary_to_integer (binary:part d 5 2))))))
+                  (+ 1 (- (funcall m to) (funcall m from)))))))
       ("move-allowed?" :Function
         (Do . (lambda (i use from to)
                 ;; Whether the business's rules for a use allow it: for each
@@ -12863,6 +13038,17 @@
                   (if (=:= rate 'undefined) (refuse (cat (list #"\"" what #"\" has no hourly rate set and cannot clock on."))))
                   (tuple node rate #"Plant Hire"
                          (lambda () (if (=:= vendor 'undefined) (account-named i #"Other Income") (contact-account i vendor))))))))
+      (pool-years :Function
+        (Do . (lambda (events rate small end last year-start open acc)
+                (let* ((start (next-day (year-end (shift-day end -370) year-start)))
+                       (in-year (lambda (d) (andalso (=/= d 'undefined) (>= d start) (=< d end))))
+                       (additions (sum (lambda (e) (if (funcall in-year (element 1 e)) (element 2 e) 0)) events))
+                       (disposals (sum (lambda (e) (if (funcall in-year (element 3 e)) (min (element 4 e) (element 2 e)) 0)) events))
+                       (balance (- (+ open additions) disposals))
+                       (allowance (cond ((=< balance 0) 0) ((=< balance small) balance) ('true (round-half-up (/ (* balance rate) 100)))))
+                       (row (tuple end open additions disposals allowance (max 0 (- balance)) (max 0 (- balance allowance)))))
+                  (if (>= end last) (lists:reverse (cons row acc))
+                    (pool-years events rate small (year-end (next-day end) year-start) last year-start (element 7 row) (cons row acc)))))))
       (post :Function
         (Do . (lambda (i reference lines options)
                 ;; One entry: [#(Account Amount)], options date and relations.
@@ -13567,6 +13753,14 @@
                 (if (not (storable? item))
                   (refuse (cat (list #"\"" (name item) #"\" is a service item, not a stored item, and cannot be " verb #".")))))))
       (restock-run :Function (Do . (lambda (i run) (ensure i run (id (branch i #"Restock Runs"))))))
+      (retire-type :Function
+        (Do . (lambda (i list-name type-name)
+                ;; A type taken off its list for the business: records of it
+                ;; stay as they are.
+                (let (((tuple branch kind) (type-list list-name)))
+                  (if (=:= (lookup i branch type-name) 'undefined) (not-found (cat (list #"No \"" type-name #"\" in " list-name #"."))))
+                  (relate i (id (localise i branch type-name kind)) #"Retired" #"yes")
+                  type-name))))
       (reverse-entry :Function
         (Do . (lambda (i reference date)
                 ;; A posted entry reversed (the reversal posting rule), once.
@@ -13763,6 +13957,9 @@
                 ;; MM-DD) at a time from FROM: Straight line, the cost less the
                 ;; residual over the life; Diminishing value, the value written
                 ;; down so far at the rate (200% over the life unless said);
+                ;; Straight line mid-month, by months, the first year from the
+                ;; middle of the month it went into service (MACRS real
+                ;; property);
                 ;; Table, each year's percentage of the cost; a part year by its
                 ;; share of the year's days; never below the residual value.
                 ;; #(Year-End Opening Depreciation Closing) each.
@@ -13772,6 +13969,8 @@
                                     (round-half-up
                                       (case method
                                         (#"Straight line" (if (> life 0) (/ (* (- cost residual) held) (* life year)) 0))
+                                        (#"Straight line mid-month"
+                                         (if (> life 0) (/ (* (- cost residual) (- (months-through from end) (if (=:= k 1) 0.5 0))) (* life 12)) 0))
                                         (#"Diminishing value" (/ (* open (dv-rate rate life) held) (* 100 year)))
                                         (#"Table" (if (=< k (length table)) (/ (* cost (lists:nth k table)) 100) 0))
                                         (_ 0))))))
@@ -13793,29 +13992,34 @@
                                 item))
                   (found found)))))
       (set-asset-class :Function
-        (Do . (lambda (i name method life rate table tax-method tax-life tax-rate tax-table account)
+        (Do . (lambda (i name method life rate table tax-method tax-life tax-rate tax-table account tax-pool small-pool)
                 ;; An asset class: how its assets depreciate in the books
                 ;; (Straight line over a life in years, Diminishing value at a
                 ;; rate a year, 200% over the life unless said, a Table of
                 ;; each year's percentage of the cost, or None) and for tax
-                ;; (its own of the same), and the account under Fixed Assets
+                ;; (its own of the same, or Pool: its assets together in a tax
+                ;; pool, written down at its rate, tax-pool-schedule), and the
+                ;; account under Fixed Assets
                 ;; its assets' cost goes to (the class's name unless said),
                 ;; its depreciation accumulating beside it.
                 (let ((n (string:trim name))
-                      (methods (list #"" #"Straight line" #"Diminishing value" #"Table" #"None")))
+                      (methods (list #"" #"Straight line" #"Straight line mid-month" #"Diminishing value" #"Table" #"Pool" #"None")))
                   (if (blank? n) (refuse #"Name the asset class."))
                   (lists:foreach (lambda (m) (if (not (lists:member m methods))
-                                               (refuse (cat (list #"\"" m #"\" is not Straight line, Diminishing value, Table or None.")))))
+                                               (refuse (cat (list #"\"" m #"\" is not Straight line, Straight line mid-month, Diminishing value, Table, Pool or None.")))))
                                  (list method tax-method))
+                  (if (=:= method #"Pool") (refuse #"Pool is a method for tax, not the books."))
+                  (if (andalso (=:= tax-method #"Pool") (blank? tax-pool)) (refuse #"Name the tax pool."))
                   (lists:foreach (lambda (x) (if (andalso (not (blank? x)) (=:= (to-number (string:trim x)) 'undefined))
                                                (refuse (cat (list #"\"" x #"\" is not a number.")))))
-                                 (list life rate tax-life tax-rate))
+                                 (list life rate tax-life tax-rate small-pool))
                   (let ((c (thing-in i #"Asset Classes" n #"Asset Class"))
                         (cost-account (if (blank? account) n (string:trim account))))
                     (lists:foreach (lambda (kv) (relate i (id c) (element 1 kv) (if (blank? (element 2 kv)) 'null (string:trim (element 2 kv)))))
                                    (list (tuple #"Method" method) (tuple #"Life" life) (tuple #"Rate" rate) (tuple #"Table" table)
                                          (tuple #"Tax Method" tax-method) (tuple #"Tax Life" tax-life) (tuple #"Tax Rate" tax-rate)
-                                         (tuple #"Tax Table" tax-table) (tuple #"Account" cost-account)))
+                                         (tuple #"Tax Table" tax-table) (tuple #"Account" cost-account)
+                                         (tuple #"Tax Pool" tax-pool) (tuple #"Tax Small Pool" small-pool)))
                     (fixed-asset-account i cost-account)
                     (fixed-asset-account i (accumulated-name cost-account))
                     n)))))
@@ -13980,7 +14184,7 @@
                         (if (blank? text) 'null (string:trim text))))))
       (set-typed :Function
         (Do . (lambda (i holder-name folder types kind type fields values)
-                (if (not (lists:member type (type-names types kind)))
+                (if (not (lists:member type (type-names i types kind)))
                   (refuse (cat (list #"\"" type #"\" is not one of the " (string:lowercase types) #"."))))
                 (core:transaction (core)
                   (lambda ()
@@ -14017,7 +14221,7 @@
                        (authority (case (related (id j) #"Authority")
                                     ('undefined (refuse (cat (list #"Name the authority " jurisdiction #"'s tax is paid to."))))
                                     (a a)))
-                       (through (value-or (id j) #"Settled Through" #"")))
+                       (through (settled-through i j)))
                   (if (andalso (not (blank? through)) (=< from through))
                     (refuse (cat (list jurisdiction #"'s tax is settled through " through #"."))))
                   (let* ((figures (tax-figures i jurisdiction from to))
@@ -14030,9 +14234,22 @@
                          (net (sum (lambda (l) (element 2 l)) lines))
                          (e (tax-settlement i (map 'reference (free-reference i (cat (list #"TAX-" jurisdiction #"-" to)))
                                                    'lines (cons (tuple (id (contact-account i authority)) (- net)) lines)
-                                                   'authority authority 'date date))))
-                    (relate i (id j) #"Settled Through" to)
+                                                   'authority authority 'date date 'jurisdiction j 'settled-to to))))
                     (tuple (name e) net))))))
+      (settled-through :Function
+        (Do . (lambda (i j)
+                ;; The day a jurisdiction's tax is settled through in the
+                ;; ledger: the latest period its settlements (tax-settlement)
+                ;; not reversed cover; none, "".
+                (case (child (id (ledger-of i)) #"Entries")
+                  ('undefined #"")
+                  (root (lists:foldl (lambda (e acc)
+                                       (case (related (id e) #"Tax Jurisdiction")
+                                         ('undefined acc)
+                                         (x (if (andalso (=:= (id x) (id j)) (=:= (related (id e) #"Reversed By") 'undefined))
+                                              (max acc (value-or (id e) #"Settled To" #""))
+                                              acc))))
+                                     #"" (children (id root))))))))
       (shape-hierarchies :Function
         (Do . (lambda (i)
                 ;; The hierarchies the business's product shapes name, each once,
@@ -14515,6 +14732,36 @@
         (Do . (lambda (amount rate)
                 (let ((t (round-half-up (/ (* (abs amount) rate) 10000))))
                   (if (< amount 0) (- t) t)))))
+      (tax-pool-schedule :Function
+        (Do . (lambda (i pool year-start)
+                ;; A tax pool's years (each starting on YEAR-START, MM-DD), from
+                ;; the one its first asset went into service in to the one
+                ;; today or its last disposal is in: the assets of its classes
+                ;; added at cost, those disposed of taken off at their proceeds
+                ;; (no more than their cost), the balance written down at the
+                ;; classes' rate, or written off when no more than the small
+                ;; pool amount; taken off below nothing, a balancing charge.
+                ;; #(Year-End Opening Additions Disposals Allowance Charge
+                ;; Closing) each.
+                (let* ((classes (lists:filter (lambda (c) (andalso (=:= (value-or (id c) #"Tax Method" #"") #"Pool") (=:= (value-or (id c) #"Tax Pool" #"") pool)))
+                                              (things (id (branch i #"Asset Classes")) #"Asset Class")))
+                       (_ (if (=:= classes '()) (not-found (cat (list #"No tax pool named \"" pool #"\".")))))
+                       (ids (lists:map (lambda (c) (id c)) classes))
+                       (events (lists:filtermap
+                                 (lambda (a)
+                                   (if (lists:member (id (related (id a) #"Asset Class")) ids)
+                                     (let ((s (asset-state i a))
+                                           (gone (lists:keyfind #"Disposed" 2 (asset-history i a))))
+                                       (tuple 'true (tuple (map-get s 'in-service) (map-get s 'cost)
+                                                           (case gone ('false 'undefined) (g (element 1 g)))
+                                                           (case gone ('false 0) (g (element 3 g))))))
+                                     'false))
+                                 (assets-of i))))
+                  (if (=:= events '()) '()
+                    (let ((first (lists:min (lists:map (lambda (e) (element 1 e)) events)))
+                          (last (lists:max (cons (today) (lists:filtermap (lambda (e) (if (=:= (element 3 e) 'undefined) 'false (tuple 'true (element 3 e)))) events)))))
+                      (pool-years events (or-zero (number-of (id (hd classes)) #"Tax Rate")) (or-zero (number-of (id (hd classes)) #"Tax Small Pool"))
+                                  (year-end first year-start) (year-end last year-start) year-start 0 '())))))))
       (tax-rate :Function
         (Do . (lambda (i tax-name)
                 (case (lists:keyfind tax-name 1 (tax-rates i))
@@ -14786,8 +15033,26 @@
         (Do . (lambda (x)
                 ;; A text trimmed; nothing, when none was given.
                 (if (blank? x) #"" (string:trim x)))))
+      (type-list :Function
+        (Do . (lambda (list-name)
+                ;; One of the lists of types a business can add to: its branch
+                ;; and its kind.
+                (case list-name
+                  (#"Address Types" (tuple list-name #"Address Type"))
+                  (#"Phone Types" (tuple list-name #"Phone Type"))
+                  (#"Contact Types" (tuple list-name #"Contact Type"))
+                  (#"Contact Person Types" (tuple list-name #"Contact Person Type"))
+                  (_ (refuse (cat (list #"\"" list-name #"\" is not Address Types, Phone Types, Contact Types or Contact Person Types."))))))))
       (type-names :Function
-        (Do . (lambda (branch-name kind) (lists:map (fun name 1) (things (id (at (list #"Application" branch-name))) kind)))))
+        (Do . (lambda (i branch-name kind)
+                ;; A list of types (address, phone, contact or contact person
+                ;; types): the application's that the business has not
+                ;; retired, and the business's own, by name.
+                (let* ((local (case (existing-branch i branch-name) ('undefined '()) (root (things (id root) kind))))
+                       (retired (lists:filtermap (lambda (n) (if (=:= (value-or (id n) #"Retired" #"") #"yes") (tuple 'true (name n)) 'false)) local))
+                       (own (lists:filtermap (lambda (n) (if (=:= (value-or (id n) #"Retired" #"") #"yes") 'false (tuple 'true (name n)))) local))
+                       (application (case (child (id (at (list #"Application"))) branch-name) ('undefined '()) (root (lists:map (fun name 1) (things (id root) kind))))))
+                  (lists:usort (++ (lists:filter (lambda (n) (not (lists:member n retired))) application) own))))))
       (type-of :Function
         (Do . (lambda (i account)
                 ;; Asset, Liability, Equity, Income or Expense, or the top
@@ -14797,7 +15062,7 @@
                     ('undefined (name top))
                     (p (name p)))))))
       (type-table :Function
-        (Do . (lambda (branch-name kind) (tuple 'table (list #"name") (lists:map (lambda (n) (list n)) (type-names branch-name kind))))))
+        (Do . (lambda (i branch-name kind) (tuple 'table (list #"name") (lists:map (lambda (n) (list n)) (type-names i branch-name kind))))))
       (typed-rows :Function
         (Do . (lambda (i holder-name folder type-column fields)
                 ;; A contact's typed records (addresses, phones, contact people): one row each.
@@ -15262,6 +15527,10 @@
         (- :"Menu Link"
           (Href . "/setup/bank-accounts")
           (Label . "Bank Accounts")
+          ("Required Roles" . Administrator))
+        (- :"Menu Link"
+          (Href . "/setup/contact-types")
+          (Label . "Contact Types")
           ("Required Roles" . Administrator))
         (- :"Menu Link" (Href . "/setup/taxes") (Label . Taxes) ("Required Roles" . Administrator))
         (- :"Menu Link"
@@ -16145,13 +16414,14 @@
                   (credit (capacity-account i #"Installed" location space) delta))
                 (relations (list (tuple #"Location" (id location)))))))
       (tax-settlement :Posting
-        (Do . (posting (reference lines authority &optional date)
+        (Do . (posting (reference lines authority jurisdiction settled-to &optional date)
                 ;; A tax return settled: each tax code's account cleared of
-                ;; the period's tax, the net to the authority.
+                ;; the period's tax, the net to the authority; marked with the
+                ;; jurisdiction and the day its period ends (settled-through).
                 (reference reference)
                 (date date)
                 (lines lines)
-                (relations (list (tuple #"Counterparty" (id authority)))))))
+                (relations (list (tuple #"Counterparty" (id authority)) (tuple #"Tax Jurisdiction" (id jurisdiction)) (tuple #"Settled To" settled-to))))))
       (time-card :Posting
         (Do . (posting (job cost employee reference &optional date)
                 ;; Time booked to a job at the employee's wage: a direct cost,
@@ -17936,7 +18206,7 @@
             (Default . sl)
             (Label . "Book method")
             (Name . bookMethod)
-            (Options . "sl=Straight_line dv=Diminishing_value table=Table none=None"))
+            (Options . "sl=Straight_line slm=Straight_line_mid-month dv=Diminishing_value table=Table none=None"))
           (a2 :Field
             (Label . "Book life (years)")
             (Name . bookLife)
@@ -17959,7 +18229,7 @@
             (Default . dv)
             (Label . "Tax method")
             (Name . taxMethod)
-            (Options . "sl=Straight_line dv=Diminishing_value table=Table none=None"))
+            (Options . "sl=Straight_line slm=Straight_line_mid-month dv=Diminishing_value table=Table pool=Pool none=None"))
           (a6 :Field
             (Label . "Tax life (years)")
             (Name . taxLife)
@@ -17980,6 +18250,18 @@
             (Label . "Cost account")
             (Name . classAccount)
             (Placeholder . "e.g. Motor Vehicles")
+            (Reset . yes))
+          (b0 :Field
+            (Hint . "For the Pool method: its assets are written down together, at the tax rate.")
+            (Label . "Tax pool")
+            (Name . taxPool)
+            (Placeholder . "e.g. Main pool")
+            (Reset . yes))
+          (b1 :Field
+            (Hint . "A pool's balance no more than this is written off whole.")
+            (Label . "Small pool write-off")
+            (Name . taxSmallPool)
+            (Placeholder . "e.g. 1000.00")
             (Reset . yes)))
         (- :Section
           (Name . schedule)
@@ -17998,7 +18280,25 @@
             (Hint . "MM-DD; the prototype's, else 01-01, unless said.")
             (Label . "Tax year starts")
             (Name . scheduleYearStart)
-            (Placeholder . "e.g. 07-01"))))
+            (Placeholder . "e.g. 07-01")))
+        (- :Section
+          (Name . pool)
+          (Outcome . taxPoolSchedule)
+          ("Result Class" . "card tax-pool")
+          ("Submit Label" . "Show pool")
+          (Tab . tax)
+          (Title . "Tax pool")
+          (a0 :Field
+            (Choices . taxPools)
+            (Control . select)
+            (Empty . "Pool\u2026")
+            (Hint . "Its assets added at cost, taken off at their proceeds, the balance written down each year.")
+            (Label . Pool)
+            (Name . poolName))
+          (a1 :Field
+            (Label . "Pool year starts")
+            (Name . poolYearStart)
+            (Placeholder . "e.g. 04-06"))))
       ("/gl/fx-adjustment" :Screen
         (Intro . "Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. Translating a date again posts only the difference.")
         (Template . review)
@@ -20075,6 +20375,82 @@
           (Name . delete)
           ("Submit Label" . Delete)
           ("When State" . editable)))
+      ("/setup/contact-types" :Screen
+        (Intro . "The kinds of contact, contact person, address and phone the business uses. The application offers some; the business adds its own and retires those it does not use. Nothing is removed: a contact, an address or a phone of a retired type keeps it. A contact type names the header account its contacts' accounts go under: Accounts Receivable for those who owe the business, Accounts Payable for those it owes.")
+        (Tabs . "contacts=Contact_Types people=Contact_Person_Types addresses=Address_Types phones=Phone_Types")
+        (Template . forms)
+        (Title . "Contact Types")
+        (- :Section
+          (Action . retireContactType)
+          (Columns . "name=Contact_Type")
+          (Each . contactsTypes)
+          ("Empty Text" . None.)
+          (Name . contactsList)
+          ("Submit Label" . Retire)
+          (Tab . contacts)
+          (Title . "Contact Types"))
+        (- :Section
+          (Action . addContactType)
+          (Name . contactsAdd)
+          ("Submit Label" . Add)
+          (Tab . contacts)
+          (Title . "Add a contact type")
+          (a0 :Field (Label . "New contact type") (Name . newContactType) (Reset . yes))
+          (a1 :Field
+            (Choices . headerAccounts)
+            (Control . select)
+            (Empty . "Header account\u2026")
+            (Hint . "Where its contacts' own accounts go: Accounts Receivable for those who owe the business, Accounts Payable for those it owes.")
+            (Label . "Header account")
+            (Name . newContactTypeHeader)))
+        (- :Section
+          (Action . retirePersonType)
+          (Columns . "name=Contact_Person_Type")
+          (Each . peopleTypes)
+          ("Empty Text" . None.)
+          (Name . peopleList)
+          ("Submit Label" . Retire)
+          (Tab . people)
+          (Title . "Contact Person Types"))
+        (- :Section
+          (Action . addPersonType)
+          (Name . peopleAdd)
+          ("Submit Label" . Add)
+          (Tab . people)
+          (Title . "Add a contact person type")
+          (a0 :Field (Label . "New contact person type") (Name . newPersonType) (Reset . yes)))
+        (- :Section
+          (Action . retireAddressType)
+          (Columns . "name=Address_Type")
+          (Each . addressesTypes)
+          ("Empty Text" . None.)
+          (Name . addressesList)
+          ("Submit Label" . Retire)
+          (Tab . addresses)
+          (Title . "Address Types"))
+        (- :Section
+          (Action . addAddressType)
+          (Name . addressesAdd)
+          ("Submit Label" . Add)
+          (Tab . addresses)
+          (Title . "Add an address type")
+          (a0 :Field (Label . "New address type") (Name . newAddressType) (Reset . yes)))
+        (- :Section
+          (Action . retirePhoneType)
+          (Columns . "name=Phone_Type")
+          (Each . phonesTypes)
+          ("Empty Text" . None.)
+          (Name . phonesList)
+          ("Submit Label" . Retire)
+          (Tab . phones)
+          (Title . "Phone Types"))
+        (- :Section
+          (Action . addPhoneType)
+          (Name . phonesAdd)
+          ("Submit Label" . Add)
+          (Tab . phones)
+          (Title . "Add a phone type")
+          (a0 :Field (Label . "New phone type") (Name . newPhoneType) (Reset . yes))))
       ("/setup/currencies" :Screen
         (Intro . "The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency. A currency and a bank account are separate: a business may trade a currency it holds in no account, and open any number of bank accounts, several in one currency. Rates are set on Exchange Rates.")
         (Template . forms)
@@ -20480,7 +20856,7 @@
           (Action . addTaxRate)
           (Card . form-card)
           (Name . add)
-          ("Submit Label" . "Save tax rate")
+          ("Submit Label" . "Save tax code")
           (Tab . codes)
           (Title . "Add or change a tax code")
           (a0 :Field (Label . Tax) (Name . taxName) (Placeholder . "e.g. GST") (Reset . yes))

@@ -1,0 +1,26 @@
+# Contact, contact person, address and phone types are the business's own:
+# the application offers some, the business adds its own and retires
+# those it does not use. An agent is a contact type of its own, its
+# contacts' accounts under Accounts Receivable; a warehouse dock is an
+# address type; Fax is retired, and nothing that had it loses it.
+"Include","../common/business.csv"
+"Open Page","/setup/contact-types"
+"Page Shows","table","Customer"
+"Fill","fieldset:has(> legend:text-is('New contact type')) input","Agent"
+"Select Option","fieldset:has(> legend:text-is('Header account')) select","Accounts Receivable"
+"Click","button:text-is('Add'):visible"
+"Page Shows","table","Agent"
+"Click","button:text-is('Address Types')"
+"Fill","fieldset:has(> legend:text-is('New address type')) input","Warehouse Dock"
+"Click","button:text-is('Add'):visible"
+"Page Shows","table","Warehouse Dock"
+"Click","button:text-is('Phone Types')"
+"Page Shows","table","Fax"
+"Click","tr:has-text('Fax') button:has-text('Retire')"
+"Page Lacks","table","Fax"
+# The same through the calls, for the run without the screens (adding a
+# type the business has is no change).
+"Add Contact Detail Type","${business}","Contact Types","Agent","Accounts Receivable"
+"Add Contact Detail Type","${business}","Address Types","Warehouse Dock",""
+"Create Contact","Ace Agency","Agent","@api"
+"Set Typed Address","Ace Agency","Warehouse Dock","","1 Dock Rd","","Brisbane","QLD","4000","Australia","@api"
