@@ -915,6 +915,48 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "fixed-assets" (`shared-fixtures/tests/fixed-assets.csv`, by `make test-steps`)
 - "a fixed asset is bought on a purchase invoice, depreciated by its recurring journal, scheduled for tax by its class, and sold on a sales invoice at a gain or a loss" (`backend/test/core-api.test.ts`)
 
+## Loans and interest
+
+A loan (kind `Loan`, in the ledger's own register, `loans-root`, `loan`)
+is drawn from a lender by `borrow` (`borrowLoan`): its `Lender`,
+`Principal`, `Rate` a year, `Start`, `Term` in months, `Frequency`
+(monthly, quarterly or yearly), `Method` (Principal and interest,
+Interest only, Equal principal), `Fee` and where its instalments are
+`Paid From` (an account, or the lender to owe them to;
+`paid-from-name`). `loan-drawdown` (`LOAN-<name>-DRAWN`) credits its own
+account under Loans (`loan-account`, `loans-header`) the principal and
+puts the money less the fee into an account, the fee to Unamortised
+Borrowing Costs (`unamortised-account`). Its repayments are a recurring
+journal (`start-loan-schedule`, `LOAN-<name>`, `loan-schedule-ref`)
+related to the loan, one occurrence an instalment; `recurring-lines`
+works each out when it posts (`loan-lines`): the interest at the rate
+on what is owed then (`loan-balance`, from `loan-history`, leaving out
+what is reversed), the principal by the method (`loan-instalment`,
+`loan-terms`: principal and interest at the instalment of the annuity,
+the rest at the last), and the fee's share (`loan-fee-share`) charged to
+Borrowing Costs. Each entry is marked `Loan`, `Loan Event` (Drawn,
+Repaid, Extra, Paid Out), `Loan Principal` and `Loan Interest`; the
+recurring journal posts with those marks (`recurring-occurrence`'s
+marks, as an asset's depreciation is marked). `loan-schedule` is the
+loan as drawn; `getLoanSchedule` shows each instalment posted, or to
+come on what is owed after the last; `listLoans` each loan and what is
+owed today.
+
+`repay-loan` (`repayLoan`, `loan-repayment`) repays principal early
+(`LOAN-<name>-EXTRA`), so later instalments are smaller or fewer; all
+that is owed pays it out (`LOAN-<name>-PAYOUT`): interest to the day
+since the last instalment, the rest of the fee charged, the recurring
+journal ended on the day, and any instalment dated after it reversed.
+`accrue-loan-interest` (`accrueLoanInterest`, `loan-accrual`,
+`ACCRUE-<name>-<date>`) accrues each loan's interest since its last
+instalment to a day, Interest Expense debited and Accrued Interest
+credited, and reverses it the next day. Recurring journals also recur
+quarterly (`occurrence-date`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "loans" (`shared-fixtures/tests/loans.csv`, by `make test-steps`)
+- "a loan is drawn, repaid by its recurring journal with interest on what is owed, repaid early, paid out, and its interest accrued at the year end" (`backend/test/core-api.test.ts`)
+
 ## Operations
 
 Configuration records things and their relations:

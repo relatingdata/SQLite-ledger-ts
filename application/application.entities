@@ -302,6 +302,14 @@
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.referenceLanguage)")
           (Doc . "/** Every language but the reference language. */")))
       (formActions :Behaviours (Type . "(c: Context, v: Values) => Promise<Values | void>")
+        (accrueInterest :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.accrueTo) throw new Invalid(t('Give the day to accrue to.'));
+                     const done = await accrueLoanInterest(asBusinessName(c.business), asLedgerName(c.ledger), v.accrueTo);
+                     return { message: done.length ? `${t('Accrued.')} ${done.map((d) => `${d.loan} ${amount(d.interest)}`).join(', ')}` : t('No interest to accrue.') };
+                   }")
+          (Doc . "/** Accrues each loan's interest to a day (accrueTo), reversed the
+                   * next. */"))
         (acquireAsset :Behaviour
           (Code . "async (c, v) => {
                      const name = (v.assetName ?? '').trim();
@@ -598,6 +606,22 @@
                    }")
           (Doc . "/** A time card for the job chosen (job): an employee's (cardEmployee)
                    * hours, a reference and a date. */"))
+        (borrowMoney :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.loanName ?? '').trim();
+                     const principal = parseMinorUnits(v.loanPrincipal ?? '');
+                     if (!name || !v.loanLender || !principal || principal <= 0 || !(v.loanRate ?? '').trim() || !(v.loanTerm ?? '').trim() || !v.loanStart) throw new Invalid(t('Enter the loan, its lender, amount, rate, term and the day it is drawn.'));
+                     const fee = (v.loanFee ?? '').trim() ? parseMinorUnits(v.loanFee ?? '') : 0;
+                     const methods: Record<string, string> = { pi: 'Principal and interest', io: 'Interest only', ep: 'Equal principal' };
+                     const reference = await borrowLoan(asBusinessName(c.business), asLedgerName(c.ledger), name, v.loanLender, String(principal), v.loanRate.trim(), v.loanStart, v.loanTerm.trim(),
+                                                        v.loanFrequency || 'monthly', methods[v.loanMethod ?? 'pi'] ?? 'Principal and interest', String(fee ?? 0), (v.loanPaidInto ?? '').trim(), (v.loanPaidFrom ?? '').trim());
+                     return { message: `${t('Borrowed.')} ${name}: ${reference}` };
+                   }")
+          (Doc . "/** Borrows from a lender (loanLender) a loan (loanName) of an amount
+                   * (loanPrincipal) at a rate (loanRate) drawn on a day (loanStart) for a
+                   * term (loanTerm), repaid each period (loanFrequency) in a way
+                   * (loanMethod), less a fee (loanFee), into an account (loanPaidInto),
+                   * the instalments paid from an account or owed (loanPaidFrom). */"))
         (buildCashAtBank :Behaviour
           (Code . "async (_c, v) => {
                      const picked = (JSON.parse(v.pairs || '[]') as { key: string; values: Values }[])
@@ -1197,6 +1221,16 @@
                      await reopenPeriod(asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Reopens the session's ledger: normal posting is allowed again. */"))
+        (repayMoney :Behaviour
+          (Code . "async (c, v) => {
+                     const amountMinor = parseMinorUnits(v.repayAmount ?? '');
+                     if (!v.repayLoanName || !v.repayDate || !amountMinor || amountMinor <= 0) throw new Invalid(t('Choose the loan, the day and the amount.'));
+                     const done = await repayLoan(asBusinessName(c.business), asLedgerName(c.ledger), v.repayLoanName, v.repayDate, String(amountMinor), (v.repayFrom ?? '').trim());
+                     return { message: `${done.paidOut ? t('Paid out.') : t('Repaid.')} ${done.reference}` };
+                   }")
+          (Doc . "/** Repays part of a loan (repayLoanName) on a day (repayDate), an
+                   * amount (repayAmount) from an account (repayFrom); all that is owed
+                   * pays it out. */"))
         (retireAddressType :Behaviour
           (Code . "async (c, v) => {
                      await retireContactDetailType(asBusinessName(c.business), 'Address Types', v.key);
@@ -1633,6 +1667,18 @@
           (Doc . "/** An incoming UBL 2.1 e-invoice (xml) from a provider, as a draft
                    * purchase invoice; with a PO reference, checked against that order
                    * (three-way match), any discrepancy listed. */"))
+        (loanScheduleOf :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.scheduleLoan) throw new Error(t('Choose the loan.'));
+                     const rows = await getLoanSchedule(asBusinessName(c.business), asLedgerName(c.ledger), v.scheduleLoan);
+                     return {
+                       title: `${v.scheduleLoan}: LOAN-${v.scheduleLoan}`,
+                       lines: rows.map((r) => ({ label: `${r.date} (${t(r.status)})`, value: `${amount(r.payment)} = ${amount(r.interest)} + ${amount(r.principal)}, ${t('owed')} ${amount(r.owed)}` })),
+                       note: rows.length ? undefined : t('Nothing owed.'),
+                     };
+                   }")
+          (Doc . "/** A loan's (scheduleLoan) instalments: each payment, its interest
+                   * and principal, and what is owed after it. */"))
         (payWages :Behaviour
           (Code . "async (c, v) => {
                      const contact = v.employee ? await getContact(v.employee) : null;
@@ -1844,6 +1890,13 @@
                        key: j.name, title: j.name, values: {}, options: {}, readonly: true,
                        cells: { name: j.name, customer: j.customer, status: j.status === 'closed' ? t('Closed') : t('Open'), materials: amount(j.materials_minor), labour: amount(j.labour_minor), cost: amount(j.cost_minor) },
                      }))"))
+        (loans :Behaviour
+          (Code . "async (c) =>
+                     (await listLoans(asBusinessName(c.business), asLedgerName(c.ledger))).map((l) => ({
+                       key: l.name, title: l.name, values: {}, options: {}, readonly: true,
+                       cells: { name: l.name, lender: l.lender, principal: money(l.principal), rate: `${l.rate}%`, frequency: t(l.frequency), method: t(l.method), owed: money(l.owed), status: t(l.status) },
+                     }))")
+          (Doc . "/** The ledger's loans and what is owed on each. */"))
         (locationOtherTags :Behaviour
           (Code . "async (c, _p, v) => {
                      if (v?.pickedKind !== 'member' || !v.picked) return [];
@@ -3389,6 +3442,9 @@
         (ledgersOf :Behaviour
           (Code . "async (business) => (business ? (await getLedgers(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name })) : [])")
           (Doc . "/** The ledgers of a business (given as the first argument). */"))
+        (loanNames :Behaviour
+          (Code . "async (business, ledger) => (await listLoans(asBusinessName(business), asLedgerName(ledger))).filter((l) => l.status === 'Active').map((l) => ({ value: l.name, label: l.name }))")
+          (Doc . "/** The ledger's loans still owed, by name. */"))
         (locationEntries :Behaviour
           (Code . "async (business) =>
                      (await ownLocations(business)).map((l) => ({ value: l.name, label: l.name, note: (l.classes ?? []).join(' \u00b7 ') || undefined }))")
@@ -4122,6 +4178,22 @@
         (Do . (lambda (reference) (set-quote-status (inst session 'undefined 'undefined) reference #"accepted")))
         (Takes . "reference: string")
         (- :Parameter (Name . reference)))
+      (accrueLoanInterest :Call
+        (As . table)
+        (Client . accrueLoanInterest)
+        (Do . (lambda (businessName ledger accrueTo)
+                ;; Each loan's interest to a day accrued and reversed the next
+                ;; (accrue-loan-interest).
+                (let ((i (inst session businessName ledger)))
+                  (if (blank? accrueTo) (refuse #"Give the day to accrue to."))
+                  (tuple 'table (list #"loan" #"interest" #"reference")
+                         (lists:map (lambda (r) (list (element 1 r) (num (element 2 r)) (element 3 r)))
+                                    (core:transaction (core) (lambda () (accrue-loan-interest i (trimmed accrueTo)))))))))
+        (Reads . "(f): { loan: string; interest: number; reference: string } => ({ loan: f.loan, interest: Number(f.interest), reference: f.reference })")
+        (Takes . "businessName: string, ledger: string, accrueTo: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . accrueTo)))
       (acquireFixedAsset :Call
         (Client . acquireFixedAsset)
         (Do . (lambda (businessName ledger name assetClass costMinor inService residualMinor taxCode provider reference)
@@ -4403,6 +4475,33 @@
         (- :Parameter (Name . reference) (Type . text))
         (- :Parameter (Name . employee) (Type . select))
         (- :Parameter (Name . hours) (Type . text)))
+      (borrowLoan :Call
+        (Client . borrowLoan)
+        (Do . (lambda (businessName ledger name lender principalMinor rate startDate termMonths frequency method feeMinor paidInto paidFrom)
+                ;; A loan drawn from a lender (borrow). The drawdown's
+                ;; reference.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (borrow i name (trimmed lender) (n principalMinor) (trimmed rate) (trimmed startDate)
+                                                         (case (to-number (trimmed termMonths)) ('undefined 0) (m (round m)))
+                                                         (if (blank? frequency) #"monthly" (trimmed frequency))
+                                                         (if (blank? method) #"Principal and interest" (trimmed method))
+                                                         (if (blank? feeMinor) 0 (n feeMinor)) (trimmed paidInto) (trimmed paidFrom)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, name: string, lender: string, principalMinor: string, rate: string, startDate: string, termMonths: string, frequency: string, method: string, feeMinor: string, paidInto: string, paidFrom: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . lender))
+        (- :Parameter (Name . principalMinor))
+        (- :Parameter (Name . rate))
+        (- :Parameter (Name . startDate))
+        (- :Parameter (Name . termMonths))
+        (- :Parameter (Name . frequency))
+        (- :Parameter (Name . method))
+        (- :Parameter (Name . feeMinor))
+        (- :Parameter (Name . paidInto))
+        (- :Parameter (Name . paidFrom)))
       (buildBankCurrencyStructure :Call
         (Client . buildBankCurrencyStructure)
         (Do . (lambda (businessName headerName leafKind selections homeCurrency)
@@ -6529,6 +6628,37 @@
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . name))
         (- :Parameter (Name . businessName)))
+      (getLoanSchedule :Call
+        (As . table)
+        (Client . getLoanSchedule)
+        (Do . (lambda (businessName ledger name)
+                ;; A loan's instalments, its recurring journal: posted ones as
+                ;; posted, those to come as worked out on what is owed after
+                ;; the last posted.
+                (let* ((i (inst session businessName ledger))
+                       (l (loan i name)))
+                  (post-due i)
+                  (let* ((h (loan-history i l))
+                         (posted (lists:filter (lambda (x) (=:= (element 2 x) #"Repaid")) h))
+                         (ended (case (loan-schedule-ref i l) ('undefined 'undefined) (r (value-or (id r) #"Ended" 'undefined))))
+                         (t (loan-terms i l)))
+                    (tuple 'table (list #"date" #"interest" #"principal" #"payment" #"owed" #"status")
+                           (element 3 (lists:foldl
+                                        (lambda (k acc)
+                                          (let* (((tuple open _ rows) acc)
+                                                 (date (occurrence-date (map-get t 'start) (map-get t 'frequency) k)))
+                                            (case (lists:keyfind date 1 posted)
+                                              ((tuple _ _ p int _) (tuple (- (loan-balance i l (next-day date)) 0) 'x (++ rows (list (list date (num int) (num p) (num (+ p int)) (num (loan-balance i l (next-day date))) #"Posted")))))
+                                              ('false
+                                               (if (orelse (=< open 0) (andalso (=/= ended 'undefined) (> date ended))) (tuple open 'x rows)
+                                                 (let (((tuple int p) (loan-instalment t k open)))
+                                                   (tuple (- open p) 'x (++ rows (list (list date (num int) (num p) (num (+ p int)) (num (- open p)) #"To come"))))))))))
+                                        (tuple (map-get t 'principal) 'x '()) (lists:seq 1 (map-get t 'n)))))))))
+        (Reads . "(f): { date: string; interest: number; principal: number; payment: number; owed: number; status: string } => ({ date: f.date, interest: Number(f.interest), principal: Number(f.principal), payment: Number(f.payment), owed: Number(f.owed), status: f.status })")
+        (Takes . "businessName: string, ledger: string, name: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name)))
       (getLocalizedText :Call
         (Client . getLocalizedText)
         (Code . "async (language: string, businessName?: string): Promise<Record<string, string>> => {
@@ -7677,6 +7807,28 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . "String(limit)"))
         (- :Parameter (Name . "String(offset)")))
+      (listLoans :Call
+        (As . table)
+        (Client . listLoans)
+        (Do . (lambda (businessName ledger)
+                ;; The ledger's loans: each lender, principal, rate, how it is
+                ;; repaid, what is owed today, and whether active, repaid or
+                ;; paid out.
+                (let ((i (inst session businessName ledger)))
+                  (post-due i)
+                  (tuple 'table (list #"name" #"lender" #"principal" #"rate" #"frequency" #"method" #"owed" #"status")
+                         (lists:map (lambda (l)
+                                      (let ((owed (loan-balance i l (next-day (today)))))
+                                        (list (name l) (related-name (id l) #"Lender") (value-or (id l) #"Principal" #"0") (value-or (id l) #"Rate" #"")
+                                              (value-or (id l) #"Frequency" #"") (value-or (id l) #"Method" #"") (num owed)
+                                              (cond ((lists:keymember #"Paid Out" 2 (loan-history i l)) #"Paid out")
+                                                    ((=< owed 0) #"Repaid")
+                                                    ('true #"Active")))))
+                                    (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (loans-root i)) #"Loan")))))))
+        (Reads . "(f): { name: string; lender: string; principal: number; rate: string; frequency: string; method: string; owed: number; status: string } => ({ name: f.name, lender: f.lender, principal: Number(f.principal), rate: f.rate, frequency: f.frequency, method: f.method, owed: Number(f.owed), status: f.status })")
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (listLocationRules :Call
         (As . table)
         (Client . listLocationRules)
@@ -8766,6 +8918,21 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (repayLoan :Call
+        (Client . repayLoan)
+        (Do . (lambda (businessName ledger name repaymentDate amountMinor paidFrom)
+                ;; An extra repayment, or the loan paid out (repay-loan).
+                (let* ((i (inst session businessName ledger))
+                       ((tuple ref payout) (core:transaction (core) (lambda () (repay-loan i name (trimmed repaymentDate) (n amountMinor) (trimmed paidFrom))))))
+                  (tuple 'row (list ref (if payout #"yes" #"no"))))))
+        (Reads . "(f): { reference: string; paidOut: boolean } => ({ reference: f[0], paidOut: f[1] === 'yes' })")
+        (Takes . "businessName: string, ledger: string, name: string, repaymentDate: string, amountMinor: string, paidFrom: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . repaymentDate))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . paidFrom)))
       (resetReminder :Call
         (Client . resetReminder)
         (Do . (lambda (counterparty)
@@ -10307,6 +10474,26 @@
                     (account-types)))
                   (storage-rows i)))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
+      (accrue-loan-interest :Function
+        (Do . (lambda (i date)
+                ;; Each loan's interest from its last instalment to a day (a
+                ;; financial year end) accrued (loan-accrual: Interest Expense
+                ;; debited, Accrued Interest credited) and reversed the next
+                ;; day, so the year bears its interest and the next instalment
+                ;; is charged in full. #(Loan Interest Reference) each.
+                (post-due i)
+                (lists:filtermap
+                  (lambda (l)
+                    (let* ((h (loan-history i l))
+                           (owed (loan-balance i l (next-day date))))
+                      (if (orelse (=< owed 0) (lists:keymember #"Paid Out" 2 h) (< date (value-or (id l) #"Start" #""))) 'false
+                        (let* ((last (lists:foldl (lambda (x acc) (if (andalso (lists:member (element 2 x) (list #"Drawn" #"Repaid")) (=< (element 1 x) date)) (element 1 x) acc)) (value-or (id l) #"Start" #"") h))
+                               (interest (round-half-up (/ (* owed (or-zero (number-of (id l) #"Rate")) (days-between date last)) 36500))))
+                          (if (=< interest 0) 'false
+                            (let ((e (loan-accrual i (map 'loan l 'interest interest 'date date))))
+                              (reverse-entry i (name e) (next-day date))
+                              (tuple 'true (tuple (name l) interest (name e)))))))))
+                  (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (loans-root i)) #"Loan"))))))
       (accumulated-name :Function
         (Do . (lambda (account)
                 ;; The account an asset class's depreciation accumulates in.
@@ -10819,6 +11006,36 @@
                   (cond ((=:= (re:run own #"^\\d{4}-\\d{2}-\\d{2}$") 'match) (binary:part own 5 5))
                         ((not (blank? tax)) tax)
                         ('true #"01-01"))))))
+      (borrow :Function
+        (Do . (lambda (i name lender principal rate start term frequency method fee paid-into paid-from)
+                ;; A loan drawn from a lender: its principal into an account
+                ;; (Cash and Bank unless said), less its fee, which is spread
+                ;; over its instalments; owed on its own account under Loans
+                ;; (loan-drawdown); repaid by a recurring journal (LOAN-<name>)
+                ;; each period from an account or owed to the lender, each
+                ;; instalment's interest on what is owed then (loan-lines).
+                ;; The drawdown's reference.
+                (let ((n (string:trim name)))
+                  (if (blank? n) (refuse #"Name the loan."))
+                  (if (=/= (child (id (loans-root i)) n) 'undefined) (refuse (cat (list #"There is already a loan named \"" n #"\"."))))
+                  (if (=:= (existing i #"Contacts" lender) 'undefined) (refuse (cat (list #"No lender named \"" lender #"\"."))))
+                  (if (not (andalso (is_integer principal) (> principal 0))) (refuse #"A loan is of more than nothing."))
+                  (if (=:= (to-number rate) 'undefined) (refuse (cat (list #"\"" rate #"\" is not a rate."))))
+                  (if (not (andalso (is_integer term) (> term 0))) (refuse #"A loan's term is a number of months."))
+                  (if (not (lists:member frequency (list #"monthly" #"quarterly" #"yearly"))) (refuse #"Repaid monthly, quarterly or yearly."))
+                  (if (not (lists:member method (list #"Principal and interest" #"Interest only" #"Equal principal")))
+                    (refuse #"Repaid as principal and interest, interest only, or equal principal."))
+                  (if (> fee principal) (refuse #"The fee is more than the loan."))
+                  (if (blank? start) (refuse #"Give the day the loan is drawn."))
+                  (let ((l (thing i n (id (loans-root i)) #"Loan")))
+                    (relate i (id l) #"Lender" (id (contact i lender)))
+                    (lists:foreach (lambda (kv) (relate i (id l) (element 1 kv) (element 2 kv)))
+                                   (list (tuple #"Principal" (num principal)) (tuple #"Rate" (string:trim rate)) (tuple #"Start" start)
+                                         (tuple #"Term" (integer_to_binary term)) (tuple #"Frequency" frequency) (tuple #"Method" method)
+                                         (tuple #"Fee" (num fee)) (tuple #"Paid From" paid-from)))
+                    (let ((e (loan-drawdown i (map 'loan l 'principal principal 'fee fee 'paid-into paid-into 'date start))))
+                      (start-loan-schedule i l)
+                      (name e)))))))
       (branch :Function (Do . (lambda (i branch-name) (ensure i branch-name (core:business i)))))
       (build-bank-currency-structure :Function
         (Do . (lambda (i bank-name currency)
@@ -11353,7 +11570,7 @@
         (Do . (lambda (i reference start recurrence description occurrences lines)
                 (let ((ref (string:trim reference)))
                   (if (=:= ref #"") (refuse #"A recurring entry needs a reference."))
-                  (if (not (lists:member recurrence (list #"weekly" #"monthly" #"yearly")))
+                  (if (not (lists:member recurrence (list #"weekly" #"monthly" #"quarterly" #"yearly")))
                     (refuse (cat (list #"It repeats weekly, monthly or yearly, not \"" recurrence #"\"."))))
                   (if (=:= (re:run start #"^\\d{4}-\\d{2}-\\d{2}$") 'nomatch) (refuse #"It needs a start date."))
                   (if (andalso (=/= occurrences 'undefined) (not (andalso (is_integer occurrences) (> occurrences 0))))
@@ -12299,6 +12516,123 @@
                                 ('undefined 'false)
                                 (of (tuple 'true (tuple (name p) of (count-prototype-values (id p)))))))
                             (children (id root)))))))))
+      (loan :Function
+        (Do . (lambda (i name)
+                (case (child (id (loans-root i)) name)
+                  ('undefined (not-found (cat (list #"No loan named \"" name #"\"."))))
+                  (l l)))))
+      (loan-account :Function
+        (Do . (lambda (i name)
+                ;; A loan's own liability account, under Loans (made there
+                ;; when new).
+                (let ((account-name (cat (list #"Loan: " name))))
+                  (case (find-account-in (things (id (accounts-root i)) #"Account") account-name)
+                    ('undefined (thing i account-name (id (loans-header i)) #"Account"))
+                    (a a))))))
+      (loan-balance :Function
+        (Do . (lambda (i l before)
+                ;; What is owed on a loan from entries dated before a day.
+                (sum (lambda (h) (if (< (element 1 h) before)
+                                   (if (=:= (element 2 h) #"Drawn") (element 3 h) (- (element 3 h)))
+                                   0))
+                     (loan-history i l)))))
+      (loan-fee-share :Function
+        (Do . (lambda (t k)
+                ;; The K-th instalment's share of the loan's fee, the last the
+                ;; rest.
+                (let* ((n (max 1 (map-get t 'n)))
+                       (each (round-half-up (/ (map-get t 'fee) n))))
+                  (if (>= k n) (- (map-get t 'fee) (* each (- n 1))) each)))))
+      (loan-history :Function
+        (Do . (lambda (i l)
+                ;; What the ledger holds of a loan, by date, leaving out what is
+                ;; reversed: #(Date Event Principal Interest Entry), the event
+                ;; Drawn, Repaid (an instalment), Extra or Paid Out.
+                (case (child (id (ledger-of i)) #"Entries")
+                  ('undefined '())
+                  (root (lists:sort
+                          (lists:filtermap
+                            (lambda (e)
+                              (case (related (id e) #"Loan")
+                                ('undefined 'false)
+                                (x (if (andalso (=:= (id x) (id l)) (=:= (related (id e) #"Reversed By") 'undefined))
+                                     (tuple 'true (tuple (core:entry_date (core) (id e)) (value-or (id e) #"Loan Event" #"")
+                                                         (or-zero (number-of (id e) #"Loan Principal")) (or-zero (number-of (id e) #"Loan Interest")) (name e)))
+                                     'false))))
+                            (children (id root)))))))))
+      (loan-instalment :Function
+        (Do . (lambda (t k open)
+                ;; The K-th instalment (from 1) of a loan's terms on what is
+                ;; owed: #(Interest Principal). Principal and interest, the
+                ;; instalment less the interest; Interest only, all the
+                ;; principal at the last; Equal principal, the principal over
+                ;; the instalments; never more than is owed, all of it at the
+                ;; last.
+                (let* ((n (map-get t 'n))
+                       (interest (round-half-up (* open (map-get t 'r))))
+                       (due (case (map-get t 'method)
+                              (#"Interest only" 0)
+                              (#"Equal principal" (round-half-up (/ (map-get t 'principal) (max 1 n))))
+                              (_ (- (map-get t 'instalment) interest)))))
+                  (tuple interest (if (>= k n) open (max 0 (min open due))))))))
+      (loan-lines :Function
+        (Do . (lambda (i l k date)
+                ;; The K-th (from 0) occurrence of a loan's repayments, on what
+                ;; is owed then: the loan debited its principal, Interest
+                ;; Expense its interest, paid from its account; its fee's share
+                ;; amortised to Borrowing Costs. #(Lines Marks).
+                (let* ((t (loan-terms i l))
+                       (open (loan-balance i l date))
+                       ((tuple interest principal) (loan-instalment t (+ k 1) open))
+                       (fee (if (> open 0) (loan-fee-share t (+ k 1)) 0))
+                       (from (paid-from-name i (value-or (id l) #"Paid From" #""))))
+                  (tuple (list (tuple (name (loan-account i (name l))) principal #"")
+                               (tuple (name (pay-account i #"Interest Expense" #"Expense")) interest #"")
+                               (tuple from (- (+ principal interest)) #"")
+                               (tuple (name (pay-account i #"Borrowing Costs" #"Expense")) fee #"")
+                               (tuple (name (unamortised-account i)) (- fee) #""))
+                         (list (tuple #"Loan" (id l)) (tuple #"Loan Event" #"Repaid")
+                               (tuple #"Loan Principal" (num principal)) (tuple #"Loan Interest" (num interest))))))))
+      (loan-schedule :Function
+        (Do . (lambda (i l)
+                ;; A loan's instalments as drawn: #(Date Opening Interest
+                ;; Principal Payment Closing) each.
+                (let* ((t (loan-terms i l))
+                       (n (map-get t 'n)))
+                  (element 2 (lists:foldl
+                               (lambda (k acc)
+                                 (let* (((tuple open rows) acc)
+                                        (date (occurrence-date (map-get t 'start) (map-get t 'frequency) k))
+                                        ((tuple interest principal) (loan-instalment t k open)))
+                                   (tuple (- open principal) (++ rows (list (tuple date open interest principal (+ interest principal) (- open principal)))))))
+                               (tuple (map-get t 'principal) '()) (lists:seq 1 n)))))))
+      (loan-schedule-ref :Function
+        (Do . (lambda (i l) (child (id (recurring-root i)) (cat (list #"LOAN-" (name l)))))))
+      (loan-terms :Function
+        (Do . (lambda (i l)
+                ;; A loan as it was drawn: its principal, rate a year, periods a
+                ;; year and number of instalments, how it is repaid, its fee
+                ;; and the instalment of principal and interest.
+                (let* ((principal (or-zero (number-of (id l) #"Principal")))
+                       (ppy (case (value-or (id l) #"Frequency" #"monthly") (#"quarterly" 4) (#"yearly" 1) (_ 12)))
+                       (n (div (* (or-zero (number-of (id l) #"Term")) ppy) 12))
+                       (r (/ (or-zero (number-of (id l) #"Rate")) (* 100 ppy)))
+                       (instalment (cond ((=< n 0) 0)
+                                         ((== r 0) (round-half-up (/ principal n)))
+                                         ('true (round-half-up (/ (* principal r) (- 1 (math:pow (+ 1 r) (- n)))))))))
+                  (map 'principal principal 'ppy ppy 'n n 'r r 'instalment instalment
+                       'method (value-or (id l) #"Method" #"Principal and interest")
+                       'fee (or-zero (number-of (id l) #"Fee")) 'start (value-or (id l) #"Start" #"")
+                       'frequency (value-or (id l) #"Frequency" #"monthly"))))))
+      (loans-header :Function
+        (Do . (lambda (i)
+                (case (find-account-in (things (id (accounts-root i)) #"Account") #"Loans")
+                  ('undefined (thing i #"Loans" (id (chart-account i #"Liability")) #"Account"))
+                  (a a)))))
+      (loans-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of loans: each ledger borrows its own.
+                (ensure i #"Loans" (id (ledger-of i))))))
       ("locale=<" :Function
         (Do . (lambda (a b)
                 ;; Text in the order people read it: letters before case.
@@ -12622,11 +12956,12 @@
       (number-of :Function (Do . (lambda (thing relation) (to-number (value thing relation)))))
       (occurrence-date :Function
         (Do . (lambda (start recurrence k)
-                ;; The k-th occurrence from START: a week, a month or a year on,
+                ;; The k-th occurrence from START: a week, a month, a quarter or
+                ;; a year on,
                 ;; the day kept where the month has it, else its last day.
                 (if (=:= recurrence #"weekly") (add-days start (* 7 k))
                   (let* (((tuple y m d) (parse-date start))
-                         (total (+ (* y 12) (- m 1) (if (=:= recurrence #"monthly") k (* 12 k))))
+                         (total (+ (* y 12) (- m 1) (* k (case recurrence (#"monthly" 1) (#"quarterly" 3) (_ 12)))))
                          (y2 (div total 12)) (m2 (+ (rem total 12) 1)))
                     (iso-date (tuple y2 m2 (min d (calendar:last_day_of_the_month y2 m2)))))))))
       (occurrences-through :Function
@@ -12762,6 +13097,13 @@
       (pad-date :Function
         (Do . (lambda (y m d)
                 (cat (list y #"-" (string:pad m 2 'leading #"0") #"-" (string:pad d 2 'leading #"0"))))))
+      (paid-from-name :Function
+        (Do . (lambda (i from)
+                ;; Where money comes from or goes to, by name: Cash and Bank
+                ;; unless said; a contact's own account; else the account.
+                (cond ((blank? from) #"Cash and Bank")
+                      ((=/= (existing i #"Contacts" from) 'undefined) (name (contact-account i (contact i from))))
+                      ('true from)))))
       (parse-date :Function
         (Do . (lambda (text)
                 (let (((list y m d) (lists:map (fun erlang binary_to_integer 1) (binary:split text #"-" '(global)))))
@@ -13089,11 +13431,12 @@
                           (lists:foreach
                             (lambda (kd)
                               (let* (((tuple k date) kd)
-                                     (reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date))))
-                                     (lines (recurring-lines i r k)))
-                                (if (andalso (=:= (entry i reference) 'undefined) (lists:any (lambda (l) (=/= (element 2 l) 0)) lines))
-                                  (recurring-occurrence i (map 'reference reference 'lines lines 'date date 'template (map-get r 'id)
-                                                               'description (map-get r 'description) 'asset (map-get r 'asset))))))
+                                     (reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date)))))
+                                (if (=:= (entry i reference) 'undefined)
+                                  (let (((tuple lines marks) (recurring-lines i r k date)))
+                                    (if (lists:any (lambda (l) (=/= (element 2 l) 0)) lines)
+                                      (recurring-occurrence i (map 'reference reference 'lines lines 'date date 'template (map-get r 'id)
+                                                                   'description (map-get r 'description) 'marks marks)))))))
                             (lists:zip (lists:seq 0 (- (length dates) 1)) dates))))
                       (recurring-journals i)))))))
       (post-invoice :Function
@@ -13467,7 +13810,7 @@
                 (map 'id (id n) 'reference (name n) 'description (value-or (id n) #"Description" #"")
                      'start (value-or (id n) #"Start Date" #"") 'recurrence (value-or (id n) #"Recurrence" #"monthly")
                      'occurrences (number-of (id n) #"Occurrences")
-                     'asset (related (id n) #"Asset") 'ended (value-or (id n) #"Ended" 'undefined)
+                     'asset (related (id n) #"Asset") 'loan (related (id n) #"Loan") 'ended (value-or (id n) #"Ended" 'undefined)
                      'lines (lists:map (lambda (l) (tuple (name l) (or-zero (number-of (id l) #"Amount")) (value-or (id l) #"Memo" #"")))
                                        (things (id n) #"Recurring Line"))))))
       (recipe-line-relations :Function
@@ -13607,15 +13950,20 @@
                 (lists:sort (lambda (a b) (=< (tuple (map-get a 'start) (map-get a 'reference)) (tuple (map-get b 'start) (map-get b 'reference))))
                             (lists:map (fun read-recurring 1) (things (id (recurring-root i)) #"Recurring Journal"))))))
       (recurring-lines :Function
-        (Do . (lambda (i r k)
+        (Do . (lambda (i r k date)
                 ;; A recurring journal's lines for its K-th occurrence (from
-                ;; 0): as set, or for an asset's depreciation, that year's
-                ;; amount of its book schedule.
-                (case (map-get r 'asset)
-                  ('undefined (map-get r 'lines))
-                  (a (let ((amount (case (catch (lists:nth (+ k 1) (book-schedule i a))) ((tuple _ _ x _) x) (_ 0))))
-                       (lists:map (lambda (l) (tuple (element 1 l) (if (> (element 2 l) 0) amount (- amount)) (element 3 l)))
-                                  (map-get r 'lines))))))))
+                ;; 0) and what its entry is marked with: as set; for an
+                ;; asset's depreciation, that year's amount of its book
+                ;; schedule; for a loan's repayments, the instalment on what
+                ;; is owed then (loan-lines). #(Lines Marks).
+                (cond ((=/= (map-get r 'asset) 'undefined)
+                       (let* ((a (map-get r 'asset))
+                              (amount (case (catch (lists:nth (+ k 1) (book-schedule i a))) ((tuple _ _ x _) x) (_ 0))))
+                         (tuple (lists:map (lambda (l) (tuple (element 1 l) (if (> (element 2 l) 0) amount (- amount)) (element 3 l)))
+                                           (map-get r 'lines))
+                                (list (tuple #"Asset" (id a)) (tuple #"Asset Event" #"Depreciated") (tuple #"Asset Amount" (num amount))))))
+                      ((=/= (map-get r 'loan) 'undefined) (loan-lines i (map-get r 'loan) k date))
+                      ('true (tuple (map-get r 'lines) '()))))))
       (recurring-root :Function
         (Do . (lambda (i) (ensure i #"Recurring Journals" (id (ledger-of i))))))
       (refuse :Function (Do . (lambda (message) (throw (tuple 'refused message)))))
@@ -13672,6 +14020,35 @@
                   (relate i (id made) #"Instance Of" (id old))
                   (relate i (id old) #"Retired" 'true)
                   made))))
+      (repay-loan :Function
+        (Do . (lambda (i name date amount paid-from)
+                ;; An extra repayment of a loan's principal on a day, from an
+                ;; account (Cash and Bank unless said) or owed to a contact;
+                ;; later instalments are worked out on what is then owed. One
+                ;; of all that is owed pays the loan out: interest to the day
+                ;; since its last instalment, the rest of its fee charged, its
+                ;; recurring journal ended on the day and any instalment after
+                ;; the day reversed. #(Reference PaidOut).
+                (let* ((l (loan i name))
+                       (_ (post-due i))
+                       (t (loan-terms i l)))
+                  (if (blank? date) (refuse #"Give the day of the repayment."))
+                  (if (< date (map-get t 'start)) (refuse #"A loan is repaid after it is drawn."))
+                  (if (lists:keymember #"Paid Out" 2 (loan-history i l)) (refuse (cat (list name #" is paid out."))))
+                  (lists:foreach (lambda (h) (if (andalso (=:= (element 2 h) #"Repaid") (> (element 1 h) date)) (reverse-entry i (element 5 h) (element 1 h))))
+                                 (if (>= amount (loan-balance i l (next-day date))) (loan-history i l) '()))
+                  (let* ((owed (loan-balance i l (next-day date)))
+                         (payout (>= amount owed))
+                         (principal (min amount owed))
+                         (last (lists:foldl (lambda (h acc) (if (andalso (lists:member (element 2 h) (list #"Drawn" #"Repaid")) (=< (element 1 h) date)) (element 1 h) acc))
+                                            (map-get t 'start) (loan-history i l)))
+                         (interest (if payout (round-half-up (/ (* owed (or-zero (number-of (id l) #"Rate")) (days-between date last)) 36500)) 0))
+                         (charged (sum (lambda (h) (if (=:= (element 2 h) #"Repaid") 1 0)) (loan-history i l)))
+                         (fee-left (if payout (- (map-get t 'fee) (sum (lambda (k) (loan-fee-share t k)) (lists:seq 1 (min charged (map-get t 'n))))) 0))
+                         (e (loan-repayment i (map 'loan l 'principal principal 'interest interest 'fee fee-left 'paid-from paid-from
+                                                   'event (if payout #"Paid Out" #"Extra") 'date date))))
+                    (if payout (case (loan-schedule-ref i l) ('undefined 'ok) (r (relate i (id r) #"Ended" date))))
+                    (tuple (name e) payout))))))
       (replay-layers :Function
         (Do . (lambda (i of before moves layers unplaced)
                 (case moves
@@ -14425,6 +14802,29 @@
                                      (list (tuple (pay-account i #"Depreciation" #"Expense") first)
                                            (tuple (account-named i (accumulated-name account)) (- first))))
                       (post-due i)))))))
+      (start-loan-schedule :Function
+        (Do . (lambda (i l)
+                ;; A loan's repayments as a recurring journal (LOAN-<name>), one
+                ;; occurrence an instalment, each worked out when it posts
+                ;; (loan-lines); posted as far as they are due.
+                (let* ((t (loan-terms i l))
+                       (ref (cat (list #"LOAN-" (name l))))
+                       (_ (if (orelse (=/= (child (id (recurring-root i)) ref) 'undefined) (=/= (entry i ref) 'undefined))
+                            (refuse (cat (list #"\"" ref #"\" is already used.")))))
+                       (node (thing i ref (id (recurring-root i)) #"Recurring Journal"))
+                       (first (hd (loan-schedule i l))))
+                  (relate i (id node) #"Start Date" (element 1 first))
+                  (relate i (id node) #"Recurrence" (map-get t 'frequency))
+                  (relate i (id node) #"Occurrences" (integer_to_binary (map-get t 'n)))
+                  (relate i (id node) #"Description" (cat (list #"Loan repayment: " (name l))))
+                  (relate i (id node) #"Loan" (id l))
+                  (lists:foreach (lambda (p)
+                                   (let ((line (thing i (element 1 p) (id node) #"Recurring Line")))
+                                     (relate i (id line) #"Amount" (num (element 2 p)))))
+                                 (list (tuple (name (loan-account i (name l))) (element 4 first))
+                                       (tuple (name (pay-account i #"Interest Expense" #"Expense")) (element 3 first))
+                                       (tuple (paid-from-name i (value-or (id l) #"Paid From" #"")) (- (element 5 first)))))
+                  (post-due i)))))
       (statement-accounts :Function
         (Do . (lambda (i)
                 ;; Every account of the ledger of the five statement types,
@@ -15086,6 +15486,10 @@
                 (case (re:run source (cat (list #"<(?:cbc:)?" tag #"[^>]*>([^<]*)</(?:cbc:)?" tag #">")) '(#(capture all_but_first binary)))
                   ((tuple 'match (list v)) v)
                   (_ 'undefined)))))
+      (unamortised-account :Function
+        (Do . (lambda (i)
+                ;; Borrowing costs paid and not yet charged: an asset.
+                (pay-account i #"Unamortised Borrowing Costs" #"Asset"))))
       (unassigned :Function (Do . (lambda () #"(none)")))
       (unauthorised :Function (Do . (lambda (message) (throw (tuple 'unauthorised message)))))
       (under :Function
@@ -15360,6 +15764,7 @@
       (Language)
       (Ledger)
       (Line)
+      (Loan)
       (Location
         (Doc . "A business's location: a shop, a warehouse, an office. Kept under its Locations.")
         (Under . Locations)
@@ -15418,6 +15823,7 @@
         (- :"Menu Link" (Href . "/reconciliation") (Label . Reconciliation))
         (- :"Menu Link" (Href . "/gl/fx-adjustment") (Label . "FX Adjustment"))
         (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Depreciated Assets"))
+        (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
         (- :"Menu Link" (Href . "/reports/balance-sheet") (Label . "Balance Sheet"))
         (- :"Menu Link" (Href . "/reports/profit-and-loss") (Label . "Profit and Loss"))
@@ -16100,6 +16506,46 @@
                 (lines
                   (debit (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account") cost)
                   (credit (wip-account i job) cost)))))
+      (loan-accrual :Posting
+        (Do . (posting (loan interest &optional date)
+                ;; A loan's interest to a day not yet charged by an instalment:
+                ;; Interest Expense debited, Accrued Interest (a liability)
+                ;; credited.
+                (reference (free-reference i (cat (list #"ACCRUE-" (name loan) #"-" date))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Interest Expense" #"Expense") interest)
+                  (credit (pay-account i #"Accrued Interest" #"Liability") interest))
+                (relations (list (tuple #"Accrued For" (id loan)))))))
+      (loan-drawdown :Posting
+        (Do . (posting (loan principal fee paid-into &optional date)
+                ;; A loan drawn: its account credited the principal, the money
+                ;; into an account (Cash and Bank unless said) less the fee,
+                ;; the fee to Unamortised Borrowing Costs.
+                (reference (free-reference i (cat (list #"LOAN-" (name loan) #"-DRAWN"))))
+                (date date)
+                (lines
+                  (debit (account-named i (paid-from-name i paid-into)) (- principal fee))
+                  (debit (unamortised-account i) fee)
+                  (credit (loan-account i (name loan)) principal))
+                (relations (list (tuple #"Loan" (id loan)) (tuple #"Loan Event" #"Drawn") (tuple #"Loan Principal" (num principal))
+                                 (tuple #"Counterparty" (id (related (id loan) #"Lender"))))))))
+      (loan-repayment :Posting
+        (Do . (posting (loan principal interest fee paid-from event &optional date)
+                ;; A loan repaid beyond its instalments: its account debited
+                ;; the principal, Interest Expense the interest to the day,
+                ;; paid from an account or owed to a contact; paid out, the rest
+                ;; of its fee charged to Borrowing Costs.
+                (reference (free-reference i (cat (list #"LOAN-" (name loan) #"-" (if (=:= event #"Paid Out") #"PAYOUT" #"EXTRA")))))
+                (date date)
+                (lines
+                  (debit (loan-account i (name loan)) principal)
+                  (debit (pay-account i #"Interest Expense" #"Expense") interest)
+                  (credit (account-named i (paid-from-name i paid-from)) (+ principal interest))
+                  (debit (pay-account i #"Borrowing Costs" #"Expense") fee)
+                  (credit (unamortised-account i) fee))
+                (relations (list (tuple #"Loan" (id loan)) (tuple #"Loan Event" event)
+                                 (tuple #"Loan Principal" (num principal)) (tuple #"Loan Interest" (num interest)))))))
       (on-account :Posting
         (Do . (posting (side counterparty amount tax reference invoice &optional revenue-account tax-account date)
                 ;; The lines of an on-account invoice that are not stock: a
@@ -16220,18 +16666,17 @@
                            (map-get taxed 'relations)
                            (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
       (recurring-occurrence :Posting
-        (Do . (posting (reference lines date template &optional description asset)
+        (Do . (posting (reference lines date template &optional description marks)
                 ;; One occurrence of a recurring journal, its lines each
-                ;; #(AccountName Amount Memo); an asset's depreciation marked
-                ;; as that (asset-history).
+                ;; #(AccountName Amount Memo); an asset's depreciation or a
+                ;; loan's instalment marked as that (asset-history,
+                ;; loan-history).
                 (reference reference)
                 (date date)
                 (lines (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) lines))
                 (relations (++ (list (tuple #"Recurring Journal" template))
                                (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description)))
-                               (if (=:= asset 'undefined) '()
-                                 (list (tuple #"Asset" (id asset)) (tuple #"Asset Event" #"Depreciated")
-                                       (tuple #"Asset Amount" (num (sum (lambda (l) (max 0 (element 2 l))) lines))))))))))
+                               (if (=:= marks 'undefined) '() marks))))))
       (reversal :Posting
         (Do . (posting (entry &optional date)
                 ;; A posted entry corrected by a new one with every amount
@@ -18313,6 +18758,132 @@
           (Propose . translate)
           ("Propose Label" . "Preview the translation")
           (Title . "State the year in the home currency")))
+      ("/gl/loans" :Screen
+        (Intro . "The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. A fee is spread over the instalments. Extra repayments make the later instalments smaller or fewer; a repayment of all that is owed pays the loan out. At a financial year end, the interest since the last instalment is accrued, and reversed the next day.")
+        (Tabs . "loans=Loans schedule=Schedule repay=Repayments accrue=Year_End")
+        (Template . forms)
+        (Title . Loans)
+        (- :Section
+          (Columns . "name=Loan lender=Lender principal=Principal rate=Rate frequency=Repaid method=How owed=Owed status=Status")
+          (Each . loans)
+          ("Empty Text" . "No loans yet.")
+          (Name . loanList)
+          (Tab . loans)
+          (Title . Loans))
+        (- :Section
+          (Action . borrowMoney)
+          (Name . borrow)
+          ("Submit Label" . Borrow)
+          (Tab . loans)
+          (Title . Borrow)
+          (a0 :Field
+            (Label . Loan)
+            (Name . loanName)
+            (Placeholder . "e.g. Equipment loan")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "Lender\u2026")
+            (Label . Lender)
+            (Name . loanLender))
+          (a2 :Field
+            (Label . "Amount borrowed")
+            (Name . loanPrincipal)
+            (Placeholder . "e.g. 50000.00")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "A year.")
+            (Label . "Interest rate (%)")
+            (Name . loanRate)
+            (Placeholder . "e.g. 7.5")
+            (Reset . yes))
+          (a4 :Field (Control . date) (Default . today) (Label . "Drawn on") (Name . loanStart))
+          (a5 :Field
+            (Label . "Term (months)")
+            (Name . loanTerm)
+            (Placeholder . "e.g. 36")
+            (Reset . yes))
+          (a6 :Field
+            (Control . select)
+            (Default . monthly)
+            (Label . Repaid)
+            (Name . loanFrequency)
+            (Options . "monthly=Monthly quarterly=Quarterly yearly=Yearly"))
+          (a7 :Field
+            (Control . select)
+            (Default . pi)
+            (Label . "Repaid as")
+            (Name . loanMethod)
+            (Options . "pi=Principal_and_interest io=Interest_only ep=Equal_principal"))
+          (a8 :Field
+            (Hint . "Taken from the money drawn, and charged over the instalments.")
+            (Label . "Loan fee")
+            (Name . loanFee)
+            (Placeholder . "e.g. 500.00")
+            (Reset . yes))
+          (a9 :Field
+            (Hint . "Cash and Bank unless said.")
+            (Label . "Paid into")
+            (Name . loanPaidInto)
+            (Placeholder . "e.g. Cash and Bank")
+            (Reset . yes))
+          (b0 :Field
+            (Hint . "An account, or the lender to owe each instalment to; Cash and Bank unless said.")
+            (Label . "Instalments paid from")
+            (Name . loanPaidFrom)
+            (Placeholder . "e.g. the lender")
+            (Reset . yes)))
+        (- :Section
+          (Name . loanSchedule)
+          (Outcome . loanScheduleOf)
+          ("Result Class" . "card loan-schedule")
+          ("Submit Label" . "Show instalments")
+          (Tab . schedule)
+          (Title . Instalments)
+          (a0 :Field
+            (Choices . loanNames)
+            (Control . select)
+            (Empty . "Loan\u2026")
+            (Hint . "A recurring journal, LOAN- and the loan's name: each instalment posted as it falls due.")
+            (Label . "Instalments of")
+            (Name . scheduleLoan)))
+        (- :Section
+          (Action . repayMoney)
+          (Name . repay)
+          ("Submit Label" . Repay)
+          (Tab . repay)
+          (Title . "Extra repayment or payout")
+          (a0 :Field
+            (Choices . loanNames)
+            (Control . select)
+            (Empty . "Loan\u2026")
+            (Label . Repay)
+            (Name . repayLoanName))
+          (a1 :Field (Control . date) (Default . today) (Label . "Repaid on") (Name . repayDate))
+          (a2 :Field
+            (Hint . "All that is owed, or more, pays the loan out with its interest to the day.")
+            (Label . "Amount repaid")
+            (Name . repayAmount)
+            (Placeholder . "e.g. 10000.00")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Cash and Bank unless said.")
+            (Label . "Repaid from")
+            (Name . repayFrom)
+            (Placeholder . "e.g. Cash and Bank")
+            (Reset . yes)))
+        (- :Section
+          (Action . accrueInterest)
+          (Name . accrue)
+          ("Submit Label" . "Accrue interest")
+          (Tab . accrue)
+          (Title . "Accrue interest at the year end")
+          (a0 :Field
+            (Control . date)
+            (Hint . "Each loan's interest since its last instalment, accrued on the day and reversed the next.")
+            (Label . "Accrue to")
+            (Name . accrueTo))))
       ("/goods-services" :Screen
         (Intro . "What the business sells: goods it keeps in stock and services it does not, each with its unit, barcode and price, grouped by one of the business's own item hierarchies. Saving a name already in the catalog changes it; a blank field is left as it is. A barcode belongs to one entry only.")
         (Template . forms)

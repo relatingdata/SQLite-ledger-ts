@@ -1,0 +1,25 @@
+# Loans as recurring journals: $12,000 borrowed from a bank on 1 January
+# 2025 over a year at 6%, repaid monthly by principal and interest of
+# $1,032.80 less a $120 fee spread over the instalments, is repaid by now.
+# A $100,000 mortgage drawn on 1 January 2026 over 20 years at 5% has
+# $10,000 repaid early in June, its interest since the June instalment
+# accrued at 30 June (and reversed the next day), and is paid out in
+# November: the December instalment already posted is reversed.
+"Include","../common/business.csv"
+"Create Provider","${business}","Big Bank","","@api"
+"Borrow Loan","${business}","","Van loan","Big Bank","1200000","6","2025-01-01","12","monthly","Principal and interest","12000","",""
+"Page Shows","table","Repaid"
+"Borrow Loan","${business}","","Mortgage","Big Bank","10000000","5","2026-01-01","240","monthly","Principal and interest","24000","","Big Bank"
+"Page Shows","table","Active"
+"Click","button:text-is('Schedule')"
+"Select Option","fieldset:has(> legend:text-is('Instalments of')) select","Mortgage"
+"Click","button:has-text('Show instalments')"
+"Page Shows",".loan-schedule","Posted"
+"Page Shows",".loan-schedule","To come"
+"Repay Loan","${business}","","Mortgage","2026-06-15","1000000",""
+"Accrue Loan Interest","${business}","","2026-06-30"
+"Repay Loan","${business}","","Mortgage","2026-11-15","99999999",""
+"Click","button:text-is('Loans')"
+"Page Shows","table","Paid out"
+"Open Page","/recurring"
+"Page Shows","table","LOAN-Mortgage"

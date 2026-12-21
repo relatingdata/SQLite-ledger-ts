@@ -1201,6 +1201,30 @@ The **Tax Depreciation** tab shows an asset's depreciation for tax, year
 by year, by its class's tax method. It is a schedule for the tax return,
 and is not posted.
 
+## Loans and interest
+
+Loans (under General Ledger) keeps what the business has borrowed.
+**Borrow** records a loan from a lender (a provider): the amount, the
+interest rate a year, the day it is drawn, its term in months, whether
+it is repaid monthly, quarterly or yearly, and how: **principal and
+interest** (equal instalments), **interest only** (the principal at the
+end), or **equal principal**. A loan fee is taken from the money drawn
+and charged over the instalments. The instalments are paid from Cash and
+Bank, another account, or owed to the lender.
+
+Each loan is repaid by its own **recurring journal**, LOAN- and the
+loan's name, listed under Recurring Transactions: each instalment posts
+when it falls due, its interest worked out on what is owed then. The
+**Schedule** tab shows the instalments posted and those to come.
+
+**Extra repayment or payout** repays some of a loan early, making later
+instalments smaller or fewer; repaying all that is owed pays it out,
+with the interest to the day since the last instalment. Nothing posted
+is removed: an instalment after the payout day is reversed. At a
+financial year end, **Accrue interest** charges each loan's interest
+since its last instalment to the year it belongs to, reversing it the
+next day so the next instalment is charged in full.
+
 ## The year-end stock take
 
 At the end of each financial year the business counts what it actually

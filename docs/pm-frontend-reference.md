@@ -157,6 +157,7 @@ down.
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
+| Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |
 | Depreciated Assets (`/gl/fixed-assets`) | `listFixedAssets`, `acquireFixedAsset`, `getDepreciationSchedule`, `disposeFixedAsset`, `listAssetClasses`, `setAssetClass`, `listDepreciationPrototypes`, `applyDepreciationPrototype`, `getTaxDepreciation` |
 | Year End Close and FX Adjustment (`/setup/yearend`, `/gl/fx-adjustment`) | `previewTranslation`, `translateToReportingCurrency` |
 
@@ -1235,6 +1236,13 @@ starts from a prototype (`formActions.useDepreciationPrototype`,
 (`formRecords.assetClasses`) and saves one (`formActions.saveAssetClass`).
 **Tax Depreciation** shows an asset's schedule
 (`formOutcomes.taxDepreciation`).
+
+Loans (`/gl/loans`) has four tabs. **Loans** lists them
+(`formRecords.loans`) and borrows one (`formActions.borrowMoney`,
+`sources.providers`). **Schedule** shows a loan's instalments
+(`formOutcomes.loanScheduleOf`, `sources.loanNames`). **Repayments**
+repays early or pays out (`formActions.repayMoney`). **Year End** accrues
+interest (`formActions.accrueInterest`).
 
 In the forms template a section with a Title is a box with its title on
 the box's edge (`fieldset.section-box`, its legend), as the page's own

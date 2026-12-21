@@ -541,6 +541,53 @@ test('a business adds its own contact, address and phone types and retires the a
   assert.ok((await names('listPhoneTypes')).includes('Fax'));
 });
 
+test('a loan is drawn, repaid by its recurring journal with interest on what is owed, repaid early, paid out, and its interest accrued at the year end', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  await ok('createBusiness', 'Loans AU', '2024-25', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Loans AU', 'Actual');
+  await ok('createProviderSimple', 'Loans AU', 'Big Bank', '');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Loans AU', 'Actual', account, ''))[1]);
+  // $12,000 over a year at 6%, monthly principal and interest of $1,032.80,
+  // less a $120 fee spread over the twelve instalments: all of them due by
+  // now, so the loan is repaid with $393.58 of interest.
+  await ok('borrowLoan', 'Loans AU', 'Actual', 'Van loan', 'Big Bank', '1200000', '6', '2025-01-01', '12', 'monthly', 'Principal and interest', '12000', '', '');
+  const vanSchedule = await table('getLoanSchedule', 'Loans AU', 'Actual', 'Van loan');
+  assert.equal(vanSchedule.length, 12);
+  assert.deepEqual([vanSchedule[0].date, vanSchedule[0].payment, vanSchedule[0].interest, vanSchedule[0].status], ['2025-02-01', '103280', '6000', 'Posted']);
+  assert.equal(vanSchedule[11].payment, '103278');
+  assert.equal(await balance('Loan: Van loan'), 0);
+  assert.equal(await balance('Interest Expense'), 39358);
+  assert.equal(await balance('Borrowing Costs'), 12000);
+  assert.equal(await balance('Unamortised Borrowing Costs'), 0);
+  assert.equal(await balance('Cash and Bank'), 1200000 - 12000 - 1239358);
+  assert.ok(readCsv((await ok('listRecurringJournals', 'Loans AU', 'Actual')).slice(3)).some((r) => r.reference === 'LOAN-Van loan'));
+  assert.equal((await table('listLoans', 'Loans AU', 'Actual'))[0].status, 'Repaid');
+  // $100,000 over 20 years at 5%: $10,000 repaid early in June, and the
+  // interest since the June instalment accrued at 30 June and reversed the
+  // next day; paid out in November, the December instalment already posted
+  // is reversed, and the rest of the fee charged.
+  await ok('borrowLoan', 'Loans AU', 'Actual', 'Mortgage', 'Big Bank', '10000000', '5', '2026-01-01', '240', 'monthly', 'Principal and interest', '24000', '', 'Big Bank');
+  await ok('repayLoan', 'Loans AU', 'Actual', 'Mortgage', '2026-06-15', '1000000', '');
+  const owedJune = Number((await table('getLoanSchedule', 'Loans AU', 'Actual', 'Mortgage')).find((r) => r.date === '2026-06-01')!.owed) - 1000000;
+  const accrued = await table('accrueLoanInterest', 'Loans AU', 'Actual', '2026-06-30');
+  assert.deepEqual(accrued.map((a) => [a.loan, a.interest]), [['Mortgage', String(Math.floor(owedJune * 5 * 29 / 36500 + 0.5))]]);
+  assert.equal(await balance('Accrued Interest'), 0); // reversed on 1 July
+  const before = await table('getLoanSchedule', 'Loans AU', 'Actual', 'Mortgage');
+  assert.equal(before.find((r) => r.date === '2026-12-01')?.status, 'Posted');
+  const paid = await ok('repayLoan', 'Loans AU', 'Actual', 'Mortgage', '2026-11-15', '99999999', '');
+  assert.equal(paid.split(',')[2], 'yes');
+  assert.equal(await balance('Loan: Mortgage'), 0);
+  assert.equal(await balance('Unamortised Borrowing Costs'), 0);
+  assert.equal(await balance('Borrowing Costs'), 12000 + 24000);
+  const after = await table('getLoanSchedule', 'Loans AU', 'Actual', 'Mortgage');
+  assert.equal(after.find((r) => r.date === '2026-12-01'), undefined);
+  assert.equal((await table('listLoans', 'Loans AU', 'Actual')).find((l) => l.name === 'Mortgage')?.status, 'Paid out');
+  assert.equal((await call(token, 'repayLoan', 'Loans AU', 'Actual', 'Mortgage', '2026-12-01', '100', '')).status, 400);
+  assert.equal((await call(token, 'borrowLoan', 'Loans AU', 'Actual', 'Bad', 'Big Bank', '100000', '5', '2026-01-01', '12', 'fortnightly', '', '', '', '')).status, 400);
+});
+
 test('a recording replayed into a new database makes the same ledger', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'startRecording')).body, 'ok,true');
