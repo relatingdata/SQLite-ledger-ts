@@ -866,8 +866,8 @@ and `Residual`, and the invoice's entry (`invoice-entry`) is marked as
 its acquisition (`mark-asset-entry`). Its depreciation is a recurring
 journal (`start-asset-schedule`, `DEP-<name>`, `asset-schedule`): yearly
 from its first financial year end (`book-year-start`: the business's
-Financial Year Start, else its depreciation prototype's Tax Year Start,
-else 01-01), as many times as its book schedule (`book-schedule`,
+Financial Year Start, else its income tax prototype's Year Start, else
+its depreciation prototype's Tax Year Start, else 01-01), as many times as its book schedule (`book-schedule`,
 `schedule-years`) has years, the template related to the asset so each
 occurrence's amount is that year's (`recurring-lines`); `post-due` posts
 each as it falls due, marked as the asset's depreciation. Each entry about an asset carries
@@ -894,7 +894,12 @@ the class's tax method on the cost a tax year at a time (`year-end`,
 years starting on a day, MM-DD), the first year by its share of days
 held and a Table year by year; `Straight line mid-month` counts months,
 the first from the middle of the month it went into service
-(`months-through`). A class whose tax method is `Pool` keeps no schedule
+(`months-through`). Once the asset is disposed of, its schedule stops
+at the day: the year it goes in by its share of the year's days to the
+day, closing at what is left of it for tax, and no year after; the
+balancing adjustment is what it sold for less that (`tax-disposal`),
+income when it sold for more, a deduction when for less, which
+`getTaxDepreciation` gives on that year (`soldFor`, `adjustment`). A class whose tax method is `Pool` keeps no schedule
 of its own: its assets are in a `Tax Pool` with the other classes
 naming it (`tax-pool-schedule`, `pool-years`, `getTaxPool`), each tax
 year the additions at cost, disposals at their proceeds (no more than
@@ -991,6 +996,58 @@ quarterly (`occurrence-date`).
 Tests (*Testing: Unit*, "Running the tests"):
 - "loans" (`shared-fixtures/tests/loans.csv`, by `make test-steps`)
 - "a loan is drawn, repaid by its recurring journal with interest on what is owed, repaid early, paid out, and its interest accrued at the year end" (`backend/test/core-api.test.ts`)
+
+## Business income tax
+
+Nothing about income tax is built in. An **income tax prototype**
+(application data `Income Tax Prototypes`, each an `Income Tax
+Prototype`: Australia's company at 30% and its base rate entity at 25%,
+the United Kingdom's company at 19% to 25% with marginal relief, the
+United States' C corporation at 21%, a partnership's, a sole trader's)
+is made the business's own by `apply-income-tax-prototype`
+(`listIncomeTaxPrototypes`, `applyIncomeTaxPrototype`) under its
+`Income Tax` (`income-tax-settings`): its `Treatment` (Company,
+Partners, Owner), a company's `Scale` (From:Percent, worked by
+`scale-amount`: the UK's marginal relief is the same as 26.5% on the
+profits between its limits), its `Deferred Tax Rate` and its `Year
+Start`, which the financial year also follows (`book-year-start`) when
+the business has none of its own. `income-tax-year` is the year ending
+on a day.
+
+`income-tax` (`getIncomeTax`) works a year out. The profit before tax
+(`profit-before-tax`) is every Income and Expense account's movement in
+the year but for Income Tax Expense and Deferred Tax Expense. For a
+company, the taxable income is that less the increase in the temporary
+differences (`temporary-differences`: what the fixed assets held are
+carried at in the books, `book-schedule`, less what is left of them for
+tax, `tax-depreciation-schedule` or a pool's `tax-pool-schedule`, read
+by `closing-on`), so book depreciation is added back and tax
+depreciation taken off; the losses of earlier years not yet used
+(`losses-brought-forward`, from each provision's `Taxable Income`) come
+off it, the tax is the scale on what is left, and the deferred tax
+liability is the differences at the deferred tax rate. For partners, the
+profit is shared by their profit shares (`profit-shares`,
+`partner-shares`: the business's `Partners`, each one's `Profit
+Share` set by `set-profit-share`, `setProfitShare`,
+`listProfitShares`, equal when none is set, the last taking what
+rounding leaves); for an owner it is all the owner's.
+
+`provide-income-tax` (`provideIncomeTax`) provides for a year whose
+books are not closed (`income-tax-closed?`), reversing the year's
+earlier provision first (`income-tax-entries`, `reverse-entry`), so
+providing again replaces it. For a company `income-tax-provision`
+(`INCOME-TAX-<year end>`) debits Income Tax Expense and credits Income
+Tax Payable the tax, and brings Deferred Tax Liability to what the
+differences call for against Deferred Tax Expense, marked `Income Tax
+Year` and `Taxable Income`; for partners or an owner
+`profit-allocation` (`PROFIT-<year end>`) carries the profit from
+Retained Earnings to each partner's current account
+(`partner-account`: under Partners' Current Accounts when the chart has
+it) or to Owner's Capital, marked `Profit Year`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
+- "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
 
 ## Prepayments and insurance
 

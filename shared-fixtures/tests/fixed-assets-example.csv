@@ -29,3 +29,8 @@
 "Check Account Balance","${business}","Actual","Gain on Disposal of Assets","-469315","@api"
 "Check Account Balance","${business}","Actual","Motor Vehicles","0","@api"
 "Check Account Balance","${business}","Actual","Accumulated Depreciation: Motor Vehicles","0","@api"
+"Click","button:has-text('Tax Depreciation')"
+"Select Option","fieldset:has(> legend:text-is('Schedule for')) select","Delivery van"
+"Click","button:has-text('Show schedule')"
+"Page Shows",".tax-depreciation","13665.11"
+"Page Shows",".tax-depreciation","12334.89"

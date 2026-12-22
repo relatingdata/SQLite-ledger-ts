@@ -186,16 +186,26 @@ posted, for example a sale dated 1 June 2026 entered in August. The 30
 June 2026 charge would be **reversed**, not deleted, and the part year
 to 1 June charged instead.
 
-## What the example leaves to the tax return
+## Step 7: the sale for tax
 
 When a depreciating asset is sold, Australian tax law needs a
-**balancing adjustment**: the difference between the van's tax value on
-the day of sale and what it sold for. The per-asset Tax Depreciation
-schedule does not work this out yet. It goes on showing the van's later
-years as if it were still held. Until it does, work the adjustment out
-from the schedule. The van's tax value at 1 July 2026 was $15,091.57,
-and $15,091.57 × 25% × 138 ÷ 365 = $1,426.46 of decline to the day of
-sale. That leaves a tax value of $13,665.11, so selling for $26,000.00
-gives $12,334.89 of assessable income on the return. For a class taxed
-in a **pool**, such as the United Kingdom's main pool, the Tax pool
-section does take a sale into account, as Chapter 6 describes.
+**balancing adjustment**: the difference between what the asset sold
+for and what was left of it for tax on the day of sale. After the sale,
+the van's Tax Depreciation schedule stops at the day of sale and shows
+it:
+
+| Year to | Opening | Decline in value | Closing |
+|---|---|---|---|
+| 30 June 2027 | 15,091.57 | 1,426.46 | 13,665.11 |
+
+The decline in value for 2026--27 is the year's $3,772.89 (25% of
+$15,091.57) times 138 of the year's 365 days: $1,426.46. What was left of
+the van for tax on the day of sale was $13,665.11. It sold for
+$26,000.00, so the schedule shows a balancing adjustment of $12,334.89,
+which is income on the 2026--27 tax return. Had the van sold for less
+than $13,665.11, the difference would have been a deduction. No later
+years are shown.
+
+For a class taxed in a **pool**, such as the United Kingdom's main pool,
+the sale comes off the pool instead (the Tax pool section), as Chapter 6
+describes.

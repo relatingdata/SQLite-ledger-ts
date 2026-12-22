@@ -778,3 +778,82 @@ test("every call takes its step screen's fields, in their order", async () => {
   }
   assert.ok(checked > 30, `only ${checked} screens checked`);
 });
+
+test('business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership\'s profit shared, a sole trader\'s the owner\'s', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const lines = async (b: string, y: string) => Object.fromEntries((await table('getIncomeTax', b, 'Actual', y)).map((r) => [r.line, Number(r.amount)]));
+  const balance = async (b: string, account: string) => Number(splitCsvLine(await ok('getAccountBalance', b, 'Actual', account, ''))[1]);
+  // A UK company: £300,000 of sales in the year to 31 March 2025, and tools
+  // costing £30,000 written off for tax at once but over three years in the
+  // books (£10,000 a year): a profit of £290,000, taxable £270,000 (the
+  // books' £10,000 added back, the £30,000 taken off), over £250,000 so all
+  // at 25%: £67,500; and deferred tax at 25% on the £20,000 the books carry
+  // more than tax.
+  await ok('createBusiness', 'Company UK', '2024-25', 'Incorporated Company', 'GBP', '', '');
+  await ok('switchSession', 'Company UK', 'Actual');
+  assert.ok((await table('listIncomeTaxPrototypes')).some((p) => p.name === 'United Kingdom: Company'));
+  assert.equal((await call(token, 'getIncomeTax', 'Company UK', 'Actual', '2025-03-31')).status, 400); // no prototype yet
+  assert.equal(await ok('applyIncomeTaxPrototype', 'Company UK', 'United Kingdom: Company'), 'ok,Company');
+  await ok('setAssetClass', 'Company UK', 'Tools', 'Straight line', '3', '', '', 'Table', '', '', '100', '', '', '');
+  await ok('createProviderSimple', 'Company UK', 'Tool Co', '');
+  await ok('createCustomerSimple', 'Company UK', 'Buyer', '');
+  await ok('acquireFixedAsset', 'Company UK', 'Actual', 'Lathe', 'Tools', '3000000', '2024-04-01', '', '', 'Tool Co', '');
+  await ok('postOnAccountInvoiceSimple', 'AR', 'Company UK', 'Actual', 'S-1', 'Buyer', '2024-06-01', 'Sales', '30000000', '0');
+  const uk = await lines('Company UK', '2025-03-31');
+  assert.equal(uk['Profit before tax'], 30000000 - 1000000);
+  assert.equal(uk['Book less tax value of assets at the end'], 2000000);
+  assert.equal(uk['Taxable income'], 27000000);
+  assert.equal(uk['Income tax'], 6750000);
+  assert.equal(uk['Deferred tax liability'], 500000);
+  // The next year, £100,000 of sales less the books' £10,000: the £10,000
+  // added back, taxable £100,000, between £50,000 and £250,000 with
+  // marginal relief: £9,500 on the first £50,000 and 26.5% on the rest,
+  // £22,750.
+  await ok('postOnAccountInvoiceSimple', 'AR', 'Company UK', 'Actual', 'S-2', 'Buyer', '2025-06-01', 'Sales', '10000000', '0');
+  assert.equal((await lines('Company UK', '2026-03-31'))['Income tax'], 2275000);
+  assert.equal(await ok('provideIncomeTax', 'Company UK', 'Actual', '2025-03-31').then((b) => b.split(',')[2]), '6750000');
+  assert.equal(await balance('Company UK', 'Income Tax Payable'), -6750000);
+  assert.equal(await balance('Company UK', 'Deferred Tax Liability'), -500000);
+  // Provided again, the first is reversed, not added to.
+  await ok('provideIncomeTax', 'Company UK', 'Actual', '2025-03-31');
+  assert.equal(await balance('Company UK', 'Income Tax Payable'), -6750000);
+  assert.equal((await lines('Company UK', '2025-03-31'))['Provided'], 1);
+  // A loss is carried forward against the next year's profit.
+  await ok('createBusiness', 'Loss AU', '2024-25', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', 'Loss AU', 'Actual');
+  await ok('applyIncomeTaxPrototype', 'Loss AU', 'Australia: Company (base rate entity)');
+  await ok('createProviderSimple', 'Loss AU', 'Landlord', '');
+  await ok('createCustomerSimple', 'Loss AU', 'Client', '');
+  await ok('postOnAccountInvoiceSimple', 'AP', 'Loss AU', 'Actual', 'R-1', 'Landlord', '2024-08-01', 'Rent', '4000000', '0');
+  await ok('provideIncomeTax', 'Loss AU', 'Actual', '2025-06-30');
+  await ok('postOnAccountInvoiceSimple', 'AR', 'Loss AU', 'Actual', 'S-1', 'Client', '2025-08-01', 'Sales', '10000000', '0');
+  const au = await lines('Loss AU', '2026-06-30');
+  assert.equal(au['Losses brought forward'], 4000000);
+  assert.equal(au['Income tax'], 1500000);
+  // A partnership's profit shared 60:40 among the partners' current
+  // accounts; a sole trader's to the owner.
+  await ok('Create Business', 'Two Partners', '2024-25', 'Partnership', '', 'Alex|Blair', '2024-07-01', '', 'AUD');
+  await ok('switchSession', 'Two Partners', 'Actual');
+  await ok('applyIncomeTaxPrototype', 'Two Partners', 'Partnership: to the partners');
+  assert.deepEqual((await table('listProfitShares', 'Two Partners')).map((s) => [s.partner, s.percent]), [['Alex', '50'], ['Blair', '50']]);
+  await ok('setProfitShare', 'Two Partners', 'Alex', '60');
+  await ok('setProfitShare', 'Two Partners', 'Blair', '40');
+  assert.equal((await call(token, 'setProfitShare', 'Two Partners', 'Casey', '10')).status, 400);
+  await ok('createCustomerSimple', 'Two Partners', 'Client', '');
+  await ok('postOnAccountInvoiceSimple', 'AR', 'Two Partners', 'Actual', 'S-1', 'Client', '2024-08-01', 'Sales', '5000000', '0');
+  await ok('provideIncomeTax', 'Two Partners', 'Actual', '2025-06-30');
+  assert.equal(await balance('Two Partners', 'Alex Current Account'), -3000000);
+  assert.equal(await balance('Two Partners', 'Blair Current Account'), -2000000);
+  await ok('Create Business', 'Solo', '2024-25', 'Sole Trader', '', '', '2024-07-01', '', 'AUD');
+  await ok('switchSession', 'Solo', 'Actual');
+  await ok('applyIncomeTaxPrototype', 'Solo', 'Sole trader: to the owner');
+  await ok('createCustomerSimple', 'Solo', 'Client', '');
+  await ok('postOnAccountInvoiceSimple', 'AR', 'Solo', 'Actual', 'S-1', 'Client', '2024-08-01', 'Sales', '1000000', '0');
+  await ok('provideIncomeTax', 'Solo', 'Actual', '2025-06-30');
+  assert.equal(await balance('Solo', "Owner's Capital"), -1000000);
+  // Closed books are not provided for again.
+  await ok('closeBooks', 'Solo', 'Actual', '2025-06-30', 'Retained Earnings');
+  assert.equal((await call(token, 'provideIncomeTax', 'Solo', 'Actual', '2025-06-30')).status, 400);
+});

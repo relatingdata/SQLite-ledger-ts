@@ -158,6 +158,7 @@ down.
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry` |
 | Bad Debts (`/arap/bad-debts`) | `getDoubtfulDebts`, `provideDoubtfulDebts`, `writeOffDebt`, `recoverDebt`, `listDoubtfulDebtRules`, `setDoubtfulDebtRule`, `setDoubtfulPercent` |
+| Income Tax (`/gl/income-tax`) | `getIncomeTax`, `provideIncomeTax`, `listIncomeTaxPrototypes`, `applyIncomeTaxPrototype`, `listProfitShares`, `setProfitShare` |
 | Prepayments (`/gl/prepayments`) | `listPrepayments`, `prepayExpense`, `listTaxCodes` |
 | Fringe Benefits (`/hr/fringe-benefits`) | `listFringeBenefits`, `recordFringeBenefit`, `listBenefitCategories`, `listFbtPrototypes`, `applyFbtPrototype`, `getFbtReturn`, `lodgeFbtReturn` |
 | Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |
@@ -1229,7 +1230,8 @@ purchase invoice (**Purchase of Asset**: `formActions.acquireAsset`,
 `sources.assetClassNames`, `sources.providers`, `sources.taxRates`).
 **Depreciate** shows an asset's depreciation schedule, its recurring
 journal, year by year (`formOutcomes.depreciationSchedule`,
-`getDepreciationSchedule`). **Sale of Asset** lists the assets held
+`getDepreciationSchedule`), of any asset held or disposed of
+(`sources.everyFixedAssetName`). **Sale of Asset** lists the assets held
 with their depreciation and book value (`formRecords.heldAssets`) and
 sells one to a customer on a sales invoice, or scraps it
 (`formActions.disposeAsset`, `sources.fixedAssetNames`,
@@ -1238,7 +1240,15 @@ starts from a prototype (`formActions.useDepreciationPrototype`,
 `sources.depreciationPrototypes`), lists the classes
 (`formRecords.assetClasses`) and saves one (`formActions.saveAssetClass`).
 **Tax Depreciation** shows an asset's schedule
-(`formOutcomes.taxDepreciation`).
+(`formOutcomes.taxDepreciation`, `sources.everyFixedAssetName`), with what it sold for and its
+balancing adjustment once it is disposed of.
+
+Income Tax (`/gl/income-tax`) has two tabs. **Year** shows a year's
+income tax (`formOutcomes.incomeTaxFor`) and provides for it
+(`formActions.provideTax`). **Settings** applies an income tax prototype
+(`formActions.useIncomeTaxPrototype`, `sources.incomeTaxPrototypes`),
+lists the partners' profit shares (`formRecords.profitShares`) and saves
+one (`formActions.saveProfitShare`, `sources.partners`).
 
 Bad Debts (`/arap/bad-debts`) has three tabs. **Provision** shows the
 doubtful debts on a day (`formOutcomes.doubtfulDebtsOn`) and provides for

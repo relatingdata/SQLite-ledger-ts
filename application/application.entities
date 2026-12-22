@@ -1156,6 +1156,12 @@
                    }")
           (Doc . "/** Brings the Provision for Doubtful Debts to what is required on a day
                    * (provideOn). */"))
+        (provideTax :Behaviour
+          (Code . "async (c, v) => {
+                     const done = await provideIncomeTax(asBusinessName(c.business), asLedgerName(c.ledger), v.provideYearEnd ?? '');
+                     return { message: `${t('Provided.')} ${done.reference}: ${amount(done.amount)}` };
+                   }")
+          (Doc . "/** Provides for the income year ending on a day (provideYearEnd). */"))
         (receiveIntoStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
@@ -1483,6 +1489,13 @@
                      return { message: t('Saved.') };
                    }")
           (Doc . "/** Saves how many times a year the business pays (payPeriods). */"))
+        (saveProfitShare :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.sharePartner || !(v.sharePercent ?? '').trim()) throw new Invalid(t('Enter the partner and their share.'));
+                     await setProfitShare(asBusinessName(c.business), v.sharePartner, (v.sharePercent ?? '').trim());
+                     return { message: `${t('Saved.')} ${v.sharePartner}` };
+                   }")
+          (Doc . "/** Saves a partner's (sharePartner) share of the profit (sharePercent). */"))
         (savePrototype :Behaviour
           (Code . "async (c, v) => {
                      const name = (v.newPrototypeName ?? '').trim();
@@ -1632,6 +1645,13 @@
                      return { message: `${t('Applied.')} ${v.fbtPrototypeName}: ${made}` };
                    }")
           (Doc . "/** Makes an FBT prototype (fbtPrototypeName) the business's own. */"))
+        (useIncomeTaxPrototype :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.incomeTaxPrototypeName) throw new Invalid(t('Choose a prototype.'));
+                     const treatment = await applyIncomeTaxPrototype(asBusinessName(c.business), v.incomeTaxPrototypeName);
+                     return { message: `${t('Applied.')} ${v.incomeTaxPrototypeName}: ${t(treatment)}` };
+                   }")
+          (Doc . "/** Makes an income tax prototype (incomeTaxPrototypeName) the business's own. */"))
         (useTaxPrototype :Behaviour
           (Code . "async (c, v) => {
                      if (!v.taxPrototype) throw new Invalid(t('Choose a prototype.'));
@@ -1775,6 +1795,16 @@
           (Doc . "/** An incoming UBL 2.1 e-invoice (xml) from a provider, as a draft
                    * purchase invoice; with a PO reference, checked against that order
                    * (three-way match), any discrepancy listed. */"))
+        (incomeTaxFor :Behaviour
+          (Code . "async (c, v) => {
+                     const rows = await getIncomeTax(asBusinessName(c.business), asLedgerName(c.ledger), v.taxYearEnd ?? '');
+                     return {
+                       title: rows[0]?.line ?? t('Income tax'),
+                       lines: rows.slice(1).filter((r) => r.line !== 'Provided').map((r) => ({ label: r.line.startsWith('Share: ') ? `${t('Share')}: ${r.line.slice(7)}` : t(r.line), value: amount(r.amount) })),
+                       note: rows.find((r) => r.line === 'Provided')?.amount ? t('Provided.') : undefined,
+                     };
+                   }")
+          (Doc . "/** The income tax of the year ending on a day (taxYearEnd). */"))
         (loanScheduleOf :Behaviour
           (Code . "async (c, v) => {
                      if (!v.scheduleLoan) throw new Error(t('Choose the loan.'));
@@ -1861,7 +1891,8 @@
                      const years = await getTaxDepreciation(asBusinessName(c.business), asLedgerName(c.ledger), v.scheduleAsset, (v.scheduleYearStart ?? '').trim());
                      return {
                        title: `${v.scheduleAsset}: ${t('Tax depreciation')}`,
-                       lines: years.map((y) => ({ label: y.yearEnd, value: `${amount(y.opening)} \\u2212 ${amount(y.depreciation)} = ${amount(y.closing)}` })),
+                       lines: years.flatMap((y) => [{ label: y.yearEnd, value: `${amount(y.opening)} \\u2212 ${amount(y.depreciation)} = ${amount(y.closing)}` },
+                         ...(y.adjustment === undefined ? [] : [{ label: `${t('Sold for')} ${amount(y.soldFor ?? 0)}`, value: `${t('Balancing adjustment')} ${amount(y.adjustment)}` }])]),
                      };
                    }")
           (Doc . "/** A fixed asset's (scheduleAsset) depreciation for tax, year by year,
@@ -2067,6 +2098,13 @@
                        cells: { name: p.name, payee: p.payee, total: money(p.total), start: p.start, months: String(p.months), expenseAccount: p.expenseAccount, charged: money(p.charged), remaining: money(p.remaining) },
                      }))")
           (Doc . "/** The ledger's prepayments, charged and still prepaid. */"))
+        (profitShares :Behaviour
+          (Code . "async (c) =>
+                     (await listProfitShares(asBusinessName(c.business))).map((s) => ({
+                       key: s.partner, title: s.partner, values: {}, options: {}, readonly: true,
+                       cells: { partner: s.partner, percent: String(s.percent) },
+                     }))")
+          (Doc . "/** The partners and each one's share of the profit. */"))
         (restockPicking :Behaviour
           (Code . "async (_c, _p, v) => {
                      if (!v?.runReference) return [];
@@ -3512,6 +3550,9 @@
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Equity').map((a) => ({ value: a.post_as, label: a.post_as === a.name ? a.name : a.post_as === a.parent ? `${a.parent} \u2014 ${a.name}` : a.post_as }))")
           (Doc . "/** The postable accounts under Equity. */"))
+        (everyFixedAssetName :Behaviour
+          (Code . "async (business, ledger) => (await listFixedAssets(asBusinessName(business), asLedgerName(ledger))).map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** Every fixed asset of the ledger, held or disposed of, by name: its schedules go on showing what happened to it. */"))
         (expenseAccounts :Behaviour
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.postable && a.type === 'Expense').map((a) => ({ value: a.post_as, label: a.post_as === a.name ? a.name : a.post_as === a.parent ? `${a.parent} \u2014 ${a.name}` : a.post_as }))")
@@ -3543,6 +3584,9 @@
                      !hierarchy ? [] : ((await getHierarchy(session.current?.businessName ?? '')).find((h) => h.hierarchy === hierarchy)?.values ?? []).map((x) => ({ value: x, label: x }))")
           (Doc . "/** The values of one of the session business's hierarchies (the
                    * hierarchy given as the business argument). */"))
+        (incomeTaxPrototypes :Behaviour
+          (Code . "async () => (await listIncomeTaxPrototypes()).map((name) => ({ value: name, label: name }))")
+          (Doc . "/** The income tax prototypes, by name. */"))
         (itemHierarchies :Behaviour
           (Code . "async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy })))")
           (Doc . "/** The business's hierarchies of its items, by name. */"))
@@ -3643,6 +3687,9 @@
                    }")
           (Doc . "/** Every entity a parent or relation can be: all but the Vocabulary's
                    * childless children (and Vocabulary itself). */"))
+        (partners :Behaviour
+          (Code . "async (business) => (await listProfitShares(asBusinessName(business))).map((s) => ({ value: s.partner, label: s.partner }))")
+          (Doc . "/** The business's partners, by name. */"))
         (payItemNames :Behaviour
           (Code . "async (business) => (await listPayItems(business)).map((p) => ({ value: p.name, label: p.name }))")
           (Doc . "/** The business's pay items, by name. */"))
@@ -4533,6 +4580,17 @@
                 (let ((i (inst session businessName 'undefined)))
                   (tuple 'row (list (integer_to_binary (core:transaction (core) (lambda () (apply-fbt-prototype i (trimmed prototypeName))))))))))
         (Reads . "(f): number => Number(f[0])")
+        (Takes . "businessName: string, prototypeName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . prototypeName)))
+      (applyIncomeTaxPrototype :Call
+        (Client . applyIncomeTaxPrototype)
+        (Do . (lambda (businessName prototypeName)
+                ;; An income tax prototype made the business's own
+                ;; (apply-income-tax-prototype): its treatment.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (apply-income-tax-prototype i (trimmed prototypeName)))))))))
+        (Reads . "(f): string => f[0]")
         (Takes . "businessName: string, prototypeName: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . prototypeName)))
@@ -6648,6 +6706,35 @@
         (- :Field (Name . kind) (Parse . "f.kind as HierarchyTreeNode['kind']"))
         (- :Parameter (Name . business))
         (- :Parameter (Name . hierarchyName)))
+      (getIncomeTax :Call
+        (As . table)
+        (Client . getIncomeTax)
+        (Do . (lambda (businessName ledger yearEnd)
+                ;; An income year's tax worked out (income-tax): its lines,
+                ;; and whether it is provided for.
+                (let* ((i (inst session businessName ledger))
+                       (t (income-tax i (trimmed yearEnd)))
+                       (last (map-get t 'last))
+                       (provided (lists:any (lambda (ye) (=:= (element 1 ye) last))
+                                            (++ (income-tax-entries i #"Income Tax Year") (income-tax-entries i #"Profit Year")))))
+                  (tuple 'table (list #"line" #"amount")
+                         (++ (list (list (cat (list #"Year " (map-get t 'first) #" to " last)) #"0")
+                                   (list #"Profit before tax" (num (map-get t 'profit))))
+                             (if (=:= (map-get t 'treatment) #"Company")
+                               (list (list #"Book less tax value of assets at the start" (num (map-get t 'opening)))
+                                     (list #"Book less tax value of assets at the end" (num (map-get t 'closing)))
+                                     (list #"Taxable income" (num (map-get t 'taxable)))
+                                     (list #"Losses brought forward" (num (map-get t 'brought)))
+                                     (list #"Losses carried forward" (num (map-get t 'carried)))
+                                     (list #"Income tax" (num (map-get t 'tax)))
+                                     (list #"Deferred tax liability" (num (map-get t 'deferred))))
+                               (lists:map (lambda (s) (list (cat (list #"Share: " (element 1 s))) (num (element 2 s)))) (map-get t 'shares)))
+                             (list (list #"Provided" (if provided #"1" #"0"))))))))
+        (Reads . "(f): { line: string; amount: number } => ({ line: f.line, amount: Number(f.amount) })")
+        (Takes . "businessName: string, ledger: string, yearEnd: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . yearEnd)))
       (getInventoryListing :Call
         (Do . (lambda (businessName ledger)
                 (tuple 'table (list #"location" #"item" #"quantity_on_hand")
@@ -7442,10 +7529,16 @@
                        (own (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #""))
                        (start (cond ((not (blank? yearStart)) (trimmed yearStart)) ((not (blank? own)) own) ('true #"01-01"))))
                   (if (=:= (re:run start #"^[01][0-9]-[0-3][0-9]$") 'nomatch) (refuse #"A tax year starts on a month and a day, MM-DD."))
-                  (tuple 'table (list #"yearEnd" #"opening" #"depreciation" #"closing")
-                         (lists:map (lambda (r) (list (element 1 r) (num (element 2 r)) (num (element 3 r)) (num (element 4 r))))
-                                    (tax-depreciation-schedule i (fixed-asset i name) start))))))
-        (Reads . "(f): { yearEnd: string; opening: number; depreciation: number; closing: number } => ({ yearEnd: f.yearEnd, opening: Number(f.opening), depreciation: Number(f.depreciation), closing: Number(f.closing) })")
+                  (let* ((a (fixed-asset i name))
+                         (rows (tax-depreciation-schedule i a start))
+                         (gone (tax-disposal i a start)))
+                    (tuple 'table (list #"yearEnd" #"opening" #"depreciation" #"closing" #"soldFor" #"adjustment")
+                           (lists:map (lambda (r) (++ (list (element 1 r) (num (element 2 r)) (num (element 3 r)) (num (element 4 r)))
+                                                      (if (andalso (=/= gone 'undefined) (=:= r (lists:last rows)))
+                                                        (list (num (element 2 gone)) (num (element 4 gone)))
+                                                        (list #"" #""))))
+                                      rows))))))
+        (Reads . "(f): { yearEnd: string; opening: number; depreciation: number; closing: number; soldFor: string; adjustment: string } => ({ yearEnd: f.yearEnd, opening: Number(f.opening), depreciation: Number(f.depreciation), closing: Number(f.closing), soldFor: f.soldFor === '' ? undefined : Number(f.soldFor), adjustment: f.adjustment === '' ? undefined : Number(f.adjustment) })")
         (Takes . "businessName: string, ledger: string, name: string, yearStart: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
@@ -7933,6 +8026,16 @@
                 (tuple 'table (list #"prototype" #"of" #"values") (lists:map (fun erlang tuple_to_list 1) (list-hierarchy-prototypes (inst session businessName 'undefined))))))
         (Gives . HierarchyPrototype)
         (Takes . ""))
+      (listIncomeTaxPrototypes :Call
+        (As . table)
+        (Client . listIncomeTaxPrototypes)
+        (Column . name)
+        (Do . (lambda ()
+                (tuple 'table (list #"name")
+                       (case (child (id (at (list #"Application"))) #"Income Tax Prototypes")
+                         ('undefined '())
+                         (root (lists:map (lambda (p) (list (name p))) (things (id root) #"Income Tax Prototype")))))))
+        (Takes . ""))
       (listInvoices :Call
         (Client . listInvoices)
         (Do . (lambda (businessName ledger invoiceType source limit offset)
@@ -8156,6 +8259,18 @@
         (Takes . "businessName: string, ledger: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger)))
+      (listProfitShares :Call
+        (As . table)
+        (Client . listProfitShares)
+        (Do . (lambda (businessName)
+                ;; The business's partners and each one's share of the profit
+                ;; (partner-shares).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"partner" #"percent")
+                         (lists:map (lambda (p) (let ((v (element 2 p))) (list (element 1 p) (num (if (== v (round v)) (round v) v))))) (partner-shares i))))))
+        (Reads . "(f): { partner: string; percent: number } => ({ partner: f.partner, percent: Number(f.percent) })")
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName)))
       (listQuotations :Call
         (As . table)
         (Client . listQuotations)
@@ -8905,6 +9020,18 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . asOfDate)))
+      (provideIncomeTax :Call
+        (Client . provideIncomeTax)
+        (Do . (lambda (businessName ledger yearEnd)
+                ;; An income year provided for (provide-income-tax).
+                (let* ((i (inst session businessName ledger))
+                       ((tuple ref amount) (core:transaction (core) (lambda () (provide-income-tax i (trimmed yearEnd))))))
+                  (tuple 'row (list ref (num amount))))))
+        (Reads . "(f): { reference: string; amount: number } => ({ reference: f[0], amount: Number(f[1]) })")
+        (Takes . "businessName: string, ledger: string, yearEnd: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . yearEnd)))
       (receiveFromCustomerSimple :Call
         (Do . (lambda (businessName customerName reference amountMinor)
                 ;; A receipt from a customer, into the bank account in their currency.
@@ -9865,6 +9992,17 @@
         (Takes . "businessName: string, periods: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . periods)))
+      (setProfitShare :Call
+        (Client . setProfitShare)
+        (Do . (lambda (businessName partner percent)
+                ;; A partner's share of the profit (set-profit-share).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (set-profit-share i (trimmed partner) (to-number (trimmed percent))))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, partner: string, percent: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . partner))
+        (- :Parameter (Name . percent)))
       (setSessionBusiness :Call
         (Client . setSessionBusiness)
         (Do . (lambda (businessName)
@@ -11173,6 +11311,20 @@
                                          (lists:foreach (lambda (k) (relate i (id mine) k (value-or (id c) k 'null)))
                                                         (list #"Method" #"Gross-up Type" #"Reportable" #"Statutory Rate" #"Otherwise Deductible"))))
                                      (things (id p) #"Benefit Category")))))))
+      (apply-income-tax-prototype :Function
+        (Do . (lambda (i prototype-name)
+                ;; An income tax prototype made the business's own: its
+                ;; treatment, scale, deferred tax rate and year. The
+                ;; treatment.
+                (let ((p (case (child (id (at (list #"Application"))) #"Income Tax Prototypes")
+                           ('undefined 'undefined)
+                           (root (child (id root) prototype-name))))
+                      (s (branch i #"Income Tax")))
+                  (if (=:= p 'undefined) (not-found (cat (list #"No income tax prototype named \"" prototype-name #"\"."))))
+                  (lists:foreach (lambda (k) (relate i (id s) k (value-or (id p) k 'null)))
+                                 (list #"Treatment" #"Scale" #"Deferred Tax Rate" #"Year Start"))
+                  (relate i (id s) #"Prototype" (name p))
+                  (value-or (id p) #"Treatment" #"")))))
       (apply-payroll-prototype :Function
         (Do . (lambda (i prototype-name)
                 ;; A payroll prototype's pay items made the business's own,
@@ -11472,10 +11624,13 @@
       (book-year-start :Function
         (Do . (lambda (i)
                 ;; The day (MM-DD) the business's financial year starts: its
-                ;; own, else its depreciation prototype's tax year, else 01-01.
+                ;; own, else its income tax prototype's year, else its
+                ;; depreciation prototype's tax year, else 01-01.
                 (let ((own (value-or (core:business i) #"Financial Year Start" #""))
+                      (income (value-or (id (branch i #"Income Tax")) #"Year Start" #""))
                       (tax (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #"")))
-                  (cond ((=:= (re:run own #"^\\d{4}-\\d{2}-\\d{2}$") 'match) (binary:part own 5 5))
+                  (cond ((=/= (re:run own #"^\\d{4}-\\d{2}-\\d{2}$") 'nomatch) (binary:part own 5 5))
+                        ((not (blank? income)) income)
                         ((not (blank? tax)) tax)
                         ('true #"01-01"))))))
       (borrow :Function
@@ -11736,6 +11891,14 @@
                   (if (=:= lines '())
                     (refuse (cat (list #"Nothing to close as of " as-of #": every Income and Expense account is already zero."))))
                   (tuple (++ (lists:reverse lines) (list (tuple (id (account-named i retained)) net))) net)))))
+      (closing-on :Function
+        (Do . (lambda (rows date)
+                ;; The closing value of the last year of a schedule (its
+                ;; year end first, its closing last) ending on or before a
+                ;; day; undefined before its first.
+                (case (lists:filter (lambda (r) (=< (element 1 r) date)) rows)
+                  ('() 'undefined)
+                  (done (element (tuple_size (lists:last done)) (lists:last done)))))))
       ("cogs?" :Function
         (Do . (lambda (n)
                 ;; Under Cost of Goods Sold, or it.
@@ -12793,6 +12956,67 @@
                                         (list #"Item" #"Location"))
                          sibling))
                       (found found)))))))
+      (income-tax :Function
+        (Do . (lambda (i year-end)
+                ;; An income year's tax worked out: the profit before tax;
+                ;; for a company, less the temporary differences' increase
+                ;; (book less tax depreciation) and the losses brought
+                ;; forward, the taxable income and the tax on it by the scale,
+                ;; and the deferred tax liability the differences at its rate
+                ;; call for; for partners or an owner, their shares of the
+                ;; profit. A map.
+                (let* ((s (income-tax-settings i))
+                       ((tuple first last) (income-tax-year i year-end))
+                       (profit (profit-before-tax i first last))
+                       (treatment (map-get s 'treatment)))
+                  (if (blank? treatment) (refuse #"Start from an income tax prototype first."))
+                  (if (=:= treatment #"Company")
+                    (let* ((opening (temporary-differences i (prev-day first)))
+                           (closing (temporary-differences i last))
+                           (taxable (- profit (- closing opening)))
+                           (brought (losses-brought-forward i last))
+                           (after (max 0 (- taxable brought)))
+                           (tax (round-half-up (scale-amount (map-get s 'scale) after)))
+                           (deferred (round-half-up (/ (* closing (map-get s 'deferred-rate)) 100))))
+                      (map 'treatment treatment 'first first 'last last 'profit profit 'opening opening 'closing closing
+                           'taxable taxable 'brought brought 'carried (max 0 (- brought taxable)) 'tax tax 'deferred deferred 'shares '()))
+                    (map 'treatment treatment 'first first 'last last 'profit profit 'shares (profit-shares i profit)))))))
+      ("income-tax-closed?" :Function
+        (Do . (lambda (i first last)
+                ;; Whether the books were closed in a period (a Closing entry
+                ;; not reversed).
+                (lists:any (lambda (de) (let ((e (element 2 de)))
+                                          (andalso (>= (element 1 de) first) (=< (element 1 de) last)
+                                                   (is (id e) #"Closing") (=:= (related (id e) #"Reversed By") 'undefined))))
+                           (ledger-entries i)))))
+      (income-tax-entries :Function
+        (Do . (lambda (i relation)
+                ;; The ledger's entries marked with a year by RELATION
+                ;; (Income Tax Year, Profit Year) not reversed: #(Year Entry).
+                (lists:filtermap (lambda (de) (let ((e (element 2 de)))
+                                                (case (value-or (id e) relation #"")
+                                                  (#"" 'false)
+                                                  (y (if (=:= (related (id e) #"Reversed By") 'undefined) (tuple 'true (tuple y e)) 'false)))))
+                                 (ledger-entries i)))))
+      (income-tax-settings :Function
+        (Do . (lambda (i)
+                ;; The business's income tax (its applied prototype): how
+                ;; the year's profit is treated (Company, Partners, Owner),
+                ;; a company's scale (From:Percent) and deferred tax rate,
+                ;; and the year's start (MM-DD), else the financial year's.
+                (let ((s (branch i #"Income Tax")))
+                  (map 'treatment (value-or (id s) #"Treatment" #"")
+                       'scale (value-or (id s) #"Scale" #"")
+                       'deferred-rate (or-zero (number-of (id s) #"Deferred Tax Rate"))
+                       'start (case (value-or (id s) #"Year Start" #"") (#"" (book-year-start i)) (y y))
+                       'prototype (value-or (id s) #"Prototype" #""))))))
+      (income-tax-year :Function
+        (Do . (lambda (i year-end)
+                ;; The income year ending on a day (else the one today is
+                ;; in): #(First Last).
+                (let* ((start (map-get (income-tax-settings i) 'start))
+                       (last (if (blank? year-end) (year-end (today) start) year-end)))
+                  (tuple (next-day (year-end (shift-day last -370) start)) last)))))
       (inst :Function
         (Do . (lambda (session business ledger)
                 ;; The instance a call is served by: the business and ledger
@@ -13272,6 +13496,12 @@
                             ('true (case (instance-of (id local-root) (id global))
                                      ('undefined (tuple global 'false))
                                      (renamed (tuple renamed 'true)))))))))))
+      (losses-brought-forward :Function
+        (Do . (lambda (i before)
+                ;; The tax losses of the years provided for before a day not
+                ;; yet set against later profits.
+                (lists:foldl (lambda (ye c) (max 0 (- c (or-zero (number-of (id (element 2 ye)) #"Taxable Income")))))
+                             0 (lists:sort (lists:filter (lambda (ye) (< (element 1 ye) before)) (income-tax-entries i #"Income Tax Year")))))))
       (make-project :Function
         (Do . (lambda (i proposal project-name client date target)
                 (if (=/= (existing i #"Projects" project-name) 'undefined)
@@ -13729,6 +13959,28 @@
                    (if (=:= end date) 0
                      (let ((begin (max in-service (next-day (year-end (shift-day end -370) (book-year-start i))))))
                        (round-half-up (/ (* amount (+ 1 (days-between date begin))) (+ 1 (days-between end begin)))))))))))
+      (partner-account :Function
+        (Do . (lambda (i partner)
+                ;; A partner's current account: under Partners' Current
+                ;; Accounts when the chart has it, else under Equity.
+                (let ((n (cat (list partner #" Current Account")))
+                      (all (things (id (accounts-root i)) #"Account")))
+                  (case (find-account-in all n)
+                    ('undefined (case (find-account-in all #"Partners' Current Accounts")
+                                  ('undefined (pay-account i n #"Equity"))
+                                  (h (thing i n (id h) #"Account"))))
+                    (a a))))))
+      (partner-shares :Function
+        (Do . (lambda (i)
+                ;; The business's partners (its Partners) and the share of
+                ;; the profit each takes (Profit Share), equal when none is
+                ;; set. #(Partner Percent) each.
+                (let* ((names (lists:filter (lambda (s) (=/= s #"")) (lists:map (fun string trim 1) (re:split (value-or (core:business i) #"Partners" #"") #"[|,]" (list 'trim (tuple 'return 'binary))))))
+                       (root (existing-branch i #"Profit Shares"))
+                       (set (lambda (p) (case root ('undefined 'undefined) (r (case (child (id r) p) ('undefined 'undefined) (s (number-of (id s) #"Percent"))))))))
+                  (if (lists:all (lambda (p) (=:= (funcall set p) 'undefined)) names)
+                    (lists:map (lambda (p) (tuple p (/ 100 (max 1 (length names))))) names)
+                    (lists:map (lambda (p) (tuple p (or-zero (funcall set p)))) names))))))
       (path-below :Function
         (Do . (lambda (at root acc)
                 (if (=:= (id at) root) acc (path-below (core:get (core) (map-get at 'parent)) root (cons at acc))))))
@@ -14324,6 +14576,35 @@
                                  (lists:map (lambda (g2) (tuple (element 1 g2) (summarise (element 2 g2)) '()))
                                             (group-by (lambda (b) (axis-value (element 1 b) inner)) rows))))))
                     (group-by (lambda (b) (axis-value (element 1 b) outer)) balances))))))
+      (profit-before-tax :Function
+        (Do . (lambda (i first last)
+                ;; The profit of a period (dated FIRST to LAST): every Income
+                ;; and Expense account's own movement, less, but for the
+                ;; income tax and deferred tax charged.
+                (let ((sums (core:sums (core) (range first last) '()))
+                      (taxes (list #"Income Tax Expense" #"Deferred Tax Expense")))
+                  (- (sum (lambda (p) (let (((tuple n type) p))
+                                        (if (andalso (lists:member type (list #"Income" #"Expense")) (=:= (unit-of (id n)) #"") (not (lists:member (name n) taxes)))
+                                          (maps:get (id n) sums 0) 0)))
+                          (statement-accounts i)))))))
+      (profit-shares :Function
+        (Do . (lambda (i profit)
+                ;; The profit shared among the partners by their profit
+                ;; shares (equal when none are set), the last taking what
+                ;; rounding leaves; an owner's all of it. #(Partner Amount)
+                ;; each.
+                (if (=:= (map-get (income-tax-settings i) 'treatment) #"Owner")
+                  (list (tuple #"Owner" profit))
+                  (let* ((partners (partner-shares i))
+                         (none (if (=:= partners '()) (refuse #"Name the business's partners first.")))
+                         ((tuple shares _)
+                          (lists:foldl (lambda (p acc)
+                                         (let* (((tuple out given) acc)
+                                                (last? (=:= (length out) (- (length partners) 1)))
+                                                (a (if last? (- profit given) (round-half-up (/ (* profit (element 2 p)) 100)))))
+                                           (tuple (++ out (list (tuple (element 1 p) a))) (+ given a))))
+                                       (tuple '() 0) partners)))
+                    shares)))))
       (project-margin :Function
         (Do . (lambda (i project-name)
                 ;; #(Quoted Actual Margin).
@@ -14410,6 +14691,26 @@
                   (if (== change 0) (tuple required held 0 #"")
                     (tuple required held change
                            (name (doubtful-debt-provision i (map 'change change 'date as-of)))))))))
+      (provide-income-tax :Function
+        (Do . (lambda (i year-end)
+                ;; An income year provided for before its books are closed:
+                ;; any earlier provision of the year reversed, then for a
+                ;; company its tax (income-tax-provision) and the deferred tax
+                ;; liability brought to what the differences call for; for
+                ;; partners or an owner the profit carried to their accounts
+                ;; (profit-allocation). #(Reference Amount).
+                (let (((tuple first last) (income-tax-year i year-end)))
+                  (if (income-tax-closed? i first last) (refuse (cat (list #"The year to " last #" is closed: provide for its income tax before closing it."))))
+                  (lists:foreach (lambda (ye) (if (=:= (element 1 ye) last) (reverse-entry i (name (element 2 ye)) last)))
+                                 (++ (income-tax-entries i #"Income Tax Year") (income-tax-entries i #"Profit Year")))
+                  (let ((t (income-tax i last)))
+                    (if (=:= (map-get t 'treatment) #"Company")
+                      (let* ((held (- (maps:get (id (pay-account i #"Deferred Tax Liability" #"Liability")) (core:sums (core) (range 'undefined last) '()) 0)))
+                             (change (- (map-get t 'deferred) held)))
+                        (tuple (name (income-tax-provision i (map 'tax (map-get t 'tax) 'deferred change 'last last 'taxable (map-get t 'taxable) 'date last)))
+                               (map-get t 'tax)))
+                      (tuple (name (profit-allocation i (map 'shares (map-get t 'shares) 'profit (map-get t 'profit) 'last last 'date last)))
+                             (map-get t 'profit))))))))
       ("provider?" :Function
         (Do . (lambda (i account-name)
                 (case (existing i #"Contacts" account-name)
@@ -15219,6 +15520,14 @@
                   (relate i (id p) #"Rate" (if (blank? rate) 'null (num (to-number rate))))
                   (relate i (id p) #"Payee" (if (blank? payee) 'null (id (contact i payee))))
                   name))))
+      (set-profit-share :Function
+        (Do . (lambda (i partner percent)
+                ;; A partner's share of the profit (percent).
+                (let ((names (lists:map (lambda (p) (element 1 p)) (partner-shares i))))
+                  (if (not (lists:member partner names)) (refuse (cat (list #"\"" partner #"\" is not one of the business's partners."))))
+                  (if (not (andalso (is_number percent) (>= percent 0) (=< percent 100))) (refuse #"A profit share is a percentage, 0 to 100."))
+                  (relate i (id (thing i partner (id (branch i #"Profit Shares")) #"Profit Share")) #"Percent" (num percent))
+                  partner))))
       (set-quote-status :Function
         (Do . (lambda (i reference to)
                 (let ((e (entry i reference)))
@@ -15813,14 +16122,39 @@
                 ;; An asset's depreciation for tax, its class's tax method on
                 ;; its cost, a tax year (starting each YEAR-START, MM-DD) at a
                 ;; time from the one it went into service in: the first year
-                ;; by the share of its days held, a Table's year by year. #(Year-End
+                ;; by the share of its days held, a Table's year by year; once
+                ;; it is disposed of, to the day: the year it goes in by the
+                ;; share of the year's days to the day, closing at what is left
+                ;; of it for tax then (tax-disposal), and no year after. #(Year-End
                 ;; Opening Depreciation Closing) each.
                 (let* ((s (asset-state i a))
                        (c (map-get s 'class))
-                       (in (map-get s 'in-service)))
-                  (schedule-years (value-or (id c) #"Tax Method" #"None") (or-zero (number-of (id c) #"Tax Life")) (or-zero (number-of (id c) #"Tax Rate"))
-                                  (table-percents (value-or (id c) #"Tax Table" #"")) (map-get s 'cost) 0
-                                  in (year-end in year-start) year-start 1 (map-get s 'cost) '())))))
+                       (in (map-get s 'in-service))
+                       (rows (schedule-years (value-or (id c) #"Tax Method" #"None") (or-zero (number-of (id c) #"Tax Life")) (or-zero (number-of (id c) #"Tax Rate"))
+                                             (table-percents (value-or (id c) #"Tax Table" #"")) (map-get s 'cost) 0
+                                             in (year-end in year-start) year-start 1 (map-get s 'cost) '())))
+                  (case (lists:keyfind #"Disposed" 2 (asset-history i a))
+                    ('false rows)
+                    ((tuple date _ _ _)
+                     (let (((tuple held rest) (lists:splitwith (lambda (r) (< (element 1 r) date)) rows)))
+                       (case rest
+                         ('() held)
+                         ((cons (tuple end opening amount _) _)
+                          (let* ((begin (max in (next-day (year-end (shift-day end -370) year-start))))
+                                 (share (if (=:= end date) amount (round-half-up (/ (* amount (+ 1 (days-between date begin))) (+ 1 (days-between end begin)))))))
+                            (++ held (list (tuple end opening share (- opening share))))))))))))))
+      (tax-disposal :Function
+        (Do . (lambda (i a year-start)
+                ;; An asset disposed of, for tax: the day, what it was sold
+                ;; for, what was left of it for tax that day
+                ;; (tax-depreciation-schedule), and the balancing adjustment,
+                ;; the one less the other (income when it sold for more, a
+                ;; deduction when for less). undefined while it is held.
+                (case (lists:keyfind #"Disposed" 2 (asset-history i a))
+                  ('false 'undefined)
+                  ((tuple date _ proceeds _)
+                   (let ((left (case (tax-depreciation-schedule i a year-start) ('() (or-zero (number-of (id a) #"Cost"))) (rows (element 4 (lists:last rows))))))
+                     (tuple date proceeds left (- proceeds left))))))))
       (tax-figures :Function
         (Do . (lambda (i jurisdiction from to)
                 ;; The taxed entries of a period (dated from FROM to TO) under
@@ -15969,6 +16303,27 @@
                             'relations (list (tuple #"Tax Code" code) (tuple #"Tax Side" side) (tuple #"Tax Net" (num net))
                                              (tuple #"Tax Amount" (num tax)) (tuple #"Tax Claimable" (num claimable))
                                              (tuple #"Tax Reverse" (num (if (andalso purchase reverse) tax 0)))))))))))
+      (temporary-differences :Function
+        (Do . (lambda (i date)
+                ;; What the fixed assets held on a day are carried at in the
+                ;; books (book-schedule) less what is left of them for tax
+                ;; (tax-depreciation-schedule, a tax pool's balance by
+                ;; tax-pool-schedule): the difference deferred tax is on.
+                (let* ((start (case (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #"") (#"" (book-year-start i)) (y y)))
+                       (held (lists:filter
+                               (lambda (a) (let ((in (value-or (id a) #"In Service" #"")))
+                                             (andalso (not (blank? in)) (=< in date)
+                                                      (not (lists:any (lambda (h) (andalso (=:= (element 2 h) #"Disposed") (=< (element 1 h) date))) (asset-history i a))))))
+                               (assets-of i)))
+                       (pooled? (lambda (a) (=:= (value-or (id (related (id a) #"Asset Class")) #"Tax Method" #"") #"Pool")))
+                       (cost (lambda (a) (or-zero (number-of (id a) #"Cost"))))
+                       (book (sum (lambda (a) (case (closing-on (book-schedule i a) date) ('undefined (funcall cost a)) (v v))) held))
+                       (tax (sum (lambda (a) (if (funcall pooled? a) 0
+                                               (case (closing-on (tax-depreciation-schedule i a start) date) ('undefined (funcall cost a)) (v v))))
+                                 held))
+                       (pools (lists:usort (lists:filtermap (lambda (a) (if (funcall pooled? a) (tuple 'true (value-or (id (related (id a) #"Asset Class")) #"Tax Pool" #"")) 'false)) held)))
+                       (pooled (sum (lambda (p) (case (closing-on (tax-pool-schedule i p start) date) ('undefined 0) (v v))) pools)))
+                  (- book (+ tax pooled))))))
       (terminal-contacts :Function
         (Do . (lambda ()
                 (ensure (core:installer (core)) #"Contacts" (id (child (id (at (list #"Businesses"))) (global-business)))))))
@@ -16459,6 +16814,37 @@
         (Do . (lambda (i what who)
                 (cat (list what #": " (name (ledger-of i)) (if (=:= who 'undefined) #"" (cat (list #": " (integer_to_binary (id who)))))))))))
     (Hierarchies)
+    ("Income Tax Prototypes"
+      ("Australia: Company" :"Income Tax Prototype"
+        ("Deferred Tax Rate" . "30")
+        (Scale . "0:30")
+        (Source . "ATO company tax: 30% of taxable income for a company that is not a base rate entity; the income year 1 July to 30 June. Rates as for the 2025-26 income year.")
+        (Treatment . Company)
+        ("Year Start" . "07-01"))
+      ("Australia: Company (base rate entity)" :"Income Tax Prototype"
+        ("Deferred Tax Rate" . "25")
+        (Scale . "0:25")
+        (Source . "ATO company tax: 25% for a base rate entity (aggregated turnover under $50 million and no more than 80% passive income); the income year 1 July to 30 June. Rates as for the 2025-26 income year.")
+        (Treatment . Company)
+        ("Year Start" . "07-01"))
+      ("Partnership: to the partners" :"Income Tax Prototype"
+        (Source . "A partnership pays no income tax itself: its profit for the year is shared among the partners' current accounts by their profit shares (equal unless set), and each partner is taxed on their share.")
+        (Treatment . Partners))
+      ("Sole trader: to the owner" :"Income Tax Prototype"
+        (Source . "A sole trader's business pays no income tax itself: its profit for the year is the owner's, carried to Owner's Capital, and taxed as the owner's own income.")
+        (Treatment . Owner))
+      ("United Kingdom: Company" :"Income Tax Prototype"
+        ("Deferred Tax Rate" . "25")
+        (Scale . "0:19,5000000:26.5,25000000:25")
+        (Source . "HMRC corporation tax: 19% on profits up to \u00a350,000, 25% over \u00a3250,000, and marginal relief between (the standard fraction 3/200), the same as 26.5% on the profits between; for a company with no associated companies and a 12-month accounting period; the financial year from 1 April. Rates as for the financial year 2025.")
+        (Treatment . Company)
+        ("Year Start" . "04-01"))
+      ("United States: C corporation" :"Income Tax Prototype"
+        ("Deferred Tax Rate" . "21")
+        (Scale . "0:21")
+        (Source . "IRS corporate income tax: a flat 21% of taxable income (federal only; state corporate taxes are not included); a calendar tax year.")
+        (Treatment . Company)
+        ("Year Start" . "01-01")))
     (Kinds
       (Account)
       (Action)
@@ -16491,6 +16877,7 @@
       (Function)
       (Heading)
       (Hierarchy)
+      ("Income Tax Prototype")
       (Invoice)
       ("Invoice Line")
       (Item
@@ -16522,6 +16909,7 @@
       (Posting)
       (Prepayment)
       ("Product Shape")
+      ("Profit Share")
       (Project)
       (Prototype)
       (Question (Ordered > /Root/Active))
@@ -16567,6 +16955,7 @@
         (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Depreciated Assets"))
         (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
+        (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
         (- :"Menu Link" (Href . "/reports/balance-sheet") (Label . "Balance Sheet"))
         (- :"Menu Link" (Href . "/reports/profit-and-loss") (Label . "Profit and Loss"))
@@ -17270,6 +17659,20 @@
                 (lines
                   (debit (thing i #"Freight Out" (id (chart-account i #"Expense")) #"Account") freight)
                   (credit (account-named i #"Cash and Bank") freight)))))
+      (income-tax-provision :Posting
+        (Do . (posting (tax deferred last taxable &optional date)
+                ;; A company's income tax for a year: Income Tax Expense
+                ;; debited, Income Tax Payable credited; the change in the
+                ;; deferred tax liability to Deferred Tax Expense. Marked with
+                ;; the year and its taxable income (a loss carried forward).
+                (reference (free-reference i (cat (list #"INCOME-TAX-" last))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Income Tax Expense" #"Expense") tax)
+                  (credit (pay-account i #"Income Tax Payable" #"Liability") tax)
+                  (debit (pay-account i #"Deferred Tax Expense" #"Expense") deferred)
+                  (credit (pay-account i #"Deferred Tax Liability" #"Liability") deferred))
+                (relations (list (tuple #"Income Tax Year" last) (tuple #"Taxable Income" (num taxable)))))))
       (invoicing :Posting
         (Do . (posting (invoice account &optional tax-account)
                 ;; An invoice (an entity) posted under its reference. A sale
@@ -17408,6 +17811,19 @@
                 (date date)
                 (lines (order-lines i side stock quantity value))
                 (relations (list (tuple #"Counterparty" (id party)) (tuple #"Item" (id stock)) (tuple #"Status" #"placed"))))))
+      (profit-allocation :Posting
+        (Do . (posting (shares profit last &optional date)
+                ;; A year's profit carried from Retained Earnings to the
+                ;; partners' current accounts by their shares, or to Owner's
+                ;; Capital (a loss the other way).
+                (reference (free-reference i (cat (list #"PROFIT-" last))))
+                (date date)
+                (lines
+                  (debit (pay-account i #"Retained Earnings" #"Equity") profit)
+                  (lists:map (lambda (s) (tuple (id (if (=:= (element 1 s) #"Owner") (pay-account i #"Owner's Capital" #"Equity") (partner-account i (element 1 s))))
+                                                (- (element 2 s))))
+                             (lists:filter (lambda (s) (=/= (element 2 s) 0)) shares)))
+                (relations (list (tuple #"Profit Year" last))))))
       (proposal :Posting
         (Do . (posting (reference prototype client item total &optional date target)
                 ;; A proposal to a client from a prototype: a sales order for
@@ -19474,7 +19890,7 @@
           (Tab . depreciate)
           (Title . "Depreciation schedule")
           (a0 :Field
-            (Choices . fixedAssetNames)
+            (Choices . everyFixedAssetName)
             (Control . select)
             (Empty . "Asset\u2026")
             (Hint . "A recurring journal, DEP- and the asset's name: a charge at each financial year end, posted as it falls due.")
@@ -19630,7 +20046,7 @@
           (Tab . tax)
           (Title . "Tax depreciation")
           (a0 :Field
-            (Choices . fixedAssetNames)
+            (Choices . everyFixedAssetName)
             (Control . select)
             (Empty . "Asset\u2026")
             (Label . "Schedule for")
@@ -19672,6 +20088,70 @@
           (Propose . translate)
           ("Propose Label" . "Preview the translation")
           (Title . "State the year in the home currency")))
+      ("/gl/income-tax" :Screen
+        (Intro . "The business's own income tax, by what it is. An income tax prototype makes a country's treatment its own: a company pays tax on its taxable income by its scale (Australia 25% or 30%, the United Kingdom 19% to 25% with marginal relief, the United States 21%), and holds deferred tax on the difference between what its fixed assets are carried at in the books and for tax; a partnership's profit is shared among the partners' current accounts; a sole trader's is the owner's. Provide for a year before closing its books.")
+        (Tabs . "year=Year settings=Settings")
+        (Template . forms)
+        (Title . "Income Tax")
+        (- :Section
+          (Name . incomeTaxYear)
+          (Outcome . incomeTaxFor)
+          ("Result Class" . "card income-tax")
+          ("Submit Label" . "Show the year")
+          (Tab . year)
+          (Title . "The year's income tax")
+          (a0 :Field
+            (Control . date)
+            (Hint . "Empty, the income year today is in.")
+            (Label . "Income year ending")
+            (Name . taxYearEnd)))
+        (- :Section
+          (Action . provideTax)
+          (Name . provide)
+          ("Submit Label" . Provide)
+          (Tab . year)
+          (Title . "Provide for the year")
+          (a0 :Field
+            (Control . date)
+            (Hint . "A company's tax to Income Tax Payable and its deferred tax; partners' or an owner's profit to their accounts. Again, the year's earlier provision is reversed.")
+            (Label . "Provide year ending")
+            (Name . provideYearEnd)))
+        (- :Section
+          (Action . useIncomeTaxPrototype)
+          (Name . incomeTaxPrototype)
+          ("Submit Label" . Apply)
+          (Tab . settings)
+          (Title . "Start from a prototype")
+          (a0 :Field
+            (Choices . incomeTaxPrototypes)
+            (Control . select)
+            (Empty . "Prototype\u2026")
+            (Label . "Income tax prototype")
+            (Name . incomeTaxPrototypeName)))
+        (- :Section
+          (Columns . "partner=Partner percent=Share_(%)")
+          (Each . profitShares)
+          ("Empty Text" . "No partners.")
+          (Name . shareList)
+          (Tab . settings)
+          (Title . "Partners' profit shares"))
+        (- :Section
+          (Action . saveProfitShare)
+          (Name . share)
+          ("Submit Label" . "Save share")
+          (Tab . settings)
+          (Title . "A partner's share")
+          (a0 :Field
+            (Choices . partners)
+            (Control . select)
+            (Empty . "Partner\u2026")
+            (Label . Partner)
+            (Name . sharePartner))
+          (a1 :Field
+            (Label . "Share of the profit (%)")
+            (Name . sharePercent)
+            (Placeholder . "e.g. 50")
+            (Reset . yes))))
       ("/gl/loans" :Screen
         (Intro . "The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. A fee is spread over the instalments. Extra repayments make the later instalments smaller or fewer; a repayment of all that is owed pays the loan out. At a financial year end, the interest since the last instalment is accrued, and reversed the next day.")
         (Tabs . "loans=Loans schedule=Schedule repay=Repayments accrue=Year_End")

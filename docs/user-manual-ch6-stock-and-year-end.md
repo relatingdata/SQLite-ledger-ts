@@ -225,7 +225,10 @@ before a charge already posted, that charge is reversed.
 
 The **Tax Depreciation** tab shows an asset's depreciation for tax, year
 by year, by its class's tax method. It is a schedule for the tax return,
-and is not posted.
+and is not posted. Once an asset is sold or scrapped, its schedule stops
+at the day, and shows what it sold for and the **balancing adjustment**:
+what it sold for less what was left of it for tax, income on the return
+when it sold for more, a deduction when for less.
 
 Chapter 6b follows a bakery's van, shop fit-out and laptop through five
 years, from purchase to sale, with every figure explained.
@@ -273,6 +276,41 @@ is removed: an instalment after the payout day is reversed. At a
 financial year end, **Accrue interest** charges each loan's interest
 since its last instalment to the year it belongs to, reversing it the
 next day so the next instalment is charged in full.
+
+## Income tax
+
+Income Tax (under General Ledger) is the business's own income tax,
+which depends on what the business is. On the **Settings** tab, **Start
+from a prototype** makes a country's treatment the business's own:
+
+- A **company** pays tax on its taxable income: Australia 30%, or 25% for
+  a base rate entity; the United Kingdom 19% up to £50,000, 25% over
+  £250,000, with marginal relief between; the United States 21%.
+- A **partnership** pays none itself: its profit is shared among the
+  partners' current accounts, equally unless **A partner's share** sets
+  each one's share.
+- A **sole trader's** profit is the owner's, carried to Owner's Capital.
+
+The prototype's income year is also the business's financial year when
+it has none of its own.
+
+The **Year** tab shows a year's income tax. For a company, it starts
+from the profit before tax. It adds back the depreciation in the books
+and takes off the depreciation for tax, by the difference between what
+the fixed assets are carried at in the books and for tax. It sets
+against it any losses of earlier years not yet used, and works out the
+tax by the scale. It also shows the deferred tax liability: the same
+difference at the company's rate. For a partnership or a sole trader it
+shows each one's share of the profit.
+
+**Provide for the year** posts it, before the year's books are closed:
+
+- a company's tax to Income Tax Payable, and the change in its deferred
+  tax to Deferred Tax Liability;
+- partners' or an owner's profit from Retained Earnings to their
+  accounts.
+
+Providing again for the same year reverses the earlier provision first.
 
 ## Prepayments and insurance
 

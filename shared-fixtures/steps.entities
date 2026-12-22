@@ -134,6 +134,13 @@
         (Submits . "button:text-is('Apply')")
         (a0 :Field (Name . businessName))
         (a1 :Field (Field . fbtPrototypeName) (Name . prototypeName) (Type . select)))
+      ("Apply Income Tax Prototype" :Step
+        (Call . applyIncomeTaxPrototype)
+        (Opens . "button:text-is('Settings')")
+        (Path . "/gl/income-tax")
+        (Submits . "button:text-is('Apply')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Field . incomeTaxPrototypeName) (Name . prototypeName) (Type . select)))
       ("Apply Payroll Prototype" :Step
         (Call . applyPayrollPrototype)
         (Opens . "button:has-text('Pay Items')")
@@ -1006,6 +1013,13 @@
         (a0 :Field (Name . businessName))
         (a1 :Field (Name . ledger))
         (a2 :Field (Field . provideOn) (Name . asOfDate)))
+      ("Provide Income Tax" :Step
+        (Call . provideIncomeTax)
+        (Path . "/gl/income-tax")
+        (Submits . "button:text-is('Provide')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Name . ledger))
+        (a2 :Field (Field . provideYearEnd) (Name . yearEnd)))
       ("Receive From Customer" :Step
         (Call . receiveFromCustomerSimple)
         (Path . "/arap/ar-receipt")
@@ -1274,6 +1288,14 @@
         (Submits . "button:text-is('Save'):visible")
         (a0 :Field (Name . businessName))
         (a1 :Field (Field . payPeriods) (Name . periods)))
+      ("Set Profit Share" :Step
+        (Call . setProfitShare)
+        (Opens . "button:text-is('Settings')")
+        (Path . "/gl/income-tax")
+        (Submits . "button:text-is('Save share')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Field . sharePartner) (Name . partner) (Type . select))
+        (a2 :Field (Field . sharePercent) (Name . percent)))
       ("Set Storage Capacity" :Step (Call . setStorageCapacity) (Mode . api)
         (a0 :Field (Name . businessName))
         (a1 :Field (Name . locationName))

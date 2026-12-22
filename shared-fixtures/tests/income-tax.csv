@@ -1,0 +1,24 @@
+# Business income tax as data: the Australian base rate entity prototype
+# makes the business a company taxed at 25% for the income year from
+# 1 July. $100,000 of consulting in August is the year's profit; the
+# year's tax, $25,000, is provided for to Income Tax Payable.
+"Include","../common/business.csv"
+"Create Customer","${business}","Corner Cafe","Customer","@api"
+"Apply Income Tax Prototype","${business}","Australia: Company (base rate entity)"
+"Post On Account Invoice","AR","${business}","Actual","IT-1","Corner Cafe","2026-08-01","Consulting","10000000","0","@api"
+"Click","button:text-is('Year')"
+"Fill","fieldset:has(> legend:text-is('Income year ending')) input","2027-06-30"
+"Click","button:has-text('Show the year')"
+"Page Shows",".income-tax","100000.00"
+"Page Shows",".income-tax","25000.00"
+"Provide Income Tax","${business}","","2027-06-30"
+"Check Account Balance","${business}","Actual","Income Tax Payable","-2500000","@api"
+# A sole trader's business pays no income tax itself: its year's profit,
+# $10,000, is carried from Retained Earnings to Owner's Capital.
+"Create Business","Solo Trader","2026-27","Sole Trader","AUD","","@api"
+"Switch Session","Solo Trader","Actual"
+"Create Customer","Solo Trader","Corner Cafe","Customer","@api"
+"Apply Income Tax Prototype","Solo Trader","Sole trader: to the owner","@api"
+"Post On Account Invoice","AR","Solo Trader","Actual","ST-1","Corner Cafe","2026-08-01","Consulting","1000000","0","@api"
+"Provide Income Tax","Solo Trader","","2026-12-31","@api"
+"Check Account Balance","Solo Trader","Actual","Owner's Capital","-1000000","@api"

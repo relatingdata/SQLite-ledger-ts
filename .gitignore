@@ -64,6 +64,7 @@ frontend/src/routes/setup/location-rules/+page.svelte
 frontend/src/routes/gl/fixed-assets/+page.svelte
 frontend/src/routes/gl/loans/+page.svelte
 frontend/src/routes/arap/bad-debts/+page.svelte
+frontend/src/routes/gl/income-tax/+page.svelte
 frontend/src/routes/gl/prepayments/+page.svelte
 frontend/src/routes/hr/fringe-benefits/+page.svelte
 frontend/src/routes/setup/contact-types/+page.svelte
