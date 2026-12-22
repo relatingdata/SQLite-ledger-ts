@@ -55,6 +55,14 @@ the functional specification. This manual says how it is built. For a
 change a user will see, read the User Manual chapter first, then this
 manual for the mechanism.
 
+Two specifications distil both manuals for a reimplementation: the
+**Functional Specification** (`docs/spec-functional.md`), what the
+system does without regard to how, and the **Implementation
+Specification** (`docs/spec-implementation.md`), every decision about
+how it is built. `make check-specs` keeps them naming every route,
+posting rule, call, Makefile target and kind (*Build, Run & Tooling*,
+"Gates").
+
 The User Manual has not yet been checked against the application the
 way this manual has.
 

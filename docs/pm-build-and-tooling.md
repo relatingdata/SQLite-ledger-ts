@@ -138,6 +138,7 @@ when the manual and the code agree.
 | `check-schema-table-count` | No table but the core's three (see "The three tables" below). |
 | `check-unused` | `noUnusedLocals` (`TS6133` only) over `backend/entities/`, `backend/test/` and the step runner, via `backend/tsconfig.unused.json`. A name prefixed `_` is exempt by TypeScript design. |
 | `check-no-python` | No `.py` file, and no build file that invokes python. |
+| `check-specs` | The two specifications, `docs/spec-functional.md` (what the system does) and `docs/spec-implementation.md` (how it is built), name every route and posting rule, and every call, Makefile target, kind and posting rule, as read from `application/application.entities` and the Makefile (`scripts/check-specs.ts`). |
 | `check-step-tests` | No Playwright spec (`*.spec.ts`) and no use of `@playwright/test`; every page of the app is opened by `shared-fixtures/tests/every-page-opens.csv`, and every page it opens exists (`scripts/check-step-tests.ts`; it runs `make generate` first, as some pages are generated). |
 | `check-manual-pictures` | Every picture a chapter shows is taken by a test or tutorial's screenshot column (`scripts/manual-pictures.ts check`). |
 | `check-translations` | Every menu, screen and frontend text has a translation in every language, English included (*Translations*). |

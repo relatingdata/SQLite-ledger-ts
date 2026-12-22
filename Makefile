@@ -175,6 +175,11 @@ check-posting-rules-tested:
 check-screens-described:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-screens-described.ts
 
+# The two specifications name every route, posting rule, call, Makefile
+# target and kind (docs/pm-build-and-tooling.md, "Gates").
+check-specs:
+	cd backend && $(RUN_SCRIPT) ../scripts/check-specs.ts
+
 # Every menu, screen and frontend text in every language
 # (docs/pm-translations.md).
 check-translations: generate
@@ -192,7 +197,7 @@ test: generate
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-specs check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \
