@@ -435,12 +435,14 @@
                        packageQuantity: v.packageQuantity ? Math.round(Math.abs(Number(v.packageQuantity))) : null,
                        isPreferred: v.preferred === 'yes',
                        preferenceNotes: v.notes || null,
+                       leadTimeDays: v.leadTimeDays ? Math.round(Math.abs(Number(v.leadTimeDays))) : null,
                      });
-                     return { manufacturer: '', provider: '', sku: '', sourceUpc: '', price: '', currency: '', packageQuantity: '', preferred: '', notes: '' };
+                     return { manufacturer: '', provider: '', sku: '', sourceUpc: '', price: '', currency: '', packageQuantity: '', preferred: '', notes: '', leadTimeDays: '' };
                    }")
           (Doc . "/** Adds a source of the item picked (picked): its provider, manufacturer,
-                   * SKU, UPC, price and currency, package quantity, and whether (and why)
-                   * it is preferred. */"))
+                   * SKU, UPC, price and currency, package quantity, lead time in days
+                   * (the stock-out risk report's), and whether (and why) it is
+                   * preferred. */"))
         (addItemValue :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -4483,7 +4485,7 @@
         (- :Parameter (Name . sameValue)))
       (addOrUpdateItemSource :Call
         (Client . addOrUpdateItemSource)
-        (Do . (lambda (itemName manufacturerName vendorName vendorSku vendorUpc priceMinor currency packageQuantity isPreferred preferenceNotes)
+        (Do . (lambda (itemName manufacturerName vendorName vendorSku vendorUpc priceMinor currency packageQuantity isPreferred preferenceNotes leadTimeDays)
               (let* ((i (inst session 'undefined 'undefined))
                  (it (item i itemName))
                  (vendor (contact i vendorName))
@@ -4494,10 +4496,11 @@
                 (let ((src (child (id it) relation)))
                   (lists:foreach (lambda (rv) (relate i (id src) (element 1 rv) (if (blank? (element 2 rv)) 'null (element 2 rv))))
                                  (list (tuple #"SKU" vendorSku) (tuple #"UPC" vendorUpc) (tuple #"Price" priceMinor) (tuple #"Currency" currency)
-                                       (tuple #"Package Quantity" packageQuantity) (tuple #"Why Preferred" preferenceNotes)))
+                                       (tuple #"Package Quantity" packageQuantity) (tuple #"Why Preferred" preferenceNotes)
+                                       (tuple #"Lead Time Days" leadTimeDays)))
                   (relate i (id src) #"Manufacturer" (if (blank? manufacturerName) 'null (id (contact i manufacturerName))))
                   (if (=:= isPreferred #"true") (relate i (id it) #"Preferred Source" (id vendor)))))))))
-        (Sends . "itemName, source.manufacturerName ?? undefined, source.vendorName, source.vendorSku ?? undefined, source.vendorUpc ?? undefined, source.priceMinor != null ? String(source.priceMinor) : undefined, source.currency ?? undefined, source.packageQuantity != null ? String(source.packageQuantity) : undefined, source.isPreferred ? 'true' : undefined, source.preferenceNotes ?? undefined")
+        (Sends . "itemName, source.manufacturerName ?? undefined, source.vendorName, source.vendorSku ?? undefined, source.vendorUpc ?? undefined, source.priceMinor != null ? String(source.priceMinor) : undefined, source.currency ?? undefined, source.packageQuantity != null ? String(source.packageQuantity) : undefined, source.isPreferred ? 'true' : undefined, source.preferenceNotes ?? undefined, source.leadTimeDays != null ? String(source.leadTimeDays) : undefined")
         (Takes . "itemName: ItemName, source: ItemSourceInput")
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . "source.manufacturerName ?? undefined"))
@@ -4509,7 +4512,9 @@
         (- :Parameter
           (Name . "source.packageQuantity != null ? String(source.packageQuantity) : undefined"))
         (- :Parameter (Name . "source.isPreferred ? 'true' : undefined"))
-        (- :Parameter (Name . "source.preferenceNotes ?? undefined")))
+        (- :Parameter (Name . "source.preferenceNotes ?? undefined"))
+        (- :Parameter
+          (Name . "source.leadTimeDays != null ? String(source.leadTimeDays) : undefined")))
       (addPrototypeLineSimple :Call
         (Do . (lambda (prototypeName businessName kind resourceOrItemName quantity unit priceMinor durationHours scheduledStart)
                 (let ((i (inst session businessName 'undefined)))
@@ -4540,6 +4545,7 @@
                        (inv (invoice-by-id i invoiceId))
                        (amount (n allocatedMinor)))
                   (if (not (> amount 0)) (refuse #"The amount allocated must be positive."))
+                  (if (=/= (map-get inv 'status) #"posted") (refuse (cat (list (map-get inv 'reference) #" is not posted: only a posted invoice is paid."))))
                   (if (> amount (- (+ (map-get inv 'total) (map-get inv 'tax)) (allocated i inv 'undefined)))
                     (refuse (cat (list #"More than " (map-get inv 'reference) #" has outstanding."))))
                   (let ((node (ensure i paymentReference (id (ensure i #"Allocations" (map-get inv 'id))))))
@@ -6377,7 +6383,7 @@
         (Client . getCreditStatus)
         (Do . (lambda (contactName)
                 (let* ((i (inst session 'undefined 'undefined))
-                       (b (abs (balance (id (contact i contactName)))))
+                       (b (abs (balance (id (contact-account i (contact i contactName))))))
                        (limit (number-of (id (contact i contactName)) #"Credit Limit")))
                   (tuple 'row (list b (num-or-blank limit) (atom_to_binary (andalso (=/= limit 'undefined) (> b limit)))
                                     (if (=:= limit 'undefined) #"" (- limit b)))))))
@@ -8749,7 +8755,11 @@
         (Client . postInvoiceById)
         (Do . (lambda (invoiceId revenueOrExpenseAccount taxAccount restockInventory)
                 (let ((i (inst session 'undefined 'undefined)))
-                  (post-invoice i (map-get (invoice-by-id i invoiceId) 'reference) revenueOrExpenseAccount (optional taxAccount))
+                  ;; No account given: Sales Revenue for a sale, Expense for a purchase.
+                  (let ((inv (invoice-by-id i invoiceId)))
+                    (post-invoice i (map-get inv 'reference)
+                                  (if (blank? revenueOrExpenseAccount) (if (=:= (map-get inv 'type) #"AR") #"Sales Revenue" #"Expense") revenueOrExpenseAccount)
+                                  (optional taxAccount)))
                   'ok)))
         (Sends . "String(id), revenueOrExpenseAccount, taxAccount, String(restockInventory)")
         (Takes . "id: number, revenueOrExpenseAccount: string, taxAccount: string, restockInventory = false")
@@ -17860,8 +17870,8 @@
                 (where (of (trade-product i item location))
                        (stock (map-get of 'item))
                        (storable (storable? stock))
-                       (cost (* quantity unit))
-                       (taxed (tax-treatment i tax-code #"Purchases" (round-half-up cost) tax))
+                       (cost (round-half-up (* quantity unit)))
+                       (taxed (tax-treatment i tax-code #"Purchases" cost tax))
                        (tax-paid (map-get taxed 'charged))
                        (payee (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (order-part (delivery i 'purchase fields stock cost)))
@@ -18548,7 +18558,8 @@
         (- :Field (Name . currency) (Optional . yes) (Type . "string | null"))
         (- :Field (Name . packageQuantity) (Optional . yes) (Type . "number | null"))
         (- :Field (Name . isPreferred) (Optional . yes) (Type . boolean))
-        (- :Field (Name . preferenceNotes) (Optional . yes) (Type . "string | null")))
+        (- :Field (Name . preferenceNotes) (Optional . yes) (Type . "string | null"))
+        (- :Field (Name . leadTimeDays) (Optional . yes) (Type . "number | null")))
       (ItemSummary :Record
         (- :Field (Name . name))
         (- :Field (Name . description) (Type . "string | null"))
@@ -20963,6 +20974,11 @@
             (Label . "Package quantity")
             (Name . packageQuantity)
             (Placeholder . "e.g. 100"))
+          (a6b :Field
+            (Hint . "How many days an order from this provider takes to arrive.")
+            (Label . "Lead time (days)")
+            (Name . leadTimeDays)
+            (Placeholder . "e.g. 7"))
           (a7 :Field
             (Control . checkbox)
             (Hint . "Preferred source")
@@ -24809,7 +24825,9 @@
         (Total :"Tax Return Box" (Formula . sales.net) (Label . "Total sales") (Order . "1"))))
     (Vocabulary
       ("Balance Sheet" :Word)
+      (Customer :Word (Alternates . "Customer,Client"))
       ("Profit and Loss Statement" :Word)
+      (Provider :Word (Alternates . "Provider,Vendor,Supplier"))
       ("Trial Balance" :Word)))
   (Businesses
     ("Global Business" :Business

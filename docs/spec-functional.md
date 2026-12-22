@@ -361,7 +361,8 @@ line of zero is left out, and no account is opened for it.
   not), and its values in item hierarchies. An item with stock or
   postings cannot be deleted.
 - **Sources.** Each provider an item is bought from is a source, with
-  its cost and package quantity. One source is preferred.
+  its cost, currency, package quantity and lead time in days. One source
+  is preferred.
 - **Levels** per item and location: minimum, maximum and reorder level.
 - **Product shapes** name the hierarchies that tell one of an item apart
   from another (§ 3.2).
@@ -479,7 +480,8 @@ line of zero is left out, and no account is opened for it.
   notes (as negatives), what each has been paid, what is outstanding,
   and what is owed in total (negative when the business owes the
   customer).
-- **Credit status**: a contact's balance against its credit limit.
+- **Credit status**: the balance of a contact's account against its
+  credit limit, whether it is over, and the headroom.
 - **Reminders**: candidates are customers with overdue invoices. Sending
   a reminder raises the reminder level by one, to at most 3. A reset
   brings it back to 0.
@@ -965,9 +967,9 @@ the home currency by default.
   A change made in the Global Business goes to the application's
   vocabulary; one made elsewhere goes to the business's own. A word no
   language translates can be retired.
-- **Preferred alternates.** A concept with alternate words (Provider,
-  Vendor, Supplier) shows the alternate the business prefers,
-  everywhere.
+- **Preferred alternates.** A concept with alternate words shows the
+  alternate the business prefers, everywhere: Provider (Provider,
+  Vendor, Supplier) and Customer (Customer, Client).
 - **Users** (`/setup/users`): list users with their roles and whether
   they may sign in; create a user with roles; change roles, activity and
   password. A role matrix sets roles per business.
@@ -1207,3 +1209,17 @@ them all. Their figures are the expected results.
   forward. A partnership's profit is split 60:40 to current accounts,
   and a sole trader's goes to Owner's Capital. A closed year cannot be
   provided for.
+- Credit limits, reminders, cash position and forecast, stock-out risk,
+  the period lock, quotations, invoice PDFs, self-registration and
+  preferred words:
+  - $800 owed against a $500 limit is over by $300;
+  - reminders rise to level 3 and stop there;
+  - the forecast brings an invoice in on its due date;
+  - 30 of 100 sold in a two-day window is at risk against a 10-day lead
+    time;
+  - a locked period refuses a posting until reopened;
+  - a rejected quotation is marked rejected, and an accepted one cannot
+    be rejected;
+  - the PDF is a PDF;
+  - a registered customer is approved once;
+  - preferring Supplier shows Supplier for Provider.

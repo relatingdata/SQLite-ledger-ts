@@ -857,3 +857,156 @@ test('business income tax is by what the business is, as data: a company taxed b
   await ok('closeBooks', 'Solo', 'Actual', '2025-06-30', 'Retained Earnings');
   assert.equal((await call(token, 'provideIncomeTax', 'Solo', 'Actual', '2025-06-30')).status, 400);
 });
+
+test('credit limits, reminders, the cash position and forecast, stock-out risk, the period lock, quotations, invoice PDFs, customer self-registration and a preferred word each give their figures', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const refused = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 400, `${args[0]} should be refused: ${r.body}`); return r.body; };
+  const B = 'Gaps Co';
+  await ok('createBusiness', B, '2025-26', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  // A customer over its credit limit: $800 owed against $500.
+  await ok('createCustomerSimple', B, 'Slow Payer', '');
+  await ok('setContact', 'Slow Payer', B, '', '', '', '', '', '', '', '', '30', '50000', '', '', '');
+  await ok('postOnAccountInvoiceSimple', 'AR', B, 'Actual', 'INV-1', 'Slow Payer', '2025-08-01', 'Work', '80000', '0');
+  assert.equal(await ok('getCreditStatus', 'Slow Payer'), 'ok,80000,50000,true,-30000');
+  // Reminders: overdue on 1 December, the level rises to 3 and no further, and resets.
+  const due = await table('getReminderCandidates', B, 'Actual', '2025-12-01');
+  assert.deepEqual(due.map((r) => [r.counterparty, r.next_level, r.outstanding_minor, r.oldest_days_overdue]), [['Slow Payer', '1', '80000', '92']]);
+  for (const level of ['1', '2', '3', '3']) assert.equal(await ok('sendReminder', 'Slow Payer'), `ok,${level}`);
+  await ok('resetReminder', 'Slow Payer');
+  assert.equal((await table('getReminderCandidates', B, 'Actual', '2025-12-01'))[0].next_level, '1');
+  // The cash position and forecast: Cash and Bank registered with a $1,000 overdraft.
+  await ok('registerBankAccount', 'Cash and Bank', B, '', '100000');
+  assert.deepEqual(await table('getCashPosition', B, 'Actual'), [{ currency: 'AUD', total_balance_minor: '0', total_overdraft_limit_minor: '100000', headroom_minor: '100000' }]);
+  const forecast = splitCsvLine(await ok('getCashFlowForecast', B, 'Actual', '2025-08-15', '60'));
+  assert.deepEqual([forecast[1], forecast[2], forecast[3], forecast[4], forecast[6]], ['2025-08-15', '2025-10-14', '0', '100000', '80000']);
+  assert.match(forecast[5], /2025-08-31,INV-1/); // the invoice comes in on its due date
+  // Stock-out risk: 30 of 100 sold today is 15 a day over a two-day window; 70 last 4.7 days, less than the source's 10-day lead time.
+  await ok('createLocation', 'Shop', B, '', 'Australia/Brisbane');
+  await ok('createUncategorizedItem', B, 'Widget');
+  await ok('createProviderSimple', B, 'Widget Co', '');
+  await ok('addOrUpdateItemSource', 'Widget', '', 'Widget Co', '', '', '500', '', '', 'true', '', '10');
+  await ok('cashPurchaseSimple', B, 'Shop', 'Widget', '100', '500', 'Actual');
+  await ok('cashSaleSimple', B, 'Shop', 'Widget', '30', '900', 'Actual');
+  const risk = await table('getStockOutRiskReport', '2');
+  assert.deepEqual(risk.map((r) => [r.item, r.location, r.quantity_on_hand, r.shortest_lead_time_days, r.at_risk]), [['Widget', 'Shop', '70', '10', 'true']]);
+  // The period lock refuses a posting on or before its date until reopened.
+  await ok('closePeriod', B, 'Actual', '2025-08-31');
+  assert.equal(splitCsvLine(await ok('getPeriodStatus', B, 'Actual'))[1], '2025-08-31');
+  assert.match(await refused('postOnAccountInvoiceSimple', 'AR', B, 'Actual', 'INV-2', 'Slow Payer', '2025-08-15', 'Work', '1000', '0'), /locked through 2025-08-31/);
+  await ok('reopenPeriod', B, 'Actual');
+  await ok('postOnAccountInvoiceSimple', 'AR', B, 'Actual', 'INV-2', 'Slow Payer', '2025-08-15', 'Work', '1000', '0');
+  // A quotation sent then rejected; one accepted cannot be rejected.
+  await ok('createQuotation', 'Q-1', B, 'Actual', 'Slow Payer', 'Widget', '2', '500', 'Shop', '2025-09-01', 'Two widgets', '2025-09-30');
+  await ok('markQuotationSent', 'Q-1');
+  assert.equal((await table('listQuotations', B, 'Actual', 'AR'))[0].status, 'sent');
+  await ok('rejectQuotation', 'Q-1');
+  assert.equal((await table('listQuotations', B, 'Actual', 'AR'))[0].status, 'rejected');
+  await ok('createQuotation', 'Q-2', B, 'Actual', 'Slow Payer', 'Widget', '1', '500', 'Shop', '2025-09-01', 'One widget', '2025-09-30');
+  await ok('acceptQuotation', 'Q-2');
+  assert.match(await refused('rejectQuotation', 'Q-2'), /already been accepted/);
+  // A posted invoice as a PDF.
+  const pdf = splitCsvLine(await ok('exportInvoicePdf', 'INV-1', 'Slow Payer', '2025-08-01', B, 'Actual', 'INV-1'))[1];
+  assert.ok(Buffer.from(pdf, 'base64').toString('latin1').startsWith('%PDF-1.4'));
+  // A customer registers at the terminal with no one signed in; staff approve once.
+  const registered = await call(undefined, 'registerCustomer', 'Walk In', 'walk.in@example.com', '', '', '', '', '', '', '', '', 'secret123', 'CARD-1');
+  assert.equal(registered.body, 'ok,pending');
+  assert.deepEqual((await table('listPendingCustomers')).map((c) => c.name), ['Walk In']);
+  await ok('verifyCustomer', 'Walk In', 'true');
+  assert.deepEqual(await table('listPendingCustomers'), []);
+  assert.match(await refused('verifyCustomer', 'Walk In', 'true'), /not awaiting verification/);
+  // A concept with alternate words shows the one the business prefers, until it clears its preference.
+  const concepts = await table('getConceptsWithAlternates');
+  assert.deepEqual(concepts.map((c) => [c.headerAccountName, c.alternates]), [['Customer', 'Customer,Client'], ['Provider', 'Provider,Vendor,Supplier']]);
+  const shown = async () => Object.fromEntries((await table('getLocalizedText', 'English', B)).map((r) => [r.entity, r.text]));
+  await ok('setVocabularyPreference', 'Provider', 'business', '0', 'Supplier');
+  assert.equal((await shown()).Provider, 'Supplier');
+  await ok('deleteVocabularyPreference', 'Provider', 'business', '0');
+  assert.notEqual((await shown()).Provider, 'Supplier');
+});
+
+test('invoices are posted, paid and discarded by id, orders are received and dispatched against, a stock take is completed, and tax rates, pay items, words, user settings, locations, items, managers and phones are kept', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const refused = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 400, `${args[0]} should be refused: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][]) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', B, 'Actual', account, ''))[1]);
+  const B = 'Kept Co';
+  await ok('createBusiness', B, '2025-26', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createCustomerSimple', B, 'Buyer', '');
+  await ok('createProviderSimple', B, 'Seller', '');
+  await ok('createLocation', 'Store', B, '', 'Australia/Brisbane');
+  await ok('createUncategorizedItem', B, 'Bolt');
+  // An invoice written as a draft cannot be paid; posted with no account
+  // given, it goes to Sales Revenue, owed by the customer; $200 of its $500 paid leaves $300.
+  const id = splitCsvLine(await withLines(['createInvoice', 'AR', B, 'Actual', 'MAN-1', 'Buyer', '2025-08-01', 'Consulting', ''], [['Advice', '', '', '50000', '0', '', '']]))[1];
+  assert.match(await refused('allocatePaymentToInvoice', id, 'PAY-1', '20000', '2025-08-10', ''), /not posted/);
+  await ok('postInvoiceById', id, '', '', '');
+  assert.equal(await balance('Buyer'), 50000);
+  await ok('allocatePaymentToInvoice', id, 'PAY-1', '20000', '2025-08-10', '');
+  assert.equal(await ok('getInvoiceOutstanding', id), 'ok,30000');
+  assert.match(await refused('allocatePaymentToInvoice', id, 'PAY-2', '40000', '2025-08-11', ''), /More than MAN-1 has outstanding/);
+  assert.match(await refused('discardDraftInvoice', id), /posted|draft/i);
+  const draft = splitCsvLine(await withLines(['createInvoice', 'AR', B, 'Actual', 'MAN-2', 'Buyer', '2025-08-01', 'Draft', ''], [['Draft work', '', '', '1000', '0', '', '']]))[1];
+  await ok('discardDraftInvoice', draft);
+  // A purchase order of 10 bolts for $10, 6 received for $6: 4 left on it; 4 of them sold against a sales order.
+  await ok('placePurchaseOrder', B, 'Actual', 'PO-1', 'Seller', 'Bolt', '10', '100', 'Store', '2025-08-02', 'Bolts');
+  assert.equal(await ok('getOrderStatus', 'PO-1'), 'ok,10,1000');
+  await ok('receiveOrder', B, 'Actual', 'REC-1', 'PO-1', 'Seller', 'Bolt', 'Store', '6', '600', '0', '2025-08-03');
+  assert.equal(await ok('getOrderStatus', 'PO-1'), 'ok,4,400');
+  await ok('placeSalesOrder', B, 'Actual', 'SO-1', 'Buyer', 'Bolt', '4', '250', 'Store', '2025-08-04', 'Bolts');
+  await ok('dispatchOrder', B, 'Actual', 'DIS-1', 'SO-1', 'Buyer', 'Bolt', 'Store', '4', '250', '0', '2025-08-05');
+  assert.equal(await ok('getOrderStatus', 'SO-1'), 'ok,0,0');
+  // A stock take expecting 2 bolts counts 1: one written off at its $1 cost.
+  const take = splitCsvLine(await ok('createStockTake', 'Store', '2025-08-06', B))[1];
+  assert.match(await ok('getStockTake', take), /Bolt,/);
+  await ok('recordStockTakeCount', take, 'Bolt', '1');
+  await withLines(['completeStockTake', take, B, 'Actual', '', '', ''], []);
+  assert.match(await ok('getStockTake', take), /completed.*Bolt,,,,2,1/);
+  // Inventory keeps one bolt at $1; Write-offs the other; the books balance at $516.
+  assert.match(await ok('getTrialBalance', B, 'Actual', '', ''), /Bolt at Store,,100,0,,false.*51600,51600,true/);
+  // A tax rate and a pay item are removed and no longer listed.
+  await ok('setTaxRate', B, 'Levy', '250', 'Local');
+  assert.deepEqual((await table('listTaxRates', B)).map((r) => [r.name, r.rate, r.account]), [['Levy', '250', 'Levy Payable']]);
+  await ok('removeTaxRate', B, 'Levy');
+  assert.deepEqual(await table('listTaxRates', B), []);
+  await ok('setPayItem', B, 'Union fee', 'Withholding', '1', '', '', '', '', '', '', '');
+  await ok('removePayItem', B, 'Union fee');
+  assert.deepEqual(await table('listPayItems', B), []);
+  // A word still translated cannot be retired; the languages keep their defaults and directions.
+  assert.equal(await ok('getDefaultLanguage'), 'ok,English');
+  assert.equal(await ok('getLanguageDirection', 'Hebrew'), 'ok,RTL');
+  await ok('setTranslation', 'Zebra crossing', 'German', 'Zebrastreifen');
+  assert.match(await refused('deleteVocabularyWord', 'Zebra crossing'), /still translated/);
+  // The user's own settings.
+  await ok('setOwnPageSize', '25');
+  await ok('setOwnNumberFormat', '1.234,56');
+  await ok('setOwnDateFormat', 'DD/MM/YYYY');
+  assert.deepEqual(splitCsvLine(await ok('getMe')).slice(2), ['admin', 'Administrator', '25', '1.234,56', 'DD/MM/YYYY']);
+  // A location with stock cannot be deleted, an empty one can; an item's details are kept.
+  assert.equal(await ok('getLocationByName', 'Store'), 'ok,Store,Australia/Brisbane,false');
+  assert.match(await refused('deleteLocation', 'Store', B), /stock or postings/);
+  await ok('createLocation', 'Empty', B, '', 'Australia/Brisbane');
+  await ok('deleteLocation', 'Empty', B);
+  await ok('setItem', 'Bolt', 'M6 bolt', 'each', '9300000000001');
+  assert.deepEqual(splitCsvLine(await ok('getItem', 'Bolt')).slice(2, 5), ['M6 bolt', 'each', '9300000000001']);
+  // An employee's manager set and cleared; a customer's phone kept and removed.
+  await ok('createEmployeeAt', B, 'Boss', 'Store');
+  await ok('createEmployeeAt', B, 'Worker', 'Store');
+  await ok('setEmployeeManager', 'Worker', 'Boss');
+  assert.deepEqual((await table('getOrgChartStructure', B)).map((e) => [e.employeeName, e.managerName]), [['Boss', ''], ['Worker', 'Boss']]);
+  await ok('deleteEmployeeManager', 'Worker');
+  assert.deepEqual((await table('getOrgChartStructure', B)).map((e) => e.managerName), ['', '']);
+  await ok('setTypedPhone', 'Buyer', 'Mobile', '0400 000 000', B);
+  assert.deepEqual((await table('getTypedPhones', 'Buyer')).map((p) => [p.phone_type, p.phone]), [['Mobile', '0400 000 000']]);
+  await ok('deleteTypedPhone', 'Buyer', 'Mobile');
+  assert.deepEqual(await table('getTypedPhones', 'Buyer'), []);
+});

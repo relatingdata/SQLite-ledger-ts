@@ -720,6 +720,32 @@ a test, checked twice:
 
 `posting-rules-coverage` posts the rules no other test reaches.
 
+### Every call tested
+
+Every call the backend serves (*Core Middleware*, "The calls, by area")
+must be made by a test, or be listed below as not tested yet; the list
+only shrinks. Checked twice, by `make check-calls-tested`
+(`scripts/check-calls-tested.mts`):
+
+- in `make check-manual`, with no run: a call is tested when a test
+  names it (a step screen a fixture uses makes it, a backend test
+  calls it by name, or a check of the step runner reads by it), so a new call cannot come without its test;
+- in `make test`, which runs the backend with `CALLS_LOG`
+  (`backend/data/calls-used.log`; `server:called` writes each call's
+  name as it is made) through the unit tests, the standalone tests and
+  the tutorials: a call the run did not make must be listed, and a
+  listed call it made must come off the list.
+
+Calls not tested yet:
+
+<!-- untested-calls -->
+Made only by the browser tests (make test-steps-browser), not by make test (108): `addBankAccount`, `addBusinessCurrency`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `createLedger`, `createPosTerminal`, `createUser`, `deleteHierarchyValue`, `deleteItem`, `deleteTypedAddress`, `exportInvoiceAsEInvoice`, `generatePurchaseOrders`, `generateSalesInvoices`, `getActiveLedger`, `getAgedSummary`, `getAxisValues`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessConfigurationReport`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getContact`, `getCounterpartyHistory`, `getEmployeeSchedule`, `getEntityTree`, `getHealth`, `getHierarchy`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getInvoiceById`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgers`, `getLocationCurrencies`, `getLocationOpenHours`, `getMenuTree`, `getOrganizationChart`, `getPosTerminals`, `getProductShapes`, `getProfitAndLossComparison`, `getProfitCenters`, `getReconcilableAccounts`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getTerminalDrawers`, `getTrialBalanceComparison`, `getTypedContactPersons`, `getUserRoleMatrix`, `getUsers`, `getVocabularyWords`, `importEInvoice`, `importStatement`, `issueToJob`, `listAddressBindings`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listContactPersonTypes`, `listDraftInvoices`, `listFbtPrototypes`, `listItemSources`, `listItems`, `listJournalEntries`, `listStagedEntries`, `listStagedPayments`, `listTaxCodes`, `listUnshippedDispatches`, `lookupByUpc`, `markDelivered`, `openAccount`, `postBankItems`, `previewAssembly`, `previewCloseBooks`, `previewReconciliation`, `proposeAllocation`, `recordShipment`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `rolloverToNewPeriod`, `saveCatalogItem`, `saveHierarchyPrototype`, `setBomComponent`, `setContactCurrency`, `setEmployeeSchedule`, `setItemLocationLevels`, `setSessionBusiness`, `setTaxCode`, `setTypedContactPerson`, `stageAPPayment`, `stageLine`, `stagedShortfalls`, `transferItems`.
+
+Served, but made by no screen, step or test: candidates to remove (22): `createCustomer`, `createManufacturer`, `createProfitCenter`, `createProvider`, `getLedgerDateRange`, `getQuotation`, `postAPPayment`, `postARReceipt`, `postOrderDispatch`, `postOrderReceipt`, `postPurchaseOrder`, `postSalesOrder`, `receiveItems`, `resolveOpenContainerAccounts`, `resolveReceiveAccounts`, `setEntityRelationship`, `setSessionProfitCenter`, `stageARReceipt`, `stageOrderDispatch`, `stageOrderReceipt`, `stagePurchaseOrder`, `stageSalesOrder`.
+
+Made by a screen or a step, but by no test (45): `buildBankCurrencyStructure`, `buyCurrency`, `changeOwnPassword`, `changeUserPassword`, `clockInToProject`, `clockOutOfProject`, `createEntity`, `createHierarchyValueWithin`, `createRfq`, `deleteBomComponent`, `deleteHierarchy`, `deleteHierarchyTag`, `deleteItemSource`, `deleteTypedContactPerson`, `discardStagedEntry`, `getOpenProjectClock`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `nominateBankAccount`, `nominateLocationCurrency`, `openStorageContainer`, `posSaleInLedgerSimple`, `postOnAccountInvoice`, `postPurchaseOrderSimple`, `previewTranslation`, `renameEntity`, `renameEntitySimple`, `reverseJournalEntry`, `saveBusinessTypeAnswers`, `saveLocation`, `sellCurrency`, `setCurrencyExchangeRate`, `setDefaultLanguage`, `setLanguageDirection`, `setLocationOpenHours`, `setTaxAuthority`, `setTaxReturnBox`, `setUserActiveApi`, `setUserRoleInBusiness`, `setUserRolesApi`, `stagePurchaseOrderSimple`, `supersedeEntity`, `translateToReportingCurrency`, `unregisterBankAccount`, `unsetUserRoleInBusiness`.
+<!-- /untested-calls -->
+
 `make test` runs `make test-steps`. In the browser (`run-step-tests.ts
 ui`), a session step is made in the page and through the frontend API,
 and each check (`CORE_API_VERIFY`) reads the running server, so the

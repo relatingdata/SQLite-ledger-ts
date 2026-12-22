@@ -170,6 +170,12 @@ check-hierarchy-names:
 check-posting-rules-tested:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-posting-rules-tested.mts
 
+# Every call is made by some test, or listed as not tested yet
+# (docs/pm-testing-e2e.md, "Every call tested"); with CALLS_LOG, by the
+# calls a run made.
+check-calls-tested:
+	cd backend && $(RUN_SCRIPT) ../scripts/check-calls-tested.mts $(if $(LOG),$(LOG),)
+
 # Every hand-written screen, web or TUI, is listed as debt in the manual
 # (docs/pm-application-config.md, "One description, two front ends").
 check-screens-described:
@@ -188,16 +194,21 @@ check-translations: generate
 check-unit-levels:
 	@$(RUN_SCRIPT) scripts/check-unit-levels.ts $(UNIT_FRONTEND) -- $(UNIT_STORE) -- $(UNIT_CORE) -- $(UNIT_CALLS)
 
+# The calls every test makes, logged by the backend (CALLS_LOG), so that
+# check-calls-tested knows which calls no test makes.
+CALLS_LOG_FILE = $(CURDIR)/backend/data/calls-used.log
 test: generate
-	$(MAKE) test-unit
-	$(MAKE) test-steps-erlang
+	rm -f $(CALLS_LOG_FILE)
+	CALLS_LOG=$(CALLS_LOG_FILE) $(MAKE) test-unit
+	CALLS_LOG=$(CALLS_LOG_FILE) $(MAKE) test-steps-erlang
+	$(MAKE) check-calls-tested LOG=$(CALLS_LOG_FILE)
 	$(MAKE) check-manual
 
 # The manual and the code may not differ. Every gate runs and reports, and
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-specs check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-specs check-calls-tested check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \

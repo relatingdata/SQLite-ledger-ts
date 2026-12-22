@@ -122,7 +122,9 @@ committed, pushed or merged unnoticed:
 
 `make test` runs the unit tests (`make test-unit`), every standalone
 test and the four tutorials on the Erlang backend, checking every
-posting rule was posted (`make test-steps-erlang`), then `make
+posting rule was posted (`make test-steps-erlang`), with the backend
+logging every call made (`CALLS_LOG`), checks every call was made or is
+listed as not tested yet (`make check-calls-tested LOG=…`), then `make
 check-manual`.
 
 None of them has a baseline or an exception list: each gate passes only
@@ -138,6 +140,7 @@ when the manual and the code agree.
 | `check-schema-table-count` | No table but the core's three (see "The three tables" below). |
 | `check-unused` | `noUnusedLocals` (`TS6133` only) over `backend/entities/`, `backend/test/` and the step runner, via `backend/tsconfig.unused.json`. A name prefixed `_` is exempt by TypeScript design. |
 | `check-no-python` | No `.py` file, and no build file that invokes python. |
+| `check-calls-tested` | Every call the backend serves is made by a test, or listed as not tested yet in *Testing: End to End*, "Every call tested" (`scripts/check-calls-tested.mts`): here by the tests that name it; in `make test`, by the calls the backend logged (`CALLS_LOG`, `backend/data/calls-used.log`), the list only shrinking. |
 | `check-specs` | The two specifications, `docs/spec-functional.md` (what the system does) and `docs/spec-implementation.md` (how it is built), name every route and posting rule, and every call, Makefile target, kind and posting rule, as read from `application/application.entities` and the Makefile (`scripts/check-specs.ts`). |
 | `check-step-tests` | No Playwright spec (`*.spec.ts`) and no use of `@playwright/test`; every page of the app is opened by `shared-fixtures/tests/every-page-opens.csv`, and every page it opens exists (`scripts/check-step-tests.ts`; it runs `make generate` first, as some pages are generated). |
 | `check-manual-pictures` | Every picture a chapter shows is taken by a test or tutorial's screenshot column (`scripts/manual-pictures.ts check`). |

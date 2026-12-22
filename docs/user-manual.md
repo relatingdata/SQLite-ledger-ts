@@ -1402,6 +1402,14 @@ and whose maximum is 12, so 10 are ordered:
 
 ![The purchase order placed](manual-images/generate_purchase_orders.png)
 
+The **Stock-Out Risk** report (under Reports) looks further ahead. For
+each item at each location, it takes how much was used over the last
+few days and how long the item's quickest source takes to deliver. It
+lists those that will run out before an order placed today could
+arrive. A source's delivery time is its **Lead time (days)**, entered
+with the source on the Items screen. An item with no lead time on any
+source is not listed.
+
 ## Invoicing what was dispatched
 
 A Stock Dispatch against a sales order posts the sale: the customer

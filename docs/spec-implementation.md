@@ -347,7 +347,7 @@ reply     ok,value1,value2,...               one row
   `Call`, the call's name, values and lines. The step runner replays
   it (`--verify-via-recording`).
 - **Environment.** `PORT` (default 3001), `CORE_DB_PATH`,
-  `APPLICATION_ENTITIES`, `POSTING_RULES_LOG`. Run with `make
+  `APPLICATION_ENTITIES`, `POSTING_RULES_LOG`, `CALLS_LOG`. Run with `make
   backend-erlang`.
 
 ## 7. Generated front ends
@@ -506,6 +506,10 @@ The one tool for end-to-end tests and data loading.
 - **Posting coverage.** `make test-steps-erlang` sets
   `POSTING_RULES_LOG` and fails unless every posting rule is posted by
   some fixture.
+- **Call coverage.** `make test` sets `CALLS_LOG`; the backend writes
+  each call's name as it is made (`server:called`). A call no test made
+  must be listed in the Programmer's Manual as not tested yet, and the
+  list only shrinks (`check-calls-tested`).
 
 ## 9. Translations
 
@@ -551,6 +555,7 @@ gate has a baseline or exception list.
 | `check-backend-types` | the tooling type-checks |
 | `check-screens-described` | no hand-written page; menu "not implemented" marks match |
 | `check-posting-rules-tested` | every posting rule is posted by some fixture |
+| `check-calls-tested` | every call is made by some test, or listed in the manual as not tested yet; in `make test`, by the calls the backend logged (`CALLS_LOG`), and the list only shrinks |
 
 `check-frontend` (`svelte-check`) is run separately.
 
@@ -611,7 +616,7 @@ gate has a baseline or exception list.
 | `tutorial-section-user-manual`, `tutorial-section-user-manual-tui`, `tutorial-section-user-manual-manufacturing-tui`, `tutorial-section-user-manual-project-builder-tui` | tutorial chapters with pictures |
 | `pictures`, `manual-diagrams` | the manuals' pictures and diagrams |
 | `screens-inventory`, `function-inventory`, `source-reference` | generated references |
-| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-specs` | § 10 |
+| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-calls-tested`, `check-specs` | § 10 |
 | `check-frontend`, `check-node-refs`, `knip` | further checks and reports |
 | `release`, `checkpoint`, `untrack` | packaging and git housekeeping |
 | `call-graph`, `svelte-call-trace`, `find-symbols`, `find-uses`, `search`, `explain-function`, `rename-identifiers`, `comment-out-functions`, `measure-comments`, `show-comments`, `strip-comments`, `analyze-classification`, `analyze-vocabulary` | analysis and refactoring aids |

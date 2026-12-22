@@ -4356,7 +4356,7 @@ Called from: nowhere the compiler could find.
 **`formActions.addItemSource`** *(exported)*
 
 ```
-formActions.addItemSource(_c: Context, v: Values): Promise<{ manufacturer: string; provider: string; sku: string; sourceUpc: string; price: string; currency: string; packageQuantity: string; preferred: string; notes: string; }>
+formActions.addItemSource(_c: Context, v: Values): Promise<{ manufacturer: string; provider: string; sku: string; sourceUpc: string; price: string; currency: string; packageQuantity: string; preferred: string; notes: string; leadTimeDays: string; }>
 ```
 
 Called from: nowhere the compiler could find.
