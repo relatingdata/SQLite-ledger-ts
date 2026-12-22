@@ -557,7 +557,8 @@ gate has a baseline or exception list.
 | `check-posting-rules-tested` | every posting rule is posted by some fixture |
 | `check-calls-tested` | every call is made by some test, or listed in the manual as not tested yet; in `make test`, by the calls the backend logged (`CALLS_LOG`), and the list only shrinks |
 
-`check-frontend` (`svelte-check`) is run separately.
+`check-frontend` (`svelte-check` over the generated front end) runs in
+`make test`, before `check-manual`.
 
 ## 11. Rules a change must keep
 
@@ -643,7 +644,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addItemSourceSimple` | `itemName`, `providerName`, `priceMinor`, `preferred` | row |
 | `addLocationGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addLocationRule` | `businessName`, `use`, `hierarchyName`, `fromValue`, `toValue`, `sameValue` | row |
-| `addOrUpdateItemSource` | `itemName`, `manufacturerName`, `vendorName`, `vendorSku`, `vendorUpc`, `priceMinor`, `currency`, `packageQuantity`, `isPreferred`, `preferenceNotes` | row |
+| `addOrUpdateItemSource` | `itemName`, `manufacturerName`, `vendorName`, `vendorSku`, `vendorUpc`, `priceMinor`, `currency`, `packageQuantity`, `isPreferred`, `preferenceNotes`, `leadTimeDays` | row |
 | `addPrototypeLineSimple` | `prototypeName`, `businessName`, `kind`, `resourceOrItemName`, `quantity`, `unit`, `priceMinor`, `durationHours`, `scheduledStart` | row |
 | `addTaxRateSimple` | `businessName`, `taxName`, `percent`, `jurisdiction` | row |
 | `allocatePaymentToInvoice` | `invoiceId`, `paymentReference`, `allocatedMinor`, `allocationDate`, `paymentAccount` | row |
@@ -721,7 +722,6 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `createPlantItemSimple` | `plantName`, `businessName`, `hourlyRateMinor`, `ownedOrHired`, `hireVendor` | row |
 | `createPosTerminal` | `locationName`, `terminalName`, `currency`, `businessName` | row |
 | `createPosTerminalSimple` | `businessName`, `locationName`, `terminalName`, `currency` | row |
-| `createProfitCenter` | none | row |
 | `createPrototypeSimple` | `prototypeName`, `businessName` | row |
 | `createProvider` | `name` | row |
 | `createProviderSimple` | `businessName`, `providerName`, `parent` | row |
@@ -818,7 +818,6 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getJournalEntry` | `businessName`, `ledger`, `journalId`, `occurrenceDate` | row |
 | `getLanguageDirection` (no session) | `language` | row |
 | `getLanguages` (no session) | none | table |
-| `getLedgerDateRange` | none | row |
 | `getLedgers` | `businessName` | table |
 | `getLoanSchedule` | `businessName`, `ledger`, `name` | table |
 | `getLocalizedText` (no session) | `language`, `businessName` | row |
@@ -837,12 +836,9 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getProductShapes` | `businessName` | row |
 | `getProfitAndLoss` | `businessName`, `ledger`, `fromDate`, `toDate`, `group`, `hierarchyPath`, `hierarchyName` | row |
 | `getProfitAndLossByAxis` | `businessName`, `ledger`, `outerAxis`, `innerAxis`, `fromDate`, `toDate`, `outerFilter`, `innerFilter`, `currency` | row |
-| `getProfitAndLossByHierarchy` | none | row |
-| `getProfitAndLossByHierarchyTree` | none | row |
 | `getProfitAndLossComparison` | `businessName`, `ledgerA`, `ledgerB` | row |
 | `getProfitCenters` | `businessName` | table |
 | `getProject` | `projectName` | row |
-| `getQuotation` | none | row |
 | `getRecipeLines` | `ownerName`, `businessName`, `ledger` | row |
 | `getReconcilableAccounts` | `businessName` | table |
 | `getReconciliation` | `businessName`, `ledger`, `account`, `statementDate`, `statementBalance` | row |
@@ -950,12 +946,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `postJournalEntrySimple` | `reference`, `businessName`, `ledger` | row |
 | `postOnAccountInvoice` | `invoiceType`, `businessName`, `ledger`, `reference`, `counterpartyName`, `invoiceDate`, `description`, `locationName`, `revenueOrExpenseAccount`, `taxAccount` | row |
 | `postOnAccountInvoiceSimple` | `invoiceType`, `businessName`, `ledger`, `reference`, `counterpartyName`, `invoiceDate`, `description`, `amountMinor`, `taxMinor` | row |
-| `postOrderDispatch` | none | row |
-| `postOrderReceipt` | none | row |
-| `postPurchaseOrder` | none | row |
-| `postPurchaseOrderSimple` | none | row |
 | `postSalesInvoiceSimple` | `businessName`, `reference` | row |
-| `postSalesOrder` | none | row |
 | `prepayExpense` | `businessName`, `ledger`, `name`, `payee`, `amountMinor`, `taxCode`, `startDate`, `months`, `expenseAccount`, `reference` | row |
 | `previewAssembly` | `businessName`, `ledger`, `assembly`, `quantity` | table |
 | `previewCloseBooks` | `businessName`, `ledger`, `asOfDate`, `retainedEarningsAccount`, `hierarchyPath` | row |
@@ -991,8 +982,6 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `reopenPeriod` | `businessName`, `ledger` | row |
 | `repayLoan` | `businessName`, `ledger`, `name`, `repaymentDate`, `amountMinor`, `paidFrom` | row |
 | `resetReminder` | `counterparty` | row |
-| `resolveOpenContainerAccounts` | none | row |
-| `resolveReceiveAccounts` | none | row |
 | `resolveRolloverLines` | `businessName`, `oldLedger`, `newLedger`, `asOfDate` | row |
 | `retireContactDetailType` | `businessName`, `listName`, `typeName` | row |
 | `reverseEntrySimple` | `businessName`, `ledger`, `reference`, `reversalDate` | row |
@@ -1028,7 +1017,6 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setEmployeeSalarySimple` | `employeeName`, `salaryMinorPerYear` | row |
 | `setEmployeeSchedule` | `employeeName`, `locationName` | row |
 | `setEmployeeWageSimple` | `employeeName`, `wageMinorPerHour` | row |
-| `setEntityRelationship` | none | row |
 | `setExchangeRateSimple` | `businessName`, `fromCurrency`, `toCurrency`, `buyRate`, `sellRate` | row |
 | `setHierarchyParentSimple` | `businessName`, `entityName`, `hierarchyName`, `valueName` | row |
 | `setHierarchyTag` | `entityName`, `hierarchyName`, `parentName` | row |
@@ -1069,12 +1057,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `stagedShortfalls` | `businessName`, `ledger` | table |
 | `stageJournalLine` | `reference`, `businessName`, `ledger`, `account`, `amountMinor` | row |
 | `stageLine` | `reference`, `businessName`, `ledger`, `description`, `transdate`, `account`, `accountId`, `amountMinor`, `memo` | row |
-| `stageOrderDispatch` | none | row |
-| `stageOrderReceipt` | none | row |
 | `stagePaymentSimple` | `businessName`, `ledger`, `providerName`, `transdate`, `reference`, `amountMinor` | row |
-| `stagePurchaseOrder` | none | row |
-| `stagePurchaseOrderSimple` | none | row |
-| `stageSalesOrder` | none | row |
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
 | `supersedeEntity` | `id`, `name`, `parent`, `relation`, `accountnumber` | row |

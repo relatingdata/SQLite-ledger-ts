@@ -504,8 +504,8 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 
 - **Bank accounts.** An account of the chart is registered as a bank
   account, for the business or a group of it, with an optional overdraft
-  limit. The business nominates the banks it banks with, and opens Cash
-  at Bank accounts per bank and currency (`Cash at Bank — <bank>
+  limit. The business nominates the banks it banks with, and opens
+  accounts per bank and currency under Cash at Bank (`<bank>
   (<currency>)`), keeping each account's routing detail and number.
 - **Cash position**: the registered accounts' balances and overdraft
   limits by currency, and the headroom.

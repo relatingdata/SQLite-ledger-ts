@@ -124,7 +124,8 @@ committed, pushed or merged unnoticed:
 test and the four tutorials on the Erlang backend, checking every
 posting rule was posted (`make test-steps-erlang`), with the backend
 logging every call made (`CALLS_LOG`), checks every call was made or is
-listed as not tested yet (`make check-calls-tested LOG=…`), then `make
+listed as not tested yet (`make check-calls-tested LOG=…`), type-checks
+the generated front end (`make check-frontend`), then `make
 check-manual`.
 
 None of them has a baseline or an exception list: each gate passes only

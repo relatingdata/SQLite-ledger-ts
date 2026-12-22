@@ -1010,3 +1010,120 @@ test('invoices are posted, paid and discarded by id, orders are received and dis
   await ok('deleteTypedPhone', 'Buyer', 'Mobile');
   assert.deepEqual(await table('getTypedPhones', 'Buyer'), []);
 });
+
+test('currencies are bought, sold and translated, banks and locations set up, tax authorities and return boxes kept, users, languages, hierarchies, contact people, item sources, journals, staged entries, entities, the till and the project clock each do what they say', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const refused = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 400, `${args[0]} should be refused: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][]) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  const B = 'Setup Co';
+  await ok('createBusiness', B, '2025-26', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  // US$100 bought for A$150, US$40 of it sold for A$64: cost A$60, a A$4 gain.
+  await ok('addBusinessCurrency', B, 'USD');
+  await ok('setCurrencyExchangeRate', B, 'USD', 'AUD', '15000', '15500');
+  assert.equal(await ok('buyCurrency', B, 'Actual', 'USD', '10000', '15000', '2025-08-01'), 'ok,FX-BUY-USD-2025-08-01');
+  assert.equal(await ok('sellCurrency', B, 'Actual', 'USD', '4000', '6400', '2025-09-01'), 'ok,FX-SELL-USD-2025-09-01,6000,400');
+  // At the year end the US$60 held is stated at the A$1.55 sell rate.
+  assert.match(await ok('previewTranslation', B, 'Actual', '2026-06-30'), /Foreign Currency Translation Reserve,9000/);
+  assert.equal(await ok('translateToReportingCurrency', B, 'Actual', '2026-06-30'), 'ok,TRANSLATE-Actual-2026-06-30-1');
+  // A nominated bank's accounts per currency; a bank account registered and unregistered.
+  await ok('nominateBankAccount', B, 'Westpac', '032-000', '123456');
+  await ok('buildBankCurrencyStructure', B, 'Cash at Bank', 'asset', '"Westpac,AUD","Westpac,USD"', 'AUD');
+  assert.match(await ok('getEntityTree', B), /Westpac \(USD\),\d+,,,0,USD/); // under Cash at Bank, in US dollars
+  await ok('registerBankAccount', 'Cash and Bank', B, '', '0');
+  await ok('unregisterBankAccount', 'Cash and Bank');
+  assert.deepEqual(await table('getCashPosition', B, 'Actual'), []);
+  // A location's details, further currency and open hours.
+  await ok('createLocation', 'Depot', B, '', 'Australia/Brisbane');
+  await ok('saveLocation', 'Depot', B, 'true', 'Australia/Perth');
+  assert.equal(await ok('getLocationByName', 'Depot'), 'ok,Depot,Australia/Perth,true');
+  await ok('nominateLocationCurrency', 'Depot', 'USD');
+  assert.equal(await ok('getLocationCurrencies', 'Depot'), 'ok,USD');
+  await withLines(['setLocationOpenHours', 'Depot'], [['Monday', '08:00', '17:00']]);
+  assert.deepEqual((await table('getLocationOpenHours', 'Depot')).map((h) => [h.day, h.opens_at, h.closes_at]), [['Monday', '08:00', '17:00']]);
+  // A jurisdiction's authority and a further return box.
+  await ok('createProviderSimple', B, 'ATO', '');
+  await ok('applyTaxPrototype', B, 'Australia: GST');
+  await ok('setTaxAuthority', B, 'Australia', 'ATO');
+  await ok('setTaxReturnBox', B, 'Australia', 'X1', 'Extra box', 'Sales.tax', '99');
+  assert.deepEqual((await table('listTaxJurisdictions', B)).map((j) => [j.name, j.authority, j.boxes]), [['Australia', 'ATO', '10']]);
+  // A hierarchy value given and taken back; a hierarchy deleted.
+  await ok('createHierarchy', B, 'Region', 'Locations');
+  await ok('createHierarchyValueSimple', B, 'Region', 'North');
+  assert.equal(await ok('setHierarchyTag', 'Depot', 'Region', 'North'), 'ok,Depot,Region,North');
+  await ok('deleteHierarchyTag', 'Depot', 'Region');
+  assert.match(await refused('deleteHierarchy', B, 'Region'), /still has values/);
+  await ok('deleteHierarchyValue', B, 'Region', 'North');
+  await ok('deleteHierarchy', B, 'Region');
+  // A contact person, an item source and a bill of materials line, each kept and removed.
+  await ok('createCustomerSimple', B, 'Client A', '');
+  await ok('setTypedContactPerson', 'Client A', 'Credit Manager', 'Pat', '07 3000 0000', 'pat@example.com');
+  assert.deepEqual((await table('getTypedContactPersons', 'Client A')).map((p) => [p.contact_type, p.name, p.email]), [['Credit Manager', 'Pat', 'pat@example.com']]);
+  await ok('deleteTypedContactPerson', 'Client A', 'Credit Manager');
+  assert.deepEqual(await table('getTypedContactPersons', 'Client A'), []);
+  await ok('createUncategorizedItem', B, 'Glass');
+  await ok('createUncategorizedItem', B, 'Frame');
+  await ok('createProviderSimple', B, 'Glazier', '');
+  await ok('addOrUpdateItemSource', 'Glass', '', 'Glazier', '', '', '500', '', '', 'true', '', '');
+  await ok('deleteItemSource', (await table('listItemSources', 'Glass'))[0].id);
+  assert.deepEqual(await table('listItemSources', 'Glass'), []);
+  await ok('setBomComponent', 'Frame', B, 'Glass', '2', 'each');
+  await ok('deleteBomComponent', 'Frame', 'Glass');
+  // A request for quotation to a provider is a draft.
+  await ok('createRfq', 'RFQ-1', B, 'Actual', 'Glazier', 'Glass', '10', '450', 'Depot', '2025-08-01', 'Glass quote', '2025-08-31');
+  assert.deepEqual((await table('listQuotations', B, 'Actual', 'AP')).map((q) => [q.reference, q.status, q.vendor]), [['RFQ-1', 'draft', 'Glazier']]);
+  // Users: roles, activity and passwords.
+  const made = splitCsvLine(await ok('createUser', 'setup.clerk', 'password123', 'Bookkeeper'));
+  const uid = made[1];
+  await ok('setUserRolesApi', uid, 'Accountant');
+  await ok('setUserActiveApi', uid, 'false');
+  await ok('changeUserPassword', uid, 'another123');
+  assert.deepEqual((await table('getUsers')).filter((u) => u.username === 'setup.clerk').map((u) => [u.active, u.roles]), [['false', 'Accountant']]);
+  await ok('setUserRoleInBusiness', B, 'setup.clerk', 'Bookkeeper');
+  await ok('unsetUserRoleInBusiness', B, 'setup.clerk', 'Bookkeeper');
+  assert.match(await refused('changeOwnPassword', 'wrong-one', 'newpassword1'), /current password is wrong/);
+  // A language's direction and the default language.
+  await ok('setLanguageDirection', 'Danish', 'RTL');
+  assert.equal(await ok('getLanguageDirection', 'Danish'), 'ok,RTL');
+  await ok('setLanguageDirection', 'Danish', 'LTR');
+  await ok('setDefaultLanguage', 'German');
+  assert.equal(await ok('getDefaultLanguage'), 'ok,German');
+  await ok('setDefaultLanguage', 'English');
+  // The setup questions' answers are kept with the business.
+  await ok('saveBusinessTypeAnswers', B, '"Sells online,Yes"');
+  assert.match(await ok('getBusinessConfigurationReport', B), /Sells online/);
+  // An on-account sale with lines; an entry reversed; a staged entry discarded.
+  await ok('createCustomerSimple', B, 'Payer', '');
+  await withLines(['postOnAccountInvoice', 'AR', B, 'Actual', 'OA-1', 'Payer', '2025-08-01', 'Work', 'Depot', '', ''], [['Advice', '', '', '10000', '0', '', '']]);
+  assert.equal(splitCsvLine(await ok('getAccountBalance', B, 'Actual', 'Payer', ''))[1], '10000');
+  const entry = (await table('listJournalEntries', B, 'Actual', '50', '0')).find((e) => e.reference === 'OA-1')!;
+  assert.ok(entry);
+  await ok('reverseJournalEntry', B, 'Actual', entry.journal_id, '2025-08-01', '2025-08-02');
+  assert.equal(splitCsvLine(await ok('getAccountBalance', B, 'Actual', 'Payer', ''))[1], '0');
+  await ok('stageJournalLine', 'ST-1', B, 'Actual', 'Cash and Bank', '500');
+  await ok('discardStagedEntry', 'ST-1', B, 'Actual');
+  assert.deepEqual(await table('listStagedEntries', B, 'Actual'), []);
+  // Entities made, renamed and superseded in the editor.
+  const note = splitCsvLine(await ok('createEntity', 'Scratch Note', B, '', '', ''));
+  assert.equal(note[2], 'Scratch Note');
+  assert.equal(splitCsvLine(await ok('renameEntity', note[1], 'Scratch Pad'))[2], 'Scratch Pad');
+  assert.equal(splitCsvLine(await ok('supersedeEntity', note[1], 'Notebook', '', '', ''))[2], 'Notebook');
+  await ok('renameEntitySimple', B, 'Depot', 'Main Depot', '');
+  // A till sale, and an employee clocked on to a project account and off again.
+  await ok('createPosTerminalSimple', B, 'Main Depot', 'Till 1', '');
+  await ok('cashPurchaseSimple', B, 'Main Depot', 'Glass', '5', '500', 'Actual');
+  await ok('posSaleInLedgerSimple', B, 'Main Depot', 'Actual', 'Glass', '2', '900');
+  await ok('createEmployeeAt', B, 'Jordan', 'Main Depot');
+  assert.match(await refused('clockInToProject', 'Jordan', 'Wages', B, 'Actual'), /no hourly wage/);
+  await ok('setEmployeeWageSimple', 'Jordan', '4000');
+  await ok('clockInToProject', 'Jordan', 'Wages', B, 'Actual');
+  assert.notEqual(await ok('getOpenProjectClock', 'Jordan'), 'ok,');
+  await ok('clockOutOfProject', 'Jordan', B, 'Actual');
+  assert.equal(await ok('getOpenProjectClock', 'Jordan'), 'ok,');
+});

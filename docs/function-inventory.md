@@ -21,7 +21,7 @@ It uses the TypeScript compiler, not a text search. A prototype is printed by th
 ## Summary
 
 - **Backend:** 0 functions (0 exported); 0 are called from production code; 0 only from tests or tooling; 0 from nowhere the compiler could find.
-- **Frontend library:** 936 functions (913 exported); 135 are called from production code; 9 only from tests or tooling; 792 from nowhere the compiler could find.
+- **Frontend library:** 920 functions (897 exported); 135 are called from production code; 9 only from tests or tooling; 776 from nowhere the compiler could find.
 
 ### Backend: functions with no callers found
 
@@ -35,7 +35,7 @@ None.
 Candidates to review, not proof of dead code: a function may be reached in a way the limits above cannot see.
 
 - `frontend/src/lib/api-runtime.ts`: `asAccountName`, `asLocationName`, `asEmployeeName`, `asCustomerName`, `asProviderName`, `asItemName`, `checkVersion`, `decodeProfitAndLossByGroupTree`, `hierarchiesOf`
-- `frontend/src/lib/api.ts`: `createBusiness`, `acceptQuotation`, `accrueLoanInterest`, `acquireFixedAsset`, `addBankAccount`, `addBusinessCurrency`, `addContactDetailType`, `addLocationRule`, `addOrUpdateItemSource`, `allocatePaymentToInvoice`, `allowedLocations`, `applyDepreciationPrototype`, `applyFbtPrototype`, `applyIncomeTaxPrototype`, `applyPayrollPrototype`, `applyTaxPrototype`, `assembleFromBom`, `bindAddressLine`, `bookTimeToJob`, `borrowLoan`, `buildBankCurrencyStructure`, `buyCurrency`, `changeOwnPassword`, `changeUserPassword`, `clockInToProject`, `clockOutOfProject`, `closeAccount`, `closeBooks`, `closeJob`, `closePeriod`, `closeReconciliation`, `completeCashPurchase`, `completePosSale`, `completeStockTake`, `confirmRestockPickedLine`, `convertStorageSpace`, `createContact`, `createCustomer`, `createEmployeeContact`, `createEntity`, `createHierarchy`, `createHierarchyFromPrototype`, `createHierarchyValue`, `createInvoice`, `createItem`, `createJob`, `createLedger`, `createLocation`, `createPosTerminal`, `createProfitCenter`, `createProvider`, `createQuotation`, `createRecurringJournal`, `createRfq`, `createStockTake`, `createUserAccount`, `currencyShortfall`, `defineProductShape`, `deleteBomComponent`, `deleteEmployeeManager`, `deleteHierarchy`, `deleteHierarchyTag`, `deleteHierarchyValue`, `deleteItem`, `deleteItemSource`, `deleteLocation`, `deleteTypedAddress`, `deleteTypedContactPerson`, `deleteTypedPhone`, `deleteVocabularyPreference`, `deleteVocabularyWord`, `discardDraftInvoice`, `discardStagedEntry`, `dispatchOrder`, `dispatchRestockRun`, `disposeFixedAsset`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `findByBarcode`, `generatePurchaseOrders`, `generateSalesInvoices`, `getAccounts`, `getActiveLedger`, `getAgedInvoices`, `getAgedSummary`, `getBalanceSheet`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessConfigurationReport`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getBusinesses`, `getCashFlowForecast`, `getCashPosition`, `getConceptsWithAlternates`, `getContact`, `getCounterpartyHistory`, `getCreditStatus`, `getCustomerStatement`, `getDefaultLanguage`, `getDepreciationSchedule`, `getDoubtfulDebts`, `getEmployeeSchedule`, `getEntityTree`, `getExpiringStock`, `getFbtReturn`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getHierarchyTree`, `getIncomeTax`, `getInventoryListingByLocation`, `getInvoiceById`, `getInvoiceOutstanding`, `getItem`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgerDateRange`, `getLoanSchedule`, `getLocationByName`, `getLocationCurrencies`, `getLocationOpenHours`, `getOpenProjectClock`, `getOrderStatus`, `getOrgChartStructure`, `getOrganizationChart`, `getPayPeriods`, `getPeriodStatus`, `getPosTerminals`, `getProductShapes`, `getProfitAndLoss`, `getProfitAndLossByHierarchy`, `getProfitAndLossByHierarchyTree`, `getProfitAndLossComparison`, `getProfitCenters`, `getQuotation`, `getReconcilableAccounts`, `getReminderCandidates`, `getReportCurrencies`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getStockOutRiskReport`, `getStockTake`, `getStorageSpaceReport`, `getTaxDepreciation`, `getTaxPool`, `getTaxReturn`, `getTerminalDrawers`, `getTrialBalance`, `getTrialBalanceComparison`, `getTypedAddresses`, `getTypedContactPersons`, `getTypedPhones`, `getUserRoleMatrix`, `getUsers`, `getVocabularyWords`, `importEInvoice`, `importStatement`, `issueToJob`, `listAddressTypes`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listBusinessCurrencies`, `listCatalog`, `listContactPersonTypes`, `listContactTypes`, `listContacts`, `listCreditNotes`, `listDepreciationPrototypes`, `listDoubtfulDebtRules`, `listDraftInvoices`, `listFbtPrototypes`, `listFixedAssets`, `listFringeBenefits`, `listHierarchyPrototypes`, `listIncomeTaxPrototypes`, `listInvoices`, `listItemSources`, `listJobs`, `listJournalEntries`, `listLoans`, `listLocationRules`, `listLocations`, `listPayItems`, `listPayrollPrototypes`, `listPendingCustomers`, `listPhoneTypes`, `listPrepayments`, `listProfitShares`, `listQuotations`, `listRecurringJournals`, `listShipments`, `listStagedEntries`, `listStagedPayments`, `listTaxCodes`, `listTaxJurisdictions`, `listTaxPrototypes`, `listTaxRates`, `listUnshippedDispatches`, `lodgeFbtReturn`, `apiLogin`, `lookupItemByUpc`, `markDelivered`, `markQuotationSent`, `nominateBankAccount`, `nominateLocationCurrency`, `openAccount`, `openStorageContainer`, `payEmployeeWages`, `placePurchaseOrder`, `placeSalesOrder`, `postAPPayment`, `postARReceipt`, `postBankItems`, `postInvoiceById`, `postJournalEntry`, `postOnAccountInvoice`, `postOrderDispatch`, `postOrderReceipt`, `postPurchaseOrder`, `postSalesOrder`, `prepayExpense`, `previewAssembly`, `previewCloseBooks`, `previewReconciliation`, `previewTranslation`, `proposeAllocation`, `proposePurchaseOrders`, `proposeSalesInvoices`, `provideDoubtfulDebts`, `provideIncomeTax`, `receiveIntoStorageStock`, `receiveItems`, `receiveLot`, `receiveOrder`, `recordFringeBenefit`, `recordSettlement`, `recordShipment`, `recordStockTakeCount`, `recoverDebt`, `registerBankAccount`, `registerCustomer`, `rejectQuotation`, `removeLocationRule`, `removePayItem`, `removeTaxRate`, `renameAccount`, `renameEntity`, `reopenPeriod`, `repayLoan`, `resetReminder`, `resolveOpenContainerAccounts`, `resolveReceiveAccounts`, `resolveRolloverLines`, `retireContactDetailType`, `reverseJournalEntry`, `revokeEntity`, `rolloverToNewPeriod`, `saveBusinessTypeAnswers`, `saveCatalogItem`, `saveHierarchyPrototype`, `saveLocation`, `savePayrollPrototype`, `sellCurrency`, `sendReminder`, `setAssetClass`, `setBomComponent`, `setContact`, `setContactCurrency`, `setCurrencyExchangeRate`, `setDefaultLanguage`, `setDoubtfulDebtRule`, `setDoubtfulPercent`, `setEmployeeManager`, `setEmployeeSchedule`, `setEntityRelationship`, `setHierarchyTag`, `setItem`, `setItemLocationLevels`, `setLanguageDirection`, `setLocationOpenHours`, `setOwnDateFormat`, `setOwnNumberFormat`, `setOwnPageSize`, `setPayItem`, `setPayPeriods`, `setProfitShare`, `setSessionProfitCenter`, `setStorageCapacity`, `setTaxAuthority`, `setTaxCode`, `setTaxRate`, `setTaxReturnBox`, `setTranslation`, `setTypedAddress`, `setTypedContactPerson`, `setTypedPhone`, `setUserActiveApi`, `setUserRoleInBusiness`, `setUserRolesApi`, `setVocabularyPreference`, `settleTaxReturn`, `stageAPPayment`, `stageARReceipt`, `stageLine`, `stageOrderDispatch`, `stageOrderReceipt`, `stagePurchaseOrder`, `stageSalesOrder`, `stagedShortfalls`, `supersedeEntity`, `tagAddress`, `transferItems`, `translateToReportingCurrency`, `unregisterBankAccount`, `unsetUserRoleInBusiness`, `verifyCustomer`, `writeOffDebt`, `writeOffItems`
+- `frontend/src/lib/api.ts`: `createBusiness`, `acceptQuotation`, `accrueLoanInterest`, `acquireFixedAsset`, `addBankAccount`, `addBusinessCurrency`, `addContactDetailType`, `addLocationRule`, `addOrUpdateItemSource`, `allocatePaymentToInvoice`, `allowedLocations`, `applyDepreciationPrototype`, `applyFbtPrototype`, `applyIncomeTaxPrototype`, `applyPayrollPrototype`, `applyTaxPrototype`, `assembleFromBom`, `bindAddressLine`, `bookTimeToJob`, `borrowLoan`, `buildBankCurrencyStructure`, `buyCurrency`, `changeOwnPassword`, `changeUserPassword`, `clockInToProject`, `clockOutOfProject`, `closeAccount`, `closeBooks`, `closeJob`, `closePeriod`, `closeReconciliation`, `completeCashPurchase`, `completePosSale`, `completeStockTake`, `confirmRestockPickedLine`, `convertStorageSpace`, `createContact`, `createCustomer`, `createEmployeeContact`, `createEntity`, `createHierarchy`, `createHierarchyFromPrototype`, `createHierarchyValue`, `createInvoice`, `createItem`, `createJob`, `createLedger`, `createLocation`, `createPosTerminal`, `createProvider`, `createQuotation`, `createRecurringJournal`, `createRfq`, `createStockTake`, `createUserAccount`, `currencyShortfall`, `defineProductShape`, `deleteBomComponent`, `deleteEmployeeManager`, `deleteHierarchy`, `deleteHierarchyTag`, `deleteHierarchyValue`, `deleteItem`, `deleteItemSource`, `deleteLocation`, `deleteTypedAddress`, `deleteTypedContactPerson`, `deleteTypedPhone`, `deleteVocabularyPreference`, `deleteVocabularyWord`, `discardDraftInvoice`, `discardStagedEntry`, `dispatchOrder`, `dispatchRestockRun`, `disposeFixedAsset`, `exportInvoiceAsEInvoice`, `exportInvoicePdf`, `findByBarcode`, `generatePurchaseOrders`, `generateSalesInvoices`, `getAccounts`, `getActiveLedger`, `getAgedInvoices`, `getAgedSummary`, `getBalanceSheet`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessConfigurationReport`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getBusinesses`, `getCashFlowForecast`, `getCashPosition`, `getConceptsWithAlternates`, `getContact`, `getCounterpartyHistory`, `getCreditStatus`, `getCustomerStatement`, `getDefaultLanguage`, `getDepreciationSchedule`, `getDoubtfulDebts`, `getEmployeeSchedule`, `getEntityTree`, `getExpiringStock`, `getFbtReturn`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getHierarchyTree`, `getIncomeTax`, `getInventoryListingByLocation`, `getInvoiceById`, `getInvoiceOutstanding`, `getItem`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLoanSchedule`, `getLocationByName`, `getLocationCurrencies`, `getLocationOpenHours`, `getOpenProjectClock`, `getOrderStatus`, `getOrgChartStructure`, `getOrganizationChart`, `getPayPeriods`, `getPeriodStatus`, `getPosTerminals`, `getProductShapes`, `getProfitAndLoss`, `getProfitAndLossComparison`, `getProfitCenters`, `getReconcilableAccounts`, `getReminderCandidates`, `getReportCurrencies`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getStockOutRiskReport`, `getStockTake`, `getStorageSpaceReport`, `getTaxDepreciation`, `getTaxPool`, `getTaxReturn`, `getTerminalDrawers`, `getTrialBalance`, `getTrialBalanceComparison`, `getTypedAddresses`, `getTypedContactPersons`, `getTypedPhones`, `getUserRoleMatrix`, `getUsers`, `getVocabularyWords`, `importEInvoice`, `importStatement`, `issueToJob`, `listAddressTypes`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listBusinessCurrencies`, `listCatalog`, `listContactPersonTypes`, `listContactTypes`, `listContacts`, `listCreditNotes`, `listDepreciationPrototypes`, `listDoubtfulDebtRules`, `listDraftInvoices`, `listFbtPrototypes`, `listFixedAssets`, `listFringeBenefits`, `listHierarchyPrototypes`, `listIncomeTaxPrototypes`, `listInvoices`, `listItemSources`, `listJobs`, `listJournalEntries`, `listLoans`, `listLocationRules`, `listLocations`, `listPayItems`, `listPayrollPrototypes`, `listPendingCustomers`, `listPhoneTypes`, `listPrepayments`, `listProfitShares`, `listQuotations`, `listRecurringJournals`, `listShipments`, `listStagedEntries`, `listStagedPayments`, `listTaxCodes`, `listTaxJurisdictions`, `listTaxPrototypes`, `listTaxRates`, `listUnshippedDispatches`, `lodgeFbtReturn`, `apiLogin`, `lookupItemByUpc`, `markDelivered`, `markQuotationSent`, `nominateBankAccount`, `nominateLocationCurrency`, `openAccount`, `openStorageContainer`, `payEmployeeWages`, `placePurchaseOrder`, `placeSalesOrder`, `postAPPayment`, `postARReceipt`, `postBankItems`, `postInvoiceById`, `postJournalEntry`, `postOnAccountInvoice`, `prepayExpense`, `previewAssembly`, `previewCloseBooks`, `previewReconciliation`, `previewTranslation`, `proposeAllocation`, `proposePurchaseOrders`, `proposeSalesInvoices`, `provideDoubtfulDebts`, `provideIncomeTax`, `receiveIntoStorageStock`, `receiveItems`, `receiveLot`, `receiveOrder`, `recordFringeBenefit`, `recordSettlement`, `recordShipment`, `recordStockTakeCount`, `recoverDebt`, `registerBankAccount`, `registerCustomer`, `rejectQuotation`, `removeLocationRule`, `removePayItem`, `removeTaxRate`, `renameAccount`, `renameEntity`, `reopenPeriod`, `repayLoan`, `resetReminder`, `resolveRolloverLines`, `retireContactDetailType`, `reverseJournalEntry`, `revokeEntity`, `rolloverToNewPeriod`, `saveBusinessTypeAnswers`, `saveCatalogItem`, `saveHierarchyPrototype`, `saveLocation`, `savePayrollPrototype`, `sellCurrency`, `sendReminder`, `setAssetClass`, `setBomComponent`, `setContact`, `setContactCurrency`, `setCurrencyExchangeRate`, `setDefaultLanguage`, `setDoubtfulDebtRule`, `setDoubtfulPercent`, `setEmployeeManager`, `setEmployeeSchedule`, `setHierarchyTag`, `setItem`, `setItemLocationLevels`, `setLanguageDirection`, `setLocationOpenHours`, `setOwnDateFormat`, `setOwnNumberFormat`, `setOwnPageSize`, `setPayItem`, `setPayPeriods`, `setProfitShare`, `setSessionProfitCenter`, `setStorageCapacity`, `setTaxAuthority`, `setTaxCode`, `setTaxRate`, `setTaxReturnBox`, `setTranslation`, `setTypedAddress`, `setTypedContactPerson`, `setTypedPhone`, `setUserActiveApi`, `setUserRoleInBusiness`, `setUserRolesApi`, `setVocabularyPreference`, `settleTaxReturn`, `stageAPPayment`, `stageARReceipt`, `stageLine`, `stagedShortfalls`, `supersedeEntity`, `tagAddress`, `transferItems`, `translateToReportingCurrency`, `unregisterBankAccount`, `unsetUserRoleInBusiness`, `verifyCustomer`, `writeOffDebt`, `writeOffItems`
 - `frontend/src/lib/canned-journal.ts`: `freshReference`
 - `frontend/src/lib/matrix-api.ts`: `getProfitAndLossByAxis`, `getCube`, `getAxes`
 - `frontend/src/lib/money.ts`: `parseQuantity`
@@ -185,7 +185,7 @@ Called from: production: api-runtime.ts (callRaw ×1, callRawWithLines ×1)
 callRow<T>(name: string, values: (string | undefined)[], parseResult: (fields: string[]) => T): Promise<T>
 ```
 
-Called from: production: api.ts (acceptQuotation ×1, acquireFixedAsset ×1, addBankAccount ×1, addBusinessCurrency ×1, addContactDetailType ×1, addLocationRule ×1, and 221 more)
+Called from: production: api.ts (acceptQuotation ×1, acquireFixedAsset ×1, addBankAccount ×1, addBusinessCurrency ×1, addContactDetailType ×1, addLocationRule ×1, and 205 more)
 
 **`callTable`** *(exported)*
 
@@ -813,14 +813,6 @@ createPosTerminal(locationName: string, terminalName: string, currency?: string,
 
 Called from: nowhere the compiler could find.
 
-**`createProfitCenter`** *(exported)*
-
-```
-createProfitCenter(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
 **`createProvider`** *(exported)*
 
 ```
@@ -1405,14 +1397,6 @@ getLanguages(): Promise<{ id: number; name: string; }[]>
 
 Called from: nowhere the compiler could find.
 
-**`getLedgerDateRange`** *(exported)*
-
-```
-getLedgerDateRange(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
 **`getLedgers`** *(exported)*
 
 ```
@@ -1541,22 +1525,6 @@ getProfitAndLoss(business: BusinessName, ledger: LedgerName, fromDate?: string, 
 
 Called from: nowhere the compiler could find.
 
-**`getProfitAndLossByHierarchy`** *(exported)*
-
-```
-getProfitAndLossByHierarchy(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getProfitAndLossByHierarchyTree`** *(exported)*
-
-```
-getProfitAndLossByHierarchyTree(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
 **`getProfitAndLossComparison`** *(exported)*
 
 ```
@@ -1569,14 +1537,6 @@ Called from: nowhere the compiler could find.
 
 ```
 getProfitCenters(businessName: string): Promise<{ id: number; name: string; }[]>
-```
-
-Called from: nowhere the compiler could find.
-
-**`getQuotation`** *(exported)*
-
-```
-getQuotation(): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -1680,7 +1640,7 @@ Called from: nowhere the compiler could find.
 **`getTaxDepreciation`** *(exported)*
 
 ```
-getTaxDepreciation(businessName: string, ledger: string, name: string, yearStart: string): Promise<{ yearEnd: string; opening: number; depreciation: number; closing: number; soldFor: string; adjustment: string; }[]>
+getTaxDepreciation(businessName: string, ledger: string, name: string, yearStart: string): Promise<{ yearEnd: string; opening: number; depreciation: number; closing: number; soldFor?: number; adjustment?: number; }[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2293,38 +2253,6 @@ postOnAccountInvoice(input: InvoiceInput & { locationName?: LocationName; revenu
 
 Called from: nowhere the compiler could find.
 
-**`postOrderDispatch`** *(exported)*
-
-```
-postOrderDispatch(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postOrderReceipt`** *(exported)*
-
-```
-postOrderReceipt(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postPurchaseOrder`** *(exported)*
-
-```
-postPurchaseOrder(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`postSalesOrder`** *(exported)*
-
-```
-postSalesOrder(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
 **`prepayExpense`** *(exported)*
 
 ```
@@ -2565,22 +2493,6 @@ resetReminder(counterparty: string): Promise<any>
 
 Called from: nowhere the compiler could find.
 
-**`resolveOpenContainerAccounts`** *(exported)*
-
-```
-resolveOpenContainerAccounts(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`resolveReceiveAccounts`** *(exported)*
-
-```
-resolveReceiveAccounts(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
 **`resolveRolloverLines`** *(exported)*
 
 ```
@@ -2753,14 +2665,6 @@ Called from: nowhere the compiler could find.
 
 ```
 setEmployeeSchedule(employeeName: EmployeeName, locationName: LocationName, schedule: ScheduleLine[]): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`setEntityRelationship`** *(exported)*
-
-```
-setEntityRelationship(): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.
@@ -3001,38 +2905,6 @@ Called from: nowhere the compiler could find.
 
 ```
 stageLine(line: StagedLine): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageOrderDispatch`** *(exported)*
-
-```
-stageOrderDispatch(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageOrderReceipt`** *(exported)*
-
-```
-stageOrderReceipt(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stagePurchaseOrder`** *(exported)*
-
-```
-stagePurchaseOrder(): Promise<any>
-```
-
-Called from: nowhere the compiler could find.
-
-**`stageSalesOrder`** *(exported)*
-
-```
-stageSalesOrder(): Promise<any>
 ```
 
 Called from: nowhere the compiler could find.

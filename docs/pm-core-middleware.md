@@ -1107,6 +1107,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "fringe benefits are valued by their categories as data, grossed up by type, taxed for the FBT year, reported per employee, and lodged once" (`backend/test/core-api.test.ts`)
 - "credit limits, reminders, the cash position and forecast, stock-out risk, the period lock, quotations, invoice PDFs, customer self-registration and a preferred word each give their figures" (`backend/test/core-api.test.ts`)
 - "invoices are posted, paid and discarded by id, orders are received and dispatched against, a stock take is completed, and tax rates, pay items, words, user settings, locations, items, managers and phones are kept" (`backend/test/core-api.test.ts`)
+- "currencies are bought, sold and translated, banks and locations set up, tax authorities and return boxes kept, users, languages, hierarchies, contact people, item sources, journals, staged entries, entities, the till and the project clock each do what they say" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

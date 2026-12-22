@@ -202,6 +202,7 @@ test: generate
 	CALLS_LOG=$(CALLS_LOG_FILE) $(MAKE) test-unit
 	CALLS_LOG=$(CALLS_LOG_FILE) $(MAKE) test-steps-erlang
 	$(MAKE) check-calls-tested LOG=$(CALLS_LOG_FILE)
+	$(MAKE) check-frontend
 	$(MAKE) check-manual
 
 # The manual and the code may not differ. Every gate runs and reports, and
