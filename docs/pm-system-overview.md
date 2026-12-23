@@ -123,7 +123,7 @@ rule wherever it moves money or stock).
 | getResourceBookings | lost | being restored: project views |
 | getScheduleAtLocation | lost | being restored: project views |
 | getSkills | lost | being restored: project views |
-| getStagedLines | lost | being restored: staged entry lines |
+| getStagedLines | restored | `getStagedLines` (General Ledger Batch, Lines of) |
 | getStockOnHandMatrix | replaced | `getCube` (the stock-on-hand pivot) |
 | getVocabularyAlternates | replaced | `getConceptsWithAlternates` |
 | instantiateProjectProposal | replaced | `instantiateProjectProposalSimple` |
@@ -139,7 +139,7 @@ rule wherever it moves money or stock).
 | postPurchaseOrder | replaced | `placePurchaseOrder` |
 | postSalesOrder | replaced | `placeSalesOrder` |
 | provisionProjectProfitCenter | replaced | the project's own expense account, made on acceptance |
-| removeStagedLine | lost | being restored: staged entry lines |
+| removeStagedLine | restored | `removeStagedLine` |
 | reorderEntities | lost | being restored: menu changes per business or user |
 | scheduleProjectRecipeLines | replaced | scheduling on acceptance |
 | setEmployeeDepartment | removed on purpose | departments retired |

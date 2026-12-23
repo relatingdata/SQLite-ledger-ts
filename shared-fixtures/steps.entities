@@ -1125,6 +1125,17 @@
         (a3 :Field (Field . recoverDate) (Name . recoveryDate))
         (a4 :Field (Field . recoverAmount) (Name . amountMinor) (Type . money))
         (a5 :Field (Field . recoverInto) (Name . paidInto)))
+      ("Remove Staged Line" :Step
+        (Call . removeStagedLine)
+        (Path . "/vouchers/general-ledger")
+        (Submits . "tr:has-text('{{account}}') button:has-text('Remove')")
+        (a0 :Field
+          (Name . reference)
+          (Selector . "fieldset:has(> legend:text-is('Lines of')) select")
+          (Type . select))
+        (a1 :Field (Name . business))
+        (a2 :Field (Name . ledger))
+        (a3 :Field (Name . account)))
       ("Rename Entity" :Step (Call . renameEntitySimple) (Mode . api)
         (a0 :Field (Name . businessName))
         (a1 :Field (Name . oldName))

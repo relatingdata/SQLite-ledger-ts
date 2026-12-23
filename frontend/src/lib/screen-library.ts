@@ -250,6 +250,8 @@ import {
   createProfitCenter,
   registerCustomer,
   authenticateCustomer,
+  getStagedLines,
+  removeStagedLine,
   getRestockPickingList,
   confirmRestockPickedLine,
   dispatchRestockRun,

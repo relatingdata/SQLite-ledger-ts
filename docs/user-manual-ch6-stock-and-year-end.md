@@ -526,7 +526,8 @@ Some businesses want a second person to approve what is posted. Three
 screens under Vouchers hold a batch for that person:
 
 - **General Ledger Batch** lists journal entries staged and not yet
-  posted.
+  posted. Choose an entry under **Lines of** to see its lines, and
+  **Remove** one that does not belong before approving it.
 - **Payable Batch** lists purchase invoices saved as drafts (Purchase
   Invoices, **Save draft**). Choose the expense account the bills go
   to; the tax account is Sales Tax Payable unless another is given.

@@ -1113,7 +1113,14 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   await ok('reverseJournalEntry', B, 'Actual', entry.journal_id, '2025-08-01', '2025-08-02');
   assert.equal(splitCsvLine(await ok('getAccountBalance', B, 'Actual', 'Payer', ''))[1], '0');
   await ok('stageJournalLine', 'ST-1', B, 'Actual', 'Cash and Bank', '500');
+  await ok('stageJournalLine', 'ST-1', B, 'Actual', 'Sales Revenue', '-500');
+  // A staged entry's lines, one taken out; taking it out again is refused.
+  assert.deepEqual((await table('getStagedLines', 'ST-1', B, 'Actual')).map((l) => [l.account, l.amount_minor]), [['Cash and Bank', '500'], ['Sales Revenue', '-500']]);
+  await ok('removeStagedLine', 'ST-1', B, 'Actual', 'Sales Revenue');
+  assert.deepEqual((await table('getStagedLines', 'ST-1', B, 'Actual')).map((l) => l.account), ['Cash and Bank']);
+  assert.equal((await call(token, 'removeStagedLine', 'ST-1', B, 'Actual', 'Sales Revenue')).status, 404);
   await ok('discardStagedEntry', 'ST-1', B, 'Actual');
+  assert.equal((await call(token, 'getStagedLines', 'ST-1', B, 'Actual')).status, 404);
   assert.deepEqual(await table('listStagedEntries', B, 'Actual'), []);
   // Entities made, renamed and superseded in the editor.
   const note = splitCsvLine(await ok('createEntity', 'Scratch Note', B, '', '', ''));

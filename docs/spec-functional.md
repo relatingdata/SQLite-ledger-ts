@@ -217,7 +217,8 @@ reaches its Miscellaneous. A total cannot be posted to.
 - **Staged entries.** A journal can be typed a line at a time and kept
   as a staged entry until it is posted or discarded. Batches awaiting
   approval (payables, payments, general ledger vouchers) are staged
-  entries.
+  entries. Until it is posted, a staged entry's lines can be listed and
+  one taken out; staging that account again brings it back.
 - **Recurring journals.** A recurring journal is a template with:
   - a start date and a recurrence: weekly, monthly, quarterly or yearly;
   - a number of occurrences, or none (repeats until ended);
@@ -1198,6 +1199,7 @@ them all. Their figures are the expected results.
 | `replay-a-recording` | Replaying a recording: what an administrator did, recorded by the backend (startRecording, stopRecording) as "Call" rows, made again on a new database. On the pages each call is made by its screen where one makes it; the purchase with two lines has none, so it goes through the API on every path. The shop then has the same profit and loss. |
 | `restock-retail-outlet` | Restock Retail Outlets: the outlet's stock below its reorder level is suggested for restocking from the warehouse in the same city; the picking list cannot be dispatched until every line is ticked off. The warehouse, the outlet and their city are the business's own data (City and Location Type hierarchies), and so are the rules that restocking goes from a Warehouse to a Retail outlet in the same City. |
 | `shipping` | Shipping: a dispatch against a sales order shipped with a carrier and tracking number, its freight paid as an expense, then delivered. |
+| `staged-lines` | Rent of $1,200 paid from the bank was staged with a stray $50 telephone line; the line is taken out on the batch screen and the entry, now balanced, is approved and posted. |
 | `stock-listing-by-division` | The stock listing groups stock by division and then location, both collapsed until opened, and keeps a minimum level typed against an item at a location. |
 | `stock-listing-over-capacity` | The stock listing warns "Over capacity" on a location holding more in a storage space than its capacity (150 on a store's Floor shelving, room for 100), and not on one within it. The space is the business's own: a Shelving hierarchy with a Floor value, and the item kept on it. |
 | `stock-movement-by-hierarchy` | The stock movement report shows purchases, transfers and sales, grouped by a location hierarchy (here Division), location (transfers by where they went) or an item hierarchy (here Category). Transfers have no location hierarchy of their own. |

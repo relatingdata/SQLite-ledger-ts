@@ -867,6 +867,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getRestockPickingList` | `runReference`, `warehouseName` | row |
 | `getRoles` | none | table |
 | `getSalesReport` | `businessName`, `ledger`, `fromDate`, `toDate`, `itemHierarchy` | row |
+| `getStagedLines` | `reference`, `businessName`, `ledger` | table |
 | `getStockMovementReport` | `businessName`, `ledger`, `fromDate`, `toDate` | row |
 | `getStockOutRiskReport` | `windowDays` | table |
 | `getStockTake` | `id` | row |
@@ -994,6 +995,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `removeLocationRule` | `businessName`, `ruleName` | row |
 | `removePayItem` | `businessName`, `name` | row |
 | `removeTaxRate` | `businessName`, `taxName` | row |
+| `removeStagedLine` | `reference`, `businessName`, `ledger`, `account` | row |
 | `renameAccount` | `businessName`, `ledger`, `oldName`, `newName` | row |
 | `renameEntity` | `id`, `name` | row |
 | `renameEntitySimple` | `businessName`, `oldName`, `newName`, `parentName` | row |

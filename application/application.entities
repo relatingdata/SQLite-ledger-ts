@@ -1271,6 +1271,12 @@
                      return { message: t('Removed.') };
                    }")
           (Doc . "/** Removes the location rule chosen (ruleName). */"))
+        (removeStagedLine :Behaviour
+          (Code . "async (c, v) => {
+                     await removeStagedLine(v.stagedEntry, asBusinessName(c.business), asLedgerName(c.ledger), v.key);
+                   }")
+          (Doc . "/** Takes a line (key: its account) out of the staged entry chosen
+                   * (stagedEntry). */"))
         (removeTaxRate :Behaviour
           (Code . "async (c, v) => {
                      await removeTaxRate(asBusinessName(c.business), v.key);
@@ -2170,6 +2176,15 @@
           (Doc . "/** The customer registrations awaiting verification: name, email,
                    * phone and the card on file. */
                   /** The entries staged in the session's ledger, awaiting approval. */"))
+        (stagedLinesOf :Behaviour
+          (Code . "async (c, _p, v) =>
+                     v?.stagedEntry
+                       ? (await getStagedLines(v.stagedEntry, asBusinessName(c.business), asLedgerName(c.ledger))).map((l) => ({
+                           key: l.account, title: l.account, values: {}, options: {}, readonly: false,
+                           cells: { account: l.account, amount: amount(l.amount_minor), memo: l.memo },
+                         }))
+                       : []")
+          (Doc . "/** The lines of the staged entry chosen (stagedEntry). */"))
         (stagedPayments :Behaviour
           (Code . "async (c) => {
                      const short = await stagedShortfalls(asBusinessName(c.business), asLedgerName(c.ledger));
@@ -3778,6 +3793,9 @@
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
+        (stagedReferences :Behaviour
+          (Code . "async (business, ledger) => (await listStagedEntries(asBusinessName(business), asLedgerName(ledger))).map((e) => ({ value: e.reference, label: e.reference }))")
+          (Doc . "/** The references of the entries staged in the ledger. */"))
         (stockGroupings :Behaviour
           (Code . "async (business) => {
                      let hierarchies: { hierarchy: string; of?: string | null }[] = [];
@@ -7448,6 +7466,23 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . fromDate))
         (- :Parameter (Name . toDate)))
+      (getStagedLines :Call
+        (As . table)
+        (Client . getStagedLines)
+        (Do . (lambda (reference businessName ledger)
+                ;; A staged entry's lines: each account, amount (a debit
+                ;; positive) and memo.
+                (let ((e (staged-entry-named (inst session businessName ledger) reference)))
+                  (tuple 'table (list #"account" #"amount_minor" #"memo")
+                         (lists:map (lambda (l) (list (name l) (num (or-zero (number-of (id l) #"Amount"))) (value-or (id l) #"Memo" #"")))
+                                    (things (id e) #"Staged Line"))))))
+        (Takes . "reference: string, business: BusinessName, ledger: LedgerName")
+        (- :Field (Name . account))
+        (- :Field (Name . amount_minor) (Type . number))
+        (- :Field (Name . memo))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger)))
       (getStockMovementReport :Call
         (Client . getStockMovementReport)
         (Do . (lambda (businessName ledger fromDate toDate)
@@ -9418,6 +9453,23 @@
         (Takes . "businessName: string, name: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . name)))
+      (removeStagedLine :Call
+        (Client . removeStagedLine)
+        (Do . (lambda (reference businessName ledger account)
+                ;; One line of a staged entry taken out (retired: staging the
+                ;; account again brings it back).
+                (let* ((i (inst session businessName ledger))
+                       (e (staged-entry-named i reference))
+                       (line (child (id e) account)))
+                  (if (orelse (=:= line 'undefined) (is (id line) #"Retired"))
+                    (not-found (cat (list #"\"" reference #"\" has no line to " account #"."))))
+                  (relate i (id line) #"Retired" 'true)
+                  'ok)))
+        (Takes . "reference: string, business: BusinessName, ledger: LedgerName, account: string")
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . account)))
       (removeTaxRate :Call
         (Client . removeTaxRate)
         (Do . (lambda (businessName taxName) (remove-tax-rate (inst session businessName 'undefined) taxName)))
@@ -15907,6 +15959,12 @@
                         (map 'reference (name e) 'date (value-or (id e) #"Date" #"") 'description (value-or (id e) #"Description" #"")
                              'lines lines 'debit debit 'credit credit 'balanced (=:= debit credit))))
                     (things (id (staged-root i)) #"Staged Entry"))))))
+      (staged-entry-named :Function
+        (Do . (lambda (i reference)
+                ;; A staged entry not yet posted or discarded, by reference.
+                (case (staged-node i reference)
+                  ('undefined (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
+                  (e e)))))
       (staged-lines :Function
         (Do . (lambda (i e)
                 ;; A staged entry's lines, their accounts found by name:
@@ -23982,7 +24040,21 @@
           ("Other Action" . discardStagedEntry)
           ("Other Label" . Discard)
           ("Submit Label" . Approve)
-          (Title . "Entries awaiting approval")))
+          (Title . "Entries awaiting approval"))
+        (- :Field
+          (Choices . stagedReferences)
+          (Empty . "Select\u2026")
+          (Label . "Lines of")
+          (Name . stagedEntry))
+        (- :Section
+          (Action . removeStagedLine)
+          (Columns . "account=Account amount=Amount memo=Memo")
+          (Each . stagedLinesOf)
+          ("Empty Text" . "No lines.")
+          (Name . lines)
+          ("Submit Label" . Remove)
+          (Title . "Lines of the entry")
+          ("When Param" . stagedEntry)))
       ("/vouchers/payable" :Screen
         (Intro . "Purchase invoices saved as drafts (Purchase Invoices, Save draft): a batch for a second person to review. Approve posts a bill to the expense account chosen; Discard voids it, posting nothing.")
         (Template . forms)

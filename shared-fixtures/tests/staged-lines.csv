@@ -1,0 +1,12 @@
+# A staged entry's lines can be corrected before it is approved: rent of
+# $1,200 paid from the bank was staged with a stray $50 telephone line.
+# The batch screen lists the entry's lines; the telephone line is taken
+# out, and the entry, now balanced, is approved and posted.
+"Include","../common/business.csv"
+"Stage Journal Line","JE-BATCH-2","${business}","Actual","Rent","120000","@api"
+"Stage Journal Line","JE-BATCH-2","${business}","Actual","Cash and Bank","-120000","@api"
+"Stage Journal Line","JE-BATCH-2","${business}","Actual","Telephone","5000","@api"
+"Remove Staged Line","JE-BATCH-2","${business}","Actual","Telephone"
+"Approve Staged Entry","${business}","Actual","JE-BATCH-2"
+"Check Account Balance","${business}","Actual","Rent","120000"
+"Check Trial Balance Balanced","${business}","Actual",""
