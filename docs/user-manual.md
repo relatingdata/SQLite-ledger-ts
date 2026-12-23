@@ -961,6 +961,12 @@ feeling, and it's the kind of number that argues for hiring a second
 crew or buying a second excavator rather than running every job through
 one.
 
+## Looking at it all on the Projects screen
+
+The **Projects** screen is where this all comes together. Under the clock in and out forms it lists the live projects, each with its client, its target completion date, any schedule risk, what it was quoted, what it has cost so far and the margin. Choose a project under **Project to look at** to see its milestones and its lines as quoted and booked --- when the carpenter and the excavator are due on site. The screen also lists the prototype library (each with its number of lines and total) and the plant.
+
+Two changes can be made there too. **Add a line to a proposal** adds a Material, Labour or Plant line to a proposal not yet accepted (or changes the price of a line it already has), and the proposal's total moves with it. **Take a skill off a contact** removes a skill from a contractor or employee; tagging the skill again puts it back.
+
 ## A lesson fed back into the library
 
 Having seen the real cost of the Medium Dwelling prototype's own tower

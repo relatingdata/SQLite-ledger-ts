@@ -1293,3 +1293,53 @@ test('a draft sales invoice is picked line by line where its stock is kept, and 
   assert.match(await ok('getInventoryListingByLocation', '', ''), /Bolt/);
   assert.equal((await call(token, 'getPickingList', id, 'Warehouse')).body, 'error,"Invoice SO-1 is posted, not a draft."');
 });
+
+test('projects, their milestones, bookings and quoted lines, plant, prototypes, skills, schedules at a location, a ledger\'s dates and the nominated banks can each be looked at', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const rows = async (...args: string[]) => (await ok(...args)).split('\n').slice(2).filter(Boolean);
+  await ok('createBusiness', 'Build', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Build', 'Actual');
+  await ok('createCustomerSimple', '', 'Oak St Trust', 'Customer');
+  await ok('createUncategorizedItem', '', 'House Contract');
+  await ok('createAndConfigureLocation', '', 'Yard');
+  await ok('createEmployeeAt', '', 'Morgan Lee', 'Yard');
+  await ok('setEmployeeWageSimple', 'Morgan Lee', '5000');
+  assert.equal((await callCore(['setEmployeeSchedule,Morgan Lee,Yard', 'Monday,08:00,16:00', 'Tuesday,08:00,12:00'].join('\n'), token)).status, 200);
+  await ok('createPlantItemSimple', '20T Excavator', '', '15000', 'Owned', '');
+  await ok('ensureSkillSimple', 'Framing');
+  await ok('tagSkillSimple', 'Morgan Lee', 'Framing', '5000');
+  await ok('createPrototypeSimple', 'Cabin', '');
+  await ok('addPrototypeLineSimple', 'Cabin', '', 'Material', 'Footings', '1', 'lot', '400000', '', '');
+  await ok('addPrototypeLineSimple', 'Cabin', '', 'Labour', 'Morgan Lee', '1', 'contract', '250000', '40', '2027-04-01');
+  await ok('addPrototypeLineSimple', 'Cabin', '', 'Plant', '20T Excavator', '1', 'booking', '150000', '8', '2027-04-01');
+  await ok('instantiateProjectProposalSimple', 'Cabin', 'PROP-1', 'Oak St Trust', '', '', 'House Contract', '2027-01-02', '2027-05-15');
+  await ok('acceptProjectProposalSimple', 'PROP-1', '1 Oak St', '2027-05-15');
+
+  assert.deepEqual(await rows('listLiveProjects', ''), ['1 Oak St,Oak St Trust,2027-01-02,2027-05-15,,800000,0,800000']);
+  assert.deepEqual(await rows('getMilestones', '1 Oak St'), ['1 Oak St \\u{2014} Invoicing \\u{2014} 2027-05-15,Invoicing,2027-05-15,']);
+  assert.deepEqual(await rows('getResourceBookings', 'Morgan Lee', '', ''), ['1 Oak St,Labour,2027-04-01,2027-04-06']);
+  assert.deepEqual(await rows('getResourceBookings', 'Morgan Lee', '', '1 Oak St'), []);
+  assert.deepEqual(await rows('getProjectCostReport', '1 Oak St'), ['Footings,Material,1,lot,400000,,,', 'Morgan Lee,Labour,1,contract,250000,40,2027-04-01,2027-04-06', '20T Excavator,Plant,1,booking,150000,8,2027-04-01,2027-04-02']);
+  assert.equal(await ok('getOpenPlantClock', '20T Excavator'), 'ok,');
+  await ok('clockPlantInSimple', '20T Excavator', '1 Oak St \u2014 Labour & Plant', '', '');
+  assert.match(await ok('getOpenPlantClock', '20T Excavator'), /^ok,20T Excavator,CLOCK-[^,]+,1 Oak St \\u\{2014\} Labour & Plant,\d{4}-/);
+  assert.equal(await ok('getPlantItem', '20T Excavator'), 'ok,20T Excavator,15000,Owned,');
+  assert.deepEqual(await rows('listPlant', ''), ['20T Excavator,15000,Owned,']);
+  assert.deepEqual(await rows('listPrototypes', ''), ['Cabin,3,800000']);
+  assert.deepEqual(await rows('getPrototypeLines', 'Cabin', ''), ['Footings,Material,1,lot,400000,,,', 'Morgan Lee,Labour,1,contract,250000,40,2027-04-01,', '20T Excavator,Plant,1,booking,150000,8,2027-04-01,']);
+
+  // A skill taken off, and again refused; tagging it again puts it back.
+  assert.deepEqual(await rows('listSkills', ''), ['Framing']);
+  assert.deepEqual(await rows('getSkills', 'Morgan Lee'), ['Framing,5000']);
+  await ok('untagSkill', 'Morgan Lee', 'Framing');
+  assert.deepEqual(await rows('getSkills', 'Morgan Lee'), []);
+  assert.equal((await call(token, 'untagSkill', 'Morgan Lee', 'Framing')).status, 404);
+  await ok('tagSkillSimple', 'Morgan Lee', 'Framing', '5500');
+  assert.deepEqual(await rows('getSkills', 'Morgan Lee'), ['Framing,5500']);
+
+  assert.deepEqual(await rows('getScheduleAtLocation', '', 'Yard'), ['Morgan Lee,Monday,08:00,16:00', 'Morgan Lee,Tuesday,08:00,12:00']);
+  assert.match(await ok('getLedgerDateRange', '', ''), /^ok,\d{4}-\d\d-\d\d,2027-01-02$/);
+  await ok('nominateBankAccountSimple', '', 'Trade Bank', '063-112', '987654');
+  assert.deepEqual(await rows('getNominatedBankAccounts', ''), ['Trade Bank,063-112,987654']);
+});

@@ -843,6 +843,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getJournalEntry` | `businessName`, `ledger`, `journalId`, `occurrenceDate` | row |
 | `getLanguageDirection` (no session) | `language` | row |
 | `getLanguages` (no session) | none | table |
+| `getLedgerDateRange` | `businessName`, `ledger` | row |
 | `getLedgers` | `businessName` | table |
 | `getLoanSchedule` | `businessName`, `ledger`, `name` | table |
 | `getLocalizedText` (no session) | `language`, `businessName` | row |
@@ -852,12 +853,16 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getMe` | none | row |
 | `getMenuItems` | | table |
 | `getMenuTree` (no session) | `businessName` | row |
+| `getMilestones` | `projectName` | table |
+| `getNominatedBankAccounts` | `businessName` | table |
+| `getOpenPlantClock` | `plantName` | row |
 | `getOpenProjectClock` | `employeeName` | row |
 | `getOrderStatus` | `reference` | row |
 | `getOrganizationChart` | `businessName` | row |
 | `getOrgChartStructure` | `businessName` | row |
 | `getPayPeriods` | `businessName` | row |
 | `getPeriodStatus` | `businessName`, `ledger` | row |
+| `getPlantItem` | `plantName` | row |
 | `getPosTerminals` | `locationName` | table |
 | `getPickingList` | `invoiceId`, `locationName` | table |
 | `getProductShapes` | `businessName` | row |
@@ -866,6 +871,8 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getProfitAndLossComparison` | `businessName`, `ledgerA`, `ledgerB` | row |
 | `getProfitCenters` | `businessName` | table |
 | `getProject` | `projectName` | row |
+| `getProjectCostReport` | `projectName` | table |
+| `getPrototypeLines` | `prototypeName`, `businessName` | table |
 | `getRecipeLines` | `ownerName`, `businessName`, `ledger` | row |
 | `getQuotationLines` | `reference` | table |
 | `getReconcilableAccounts` | `businessName` | table |
@@ -874,9 +881,12 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getReminderCandidates` | `businessName`, `ledger`, `asOfDate` | table |
 | `getReportCurrencies` | `businessName`, `ledger` | table |
 | `getReportingPeriods` | `businessName`, `asOfDate` | table |
+| `getResourceBookings` | `resourceName`, `businessName`, `excludeProject` | table |
 | `getRestockPickingList` | `runReference`, `warehouseName` | row |
 | `getRoles` | none | table |
 | `getSalesReport` | `businessName`, `ledger`, `fromDate`, `toDate`, `itemHierarchy` | row |
+| `getScheduleAtLocation` | `businessName`, `locationName` | table |
+| `getSkills` | `contactName` | table |
 | `getStagedLines` | `reference`, `businessName`, `ledger` | table |
 | `getStockMovementReport` | `businessName`, `ledger`, `fromDate`, `toDate` | row |
 | `getStockOutRiskReport` | `windowDays` | table |
@@ -927,6 +937,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listItemSources` | `itemName` | table |
 | `listJobs` | `businessName` | table |
 | `listJournalEntries` | `businessName`, `ledger`, `limit`, `offset` | row |
+| `listLiveProjects` | `businessName` | table |
 | `listLoans` | `businessName`, `ledger` | table |
 | `listLocationRules` | `businessName` | table |
 | `listLocations` | `businessName` | table |
@@ -934,11 +945,14 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listPayrollPrototypes` | none | table |
 | `listPendingCustomers` | none | table |
 | `listPhoneTypes` | none | table |
+| `listPlant` | `businessName` | table |
 | `listPrepayments` | `businessName`, `ledger` | table |
 | `listProfitShares` | `businessName` | table |
+| `listPrototypes` | `businessName` | table |
 | `listQuotations` | `businessName`, `ledger`, `direction` | table |
 | `listRecurringJournals` | `businessName`, `ledger` | table |
 | `listShipments` | `businessName`, `ledger` | table |
+| `listSkills` | `businessName` | table |
 | `listStagedEntries` | `businessName`, `ledger` | table |
 | `listStagedPayments` | `businessName`, `ledger` | table |
 | `listTaxCodes` | `businessName` | table |
@@ -1103,6 +1117,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `translateToReportingCurrencySimple` | `businessName`, `ledger`, `asOfDate` | row |
 | `unregisterBankAccount` | `accountName` | row |
 | `unsetUserRoleInBusiness` | `businessName`, `username`, `roleName` | row |
+| `untagSkill` | `contactName`, `skillName` | row |
 | `updatePrototypeLineSimple` | `prototypeName`, `businessName`, `resourceOrItemName`, `newDurationHours`, `newPriceMinor` | row |
 | `verifyCustomer` | `name`, `approve` | row |
 | `whoAmI` | none | row |

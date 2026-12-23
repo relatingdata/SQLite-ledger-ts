@@ -72,7 +72,7 @@ On 7 December 2026 the original middleware (TypeScript over its own SQL
 schema) was retired and the core became the only backend. Of its 317
 calls, 78 are not calls of the core. Each is below: replaced (by what),
 removed on purpose (a built-in classification made the business's own
-data), lost in the change and being restored, or restored (each lost
+data), or lost in the change and restored (each lost
 feature is restored the way the core does everything, with a posting
 rule wherever it moves money or stock).
 
@@ -106,34 +106,34 @@ rule wherever it moves money or stock).
 | getEntity | replaced | `getEntityTree` |
 | getEntityHistory | restored | `getEntityHistory` (Structured Editor, History) |
 | getItemStorageOrigin | removed on purpose | the built-in Hot/Cold origin: the business's own storage hierarchy |
-| getLedgerDateRange | lost | being restored |
+| getLedgerDateRange | restored | `getLedgerDateRange` |
 | getLiveProject | replaced | `getProject` |
 | getLocationTypes | removed on purpose | no built-in classification |
-| getMilestones | lost | being restored: project views |
-| getNominatedBankAccounts | lost | being restored |
-| getOpenPlantClock | lost | being restored: project views |
+| getMilestones | restored | `getMilestones` |
+| getNominatedBankAccounts | restored | `getNominatedBankAccounts` |
+| getOpenPlantClock | restored | `getOpenPlantClock` |
 | getPickingList | restored | `getPickingList` (Pick and Dispatch) |
-| getPlantItem | lost | being restored: project views |
+| getPlantItem | restored | `getPlantItem` |
 | getProfitAndLossByHierarchy | replaced | `getProfitAndLossByAxis` |
 | getProfitAndLossByHierarchyTree | replaced | `getProfitAndLossByAxis` |
-| getProjectCostReport | lost | being restored: project views |
-| getPrototypeLines | lost | being restored: project views |
+| getProjectCostReport | restored | `getProjectCostReport` |
+| getPrototypeLines | restored | `getPrototypeLines` |
 | getQuotation | replaced | `listQuotations` |
 | getQuotationLines | restored | `getQuotationLines` |
-| getResourceBookings | lost | being restored: project views |
-| getScheduleAtLocation | lost | being restored: project views |
-| getSkills | lost | being restored: project views |
+| getResourceBookings | restored | `getResourceBookings` |
+| getScheduleAtLocation | restored | `getScheduleAtLocation` (each employee's schedule at a location) |
+| getSkills | restored | `getSkills` |
 | getStagedLines | restored | `getStagedLines` (General Ledger Batch, Lines of) |
 | getStockOnHandMatrix | replaced | `getCube` (the stock-on-hand pivot) |
 | getVocabularyAlternates | replaced | `getConceptsWithAlternates` |
 | instantiateProjectProposal | replaced | `instantiateProjectProposalSimple` |
 | listDepartments | removed on purpose | departments retired |
 | listLineTypes | removed on purpose | a recipe line is Material, Labour or Plant |
-| listLiveProjects | lost | being restored: project views |
-| listPlant | lost | being restored: project views |
+| listLiveProjects | restored | `listLiveProjects` (the Projects screen) |
+| listPlant | restored | `listPlant` |
 | listProducts | removed on purpose | product shapes (`getProductShapes`) |
-| listPrototypes | lost | being restored: project views |
-| listSkills | lost | being restored: project views |
+| listPrototypes | restored | `listPrototypes` |
+| listSkills | restored | `listSkills` |
 | postOrderDispatch | replaced | `dispatchOrder` |
 | postOrderReceipt | replaced | `receiveOrder` |
 | postPurchaseOrder | replaced | `placePurchaseOrder` |
@@ -154,7 +154,7 @@ rule wherever it moves money or stock).
 | stagePurchaseOrder | replaced | `placePurchaseOrder` |
 | stageSalesOrder | replaced | `placeSalesOrder` |
 | tagSkill | replaced | `tagSkillSimple` |
-| untagSkill | lost | being restored: project views |
+| untagSkill | restored | `untagSkill` |
 | updatePrototypeLine | replaced | `updatePrototypeLineSimple` |
 
 ## Everyday entry points

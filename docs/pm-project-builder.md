@@ -31,13 +31,17 @@ service item, cannot be assembled. The screens reach these through
 
 `create-plant` makes a thing under `Plant` with its `Hourly Rate`, whether
 it is `Owned or Hired`, and for hired plant the `Hire Vendor` (a provider,
-made if new).
+made if new). `listPlant` lists them and `getPlantItem` gives one
+(`plant-row`); `getOpenPlantClock` gives a plant item's open clock, if any.
 
 ## Skill: a contact's skill, with a rate
 
 A skill is a thing under `Skills` (`ensure-skill`). `tag-skill` gives a
 contact a skill: the contact's `Skill: <skill>` relation, which carries
 its own `Rate` per hour. A contractor is a contact with skills.
+`listSkills` lists the business's skills, `getSkills` a contact's with
+each rate (`contact-skills`), and `untagSkill` takes one off (the
+relation cleared: tagging it again puts it back).
 
 ## Prototypes and proposals
 
@@ -46,7 +50,10 @@ A prototype is a recipe kept as a template (`create-prototype`, under
 one: a sales order for a header item at the prototype's total (the sum of
 its lines' prices), `Status` draft, related `Instance Of` the prototype,
 carrying a copy of its lines. A prototype with no lines cannot be
-instantiated.
+instantiated. `listPrototypes` lists the prototypes, each one's number of
+lines and total, and `getPrototypeLines` gives one's lines. A line can be
+added to a draft or sent proposal (`addQuotationLine`, also on the
+Projects screen; *Core and middleware*, "Posting rules").
 
 `accept-proposal` is the sale: the client is invoiced the quoted total
 against Sales Revenue and the order is released. Given a project name, it
@@ -59,7 +66,11 @@ A project (under `Projects`) records its `Client`, `Requested Start`,
 lines. It has an Invoicing `Milestone` due on the target date and its
 own expense account, `<project> — Labour & Plant`, under Expense
 (`Project Expense Account`). Nothing classifies a project but the
-business's own hierarchies.
+business's own hierarchies. `listLiveProjects` lists the projects, each
+one's client, dates, schedule risk, quoted total, cost so far and margin;
+`getMilestones` a project's milestones; `getProjectCostReport` its lines as
+accepted and booked; and `getResourceBookings` where a resource is booked,
+project by project (leaving one out when asked).
 
 ### Scheduling: a conflict moves the booking later, never refuses it
 
@@ -86,6 +97,18 @@ clock on again.
 
 `project-margin` compares the quoted total (the project's lines) with what
 its expense account has cost: the quoted, the actual and the margin.
+
+## The Projects screen
+
+`/projects` clocks employees in and out and lists the live projects
+(`tables.liveProjectsTable`), the milestones and quoted lines of the
+project chosen (`milestonesTable`, `projectCostTable`), the prototypes and
+the plant; it adds a line to a proposal (`formActions.addProposalLine`)
+and takes a skill off a contact (`removeSkill`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "project-views" (`shared-fixtures/tests/project-views.csv`)
+- "projects, their milestones, bookings and quoted lines, plant, prototypes, skills, schedules at a location, a ledger's dates and the nominated banks can each be looked at" (`backend/test/core-api.test.ts`)
 
 ## Jobs
 

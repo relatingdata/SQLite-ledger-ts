@@ -457,7 +457,10 @@ Generated list pages (template `forms`): `/invoices` (Sales and Purchase Invoice
 `getInvoiceOutstanding`; *The Core Middleware*, "Invoices")
 and `/projects` (clocking employees in and out of projects:
 `clockInToProject`, `clockOutOfProject`, `getOpenProjectClock`; *Core
-Domain Reference*, "Clocking on to a project's expense account").
+Domain Reference*, "Clocking on to a project's expense account"; and the
+project views: `listLiveProjects`, `getMilestones`, `getProjectCostReport`,
+`listPrototypes`, `listPlant`, `listSkills`, `untagSkill`,
+`addQuotationLine`; *Project Builder*, "The Projects screen").
 
 Generated report pages (template `report`, `screen-runtime.ts`
 `reports.…`): `/reports/sales` (`reports.sales`), `/reports/trial-balance`, `/reports/balance-sheet` and

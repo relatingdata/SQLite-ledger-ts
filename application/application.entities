@@ -533,6 +533,14 @@
                      return { message: `${t('Added.')} ${name}` };
                    }")
           (Doc . "/** Adds a profit center (newProfitCenter) to the business. */"))
+        (addProposalLine :Behaviour
+          (Code . "async (_c, v) => {
+                     if (!v.proposalReference || !v.lineComponent) throw new Invalid(t('Name the proposal and what the line quotes.'));
+                     await addQuotationLine(String(v.proposalReference).trim(), v.lineKind || 'Material', String(v.lineComponent), Number(v.lineQuantity || 1), String(v.lineUnit ?? ''), Math.round(Number(v.linePrice || 0) * 100));
+                     return { message: t('Line added.') };
+                   }")
+          (Doc . "/** Adds a line (lineKind, lineComponent, lineQuantity, lineUnit,
+                   * linePrice) to a draft or sent proposal (proposalReference). */"))
         (addRule :Behaviour
           (Code . "async (c, v) => {
                      if (!v.ruleUse || !v.ruleHierarchy) throw new Error(t('Choose a use and a hierarchy.'));
@@ -1305,6 +1313,13 @@
                      return { message: t('Removed.') };
                    }")
           (Doc . "/** Removes the location rule chosen (ruleName). */"))
+        (removeSkill :Behaviour
+          (Code . "async (_c, v) => {
+                     if (!v.skillContact || !v.skillName) throw new Invalid(t('Name the contact and the skill.'));
+                     await untagSkill(String(v.skillContact).trim(), v.skillName);
+                     return { message: t('Skill taken off.') };
+                   }")
+          (Doc . "/** Takes a skill (skillName) off a contact (skillContact). */"))
         (removeStagedLine :Behaviour
           (Code . "async (c, v) => {
                      await removeStagedLine(v.stagedEntry, asBusinessName(c.business), asLedgerName(c.ledger), v.key);
@@ -3735,6 +3750,9 @@
         (ledgersOf :Behaviour
           (Code . "async (business) => (business ? (await getLedgers(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name })) : [])")
           (Doc . "/** The ledgers of a business (given as the first argument). */"))
+        (liveProjects :Behaviour
+          (Code . "async (business) => (await listLiveProjects(business)).map((p) => ({ value: p.name, label: p.name }))")
+          (Doc . "/** The business's projects. */"))
         (loanNames :Behaviour
           (Code . "async (business, ledger) => (await listLoans(asBusinessName(business), asLedgerName(ledger))).filter((l) => l.status === 'Active').map((l) => ({ value: l.name, label: l.name }))")
           (Doc . "/** The ledger's loans still owed, by name. */"))
@@ -3866,6 +3884,9 @@
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
+        (skills :Behaviour
+          (Code . "async (business) => (await listSkills(business)).map((k) => ({ value: k.name, label: k.name }))")
+          (Doc . "/** The business's skills. */"))
         (stagedReferences :Behaviour
           (Code . "async (business, ledger) => (await listStagedEntries(asBusinessName(business), asLedgerName(ledger))).map((e) => ({ value: e.reference, label: e.reference }))")
           (Doc . "/** The references of the entries staged in the ledger. */"))
@@ -4206,13 +4227,57 @@
                    }")
           (Doc . "/** The invoice chosen (invoice): its reference; counterparty, dates,
                    * status and description; its lines and their totals. */"))
+        (liveProjectsTable :Behaviour
+          (Code . "async (c) => ({
+                     columns: [
+                       { name: 'name', label: t('Project') }, { name: 'client', label: t('Client') }, { name: 'target', label: t('Target completion') },
+                       { name: 'risk', label: t('Schedule risk') }, { name: 'quoted', label: t('Quoted'), numeric: true },
+                       { name: 'actual', label: t('Cost so far'), numeric: true }, { name: 'margin', label: t('Margin'), numeric: true },
+                     ],
+                     rows: (await listLiveProjects(c.business)).map((p) => ({ cells: { name: p.name, client: p.client, target: p.target_completion, risk: p.schedule_risk, quoted: amount(p.quoted_minor), actual: amount(p.actual_minor), margin: amount(p.margin_minor) } })),
+                     empty: t('No projects yet.'),
+                   })")
+          (Doc . "/** The business's projects, with what each was quoted, has cost and its margin. */"))
         (locationCurrencies :Behaviour
           (Code . "async (_c, v) => ({
                      columns: [{ name: 'code', label: t('Currency') }],
                      rows: (v?.location ? await getLocationCurrencies(v.location).catch(() => [] as string[]) : []).map((code) => ({ cells: { code } })),
                      empty: t('Only the home currency.'),
                    })")
-          (Doc . "/** The further currencies the location chosen (location) trades in. */")))
+          (Doc . "/** The further currencies the location chosen (location) trades in. */"))
+        (milestonesTable :Behaviour
+          (Code . "async (_c, v) => ({
+                     columns: [{ name: 'name', label: t('Milestone') }, { name: 'type', label: t('Type') }, { name: 'due', label: t('Due') }, { name: 'risk', label: t('Schedule risk') }],
+                     rows: v?.liveProject ? (await getMilestones(String(v.liveProject))).map((m) => ({ cells: { name: m.name, type: t(m.type), due: m.due_date, risk: m.schedule_risk } })) : [],
+                     empty: t('No milestones.'),
+                   })")
+          (Doc . "/** The milestones of the project chosen (liveProject). */"))
+        (plantTable :Behaviour
+          (Code . "async (c) => ({
+                     columns: [{ name: 'name', label: t('Plant') }, { name: 'rate', label: t('Hourly rate'), numeric: true }, { name: 'owned', label: t('Owned or hired') }, { name: 'vendor', label: t('Hired from') }],
+                     rows: (await listPlant(c.business)).map((p) => ({ cells: { name: p.name, rate: amount(p.hourly_rate_minor), owned: t(p.owned_or_hired), vendor: p.hire_vendor } })),
+                     empty: t('No plant yet.'),
+                   })")
+          (Doc . "/** The business's plant items. */"))
+        (projectCostTable :Behaviour
+          (Code . "async (_c, v) => ({
+                     columns: [
+                       { name: 'component', label: t('Component') }, { name: 'kind', label: t('Kind') }, { name: 'quantity', label: t('Quantity'), numeric: true },
+                       { name: 'price', label: t('Quoted'), numeric: true }, { name: 'start', label: t('Starts') }, { name: 'end', label: t('Ends') },
+                     ],
+                     rows: v?.liveProject
+                       ? (await getProjectCostReport(String(v.liveProject))).map((l) => ({ cells: { component: l.component, kind: t(l.kind), quantity: `${l.quantity} ${l.unit}`, price: l.price_minor === null ? '' : amount(l.price_minor), start: l.scheduled_start, end: l.scheduled_end } }))
+                       : [],
+                     empty: t('No lines.'),
+                   })")
+          (Doc . "/** The lines of the project chosen (liveProject), as quoted and booked. */"))
+        (prototypesTable :Behaviour
+          (Code . "async (c) => ({
+                     columns: [{ name: 'name', label: t('Prototype') }, { name: 'lines', label: t('Lines'), numeric: true }, { name: 'total', label: t('Total'), numeric: true }],
+                     rows: (await listPrototypes(c.business)).map((p) => ({ cells: { name: p.name, lines: String(p.lines), total: amount(p.total_minor) } })),
+                     empty: t('No prototypes yet.'),
+                   })")
+          (Doc . "/** The business's prototypes, each one's lines and total. */")))
       (totals :Behaviours (Type . "(lines: Line[], values: Values) => Totals")
         (lineTax :Behaviour
           (Code . "(lines) => {
@@ -7140,6 +7205,16 @@
         (Takes . "")
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . name)))
+      (getLedgerDateRange :Call
+        (Client . getLedgerDateRange)
+        (Do . (lambda (businessName ledger)
+                ;; The dates of a ledger's first and last entries; blank for none.
+                (let* ((i (inst session businessName ledger))
+                       (dates (lists:map (lambda (e) (element 1 e)) (ledger-entries i))))
+                  (tuple 'row (if (=:= dates '()) (list #"" #"") (list (lists:min dates) (lists:max dates)))))))
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (getLedgers :Call
         (As . table)
         (Client . getLedgers)
@@ -7302,6 +7377,51 @@
                 // already expects, so no component needs to change.")
         (Open . yes)
         (- :Parameter (Name . businessName)))
+      (getMilestones :Call
+        (As . table)
+        (Client . getMilestones)
+        (Do . (lambda (projectName)
+                ;; A project's milestones: each one's type, due date and schedule risk.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (project (require i #"Projects" projectName #"project")))
+                  (tuple 'table (list #"name" #"type" #"due_date" #"schedule_risk")
+                         (lists:map (lambda (m) (list (name m) (value-or (id m) #"Milestone Type" #"") (value-or (id m) #"Due Date" #"") (value-or (id m) #"Schedule Risk" #"")))
+                                    (things (id project) #"Milestone"))))))
+        (Takes . "projectName: string")
+        (- :Parameter (Name . projectName))
+        (- :Field (Name . name))
+        (- :Field (Name . type))
+        (- :Field (Name . due_date))
+        (- :Field (Name . schedule_risk)))
+      (getNominatedBankAccounts :Call
+        (As . table)
+        (Client . getNominatedBankAccounts)
+        (Do . (lambda (businessName)
+                ;; The real bank accounts the business nominated (nominateBankAccount):
+                ;; each one's name, routing detail and account number.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"routing_detail" #"account_number")
+                         (case (existing-branch i #"Bank Accounts") ('undefined '())
+                           (root (lists:map (lambda (b) (list (name b) (value-or (id b) #"Routing Detail" #"") (value-or (id b) #"Account Number" #"")))
+                                            (things (id root) #"Bank Account"))))))))
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . name))
+        (- :Field (Name . routing_detail))
+        (- :Field (Name . account_number)))
+      (getOpenPlantClock :Call
+        (Client . getOpenPlantClock)
+        (Do . (lambda (plantName)
+                ;; A plant item's open clock: the plant, the clock's order, the
+                ;; project account it is clocked on to, and since when; blank when
+                ;; none is open.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (plant (require i #"Plant" plantName #"plant item")))
+                  (tuple 'row (case (related (id plant) #"Open Clock")
+                                ('undefined (list #""))
+                                (o (list plantName (name o) (related-name (id o) #"Project Expense Account") (value-or (id o) #"Clocked On At" #""))))))))
+        (Takes . "plantName: string")
+        (- :Parameter (Name . plantName)))
       (getOpenProjectClock :Call
         (Client . getOpenProjectClock)
         (Do . (lambda (employeeName) (tuple 'row (clock-row (inst session 'undefined 'undefined) employeeName))))
@@ -7417,6 +7537,15 @@
         (- :Field (Name . quantity) (Type . number))
         (- :Field (Name . kept_in))
         (- :Field (Name . picked) (Type . boolean)))
+      (getPlantItem :Call
+        (Client . getPlantItem)
+        (Do . (lambda (plantName)
+                ;; A plant item: its hourly rate, whether it is owned or hired, and
+                ;; who it is hired from.
+                (let ((i (inst session 'undefined 'undefined)))
+                  (tuple 'row (plant-row (require i #"Plant" plantName #"plant item"))))))
+        (Takes . "plantName: string")
+        (- :Parameter (Name . plantName)))
       (getPosTerminals :Call
         (As . table)
         (Client . getPosTerminals)
@@ -7525,6 +7654,51 @@
                 (let* ((i (inst session 'undefined 'undefined))
                        ((tuple quoted actual margin) (project-margin i projectName)))
                   (tuple 'row (list (or-blank (schedule-risk i projectName)) quoted actual margin))))))
+      (getProjectCostReport :Call
+        (As . table)
+        (Client . getProjectCostReport)
+        (Do . (lambda (projectName)
+                ;; A project's lines as accepted: each component, its kind, quantity,
+                ;; unit, quoted price and booked window (its totals: getProject).
+                (let* ((i (inst session 'undefined 'undefined))
+                       (project (require i #"Projects" projectName #"project")))
+                  (tuple 'table (list #"component" #"kind" #"quantity" #"unit" #"price_minor" #"duration_hours" #"scheduled_start" #"scheduled_end")
+                         (lists:map (lambda (l) (list (map-get l 'component) (map-get l 'kind) (num (map-get l 'quantity)) (map-get l 'unit)
+                                                      (or-blank-num (map-get l 'price)) (or-blank-num (map-get l 'duration))
+                                                      (or-blank (map-get l 'start)) (or-blank (map-get l 'end))))
+                                    (get-lines i project))))))
+        (Takes . "projectName: string")
+        (- :Parameter (Name . projectName))
+        (- :Field (Name . component))
+        (- :Field (Name . kind))
+        (- :Field (Name . quantity) (Type . number))
+        (- :Field (Name . unit))
+        (- :Field (Name . price_minor) (Type . number))
+        (- :Field (Name . duration_hours))
+        (- :Field (Name . scheduled_start))
+        (- :Field (Name . scheduled_end)))
+      (getPrototypeLines :Call
+        (As . table)
+        (Client . getPrototypeLines)
+        (Do . (lambda (prototypeName businessName)
+                ;; A prototype's lines (get-lines).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"component" #"kind" #"quantity" #"unit" #"price_minor" #"duration_hours" #"scheduled_start" #"scheduled_end")
+                         (lists:map (lambda (l) (list (map-get l 'component) (map-get l 'kind) (num (map-get l 'quantity)) (map-get l 'unit)
+                                                      (or-blank-num (map-get l 'price)) (or-blank-num (map-get l 'duration))
+                                                      (or-blank (map-get l 'start)) (or-blank (map-get l 'end))))
+                                    (get-lines i (require i #"Prototypes" prototypeName #"prototype")))))))
+        (Takes . "prototypeName: string, businessName?: string")
+        (- :Parameter (Name . prototypeName))
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . component))
+        (- :Field (Name . kind))
+        (- :Field (Name . quantity) (Type . number))
+        (- :Field (Name . unit))
+        (- :Field (Name . price_minor) (Type . number))
+        (- :Field (Name . duration_hours))
+        (- :Field (Name . scheduled_start))
+        (- :Field (Name . scheduled_end)))
       (getQuotationLines :Call
         (As . table)
         (Client . getQuotationLines)
@@ -7610,6 +7784,34 @@
         (Takes . "businessName: string, asOf?: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . asOf)))
+      (getResourceBookings :Call
+        (As . table)
+        (Client . getResourceBookings)
+        (Do . (lambda (resourceName businessName excludeProject)
+                ;; Where a resource (an employee or a plant item) is booked: each
+                ;; project's labour or plant line for it with a window, but the one
+                ;; left out (excludeProject), by start.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"project" #"kind" #"start" #"end")
+                         (lists:sort (lambda (a b) (=< (lists:nth 3 a) (lists:nth 3 b)))
+                           (lists:flatmap
+                             (lambda (p)
+                               (if (=:= (name p) excludeProject) '()
+                                 (lists:filtermap
+                                   (lambda (l)
+                                     (if (andalso (=:= (map-get l 'component) resourceName) (=/= (map-get l 'start) 'undefined) (=/= (map-get l 'end) 'undefined))
+                                       (tuple 'true (list (name p) (map-get l 'kind) (map-get l 'start) (map-get l 'end)))
+                                       'false))
+                                   (get-lines i p))))
+                             (projects i)))))))
+        (Takes . "resourceName: string, businessName: string, excludeProject?: string")
+        (- :Parameter (Name . resourceName))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . excludeProject))
+        (- :Field (Name . project))
+        (- :Field (Name . kind))
+        (- :Field (Name . start))
+        (- :Field (Name . end)))
       (getRestockPickingList :Call
         (Client . getRestockPickingList)
         (Code . "async (runReference: string, warehouseName: string, lines: RestockLineInput[]): Promise<PickingListLine[]> => {
@@ -7679,6 +7881,46 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . fromDate))
         (- :Parameter (Name . toDate)))
+      (getScheduleAtLocation :Call
+        (As . table)
+        (Client . getScheduleAtLocation)
+        (Do . (lambda (businessName locationName)
+                ;; Who works at a location and when: each employee's weekly
+                ;; schedule there (setEmployeeSchedule), day by day.
+                (let ((i (inst session businessName 'undefined)))
+                  (location i locationName)
+                  (tuple 'table (list #"employee" #"day" #"starts_at" #"ends_at")
+                         (case (existing-branch i #"Contacts")
+                           ('undefined '())
+                           (root
+                            (lists:flatmap
+                              (lambda (c)
+                                (case (under (id c) (list #"Schedules" locationName))
+                                  ('undefined '())
+                                  (at (lists:filtermap (lambda (day) (case (value (id day) #"Starts")
+                                                                       ('undefined 'false)
+                                                                       (st (tuple 'true (list (name c) (name day) st (value-or (id day) #"Ends" #""))))))
+                                                       (children (id at))))))
+                              (things (id root) #"Contact"))))))))
+        (Takes . "businessName: string, locationName: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . locationName))
+        (- :Field (Name . employee))
+        (- :Field (Name . day))
+        (- :Field (Name . starts_at))
+        (- :Field (Name . ends_at)))
+      (getSkills :Call
+        (As . table)
+        (Client . getSkills)
+        (Do . (lambda (contactName)
+                ;; A contact's skills, each with its own rate per hour (tag-skill).
+                (let* ((i (inst session 'undefined 'undefined))
+                       (c (contact i contactName)))
+                  (tuple 'table (list #"skill" #"rate_minor") (contact-skills c)))))
+        (Takes . "contactName: string")
+        (- :Parameter (Name . contactName))
+        (- :Field (Name . skill))
+        (- :Field (Name . rate_minor) (Type . number)))
       (getStagedLines :Call
         (As . table)
         (Client . getStagedLines)
@@ -8484,6 +8726,29 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . "String(limit)"))
         (- :Parameter (Name . "String(offset)")))
+      (listLiveProjects :Call
+        (As . table)
+        (Client . listLiveProjects)
+        (Do . (lambda (businessName)
+                ;; The business's projects: each one's client, requested start, target
+                ;; completion, schedule risk, and what was quoted, what it has cost
+                ;; and the margin (project-margin).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"client" #"requested_start" #"target_completion" #"schedule_risk" #"quoted_minor" #"actual_minor" #"margin_minor")
+                         (lists:map (lambda (p) (let (((tuple q a m) (project-margin i (name p))))
+                                                  (list (name p) (related-name (id p) #"Client") (value-or (id p) #"Requested Start" #"")
+                                                        (value-or (id p) #"Target Completion Date" #"") (value-or (id p) #"Schedule Risk" #"") (num q) (num a) (num m))))
+                                    (projects i))))))
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . name))
+        (- :Field (Name . client))
+        (- :Field (Name . requested_start))
+        (- :Field (Name . target_completion))
+        (- :Field (Name . schedule_risk))
+        (- :Field (Name . quoted_minor) (Type . number))
+        (- :Field (Name . actual_minor) (Type . number))
+        (- :Field (Name . margin_minor) (Type . number)))
       (listLoans :Call
         (As . table)
         (Client . listLoans)
@@ -8575,6 +8840,20 @@
         (Column . name)
         (Do . (lambda () (type-table (inst session 'undefined 'undefined) #"Phone Types" #"Phone Type")))
         (Takes . ""))
+      (listPlant :Call
+        (As . table)
+        (Client . listPlant)
+        (Do . (lambda (businessName)
+                ;; The business's plant items (plant-row).
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"hourly_rate_minor" #"owned_or_hired" #"hire_vendor")
+                         (case (existing-branch i #"Plant") ('undefined '()) (root (lists:map (fun plant-row 1) (things (id root) #"Plant"))))))))
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . name))
+        (- :Field (Name . hourly_rate_minor) (Type . number))
+        (- :Field (Name . owned_or_hired))
+        (- :Field (Name . hire_vendor)))
       (listPrepayments :Call
         (As . table)
         (Client . listPrepayments)
@@ -8606,6 +8885,21 @@
         (Reads . "(f): { partner: string; percent: number } => ({ partner: f.partner, percent: Number(f.percent) })")
         (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
+      (listPrototypes :Call
+        (As . table)
+        (Client . listPrototypes)
+        (Do . (lambda (businessName)
+                ;; The business's prototypes: each one's number of lines and total.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"lines" #"total_minor")
+                         (case (existing-branch i #"Prototypes") ('undefined '())
+                           (root (lists:map (lambda (p) (let ((lines (get-lines i p))) (list (name p) (num (length lines)) (num (recipe-total lines)))))
+                                            (things (id root) #"Prototype"))))))))
+        (Takes . "businessName: string")
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . name))
+        (- :Field (Name . lines) (Type . number))
+        (- :Field (Name . total_minor) (Type . number)))
       (listQuotations :Call
         (As . table)
         (Client . listQuotations)
@@ -8661,6 +8955,16 @@
         (- :Field (Name . status) (Type . "'shipped' | 'delivered'"))
         (- :Field (Name . delivered))
         (- :Field (Name . freight_minor) (Type . number)))
+      (listSkills :Call
+        (As . table)
+        (Client . listSkills)
+        (Do . (lambda (businessName)
+                ;; The business's skills.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name") (case (existing-branch i #"Skills") ('undefined '()) (root (lists:map (lambda (k) (list (name k))) (things (id root) #"Skill"))))))))
+        (Takes . "businessName?: string")
+        (- :Parameter (Name . businessName))
+        (- :Field (Name . name)))
       (listStagedEntries :Call
         (As . table)
         (Client . listStagedEntries)
@@ -10835,6 +11139,21 @@
         (- :Parameter (Name . business))
         (- :Parameter (Name . username))
         (- :Parameter (Name . roleName)))
+      (untagSkill :Call
+        (Client . untagSkill)
+        (Do . (lambda (contactName skillName)
+                ;; A contact's skill taken off (the relation cleared: tagging it
+                ;; again puts it back).
+                (let* ((i (inst session 'undefined 'undefined))
+                       (c (contact i contactName))
+                       (relation (cat (list #"Skill: " skillName))))
+                  (if (=:= (related (id c) relation) 'undefined)
+                    (not-found (cat (list #"\"" contactName #"\" has no skill \"" skillName #"\"."))))
+                  (relate i (id c) relation 'null)
+                  'ok)))
+        (Takes . "contactName: string, skillName: string")
+        (- :Parameter (Name . contactName))
+        (- :Parameter (Name . skillName)))
       (updatePrototypeLineSimple :Call
         (Do . (lambda (prototypeName businessName resourceOrItemName newDurationHours newPriceMinor)
                 (let* ((i (inst session businessName 'undefined))
@@ -12363,6 +12682,17 @@
                                 ('undefined (not-found (cat (list #"No contact or location named \"" wanted #"\"."))))
                                 (l l)))
                   (c c)))))
+      (contact-skills :Function
+        (Do . (lambda (c)
+                ;; A contact's skills (Skill: <name> relations still set), each
+                ;; [Skill RatePerHour].
+                (lists:filtermap
+                  (lambda (n)
+                    (case (binary:split (name n) #"Skill: ")
+                      ((list #"" skill) (if (=:= (map-get n 'relation) 'undefined) 'false
+                                          (tuple 'true (list skill (num (or-zero (number-of (id n) #"Rate")))))))
+                      (_ 'false)))
+                  (children (id c))))))
       (contacts-of :Function
         (Do . (lambda (i type)
                 ;; The names of the contacts of a type (any type when blank), sorted.
@@ -14755,6 +15085,10 @@
                   (if (=:= rate 'undefined) (refuse (cat (list #"\"" what #"\" has no hourly rate set and cannot clock on."))))
                   (tuple node rate #"Plant Hire"
                          (lambda () (if (=:= vendor 'undefined) (account-named i #"Other Income") (contact-account i vendor))))))))
+      (plant-row :Function
+        (Do . (lambda (plant)
+                ;; [Name HourlyRate OwnedOrHired HireVendor].
+                (list (name plant) (value-or (id plant) #"Hourly Rate" #"") (value-or (id plant) #"Owned or Hired" #"") (related-name (id plant) #"Hire Vendor")))))
       (pool-years :Function
         (Do . (lambda (events rate small end last year-start open acc)
                 (let* ((start (next-day (year-end (shift-day end -370) year-start)))
@@ -22261,7 +22595,56 @@
           (Action . clockOut)
           (Name . clockOut)
           ("Submit Label" . "Clock out")
-          ("When State" . in)))
+          ("When State" . in))
+        (- :Section (Name . projects) (Table . liveProjectsTable) (Title . "Live projects"))
+        (- :Field
+          (Choices . liveProjects)
+          (Empty . "Select\u2026")
+          (Label . "Project to look at")
+          (Name . liveProject))
+        (- :Section
+          (Name . milestones)
+          (Table . milestonesTable)
+          (Title . Milestones)
+          ("When Param" . liveProject))
+        (- :Section
+          (Name . cost)
+          (Table . projectCostTable)
+          (Title . "What was quoted")
+          ("When Param" . liveProject))
+        (- :Section
+          (Action . addProposalLine)
+          (Name . proposalLine)
+          ("Submit Label" . "Add the line")
+          (Title . "Add a line to a proposal")
+          (a0 :Field (Label . Proposal) (Name . proposalReference) (Placeholder . "e.g. PROP-1"))
+          (a1 :Field
+            (Control . select)
+            (Label . "Line kind")
+            (Name . lineKind)
+            (Options . "Material=Material Labour=Labour Plant=Plant"))
+          (a2 :Field (Label . Component) (Name . lineComponent) (Reset . yes))
+          (a3 :Field
+            (Label . Quantity)
+            (Name . lineQuantity)
+            (Placeholder . "e.g. 1")
+            (Reset . yes))
+          (a4 :Field (Label . Unit) (Name . lineUnit) (Placeholder . "e.g. lot") (Reset . yes))
+          (a5 :Field (Control . number) (Label . Price) (Name . linePrice) (Reset . yes)))
+        (- :Section (Name . prototypes) (Table . prototypesTable) (Title . Prototypes))
+        (- :Section (Name . plant) (Table . plantTable) (Title . Plant))
+        (- :Section
+          (Action . removeSkill)
+          (Name . skills)
+          ("Submit Label" . "Take the skill off")
+          (Title . "Take a skill off a contact")
+          (a0 :Field (Label . Contact) (Name . skillContact) (Reset . yes))
+          (a1 :Field
+            (Choices . skills)
+            (Control . select)
+            (Empty . "Select\u2026")
+            (Label . Skill)
+            (Name . skillName))))
       ("/reconciliation" :Screen
         (Intro . "A bank account's statement matched against the ledger: paste the statement in (CSV, exported by the bank), import and match it, post the bank's own items (fees, interest, anything not yet entered), and close the reconciliation when it agrees. Unpresented cheques and deposits not yet credited are carried forward.")
         (Template . review)

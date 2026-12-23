@@ -710,6 +710,12 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
   conflict moves the booking later and is never refused. When the last
   booking ends after the target date, the project and its milestone
   carry a schedule risk.
+- **Looking at projects.** The projects are listed with each one's
+  client, dates, schedule risk, quoted total, cost so far and margin; a
+  project's milestones and its lines as quoted and booked; where a
+  resource is booked; the prototypes with their lines and totals; the
+  plant; and a contact's skills, one of which can be taken off (tagging
+  it again puts it back).
 - **Clocking on and off.** An employee or an item of plant clocks on to
   a project's expense account and later clocks off. The hours worked at
   the rate are charged to the project and owed to the employee, the
@@ -1077,7 +1083,7 @@ description are those the user sees, in their language.
 | `/order-entry/generate-po` | Generate Purchase Orders | A purchase order for each item at or below its reorder level at any of the business's locations: enough to bring it to its maximum level (twice its reorder level when it has none), in whole packages from its preferred supplier, less what is already on order. | Stock at or below its reorder level |
 | `/pos` | POS Terminal |  | Add a foreign-currency terminal; Customer registrations awaiting verification |
 | `/post` | General Journal | A direct, multi-line entry into the ledger — debits and credits across any accounts, balanced to zero. |  |
-| `/projects` | Projects | Clocking in is placing a real, standing order for an employee's own product — their time, at their own real price per hour. |  |
+| `/projects` | Projects | Clocking in is placing a real, standing order for an employee's own product — their time, at their own real price per hour. | Live projects; Milestones; What was quoted; Add a line to a proposal; Prototypes; Plant; Take a skill off a contact |
 | `/reconciliation` | Reconciliation | A bank account's statement matched against the ledger: paste the statement in (CSV, exported by the bank), import and match it, post the bank's own items (fees, interest, anything not yet entered), and close the reconciliation when it agrees. | Match the statement; Close the reconciliation |
 | `/recurring` | Recurring Transactions | Journal entries that post again on a schedule — a lease, a subscription, a standing order — each set up in the General Journal with how often it repeats and how many times. |  |
 | `/reports` | Reports |  | Trial Balance; Balance Sheet; Profit and Loss Statement; Compare Ledgers; Inventory and Storage |
@@ -1212,6 +1218,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Profit centres: Downtown and Airport each sell lager the business bought (50 at $3.00). Downtown sells 10 at $5.00, Airport 5; the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*. |
+| `project-views` | A cabin proposed from its prototype ($8,000) is accepted as 1 Oak St; the Projects screen lists it, its milestone and booked lines, the prototype and the plant, and takes a skill off a contact. |
 | `proposal-lines` | A cabin proposed from its prototype at $4,000 (footings) gains a carpenter's labour, $2,500, and its footings go up to $4,500; its order moves with each change, and accepting it invoices the client the new total, $7,000. |
 | `profit-and-loss-by-division-and-category` | The Profit and Loss groups by two hierarchies at once: here each division, and within it each category. Only Warehouse B Division sold anything. |
 | `purchase-order-known-suppliers` | Choosing the item on a Purchase Order narrows the providers to the item's known suppliers, the preferred one chosen and its price filled in; "Show all providers" opens the full list. |

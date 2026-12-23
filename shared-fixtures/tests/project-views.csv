@@ -1,0 +1,28 @@
+# The Projects screen shows the business's projects, each one's quoted
+# total, cost so far and margin; a project's milestones and quoted lines;
+# its prototypes and plant; and takes a skill off a contact. A cabin
+# proposed from its prototype ($8,000: footings, a carpenter, an
+# excavator) is accepted as the project 1 Oak St.
+"Include","../common/business.csv"
+"Include","../common/customer.csv"
+"Create Item No Category","${business}","House Contract"
+"Create Plant Item","20T Excavator","${business}","15000","Owned",""
+"Ensure Skill","Framing"
+"Tag Skill","${customer}","Framing","5000"
+"Create Prototype","Cabin","${business}"
+"Add Prototype Line","Cabin","${business}","Material","Footings","1","lot","400000","",""
+"Add Prototype Line","Cabin","${business}","Labour","Morgan Lee","1","contract","250000","40","2027-04-01"
+"Add Prototype Line","Cabin","${business}","Plant","20T Excavator","1","booking","150000","8","2027-04-01"
+"Instantiate Project Proposal","Cabin","PROP-1","${customer}","${business}","Actual","House Contract","2027-01-02","2027-05-15"
+"Accept Project Proposal","PROP-1","1 Oak St","2027-05-15"
+"Open Page","/projects"
+"Page Shows","fieldset:has(> legend:text-is('Live projects')) table","1 Oak St"
+"Page Shows","fieldset:has(> legend:text-is('Prototypes')) table","Cabin"
+"Page Shows","fieldset:has(> legend:text-is('Plant')) table","20T Excavator"
+"Select Option","fieldset:has(> legend:text-is('Project to look at')) select","1 Oak St"
+"Page Shows","fieldset:has(> legend:text-is('Milestones')) table","Invoicing"
+"Page Shows","fieldset:has(> legend:text-is('What was quoted')) table","2027-04-06"
+"Fill","fieldset:has(> legend:text-is('Contact')) input","${customer}"
+"Select Option","fieldset:has(> legend:text-is('Skill')) select","Framing"
+"Click","button:has-text('Take the skill off')"
+"Page Shows",".success","Skill taken off."
