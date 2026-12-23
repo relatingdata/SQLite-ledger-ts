@@ -268,7 +268,8 @@ line of zero is left out, and no account is opened for it.
 | `clocking-on` | resource, hourly rate, service item, project expense account (`CLOCK-…`) | memorandum: an order for an hour of the service at the rate | |
 | `clocking-off` | the clock's order, resource, hours, cost, payee (`<order>-RECEIPT`) | the project's expense account the cost | the payee (the employee, the hire provider, or Other Income for owned plant); the order released |
 | `proposal` | reference, prototype, client, header item, total | memorandum: a draft sales order at the total | |
-| `proposal-acceptance` | proposal, client, total (`<reference>-ACCEPTED`) | the client the total | Sales Revenue the total; the order released |
+| `proposal-change` | proposal, header item, change in its total (`<reference>-CHANGE`, `-CHANGE-2` …) | memorandum: the order's value moved by the change | |
+| `proposal-acceptance` | proposal, client, total (`<reference>-ACCEPTED`) | the client the total | Sales Revenue the total; the order released, with every change |
 | `currency-purchase` | currency, quantity, home-currency total (`BUY-<currency>-…`) | the currency's cash the quantity; the home clearing account the total | the home cash the total; the currency's clearing account the quantity |
 | `currency-sale` | currency, quantity, total (`SELL-<currency>-…`) | the home cash the total; the currency's clearing account the quantity | the currency's cash the quantity; the home clearing account the cost of what was held, oldest first; FX Gain/Loss the gain |
 | `translation` | the change in each foreign currency's net assets at its rate (`TRANSLATE-…`) | Foreign Net Assets (<currency>) | Foreign Currency Translation Reserve (or the reverse) |
@@ -680,7 +681,10 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
   template. A proposal made from one is a draft sales order for a
   header item at the prototype's total, the sum of its lines' prices,
   carrying a copy of the lines. A prototype with no lines cannot be
-  proposed.
+  proposed. Until it is accepted, a line can be added to the proposal
+  (Material, Labour or Plant), or the line of a component it has
+  changed; its order moves by the change in its total. An accepted
+  proposal's lines do not change.
 - **Accepting a proposal** invoices the client the quoted total and,
   given a name, makes a **project**. A project has its client,
   requested start, target completion date, proposal, the lines, an
@@ -1184,6 +1188,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Profit centres: Downtown and Airport each sell lager the business bought (50 at $3.00). Downtown sells 10 at $5.00, Airport 5; the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*. |
+| `proposal-lines` | A cabin proposed from its prototype at $4,000 (footings) gains a carpenter's labour, $2,500, and its footings go up to $4,500; its order moves with each change, and accepting it invoices the client the new total, $7,000. |
 | `profit-and-loss-by-division-and-category` | The Profit and Loss groups by two hierarchies at once: here each division, and within it each category. Only Warehouse B Division sold anything. |
 | `purchase-order-known-suppliers` | Choosing the item on a Purchase Order narrows the providers to the item's known suppliers, the preferred one chosen and its price filled in; "Show all providers" opens the full list. |
 | `replay-a-recording` | Replaying a recording: what an administrator did, recorded by the backend (startRecording, stopRecording) as "Call" rows, made again on a new database. On the pages each call is made by its screen where one makes it; the purchase with two lines has none, so it goes through the API on every path. The shop then has the same profit and loss. |

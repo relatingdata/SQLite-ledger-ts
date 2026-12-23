@@ -4542,6 +4542,26 @@
         (- :Parameter (Name . priceMinor) (Type . text))
         (- :Parameter (Name . durationHours) (Type . text))
         (- :Parameter (Name . scheduledStart) (Type . text)))
+      (addQuotationLine :Call
+        (Client . addQuotationLine)
+        (Do . (lambda (reference kind resourceOrItemName quantity unit priceMinor durationHours scheduledStart)
+                ;; A line added to (or, of a component it has, changed on) a
+                ;; draft or sent proposal (getQuotationLines lists them).
+                (let ((i (inst session 'undefined 'undefined)))
+                  (add-proposal-line i reference
+                                     (map 'component (string:trim resourceOrItemName) 'kind kind 'quantity (n quantity) 'unit unit 'price (n priceMinor)
+                                          'duration (to-number durationHours) 'start (optional scheduledStart)))
+                  'ok)))
+        (Sends . "reference, kind, resourceOrItemName, String(quantity), unit, String(priceMinor), durationHours === undefined ? undefined : String(durationHours), scheduledStart")
+        (Takes . "reference: string, kind: string, resourceOrItemName: string, quantity: number, unit: string, priceMinor: number, durationHours?: number, scheduledStart?: string")
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . kind))
+        (- :Parameter (Name . resourceOrItemName))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . unit))
+        (- :Parameter (Name . priceMinor))
+        (- :Parameter (Name . durationHours))
+        (- :Parameter (Name . scheduledStart)))
       (addTaxRateSimple :Call
         (Do . (lambda (businessName taxName percent jurisdiction)
                 (tuple 'row (list (element 4 (set-tax-rate (inst session businessName 'undefined) taxName (round-half-up (* (n percent) 100)) jurisdiction))))))
@@ -7242,6 +7262,28 @@
                 (let* ((i (inst session 'undefined 'undefined))
                        ((tuple quoted actual margin) (project-margin i projectName)))
                   (tuple 'row (list (or-blank (schedule-risk i projectName)) quoted actual margin))))))
+      (getQuotationLines :Call
+        (As . table)
+        (Client . getQuotationLines)
+        (Do . (lambda (reference)
+                ;; A proposal's lines: what it quotes, each component's kind,
+                ;; quantity, unit and price, and when labour or plant is booked.
+                (let ((i (inst session 'undefined 'undefined)))
+                  (tuple 'table (list #"component" #"kind" #"quantity" #"unit" #"price_minor" #"duration_hours" #"scheduled_start" #"scheduled_end")
+                       (lists:map (lambda (l) (list (map-get l 'component) (map-get l 'kind) (num (map-get l 'quantity)) (map-get l 'unit)
+                                                    (or-blank-num (map-get l 'price)) (or-blank-num (map-get l 'duration))
+                                                    (or-blank (map-get l 'start)) (or-blank (map-get l 'end))))
+                                  (get-lines i (proposal-named i reference)))))))
+        (Takes . "reference: string")
+        (- :Field (Name . component))
+        (- :Field (Name . kind))
+        (- :Field (Name . quantity) (Type . number))
+        (- :Field (Name . unit))
+        (- :Field (Name . price_minor) (Type . number))
+        (- :Field (Name . duration_hours))
+        (- :Field (Name . scheduled_start))
+        (- :Field (Name . scheduled_end))
+        (- :Parameter (Name . reference)))
       (getRecipeLines :Call
         (Do . (lambda (ownerName businessName ledger)
                 (let ((i (inst session businessName ledger)))
@@ -11098,6 +11140,27 @@
                                  (list (tuple #"Use" use) (tuple #"Hierarchy" h) (tuple #"From" from) (tuple #"To" to)
                                        (tuple #"Same" (if same #"yes" #""))))
                   rule-name))))
+      (add-proposal-line :Function
+        (Do . (lambda (i reference line)
+                ;; A line added to, or changed on, a draft or sent proposal
+                ;; (set-line): Material, Labour or Plant. Its order follows
+                ;; the proposal's new total (the proposal-change posting
+                ;; rule).
+                (let ((proposal (proposal-named i reference)))
+                  (let ((status (value (id proposal) #"Status")))
+                    (if (not (lists:member status (list #"draft" #"sent")))
+                      (refuse (cat (list #"\"" reference #"\" is " status #": its lines cannot change.")))))
+                  (if (not (lists:member (map-get line 'kind) (list #"Material" #"Labour" #"Plant")))
+                    (refuse #"A line is Material, Labour or Plant."))
+                  (if (blank? (map-get line 'component)) (refuse #"Name what the line quotes."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((before (recipe-total (get-lines i proposal))))
+                        (set-line i proposal line)
+                        (let ((change (- (recipe-total (get-lines i proposal)) before)))
+                          (if (=/= change 0)
+                            (proposal-change i (map 'proposal proposal 'item (related (id proposal) #"Item") 'change change
+                                                    'date (core:entry_date (core) (id proposal)))))))))))))
       (add-type :Function
         (Do . (lambda (i list-name type-name header-account)
                 ;; A type the business adds to a list, or takes back after
@@ -13786,6 +13849,7 @@
                 ;; A post's options: its date when given, and its relations.
                 (if (blank? date) (map 'relations relations) (map 'date date 'relations relations)))))
       (or-blank :Function (Do . (lambda (v) (if (=:= v 'undefined) #"" v))))
+      (or-blank-num :Function (Do . (lambda (v) (if (=:= v 'undefined) #"" (num v)))))
       (or-zero :Function (Do . (lambda (n) (if (=:= n 'undefined) 0 n))))
       (order-deliveries :Function
         (Do . (lambda (i)
@@ -14597,6 +14661,19 @@
                        (actual (case (related (id project) #"Project Expense Account") ('undefined 0) (e (abs (balance (id e)))))))
                   (tuple quoted actual (- quoted actual))))))
       (projects :Function (Do . (lambda (i) (things (id (branch i #"Projects")) #"Project"))))
+      (proposal-changes :Function
+        (Do . (lambda (i proposal)
+                ;; The entries that moved a proposal's order as its lines
+                ;; changed (proposal-change).
+                (lists:filter (lambda (e) (same-id? (related e #"Order") proposal)) (entries-marked i #"Proposal Change")))))
+      (proposal-named :Function
+        (Do . (lambda (i reference)
+                ;; A proposal (made from a prototype: it has a Status), by
+                ;; its reference.
+                (let ((proposal (entry i reference)))
+                  (if (orelse (=:= proposal 'undefined) (=:= (value (id proposal) #"Status") 'undefined))
+                    (not-found (cat (list #"No proposal named \"" reference #"\"."))))
+                  proposal))))
       (propose-allocation :Function
         (Do . (lambda (i type counterparty amount)
                 ;; How an amount settles a counterparty's open invoices: credit
@@ -17858,15 +17935,25 @@
       (proposal-acceptance :Posting
         (Do . (posting (proposal client item total &optional date)
                 ;; A proposal accepted: the client debited the quoted total,
-                ;; Sales Revenue credited, the order released, as
-                ;; <reference>-ACCEPTED.
+                ;; Sales Revenue credited, the order released (with every
+                ;; change its lines made to it), as <reference>-ACCEPTED.
                 (reference (cat (list (name proposal) #"-ACCEPTED")))
                 (date date)
                 (lines
                   (debit (contact-account i client) total)
                   (credit (product-account i #"Sales Revenue" (product item 'undefined)) total)
-                  (reversed (core:entry_lines (core) (id proposal))))
+                  (reversed (core:entry_lines (core) (id proposal)))
+                  (lists:flatmap (lambda (c) (reversed (core:entry_lines (core) c))) (proposal-changes i proposal)))
                 (relations (list (tuple #"Order" (id proposal)) (tuple #"Counterparty" (id client)))))))
+      (proposal-change :Posting
+        (Do . (posting (proposal item change &optional date)
+                ;; A proposal's lines changed (add-proposal-line): its order's
+                ;; value moved by the change in its total, as
+                ;; <reference>-CHANGE (-2, -3 after), marked Proposal Change.
+                (reference (free-reference i (cat (list (name proposal) #"-CHANGE"))))
+                (date date)
+                (lines (order-lines i 'sales item 0 change))
+                (relations (list (tuple #"Order" (id proposal)) (tuple #"Proposal Change" 'true))))))
       (purchase :Posting
         (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order tax-code)
                 ;; A purchase. The payee (the provider, or Cash and Bank) is

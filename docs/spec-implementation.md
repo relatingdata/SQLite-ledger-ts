@@ -271,7 +271,7 @@ interpreter.
     freight, income-tax-provision, invoicing, job-close, loan-accrual,
     loan-drawdown, loan-repayment, on-account, opening,
     opening-correction, order, profit-allocation, proposal,
-    proposal-acceptance, purchase, recurring-occurrence, reversal,
+    proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
     sell, settlement, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
     tax-settlement, time-card, translation, wages and write-off.
@@ -660,6 +660,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addLocationRule` | `businessName`, `use`, `hierarchyName`, `fromValue`, `toValue`, `sameValue` | row |
 | `addOrUpdateItemSource` | `itemName`, `manufacturerName`, `vendorName`, `vendorSku`, `vendorUpc`, `priceMinor`, `currency`, `packageQuantity`, `isPreferred`, `preferenceNotes`, `leadTimeDays` | row |
 | `addPrototypeLineSimple` | `prototypeName`, `businessName`, `kind`, `resourceOrItemName`, `quantity`, `unit`, `priceMinor`, `durationHours`, `scheduledStart` | row |
+| `addQuotationLine` | `reference`, `kind`, `resourceOrItemName`, `quantity`, `unit`, `priceMinor`, `durationHours`, `scheduledStart` | row |
 | `addTaxRateSimple` | `businessName`, `taxName`, `percent`, `jurisdiction` | row |
 | `allocatePaymentToInvoice` | `invoiceId`, `paymentReference`, `allocatedMinor`, `allocationDate`, `paymentAccount` | row |
 | `allowedLocations` | `businessName`, `use`, `fromLocation` | table |
@@ -855,6 +856,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getProfitCenters` | `businessName` | table |
 | `getProject` | `projectName` | row |
 | `getRecipeLines` | `ownerName`, `businessName`, `ledger` | row |
+| `getQuotationLines` | `reference` | table |
 | `getReconcilableAccounts` | `businessName` | table |
 | `getReconciliation` | `businessName`, `ledger`, `account`, `statementDate`, `statementBalance` | row |
 | `getRecordingStatus` | none | row |

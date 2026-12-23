@@ -1164,3 +1164,34 @@ test('a profit center nests the sales, cost of goods sold and other income and e
   assert.equal((await call(token, 'closeBooks', '', '', today, 'Retained Earnings')).body, `ok,CLOSE-${today},1600,6,,""",100"",""Airport,500"",""Downtown,1000"""`);
   assert.match((await call(token, 'getTrialBalance')).body, /Retained Earnings,,0,100,,false"",""\d+,Retained Earnings \(Airport\),,0,500,,false"",""\d+,Retained Earnings \(Downtown\),,0,1000,/);
 });
+
+test('a proposal\'s lines are added to and changed after it is made, its order following its total, and accepting it invoices the total and releases the whole order', async () => {
+  const token = await signIn();
+  assert.equal((await call(token, 'createBusiness', 'Builder', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
+  assert.equal((await call(token, 'switchSession', 'Builder', 'Actual')).body, 'ok');
+  assert.equal((await call(token, 'createCustomerSimple', '', 'Oak St Trust', 'Customer')).body, 'ok');
+  assert.equal((await call(token, 'createUncategorizedItem', '', 'House Contract')).body, 'ok');
+  assert.equal((await call(token, 'createPrototypeSimple', 'Cabin', '')).body, 'ok');
+  assert.equal((await call(token, 'addPrototypeLineSimple', 'Cabin', '', 'Material', 'Footings', '1', 'lot', '400000', '', '')).body, 'ok');
+  assert.equal((await call(token, 'instantiateProjectProposalSimple', 'Cabin', 'PROP-1', 'Oak St Trust', '', '', 'House Contract', '2027-01-02', '2027-03-15')).body, 'ok');
+  const header = 'ok\ncomponent,kind,quantity,unit,price_minor,duration_hours,scheduled_start,scheduled_end\n';
+  assert.equal((await call(token, 'getQuotationLines', 'PROP-1')).body, `${header}Footings,Material,1,lot,400000,,,\n`);
+
+  // A line added, then one changed: the order moves by each change.
+  assert.equal((await call(token, 'addQuotationLine', 'PROP-1', 'Labour', 'Morgan Lee', '1', 'contract', '250000', '40', '2027-02-01')).body, 'ok');
+  assert.equal((await call(token, 'getQuotationLines', 'PROP-1')).body, `${header}Footings,Material,1,lot,400000,,,\nMorgan Lee,Labour,1,contract,250000,40,2027-02-01,\n`);
+  assert.equal((await call(token, 'addQuotationLine', 'PROP-1', 'Material', 'Footings', '1', 'lot', '450000', '', '')).status, 200);
+  assert.equal((await call(token, 'getQuotationLines', 'PROP-1')).body, `${header}Footings,Material,1,lot,450000,,,\nMorgan Lee,Labour,1,contract,250000,40,2027-02-01,\n`);
+  assert.deepEqual(await call(token, 'addQuotationLine', 'PROP-1', 'Rubbish', 'X', '1', 'lot', '1', '', ''), { status: 400, body: 'error,"A line is Material, Labour or Plant."' });
+  assert.deepEqual(await call(token, 'addQuotationLine', 'NOPE', 'Material', 'X', '1', 'lot', '1', '', ''), { status: 404, body: 'error,"No proposal named ""NOPE""."' });
+  const entries = (await call(token, 'listJournalEntries', '', '')).body;
+  assert.match(entries, /,2027-01-02,PROP-1-CHANGE,,Builder,Actual,once,,250000,250000,/);
+  assert.match(entries, /,2027-01-02,PROP-1-CHANGE-2,,Builder,Actual,once,,50000,50000,/);
+
+  // Accepted: the client owes the new total, $7,000, and the order made
+  // and its two changes are all released; its lines no longer change.
+  assert.equal((await call(token, 'acceptProjectProposalSimple', 'PROP-1', '', '')).body, 'ok');
+  assert.match((await call(token, 'listJournalEntries', '', '')).body, /,PROP-1-ACCEPTED,,Builder,Actual,once,,1400001,1400001,/);
+  assert.match((await call(token, 'getAccounts', '', '')).body, /\nOak St Trust,Asset,Accounts Receivable,false,true,,700000,/);
+  assert.deepEqual(await call(token, 'addQuotationLine', 'PROP-1', 'Material', 'Roof', '1', 'lot', '1', '', ''), { status: 400, body: 'error,"""PROP-1"" is accepted: its lines cannot change."' });
+});

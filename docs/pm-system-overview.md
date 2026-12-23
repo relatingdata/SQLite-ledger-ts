@@ -79,7 +79,7 @@ rule wherever it moves money or stock).
 | Old call | Status | Now |
 |---|---|---|
 | addPrototypeLine | replaced | `addPrototypeLineSimple` |
-| addQuotationLine | lost | being restored: multi-line quotations |
+| addQuotationLine | restored | `addQuotationLine`: a line added to or changed on a proposal (Core and middleware, "Posting rules") |
 | authenticateCustomer | lost | being restored: customer sign-in at the terminal |
 | clockPlantIn | replaced | `clockPlantInSimple` |
 | clockPlantOut | replaced | `clockPlantOutSimple` |
@@ -119,7 +119,7 @@ rule wherever it moves money or stock).
 | getProjectCostReport | lost | being restored: project views |
 | getPrototypeLines | lost | being restored: project views |
 | getQuotation | replaced | `listQuotations` |
-| getQuotationLines | lost | being restored: multi-line quotations |
+| getQuotationLines | restored | `getQuotationLines` |
 | getResourceBookings | lost | being restored: project views |
 | getScheduleAtLocation | lost | being restored: project views |
 | getSkills | lost | being restored: project views |

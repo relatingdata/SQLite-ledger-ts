@@ -341,7 +341,8 @@ does not balance.
 | `clocking-on` | resource, rate, service, expense | the order counter accounts for an hour of the service item at the rate | |
 | `clocking-off` | order, resource, cost, hours, payee | the project's expense account the cost | the payee the cost; the order released |
 | `proposal` | reference, prototype, client, item, total \| date, target | the order counter accounts: a sales order for the item at the total, a draft | |
-| `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released |
+| `proposal-change` | proposal, item, change \| date | the order counter accounts: the order's value moved by the change | |
+| `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released, with each change |
 | `on-account` | side, counterparty, amount, tax, reference, invoice \| revenue-account, tax-account, date | a sale (AR): the customer, amount and tax; a purchase (AP): the expense account (Expense if none) and the tax account | a sale: the revenue account (Sales Revenue if none) the amount and the tax account (Sales Tax Payable if none) the tax; a purchase: the provider |
 | `count` | of, counted, difference, value, year-end \| reference, date | On Hand the difference; Inventory the value | Count Adjustment the difference; Write-offs the value |
 | `closing` | as-of, retained | each income and expense account's balance, closed (`closing-lines`) to the retained earnings account | |
@@ -436,7 +437,17 @@ was bought first, refuses more than is held and returns
 `clocking-on` (as `CLOCK-…`) and `clocking-off` (as
 `<order>-RECEIPT`, the hours since it clocked on at the rate);
 `instantiate-proposal` and `accept-proposal` post `proposal` and
-`proposal-acceptance` (as `<reference>-ACCEPTED`).
+`proposal-acceptance` (as `<reference>-ACCEPTED`). `addQuotationLine`
+(`add-proposal-line`) adds a line to a draft or sent proposal, or
+changes the one of that component (`set-line`; Material, Labour or
+Plant), and posts `proposal-change` for the change in its total (as
+`<reference>-CHANGE`, `-CHANGE-2` after, marked `Proposal Change`, its
+`Order` the proposal); `proposal-acceptance` releases those too.
+`getQuotationLines` lists a proposal's lines (`get-lines`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "proposal-lines" (`shared-fixtures/tests/proposal-lines.csv`, by `make test-steps`)
+- "a proposal's lines are added to and changed after it is made, its order following its total, and accepting it invoices the total and releases the whole order" (`backend/test/core-api.test.ts`)
 
 The rules from `on-account` down are posted by the functions that work
 out their figures: `post-on-account` (the lines of an invoice that are

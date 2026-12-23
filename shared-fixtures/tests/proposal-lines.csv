@@ -1,0 +1,14 @@
+# A proposal's lines change until it is accepted: a cabin proposed from
+# its prototype at $4,000 (footings) gains a carpenter's labour, $2,500,
+# and its footings go up to $4,500. Its order moves with each change, and
+# accepting it invoices the client the new total, $7,000.
+"Include","../common/business.csv"
+"Create Customer","${business}","Oak St Trust","Customer"
+"Create Item No Category","${business}","House Contract"
+"Create Prototype","Cabin","${business}"
+"Add Prototype Line","Cabin","${business}","Material","Footings","1","lot","400000","",""
+"Instantiate Project Proposal","Cabin","PROP-1","Oak St Trust","${business}","Actual","House Contract","2027-01-02","2027-03-15"
+"Add Quotation Line","PROP-1","Labour","Morgan Lee","1","contract","250000","40","2027-02-01"
+"Add Quotation Line","PROP-1","Material","Footings","1","lot","450000","",""
+"Accept Project Proposal","PROP-1","",""
+"Check Account Balance","${business}","Actual","Oak St Trust","700000"

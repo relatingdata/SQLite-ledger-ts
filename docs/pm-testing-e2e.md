@@ -880,6 +880,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "location-has-no-built-in-classification" (`shared-fixtures/tests/location-has-no-built-in-classification.csv`)
 - "profit-and-loss-by-division-and-category" (`shared-fixtures/tests/profit-and-loss-by-division-and-category.csv`)
 - "profit-centers" (`shared-fixtures/tests/profit-centers.csv`)
+- "proposal-lines" (`shared-fixtures/tests/proposal-lines.csv`)
 - "purchase-order-known-suppliers" (`shared-fixtures/tests/purchase-order-known-suppliers.csv`)
 - "restock-retail-outlet" (`shared-fixtures/tests/restock-retail-outlet.csv`)
 - "stock-listing-by-division" (`shared-fixtures/tests/stock-listing-by-division.csv`)
