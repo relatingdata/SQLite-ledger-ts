@@ -252,6 +252,7 @@ import {
   authenticateCustomer,
   getStagedLines,
   removeStagedLine,
+  getEntityHistory,
   getRestockPickingList,
   confirmRestockPickedLine,
   dispatchRestockRun,

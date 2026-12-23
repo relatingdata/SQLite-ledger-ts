@@ -1127,6 +1127,12 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   assert.equal(note[2], 'Scratch Note');
   assert.equal(splitCsvLine(await ok('renameEntity', note[1], 'Scratch Pad'))[2], 'Scratch Pad');
   assert.equal(splitCsvLine(await ok('supersedeEntity', note[1], 'Notebook', '', '', ''))[2], 'Notebook');
+  // The note's history: what was said about it, by whom and when (a
+  // rename made a new note and retired this one).
+  const history = await table('getEntityHistory', note[1]);
+  assert.deepEqual(history.map((h) => [h.by, h.what, h.value]), [['admin', 'Name', 'Scratch Note (under Setup Co)'], ['admin', 'Retired', 'yes']]);
+  assert.match(history[0].at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.equal((await call(token, 'getEntityHistory', 'not-an-id')).status, 400);
   await ok('renameEntitySimple', B, 'Depot', 'Main Depot', '');
   // A till sale, and an employee clocked on to a project account and off again.
   await ok('createPosTerminalSimple', B, 'Main Depot', 'Till 1', '');

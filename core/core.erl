@@ -21,7 +21,7 @@
 -export([open/1, close/1, root/1, active/1, stamp/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
          create/3, relate/4, copy/3, post/4,
          get/2, child/3, children/2, related/3, value/3, kind_of/2, within/3,
-         entry_lines/2, account_lines/2, subtree/2, things/2, balance/2, has_lines/2, entry_date/2, sums/3]).
+         entry_lines/2, account_lines/2, subtree/2, things/2, history/2, balance/2, has_lines/2, entry_date/2, sums/3]).
 
 -record(core, {db, active, root}).
 -record(instance, {core, user, business, ledger}).
@@ -276,6 +276,16 @@ kind_of(C, Id) -> value(C, Id, <<"Kind">>).
 within(_C, Id, Id) -> true;
 within(_C, undefined, _Ancestor) -> false;
 within(C, Id, Ancestor) -> within(C, maps:get(parent, get(C, Id)), Ancestor).
+
+%% Every version of an entity, and of each entity directly under it, in
+%% the order they were written: [#{id, name, parent, relation, by, at}].
+%% Nothing is ever changed in place (entities is append-only), so this is
+%% the whole story of what was said about it, by whom and when.
+history(C, Id) ->
+    [#{id => E, name => N, parent => P, relation => R, by => By, at => At}
+     || [E, N, P, R, By, At] <- q(C, <<"SELECT entity_id, name, parent_id, relation_id, created_by, created_at FROM entities
+                                       WHERE entity_id = ?1 OR entity_id IN (SELECT id FROM current_entities WHERE parent_id = ?1)
+                                       ORDER BY row_id">>, [Id])].
 
 %% An entry's lines, in the order posted: [{Account, Amount}].
 entry_lines(C, Entry) ->

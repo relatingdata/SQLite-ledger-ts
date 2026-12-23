@@ -170,7 +170,9 @@ application's own screens.
   duplicate reference. A refused write leaves nothing.
 - **Reads**:
   - entities: `get`, `child`, `children`, `related`, `value`,
-    `kind_of`, `within`, and `subtree` (a whole tree in one query);
+    `kind_of`, `within`, `subtree` (a whole tree in one query), and
+    `history` (every version of an entity and of the entities directly
+    under it, oldest first, with who wrote each and when);
   - the journal: `entry_lines`, `account_lines`, `balance` and `sums`
     (by date range, leaving out given entries);
   - `root`, `active` and `stamp` (the last entity row and journal line
@@ -812,6 +814,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getDepreciationSchedule` | `businessName`, `ledger`, `name` | table |
 | `getDoubtfulDebts` | `businessName`, `ledger`, `asOfDate` | table |
 | `getEmployeeSchedule` | `employeeName` | table |
+| `getEntityHistory` | `id` | table |
 | `getEntityTree` | `businessName` | table |
 | `getEntry` | `reference`, `businessName`, `ledger` | row |
 | `getExpiringStock` | `asOfDate`, `withinDays` | table |

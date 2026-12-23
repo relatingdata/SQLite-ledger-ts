@@ -41,7 +41,8 @@ These principles hold everywhere:
    changed or deleted. A correction is a reversal entry, plus a new
    entry when needed. A thing (a contact, an account, an item) is
    retired, not deleted, once anything refers to it. The history of
-   every change is kept, with who made it and when.
+   every change is kept, with who made it and when, and the Structured
+   Editor shows a thing's history.
 3. **Nothing is built in.** Classifications are data the business
    defines. These include hierarchies of locations, items and contacts,
    the rules stated in them, contact, address and phone types, tax
@@ -1040,7 +1041,7 @@ description are those the user sees, in their language.
 | `/cash` | Cash | Money in and out straight through the bank, with no receivable or payable, and the bank itself: its statements and its currencies. | Cash Sale; Cash Purchase; Receipt; Payment; Reconciliation; Exchange Rates |
 | `/contacts` | Contacts |  | Employees; Customers; Providers; Manufacturers; History |
 | `/customer-terminal` | Register as a customer | Fill in your details below. |  |
-| `/editor` | Structured Editor | Create, rename, reparent, or change the relation of any entity directly. | Edit; Contact details; New entity |
+| `/editor` | Structured Editor | Create, rename, reparent, or change the relation of any entity directly. | Edit; Contact details; History; New entity |
 | `/exchange-rates` | Exchange Rates | A foreign currency is bought and sold like any other item: its exchange rates are its buy and sell prices in another currency, to four decimal places, and each trade has a quantity and a total. | A currency's rates; Buy a currency; Sell a currency |
 | `/gl/fixed-assets` | Depreciated Assets | The business's fixed assets: each bought from a provider on a purchase invoice at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and sold to a customer on a sales invoice, or scrapped, with a gain or a loss. | Tabs: Register, Depreciate, Sale of Asset, Asset Classes, Tax Depreciation. Assets; Purchase of Asset; Depreciation schedule; Depreciated assets held; Sale of Asset; Start from a prototype; Asset classes; Add or change an asset class; Tax depreciation; Tax pool |
 | `/gl/fx-adjustment` | FX Adjustment | Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. | State the year in the home currency |
@@ -1160,6 +1161,7 @@ them all. Their figures are the expected results.
 | `currencies-setup` | Currencies: the home currency is the business's own, recorded when it is created, before any bank account. A foreign currency is traded apart from any bank account; then two bank accounts are opened in it, and one in the home currency. |
 | `e-invoice-export-and-import` | 1 document, and the buyer imports that document as a draft purchase invoice from the supplier. |
 | `employee-second-location-schedule` | An employee can have a weekly schedule at a second location as well as at the one they are filed under: Business Setup's "Additional locations" adds one, with its own weekly grid. |
+| `entity-history` | The Structured Editor shows a provider's history: made by admin, its contact type set. |
 | `every-page-opens` | Every page of the app opens with no server error and no script error. One row per route in frontend/src/routes; the one route with parameters in its path, /journal/[id]/[date], is opened by its link on the journal list, at the end. |
 | `fixed-assets-example` | The worked example of the User Manual's Chapter 6b: Hills Bakery's delivery van ($44,000 from 1 October 2022), shop fit-out ($12,000 from 1 February 2023) and laptop ($2,400 from 15 August 2023), straight line in the books and diminishing value for tax; first years $4,113.70 (van, 273/365 days) and so on; the van sold for $26,000 plus GST on 15 November 2026: part year $2,079.45, gain $4,693.15, tax value $13,665.11, balancing adjustment $12,334.89. |
 | `fixed-assets` | Fixed assets as data: a depreciation prototype (here the ATO's effective lives) makes the business's own asset classes. 00. 00 its first year. It is sold to a customer for $27,000 plus GST on 20 December 2026. |

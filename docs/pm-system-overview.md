@@ -104,7 +104,7 @@ rule wherever it moves money or stock).
 | getCoaPrototypeAccounts | replaced | `getBusinessTypeAccounts` |
 | getDrillDown | replaced | `getProfitAndLossByAxis`, `getCube` |
 | getEntity | replaced | `getEntityTree` |
-| getEntityHistory | lost | being restored: a thing's history of changes |
+| getEntityHistory | restored | `getEntityHistory` (Structured Editor, History) |
 | getItemStorageOrigin | removed on purpose | the built-in Hot/Cold origin: the business's own storage hierarchy |
 | getLedgerDateRange | lost | being restored |
 | getLiveProject | replaced | `getProject` |

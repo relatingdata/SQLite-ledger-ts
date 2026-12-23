@@ -303,6 +303,12 @@ can have thousands of rows); a name that runs over a line or past 80
 characters (code, a document) is shown by its first line, cut at 80,
 with an ellipsis. Insert opens the New entity form, Delete
 deletes the selected entity (`rowActions.deleteEntity`, after asking).
+Under the selected entity's forms, **History** (`rowLoads.entityHistory`,
+`getEntityHistory`) says everything ever said about it: each name it
+had and each relation set or cleared, when and by whom.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "entity-history" (`shared-fixtures/tests/entity-history.csv`)
 
 **`sources.parentableEntities`** is the parent/relation picker's list:
 it leaves out Vocabulary's direct children that have no children of

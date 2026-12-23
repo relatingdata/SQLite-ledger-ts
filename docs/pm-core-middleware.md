@@ -199,6 +199,11 @@ entities' LFE (*The backend*, below). SQLite is reached through esqlite 0.10.0, 
 - **The reads**, on the core or an instance: `get` (an entity as it is
   now, `#{id, name, parent, relation}`), `child`, `children`, `related`,
   `value`, `kind_of`, `within`, `subtree` (a whole tree, in one query),
+  `history` (every version of an entity and of each entity under it, in
+  the order written, each `#{id, name, parent, relation, by, at}`: what
+  `getEntityHistory` shows, through `entity-history`, as when, by whom,
+  what and its value, a relation's first empty version and things under
+  it with a Kind of their own left out),
   and on the journal `entry_lines`, `account_lines`, `balance` and `sums`
   (by date range, leaving out some entries); `root` and `active` (the
   ids of Root and Active, kept from opening) and `stamp` (the last

@@ -158,7 +158,7 @@ Pressing **Esc** while working in the main panel returns focus straight to the s
 
 ## The Configuration landing page
 
-Everything an administrator needs to set a business up lives under **Configuration** in the top bar. The landing page itself gives real, direct shortcuts into the most common, real administrative tasks --- the Entity Tree (the whole application, walked from its one, real root, in hierarchy order), the Structured Editor (create, rename, re-parent, or delete any real entity directly), Users, and Accounting Periods.
+Everything an administrator needs to set a business up lives under **Configuration** in the top bar. The landing page itself gives real, direct shortcuts into the most common, real administrative tasks --- the Entity Tree (the whole application, walked from its one, real root, in hierarchy order), the Structured Editor (create, rename, re-parent, or delete any real entity directly --- and, under **History**, see everything ever said about the entity chosen: each name it had and each relation set or cleared, when and by whom, since nothing is ever changed in place), Users, and Accounting Periods.
 
 ![The Configuration landing page.](manual-images/m_configuration_landing.png)
 

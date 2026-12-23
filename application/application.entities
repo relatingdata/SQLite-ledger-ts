@@ -3409,7 +3409,14 @@
                      };
                    }")
           (Doc . "/** An entity's name, parent, relation and account number, and the
-                   * hierarchy links that reach it (note). */")))
+                   * hierarchy links that reach it (note). */"))
+        (entityHistory :Behaviour
+          (Code . "async (_c, key) => {
+                     const rows = await getEntityHistory(Number(key));
+                     return { note: rows.map((r) => `${r.at} ${r.by}: ${t(r.what)} ${r.value ? '= ' + r.value : t('(cleared)')}`).join(' \u00b7 ') };
+                   }")
+          (Doc . "/** The history of the entity chosen (key: its id), each change
+                   * when, by whom, what and its value. */")))
       (sectionLoads :Behaviours
         (Doc . "/** A forms section's values, loaded again whenever the parameters change. */")
         (Type . "(c: Context, v: Values) => Promise<Values>")
@@ -6633,6 +6640,22 @@
         (Reads . "(f): EmployeeScheduleLine => ({ location: f.location, day: f.day, starts_at: f.starts_at, ends_at: f.ends_at })")
         (Takes . "employeeName: EmployeeName")
         (- :Parameter (Name . employeeName)))
+      (getEntityHistory :Call
+        (As . table)
+        (Client . getEntityHistory)
+        (Do . (lambda (id)
+                ;; Everything ever said about a thing, oldest first: when,
+                ;; by whom, what (its Name, or a relation) and the value
+                ;; (blank where a relation was cleared). Nothing is changed
+                ;; in place, so this is its whole story (entity-history).
+                (tuple 'table (list #"at" #"by" #"what" #"value") (entity-history (id (entity-by-id id))))))
+        (Sends . "String(id)")
+        (Takes . "id: number")
+        (- :Field (Name . at))
+        (- :Field (Name . by))
+        (- :Field (Name . what))
+        (- :Field (Name . value))
+        (- :Parameter (Name . "String(id)")))
       (getEntityTree :Call
         (As . table)
         (Client . getEntityTree)
@@ -12599,6 +12622,37 @@
                 (case (catch (binary_to_integer text))
                   (n (when (is_integer n)) (core:get (core) n))
                   (_ (refuse #"An entity is chosen by its id."))))))
+      (entity-history :Function
+        (Do . (lambda (thing)
+                ;; A thing's history (core:history): each version of the
+                ;; thing itself (its name, and what it is under) and of each
+                ;; relation it has, as [At By What Value]. A thing under it
+                ;; (one with a Kind) has a history of its own and is left out.
+                (let* ((own (lists:map (lambda (n) (id n)) (things thing 'any)))
+                       (who (lambda (by) (if (=:= by 0) #"installer"
+                                           (case (catch (name (core:get (core) by))) (n (when (is_binary n)) n) (_ (integer_to_binary by))))))
+                       (named (lambda (target) (cond ((=:= target 'undefined) #"")
+                                                     ((=:= target (core:active (core))) #"yes")
+                                                     ('true (case (catch (name (core:get (core) target))) (n (when (is_binary n)) n) (_ #"")))))))
+                  ;; A relation is made empty, then pointed: its first, empty
+                  ;; version is left out.
+                  (element 1 (lists:foldl
+                    (lambda (r acc)
+                      (let* (((tuple out seen) acc)
+                             (e (map-get r 'id))
+                             (first (not (lists:member e seen)))
+                             (at (map-get r 'at))
+                             (by (funcall who (map-get r 'by)))
+                             (row (cond ((=:= e thing)
+                               (tuple 'true (list at by #"Name"
+                                                  (case (map-get r 'parent)
+                                                    ('undefined (map-get r 'name))
+                                                    (p (cat (list (map-get r 'name) #" (under " (funcall named p) #")")))))))
+                              ((lists:member e own) 'false)
+                              ((andalso first (=:= (map-get r 'relation) 'undefined)) 'false)
+                              ('true (tuple 'true (list at by (map-get r 'name) (funcall named (map-get r 'relation))))))))
+                        (tuple (case row ((tuple 'true x) (++ out (list x))) ('false out)) (cons e seen))))
+                    (tuple '() '()) (core:history (core) thing)))))))
       (entries-marked :Function
         (Do . (lambda (i relation)
                 ;; The entries of the ledger carrying a yes relation.
@@ -19956,6 +20010,11 @@
             (Label . "Payment terms (days)")
             (Name . paymentTerms)
             (Placeholder . "e.g. 30 \u2014 leave blank if not yet set")))
+        (- :Section
+          ("Edit Of" . entities)
+          (Load . entityHistory)
+          (Name . history)
+          (Title . History))
         (- :Section
           (Action . createEntityNamed)
           (Card . form-card)

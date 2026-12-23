@@ -869,6 +869,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "classification-as-data-matches-built-in" (`shared-fixtures/tests/classification-as-data-matches-built-in.csv`)
 - "e-invoice-export-and-import" (`shared-fixtures/tests/e-invoice-export-and-import.csv`)
 - "employee-second-location-schedule" (`shared-fixtures/tests/employee-second-location-schedule.csv`)
+- "entity-history" (`shared-fixtures/tests/entity-history.csv`)
 - "every-page-opens" (`shared-fixtures/tests/every-page-opens.csv`)
 - "general-journal-account-currency" (`shared-fixtures/tests/general-journal-account-currency.csv`)
 - "general-journal-one-side-per-line" (`shared-fixtures/tests/general-journal-one-side-per-line.csv`)

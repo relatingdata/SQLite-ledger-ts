@@ -1,0 +1,10 @@
+# Nothing is ever changed in place, so every thing has a history: the
+# Structured Editor shows, for the thing chosen, each name it had and each
+# relation set or cleared, when and by whom. Here a provider: made by
+# admin, its contact type set.
+"Include","../common/business.csv"
+"Include","../common/provider.csv"
+"Open Page","/editor"
+"Click","tr:has-text('Test Provider')"
+"Page Shows",".card:has(h3:text-is('History')) .hint","admin: Name = Test Provider"
+"Page Shows",".card:has(h3:text-is('History')) .hint","Contact Type = Provider"
