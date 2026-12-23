@@ -70,7 +70,7 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 
 ### Division
 
-A real, ordinary entity under "Divisions" representing a profit or cost center — can itself be nested (e.g. "Retail" → "Retail North"), the same real hierarchy a product category can have. A **profit center** can post to Income or Expense; a **cost center** is restricted to Expense only. Year End Close correctly rolls each division's own net income into its own real Retained Earnings line, not one blended figure.
+A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A part of the business with a profit of its own is a **Profit centre**.
 
 ### Double-entry accounting
 
@@ -131,6 +131,10 @@ A real entity representing who actually makes a product — distinct from **vend
 ### Operating Expenses
 
 Real expenses that keep the business running generally — rent, wages, utilities — rather than being tied to any one, specific sale the way **Cost of Goods** is. The P&L's own "Less Other Direct Operating Expenses" section is this real category, made concrete.
+
+### Profit centre
+
+A part of the business with a profit of its own (a shop, a branch), added on Business Structure. What someone working in it sells, what that cost, and its other income and expense are kept under it in the chart of accounts, and the year end closes its net to its own retained earnings, *Retained Earnings (<profit centre>)*. Stock and the balance sheet stay the business's.
 
 ### POS Terminal = Cash Register
 

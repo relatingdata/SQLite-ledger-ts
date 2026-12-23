@@ -246,6 +246,8 @@ import {
   getActiveLedger,
   getProfitCenters,
   setSessionBusiness,
+  setSessionProfitCenter,
+  createProfitCenter,
   registerCustomer,
   getRestockPickingList,
   confirmRestockPickedLine,
@@ -441,7 +443,7 @@ export async function axisChoices(business: string, ledger: string): Promise<Cho
     // the whole axes still work without their values
   }
   const sideOf = (axis: string) => (axis === 'Item' ? 'item' : axis === 'Location' ? 'location' : groups[axis]);
-  const axes = ['Item', ...Object.keys(values).filter((k) => !['Item', 'Location'].includes(k) && groups[k] === 'item'), 'Location', ...Object.keys(values).filter((k) => !['Item', 'Location'].includes(k) && groups[k] === 'location')];
+  const axes = ['Item', ...Object.keys(values).filter((k) => !['Item', 'Location'].includes(k) && groups[k] === 'item'), 'Location', ...Object.keys(values).filter((k) => !['Item', 'Location'].includes(k) && groups[k] === 'location'), ...Object.keys(values).filter((k) => groups[k] === 'account')];
   return [
     { value: 'Consolidated', label: 'Consolidated' },
     ...axes.flatMap((axis) => [

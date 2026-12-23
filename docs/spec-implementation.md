@@ -128,6 +128,15 @@ application's own screens.
   (`product-under`, `find-product-account`, `open-product`). The chart
   lists the unopened ones as virtual (`virtual-products`,
   `virtual-paths`, `combinations`). Account paths are joined by ` › `.
+- **Profit centres** are kind `Profit Center` under the business's
+  `Profit Centers`. Under an Income or Expense header, `product-under`
+  adds the session's profit centre (`session-profit-center`) to the
+  product as the value `#(<<"Profit Center">> PC)`, and `product-levels`
+  nests it before the business's dimensions; it is not one of
+  `product-dimensions`, so virtual products, storage and quantities
+  never see it. The close (`closing-lines` → `#(Lines Net Breakdown)`)
+  sends each profit centre's net to `<retained> (<profit centre>)`
+  (`retained-account`, `retained-lines`).
 - **Quantities and commitments** live under `Quantities` and
   `Memorandum`, beside the money and off the statements. Storage
   accounts are listed after the five statement types.
@@ -327,8 +336,13 @@ reply     ok,value1,value2,...               one row
   and date format). Every other call sends `Authorization: Bearer
   <token>`.
 - **Sessions** are in an ETS table and hold the user, business and
-  ledger. `selectBusiness`/`switchSession` change them and `logout`
-  drops the session. Making a user inactive drops their sessions. A
+  ledger, and `profit_center` when the session works in one.
+  `selectBusiness`/`switchSession` change them (`switchSession`'s
+  third value a profit centre), `setSessionProfitCenter` sets or clears
+  the profit centre, and `logout` drops the session. Calls run one at a
+  time in one process; `run` puts the session of the call being served
+  in that process's dictionary as `session`, where code not handed the
+  session reads it (`session-profit-center`). Making a user inactive drops their sessions. A
   call may carry a business or ledger argument to choose which of the
   user's instances serves that one call.
 - **Other server duties:**
@@ -722,6 +736,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `createPlantItemSimple` | `plantName`, `businessName`, `hourlyRateMinor`, `ownedOrHired`, `hireVendor` | row |
 | `createPosTerminal` | `locationName`, `terminalName`, `currency`, `businessName` | row |
 | `createPosTerminalSimple` | `businessName`, `locationName`, `terminalName`, `currency` | row |
+| `createProfitCenter` | `businessName`, `profitCenterName` | row |
 | `createPrototypeSimple` | `prototypeName`, `businessName` | row |
 | `createProvider` | `name` | row |
 | `createProviderSimple` | `businessName`, `providerName`, `parent` | row |
@@ -1061,7 +1076,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
 | `supersedeEntity` | `id`, `name`, `parent`, `relation`, `accountnumber` | row |
-| `switchSession` | `businessName`, `ledger` | row |
+| `switchSession` | `businessName`, `ledger`, `profitCenterName` | row |
 | `tagAddress` | `holderName`, `addressType`, `hierarchyName`, `valueName` | row |
 | `tagItemHierarchy` | `businessName`, `itemName`, `hierarchyName`, `valueName` | row |
 | `tagSkillSimple` | `contactName`, `skillName`, `rateMinorPerHour` | row |

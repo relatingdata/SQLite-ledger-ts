@@ -313,7 +313,7 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
 };
 
 /** The API function a session screen maps to. */
-const SESSION_CALLS: Record<string, string> = { Login: 'login', 'Select Business': 'selectBusiness', 'Switch Session': 'switchSession' };
+const SESSION_CALLS: Record<string, string> = { Login: 'login', 'Select Business': 'selectBusiness', 'Switch Session': 'switchSession', 'Switch Session To Profit Center': 'switchSession' };
 
 /** Runs one step through the frontend API: the screen's function is called
  * with the step's values in order, then the step's check, if it has one,

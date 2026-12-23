@@ -1,0 +1,19 @@
+# Profit centers: the business has two shops with a profit each, Downtown
+# and Airport. The lager bought is the business's stock; what each shop
+# sells, and what that cost, is nested under the profit center the
+# session works in, and the year closes each to its own retained
+# earnings: Downtown sold 10 at $5.00 that cost $3.00 ($20.00 profit),
+# Airport 5 ($10.00).
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Profit Center","${business}","Downtown"
+"Create Profit Center","${business}","Airport"
+"Create Item No Category","${business}","Golden Lager 330ml"
+"Cash Purchase","${business}","${location}","Golden Lager 330ml","50","300","Actual"
+"Switch Session To Profit Center","${business}","Actual","Downtown"
+"Cash Sale","${business}","${location}","Golden Lager 330ml","10","500","Actual"
+"Switch Session To Profit Center","${business}","Actual","Airport"
+"Cash Sale","${business}","${location}","Golden Lager 330ml","5","500","Actual"
+"Close Books","${business}","Actual","2027-06-30","Retained Earnings"
+"Check Account Balance","${business}","Actual","Retained Earnings (Downtown)","-2000"
+"Check Account Balance","${business}","Actual","Retained Earnings (Airport)","-1000"

@@ -95,7 +95,12 @@ These principles hold everywhere:
   at least 8 characters. An inactive user cannot sign in, and their open
   sessions end.
 - **A session** carries the user, the business, the ledger and an
-  optional profit centre, chosen on `/session`. A user's own settings
+  optional profit centre of that business, chosen on `/session`;
+  changing the business drops the profit centre.
+- **Profit centres** are a business's own: named parts of it with a
+  profit of their own (a shop, a branch), added on Business Structure
+  (Profit Centers), each name once. They are offered on `/session`
+  only when the business has any (§ 3.2, § 24). A user's own settings
   are their page size, number format, date format, language and
   password.
 - **Recording.** While a user records, every operation of theirs that
@@ -154,6 +159,14 @@ Choosing a virtual account shows nothing. On the statements a product's
 account is shown as one line named by its whole combination, for
 example *Umbrella at Pier — Rainwear — Large*, while the statements'
 trees keep the nesting.
+
+**Profit centres.** Under an Income or Expense header (Sales Revenue,
+Cost of Goods Sold, Write-offs, any other), a posting made by a session
+working in a profit centre nests the product under that profit centre
+first, before the other dimensions: *Sales Revenue › Downtown › Ice*,
+the account shown as *Ice — Downtown*. A session in no profit centre
+posts as above. Inventory and every other balance sheet account are
+never split by profit centre: the business keeps one balance sheet.
 
 A posting entered by hand names an account by its path from the header,
 for example *Sales Revenue › Pier › Umbrella*. A header's own name
@@ -896,7 +909,11 @@ The list shows what is charged so far and still prepaid.
   lifts it at once for a correction.
 - **Closing the books** for a year posts one closing entry (`closing`),
   zeroing every Income and Expense account into Retained Earnings (or a
-  chosen equity account). The Profit and Loss leaves closing entries
+  chosen equity account). The net of the accounts of each profit
+  centre goes instead to that profit centre's own retained earnings,
+  *Retained Earnings (Downtown)*, an account beside the one chosen,
+  opened by the first close that needs it; the close reports each
+  profit centre's net income. The Profit and Loss leaves closing entries
   out. A preview shows the entry before it is posted.
 - **Rolling over** creates a new ledger and posts its opening entry
   (`opening`): every balance carried forward, each item's stock at each
@@ -917,9 +934,10 @@ the home currency by default.
   Every ledger balances.
 - **Profit and Loss**: income and expenses for a period, with cost of
   goods sold shown apart. It can be broken down by two nested axes at
-  once (Item, Location, Consolidated or any hierarchy), either narrowed
-  to one value. An account falls along an axis by its product's value,
-  or as unassigned.
+  once (Item, Location, Consolidated, any hierarchy, or Profit Center
+  when the business has profit centres), either narrowed to one value.
+  An account falls along an axis by its product's value (for Profit
+  Center, its own), or as unassigned.
 - **Balance Sheet**: assets, liabilities and equity at a date, as a
   tree with totals rolled up.
 - **Ledger comparison**: two ledgers side by side (Actual against a
@@ -1165,6 +1183,7 @@ them all. Their figures are the expected results.
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
+| `profit-centers` | Profit centres: Downtown and Airport each sell lager the business bought (50 at $3.00). Downtown sells 10 at $5.00, Airport 5; the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*. |
 | `profit-and-loss-by-division-and-category` | The Profit and Loss groups by two hierarchies at once: here each division, and within it each category. Only Warehouse B Division sold anything. |
 | `purchase-order-known-suppliers` | Choosing the item on a Purchase Order narrows the providers to the item's known suppliers, the preferred one chosen and its price filled in; "Show all providers" opens the full list. |
 | `replay-a-recording` | Replaying a recording: what an administrator did, recorded by the backend (startRecording, stopRecording) as "Call" rows, made again on a new database. On the pages each call is made by its screen where one makes it; the purchase with two lines has none, so it goes through the API on every path. The shop then has the same profit and loss. |
@@ -1183,6 +1202,11 @@ them all. Their figures are the expected results.
 
 - A posting is refused unless it balances in every unit; a locked
   period refuses postings; references are unique per ledger.
+- Profit centres: a name is used once; a session can only work in one
+  of its business's; sales and their cost nest under the session's
+  profit centre, stock does not; Profit Center is an axis of the Profit
+  and Loss; the close sends each profit centre's net to its own
+  retained earnings and reports it.
 - Classification is data: hierarchies group locations, contacts and
   addresses, and rules stated in them limit where locations sell,
   restock and transfer.

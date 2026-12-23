@@ -262,7 +262,8 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
   core finds the location under that business's `Locations`.
 - `getActiveLedger`, `getProfitCenters` and
   `setSessionProfitCenter` back the Session screen's ledger and Profit
-  Center pickers.
+  Center pickers; `createProfitCenter` adds one (Business Structure,
+  Profit Centers).
 - `getUserRoleMatrix`/`setUserRoleInBusiness` are the per-business
   User × Role matrix, beside the global `getUsers`/`setUserRolesApi`.
 - `ItemSourceInput.currency`: `null` means the business's own home
@@ -623,7 +624,11 @@ business is created, moved by a rollover; `docs/active-ledger-design.md`).
 
 **Profit Centers** (`docs/profit-centers-design.md`): with none, the
 picker is not shown and the session stores no Profit Center
-(`undefined`, not an empty value).
+(`undefined`, not an empty value). With one chosen, `chooseSession`
+tells the backend (`setSessionProfitCenter`), and the layout tells it
+again whenever it tells it the business, so a backend that has
+forgotten the session (restarted) still posts into the profit center
+the page shows.
 
 **Translation**: elsewhere `translations` follows
 `session.current.languageName`; there is no session while picking one,
@@ -989,7 +994,8 @@ the Entity Tree and Locations.
 An editable picture of one business's locations and employees, its hierarchies of locations and of items, and their
 values, using the same calls as the Locations, Setup → Hierarchies,
 Business Setup and Items screens. It is a generated `forms` screen in
-three tabs: Org Chart, Item Hierarchies and Other Hierarchies. Any of
+four tabs: Org Chart, Item Hierarchies, Other Hierarchies and Profit
+Centers. Any of
 them can be left alone; a business may have no locations and no
 hierarchies at all.
 
@@ -1020,6 +1026,15 @@ and an employee's **Reports to…** sets their manager
 (`setPickedManager`). Under them are the forms for a new location and
 a new value of the hierarchy shown. Nothing about departments is built
 in: a team or a workshop is a value of a hierarchy the business makes.
+
+**Profit Centers** lists the business's profit centers
+(`formRecords.profitCentersList`, `getProfitCenters`) and adds one
+(`formActions.addProfitCenter`, `createProfitCenter`; a name the
+business has not used). What a profit center does is in *Core and
+middleware*, "Profit centers".
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "profit-centers" (`shared-fixtures/tests/profit-centers.csv`)
 
 **The item hierarchy** is a group tree of its values (`groupTrees.itemValues`):
 Insert adds a value within the one picked, "New top-level value" one at
@@ -1432,7 +1447,8 @@ All shared application state, as runes:
   the page heading too (`docs/menu-as-entity-tree-plan.md`).
 - **Session** (`session`, `SessionContext`): the chosen business,
   ledger and language, and the Profit Center (`profitCenterId`,
-  `profitCenterName`; `undefined` for a business without any). Nothing
+  `profitCenterName`; `undefined` for a business without any), which
+  the backend's session holds too (`setSessionProfitCenter`). Nothing
   checks that the user may use the business or Profit Center chosen.
   Values read back from storage are cast to `BusinessName`/`LedgerName`
   here.

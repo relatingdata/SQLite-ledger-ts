@@ -1,5 +1,19 @@
 ## Profit Centers — a real, structural subtree inside one business's own CoA
 
+> **Now (core, December 2026).** This design was first built in the original
+> TypeScript middleware, lost when that middleware was retired (7 December
+> 2026), and restored in the core. What the core does is in the Programmer's
+> Manual (*Core and middleware*, "Profit centers") and the functional
+> specification; where this history differs, they are right. Two differences
+> from the phases below: a profit center nests only Income and Expense
+> accounts (Sales Revenue, Cost of Goods Sold, Write-offs and the rest), not
+> Inventory, because stock is counted and costed per item and location and a
+> value split by profit center would leave its quantity behind; and the
+> session that carries it is the backend's (`setSessionProfitCenter`,
+> `switchSession`), which the Session page and the layout keep in step with
+> the page. Phases D and E below are still to come. The rest of this document
+> is the history, with file names of code that no longer exists.
+
 Per direct instruction: designed and documented fully here before any code changes,
 not built first and explained after — the same discipline `docs/session-business-context.md`
 already followed for the session-context work this design leans on directly.

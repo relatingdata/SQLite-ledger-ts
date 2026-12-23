@@ -1127,3 +1127,40 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   await ok('clockOutOfProject', 'Jordan', B, 'Actual');
   assert.equal(await ok('getOpenProjectClock', 'Jordan'), 'ok,');
 });
+
+test('a profit center nests the sales, cost of goods sold and other income and expense of whoever works in it under its own name, and closes to its own retained earnings', async () => {
+  const token = await signIn();
+  assert.equal((await call(token, 'createBusiness', 'Shops', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
+  assert.equal((await call(token, 'switchSession', 'Shops', 'Actual')).body, 'ok');
+  assert.equal((await call(token, 'getProfitCenters', '')).body, 'ok\nid,name\n');
+
+  assert.match((await call(token, 'createProfitCenter', '', 'Downtown')).body, /^ok,\d+,Downtown$/);
+  assert.deepEqual(await call(token, 'createProfitCenter', '', 'Downtown'), { status: 400, body: 'error,"There is already a profit center named ""Downtown""."' });
+  assert.deepEqual(await call(token, 'createProfitCenter', '', ' '), { status: 400, body: 'error,Name the profit center.' });
+  assert.match((await call(token, 'createProfitCenter', '', 'Airport')).body, /^ok,\d+,Airport$/);
+  assert.match((await call(token, 'getProfitCenters', '')).body, /^ok\nid,name\n\d+,Downtown\n\d+,Airport\n$/);
+  assert.equal((await call(token, 'setSessionProfitCenter', 'Nowhere')).status, 404);
+
+  // Stock is the business's; what it sells and what that cost are the
+  // profit center's the session works in.
+  assert.equal((await call(token, 'createUncategorizedItem', '', 'Ice')).body, 'ok');
+  assert.equal((await call(token, 'cashPurchaseSimple', '', '', 'Ice', '50', '100', '')).body, 'ok');
+  assert.equal((await call(token, 'setSessionProfitCenter', 'Downtown')).body, 'ok');
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '10', '200', '')).body, 'ok');
+  assert.equal((await call(token, 'setSessionProfitCenter', 'Airport')).body, 'ok');
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '5', '200', '')).body, 'ok');
+  assert.equal((await call(token, 'setSessionProfitCenter', '')).body, 'ok');
+  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '1', '200', '')).body, 'ok');
+  const tb = (await call(token, 'getTrialBalance')).body;
+  for (const line of [/Ice \\u\{2014\} Downtown,,0,2000,/, /Ice \\u\{2014\} Airport,,0,1000,/, /Ice \\u\{2014\} Downtown,,1000,0,/, /Ice \\u\{2014\} Airport,,500,0,/, /\d+,Ice,,3400,0,/]) assert.match(tb, line);
+  assert.match((await call(token, 'getAxisValues', '', '')).body, /Profit Center,Downtown,account\nProfit Center,Airport,account\n/);
+  const byCenter = (await call(token, 'getProfitAndLossByAxis', '', '', 'Profit Center', 'Consolidated')).body;
+  assert.match(byCenter, /Airport,/);
+  assert.match(byCenter, /Downtown,/);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const preview = (await call(token, 'previewCloseBooks', '', '', today, 'Retained Earnings')).body;
+  assert.match(preview, /Retained Earnings,,-100"",""Retained Earnings \(Airport\),,-500"",""Retained Earnings \(Downtown\),,-1000"""/);
+  assert.equal((await call(token, 'closeBooks', '', '', today, 'Retained Earnings')).body, `ok,CLOSE-${today},1600,6,,""",100"",""Airport,500"",""Downtown,1000"""`);
+  assert.match((await call(token, 'getTrialBalance')).body, /Retained Earnings,,0,100,,false"",""\d+,Retained Earnings \(Airport\),,0,500,,false"",""\d+,Retained Earnings \(Downtown\),,0,1000,/);
+});

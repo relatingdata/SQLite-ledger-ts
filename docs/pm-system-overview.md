@@ -72,8 +72,9 @@ On 7 December 2026 the original middleware (TypeScript over its own SQL
 schema) was retired and the core became the only backend. Of its 317
 calls, 78 are not calls of the core. Each is below: replaced (by what),
 removed on purpose (a built-in classification made the business's own
-data), or lost in the change and being restored, each as a posting rule
-wherever it moves money or stock.
+data), lost in the change and being restored, or restored (each lost
+feature is restored the way the core does everything, with a posting
+rule wherever it moves money or stock).
 
 | Old call | Status | Now |
 |---|---|---|
@@ -90,7 +91,7 @@ wherever it moves money or stock.
 | createMilestone | replaced | made by accepting a proposal (its invoicing milestone) |
 | createPlantItem | replaced | `createPlantItemSimple` |
 | createProduct | removed on purpose | product shapes (`defineProductShape`) |
-| createProfitCenter | lost | being restored: profit centres |
+| createProfitCenter | restored | `createProfitCenter` (Core and middleware, "Profit centers") |
 | createPrototype | replaced | `createPrototypeSimple` |
 | deleteDepartment | removed on purpose | departments retired |
 | deleteEmployeeDepartment | removed on purpose | departments retired |
