@@ -1003,7 +1003,10 @@ the home currency by default.
 - **The menu** is application data, by section: General Ledger,
   Accounts Receivable, Accounts Payable, Cash, Stock, HR, Reports,
   Setup and so on. A screen not yet implemented is shown marked with a
-  caution sign, never hidden.
+  caution sign, never hidden by the application. A business can rename,
+  hide or move up any section or link for all its users, and a user for
+  themselves alone (a user's change over the business's); Reset puts it
+  back as the application has it (`/setup/menu`).
 - **Keyboard.** Arrow keys move along the top bar and sidebar. Esc
   returns from the panel to the sidebar, asking first when there is an
   unsaved edit.
@@ -1100,6 +1103,7 @@ description are those the user sees, in their language.
 | `/setup/translations` | Translations | Every real word or phrase this application uses, and its own, current translation into each real, existing language — add a new language below, or edit any word directly. | Add a new word; Add a new language |
 | `/setup/tree` | Entity Tree | Every entity in the system, in hierarchy order — the whole application (chart of accounts, business reports, languages, vocabulary, businesses/ledgers) is one tree, walked here directly from <code>parent_id</code>. |  |
 | `/setup/users` | Users |  | Roles per business; New user |
+| `/setup/menu` | Menu | The menu as this business sees it: rename an item, hide it, or move it up, for the whole business or just for you. | Menu items; Rename or hide an item |
 | `/setup/vocabulary` | Vocabulary | Some real, business concepts already have more than one, real, valid English name — pick which one this business prefers to see everywhere, not just in the menu. |  |
 | `/setup/yearend` | Year End Close | A real, one-time close: zeros every real income and expense account, posting the real, net difference into a real equity account as one, single, balanced entry. | Close the books; State the year in the home currency; Roll over to a new period |
 | `/shipping` | Shipping | A Stock Dispatch shipped: its carrier, its tracking number and the freight paid for it, then delivered. | Ship a dispatch; Shipments |
@@ -1187,6 +1191,7 @@ them all. Their figures are the expected results.
 | `loans` | 80 less a $120 fee spread over the instalments, is repaid by now. A $100,000 mortgage drawn on 1 January 2026 over 20 years at 5% has $10,000 repaid early in June, its interest since the June instalment accrued at 30 June (and reversed the next day), and is paid out in November: the December instalment already posted is reversed. |
 | `location-addresses-by-keyboard` | A location's addresses and phone numbers are added and removed with the keyboard alone (Insert, Delete), with no Add or Remove buttons. |
 | `location-has-no-built-in-classification` | A location is made with a name and a timezone only: the application builds in no location type (Retail, Warehouse) and no city class; a city is only a line of a postal address. Any classification of locations is a hierarchy the user defines. |
+| `menu-changes` | Vocabulary is renamed Words for the whole business and the sidebar shows it; Accounts Receivable is moved to the top; Reset puts Vocabulary back. |
 | `overpayment-credit-note` | A receipt with no allocation given settles the customer's invoices automatically, the oldest first, in full and then in part; what is left over becomes a credit note. The credit note is used on the next invoice before the next receipt, and the statement shows it while any of it is left. A payment to a provider with nothing outstanding becomes a credit note from them. |
 | `payable-batch` | Payable Batch: a bill saved as a draft awaits approval; approving it on the batch screen posts it to the expense account chosen. |
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |

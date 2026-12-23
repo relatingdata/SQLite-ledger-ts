@@ -1214,3 +1214,39 @@ test('a proposal\'s lines are added to and changed after it is made, its order f
   assert.match((await call(token, 'getAccounts', '', '')).body, /\nOak St Trust,Asset,Accounts Receivable,false,true,,700000,/);
   assert.deepEqual(await call(token, 'addQuotationLine', 'PROP-1', 'Material', 'Roof', '1', 'lot', '1', '', ''), { status: 400, body: 'error,"""PROP-1"" is accepted: its lines cannot change."' });
 });
+
+test('the menu is the business\'s and the user\'s own: an item renamed, hidden or moved up, and put back, nothing removed', async () => {
+  const token = await signIn();
+  assert.equal((await call(token, 'createBusiness', 'Menu Shop', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
+  assert.equal((await call(token, 'switchSession', 'Menu Shop', 'Actual')).body, 'ok');
+  const items = async () => readCsv((await call(token, 'getMenuItems')).body.slice(3));
+  const tree = async () => (await call(token, 'getMenuTree', '')).body;
+  const before = await items();
+  const ledger = before.find((m) => m.section === '' && m.own_label === 'General Ledger')!;
+  const journal = before.find((m) => m.section === 'General Ledger' && m.own_label === 'General Journal')!;
+  const sections = before.filter((m) => m.section === '');
+  assert.equal(sections[0].key, ledger.key);
+
+  // Renamed for the business, hidden for this user alone.
+  assert.equal((await call(token, 'setMenuOverride', journal.key, 'business', 'Journal', 'false')).body, 'ok');
+  assert.match(await tree(), /,\/post,Journal,/);
+  assert.equal((await call(token, 'setMenuOverride', journal.key, 'user', 'Journal', 'true')).body, 'ok');
+  assert.doesNotMatch(await tree(), new RegExp(`,${journal.key},`));
+  let now = (await items()).find((m) => m.key === journal.key)!;
+  assert.deepEqual([now.label, now.hidden, now.changed_by], ['Journal', 'true', 'user']);
+
+  // The second section moved up becomes the first.
+  assert.equal((await call(token, 'reorderEntities', sections[1].key, 'up')).body, 'ok');
+  assert.equal((await items()).filter((m) => m.section === '')[0].key, sections[1].key);
+  assert.equal((await call(token, 'reorderEntities', sections[1].key, 'sideways')).status, 400);
+  assert.deepEqual(await call(token, 'setMenuOverride', '1', 'business', 'x', 'false'), { status: 400, body: 'error,Only a menu section or link is changed here.' });
+
+  // Put back: the user's change cleared, then the business's.
+  assert.equal((await call(token, 'deleteMenuOverride', journal.key, 'user')).body, 'ok');
+  now = (await items()).find((m) => m.key === journal.key)!;
+  assert.deepEqual([now.label, now.hidden, now.changed_by], ['Journal', 'false', 'business']);
+  assert.equal((await call(token, 'deleteMenuOverride', journal.key, 'business')).body, 'ok');
+  assert.equal((await call(token, 'deleteMenuOverride', sections[1].key, 'business')).body, 'ok');
+  now = (await items()).find((m) => m.key === journal.key)!;
+  assert.deepEqual([now.label, now.hidden, now.changed_by], ['General Journal', 'false', '']);
+});

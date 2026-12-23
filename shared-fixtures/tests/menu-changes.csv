@@ -1,0 +1,18 @@
+# The menu is the business's own: on Configuration > Menu, Vocabulary is
+# renamed Words for the whole business, and the sidebar shows the new
+# name once the menu is loaded again; Accounts Receivable is moved up to
+# the top; Reset puts Vocabulary back as the application has it. Nothing
+# is removed.
+"Include","../common/business.csv"
+"Open Page","/setup/menu"
+"Select Option","fieldset:has(> legend:text-is('Item')) select","Configuration › Vocabulary"
+"Fill","fieldset:has(> legend:text-is('Shown as')) input","Words"
+"Click","button:text-is('Save')"
+"Page Shows","table","Words"
+"Open Page","/setup/vocabulary"
+"Page Shows","aside.sidebar","Words"
+"Open Page","/setup/menu"
+"Click","tr:has-text('Accounts Receivable') >> nth=0 >> button:text-is('Up')"
+"Page Shows","table tbody tr >> nth=0","Accounts Receivable"
+"Click","tr:has-text('Words') >> button:text-is('Reset')"
+"Page Lacks","table","Words"

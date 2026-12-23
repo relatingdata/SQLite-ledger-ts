@@ -6,6 +6,10 @@ Everything an administrator needs to set a business up lives under **Configurati
 
 ![The Configuration landing page.](manual-images/m_configuration_landing.png)
 
+## The menu --- yours to rename, hide and rearrange
+
+**Configuration › Menu** lists every section and link of the menu as this business sees it. Choose an item to give it another name, or to hide it, either for the whole business or just for yourself (your own change wins over the business's). **Up** moves an item one place up; **Reset** puts it back as the application has it --- nothing is ever removed. The menu shows a change the next time it is loaded.
+
 ## Creating a new business
 
 **New Business** creates a brand-new business and its first real ledger, ready to actually transact in immediately --- both a real Actual ledger for ongoing transactions and a real Budget ledger for the same financial year, since a new business genuinely needs both from day one. Only the five, top-level report categories (Asset/Liability/Equity/Income/Expense) are genuinely shared across every business in the application --- the real, named accounts underneath them are country-specific prototypes that already exist. Choosing which existing prototype most closely matches a new business's own country or jurisdiction doesn't create anything new; it simply shows which real accounts already exist to post to.

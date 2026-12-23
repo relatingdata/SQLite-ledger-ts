@@ -89,7 +89,7 @@ application's own screens.
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
   Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
   Card, Language, Ledger, Line, Loan, Location, Location Rule, Menu
-  Link, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
+  Link, Menu Override, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
   Phone Type, Plant, Posting, Prepayment, Product Shape, Profit Share,
   Project, Prototype, Question, Reconciliation, Record, Recurring
   Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Skill,
@@ -769,6 +769,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `deleteTypedAddress` | `name`, `addressType` | row |
 | `deleteTypedContactPerson` | `name`, `contactType` | row |
 | `deleteTypedPhone` | `name`, `phoneType` | row |
+| `deleteMenuOverride` | `menuItemKey`, `scope` | row |
 | `deleteVocabularyPreference` | `conceptName`, `scope`, `scopeId` | row |
 | `deleteVocabularyWord` | `word` | row |
 | `discardDraftInvoice` | `invoiceId` | row |
@@ -845,6 +846,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getLocationCurrencies` | `locationName` | row |
 | `getLocationOpenHours` | `locationName` | table |
 | `getMe` | none | row |
+| `getMenuItems` | | table |
 | `getMenuTree` (no session) | `businessName` | row |
 | `getOpenProjectClock` | `employeeName` | row |
 | `getOrderStatus` | `reference` | row |
@@ -999,6 +1001,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `removePayItem` | `businessName`, `name` | row |
 | `removeTaxRate` | `businessName`, `taxName` | row |
 | `removeStagedLine` | `reference`, `businessName`, `ledger`, `account` | row |
+| `reorderEntities` | `ids`, `direction` | row |
 | `renameAccount` | `businessName`, `ledger`, `oldName`, `newName` | row |
 | `renameEntity` | `id`, `name` | row |
 | `renameEntitySimple` | `businessName`, `oldName`, `newName`, `parentName` | row |
@@ -1050,6 +1053,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setLanguageDirection` | `language`, `direction` | row |
 | `setLocationGroup` | `businessName`, `locationName`, `hierarchyName`, `valueName` | row |
 | `setLocationOpenHours` | `locationName` | row |
+| `setMenuOverride` | `menuItemKey`, `scope`, `label`, `hidden` | row |
 | `setOwnDateFormat` | `dateFormat` | row |
 | `setOwnNumberFormat` | `numberFormat` | row |
 | `setOwnPageSize` | `pageSize` | row |

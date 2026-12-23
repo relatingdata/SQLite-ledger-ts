@@ -95,7 +95,7 @@ rule wherever it moves money or stock).
 | createPrototype | replaced | `createPrototypeSimple` |
 | deleteDepartment | removed on purpose | departments retired |
 | deleteEmployeeDepartment | removed on purpose | departments retired |
-| deleteMenuOverride | lost | being restored: menu changes per business or user |
+| deleteMenuOverride | restored | `deleteMenuOverride` |
 | dispatchItems | replaced | `dispatchOrder`, `transferItems` |
 | dispatchOrderFromPickingList | lost | being restored: picking lists for sales orders |
 | ensureSkill | replaced | `ensureSkillSimple` |
@@ -140,7 +140,7 @@ rule wherever it moves money or stock).
 | postSalesOrder | replaced | `placeSalesOrder` |
 | provisionProjectProfitCenter | replaced | the project's own expense account, made on acceptance |
 | removeStagedLine | restored | `removeStagedLine` |
-| reorderEntities | lost | being restored: menu changes per business or user |
+| reorderEntities | restored | `reorderEntities`: menu sections and links moved up or down |
 | scheduleProjectRecipeLines | replaced | scheduling on acceptance |
 | setEmployeeDepartment | removed on purpose | departments retired |
 | setEntityRelationship | replaced | `registerBankAccount` (its group) |
@@ -148,7 +148,7 @@ rule wherever it moves money or stock).
 | setItemSourceLeadTime | replaced | `addOrUpdateItemSource` (its lead time), restored |
 | setItemStorageOrigin | removed on purpose | the business's own storage hierarchy |
 | setLineType | removed on purpose | a recipe line is Material, Labour or Plant |
-| setMenuOverride | lost | being restored: menu changes per business or user |
+| setMenuOverride | restored | `setMenuOverride` (Configuration › Menu) |
 | stageOrderDispatch | replaced | `dispatchOrder` (the old screens staged and posted at once) |
 | stageOrderReceipt | replaced | `receiveOrder` |
 | stagePurchaseOrder | replaced | `placePurchaseOrder` |

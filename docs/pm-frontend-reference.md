@@ -716,6 +716,22 @@ the opening-balance lines, which accepting posts the same way.
 Tests (*Testing: Unit*, "Running the tests"):
 - "year-end-close-and-rollover" (`shared-fixtures/tests/year-end-close-and-rollover.csv`)
 
+## `/setup/menu` — the business's and the user's own menu
+
+Generated from the forms template. **Menu items** (`formRecords.menuItems`,
+`getMenuItems`) lists every section and link as the business and the user
+see them, hidden ones too, with whose change each carries; **Up** moves
+one a place up (`formActions.moveMenuItemUp`, `reorderEntities`) and
+**Reset** clears both the business's and the user's change
+(`resetMenuItem`, `deleteMenuOverride`). **Rename or hide an item**
+(`changeMenuItem`, `setMenuOverride`) names an item (`sources.menuItemChoices`),
+what it is shown as, whether it is hidden, and for whom (the business, or
+just the user). The layout's menu (`getMenuTree`) shows a change the next
+time it loads it.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "menu-changes" (`shared-fixtures/tests/menu-changes.csv`)
+
 ## `/setup/vocabulary` — per-business word-choice overrides
 
 The page is generated from the forms template, a card per concept with

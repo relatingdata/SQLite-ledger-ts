@@ -654,6 +654,14 @@
                      await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? '', currency), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
                    }")
           (Doc . "/** A currency bought like any item: how much of it, and its total in the home currency. */"))
+        (changeMenuItem :Behaviour
+          (Code . "async (_c, v) => {
+                     if (!v.menuItem) throw new Invalid(t('Choose an item.'));
+                     await setMenuOverride(String(v.menuItem), v.menuScope === 'user' ? 'user' : 'business', String(v.menuLabel ?? ''), v.menuHidden === 'yes');
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** Renames (menuLabel) or hides (menuHidden) the menu item chosen
+                   * (menuItem), for the business or just the user (menuScope). */"))
         (changePassword :Behaviour
           (Code . "async (_c, v) => {
                      if ((v.newPassword ?? '').length < 8) throw new Error('New password must be at least 8 characters.');
@@ -1032,6 +1040,11 @@
                    }")
           (Doc . "/** Moves the item hierarchy's value picked (pickedValue) within another
                    * value (itemMoveTarget), or to the top. */"))
+        (moveMenuItemUp :Behaviour
+          (Code . "async (_c, v) => {
+                     await reorderEntities([Number(v.key)], 'up');
+                   }")
+          (Doc . "/** Moves the menu item chosen (key) one place up. */"))
         (moveOrgBox :Behaviour
           (Code . "async (_c, v) => {
                      if (v.destination === v.picked) throw new Error(t('A value cannot be within itself.'));
@@ -1305,6 +1318,12 @@
           (Doc . "/** Repays part of a loan (repayLoanName) on a day (repayDate), an
                    * amount (repayAmount) from an account (repayFrom); all that is owed
                    * pays it out. */"))
+        (resetMenuItem :Behaviour
+          (Code . "async (_c, v) => {
+                     await deleteMenuOverride(v.key, 'business');
+                     await deleteMenuOverride(v.key, 'user');
+                   }")
+          (Doc . "/** Puts the menu item chosen (key) back as the application has it. */"))
         (retireAddressType :Behaviour
           (Code . "async (c, v) => {
                      await retireContactDetailType(asBusinessName(c.business), 'Address Types', v.key);
@@ -2100,6 +2119,16 @@
                        cells: { rule: r.name, use: t(r.use), hierarchy: t(r.hierarchy), from: r.from ? t(r.from) : t('Any'), to: r.use === 'Point of Sale' ? '' : r.to ? t(r.to) : t('Any'), same: r.same ? t('Same') : '' },
                      }))")
           (Doc . "/** The business's location rules. */"))
+        (menuItems :Behaviour
+          (Code . "async () =>
+                     (await getMenuItems()).map((m) => ({
+                       key: m.key, title: m.label, values: {}, options: {}, readonly: false,
+                       cells: {
+                         section: t(m.section || m.own_label), item: m.section ? t(m.own_label) : '', label: t(m.label),
+                         hidden: m.hidden ? t('Yes') : '', changed: m.changed_by === 'user' ? t('Just me') : m.changed_by === 'business' ? t('The business') : '',
+                       },
+                     }))")
+          (Doc . "/** Every menu section and link, as the business and the user see them. */"))
         (outstandingPurchases :Behaviour
           (Code . "(c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? '', v?.amount ?? '')")
           (Doc . "/** The provider's (party) posted purchases with something outstanding,
@@ -3697,6 +3726,9 @@
         (manufacturers :Behaviour
           (Code . "async (business) => named((await listContacts(asBusinessName(business), 'Manufacturer')).map((name) => ({ name })))")
           (Doc . "/** The manufacturers, by name. */"))
+        (menuItemChoices :Behaviour
+          (Code . "async () => (await getMenuItems()).map((m) => ({ value: m.key, label: m.section ? `${t(m.section)} \u203a ${t(m.own_label)}` : t(m.own_label) }))")
+          (Doc . "/** The menu's sections and links to choose from. */"))
         (numberFormats :Behaviour
           (Code . "async () => ['1,000.00', '1 000.00', '1.000,00', '1000,00', \"1'000.00\", '1000.00'].map((f) => ({ value: f, label: f }))")
           (Doc . "/** How a user's amounts can be written. */"))
@@ -5819,6 +5851,19 @@
         (Takes . "name: string, business: string")
         (- :Parameter (Name . name))
         (- :Parameter (Name . business)))
+      (deleteMenuOverride :Call
+        (Client . deleteMenuOverride)
+        (Do . (lambda (menuItemKey scope)
+                ;; A menu item back as the application has it, for the
+                ;; business or the user: its change cleared (label, hidden
+                ;; and place), kept in its history.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (node (menu-override-node i scope (menu-item menuItemKey))))
+                  (lists:foreach (lambda (r) (relate i (id node) r 'null)) (list #"Label" #"Hidden" #"Position"))
+                  'ok)))
+        (Takes . "menuItemKey: string, scope: 'business' | 'user'")
+        (- :Parameter (Name . menuItemKey))
+        (- :Parameter (Name . scope)))
       (deleteTypedAddress :Call
         (Client . deleteTypedAddress)
         (Do . (lambda (name addressType) (delete-typed (inst session 'undefined 'undefined) name #"Addresses" addressType)))
@@ -7091,6 +7136,31 @@
         (Takes . "locationName: LocationName")
         (- :Parameter (Name . locationName)))
       (getMe :Call (Do . (lambda () (tuple 'row (tl (user-row #"" (map-get session 'user)))))))
+      (getMenuItems :Call
+        (As . table)
+        (Client . getMenuItems)
+        (Do . (lambda ()
+                ;; Every menu section and link, in the order the session's
+                ;; business and user see them, hidden ones too: its key, its
+                ;; section, its own label, the label shown, whether it is
+                ;; hidden, and whose change it carries (user, business or
+                ;; none).
+                (let ((i (inst session 'undefined 'undefined)))
+                  (tuple 'table (list #"key" #"section" #"own_label" #"label" #"hidden" #"changed_by")
+                         (lists:flatmap
+                           (lambda (section)
+                             (let ((own (value-or (id section) #"Label" (name section))))
+                               (cons (menu-item-row i section #"" own)
+                                     (lists:map (lambda (l) (menu-item-row i l own (value-or (id l) #"Label" (name l))))
+                                                (menu-ordered i (id section) #"Menu Link")))))
+                           (menu-ordered i (id (at (list #"Application" #"Menu"))) #"Menu Section"))))))
+        (Takes . "")
+        (- :Field (Name . key))
+        (- :Field (Name . section))
+        (- :Field (Name . own_label))
+        (- :Field (Name . label))
+        (- :Field (Name . hidden) (Type . boolean))
+        (- :Field (Name . changed_by)))
       (getMenuTree :Call
         (Client . getMenuTree)
         (Code . "async (businessName?: string): Promise<MenuSectionRow[]> => {
@@ -7116,20 +7186,24 @@
                    return [...sections.values()];
                  }")
         (Do . (lambda (businessName)
+              ;; The menu, with the business's and the user's changes
+              ;; (setMenuOverride): an item renamed or moved, a hidden one
+              ;; left out.
+              (let ((i (menu-instance session businessName)))
               (tuple 'table (list #"section_key" #"section_label" #"section_hidden" #"link_key" #"link_href" #"link_label" #"link_notImplemented" #"link_isSubheading" #"link_requiredRoles" #"link_hidden")
                  (lists:flatmap
                    (lambda (section)
-                     (let ((label (value-or (id section) #"Label" (name section)))
-                           (links (things (id section) #"Menu Link")))
+                     (let ((label (menu-label i section (value-or (id section) #"Label" (name section))))
+                           (links (lists:filter (lambda (l) (not (menu-hidden? i l))) (menu-ordered i (id section) #"Menu Link"))))
                        (if (=:= links '())
                          (list (list (id section) label 'false #"" #"" #"" #"" #"" #"" 'false))
                          (lists:map (lambda (link)
                                       (let ((v (lambda (r) (value-or (id link) r #""))))
-                                        (list (id section) label 'false (id link) (funcall v #"Href") (funcall v #"Label")
+                                        (list (id section) label 'false (id link) (funcall v #"Href") (menu-label i link (funcall v #"Label"))
                                               (=:= (funcall v #"Not Implemented") #"yes") (=:= (funcall v #"Subheading") #"yes")
                                               (funcall v #"Required Roles") 'false)))
                                     links))))
-                   (things (id (at (list #"Application" #"Menu"))) #"Menu Section")))))
+                   (lists:filter (lambda (sec) (not (menu-hidden? i sec))) (menu-ordered i (id (at (list #"Application" #"Menu"))) #"Menu Section")))))))
         (Doc . "// Converted off the old JSON '/menu' route onto the call protocol.
                 // getMenuTree's two-level sections->links shape arrives flattened (one
                 // row per link, a no-link section as one row with empty link_* fields)
@@ -9534,6 +9608,32 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (reorderEntities :Call
+        (Client . reorderEntities)
+        (Do . (lambda (ids direction)
+                ;; Menu sections or links (ids, comma separated) each moved
+                ;; one place up or down among their siblings, for the
+                ;; session's business: every sibling's place kept as its
+                ;; Position (menu-ordered).
+                (let ((i (inst session 'undefined 'undefined)))
+                  (if (not (lists:member direction (list #"up" #"down"))) (refuse #"Move up or down."))
+                  (lists:foreach
+                    (lambda (key)
+                      (let* ((item (menu-item key))
+                             (siblings (menu-ordered i (map-get item 'parent) (kind-of (id item))))
+                             (ids (lists:map (lambda (n) (id n)) siblings))
+                             (at (index-of (id item) ids))
+                             (to (if (=:= direction #"up") (- at 1) (+ at 1))))
+                        (if (andalso (>= to 1) (=< to (length ids)))
+                          (let ((moved (swap-at at to ids)))
+                            (lists:foreach (lambda (p) (relate i (id (menu-override-node i #"business" (core:get (core) (element 2 p)))) #"Position" (integer_to_binary (element 1 p))))
+                                           (lists:zip (lists:seq 1 (length moved)) moved))))))
+                    (lists:filter (lambda (k) (not (blank? k))) (binary:split ids #"," '(global trim_all))))
+                  'ok)))
+        (Sends . "ids.join(','), direction")
+        (Takes . "ids: number[], direction: 'up' | 'down'")
+        (- :Parameter (Name . ids))
+        (- :Parameter (Name . direction)))
       (repayLoan :Call
         (Client . repayLoan)
         (Do . (lambda (businessName ledger name repaymentDate amountMinor paidFrom)
@@ -10071,6 +10171,23 @@
         (Sends . locationName)
         (Takes . "locationName: LocationName, hours: OpenHoursLine[]")
         (- :Parameter (Name . locationName)))
+      (setMenuOverride :Call
+        (Client . setMenuOverride)
+        (Do . (lambda (menuItemKey scope label hidden)
+                ;; A menu section or link renamed (a blank label: its own
+                ;; name) or hidden, for the session's business or for its
+                ;; user alone (scope business or user).
+                (let* ((i (inst session 'undefined 'undefined))
+                       (node (menu-override-node i scope (menu-item menuItemKey))))
+                  (relate i (id node) #"Label" (if (blank? label) 'null (string:trim label)))
+                  (relate i (id node) #"Hidden" (if (lists:member hidden (list #"true" #"yes")) 'true 'null))
+                  'ok)))
+        (Sends . "menuItemKey, scope, label, String(hidden)")
+        (Takes . "menuItemKey: string, scope: 'business' | 'user', label: string, hidden: boolean")
+        (- :Parameter (Name . menuItemKey))
+        (- :Parameter (Name . scope))
+        (- :Parameter (Name . label))
+        (- :Parameter (Name . hidden)))
       (setOwnDateFormat :Call
         (Client . setOwnDateFormat)
         (Do . (lambda (dateFormat) (set-own session #"Date Format" dateFormat)))
@@ -13173,6 +13290,12 @@
                 (let* ((start (map-get (income-tax-settings i) 'start))
                        (last (if (blank? year-end) (year-end (today) start) year-end)))
                   (tuple (next-day (year-end (shift-day last -370) start)) last)))))
+      (index-of :Function
+        (Do . (lambda (x xs)
+                ;; Where X is in XS, from 1; 0 when it is not.
+                (case (lists:search (lambda (p) (=:= (element 2 p) x)) (lists:zip (lists:seq 1 (length xs)) xs))
+                  ((tuple 'value (tuple n _)) n)
+                  ('false 0)))))
       (inst :Function
         (Do . (lambda (session business ledger)
                 ;; The instance a call is served by: the business and ledger
@@ -13720,6 +13843,73 @@
                     (_ (map 'name name 'kind 'onHandAt 'price (if (=:= arg #"cost") 'cost 'retail))))))))
       (memo-account :Function
         (Do . (lambda (i group product) (product-under i (folder i (list #"Memorandum" group)) product 'undefined))))
+      ("menu-changed?" :Function
+        (Do . (lambda (node)
+                (andalso (=/= node 'undefined)
+                         (lists:any (lambda (r) (=/= (value (id node) r) 'undefined)) (list #"Label" #"Hidden" #"Position"))))))
+      ("menu-hidden?" :Function
+        (Do . (lambda (i item) (=/= (menu-override i item #"Hidden") 'undefined))))
+      (menu-instance :Function
+        (Do . (lambda (session business-name)
+                ;; The instance whose menu changes apply: the business named,
+                ;; else the session's; none for the Global Business or before
+                ;; a business is chosen.
+                (case (catch (inst session business-name 'undefined))
+                  ((= (tuple 'instance _ _ _ _) i)
+                   (if (=:= (name (business-of i)) (global-business)) 'undefined i))
+                  (_ 'undefined)))))
+      (menu-item :Function
+        (Do . (lambda (key)
+                ;; A menu section or link, by its id.
+                (let ((n (entity-by-id key)))
+                  (if (not (lists:member (kind-of (id n)) (list #"Menu Section" #"Menu Link")))
+                    (refuse #"Only a menu section or link is changed here."))
+                  n))))
+      (menu-item-row :Function
+        (Do . (lambda (i item section own)
+                (let ((changed (cond ((menu-changed? (menu-override-at i #"user" item)) #"user")
+                                     ((menu-changed? (menu-override-at i #"business" item)) #"business")
+                                     ('true #""))))
+                  (list (integer_to_binary (id item)) section own (menu-label i item own) (menu-hidden? i item) changed)))))
+      (menu-label :Function
+        (Do . (lambda (i item own) (case (menu-override i item #"Label") ('undefined own) (l l)))))
+      (menu-ordered :Function
+        (Do . (lambda (i parent kind)
+                ;; The menu sections (or a section's links) in the order the
+                ;; business sees them: each by its Position (setMenuOverride,
+                ;; reorderEntities), else where it stands in the application.
+                (let ((items (things parent kind)))
+                  (lists:map (lambda (p) (element 2 p))
+                    (lists:sort (lists:map (lambda (p)
+                                             (let (((tuple n item) p))
+                                               (tuple (case (menu-override i item #"Position") ('undefined n) (v (binary_to_integer v))) item)))
+                                           (lists:zip (lists:seq 1 (length items)) items))))))))
+      (menu-override :Function
+        (Do . (lambda (i item relation)
+                ;; A menu item's change of one kind: the user's, else the
+                ;; business's; undefined with no instance or no change.
+                (if (=:= i 'undefined) 'undefined
+                  (case (menu-override-value (menu-override-at i #"user" item) relation)
+                    ('undefined (menu-override-value (menu-override-at i #"business" item) relation))
+                    (v v))))))
+      (menu-override-at :Function
+        (Do . (lambda (i scope item)
+                ;; The node keeping a menu item's change, if there is one.
+                (let ((root (case scope
+                              (#"business" (existing-branch i #"Menu Overrides"))
+                              (_ (child (core:user i) #"Menu Overrides")))))
+                  (if (=:= root 'undefined) 'undefined (child (id root) (integer_to_binary (id item))))))))
+      (menu-override-node :Function
+        (Do . (lambda (i scope item)
+                ;; The node keeping a menu item's change for the business or
+                ;; the user, made if new.
+                (let ((root (case scope
+                              (#"business" (branch i #"Menu Overrides"))
+                              (#"user" (ensure i #"Menu Overrides" (core:user i)))
+                              (_ (refuse #"A menu change is for the business or the user.")))))
+                  (thing i (integer_to_binary (id item)) (id root) #"Menu Override")))))
+      (menu-override-value :Function
+        (Do . (lambda (node relation) (if (=:= node 'undefined) 'undefined (value (id node) relation)))))
       (mirror :Function
         (Do . (lambda (from to account)
                 ;; The account in another ledger in the same place, with the
@@ -16301,6 +16491,12 @@
                 (let ((income (sum (lambda (b) (if (=:= (element 2 b) #"Income") (- (element 3 b)) 0)) balances))
                       (expense (sum (lambda (b) (if (=:= (element 2 b) #"Expense") (element 3 b) 0)) balances)))
                   (tuple income expense (- income expense))))))
+      (swap-at :Function
+        (Do . (lambda (a b xs)
+                ;; XS with its Ath and Bth (from 1) swapped.
+                (let ((x (lists:nth a xs)) (y (lists:nth b xs)))
+                  (lists:map (lambda (p) (let (((tuple n v) p)) (cond ((=:= n a) y) ((=:= n b) x) ('true v))))
+                             (lists:zip (lists:seq 1 (length xs)) xs))))))
       (table-percents :Function
         (Do . (lambda (table)
                 ;; A table's percentages, comma separated.
@@ -17135,6 +17331,7 @@
         (a0 :Field (Name . timezone) (Relation . Timezone)))
       ("Location Rule")
       ("Menu Link")
+      ("Menu Override")
       ("Menu Section" (Ordered > /Root/Active))
       (Milestone)
       (Parameter)
@@ -17337,6 +17534,7 @@
           (Href . "/setup/vocabulary")
           (Label . Vocabulary)
           ("Required Roles" . Administrator))
+        (- :"Menu Link" (Href . "/setup/menu") (Label . Menu) ("Required Roles" . Administrator))
         (- :"Menu Link"
           (Href . "/setup/translations")
           (Label . Translations)
@@ -23102,6 +23300,42 @@
             (Empty . "(none)")
             (Label . "Bound to")
             (Name . lineHierarchy))))
+      ("/setup/menu" :Screen
+        (Intro . "The menu as this business sees it: rename an item, hide it, or move it up, for the whole business or just for you. Nothing is removed: Reset puts an item back as the application has it. The menu shows a change the next time it is loaded.")
+        (Template . forms)
+        (Title . Menu)
+        (- :Section
+          (Action . moveMenuItemUp)
+          (Columns . "section=Section item=Item label=Shown_as hidden=Hidden changed=Changed_for")
+          (Each . menuItems)
+          ("Empty Text" . "No menu.")
+          (Name . items)
+          ("Other Action" . resetMenuItem)
+          ("Other Label" . Reset)
+          ("Submit Label" . Up)
+          (Title . "Menu items"))
+        (- :Section
+          (Action . changeMenuItem)
+          (Name . change)
+          ("Submit Label" . Save)
+          (Title . "Rename or hide an item")
+          (a0 :Field
+            (Choices . menuItemChoices)
+            (Control . select)
+            (Empty . "Select\u2026")
+            (Label . Item)
+            (Name . menuItem))
+          (a1 :Field
+            (Label . "Shown as")
+            (Name . menuLabel)
+            (Placeholder . "blank for its own name")
+            (Reset . yes))
+          (a2 :Field (Control . checkbox) (Label . Hidden) (Name . menuHidden))
+          (a3 :Field
+            (Control . select)
+            (Label . For)
+            (Name . menuScope)
+            (Options . "business=The_business user=Just_me"))))
       ("/setup/new-business" :Screen
         (Intro . "Creates a brand-new business and its Actual and Budget ledgers, ready to transact in. Its business type is its chart of accounts: a sole trader, a partnership and a company each record their owners differently, so their equity accounts differ; the rest of the chart is the same. The accounts of the business type chosen are listed below.")
         (State . newBusiness)
