@@ -141,7 +141,7 @@ down.
 | Stock Dispatch (`/stock/stock-dispatch`) | `dispatchOrder` |
 | Stock Transfer (`/stock/transfer`) | `transferItems` |
 | Stock Take (`/stock/stock-take`) | `completeStockTake` |
-| Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems` |
+| Write-offs & Expiration (`/stock/write-offs`) | `writeOffItems`, `receiveLot`, `consumeFromLots` (Use stock from its lots), `getExpiringStock` |
 | HR wage payment (`/hr`) | `payEmployeeWages` |
 | Recurring transactions (`/post`, recurring; listed on `/recurring`, `listRecurringJournals`) | `createRecurringJournal` |
 | Exchange Rates (`/exchange-rates`) | `setCurrencyExchangeRate`, `buyCurrency`, `sellCurrency` |

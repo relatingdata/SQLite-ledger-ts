@@ -352,6 +352,11 @@
         (a0 :Field (Name . businessName))
         (a1 :Field (Name . locationName))
         (a2 :Field (Name . groups)))
+      ("Check Lot Held" :Step (Check . lot_held_is) (Mode . api)
+        (a0 :Field (Name . itemName))
+        (a1 :Field (Name . lotNumber))
+        (a2 :Field (Name . quantity))
+        (a3 :Field (Name . asOfDate)))
       ("Check P&L By Item" :Step
         (Check . profit_and_loss_by_item_single_row)
         (Path . "/reports/profit-and-loss")
@@ -1057,6 +1062,39 @@
         (a4 :Field (Field . storageHierarchy) (Name . hierarchyName) (Type . select))
         (a5 :Field (Field . storageValue) (Name . storageValue) (Type . select))
         (a6 :Field (Name . ledger)))
+      ("Receive Lot" :Step
+        (Call . receiveLot)
+        (Path . "/stock/write-offs")
+        (Submits . "button:has-text('Receive lot')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Name . ledger))
+        (a2 :Field
+          (Name . reference)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Reference')) input"))
+        (a3 :Field
+          (Name . itemName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Item')) select")
+          (Type . select))
+        (a4 :Field
+          (Name . location)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Location')) select")
+          (Type . select))
+        (a5 :Field
+          (Name . lotHierarchy)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Hierarchy')) select")
+          (Type . select))
+        (a6 :Field
+          (Name . lotNumber)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Lot number')) input"))
+        (a7 :Field
+          (Name . receivedDate)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Received date')) input"))
+        (a8 :Field
+          (Name . expirationDate)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Expiration date')) input"))
+        (a9 :Field
+          (Name . quantity)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Receive a lot')) fieldset:has(> legend:text-is('Quantity')) input")))
       ("Receive Stock Quantity" :Step (Call . receiveStockQuantitySimple) (Mode . api)
         (a0 :Field (Name . reference))
         (a1 :Field (Name . businessName))
@@ -1448,6 +1486,26 @@
       (Upload :Step (Mode . ui)
         (a0 :Field (Name . selector))
         (a1 :Field (Name . file)))
+      ("Use Stock From Lots" :Step
+        (Call . consumeFromLots)
+        (Path . "/stock/write-offs")
+        (Submits . "button:has-text('Use from lots')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Name . ledger))
+        (a2 :Field
+          (Name . reference)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Use stock from its lots')) fieldset:has(> legend:text-is('Reference')) input"))
+        (a3 :Field
+          (Name . itemName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Use stock from its lots')) fieldset:has(> legend:text-is('Item')) select")
+          (Type . select))
+        (a4 :Field
+          (Name . location)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Use stock from its lots')) fieldset:has(> legend:text-is('Location')) select")
+          (Type . select))
+        (a5 :Field
+          (Name . quantity)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Use stock from its lots')) fieldset:has(> legend:text-is('Quantity')) input")))
       ("Write Off Debt" :Step
         (Call . writeOffDebt)
         (Opens . "button:text-is('Write Off')")

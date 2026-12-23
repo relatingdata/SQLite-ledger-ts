@@ -257,6 +257,7 @@ import {
   setMenuOverride,
   deleteMenuOverride,
   reorderEntities,
+  consumeFromLots,
   getRestockPickingList,
   confirmRestockPickedLine,
   dispatchRestockRun,

@@ -82,6 +82,7 @@ paid for it.
 
 ### Write-offs and stock found
 
+- **Lots.** On **Write-offs & Expiration**, stock can be received as a lot (a batch number in a hierarchy you make, with its received and expiry dates), and **Use stock from its lots** takes a quantity from the lot that expires first, then the next, and says what came from which lot. The Expiring Stock list shows what each lot still holds.
 - **Write-offs** (broken, lost or expired stock) are costed the same way,
   oldest first.
 - **Stock found** at a count during the year, that the books did not

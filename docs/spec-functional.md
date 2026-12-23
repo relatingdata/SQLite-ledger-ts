@@ -257,6 +257,7 @@ line of zero is left out, and no account is opened for it.
 | `stock-dispatch` | item, location, quantity | Units Sold | On Hand |
 | `stock-transfer` | item, from, to, quantity | the destination's On Hand and Inventory (the source's cost layers carried) | the source's |
 | `write-off` | item, quantity, location (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand; Inventory |
+| `lot-consumption` | the lot, quantity (`CONSUME-<item>` unless given) | Consumed the quantity | the lot's On Hand the quantity |
 | `stock-issue` | item, location, quantity, into account | Issued the quantity; the account the cost | On Hand; Inventory |
 | `count` | a stock count's difference and value (`STOCKTAKE-…`, `YEAR-END-COUNT-…`) | On Hand the difference; Inventory the value | Count Adjustment; Write-offs |
 | `assembly` | assembly item, quantity, from and to locations (`ASSEMBLY-…`) | the assembly's On Hand at the destination and Inventory the materials' cost; each material's Assembled | each material's On Hand and Inventory at the source; the assembly's Assembled |
@@ -387,7 +388,9 @@ line of zero is left out, and no account is opened for it.
   from another (§ 3.2).
 - **Lots.** Stock may be received as a lot, a value of a hierarchy the
   business names, with its received and expiry dates. A report lists
-  lots expiring within a number of days.
+  lots expiring within a number of days. Stock used from its lots is
+  taken from the lot that expires first, then the next; using more than
+  the lots hold is refused.
 - **Recipes.** An item's recipe (its bill of materials) has lines of
   three kinds: **Material** (an item used up), **Labour** (a skill's
   hours) and **Plant** (equipment's hours). Each line has a quantity, a
@@ -1191,6 +1194,7 @@ them all. Their figures are the expected results.
 | `loans` | 80 less a $120 fee spread over the instalments, is repaid by now. A $100,000 mortgage drawn on 1 January 2026 over 20 years at 5% has $10,000 repaid early in June, its interest since the June instalment accrued at 30 June (and reversed the next day), and is paid out in November: the December instalment already posted is reversed. |
 | `location-addresses-by-keyboard` | A location's addresses and phone numbers are added and removed with the keyboard alone (Insert, Delete), with no Add or Remove buttons. |
 | `location-has-no-built-in-classification` | A location is made with a name and a timezone only: the application builds in no location type (Retail, Warehouse) and no city class; a city is only a line of a postal address. Any classification of locations is a hierarchy the user defines. |
+| `lots` | Yoghurt arrives in two batches, B-7 (12, expiring 20 December 2026) and B-8 (10, expiring 10 January 2027); using 15 takes all of B-7 and 3 of B-8, leaving 7 of B-8. |
 | `menu-changes` | Vocabulary is renamed Words for the whole business and the sidebar shows it; Accounts Receivable is moved to the top; Reset puts Vocabulary back. |
 | `overpayment-credit-note` | A receipt with no allocation given settles the customer's invoices automatically, the oldest first, in full and then in part; what is left over becomes a credit note. The credit note is used on the next invoice before the next receipt, and the statement shows it while any of it is left. A payment to a provider with nothing outstanding becomes a credit note from them. |
 | `payable-batch` | Payable Batch: a bill saved as a draft awaits approval; approving it on the batch screen posts it to the expense account chosen. |

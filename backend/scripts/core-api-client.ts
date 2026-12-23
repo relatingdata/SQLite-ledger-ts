@@ -303,6 +303,9 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   },
   // How much of a counterparty's currency the business holds.
   currency_held: async (a, api) => (await api.must('currencyShortfall', [a.businessName, a.ledger, a.counterparty, '0'])).row[1] === a.heldMinor,
+  // What a lot still holds (any lot expiring within ten years of the date).
+  lot_held_is: async (a, api) =>
+    (await api.must('getExpiringStock', [a.asOfDate, '3650'])).table.some((r) => r.item === a.itemName && r.lot_number === a.lotNumber && r.quantity_on_hand === a.quantity),
   // An account's balance, by name.
   account_balance_is: async (a, api) => (await api.must('getAccountBalance', [a.businessName, a.ledger, a.account, ''])).row[0] === a.balanceMinor,
   // What is left of a credit note.

@@ -1,0 +1,12 @@
+# Lots, first expiring first used: yoghurt arrives in two batches, a
+# Batch being a hierarchy the business makes - B-7 (12, expiring 20
+# December 2026) and B-8 (10, expiring 10 January 2027). Using 15 takes
+# all 12 of B-7 and 3 of B-8, so 7 are left, all of B-8.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Item No Category","${business}","Yoghurt"
+"Create Hierarchy","${business}","Batch","Items","@api"
+"Receive Lot","${business}","Actual","LOT-7","Yoghurt","${location}","Batch","B-7","2026-12-01","2026-12-20","12"
+"Receive Lot","${business}","Actual","LOT-8","Yoghurt","${location}","Batch","B-8","2026-12-05","2027-01-10","10"
+"Use Stock From Lots","${business}","Actual","USE-1","Yoghurt","${location}","15"
+"Check Lot Held","Yoghurt","B-8","7","2026-12-16"

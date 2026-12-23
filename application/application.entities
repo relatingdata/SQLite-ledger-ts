@@ -762,6 +762,15 @@
           (Doc . "/** Completes a POS sale at a store (location), on a terminal
                    * (terminal), of the cart (cart, as JSON): for cash (sale) paid by
                    * paymentMethod with cashTendered, or on account to a customer. */"))
+        (consumeLots :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.useItem || !v.useQuantity) throw new Invalid(t('Choose the item and the quantity.'));
+                     const used = await consumeFromLots(asBusinessName(c.business), asLedgerName(c.ledger), v.useReference ?? '', v.useItem, v.useLocation ?? '', Math.round(Math.abs(Number(v.useQuantity))));
+                     return { message: `${t('Used')}: ${used.map((u) => `${u.consumed} ${t('from lot')} ${u.lot_number}`).join(', ')}` };
+                   }")
+          (Doc . "/** Uses a quantity (useQuantity) of an item (useItem) at a location
+                   * (useLocation) from its lots, the one that expires first
+                   * first; says what came from which lot. */"))
         (convertStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.location || !v.convertHierarchy || !v.convertFrom || !v.convertTo) throw new Error(t('Fill in the hierarchy and both values.'));
@@ -5234,6 +5243,29 @@
         (- :Parameter (Name . asOfDate))
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger)))
+      (consumeFromLots :Call
+        (As . table)
+        (Client . consumeFromLots)
+        (Do . (lambda (businessName ledger reference itemName locationName quantity transdate)
+                ;; Stock of an item at a location used from its lots, the
+                ;; lot that expires first first (consume-lots): each lot's
+                ;; number, the quantity taken from it and its expiration date.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"lot_number" #"consumed" #"expiration_date")
+                         (lists:map (lambda (t) (let (((tuple lot q expires) t)) (list (name lot) (num q) expires)))
+                                    (consume-lots i reference itemName locationName (n quantity) (optional transdate)))))))
+        (Sends . "business, ledger, reference, itemName, location, String(quantity), transdate")
+        (Takes . "business: BusinessName, ledger: LedgerName, reference: string, itemName: string, location: string, quantity: number, transdate?: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . location))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . transdate))
+        (- :Field (Name . lot_number))
+        (- :Field (Name . consumed) (Type . number))
+        (- :Field (Name . expiration_date)))
       (convertStorageSpace :Call
         (Client . convertStorageSpace)
         (Do . (lambda (businessName ledger itemName definitionDimensions fromValues toValues quantity reference)
@@ -9321,16 +9353,16 @@
                     expirationDate?: string | null;
                     quantity: number;
                   }")
-        (- :Parameter (Name . input.business))
-        (- :Parameter (Name . input.ledger))
-        (- :Parameter (Name . input.reference))
-        (- :Parameter (Name . input.itemName))
-        (- :Parameter (Name . input.location))
-        (- :Parameter (Name . input.lotHierarchy))
-        (- :Parameter (Name . input.lotNumber))
-        (- :Parameter (Name . input.receivedDate))
-        (- :Parameter (Name . "input.expirationDate ?? undefined"))
-        (- :Parameter (Name . "String(input.quantity)")))
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . location))
+        (- :Parameter (Name . lotHierarchy))
+        (- :Parameter (Name . lotNumber))
+        (- :Parameter (Name . receivedDate))
+        (- :Parameter (Name . expirationDate))
+        (- :Parameter (Name . quantity)))
       (receiveOrder :Call
         (Client . receiveOrder)
         (Do . (lambda (businessName ledger reference order provider item location quantity valueMinor taxMinor transdate)
@@ -12182,6 +12214,33 @@
                       (number-of e #"Counted")
                       found))
                   'undefined (entries-marked i #"Year End Count")))))
+      (consume-lots :Function
+        (Do . (lambda (i reference item-name location-name quantity date)
+                ;; A quantity of an item at a location used from the lots
+                ;; held there, the one that expires first first, each lot's
+                ;; part a lot-consumption: [#(Lot Quantity ExpirationDate)].
+                ;; Refused when the lots hold less.
+                (if (not (andalso (is_number quantity) (> quantity 0))) (refuse #"Use a quantity more than nothing."))
+                (let* ((of (trade-product i item-name location-name))
+                       (lots (lists:sort (lambda (a b) (=< (tuple (element 4 a) (name (element 2 a))) (tuple (element 4 b) (name (element 2 b)))))
+                                         (lots-held i of)))
+                       (held (sum (lambda (l) (element 3 l)) lots)))
+                  (if (< held quantity)
+                    (refuse (cat (list #"Only " (num held) #" of " item-name #" is held in lots" (if (blank? location-name) #"" (cat (list #" at " location-name))) #"."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (element 1 (lists:foldl
+                        (lambda (l acc)
+                          (let* (((tuple out left) acc)
+                                 ((tuple h lot q expires) l)
+                                 (take (min q left)))
+                            (if (=< take 0) acc
+                              (progn
+                                (lot-consumption i (map 'of (maps:put 'extra (list (tuple h lot)) of) 'quantity take
+                                                        'reference (free-reference i (if (blank? reference) (cat (list #"CONSUME-" item-name)) reference))
+                                                        'date date))
+                                (tuple (++ out (list (tuple lot take expires))) (- left take))))))
+                        (tuple '() quantity) lots))))))))
       (contact :Function (Do . (lambda (i wanted) (require i #"Contacts" wanted #"contact"))))
       (contact-account :Function
         (Do . (lambda (i contact)
@@ -13781,6 +13840,27 @@
                 ;; yet set against later profits.
                 (lists:foldl (lambda (ye c) (max 0 (- c (or-zero (number-of (id (element 2 ye)) #"Taxable Income")))))
                              0 (lists:sort (lists:filter (lambda (ye) (< (element 1 ye) before)) (income-tax-entries i #"Income Tax Year")))))))
+      (lots-held :Function
+        (Do . (lambda (i of)
+                ;; The lots of a product (an item at a location) on hand: each
+                ;; value of a dimension of its On Hand accounts that has an
+                ;; Expiration Date, as #(Hierarchy Lot Held ExpirationDate).
+                (case (under (id (accounts-root i)) (list #"Quantities" #"On Hand"))
+                  ('undefined '())
+                  (folder
+                   (lists:filtermap
+                     (lambda (a)
+                       (if (not (andalso (same-id? (related (id a) #"Item") (map-get of 'item))
+                                         (same-id? (related (id a) #"Location") (map-get of 'location))))
+                         'false
+                         (case (lists:search (lambda (hv) (=/= (value (id (element 2 hv)) #"Expiration Date") 'undefined))
+                                             (lists:filtermap (lambda (h) (case (related (id a) h) ('undefined 'false) (v (tuple 'true (tuple h v)))))
+                                                              (binary:split (value-or (id a) #"Dimensions" #"") #"," '(global trim_all))))
+                           ((tuple 'value (tuple h lot))
+                            (let ((q (balance (id a))))
+                              (if (> q 0) (tuple 'true (tuple h lot q (value (id lot) #"Expiration Date"))) 'false)))
+                           ('false 'false))))
+                     (things (id folder) #"Account")))))))
       (make-project :Function
         (Do . (lambda (i proposal project-name client date target)
                 (if (=/= (existing i #"Projects" project-name) 'undefined)
@@ -18189,6 +18269,19 @@
                   (credit (unamortised-account i) fee))
                 (relations (list (tuple #"Loan" (id loan)) (tuple #"Loan Event" event)
                                  (tuple #"Loan Principal" (num principal)) (tuple #"Loan Interest" (num interest)))))))
+      (lot-consumption :Posting
+        (Do . (posting (of quantity reference &optional date)
+                ;; Stock of one lot used (consume-lots): its quantity from
+                ;; the lot's On Hand to Consumed, the location's space freed.
+                ;; Lots are received as a quantity only (stock-receipt), so
+                ;; no money moves.
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Consumed" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (movement-space i of (- quantity)))
+                (relations (about of)))))
       (on-account :Posting
         (Do . (posting (side counterparty amount tax reference invoice &optional revenue-account tax-account date)
                 ;; The lines of an on-account invoice that are not stock: a
@@ -24310,6 +24403,34 @@
             (Name . expirationDate)
             (Reset . yes))
           (a5 :Field (Label . Quantity) (Name . quantity) (Placeholder . "e.g. 100") (Reset . yes)))
+        (- :Section
+          (Action . consumeLots)
+          (Card . form-card)
+          (Name . use)
+          ("Submit Label" . "Use from lots")
+          (Title . "Use stock from its lots")
+          (a0 :Field
+            (Label . Reference)
+            (Name . useReference)
+            (Placeholder . "e.g. USE-1001")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Select location\u2026")
+            (Label . Location)
+            (Name . useLocation))
+          (a2 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Select\u2026")
+            (Label . Item)
+            (Name . useItem))
+          (a3 :Field
+            (Label . Quantity)
+            (Name . useQuantity)
+            (Placeholder . "e.g. 10")
+            (Reset . yes)))
         (- :Section
           (Card . expiring-card)
           (Name . expiring)

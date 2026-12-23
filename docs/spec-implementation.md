@@ -276,6 +276,7 @@ interpreter.
     proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
     sell, settlement, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
+    lot-consumption,
     tax-settlement, time-card, translation, wages and write-off.
 
     What each posts is in the Functional Specification, § 5.
@@ -713,6 +714,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `convertStorageSpace` | `businessName`, `ledger`, `itemName`, `definitionDimensions`, `fromValues`, `toValues`, `quantity`, `reference` | row |
 | `Create Business` | `businessName`, `financialYearLabel`, `businessType`, `secondaryCurrencies`, `partnerNames`, `financialYearStart`, `reportingFrequency`, `homeCurrency` | row |
 | `createAndConfigureLocation` | `businessName`, `locationName` | row |
+| `consumeFromLots` | `businessName`, `ledger`, `reference`, `itemName`, `locationName`, `quantity`, `transdate` | table |
 | `createBusiness` | `businessName`, `financialYearLabel`, `businessType`, `homeCurrency`, `secondaryCurrencies` | row |
 | `createContact` | `name`, `contactType` | row |
 | `createCustomer` | `name` | row |

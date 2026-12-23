@@ -84,7 +84,7 @@ rule wherever it moves money or stock).
 | clockPlantIn | replaced | `clockPlantInSimple` |
 | clockPlantOut | replaced | `clockPlantOutSimple` |
 | confirmPickedLine | replaced | `confirmRestockPickedLine` |
-| consumeFromLots | lost | being restored: stock taken from lots |
+| consumeFromLots | restored | `consumeFromLots` (Write-offs & Expiration, Use stock from its lots; posting rule `lot-consumption`) |
 | createDepartment | removed on purpose | departments retired: a hierarchy of contacts instead |
 | createLiveProject | replaced | `acceptProjectProposalSimple`, `instantiateProjectProposalSimple` |
 | createLocationType | removed on purpose | no built-in classification: a hierarchy of locations |

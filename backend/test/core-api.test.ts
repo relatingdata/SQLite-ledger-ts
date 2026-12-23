@@ -229,7 +229,7 @@ test('a location\'s storage is an account per space, any combination of hierarch
   assert.equal(readCsv((await call(token, 'getAccounts')).body.slice(3)).filter((r) => r.type === 'Storage' && r.postable === 'true').length, 0);
 });
 
-test('a lot is a value of a hierarchy the business names, and the expiring lots report finds it by its expiration date', async () => {
+test('a lot is a value of a hierarchy the business names, the expiring lots report finds it by its expiration date, and stock is used from the lot that expires first', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   await ok('createBusiness', 'Thaw', '2026-27', 'sole trader', 'AUD', '', '');
@@ -241,6 +241,14 @@ test('a lot is a value of a hierarchy the business names, and the expiring lots 
   await ok('createHierarchy', '', 'Batch', 'Items');
   await ok('receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12');
   assert.match(await ok('getExpiringStock', '2026-12-15', '30'), /Yoghurt,B-7,2026-12-20,12,5/);
+  // Stock used from its lots, the one that expires first first: 15 is the
+  // 12 of B-7 and 3 of B-8; more than the lots hold is refused.
+  await ok('receiveLot', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', 'Batch', 'B-8', '2026-12-05', '2027-01-10', '10');
+  assert.equal(await ok('consumeFromLots', 'Thaw', 'Actual', 'USE-1', 'Yoghurt', 'Dairy', '15', '2026-12-16'),
+    'ok\nlot_number,consumed,expiration_date\nB-7,12,2026-12-20\nB-8,3,2027-01-10\n');
+  assert.match(await ok('getExpiringStock', '2026-12-16', '60'), /Yoghurt,B-8,2027-01-10,7,25/);
+  assert.doesNotMatch(await ok('getExpiringStock', '2026-12-16', '60'), /B-7/);
+  assert.deepEqual(await call(token, 'consumeFromLots', 'Thaw', 'Actual', '', 'Yoghurt', 'Dairy', '8', ''), { status: 400, body: 'error,Only 7 of Yoghurt is held in lots at Dairy.' });
 });
 
 test('pay is the business\'s own pay items: withholdings and on-costs by rate or scale, each cost once, direct with the time booked to a job and the rest indirect', async () => {
