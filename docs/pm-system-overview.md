@@ -66,6 +66,96 @@ posting rule, call, Makefile target and kind (*Build, Run & Tooling*,
 The User Manual has not yet been checked against the application the
 way this manual has.
 
+## What the original middleware served
+
+On 7 December 2026 the original middleware (TypeScript over its own SQL
+schema) was retired and the core became the only backend. Of its 317
+calls, 78 are not calls of the core. Each is below: replaced (by what),
+removed on purpose (a built-in classification made the business's own
+data), or lost in the change and being restored, each as a posting rule
+wherever it moves money or stock.
+
+| Old call | Status | Now |
+|---|---|---|
+| addPrototypeLine | replaced | `addPrototypeLineSimple` |
+| addQuotationLine | lost | being restored: multi-line quotations |
+| authenticateCustomer | lost | being restored: customer sign-in at the terminal |
+| clockPlantIn | replaced | `clockPlantInSimple` |
+| clockPlantOut | replaced | `clockPlantOutSimple` |
+| confirmPickedLine | replaced | `confirmRestockPickedLine` |
+| consumeFromLots | lost | being restored: stock taken from lots |
+| createDepartment | removed on purpose | departments retired: a hierarchy of contacts instead |
+| createLiveProject | replaced | `acceptProjectProposalSimple`, `instantiateProjectProposalSimple` |
+| createLocationType | removed on purpose | no built-in classification: a hierarchy of locations |
+| createMilestone | replaced | made by accepting a proposal (its invoicing milestone) |
+| createPlantItem | replaced | `createPlantItemSimple` |
+| createProduct | removed on purpose | product shapes (`defineProductShape`) |
+| createProfitCenter | lost | being restored: profit centres |
+| createPrototype | replaced | `createPrototypeSimple` |
+| deleteDepartment | removed on purpose | departments retired |
+| deleteEmployeeDepartment | removed on purpose | departments retired |
+| deleteMenuOverride | lost | being restored: menu changes per business or user |
+| dispatchItems | replaced | `dispatchOrder`, `transferItems` |
+| dispatchOrderFromPickingList | lost | being restored: picking lists for sales orders |
+| ensureSkill | replaced | `ensureSkillSimple` |
+| getBusinessReports | replaced | `getTrialBalance`, `getBalanceSheet`, `getProfitAndLoss` |
+| getChartOfAccounts | replaced | `getAccounts`, `getEntityTree` |
+| getCoaPrototypeAccounts | replaced | `getBusinessTypeAccounts` |
+| getDrillDown | replaced | `getProfitAndLossByAxis`, `getCube` |
+| getEntity | replaced | `getEntityTree` |
+| getEntityHistory | lost | being restored: a thing's history of changes |
+| getItemStorageOrigin | removed on purpose | the built-in Hot/Cold origin: the business's own storage hierarchy |
+| getLedgerDateRange | lost | being restored |
+| getLiveProject | replaced | `getProject` |
+| getLocationTypes | removed on purpose | no built-in classification |
+| getMilestones | lost | being restored: project views |
+| getNominatedBankAccounts | lost | being restored |
+| getOpenPlantClock | lost | being restored: project views |
+| getPickingList | lost | being restored: picking lists for sales orders |
+| getPlantItem | lost | being restored: project views |
+| getProfitAndLossByHierarchy | replaced | `getProfitAndLossByAxis` |
+| getProfitAndLossByHierarchyTree | replaced | `getProfitAndLossByAxis` |
+| getProjectCostReport | lost | being restored: project views |
+| getPrototypeLines | lost | being restored: project views |
+| getQuotation | replaced | `listQuotations` |
+| getQuotationLines | lost | being restored: multi-line quotations |
+| getResourceBookings | lost | being restored: project views |
+| getScheduleAtLocation | lost | being restored: project views |
+| getSkills | lost | being restored: project views |
+| getStagedLines | lost | being restored: staged entry lines |
+| getStockOnHandMatrix | replaced | `getCube` (the stock-on-hand pivot) |
+| getVocabularyAlternates | replaced | `getConceptsWithAlternates` |
+| instantiateProjectProposal | replaced | `instantiateProjectProposalSimple` |
+| listDepartments | removed on purpose | departments retired |
+| listLineTypes | removed on purpose | a recipe line is Material, Labour or Plant |
+| listLiveProjects | lost | being restored: project views |
+| listPlant | lost | being restored: project views |
+| listProducts | removed on purpose | product shapes (`getProductShapes`) |
+| listPrototypes | lost | being restored: project views |
+| listSkills | lost | being restored: project views |
+| postOrderDispatch | replaced | `dispatchOrder` |
+| postOrderReceipt | replaced | `receiveOrder` |
+| postPurchaseOrder | replaced | `placePurchaseOrder` |
+| postSalesOrder | replaced | `placeSalesOrder` |
+| provisionProjectProfitCenter | replaced | the project's own expense account, made on acceptance |
+| removeStagedLine | lost | being restored: staged entry lines |
+| reorderEntities | lost | being restored: menu changes per business or user |
+| scheduleProjectRecipeLines | replaced | scheduling on acceptance |
+| setEmployeeDepartment | removed on purpose | departments retired |
+| setEntityRelationship | replaced | `registerBankAccount` (its group) |
+| setItemProduct | removed on purpose | product shapes |
+| setItemSourceLeadTime | replaced | `addOrUpdateItemSource` (its lead time), restored |
+| setItemStorageOrigin | removed on purpose | the business's own storage hierarchy |
+| setLineType | removed on purpose | a recipe line is Material, Labour or Plant |
+| setMenuOverride | lost | being restored: menu changes per business or user |
+| stageOrderDispatch | replaced | `dispatchOrder` (the old screens staged and posted at once) |
+| stageOrderReceipt | replaced | `receiveOrder` |
+| stagePurchaseOrder | replaced | `placePurchaseOrder` |
+| stageSalesOrder | replaced | `placeSalesOrder` |
+| tagSkill | replaced | `tagSkillSimple` |
+| untagSkill | lost | being restored: project views |
+| updatePrototypeLine | replaced | `updatePrototypeLineSimple` |
+
 ## Everyday entry points
 
 ```
