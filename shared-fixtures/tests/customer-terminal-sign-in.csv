@@ -1,0 +1,28 @@
+# A customer registers at the customer terminal, then signs in there:
+# their registration waits for a staff member to verify their card. Staff
+# approve it at the POS terminal, and signing in again shows the account
+# active. A wrong password is refused. (Pages only: the core test makes
+# the same calls.)
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Open Page","/customer-terminal"
+"Fill","fieldset:has(> legend:text-is('Full name')) input >> nth=0","Walk In"
+"Fill","fieldset:has(> legend:text-is('Email')) input","walk.in@example.com"
+"Fill","fieldset:has(> legend:text-is('Password')) input >> nth=0","secret123"
+"Fill","fieldset:has(> legend:text-is('Confirm password')) input","secret123"
+"Click","button:text-is('Register')"
+"Page Shows",".done-card","Thanks, Walk In!"
+"Fill","fieldset.section-box fieldset:has(> legend:text-is('Full name')) input","Walk In"
+"Fill","fieldset.section-box fieldset:has(> legend:text-is('Password')) input","wrong"
+"Click","button:text-is('Sign in')"
+"Page Shows",".error","Incorrect name or password."
+"Fill","fieldset.section-box fieldset:has(> legend:text-is('Password')) input","secret123"
+"Click","button:text-is('Sign in')"
+"Page Shows","fieldset.section-box .done-card","waiting for a staff member"
+"Open Page","/pos"
+"Click","tr:has-text('Walk In') button:has-text('Approve')"
+"Open Page","/customer-terminal"
+"Fill","fieldset.section-box fieldset:has(> legend:text-is('Full name')) input","Walk In"
+"Fill","fieldset.section-box fieldset:has(> legend:text-is('Password')) input","secret123"
+"Click","button:text-is('Sign in')"
+"Page Shows","fieldset.section-box .done-card","Your account is active."

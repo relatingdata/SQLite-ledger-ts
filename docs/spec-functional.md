@@ -342,7 +342,10 @@ line of zero is left out, and no account is opened for it.
   an hourly rate, owned or hired (with its hire provider).
 - **Self-registered customers.** At the customer terminal, a customer
   may register with no one signed in. Staff see registrations awaiting
-  verification and approve or reject each.
+  verification and approve or reject each. A registered customer signs
+  in at the terminal with their name and password and is told whether
+  their registration is waiting, active or rejected; a wrong name or
+  password is refused without saying which.
 
 ## 7. Locations, hierarchies and rules
 
@@ -1159,6 +1162,7 @@ them all. Their figures are the expected results.
 | `every-page-opens` | Every page of the app opens with no server error and no script error. One row per route in frontend/src/routes; the one route with parameters in its path, /journal/[id]/[date], is opened by its link on the journal list, at the end. |
 | `fixed-assets-example` | The worked example of the User Manual's Chapter 6b: Hills Bakery's delivery van ($44,000 from 1 October 2022), shop fit-out ($12,000 from 1 February 2023) and laptop ($2,400 from 15 August 2023), straight line in the books and diminishing value for tax; first years $4,113.70 (van, 273/365 days) and so on; the van sold for $26,000 plus GST on 15 November 2026: part year $2,079.45, gain $4,693.15, tax value $13,665.11, balancing adjustment $12,334.89. |
 | `fixed-assets` | Fixed assets as data: a depreciation prototype (here the ATO's effective lives) makes the business's own asset classes. 00. 00 its first year. It is sold to a customer for $27,000 plus GST on 20 December 2026. |
+| `customer-terminal-sign-in` | A customer registers at the customer terminal and signs in: the registration waits for a staff member; a wrong password is refused; once staff approve it at the POS terminal, signing in shows the account active. |
 | `foreign-currency-customer` | A customer in a foreign currency: put in US dollars, invoiced in them, and paid into the business's US dollar bank account; the sale, the tax and the receipt are all in US dollars, which balance on their own. |
 | `foreign-currency-shortfall` | Foreign currency held is every amount received in it, at the buy rate when it came in, used oldest first: USD a customer paid can be sold, its cost what it was worth when received. A payment in USD with less held is preceded by buying the shortfall at the sell rate, at the price approved; so is a staged payment, when it is approved. On AP Payment the price of the currency to buy is shown before saving. |
 | `fringe-benefits` | Fringe benefits tax as data: the Australian FBT prototype makes the benefit categories, the FBT year from 1 April and its rates the business's own. An executive's car all year by the statutory formula, $6,000 after the employee's contribution, is type 1; school fees for the employee's children, $15,000, type 2; a compulsory course is otherwise deductible and child care on the premises exempt. 10, lodged once. |

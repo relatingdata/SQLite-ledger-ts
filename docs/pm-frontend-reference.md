@@ -671,6 +671,15 @@ Customer self-registrations awaiting verification
 (`formRecords.pendingCustomers`) are listed with Approve and Reject
 (`verifyCustomer`).
 
+The customer terminal (`/customer-terminal`) registers a customer
+(`outcomes.registerCustomer`) and, under **Already registered? Sign
+in**, signs one in (`outcomes.signInCustomer`, `authenticateCustomer`),
+saying whether their account is active, waiting for a staff member to
+verify their card, or not accepted.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "customer-terminal-sign-in" (`shared-fixtures/tests/customer-terminal-sign-in.csv`)
+
 ## `/setup/yearend` — Close Books and Rollover
 
 The page is generated from the review template (*Application

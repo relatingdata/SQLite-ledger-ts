@@ -80,7 +80,7 @@ rule wherever it moves money or stock).
 |---|---|---|
 | addPrototypeLine | replaced | `addPrototypeLineSimple` |
 | addQuotationLine | restored | `addQuotationLine`: a line added to or changed on a proposal (Core and middleware, "Posting rules") |
-| authenticateCustomer | lost | being restored: customer sign-in at the terminal |
+| authenticateCustomer | restored | `authenticateCustomer` (the customer terminal's Sign in) |
 | clockPlantIn | replaced | `clockPlantInSimple` |
 | clockPlantOut | replaced | `clockPlantOutSimple` |
 | confirmPickedLine | replaced | `confirmRestockPickedLine` |

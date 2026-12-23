@@ -1896,6 +1896,21 @@
                    }")
           (Doc . "/** A jurisdiction's (returnJurisdiction) return for a period
                    * (returnFrom to returnTo): each box and its amount. */"))
+        (signInCustomer :Behaviour
+          (Code . "async (_c, v) => {
+                     const name = (v.signInName ?? '').trim();
+                     if (!name || !v.signInPassword) throw new Error(t('Enter your name and password.'));
+                     let status: string;
+                     try {
+                       ({ status } = await authenticateCustomer(name, v.signInPassword));
+                     } catch (e) {
+                       throw e instanceof ApiError ? new Error(t(e.message)) : new Error(t('Could not sign in \u2014 please ask staff for help.'));
+                     }
+                     const note = status === 'active' ? t('Your account is active.') : status === 'rejected' ? t('Your registration was not accepted \u2014 please ask staff.') : t('Your registration is waiting for a staff member to verify your card.');
+                     return { title: `${t('Welcome back')}, ${name}!`, lines: [], note };
+                   }")
+          (Doc . "/** A customer who registered at the terminal signing in (signInName,
+                   * signInPassword): told where their registration stands. */"))
         (taxDepreciation :Behaviour
           (Code . "async (c, v) => {
                      if (!v.scheduleAsset) throw new Error(t('Choose the asset.'));
@@ -4687,6 +4702,23 @@
         (- :Parameter (Name . fromLocation) (Type . select_value))
         (- :Parameter (Name . toLocation) (Type . select_value))
         (- :Parameter (Name . reference) (Type . text)))
+      (authenticateCustomer :Call
+        (Client . authenticateCustomer)
+        (Do . (lambda (name password)
+                ;; A customer who registered at the terminal signing in by
+                ;; their name and password: where their registration stands
+                ;; (pending until staff verify it, then active, or
+                ;; rejected). Refused, the same way for both, when the name
+                ;; or the password is wrong.
+                (let ((c (child (id (terminal-contacts)) (string:trim name))))
+                  (if (orelse (=:= c 'undefined) (not (verify-password password (value (id c) #"Password Hash"))))
+                    (refuse #"Incorrect name or password."))
+                  (tuple 'row (list (value-or (id c) #"Verification Status" #"pending"))))))
+        (Open . yes)
+        (Reads . "(fields) => ({ status: fields[0] })")
+        (Takes . "name: string, password: string")
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . password)))
       (bindAddressLine :Call
         (Client . bindAddressLine)
         (Do . (lambda (businessName line hierarchyName)
@@ -19808,7 +19840,16 @@
             (Options . "Visa=Visa Mastercard=Mastercard Amex=Amex"))
           (aA :Field (Label . "Last 4 digits") (Name . cardLast4))
           (aB :Field (Control . password) (Label . Password) (Name . password))
-          (aC :Field (Control . password) (Label . "Confirm password") (Name . confirmPassword))))
+          (aC :Field (Control . password) (Label . "Confirm password") (Name . confirmPassword)))
+        (- :Section
+          (Name . signIn)
+          (Outcome . signInCustomer)
+          ("Result Class" . "card done-card")
+          ("Saving Label" . "Signing in\u2026")
+          ("Submit Label" . "Sign in")
+          (Title . "Already registered? Sign in")
+          (a0 :Field (Label . "Full name") (Name . signInName))
+          (a1 :Field (Control . password) (Label . Password) (Name . signInPassword))))
       ("/editor" :Screen
         (Intro . "Create, rename, reparent, or change the relation of any entity directly. Parent is the real hierarchy position; relation is the separate lateral reference (e.g. a category pointing at which report it belongs to).")
         (Layout . side)

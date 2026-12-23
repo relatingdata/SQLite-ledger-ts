@@ -673,6 +673,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `approveStagedEntrySimple` | `businessName`, `ledger`, `reference` | row |
 | `assembleFromBom` | `businessName`, `ledger`, `reference`, `assembly`, `quantity`, `fromLocation`, `toLocation`, `transdate` | row |
 | `assembleFromBomSimple` | `businessName`, `ledger`, `assembly`, `quantity`, `fromLocation`, `toLocation`, `reference` | row |
+| `authenticateCustomer` | `name`, `password` | row |
 | `bindAddressLine` | `businessName`, `line`, `hierarchyName` | row |
 | `bookTimeToJob` | `businessName`, `ledger`, `job`, `reference`, `employee`, `hours`, `date` | row |
 | `bookTimeToJobSimple` | `businessName`, `job`, `reference`, `employee`, `hours` | row |

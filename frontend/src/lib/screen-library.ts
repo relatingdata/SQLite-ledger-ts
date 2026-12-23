@@ -249,6 +249,7 @@ import {
   setSessionProfitCenter,
   createProfitCenter,
   registerCustomer,
+  authenticateCustomer,
   getRestockPickingList,
   confirmRestockPickedLine,
   dispatchRestockRun,

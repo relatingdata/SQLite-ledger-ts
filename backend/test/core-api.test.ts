@@ -858,7 +858,7 @@ test('business income tax is by what the business is, as data: a company taxed b
   assert.equal((await call(token, 'provideIncomeTax', 'Solo', 'Actual', '2025-06-30')).status, 400);
 });
 
-test('credit limits, reminders, the cash position and forecast, stock-out risk, the period lock, quotations, invoice PDFs, customer self-registration and a preferred word each give their figures', async () => {
+test('credit limits, reminders, the cash position and forecast, stock-out risk, the period lock, quotations, invoice PDFs, customer self-registration and sign-in and a preferred word each give their figures', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   const table = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
@@ -914,7 +914,13 @@ test('credit limits, reminders, the cash position and forecast, stock-out risk, 
   const registered = await call(undefined, 'registerCustomer', 'Walk In', 'walk.in@example.com', '', '', '', '', '', '', '', '', 'secret123', 'CARD-1');
   assert.equal(registered.body, 'ok,pending');
   assert.deepEqual((await table('listPendingCustomers')).map((c) => c.name), ['Walk In']);
+  // Signing in at the terminal tells them where their registration stands;
+  // a wrong name or password is refused the same way.
+  assert.equal((await call(undefined, 'authenticateCustomer', 'Walk In', 'secret123')).body, 'ok,pending');
+  assert.deepEqual(await call(undefined, 'authenticateCustomer', 'Walk In', 'wrong'), { status: 400, body: 'error,Incorrect name or password.' });
+  assert.deepEqual(await call(undefined, 'authenticateCustomer', 'Nobody', 'secret123'), { status: 400, body: 'error,Incorrect name or password.' });
   await ok('verifyCustomer', 'Walk In', 'true');
+  assert.equal((await call(undefined, 'authenticateCustomer', 'Walk In', 'secret123')).body, 'ok,active');
   assert.deepEqual(await table('listPendingCustomers'), []);
   assert.match(await refused('verifyCustomer', 'Walk In', 'true'), /not awaiting verification/);
   // A concept with alternate words shows the one the business prefers, until it clears its preference.

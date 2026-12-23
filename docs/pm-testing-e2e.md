@@ -834,6 +834,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "ar-receipt-allocated-to-invoice" (`shared-fixtures/tests/ar-receipt-allocated-to-invoice.csv`)
 - "bank-reconciliation" (`shared-fixtures/tests/bank-reconciliation.csv`)
 - "general-ledger-batch" (`shared-fixtures/tests/general-ledger-batch.csv`)
+- "customer-terminal-sign-in" (`shared-fixtures/tests/customer-terminal-sign-in.csv`)
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 - "foreign-currency-customer" (`shared-fixtures/tests/foreign-currency-customer.csv`)
 - "payroll-prototype" (`shared-fixtures/tests/payroll-prototype.csv`)

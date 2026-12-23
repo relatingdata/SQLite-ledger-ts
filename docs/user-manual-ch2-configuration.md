@@ -297,6 +297,12 @@ Beyond a party's own address and phone number, a real, named person can be attac
 
 ![A real "Credit Manager" contact attached to a real vendor, with name, phone, and email all shown together.](manual-images/m_contact_persons.png)
 
+## Customers who register themselves --- the customer terminal
+
+A shop can leave the **customer terminal** (`/customer-terminal`) open for customers: no one needs to be signed in. A customer fills in their name, email, a password and, if they like, their address and the type and last 4 digits of their card, and is told a staff member will check their card. Staff see each registration waiting on the **POS Terminal** screen, check the card, and approve or reject it.
+
+A customer who has registered signs in on the same screen, under **Already registered? Sign in**, with their name and password. They are told where they stand: their account is active, still waiting for a staff member to verify their card, or was not accepted. A wrong name or password is refused without saying which was wrong.
+
 ## Paying employees --- wages, withholdings and on-costs
 
 An employee is owed their pay, as a provider is owed an invoice. Their wage is a cost once, and it is either **direct** or **indirect**: the hours booked to a job (a time card) or clocked to a project are a direct cost of that job or project, owed to the employee when booked; when the employee is paid, only the rest of their gross goes to the wages account, as an indirect cost.
