@@ -231,7 +231,7 @@ up that space.
 
 ## Business Setup --- divisions, locations, employees
 
-**Business Setup** is the one, real, single place to set up and amend a business's whole, real structure at once --- the hierarchy of its locations (named by the business the first time it adds one --- "Division," "Region," "Branch," whatever it calls its own structure; a business with several location hierarchies picks which one the screen shows), each group's own real locations (with address, phone, and real weekly open hours), and each location's own real staff (with address, phone, wage/salary, and a real weekly schedule validated against that location's own open hours). This hierarchy can be as simple as "Retail" and "Wholesale", or nested, and it is a way of grouping: the product accounts nest by it, and the Profit and Loss can be broken down by it. A part of the business that should have a profit of its own, closed to its own retained earnings, is a profit centre (below). The screen's own headings and field labels always follow whatever name the business actually chose, never a fixed word. There is no separate, dedicated screen for this hierarchy alone --- its setup lives here, directly alongside locations and staff, since the two are so closely related in everyday, real use. A location can also be tagged with a value of any further hierarchy of the locations the business has configured (a Region, a Store Format, and so on) --- Business Setup shows one further field per such hierarchy when adding or editing a location.
+**Business Setup** is the one, real, single place to set up and amend a business's whole, real structure at once --- the hierarchy of its locations (named by the business the first time it adds one --- "Division," "Region," "Branch," whatever it calls its own structure; a business with several location hierarchies picks which one the screen shows), each group's own real locations (with address, phone, and real weekly open hours), and each location's own real staff (with address, phone, wage/salary, and a real weekly schedule validated against that location's own open hours). This hierarchy can be as simple as "Retail" and "Wholesale", or nested, and it is a way of grouping: the product accounts nest by it, and the Profit and Loss can be broken down by it. A line of the business that should have a profit of its own at every location, closed to its own retained earnings (soft drinks, liquor), is a profit centre (below). The screen's own headings and field labels always follow whatever name the business actually chose, never a fixed word. There is no separate, dedicated screen for this hierarchy alone --- its setup lives here, directly alongside locations and staff, since the two are so closely related in everyday, real use. A location can also be tagged with a value of any further hierarchy of the locations the business has configured (a Region, a Store Format, and so on) --- Business Setup shows one further field per such hierarchy when adding or editing a location.
 
 This whole tree works entirely by keyboard, the same real Insert/Delete pattern used for addresses and phone numbers elsewhere in this application: select a division, location, or employee, then press **Insert** to add something new within it --- a division selected adds a location; a location selected adds an employee. Press **Delete** to remove whatever's currently selected. There are no separate "Add" buttons scattered through the tree at all --- the hint at the bottom always states exactly what Insert and Delete will do for the current selection.
 
@@ -245,15 +245,17 @@ A real, single shift is capped at 12 hours, and a real, combined week --- added 
 
 ![A second, real location's own weekly schedule (Harbourside Bottle Shop), alongside this employee's own primary one (Eastside Cellar Door).](manual-images/m_multi_location_schedule.png)
 
-## Profit centres --- a part of the business with a profit of its own
+## Profit centres --- a line of the business with a profit of its own
 
-A **profit centre** is a part of the business that has a profit of its own: a shop, a branch, a line of business. The business adds its profit centres on **Business Structure**, under **Profit Centers** (a name once each); a business that has none never sees them.
+A **profit centre** is a line of the business that has a profit of its own, at every location: soft drinks, or beer, wine and spirits; parts, or labour. The business adds its profit centres on **Business Structure**, under **Profit Centers** (a name once each); a business that has none never sees them.
 
-Whoever works in a profit centre chooses it on the **Session** screen, with the business and ledger (the picker appears only when the business has profit centres). From then on, whatever they sell, what it cost, and any other income or expense they post, is kept under that profit centre in the chart of accounts: a sale of Ice by someone working at Downtown goes to *Sales Revenue › Downtown › Ice*, shown on the statements as *Ice --- Downtown*, and its cost of goods sold to *Cost of Goods Sold › Downtown › Ice*. Someone working in no profit centre posts as before.
+A profit centre stands for a category of items: choose the profit centre, one of your hierarchies of items and its value (Category: Soft Drinks), and every item in that category, or in a category within it, belongs to it. An item can also be named to a profit centre of its own, whatever its category --- the Labour service to a Labour profit centre, say. Leave it blank to go back to its category.
 
-The stock itself is not split: the lager in the store room is the business's, whichever profit centre sells it, and the business keeps one balance sheet. The **Profit & Loss by axis** report offers **Profit Center** as an axis, so each profit centre's income and expenses can be seen side by side.
+Everything about an item is then kept under its profit centre in the chart of accounts: its stock (*Inventory › Soft Drinks › Cola*), its sales and its cost of goods sold, at every location. The business still has one balance sheet; each profit centre's stock is nested under its Inventory. The **Profit & Loss by axis** report offers **Profit Center** as an axis, so each profit centre's income and expenses can be seen side by side.
 
-At the year end, **Close the books** sends each profit centre's net to its own retained earnings --- *Retained Earnings (Downtown)*, opened beside Retained Earnings the first time it is needed --- and the rest to the account chosen; the close reports each profit centre's net income. For example, Downtown and Airport each sell lager bought at $3.00: Downtown sells 10 at $5.00, Airport 5, and the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*.
+An item that moves to another profit centre takes its stock with it, at what it cost: a journal (*PC-MOVE-Lager*) moves its stock's value to the new profit centre. Its past sales and cost stay where they were earned, and the next one sold costs what it cost when bought.
+
+At the year end, **Close the books** sends each profit centre's net to its own retained earnings --- *Retained Earnings (Soft Drinks)*, opened beside Retained Earnings the first time it is needed --- and the rest to the account chosen; the close reports each profit centre's net income. For example, cola (10 bought at $1.00, 4 sold at $2.00) is Soft Drinks and lager (10 bought at $3.00, 2 sold at $5.00) is Liquor; then lager is named to Soft Drinks, and one more is sold there. The year closes $4.00 to *Retained Earnings (Liquor)* and $6.00 to *Retained Earnings (Soft Drinks)*.
 
 ## Locations, in more detail
 
@@ -2819,7 +2821,7 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 
 ### Division
 
-A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A part of the business with a profit of its own is a **Profit centre**.
+A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
 
 ### Double-entry accounting
 
@@ -2883,7 +2885,7 @@ Real expenses that keep the business running generally — rent, wages, utilitie
 
 ### Profit centre
 
-A part of the business with a profit of its own (a shop, a branch), added on Business Structure. What someone working in it sells, what that cost, and its other income and expense are kept under it in the chart of accounts, and the year end closes its net to its own retained earnings, *Retained Earnings (<profit centre>)*. Stock and the balance sheet stay the business's.
+A line of the business with a profit of its own at every location (soft drinks; beer, wine and spirits; parts; labour), added on Business Structure. It stands for a category of items, and an item can be named to one of its own. An item's stock, sales and cost of goods sold are kept under its profit centre in the chart of accounts, and the year end closes each profit centre's net to its own retained earnings, *Retained Earnings (<profit centre>)*. The business keeps one balance sheet.
 
 ### POS Terminal = Cash Register
 

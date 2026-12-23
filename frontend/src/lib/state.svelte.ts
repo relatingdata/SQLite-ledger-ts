@@ -97,9 +97,6 @@ export interface SessionContext {
   ledgerName: LedgerName;
   languageId: number;
   languageName: string;
-  // Per docs/profit-centers-design.md Phase C — see docs/pm-frontend-reference.md.
-  profitCenterId?: number;
-  profitCenterName?: string;
 }
 
 const SESSION_STORAGE_KEY = 'sql-ledger-ts-session';

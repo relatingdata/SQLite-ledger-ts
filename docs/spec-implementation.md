@@ -129,12 +129,16 @@ application's own screens.
   lists the unopened ones as virtual (`virtual-products`,
   `virtual-paths`, `combinations`). Account paths are joined by ` › `.
 - **Profit centres** are kind `Profit Center` under the business's
-  `Profit Centers`. Under an Income or Expense header, `product-under`
-  adds the session's profit centre (`session-profit-center`) to the
-  product as the value `#(<<"Profit Center">> PC)`, and `product-levels`
-  nests it before the business's dimensions; it is not one of
-  `product-dimensions`, so virtual products, storage and quantities
-  never see it. The close (`closing-lines` → `#(Lines Net Breakdown)`)
+  `Profit Centers`, each standing for a value of a hierarchy of items
+  (`Covers`); an item may name its own (`Profit Center`).
+  `item-profit-center` decides; `normal-product` adds it to a product
+  under any header as the value `#(<<"Profit Center">> PC)`, and
+  `product-levels` nests it before the business's dimensions; it is not
+  one of `product-dimensions`, so virtual products, storage and
+  quantities never see it. An item changing profit centre moves its
+  Inventory value (`move-profit-center-stock`, `profit-center-move`), and
+  `stock-layers` reads every Inventory account its value was held in
+  (`inventory-value-accounts`). The close (`closing-lines` → `#(Lines Net Breakdown)`)
   sends each profit centre's net to `<retained> (<profit centre>)`
   (`retained-account`, `retained-lines`).
 - **Quantities and commitments** live under `Quantities` and
@@ -276,7 +280,7 @@ interpreter.
     proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
     sell, settlement, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
-    lot-consumption,
+    lot-consumption, profit-center-move,
     tax-settlement, time-card, translation, wages and write-off.
 
     What each posts is in the Functional Specification, § 5.
@@ -339,13 +343,8 @@ reply     ok,value1,value2,...               one row
   and date format). Every other call sends `Authorization: Bearer
   <token>`.
 - **Sessions** are in an ETS table and hold the user, business and
-  ledger, and `profit_center` when the session works in one.
-  `selectBusiness`/`switchSession` change them (`switchSession`'s
-  third value a profit centre), `setSessionProfitCenter` sets or clears
-  the profit centre, and `logout` drops the session. Calls run one at a
-  time in one process; `run` puts the session of the call being served
-  in that process's dictionary as `session`, where code not handed the
-  session reads it (`session-profit-center`). Making a user inactive drops their sessions. A
+  ledger. `selectBusiness`/`switchSession` change them and `logout`
+  drops the session. Making a user inactive drops their sessions. A
   call may carry a business or ledger argument to choose which of the
   user's instances serves that one call.
 - **Other server duties:**
@@ -1073,14 +1072,15 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setLocationGroup` | `businessName`, `locationName`, `hierarchyName`, `valueName` | row |
 | `setLocationOpenHours` | `locationName` | row |
 | `setMenuOverride` | `menuItemKey`, `scope`, `label`, `hidden` | row |
+| `setItemProfitCenter` | `businessName`, `itemName`, `profitCenterName` | row |
 | `setOwnDateFormat` | `dateFormat` | row |
 | `setOwnNumberFormat` | `numberFormat` | row |
 | `setOwnPageSize` | `pageSize` | row |
 | `setPayItem` | `businessName`, `name`, `kind`, `rate`, `scale`, `over`, `expenseAccount`, `payableAccount`, `payee`, `appliesHierarchy`, `appliesValue` | row |
 | `setPayPeriods` | `businessName`, `periods` | row |
 | `setProfitShare` | `businessName`, `partner`, `percent` | row |
+| `setProfitCenterCategory` | `businessName`, `profitCenterName`, `hierarchyName`, `valueName` | row |
 | `setSessionBusiness` | `businessName` | row |
-| `setSessionProfitCenter` | `profitCenterName` | row |
 | `setStorageCapacity` | `businessName`, `locationName`, `dimensions`, `values`, `capacity` | row |
 | `setTaxAuthority` | `businessName`, `jurisdiction`, `authority` | row |
 | `setTaxCode` | `businessName`, `name`, `percent`, `jurisdiction`, `claimable`, `reverseCharge`, `account` | row |
@@ -1107,7 +1107,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
 | `supersedeEntity` | `id`, `name`, `parent`, `relation`, `accountnumber` | row |
-| `switchSession` | `businessName`, `ledger`, `profitCenterName` | row |
+| `switchSession` | `businessName`, `ledger` | row |
 | `tagAddress` | `holderName`, `addressType`, `hierarchyName`, `valueName` | row |
 | `tagItemHierarchy` | `businessName`, `itemName`, `hierarchyName`, `valueName` | row |
 | `tagSkillSimple` | `contactName`, `skillName`, `rateMinorPerHour` | row |

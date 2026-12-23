@@ -8,7 +8,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { browser } from '$app/environment';
-  import { getLocalizedText, apiLogout, getMenuTree, setSessionBusiness, setSessionProfitCenter, getLanguageDirection, checkVersion, getRecordingStatus, startRecording, stopRecording, type MenuSectionRow } from '$lib/api';
+  import { getLocalizedText, apiLogout, getMenuTree, setSessionBusiness, getLanguageDirection, checkVersion, getRecordingStatus, startRecording, stopRecording, type MenuSectionRow } from '$lib/api';
   import { session } from '$lib/state.svelte';
   import { screen } from '$lib/api-runtime';
   import { auth, hasRole } from '$lib/state.svelte';
@@ -48,9 +48,7 @@
     if (session.current) loadMenu();
     // A login from before the backend kept the chosen business (or one it
     // has forgotten) is told it again.
-    // So is the profit center it works in.
-    const current = session.current;
-    if (current) setSessionBusiness(current.businessName).then(() => setSessionProfitCenter(current.profitCenterName ?? null)).catch(() => undefined);
+    if (session.current) setSessionBusiness(session.current.businessName).catch(() => undefined);
   });
   // Defaults the active section to General Ledger — see docs/pm-frontend-reference.md.
   $effect(() => {

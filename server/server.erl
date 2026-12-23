@@ -244,13 +244,8 @@ called(Name) ->
         File -> file:write_file(File, [Name, $\n], [append])
     end.
 
-%% The session of the call being served is kept in the calls process's
-%% dictionary as `session` (every call sets it, so none sees another's):
-%% what the entities read where a call does not pass it on (the session's
-%% profit center, session-profit-center).
 run(Name, Arity, Session, Lines, Values) ->
     called(Name),
-    put(session, Session),
     Args = lists:sublist(Values ++ lists:duplicate(Arity, <<>>), Arity),
     try apply(app, binary_to_atom(<<"call ", Name/binary>>), [Session, Lines | Args]) of
         {row, Row} -> {200, [<<"ok">> | [[$,, field(V)] || V <- Row]]};

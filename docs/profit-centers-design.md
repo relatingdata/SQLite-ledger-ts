@@ -4,15 +4,16 @@
 > TypeScript middleware, lost when that middleware was retired (7 December
 > 2026), and restored in the core. What the core does is in the Programmer's
 > Manual (*Core and middleware*, "Profit centers") and the functional
-> specification; where this history differs, they are right. Two differences
-> from the phases below: a profit center nests only Income and Expense
-> accounts (Sales Revenue, Cost of Goods Sold, Write-offs and the rest), not
-> Inventory, because stock is counted and costed per item and location and a
-> value split by profit center would leave its quantity behind; and the
-> session that carries it is the backend's (`setSessionProfitCenter`,
-> `switchSession`), which the Session page and the layout keep in step with
-> the page. Phases D and E below are still to come. The rest of this document
-> is the history, with file names of code that no longer exists.
+> specification; where this history differs, they are right. The main
+> difference: a profit center is a line of the business at every location
+> (soft drinks, liquor, parts, labour), so what is sold decides it, not who
+> is working. A profit center stands for a category of items, and an item can
+> be named to one of its own. Its stock, sales and cost of goods sold all
+> nest under it (Inventory included); an item changing profit center takes
+> its stock at cost (`profit-center-move`). The session picker described in
+> Phase C below is retired. Phases D and E are still to come. The rest of
+> this document is the history, with file names of code that no longer
+> exists.
 
 Per direct instruction: designed and documented fully here before any code changes,
 not built first and explained after — the same discipline `docs/session-business-context.md`

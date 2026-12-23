@@ -70,7 +70,7 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 
 ### Division
 
-A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A part of the business with a profit of its own is a **Profit centre**.
+A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
 
 ### Double-entry accounting
 
@@ -134,7 +134,7 @@ Real expenses that keep the business running generally — rent, wages, utilitie
 
 ### Profit centre
 
-A part of the business with a profit of its own (a shop, a branch), added on Business Structure. What someone working in it sells, what that cost, and its other income and expense are kept under it in the chart of accounts, and the year end closes its net to its own retained earnings, *Retained Earnings (<profit centre>)*. Stock and the balance sheet stay the business's.
+A line of the business with a profit of its own at every location (soft drinks; beer, wine and spirits; parts; labour), added on Business Structure. It stands for a category of items, and an item can be named to one of its own. An item's stock, sales and cost of goods sold are kept under its profit centre in the chart of accounts, and the year end closes each profit centre's net to its own retained earnings, *Retained Earnings (<profit centre>)*. The business keeps one balance sheet.
 
 ### POS Terminal = Cash Register
 

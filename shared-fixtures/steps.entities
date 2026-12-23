@@ -656,7 +656,9 @@
         (Path . "/setup/business-structure")
         (Submits . "button:text-is('Add'):visible")
         (a0 :Field (Name . business))
-        (a1 :Field (Name . profitCenter) (Selector . "input[placeholder='e.g. Downtown Store']")))
+        (a1 :Field
+          (Name . profitCenter)
+          (Selector . "fieldset.section-box:has(> legend:text-is('Add a profit center')) input")))
       ("Create Prototype" :Step (Call . createPrototypeSimple) (Mode . api)
         (a0 :Field (Name . prototypeName))
         (a1 :Field (Name . businessName)))
@@ -1342,6 +1344,20 @@
         (a3 :Field (Name . minLevel))
         (a4 :Field (Name . maxLevel))
         (a5 :Field (Name . reorderLevel)))
+      ("Set Item Profit Center" :Step
+        (Call . setItemProfitCenter)
+        (Opens . "button:has-text('Profit Centers')")
+        (Path . "/setup/business-structure")
+        (Submits . "fieldset.section-box:has(> legend:text-is('The profit center of one item')) button:text-is('Save')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field
+          (Name . itemName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('The profit center of one item')) fieldset:has(> legend:text-is('Item')) select")
+          (Type . select))
+        (a2 :Field
+          (Name . profitCenterName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('The profit center of one item')) fieldset:has(> legend:text-is('Profit Center')) select")
+          (Type . select)))
       ("Set Pay Periods" :Step
         (Call . setPayPeriods)
         (Opens . "button:has-text('Pay Items')")
@@ -1349,6 +1365,23 @@
         (Submits . "button:text-is('Save'):visible")
         (a0 :Field (Name . businessName))
         (a1 :Field (Field . payPeriods) (Name . periods)))
+      ("Set Profit Center Category" :Step
+        (Call . setProfitCenterCategory)
+        (Opens . "button:has-text('Profit Centers')")
+        (Path . "/setup/business-structure")
+        (Submits . "fieldset.section-box:has(> legend:text-is('The category a profit center stands for')) button:text-is('Save')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field
+          (Name . profitCenterName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('The category a profit center stands for')) fieldset:has(> legend:text-is('Profit Center')) select")
+          (Type . select))
+        (a2 :Field
+          (Name . hierarchyName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('The category a profit center stands for')) fieldset:has(> legend:text-is('Hierarchy')) select")
+          (Type . select))
+        (a3 :Field
+          (Name . valueName)
+          (Selector . "fieldset.section-box:has(> legend:text-is('The category a profit center stands for')) fieldset:has(> legend:text-is('Value (blank for none)')) input")))
       ("Set Profit Share" :Step
         (Call . setProfitShare)
         (Opens . "button:text-is('Settings')")
@@ -1437,13 +1470,6 @@
         (Submits . "button:has-text('Continue')")
         (a0 :Field (Name . businessName) (Selector . "select >> nth=0") (Type . select))
         (a1 :Field (Name . ledger) (Selector . "select >> nth=1") (Type . select)))
-      ("Switch Session To Profit Center" :Step
-        (Mode . session)
-        (Path . "/session")
-        (Submits . "button:has-text('Continue')")
-        (a0 :Field (Name . businessName) (Selector . "select >> nth=0") (Type . select))
-        (a1 :Field (Name . ledger) (Selector . "select >> nth=1") (Type . select))
-        (a2 :Field (Name . profitCenterName) (Selector . "select >> nth=2") (Type . select)))
       ("Tag Address" :Step (Call . tagAddress) (Mode . api)
         (a0 :Field (Name . holderName))
         (a1 :Field (Name . addressType))

@@ -260,10 +260,9 @@ in one transaction (`completePosSale`, `completeCashPurchase`,
   new entity its Contact Type at once.
 - `saveLocation` and `createLocation` both pass the business, so the
   core finds the location under that business's `Locations`.
-- `getActiveLedger`, `getProfitCenters` and
-  `setSessionProfitCenter` back the Session screen's ledger and Profit
-  Center pickers; `createProfitCenter` adds one (Business Structure,
-  Profit Centers).
+- `getActiveLedger` backs the Session screen's ledger picker;
+  `getProfitCenters`, `createProfitCenter`, `setProfitCenterCategory`
+  and `setItemProfitCenter` back Business Structure's Profit Centers.
 - `getUserRoleMatrix`/`setUserRoleInBusiness` are the per-business
   User × Role matrix, beside the global `getUsers`/`setUserRolesApi`.
 - `ItemSourceInput.currency`: `null` means the business's own home
@@ -631,8 +630,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 Generated from the forms template: `paramLoads.sessionChoice`,
 `states.businessesExist`, `reactions.businessChosen` and
-`reactions.displayLanguage`, the `ledgersOf` and `profitCentersOf`
-sources (`Choices From` the business), and the `chooseSession` and
+`reactions.displayLanguage`, the `ledgersOf` source (`Choices From` the business), and the `chooseSession` and
 `openNewBusiness` actions; Enter anywhere continues.
 
 **No business yet**: a new database has none. The page then says so and,
@@ -644,13 +642,8 @@ Administrator create one.
 **Default ledger**: the business's active ledger (set when the
 business is created, moved by a rollover; `docs/active-ledger-design.md`).
 
-**Profit Centers** (`docs/profit-centers-design.md`): with none, the
-picker is not shown and the session stores no Profit Center
-(`undefined`, not an empty value). With one chosen, `chooseSession`
-tells the backend (`setSessionProfitCenter`), and the layout tells it
-again whenever it tells it the business, so a backend that has
-forgotten the session (restarted) still posts into the profit center
-the page shows.
+**Profit Centers** are not chosen here: what an item is sold under
+decides its profit center (Business Structure, Profit Centers).
 
 **Translation**: elsewhere `translations` follows
 `session.current.languageName`; there is no session while picking one,
@@ -1074,10 +1067,12 @@ and an employee's **Reports to…** sets their manager
 a new value of the hierarchy shown. Nothing about departments is built
 in: a team or a workshop is a value of a hierarchy the business makes.
 
-**Profit Centers** lists the business's profit centers
-(`formRecords.profitCentersList`, `getProfitCenters`) and adds one
-(`formActions.addProfitCenter`, `createProfitCenter`; a name the
-business has not used). What a profit center does is in *Core and
+**Profit Centers** lists the business's profit centers with each one's
+category and items (`formRecords.profitCentersList`, `getProfitCenters`),
+adds one (`formActions.addProfitCenter`, `createProfitCenter`; a name the
+business has not used), sets the category it stands for
+(`setProfitCenterCategory`) and names an item to one of its own
+(`setItemProfitCenter`, blank for its category's). What a profit center does is in *Core and
 middleware*, "Profit centers".
 
 Tests (*Testing: Unit*, "Running the tests"):
@@ -1493,10 +1488,8 @@ All shared application state, as runes:
   from which a page takes its title, so renaming a menu item renames
   the page heading too (`docs/menu-as-entity-tree-plan.md`).
 - **Session** (`session`, `SessionContext`): the chosen business,
-  ledger and language, and the Profit Center (`profitCenterId`,
-  `profitCenterName`; `undefined` for a business without any), which
-  the backend's session holds too (`setSessionProfitCenter`). Nothing
-  checks that the user may use the business or Profit Center chosen.
+  ledger and language. Nothing checks that the user may use the
+  business chosen.
   Values read back from storage are cast to `BusinessName`/`LedgerName`
   here.
 - **Translations** (`translations`): each vocabulary word's English name

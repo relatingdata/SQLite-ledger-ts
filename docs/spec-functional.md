@@ -95,13 +95,14 @@ These principles hold everywhere:
   roles. Roles limit which menus and screens are offered. Passwords have
   at least 8 characters. An inactive user cannot sign in, and their open
   sessions end.
-- **A session** carries the user, the business, the ledger and an
-  optional profit centre of that business, chosen on `/session`;
-  changing the business drops the profit centre.
-- **Profit centres** are a business's own: named parts of it with a
-  profit of their own (a shop, a branch), added on Business Structure
-  (Profit Centers), each name once. They are offered on `/session`
-  only when the business has any (§ 3.2, § 24). A user's own settings
+- **A session** carries the user, the business and the ledger, chosen
+  on `/session`.
+- **Profit centres** are a business's own: lines of it with a profit of
+  their own at every location (soft drinks; beer, wine and spirits;
+  parts; labour), added on Business Structure (Profit Centers), each
+  name once. A profit centre stands for a value of a hierarchy of items
+  (its category); an item can be named to a profit centre of its own,
+  which wins over its category (§ 3.2, § 24). A user's own settings
   are their page size, number format, date format, language and
   password.
 - **Recording.** While a user records, every operation of theirs that
@@ -161,13 +162,17 @@ account is shown as one line named by its whole combination, for
 example *Umbrella at Pier — Rainwear — Large*, while the statements'
 trees keep the nesting.
 
-**Profit centres.** Under an Income or Expense header (Sales Revenue,
-Cost of Goods Sold, Write-offs, any other), a posting made by a session
-working in a profit centre nests the product under that profit centre
-first, before the other dimensions: *Sales Revenue › Downtown › Ice*,
-the account shown as *Ice — Downtown*. A session in no profit centre
-posts as above. Inventory and every other balance sheet account are
-never split by profit centre: the business keeps one balance sheet.
+**Profit centres.** Under every header (Sales Revenue, Cost of Goods
+Sold, Inventory, Write-offs, any other), an item of a profit centre is
+nested under that profit centre first, before the other dimensions:
+*Inventory › Soft Drinks › Cola*, *Sales Revenue › Soft Drinks › Cola*,
+the account shown as *Cola — Soft Drinks*. An item of no profit centre
+posts as above. The business keeps one balance sheet, each profit
+centre's stock nested under its Inventory. An item that changes profit
+centre takes its stock with it: the Inventory value it holds moves to
+the new profit centre at its cost (`profit-center-move`), its quantity
+stays, and its past sales and cost stay where they were earned; the
+next sale costs what the stock cost when it was bought.
 
 A posting entered by hand names an account by its path from the header,
 for example *Sales Revenue › Pier › Umbrella*. A header's own name
@@ -271,6 +276,7 @@ line of zero is left out, and no account is opened for it.
 | `clocking-on` | resource, hourly rate, service item, project expense account (`CLOCK-…`) | memorandum: an order for an hour of the service at the rate | |
 | `clocking-off` | the clock's order, resource, hours, cost, payee (`<order>-RECEIPT`) | the project's expense account the cost | the payee (the employee, the hire provider, or Other Income for owned plant); the order released |
 | `proposal` | reference, prototype, client, header item, total | memorandum: a draft sales order at the total | |
+| `profit-center-move` | an item, its Inventory value under another profit centre (`PC-MOVE-<item>`) | the Inventory of the profit centre it now belongs to | the Inventory it was held in |
 | `proposal-change` | proposal, header item, change in its total (`<reference>-CHANGE`, `-CHANGE-2` …) | memorandum: the order's value moved by the change | |
 | `proposal-acceptance` | proposal, client, total (`<reference>-ACCEPTED`) | the client the total | Sales Revenue the total; the order released, with every change |
 | `currency-purchase` | currency, quantity, home-currency total (`BUY-<currency>-…`) | the currency's cash the quantity; the home clearing account the total | the home cash the total; the currency's clearing account the quantity |
@@ -1217,7 +1223,7 @@ them all. Their figures are the expected results.
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
-| `profit-centers` | Profit centres: Downtown and Airport each sell lager the business bought (50 at $3.00). Downtown sells 10 at $5.00, Airport 5; the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*. |
+| `profit-centers` | Soft Drinks stands for the category Soft Drinks (cola), Liquor for Liquor (lager). Cola: 10 bought at $1.00, 4 sold at $2.00; lager: 10 at $3.00, 2 sold at $5.00. Lager is named to Soft Drinks, its 8 in stock moving there at cost, and one more sold there costs $3.00. The year closes $4.00 to Retained Earnings (Liquor) and $6.00 to Retained Earnings (Soft Drinks). |
 | `project-views` | A cabin proposed from its prototype ($8,000) is accepted as 1 Oak St; the Projects screen lists it, its milestone and booked lines, the prototype and the plant, and takes a skill off a contact. |
 | `proposal-lines` | A cabin proposed from its prototype at $4,000 (footings) gains a carpenter's labour, $2,500, and its footings go up to $4,500; its order moves with each change, and accepting it invoices the client the new total, $7,000. |
 | `profit-and-loss-by-division-and-category` | The Profit and Loss groups by two hierarchies at once: here each division, and within it each category. Only Warehouse B Division sold anything. |
@@ -1239,11 +1245,12 @@ them all. Their figures are the expected results.
 
 - A posting is refused unless it balances in every unit; a locked
   period refuses postings; references are unique per ledger.
-- Profit centres: a name is used once; a session can only work in one
-  of its business's; sales and their cost nest under the session's
-  profit centre, stock does not; Profit Center is an axis of the Profit
-  and Loss; the close sends each profit centre's net to its own
-  retained earnings and reports it.
+- Profit centres: a name is used once; a profit centre stands for a
+  category of items and an item can be named to its own; stock, sales
+  and cost nest under the item's profit centre; an item moving takes
+  its stock at cost; Profit Center is an axis of the Profit and Loss;
+  the close sends each profit centre's net to its own retained
+  earnings and reports it.
 - Classification is data: hierarchies group locations, contacts and
   addresses, and rules stated in them limit where locations sell,
   restock and transfer.

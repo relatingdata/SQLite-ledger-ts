@@ -1155,43 +1155,55 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   assert.equal(await ok('getOpenProjectClock', 'Jordan'), 'ok,');
 });
 
-test('a profit center nests the sales, cost of goods sold and other income and expense of whoever works in it under its own name, and closes to its own retained earnings', async () => {
+test('a profit center is a line of the business at every location: an item\'s stock, sales and cost of goods sold are nested under it, an item moving to another takes its stock at cost, and each closes to its own retained earnings', async () => {
   const token = await signIn();
-  assert.equal((await call(token, 'createBusiness', 'Shops', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);
-  assert.equal((await call(token, 'switchSession', 'Shops', 'Actual')).body, 'ok');
-  assert.equal((await call(token, 'getProfitCenters', '')).body, 'ok\nid,name\n');
-
-  assert.match((await call(token, 'createProfitCenter', '', 'Downtown')).body, /^ok,\d+,Downtown$/);
-  assert.deepEqual(await call(token, 'createProfitCenter', '', 'Downtown'), { status: 400, body: 'error,"There is already a profit center named ""Downtown""."' });
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Bar', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Bar', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createUncategorizedItem', '', 'Cola');
+  await ok('createUncategorizedItem', '', 'Lager');
+  await ok('createHierarchy', '', 'Category', 'Items');
+  await ok('createHierarchyValue', '', 'Category', 'Soft Drinks');
+  await ok('createHierarchyValue', '', 'Category', 'Liquor');
+  await ok('setHierarchyTag', 'Cola', 'Category', 'Soft Drinks');
+  await ok('setHierarchyTag', 'Lager', 'Category', 'Liquor');
+  assert.equal(await ok('getProfitCenters', ''), 'ok\nid,name,category,items\n');
+  assert.match(await ok('createProfitCenter', '', 'Soft Drinks'), /^ok,\d+,Soft Drinks$/);
+  assert.deepEqual(await call(token, 'createProfitCenter', '', 'Soft Drinks'), { status: 400, body: 'error,"There is already a profit center named ""Soft Drinks""."' });
   assert.deepEqual(await call(token, 'createProfitCenter', '', ' '), { status: 400, body: 'error,Name the profit center.' });
-  assert.match((await call(token, 'createProfitCenter', '', 'Airport')).body, /^ok,\d+,Airport$/);
-  assert.match((await call(token, 'getProfitCenters', '')).body, /^ok\nid,name\n\d+,Downtown\n\d+,Airport\n$/);
-  assert.equal((await call(token, 'setSessionProfitCenter', 'Nowhere')).status, 404);
+  await ok('createProfitCenter', '', 'Liquor');
+  // Each stands for a category of items, at every location.
+  await ok('setProfitCenterCategory', '', 'Soft Drinks', 'Category', 'Soft Drinks');
+  await ok('setProfitCenterCategory', '', 'Liquor', 'Category', 'Liquor');
+  assert.equal((await call(token, 'setProfitCenterCategory', '', 'Liquor', 'Category', 'Nothing')).status, 404);
+  assert.equal((await call(token, 'setItemProfitCenter', '', 'Cola', 'Nowhere')).status, 404);
+  assert.match(await ok('getProfitCenters', ''), /^ok\nid,name,category,items\n\d+,Soft Drinks,Category: Soft Drinks,\n\d+,Liquor,Category: Liquor,\n$/);
 
-  // Stock is the business's; what it sells and what that cost are the
-  // profit center's the session works in.
-  assert.equal((await call(token, 'createUncategorizedItem', '', 'Ice')).body, 'ok');
-  assert.equal((await call(token, 'cashPurchaseSimple', '', '', 'Ice', '50', '100', '')).body, 'ok');
-  assert.equal((await call(token, 'setSessionProfitCenter', 'Downtown')).body, 'ok');
-  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '10', '200', '')).body, 'ok');
-  assert.equal((await call(token, 'setSessionProfitCenter', 'Airport')).body, 'ok');
-  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '5', '200', '')).body, 'ok');
-  assert.equal((await call(token, 'setSessionProfitCenter', '')).body, 'ok');
-  assert.equal((await call(token, 'cashSaleSimple', '', '', 'Ice', '1', '200', '')).body, 'ok');
-  const tb = (await call(token, 'getTrialBalance')).body;
-  for (const line of [/Ice \\u\{2014\} Downtown,,0,2000,/, /Ice \\u\{2014\} Airport,,0,1000,/, /Ice \\u\{2014\} Downtown,,1000,0,/, /Ice \\u\{2014\} Airport,,500,0,/, /\d+,Ice,,3400,0,/]) assert.match(tb, line);
-  assert.match((await call(token, 'getAxisValues', '', '')).body, /Profit Center,Downtown,account\nProfit Center,Airport,account\n/);
-  const byCenter = (await call(token, 'getProfitAndLossByAxis', '', '', 'Profit Center', 'Consolidated')).body;
-  assert.match(byCenter, /Airport,/);
-  assert.match(byCenter, /Downtown,/);
+  await ok('cashPurchaseSimple', '', 'Store', 'Cola', '10', '100', '');
+  await ok('cashPurchaseSimple', '', 'Store', 'Lager', '10', '300', '');
+  await ok('cashSaleSimple', '', 'Store', 'Cola', '4', '200', '');
+  await ok('cashSaleSimple', '', 'Store', 'Lager', '2', '500', '');
+  let tb = await ok('getTrialBalance');
+  for (const line of [/Cola at Store \\u\{2014\} Soft Drinks \\u\{2014\} Soft Drinks,,600,0,/, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Liquor,,2400,0,/,
+                      /Cola at Store \\u\{2014\} Soft Drinks \\u\{2014\} Soft Drinks,,0,800,/, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Liquor,,600,0,/]) assert.match(tb, line);
+  assert.match(await ok('getAxisValues', '', ''), /Profit Center,Soft Drinks,account\nProfit Center,Liquor,account\n/);
+
+  // Lager named to Soft Drinks: its 8 in stock move at their cost ($24),
+  // and the next one sold costs $3 there, as bought.
+  await ok('setItemProfitCenter', '', 'Lager', 'Soft Drinks');
+  assert.match(await ok('getProfitCenters', ''), /Soft Drinks,Category: Soft Drinks,Lager\n/);
+  assert.match(await ok('listJournalEntries', '', ''), /,PC-MOVE-Lager,,Bar,Actual,once,,2400,2400,/);
+  await ok('cashSaleSimple', '', 'Store', 'Lager', '1', '500', '');
+  tb = await ok('getTrialBalance');
+  assert.match(tb, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Soft Drinks,,2100,0,/);
+  assert.match(tb, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Soft Drinks,,300,0,/);
 
   const today = new Date().toISOString().slice(0, 10);
-  const preview = (await call(token, 'previewCloseBooks', '', '', today, 'Retained Earnings')).body;
-  assert.match(preview, /Retained Earnings,,-100"",""Retained Earnings \(Airport\),,-500"",""Retained Earnings \(Downtown\),,-1000"""/);
-  assert.equal((await call(token, 'closeBooks', '', '', today, 'Retained Earnings')).body, `ok,CLOSE-${today},1600,6,,""",100"",""Airport,500"",""Downtown,1000"""`);
-  assert.match((await call(token, 'getTrialBalance')).body, /Retained Earnings,,0,100,,false"",""\d+,Retained Earnings \(Airport\),,0,500,,false"",""\d+,Retained Earnings \(Downtown\),,0,1000,/);
+  assert.match(await ok('previewCloseBooks', '', '', today, 'Retained Earnings'), /Retained Earnings \(Liquor\),,-400"",""Retained Earnings \(Soft Drinks\),,-600"""/);
+  assert.equal(await ok('closeBooks', '', '', today, 'Retained Earnings'), `ok,CLOSE-${today},1000,6,,"""Liquor,400"",""Soft Drinks,600"""`);
+  assert.match(await ok('getTrialBalance'), /Retained Earnings \(Liquor\),,0,400,,false"",""\d+,Retained Earnings \(Soft Drinks\),,0,600,/);
 });
-
 test('a proposal\'s lines are added to and changed after it is made, its order following its total, and accepting it invoices the total and releases the whole order', async () => {
   const token = await signIn();
   assert.equal((await call(token, 'createBusiness', 'Builder', '2026-27', 'sole trader', 'AUD', '', '')).status, 200);

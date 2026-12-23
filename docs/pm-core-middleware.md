@@ -349,6 +349,7 @@ does not balance.
 | `proposal` | reference, prototype, client, item, total \| date, target | the order counter accounts: a sales order for the item at the total, a draft | |
 | `proposal-change` | proposal, item, change \| date | the order counter accounts: the order's value moved by the change | |
 | `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released, with each change |
+| `profit-center-move` | item, lines | the Inventory account under the profit center the item now belongs to | the account it was held in |
 | `on-account` | side, counterparty, amount, tax, reference, invoice \| revenue-account, tax-account, date | a sale (AR): the customer, amount and tax; a purchase (AP): the expense account (Expense if none) and the tax account | a sale: the revenue account (Sales Revenue if none) the amount and the tax account (Sales Tax Payable if none) the tax; a purchase: the provider |
 | `count` | of, counted, difference, value, year-end \| reference, date | On Hand the difference; Inventory the value | Count Adjustment the difference; Write-offs the value |
 | `closing` | as-of, retained | each income and expense account's balance, closed (`closing-lines`) to the retained earnings account | |
@@ -493,7 +494,7 @@ on its Functions and Posting rules; the names below are theirs.
 | Shipping | Shipping: `shipments`, `ship`, `markDelivered`. |
 | Tax rates | Tax rates: `setTaxRate`, `taxRates`, `taxRate`, `removeTaxRate`, `tax-on`. |
 | Foreign currency | Foreign currency: `homeCurrency`, `currencies`, `in-currency`, `cash-in`, tills (`createPosTerminal`, `terminalCurrency`, `terminalDrawers`, `sale-currency`), rates (`setExchangeRate`, `exchange-rate`), trades (`buyCurrency`, `sellCurrency`) and the year-end translation (`previewTranslation`, `translate`). |
-| Signing in, users and the vocabulary | signing in (`login` replies the token and the user's id, name, roles, page size, number and date formats), `logout`, `whoAmI`, `getMe`, the user's own settings (`changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`), the session (`selectBusiness`, `setSessionBusiness`, `switchSession` — with a profit center when one is named — `setSessionProfitCenter`, `getBusinesses`, `getLedgers`, `getActiveLedger`), `getBusinessTypes`, languages and translations (`getLanguages`, `getLanguageDirection`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getLocalizedText`), recording (`getRecordingStatus`, `startRecording`, `stopRecording`) and `getMenuTree` (the menu with the business's and the user's changes: `setMenuOverride` renames or hides a `Menu Section` or `Menu Link` for the business or the user, kept as a `Menu Override` named by its id under the business's `Menu Overrides` or the user's; `reorderEntities` moves items up or down, every sibling's place kept as the business's `Position`; `deleteMenuOverride` clears a change; the user's change wins over the business's, a hidden item is left out (`menu-instance`, `menu-ordered`, `menu-override`); `getMenuItems` lists them all, hidden ones too, for Configuration › Menu); `encode-list` writes a list in one field. a user signs in as a user of the Global Business and works in a business as one of its users, holding that business's roles. `getUsers` lists the business's users with their roles and whether they may sign in, `getRoles` the application's roles; `createUser` makes a user who can sign in and makes them a user of the session's business with the roles given; `setUserRolesApi`, `setUserActiveApi` (an inactive user cannot sign in, and their sessions end) and `changeUserPassword` take the id the list gave; `getUserRoleMatrix`, `setUserRoleInBusiness` (making the user one of the business's users if need be) and `unsetUserRoleInBusiness` work on the business named. Passwords have at least 8 characters. the vocabulary a business sees is the application's words and its own; `getVocabularyWords` gives each word's text in every language it has one in, `setTranslation` sets a word's text in a language (a text not yet a word becomes one; changes made in the Global Business go to the application's vocabulary, otherwise to the business's own instance of the word), and `deleteVocabularyWord` retires a word no language translates. `getConceptsWithAlternates` lists the application's words that carry `Alternates` (Provider: Provider, Vendor, Supplier; Customer: Customer, Client); `setVocabularyPreference` and `deleteVocabularyPreference` set or clear the business's `Preferred Alternate` for one, and the business is then shown that alternate's text. |
+| Signing in, users and the vocabulary | signing in (`login` replies the token and the user's id, name, roles, page size, number and date formats), `logout`, `whoAmI`, `getMe`, the user's own settings (`changeOwnPassword`, `setOwnPageSize`, `setOwnNumberFormat`, `setOwnDateFormat`), the session (`selectBusiness`, `setSessionBusiness`, `switchSession`, `getBusinesses`, `getLedgers`, `getActiveLedger`), `getBusinessTypes`, languages and translations (`getLanguages`, `getLanguageDirection`, `setLanguageDirection`, `getDefaultLanguage`, `setDefaultLanguage`, `getLocalizedText`), recording (`getRecordingStatus`, `startRecording`, `stopRecording`) and `getMenuTree` (the menu with the business's and the user's changes: `setMenuOverride` renames or hides a `Menu Section` or `Menu Link` for the business or the user, kept as a `Menu Override` named by its id under the business's `Menu Overrides` or the user's; `reorderEntities` moves items up or down, every sibling's place kept as the business's `Position`; `deleteMenuOverride` clears a change; the user's change wins over the business's, a hidden item is left out (`menu-instance`, `menu-ordered`, `menu-override`); `getMenuItems` lists them all, hidden ones too, for Configuration › Menu); `encode-list` writes a list in one field. a user signs in as a user of the Global Business and works in a business as one of its users, holding that business's roles. `getUsers` lists the business's users with their roles and whether they may sign in, `getRoles` the application's roles; `createUser` makes a user who can sign in and makes them a user of the session's business with the roles given; `setUserRolesApi`, `setUserActiveApi` (an inactive user cannot sign in, and their sessions end) and `changeUserPassword` take the id the list gave; `getUserRoleMatrix`, `setUserRoleInBusiness` (making the user one of the business's users if need be) and `unsetUserRoleInBusiness` work on the business named. Passwords have at least 8 characters. the vocabulary a business sees is the application's words and its own; `getVocabularyWords` gives each word's text in every language it has one in, `setTranslation` sets a word's text in a language (a text not yet a word becomes one; changes made in the Global Business go to the application's vocabulary, otherwise to the business's own instance of the word), and `deleteVocabularyWord` retires a word no language translates. `getConceptsWithAlternates` lists the application's words that carry `Alternates` (Provider: Provider, Vendor, Supplier; Customer: Customer, Client); `setVocabularyPreference` and `deleteVocabularyPreference` set or clear the business's `Preferred Alternate` for one, and the business is then shown that alternate's text. |
 | Accounts | `accounts`: the business's accounts as one list, its chart's and those it opened below them, each with its type, parent, whether it is a header or can be posted to, its unit and balance. `openAccount` opens an account under another (a chart account made the business's own); `renameAccount` renames one (not one of the five types; a chart account becomes the business's own under its new name); `closeAccount` closes one the business opened that has no postings and nothing under it. An account's name is the business's only. |
 | E-invoices and PDFs | Invoices as documents: `exportInvoiceAsEInvoice` (a posted invoice as a UBL 2.1, Peppol BIS Billing 3.0 document, in the home currency), `ubl-tag`, `importEInvoice` (a provider's e-invoice as a draft purchase invoice; with a purchase order's reference, its provider and total checked against the order, a cent a line allowed, each difference listed), `billed-lines` (what a reference billed, an invoice's lines or a sale's item, quantity, revenue and tax) and `pdf-document` (those lines as a PDF with the customer's address, in the customer's `Preferred Language`, else the application's default). |
 | Recurring journals | Recurring journal entries: an entry that repeats weekly, monthly or yearly from a start date, a set number of times or until it is ended, kept as a template in the ledger (`Recurring Journals`, kind `Recurring Journal`, with its `Start Date`, `Recurrence`, `Occurrences` and `Description`; its lines kind `Recurring Line`, named by account, with `Amount` and `Memo`). `create-recurring` refuses lines that do not balance; `post-due` posts each occurrence whose date has come and is not yet posted (the first under the entry's reference, the rest as `<reference>-<date>`, each related to the template by `Recurring Journal`), and is run when the entry is made, when the journal or the recurring entries are listed; `occurrenceDate` (a monthly entry on the 31st falls on the last day of a shorter month), `occurrences-through`, `next-occurrence`, `recurringJournals`, . |
@@ -1130,29 +1131,41 @@ Tests (*Testing: Unit*, "Running the tests"):
 
 ## Profit centers
 
-A profit center is a part of a business with a profit of its own (a
-shop, a branch): kind `Profit Center` under the business's `Profit
-Centers`, made by `createProfitCenter` (`create-profit-center`: a name
-the business has not used) and listed by `getProfitCenters`
-(`profit-centers`). A session works in one of its business's, or
-none: `setSessionProfitCenter`, or `switchSession` with its third
-value, keeps it with the session as `profit_center`; changing the
-business drops it (`set-session`).
+A profit center is a line of a business with a profit of its own, at
+every location: soft drinks, or beer, wine and spirits; parts, or
+labour. Kind `Profit Center` under the business's `Profit Centers`,
+made by `createProfitCenter` (`create-profit-center`: a name the
+business has not used) and listed by `getProfitCenters` (each one's
+category and the items named to it).
 
-The server keeps the session of the call being served in the calls
-process's dictionary as `session`, set by every call (`server:run`),
-so code that is not handed the session reads it there:
-`session-profit-center` gives the session's profit center when the
-session is in the business posting, else none. `product-under` then
-gives a product under an Income or Expense header (Sales Revenue, Cost
-of Goods Sold, Write-offs, any the business adds) the profit center as
-one more value, `#(<<"Profit Center">> PC)`, and `product-levels` nests
-it first: `Sales Revenue > Downtown > Ice`, the total `Downtown` with
-`Total Of: Profit Center`, the account related to the profit center.
-Inventory and every other balance sheet account stay the business's
-alone: stock is counted and costed first in, first out per item and
-location, and a value split by profit center would leave its quantity
-behind. The business keeps one balance sheet.
+What belongs to a profit center is data. `setProfitCenterCategory`
+makes it stand for a value of a hierarchy of items (its `Covers`):
+every item with that value, or a value within it, is the profit
+center's. `setItemProfitCenter` names an item (or a service, such as
+Labour) to a profit center of its own, whatever its hierarchies say; a
+blank name goes back to its category. `item-profit-center` decides: the
+item's own, else the profit center standing for the nearest of its
+values (`value-chain`), else none.
+
+`normal-product` gives a product under any header (Sales Revenue, Cost
+of Goods Sold, Inventory, Write-offs and any the business adds) its
+item's profit center as one more value, `#(<<"Profit Center">> PC)`,
+and `product-levels` nests it first: `Inventory > Soft Drinks > Cola`,
+`Sales Revenue > Soft Drinks > Cola`, the total `Soft Drinks` with
+`Total Of: Profit Center`, each account related to the profit center.
+Quantities are not split: an item belongs to one profit center at a
+time, so its On Hand is its profit center's. The business keeps one
+balance sheet, each profit center's stock nested under its Inventory.
+
+An item that changes profit center takes its stock with it
+(`move-profit-center-stock`): each Inventory account it holds value in
+under another profit center (or none) is moved to the account of the
+one it now belongs to, at its value, by the `profit-center-move`
+posting rule (`PC-MOVE-<item>`); its quantity does not move, and its
+past sales and cost stay where they were earned. Its cost layers are
+read from every Inventory account its value has been held in
+(`stock-layers`, `inventory-value-accounts`), so the next sale costs
+what the stock cost when bought.
 
 Reports find a profit center as an axis: `getAxisValues` lists
 `Profit Center` and its values in the group `account` when the
@@ -1170,7 +1183,7 @@ rollover carries each retained earnings account forward like any other.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "profit-centers" (`shared-fixtures/tests/profit-centers.csv`, by `make test-steps`)
-- "a profit center nests the sales, cost of goods sold and other income and expense of whoever works in it under its own name, and closes to its own retained earnings" (`backend/test/core-api.test.ts`)
+- "a profit center is a line of the business at every location: an item's stock, sales and cost of goods sold are nested under it, an item moving to another takes its stock at cost, and each closes to its own retained earnings" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

@@ -1,19 +1,30 @@
-# Profit centers: the business has two shops with a profit each, Downtown
-# and Airport. The lager bought is the business's stock; what each shop
-# sells, and what that cost, is nested under the profit center the
-# session works in, and the year closes each to its own retained
-# earnings: Downtown sold 10 at $5.00 that cost $3.00 ($20.00 profit),
-# Airport 5 ($10.00).
+# Profit centers: a line of the business with a profit of its own, at
+# every location. Soft Drinks stands for the Category Soft Drinks (cola)
+# and Liquor for Liquor (lager), so each item's stock, sales and cost of
+# goods sold are kept under its profit center. Cola: 10 bought at $1.00,
+# 4 sold at $2.00. Lager: 10 bought at $3.00, 2 sold at $5.00. Lager is
+# then named to Soft Drinks: its 8 in stock move there at their cost, and
+# one more sold there costs $3.00. The year closes $4.00 to Retained
+# Earnings (Liquor) and $6.00 to Retained Earnings (Soft Drinks).
 "Include","../common/business.csv"
 "Include","../common/location.csv"
-"Create Profit Center","${business}","Downtown"
-"Create Profit Center","${business}","Airport"
-"Create Item No Category","${business}","Golden Lager 330ml"
-"Cash Purchase","${business}","${location}","Golden Lager 330ml","50","300","Actual"
-"Switch Session To Profit Center","${business}","Actual","Downtown"
-"Cash Sale","${business}","${location}","Golden Lager 330ml","10","500","Actual"
-"Switch Session To Profit Center","${business}","Actual","Airport"
-"Cash Sale","${business}","${location}","Golden Lager 330ml","5","500","Actual"
+"Create Item No Category","${business}","Cola"
+"Create Item No Category","${business}","Lager"
+"Create Hierarchy","${business}","Category","Items","@api"
+"Create Hierarchy Value","${business}","Category","Soft Drinks","@api"
+"Create Hierarchy Value","${business}","Category","Liquor","@api"
+"Set Hierarchy Tag","Cola","Category","Soft Drinks"
+"Set Hierarchy Tag","Lager","Category","Liquor"
+"Create Profit Center","${business}","Soft Drinks"
+"Create Profit Center","${business}","Liquor"
+"Set Profit Center Category","${business}","Soft Drinks","Category","Soft Drinks"
+"Set Profit Center Category","${business}","Liquor","Category","Liquor"
+"Cash Purchase","${business}","${location}","Cola","10","100","Actual"
+"Cash Purchase","${business}","${location}","Lager","10","300","Actual"
+"Cash Sale","${business}","${location}","Cola","4","200","Actual"
+"Cash Sale","${business}","${location}","Lager","2","500","Actual"
+"Set Item Profit Center","${business}","Lager","Soft Drinks"
+"Cash Sale","${business}","${location}","Lager","1","500","Actual"
 "Close Books","${business}","Actual","2027-06-30","Retained Earnings"
-"Check Account Balance","${business}","Actual","Retained Earnings (Downtown)","-2000"
-"Check Account Balance","${business}","Actual","Retained Earnings (Airport)","-1000"
+"Check Account Balance","${business}","Actual","Retained Earnings (Liquor)","-400"
+"Check Account Balance","${business}","Actual","Retained Earnings (Soft Drinks)","-600"
