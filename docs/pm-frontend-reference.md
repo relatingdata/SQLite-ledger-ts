@@ -539,6 +539,19 @@ so when another is chosen.
 Tests (*Testing: Unit*, "Running the tests"):
 - "stock-movement-by-hierarchy" (`shared-fixtures/tests/stock-movement-by-hierarchy.csv`)
 
+## `/arap/picking` — Pick and Dispatch
+
+Generated from the forms template. An invoice (`sources.draftSales`,
+the draft sales invoices) and the location it is sent from choose the
+**Picking List** (`formRecords.salesPicking`, `getPickingList`): each
+stock line with where the item is kept, ticked once picked
+(`formActions.confirmSalesPick`, `confirmPickedLine`). **Dispatch and
+post the invoice** (`dispatchPicked`, `dispatchOrderFromPickingList`)
+is refused while a line is unpicked.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "picking" (`shared-fixtures/tests/picking.csv`)
+
 ## `/stock/restock` — the restock suggestions screen
 
 Generated from the forms template. **Suggestions**

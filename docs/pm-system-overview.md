@@ -83,7 +83,7 @@ rule wherever it moves money or stock).
 | authenticateCustomer | restored | `authenticateCustomer` (the customer terminal's Sign in) |
 | clockPlantIn | replaced | `clockPlantInSimple` |
 | clockPlantOut | replaced | `clockPlantOutSimple` |
-| confirmPickedLine | replaced | `confirmRestockPickedLine` |
+| confirmPickedLine | restored | `confirmPickedLine` (a sales invoice's line; a restock run's is `confirmRestockPickedLine`) |
 | consumeFromLots | restored | `consumeFromLots` (Write-offs & Expiration, Use stock from its lots; posting rule `lot-consumption`) |
 | createDepartment | removed on purpose | departments retired: a hierarchy of contacts instead |
 | createLiveProject | replaced | `acceptProjectProposalSimple`, `instantiateProjectProposalSimple` |
@@ -97,7 +97,7 @@ rule wherever it moves money or stock).
 | deleteEmployeeDepartment | removed on purpose | departments retired |
 | deleteMenuOverride | restored | `deleteMenuOverride` |
 | dispatchItems | replaced | `dispatchOrder`, `transferItems` |
-| dispatchOrderFromPickingList | lost | being restored: picking lists for sales orders |
+| dispatchOrderFromPickingList | restored | `dispatchOrderFromPickingList` (posting rules `sell` and `on-account`) |
 | ensureSkill | replaced | `ensureSkillSimple` |
 | getBusinessReports | replaced | `getTrialBalance`, `getBalanceSheet`, `getProfitAndLoss` |
 | getChartOfAccounts | replaced | `getAccounts`, `getEntityTree` |
@@ -112,7 +112,7 @@ rule wherever it moves money or stock).
 | getMilestones | lost | being restored: project views |
 | getNominatedBankAccounts | lost | being restored |
 | getOpenPlantClock | lost | being restored: project views |
-| getPickingList | lost | being restored: picking lists for sales orders |
+| getPickingList | restored | `getPickingList` (Pick and Dispatch) |
 | getPlantItem | lost | being restored: project views |
 | getProfitAndLossByHierarchy | replaced | `getProfitAndLossByAxis` |
 | getProfitAndLossByHierarchyTree | replaced | `getProfitAndLossByAxis` |

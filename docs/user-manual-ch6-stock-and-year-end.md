@@ -82,6 +82,7 @@ paid for it.
 
 ### Write-offs and stock found
 
+- **Pick and Dispatch** (Accounts Receivable) sends a draft sales invoice from a location: it lists each stock line with where the item is kept; tick each once it is in hand, then **Dispatch and post the invoice**, which sells the stock from the location and posts the invoice. It will not dispatch while a line is unticked.
 - **Lots.** On **Write-offs & Expiration**, stock can be received as a lot (a batch number in a hierarchy you make, with its received and expiry dates), and **Use stock from its lots** takes a quantity from the lot that expires first, then the next, and says what came from which lot. The Expiring Stock list shows what each lot still holds.
 - **Write-offs** (broken, lost or expired stock) are costed the same way,
   oldest first.

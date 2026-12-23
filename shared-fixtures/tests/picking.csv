@@ -1,0 +1,22 @@
+# Pick and Dispatch: a draft sales invoice for 6 lagers at $5.00 and a
+# $5.00 delivery is picked line by line at the store; dispatch is refused
+# until the lager line is ticked, then sells the lager from the store and
+# posts the invoice, the customer owing $35.00. (The picking is the
+# pages': the core test makes the same calls.)
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Include","../common/customer.csv"
+"Create Item No Category","${business}","Golden Lager 330ml"
+"Cash Purchase","${business}","${location}","Golden Lager 330ml","24","300","Actual"
+"Call","createInvoice","AR","${business}","Actual","SO-1","${customer}","2026-12-20","Lager order",""
+"Line","Lager","6","500","3000","0","Golden Lager 330ml"
+"Line","Delivery","","","500","0",""
+"Open Page","/arap/picking"
+"Select Option","fieldset:has(> legend:text-is('Invoice')) select","SO-1 — ${customer}"
+"Page Shows","table","Golden Lager 330ml"
+"Click","button:has-text('Dispatch and post the invoice')"
+"Page Shows",".error","Not picked yet: Golden Lager 330ml."
+"Click","tr:has-text('Golden Lager 330ml') >> button:has-text('✓')"
+"Click","button:has-text('Dispatch and post the invoice')"
+"Page Shows",".success","Dispatched and posted."
+"Check Account Balance","${business}","Actual","${customer}","3500","@ui-only"

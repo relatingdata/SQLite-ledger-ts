@@ -1258,3 +1258,38 @@ test('the menu is the business\'s and the user\'s own: an item renamed, hidden o
   now = (await items()).find((m) => m.key === journal.key)!;
   assert.deepEqual([now.label, now.hidden, now.changed_by], ['General Journal', 'false', '']);
 });
+
+test('a draft sales invoice is picked line by line where its stock is kept, and dispatched only once every line is picked: each line sold from the location and the invoice posted', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][]) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  await ok('createBusiness', 'Picker', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Picker', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Warehouse');
+  await ok('createUncategorizedItem', '', 'Bolt');
+  await ok('createUncategorizedItem', '', 'Nut');
+  await ok('createHierarchy', '', 'Aisle', 'Items');
+  await ok('createHierarchyValue', '', 'Aisle', 'A1');
+  await ok('setHierarchyTag', 'Bolt', 'Aisle', 'A1');
+  await ok('cashPurchaseSimple', '', 'Warehouse', 'Bolt', '10', '100', '');
+  await ok('cashPurchaseSimple', '', 'Warehouse', 'Nut', '10', '50', '');
+  await ok('createCustomerSimple', '', 'Builder', 'Customer');
+  const id = splitCsvLine(await withLines(['createInvoice', 'AR', '', '', 'SO-1', 'Builder', '2026-12-20', 'Fixings', ''],
+    [['Bolts', '4', '300', '1200', '0', 'Bolt'], ['Nuts', '4', '100', '400', '0', 'Nut'], ['Delivery', '', '', '500', '0', '']]))[1];
+  const list = readCsv((await ok('getPickingList', id, 'Warehouse')).slice(3));
+  assert.deepEqual(list.map((l) => [l.item, l.quantity, l.kept_in, l.picked]), [['Bolt', '4', 'A1', 'false'], ['Nut', '4', '', 'false']]);
+
+  await ok('confirmPickedLine', list[0].invoiceLineId);
+  assert.deepEqual(await call(token, 'dispatchOrderFromPickingList', id, 'Warehouse', '', ''), { status: 400, body: 'error,Not picked yet: Nut.' });
+  await ok('confirmPickedLine', list[1].invoiceLineId);
+  assert.equal(await ok('dispatchOrderFromPickingList', id, 'Warehouse', '', ''), 'ok');
+  // Sold from the warehouse ($12 and $4), the delivery to Sales Revenue,
+  // the customer owing $21; the invoice posted, so no longer picked.
+  assert.equal(splitCsvLine(await ok('getAccountBalance', '', '', 'Builder', ''))[1], '2100');
+  assert.match(await ok('getInventoryListingByLocation', '', ''), /Bolt/);
+  assert.equal((await call(token, 'getPickingList', id, 'Warehouse')).body, 'error,"Invoice SO-1 is posted, not a draft."');
+});

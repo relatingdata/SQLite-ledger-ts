@@ -442,6 +442,12 @@ line of zero is left out, and no account is opened for it.
 - **Restock runs.** Suggestions from the below-reorder report become a
   picking list. Each line is confirmed as picked, and the run is
   dispatched as transfers.
+- **Picking a sales invoice.** A draft sales invoice's stock lines are
+  listed with where each item is kept, at the location it is sent from.
+  Each is ticked once picked; dispatch is refused until every line is.
+  Dispatching sells each line's stock from the location (as a sale on
+  account), posts the rest of the invoice to Sales Revenue, and posts
+  the invoice.
 - **Stock takes.** A stock take lists each item held with what the books
   expect. Counts are recorded, and completing it posts the differences
   (`count`): missing stock at its oldest cost first, found stock at the
@@ -1042,6 +1048,7 @@ description are those the user sees, in their language.
 | `/arap/bad-debts` | Bad Debts | Debts the business may not be paid. | Tabs: Provision, Write Off, Rules. Doubtful debts; Provide for doubtful debts; Write off a debt; Recover a debt written off; Rules; Add or change a rule; A customer's own share |
 | `/arap/cash-purchase` | Cash Purchase | A purchase from the 'Cash' provider — posted exactly like any on-account purchase, then paid off in full the same instant, so the balance is real even if only for a moment. |  |
 | `/arap/cash-sale` | Cash Sale | A sale to the 'Cash' customer — posted exactly like any on-account sale, then paid off in full the same instant, so the balance is real even if only for a moment. |  |
+| `/arap/picking` | Pick and Dispatch | A draft sales invoice picked and sent: tick each line once its stock is in hand, then dispatch. | Picking List |
 | `/arap/quotations` | Quotations | A quote to a customer — a real Sales Order, staged but not yet posted. |  |
 | `/arap/rfq` | RFQ (Request for Quotation) | A request sent to a provider — a real Purchase Order, staged but not yet posted. |  |
 | `/cash` | Cash | Money in and out straight through the bank, with no receivable or payable, and the bank itself: its statements and its currencies. | Cash Sale; Cash Purchase; Receipt; Payment; Reconciliation; Exchange Rates |
@@ -1201,6 +1208,7 @@ them all. Their figures are the expected results.
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |
 | `payroll-prototype` | A payroll prototype makes a country's and a province's pay items the business's own, with their accounts and payees: here Australia and Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy, the superannuation guarantee and Queensland payroll tax). 62 net. |
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
+| `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Profit centres: Downtown and Airport each sell lager the business bought (50 at $3.00). Downtown sells 10 at $5.00, Airport 5; the year closes $20.00 to *Retained Earnings (Downtown)* and $10.00 to *Retained Earnings (Airport)*. |

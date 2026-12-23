@@ -709,6 +709,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `completePosSale` | `businessName`, `ledger`, `locationName`, `customerName`, `revenueAccount`, `taxAccount`, `paymentMethod`, `cashTenderedMinor`, `transdate`, `terminalName`, `paidIn` | row |
 | `completeStockTake` | `id`, `businessName`, `ledger`, `varianceExpenseAccount`, `inventoryAccount`, `unitCosts` | row |
 | `completeYearEndStockTake` | `asOfDate`, `businessName`, `ledger` | row |
+| `confirmPickedLine` | `invoiceLineId` | row |
 | `confirmRestockPickedLine` | `runReference`, `item`, `businessName`, `ledger` | row |
 | `confirmStockCount` | `itemName`, `locationName`, `counted`, `asOfDate`, `businessName`, `ledger` | row |
 | `convertStorageSpace` | `businessName`, `ledger`, `itemName`, `definitionDimensions`, `fromValues`, `toValues`, `quantity`, `reference` | row |
@@ -777,6 +778,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `discardDraftInvoice` | `invoiceId` | row |
 | `discardStagedEntry` | `reference`, `businessName`, `ledger` | row |
 | `dispatchOrder` | `businessName`, `ledger`, `reference`, `order`, `customer`, `item`, `location`, `quantity`, `priceMinor`, `taxMinor`, `transdate` | row |
+| `dispatchOrderFromPickingList` | `invoiceId`, `locationName`, `revenueAccount`, `taxAccount` | row |
 | `dispatchRestockRun` | `runReference`, `businessName`, `ledger`, `warehouseName`, `retailOutletName`, `transdate` | row |
 | `dispatchSalesOrderSimple` | `businessName`, `customerName`, `salesOrder`, `dispatch`, `quantity`, `priceMinor`, `taxMinor` | row |
 | `dispatchStockQuantitySimple` | `reference`, `businessName`, `ledger`, `itemName`, `locationName`, `quantity` | row |
@@ -857,6 +859,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getPayPeriods` | `businessName` | row |
 | `getPeriodStatus` | `businessName`, `ledger` | row |
 | `getPosTerminals` | `locationName` | table |
+| `getPickingList` | `invoiceId`, `locationName` | table |
 | `getProductShapes` | `businessName` | row |
 | `getProfitAndLoss` | `businessName`, `ledger`, `fromDate`, `toDate`, `group`, `hierarchyPath`, `hierarchyName` | row |
 | `getProfitAndLossByAxis` | `businessName`, `ledger`, `outerAxis`, `innerAxis`, `fromDate`, `toDate`, `outerFilter`, `innerFilter`, `currency` | row |

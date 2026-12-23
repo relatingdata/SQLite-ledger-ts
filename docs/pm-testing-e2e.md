@@ -839,6 +839,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "currencies-setup" (`shared-fixtures/tests/currencies-setup.csv`)
 - "foreign-currency-customer" (`shared-fixtures/tests/foreign-currency-customer.csv`)
 - "payroll-prototype" (`shared-fixtures/tests/payroll-prototype.csv`)
+- "picking" (`shared-fixtures/tests/picking.csv`)
 - "posting-rules-coverage" (`shared-fixtures/tests/posting-rules-coverage.csv`)
 - "pos-two-drawers" (`shared-fixtures/tests/pos-two-drawers.csv`)
 - "tax-rates" (`shared-fixtures/tests/tax-rates.csv`)

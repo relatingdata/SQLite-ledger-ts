@@ -762,6 +762,11 @@
           (Doc . "/** Completes a POS sale at a store (location), on a terminal
                    * (terminal), of the cart (cart, as JSON): for cash (sale) paid by
                    * paymentMethod with cashTendered, or on account to a customer. */"))
+        (confirmSalesPick :Behaviour
+          (Code . "async (_c, v) => {
+                     await confirmPickedLine(Number(v.key));
+                   }")
+          (Doc . "/** Ticks a line of the invoice chosen (key: the line's id) as picked. */"))
         (consumeLots :Behaviour
           (Code . "async (c, v) => {
                      if (!v.useItem || !v.useQuantity) throw new Invalid(t('Choose the item and the quantity.'));
@@ -940,6 +945,13 @@
                      await discardStagedEntry(v.key, asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Discards a staged entry (key: its reference), posting nothing. */"))
+        (dispatchPicked :Behaviour
+          (Code . "async (_c, v) => {
+                     await dispatchOrderFromPickingList(Number(v.invoice), v.pickFrom ?? '', '', '');
+                     return { message: t('Dispatched and posted.'), invoice: '' };
+                   }")
+          (Doc . "/** Dispatches the invoice chosen (invoice) from the location
+                   * (pickFrom) once every line is picked, and posts it. */"))
         (dispatchRestock :Behaviour
           (Code . "async (c, v) => {
                      await dispatchRestockRun(v.runReference, asBusinessName(c.business), asLedgerName(c.ledger), v.warehouse, v.outlet, restockLines(v), undefined);
@@ -2198,6 +2210,16 @@
                    }")
           (Doc . "/** The restocking run's (runReference) picking list in shelf order, a
                    * line read-only once ticked off as picked. */"))
+        (salesPicking :Behaviour
+          (Code . "async (_c, _p, v) =>
+                     v?.invoice && v?.pickFrom
+                       ? (await getPickingList(Number(v.invoice), String(v.pickFrom))).map((l) => ({
+                           key: String(l.invoiceLineId), title: l.item, values: {}, options: {}, readonly: l.picked,
+                           cells: { picked: l.picked ? '\u2713' : '', item: l.item, quantity: String(l.quantity), kept: l.kept_in || '\u2014' },
+                         }))
+                       : []")
+          (Doc . "/** The stock lines of the invoice chosen (invoice) to pick at the
+                   * location (pickFrom), each ticked once picked. */"))
         (shipments :Behaviour
           (Code . "async (c) =>
                      (await listShipments(asBusinessName(c.business), asLedgerName(c.ledger))).map((x) => ({
@@ -3620,6 +3642,9 @@
         (depreciationPrototypes :Behaviour
           (Code . "async () => (await listDepreciationPrototypes()).map((p) => ({ value: p.name, label: p.name }))")
           (Doc . "/** The depreciation prototypes, by name. */"))
+        (draftSales :Behaviour
+          (Code . "async (business, ledger) => (await listDraftInvoices(asBusinessName(business), asLedgerName(ledger), 'AR')).map((i) => ({ value: String(i.id), label: `${i.reference} \u2014 ${i.counterparty}` }))")
+          (Doc . "/** The draft sales invoices, to pick and dispatch. */"))
         (employeeNewLocations :Behaviour
           (Code . "async (employee) => {
                      if (!employee) return [];
@@ -5224,6 +5249,20 @@
           (Name . "encodeRecordList(['key', 'value'], Object.entries(unitCostMinorByItem).map(([key, value]) => ({ key, value: String(value) })))")))
       (completeYearEndStockTake :Call
         (Do . (lambda (asOfDate businessName ledger) (tuple 'row (list (complete-year-end-stock-take (inst session businessName ledger) asOfDate))))))
+      (confirmPickedLine :Call
+        (Client . confirmPickedLine)
+        (Do . (lambda (invoiceLineId)
+                ;; A line of a draft sales invoice picked: its stock is in
+                ;; hand to dispatch.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (line (entity-by-id invoiceLineId)))
+                  (if (=/= (kind-of (id line)) #"Invoice Line") (not-found (cat (list #"No invoice line " invoiceLineId #"."))))
+                  (picking-invoice i (num (map-get line 'parent)))
+                  (relate i (id line) #"Picked" 'true)
+                  'ok)))
+        (Sends . "String(invoiceLineId)")
+        (Takes . "invoiceLineId: number")
+        (- :Parameter (Name . invoiceLineId)))
       (confirmRestockPickedLine :Call
         (Client . confirmRestockPickedLine)
         (Do . (lambda (runReference item businessName ledger)
@@ -5979,6 +6018,26 @@
         (- :Parameter (Name . priceMinor))
         (- :Parameter (Name . taxMinor))
         (- :Parameter (Name . transdate)))
+      (dispatchOrderFromPickingList :Call
+        (Client . dispatchOrderFromPickingList)
+        (Do . (lambda (invoiceId locationName revenueAccount taxAccount)
+                ;; A draft sales invoice whose stock lines are all picked,
+                ;; sent: each stock line sold from the location (the sell
+                ;; posting rule), the rest to the revenue account (on-account),
+                ;; and the invoice posted. Refused while a line is unpicked.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (inv (picking-invoice i invoiceId))
+                       (unpicked (lists:filter (lambda (l) (not (is (id (map-get l 'node)) #"Picked"))) (stock-lines i inv))))
+                  (if (=/= unpicked '())
+                    (refuse (cat (list #"Not picked yet: " (cat (lists:join #", " (lists:map (lambda (l) (map-get l 'item)) unpicked))) #"."))))
+                  (dispatch-invoice i inv locationName (if (blank? revenueAccount) #"Sales Revenue" revenueAccount) (optional taxAccount))
+                  'ok)))
+        (Sends . "String(invoiceId), locationName, revenueAccount, taxAccount")
+        (Takes . "invoiceId: number, locationName: string, revenueAccount: string, taxAccount: string")
+        (- :Parameter (Name . invoiceId))
+        (- :Parameter (Name . locationName))
+        (- :Parameter (Name . revenueAccount))
+        (- :Parameter (Name . taxAccount)))
       (dispatchRestockRun :Call
         (Client . dispatchRestockRun)
         (Do . (lambda (runReference businessName ledger warehouseName retailOutletName transdate)
@@ -7333,6 +7392,31 @@
         (- :Field (Name . changed_by) (Parse . "f[1] ? Number(f[1]) : null"))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (getPickingList :Call
+        (As . table)
+        (Client . getPickingList)
+        (Do . (lambda (invoiceId locationName)
+                ;; What to pick for a draft sales invoice at a location: each
+                ;; stock line's id, item, quantity, where the item is kept
+                ;; (its value of each of the business's hierarchies of items)
+                ;; and whether it is picked yet.
+                (let* ((i (inst session 'undefined 'undefined))
+                       (inv (picking-invoice i invoiceId)))
+                  (location i locationName)
+                  (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"kept_in" #"picked")
+                         (lists:map (lambda (l) (list (num (id (map-get l 'node))) (map-get l 'item) (num (or-zero (map-get l 'quantity)))
+                                                      (cat (lists:join #", " (classes-of i (item i (map-get l 'item)))))
+                                                      (is (id (map-get l 'node)) #"Picked")))
+                                    (stock-lines i inv))))))
+        (Sends . "String(invoiceId), locationName")
+        (Takes . "invoiceId: number, locationName: string")
+        (- :Parameter (Name . invoiceId))
+        (- :Parameter (Name . locationName))
+        (- :Field (Name . invoiceLineId) (Type . number))
+        (- :Field (Name . item))
+        (- :Field (Name . quantity) (Type . number))
+        (- :Field (Name . kept_in))
+        (- :Field (Name . picked) (Type . boolean)))
       (getPosTerminals :Call
         (As . table)
         (Client . getPosTerminals)
@@ -12657,6 +12741,34 @@
                 (case (staged-node i reference)
                   ('undefined (not-found (cat (list #"Nothing staged for \"" reference #"\"."))))
                   (e (relate i (id e) #"Retired" 'true))))))
+      (dispatch-invoice :Function
+        (Do . (lambda (i inv location-name revenue-account tax-account)
+                ;; A draft sales invoice sent from a location: each stock line
+                ;; a sale (sell), related to the invoice, any other line to
+                ;; the revenue account (on-account), the invoice posted.
+                (core:transaction (core)
+                  (lambda ()
+                    (let* ((reference (map-get inv 'reference))
+                           (counterparty (map-get inv 'counterparty))
+                           (date (optional (map-get inv 'date)))
+                           (items (stock-lines i inv))
+                           (rest (lists:filter (lambda (l) (not (lists:member l items))) (map-get inv 'lines))))
+                      (lists:foldl
+                        (lambda (l k)
+                          (let* ((q (case (map-get l 'quantity) ('undefined 1) (x x)))
+                                 (e (sell i (trade (map 'item (map-get l 'item) 'quantity q
+                                                         'unit (case (map-get l 'unit-price) ('undefined (round-half-up (/ (map-get l 'amount) q))) (p p))
+                                                         'location (optional location-name) 'counterparty counterparty 'tax (map-get l 'tax)
+                                                         'reference (cat (list reference #"-" (num k))) 'date date
+                                                         'tax-code (if (tax-code? i tax-account) tax-account 'undefined))))))
+                            (relate i (id e) #"Invoice" (map-get inv 'id))
+                            (+ k 1)))
+                        1 items)
+                      (if (=/= rest '())
+                        (on-account i (map 'side #"AR" 'counterparty counterparty 'amount (sum (lambda (l) (map-get l 'amount)) rest)
+                                           'tax (sum (lambda (l) (map-get l 'tax)) rest) 'reference reference
+                                           'invoice (map-get inv 'id) 'revenue-account revenue-account 'tax-account tax-account 'date date)))
+                      (relate i (map-get inv 'id) #"Status" #"posted")))))))
       (dispose-asset :Function
         (Do . (lambda (i name date proceeds customer tax-code reference)
                 ;; A fixed asset sold to a customer or scrapped. Its
@@ -14621,6 +14733,13 @@
                     (if (>= end limit) (list period)
                       (cons period (periods-from fy-start next limit frequency months
                                                  (if (>= n (div 12 months)) 1 (+ n 1)) (+ guard 1)))))))))
+      (picking-invoice :Function
+        (Do . (lambda (i invoice-id)
+                ;; A draft sales invoice to pick, by its id.
+                (let ((inv (invoice-by-id i invoice-id)))
+                  (if (=/= (map-get inv 'type) #"AR") (refuse (cat (list #"Invoice " (map-get inv 'reference) #" is not a sale."))))
+                  (if (=/= (map-get inv 'status) #"draft") (refuse (cat (list #"Invoice " (map-get inv 'reference) #" is " (map-get inv 'status) #", not a draft."))))
+                  inv))))
       (place-value :Function
         (Do . (lambda (layers unplaced v)
                 ;; Value with no quantity stays with the newest layer.
@@ -16451,6 +16570,11 @@
                                                (lists:map (lambda (kv) (let (((tuple e (tuple date q v avg)) kv)) (tuple e date q v avg)))
                                                           (maps:to_list marked)))))
                      (element 1 (replay-layers i of before ordered '() 0))))))))
+      (stock-lines :Function
+        (Do . (lambda (i inv)
+                ;; An invoice's lines of an item the business has.
+                (lists:filter (lambda (l) (andalso (=/= (map-get l 'item) 'undefined) (=/= (existing i #"Items" (map-get l 'item)) 'undefined)))
+                              (map-get inv 'lines)))))
       (stock-take :Function
         (Do . (lambda (i item-name counted location-name reference year-end date)
                 ;; A count that differs from the books (the count posting
@@ -17491,6 +17615,7 @@
         (- :"Menu Link" (Href . "/arap/ar-receipt") (Label . Receipt))
         (- :"Menu Link" (Href . "/arap/bad-debts") (Label . "Bad Debts"))
         (- :"Menu Link" (Href . "/invoices?type=AR") (Label . "Sales Invoices"))
+        (- :"Menu Link" (Href . "/arap/picking") (Label . "Pick and Dispatch"))
         (- :"Menu Link" (Href . "/stock/so") (Label . "Sales Order"))
         (- :"Menu Link" (Href . "/arap/quotations") (Label . Quotation))
         (- :"Menu Link" (Href . "/stock/stock-dispatch") (Label . "Stock Dispatch"))
@@ -19976,6 +20101,31 @@
           (Label . "Payment method")
           (Name . paymentMethod)
           (Options . "cash=Cash eft=EFT")))
+      ("/arap/picking" :Screen
+        (Intro . "A draft sales invoice picked and sent: choose the invoice and the location it is sent from, tick each line once its stock is in hand, then dispatch. Dispatching sells each line's stock from the location and posts the invoice.")
+        (Template . forms)
+        (Title . "Pick and Dispatch")
+        (- :Field
+          (Choices . draftSales)
+          (Empty . "Select\u2026")
+          (Label . Invoice)
+          (Name . invoice))
+        (- :Field (Choices . locations) (Default . first) (Label . Location) (Name . pickFrom))
+        (- :Section
+          (Action . confirmSalesPick)
+          ("Button Class" . tick)
+          (Columns . "picked= item=Item quantity=Quantity kept=Kept_in")
+          (Each . salesPicking)
+          ("Empty Text" . "Nothing to pick.")
+          (Name . picking)
+          ("Submit Label" . "\u2713")
+          (Title . "Picking List")
+          ("When Param" . invoice))
+        (- :Section
+          (Action . dispatchPicked)
+          (Name . dispatch)
+          ("Submit Label" . "Dispatch and post the invoice")
+          ("When Param" . invoice)))
       ("/arap/quotations" :Screen
         (Action . quotation)
         ("Empty Text" . "No quotations yet.")
