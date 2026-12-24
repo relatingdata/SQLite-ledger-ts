@@ -93,7 +93,17 @@ last is a total account (`product-total`, `Header`, its `Total Of`
 the dimension); the last is the product's own account (`leaf-name`):
 Sales Revenue › North › Main Street › Rainwear › Umbrella › Large. A
 hierarchy a posting gives that is no dimension (a lot's) is part of the
-account's name.
+account's name. On the statements the account is shown by its whole
+combination (`product-name`, kept as its `Combination`): the item at the
+location, then each other value, by dimension: *Umbrella at Pier —
+Rainwear — Large*. A name is said once (`distinct-names`, in
+`product-name` and `leaf-name`): when two components have the same name,
+as a profit center called after the category it stands for (Category:
+Soft Drinks and Profit Center: Soft Drinks), the later one is left out,
+so the account is *Cola at Store — Soft Drinks*, not *Cola at Store —
+Soft Drinks — Soft Drinks*. Only the name is shortened: the account is
+still related to every value (its `Dimensions`), which is how it is
+found (`same-product?`) and reported along each axis.
 
 There is one account per product, never a tag on a journal line, and
 it is created by the first posting that needs it, by hand or by an

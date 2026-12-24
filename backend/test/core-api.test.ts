@@ -1185,8 +1185,11 @@ test('a profit center is a line of the business at every location: an item\'s st
   await ok('cashSaleSimple', '', 'Store', 'Cola', '4', '200', '');
   await ok('cashSaleSimple', '', 'Store', 'Lager', '2', '500', '');
   let tb = await ok('getTrialBalance');
-  for (const line of [/Cola at Store \\u\{2014\} Soft Drinks \\u\{2014\} Soft Drinks,,600,0,/, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Liquor,,2400,0,/,
-                      /Cola at Store \\u\{2014\} Soft Drinks \\u\{2014\} Soft Drinks,,0,800,/, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Liquor,,600,0,/]) assert.match(tb, line);
+  for (const line of [/Cola at Store \\u\{2014\} Soft Drinks,,600,0,/, /Lager at Store \\u\{2014\} Liquor,,2400,0,/,
+                      /Cola at Store \\u\{2014\} Soft Drinks,,0,800,/, /Lager at Store \\u\{2014\} Liquor,,600,0,/]) assert.match(tb, line);
+  // A profit center called after the category it stands for is not
+  // said twice: Cola at Store \u2014 Soft Drinks, not \u2014 Soft Drinks \u2014 Soft Drinks.
+  assert.doesNotMatch(tb, /Soft Drinks \\u\{2014\} Soft Drinks/);
   assert.match(await ok('getAxisValues', '', ''), /Profit Center,Soft Drinks,account\nProfit Center,Liquor,account\n/);
 
   // Lager named to Soft Drinks: its 8 in stock move at their cost ($24),

@@ -13187,6 +13187,12 @@
                     (asset-disposal i (map 'asset a 'cost (map-get s 'cost) 'accumulated (map-get s 'accumulated)
                                            'proceeds proceeds 'gain gain 'date date))
                     (tuple ref gain))))))
+      (distinct-names :Function
+        (Do . (lambda (names)
+                ;; Names in order, each said once: a later one the same as an
+                ;; earlier (a profit center called after the category it
+                ;; stands for, Soft Drinks and Soft Drinks) is left out.
+                (lists:reverse (lists:foldl (lambda (n acc) (if (lists:member n acc) acc (cons n acc))) '() names)))))
       (doubtful-debt-rules :Function
         (Do . (lambda (i)
                 ;; The business's rules for doubtful debts, by days overdue:
@@ -14089,11 +14095,13 @@
         (Do . (lambda (product last dimensions)
                 ;; A product's own account's name: its value of the last
                 ;; dimension (Miscellaneous for none), then its values of any
-                ;; hierarchy that is not a dimension.
+                ;; hierarchy that is not a dimension, each name once
+                ;; (distinct-names).
                 (cat (lists:join (cat (list #" " (em-dash) #" "))
-                                 (cons (case (element 2 last) ('undefined (miscellaneous)) (v (name v)))
-                                       (lists:filtermap (lambda (e) (if (lists:member (element 1 e) dimensions) 'false (tuple 'true (name (element 2 e)))))
-                                                        (map-get product 'extra))))))))
+                                 (distinct-names
+                                   (cons (case (element 2 last) ('undefined (miscellaneous)) (v (name v)))
+                                         (lists:filtermap (lambda (e) (if (lists:member (element 1 e) dimensions) 'false (tuple 'true (name (element 2 e)))))
+                                                          (map-get product 'extra)))))))))
       (ledger-entries :Function
         (Do . (lambda (i)
                 ;; The ledger's posted entries, newest first.
@@ -15512,7 +15520,9 @@
                                    ((=/= location 'undefined) (list (name location)))
                                    ('true '())))
                        (parts (++ head (lists:map (lambda (e) (name (element 2 e))) (lists:sort (map-get product 'extra))))))
-                  (if (=:= parts '()) (miscellaneous) (cat (lists:join (cat (list #" " (em-dash) #" ")) parts)))))))
+                  ;; A name said twice (a profit center named as the category
+                  ;; it stands for) is said once (distinct-names).
+                  (if (=:= parts '()) (miscellaneous) (cat (lists:join (cat (list #" " (em-dash) #" ")) (distinct-names parts))))))))
       (product-total :Function
         (Do . (lambda (i node level)
                 ;; The total account under NODE for a dimension's value, level
