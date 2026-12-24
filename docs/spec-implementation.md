@@ -131,16 +131,11 @@ application's own screens.
 - **Profit centres** are kind `Profit Center` under the business's
   `Profit Centers`, each standing for a value of a hierarchy of items
   (`Covers`); an item may name its own (`Profit Center`).
-  `item-profit-center` decides; `normal-product` adds it to a product
-  under any header as the value `#(<<"Profit Center">> PC)`, and
-  `product-levels` nests it before the business's dimensions; it is not
-  one of `product-dimensions`, so virtual products, storage and
-  quantities never see it. An item changing profit centre moves its
-  Inventory value (`move-profit-center-stock`, `profit-center-move`), and
-  `stock-layers` reads every Inventory account its value was held in
-  (`inventory-value-accounts`). The close (`closing-lines` → `#(Lines Net Breakdown)`)
-  sends each profit centre's net to `<retained> (<profit centre>)`
-  (`retained-account`, `retained-lines`).
+  `item-profit-center` decides, each time a report or the close asks
+  (`axis-value`, `closing-lines`); a profit centre is never part of a
+  product account, which stays a location and an item (and its shape's
+  values: `product-dimensions` is Location, Item, then the shapes'
+  hierarchies).
 - **Quantities and commitments** live under `Quantities` and
   `Memorandum`, beside the money and off the statements. Storage
   accounts are listed after the five statement types.
@@ -280,7 +275,7 @@ interpreter.
     proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
     sell, settlement, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
-    lot-consumption, profit-center-move,
+    lot-consumption,
     tax-settlement, time-card, translation, wages and write-off.
 
     What each posts is in the Functional Specification, § 5.

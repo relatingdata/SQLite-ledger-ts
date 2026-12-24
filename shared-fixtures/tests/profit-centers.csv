@@ -1,11 +1,11 @@
 # Profit centers: a line of the business with a profit of its own, at
-# every location. Soft Drinks stands for the Category Soft Drinks (cola)
-# and Liquor for Liquor (lager), so each item's stock, sales and cost of
-# goods sold are kept under its profit center. Cola: 10 bought at $1.00,
-# 4 sold at $2.00. Lager: 10 bought at $3.00, 2 sold at $5.00. Lager is
-# then named to Soft Drinks: its 8 in stock move there at their cost, and
-# one more sold there costs $3.00. The year closes $4.00 to Retained
-# Earnings (Liquor) and $6.00 to Retained Earnings (Soft Drinks).
+# every location, reported on top of the accounts of its items (each
+# account is a location and an item). Soft Drinks stands for the Category
+# Soft Drinks (cola) and Liquor for Liquor (lager). Cola: 10 bought at
+# $1.00, 4 sold at $2.00. Lager: 10 bought at $3.00, 2 sold at $5.00.
+# Lager is then named to Soft Drinks: nothing is posted, and its whole
+# history is reported there; one more sold costs $3.00. The year closes
+# $10.00 to Retained Earnings (Soft Drinks), Liquor having no item left.
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Create Item No Category","${business}","Cola"
@@ -26,5 +26,4 @@
 "Set Item Profit Center","${business}","Lager","Soft Drinks"
 "Cash Sale","${business}","${location}","Lager","1","500","Actual"
 "Close Books","${business}","Actual","2027-06-30","Retained Earnings"
-"Check Account Balance","${business}","Actual","Retained Earnings (Liquor)","-400"
-"Check Account Balance","${business}","Actual","Retained Earnings (Soft Drinks)","-600"
+"Check Account Balance","${business}","Actual","Retained Earnings (Soft Drinks)","-1000"

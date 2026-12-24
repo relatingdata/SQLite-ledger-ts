@@ -6718,7 +6718,7 @@
                              (lambda (b)
                                (let* (((tuple node _ amount) b) (names (lineage node)))
                                  (lists:filtermap (lambda (m) (if (lists:any (lambda (u) (lists:member u names)) (map-get m 'under))
-                                                                (tuple 'true (tuple (axis-value node rowAxis) (axis-value node colAxis) (map-get m 'name) (* (map-get m 'sign) amount)))
+                                                                (tuple 'true (tuple (axis-value i node rowAxis) (axis-value i node colAxis) (map-get m 'name) (* (map-get m 'sign) amount)))
                                                                 'false))
                                                   postings)))
                              (money-balances i range (entries-marked i #"Closing") (optional currency)))))
@@ -7608,7 +7608,7 @@
                        (groups (lambda (rows axis only)
                                  (lists:sort (lambda (x y) (locale=< (element 1 x) (element 1 y)))
                                              (lists:filter (lambda (g) (orelse (blank? only) (=:= (element 1 g) only)))
-                                                           (group-by (lambda (b) (axis-value (element 1 b) axis)) rows))))))
+                                                           (group-by (lambda (b) (axis-value i (element 1 b) axis)) rows))))))
                   (tuple 'row
                          (list (encode-list
                                  (lists:map
@@ -10576,15 +10576,14 @@
       (setItemProfitCenter :Call
         (Client . setItemProfitCenter)
         (Do . (lambda (businessName itemName profitCenterName)
-                ;; An item (or a service, Labour say) named to a profit center,
-                ;; whatever its hierarchies say; blank to go by its category
-                ;; again. Its stock moves with it (move-profit-center-stock).
+                ;; An item (or a service, Labour say, or a recipe, a Rum and Cola)
+                ;; named to a profit center, whatever its hierarchies say;
+                ;; blank to go by them again. Nothing is posted.
                 (let* ((i (inst session businessName 'undefined))
                        (it (item i itemName)))
                   (core:transaction (core)
                     (lambda ()
-                      (relate i (id it) #"Profit Center" (if (blank? profitCenterName) 'null (id (profit-center i profitCenterName))))
-                      (move-profit-center-stock i (list it))))
+                      (relate i (id it) #"Profit Center" (if (blank? profitCenterName) 'null (id (profit-center i profitCenterName))))))
                   'ok)))
         (Takes . "businessName: string, itemName: string, profitCenterName: string")
         (- :Parameter (Name . businessName))
@@ -10700,10 +10699,10 @@
         (Client . setProfitCenterCategory)
         (Do . (lambda (businessName profitCenterName hierarchyName valueName)
                 ;; A profit center standing for a value of a hierarchy of
-                ;; items (Category: Soft Drinks): every item in it, or in a
-                ;; value within it, is the profit center's unless it names
-                ;; its own; blank for none. Stock already held moves with
-                ;; its items (move-profit-center-stock).
+                ;; items (Category: Soft Drinks, Menu: Bar): every item in it,
+                ;; or in a value within it, is the profit center's unless it
+                ;; names its own; blank for none. Nothing is posted: a profit
+                ;; center is a way of reporting the accounts of its items.
                 (let* ((i (inst session businessName 'undefined))
                        (pc (profit-center i profitCenterName)))
                   (core:transaction (core)
@@ -10714,8 +10713,7 @@
                                   ('undefined (not-found (cat (list #"No hierarchy named \"" hierarchyName #"\"."))))
                                   (h (case (child (id h) (string:trim valueName))
                                        ('undefined (not-found (cat (list #"\"" hierarchyName #"\" has no value \"" valueName #"\"."))))
-                                       (v (id v)))))))
-                      (move-profit-center-stock i (items-of i))))
+                                       (v (id v)))))))))
                   'ok)))
         (Takes . "businessName: string, profitCenterName: string, hierarchyName: string, valueName: string")
         (- :Parameter (Name . businessName))
@@ -11678,21 +11676,6 @@
                          (contact-account i (existing i #"Contacts" wanted)))
                         ('true (let ((account (chart-account i wanted)))
                                  (if (header? (id account)) (product-under i account (product 'undefined 'undefined) 'undefined) account)))))))))
-      (account-product :Function
-        (Do . (lambda (a)
-                ;; The product a product account is for, but its profit
-                ;; center: its item, location and other dimensions' values.
-                (map 'item (related (id a) #"Item") 'location (related (id a) #"Location")
-                     'extra (lists:filtermap (lambda (h) (if (=:= h #"Profit Center") 'false
-                                                            (case (related (id a) h) ('undefined 'false) (v (tuple 'true (tuple h v))))))
-                                             (binary:split (value-or (id a) #"Dimensions" #"") #"," '(global trim_all)))))))
-      (account-product-of :Function
-        (Do . (lambda (p)
-                ;; A product as ids, but its profit center, to compare.
-                (let ((idof (lambda (x) (if (=:= x 'undefined) 'undefined (id x)))))
-                  (tuple (funcall idof (map-get p 'item)) (funcall idof (map-get p 'location))
-                         (lists:sort (lists:filtermap (lambda (e) (if (=:= (element 1 e) #"Profit Center") 'false (tuple 'true (tuple (element 1 e) (id (element 2 e))))))
-                                                      (map-get p 'extra))))))))
       (account-types :Function
         (Do . (lambda () (list #"Asset" #"Liability" #"Equity" #"Income" #"Expense"))))
       (accounts-list :Function
@@ -12195,14 +12178,16 @@
                                      (tuple (cons (map-get pick 'entry) used) (+ n 1))))))))
                           (tuple taken 0) lines))))))))
       (axis-value :Function
-        (Do . (lambda (account axis)
+        (Do . (lambda (i account axis)
                 ;; Where an account falls along an axis: Consolidated, Item,
-                ;; Location, or a hierarchy of its item, location or itself.
+                ;; Location, Profit Center (its item's, item-profit-center),
+                ;; or a hierarchy of its item, location or itself.
                 (let ((item (related (id account) #"Item"))
                       (location (related (id account) #"Location")))
                   (cond ((=:= axis #"Consolidated") #"Consolidated")
                         ((=:= axis #"Item") (if (=:= item 'undefined) (unassigned) (name item)))
                         ((=:= axis #"Location") (if (=:= location 'undefined) (unassigned) (name location)))
+                        ((=:= axis #"Profit Center") (case (item-profit-center i item) ('undefined (unassigned)) (p (name p))))
                         ('true (lists:foldl (lambda (holder found)
                                               (cond ((=/= found (unassigned)) found)
                                                     ((=:= holder 'undefined) found)
@@ -12593,8 +12578,8 @@
                 ;; The lines bringing every Income and Expense account to zero
                 ;; as of a date, and what each profit center made of it:
                 ;; #(Lines Net Breakdown), Breakdown each #(ProfitCenter Net),
-                ;; ProfitCenter the name of the one an account is nested
-                ;; under (its Profit Center), undefined for the rest. The nets
+                ;; ProfitCenter the name of the one the account's item belongs
+                ;; to (item-profit-center), undefined for the rest. The nets
                 ;; go to retained earnings (retained-lines).
                 (let* ((sums (core:sums (core) (map 'to as-of) '()))
                        ((tuple lines nets)
@@ -12604,7 +12589,7 @@
                                   ((tuple ls ts) acc))
                               (let ((b (maps:get (id n) sums 0)))
                                 (if (andalso (lists:member type (list #"Income" #"Expense")) (=/= b 0) (=:= (unit-of (id n)) #""))
-                                  (let ((pc (case (related (id n) #"Profit Center") ('undefined 'undefined) (p (name p)))))
+                                  (let ((pc (case (item-profit-center i (related (id n) #"Item")) ('undefined 'undefined) (p (name p)))))
                                     (tuple (cons (tuple (id n) (- b)) ls) (orddict:update_counter pc b ts)))
                                   acc))))
                           (tuple '() '()) (statement-accounts i))))
@@ -13935,17 +13920,6 @@
                                          (lists:map (lambda (g2) (tuple (element 1 g2) (sum (lambda (r) (element 3 r)) (element 2 g2))))
                                                     (group-by (lambda (r) (element 2 r)) (element 2 g)))))
                                 (group-by (lambda (r) (element 1 r)) rows))))))))
-      (inventory-value-accounts :Function
-        (Do . (lambda (i of)
-                ;; Every Inventory account a product's value has been held in,
-                ;; under any profit center: what its cost layers are read
-                ;; from (stock-layers), so stock moved between profit centers
-                ;; keeps its cost.
-                (let ((want (account-product-of (normal-product i of))))
-                  (case (find-account-in (things (id (accounts-root i)) #"Account") #"Inventory")
-                    ('undefined '())
-                    (header (lists:filter (lambda (a) (andalso (not (header? (id a))) (=:= (account-product-of (account-product a)) want)))
-                                          (all (id header) #"Account"))))))))
       (invoice :Function
         (Do . (lambda (i reference) (read-invoice i (require i #"Invoices" reference #"invoice")))))
       (invoice-by-id :Function
@@ -14603,28 +14577,6 @@
                                (lists:any (lambda (r) (rule-matches? i r from to))
                                           (lists:filter (lambda (r) (=:= (value-or (id r) #"Hierarchy" #"") h)) rules)))
                              (lists:usort (lists:map (lambda (r) (value-or (id r) #"Hierarchy" #"")) rules)))))))
-      (move-profit-center-stock :Function
-        (Do . (lambda (i items)
-                ;; After items change profit center: each one's Inventory held
-                ;; under another profit center (or none) moved to the
-                ;; account of the one it now belongs to, at its value (the
-                ;; profit-center-move posting rule); its sales and cost stay
-                ;; where they were earned.
-                (case (find-account-in (things (id (accounts-root i)) #"Account") #"Inventory")
-                  ('undefined 'ok)
-                  (header
-                   (lists:foreach
-                     (lambda (it)
-                       (let ((lines (lists:flatmap
-                                      (lambda (a)
-                                        (let ((b (balance (id a))))
-                                          (if (orelse (header? (id a)) (=:= b 0) (not (same-id? (related (id a) #"Item") it))) '()
-                                            (let ((to (product-account i #"Inventory" (account-product a))))
-                                              (if (=:= (id to) (id a)) '() (list (tuple (id to) b) (tuple (id a) (- b))))))))
-                                      (all (id header) #"Account"))))
-                         (if (=/= lines '())
-                           (profit-center-move i (map 'item it 'lines lines)))))
-                     items))))))
       (movement-space :Function
         (Do . (lambda (i of delta)
                 ;; The space a movement of a product into or out of its location
@@ -14709,8 +14661,7 @@
         (Do . (lambda (i product)
                 ;; A product with, for each hierarchy it is nested by that it
                 ;; gives no value of, its item's or location's own value (a tag),
-                ;; when it has one, and its item's profit center
-                ;; (item-profit-center).
+                ;; when it has one.
                 (let* ((extra (map-get product 'extra))
                        (tagged (lists:filtermap
                                  (lambda (h)
@@ -14719,9 +14670,7 @@
                                        ('undefined 'false)
                                        (v (tuple 'true (tuple h v))))))
                                  (product-dimensions i))))
-                  (maps:put 'extra (lists:sort (++ extra tagged (case (andalso (not (lists:keymember #"Profit Center" 1 extra)) (item-profit-center i (map-get product 'item)))
-                                                                  ('false '()) ('undefined '()) (pc (list (tuple #"Profit Center" pc))))))
-                            product)))))
+                  (maps:put 'extra (lists:sort (++ extra tagged)) product)))))
       (not-found :Function (Do . (lambda (message) (throw (tuple 'not_found message)))))
       (note-direct :Function
         (Do . (lambda (i person account amount)
@@ -15505,29 +15454,30 @@
       (product-dimensions :Function
         (Do . (lambda (i)
                 ;; What a mandatory header's accounts nest by, in order: the
-                ;; hierarchies of locations (a Division), then Location; the
-                ;; hierarchies of items (a Category), then Item; then each
-                ;; hierarchy the product shapes name, which tells one of an
-                ;; item apart from another (a Size, a Package). A hierarchy
-                ;; with no values, and Location or Item with none, drops out.
-                (let* ((shaped (lists:filter (lambda (h) (=/= (hierarchy-values-of i h) '())) (shape-hierarchies i)))
-                       (classing (lambda (of) (lists:filter (lambda (h) (andalso (not (lists:member h shaped)) (=:= (hierarchy-kind i h) of)
-                                                                                (=/= (hierarchy-values-of i h) '())))
-                                                            (hierarchy-names i)))))
-                  (++ (if (=:= (locations-of i) '()) '() (++ (funcall classing #"Locations") (list #"Location")))
-                      (if (=:= (items-of i) '()) '() (++ (funcall classing #"Items") (list #"Item")))
+                ;; Location, the Item, then each hierarchy the product shapes
+                ;; name, which tells one of an item apart from another (a
+                ;; Size, a Container, a Temperature: a Cartesian product). The
+                ;; account of a location and an item (and its shape's values)
+                ;; is the fundamental one for Sales Revenue, Cost of Goods Sold
+                ;; and Inventory; the business's other hierarchies (a
+                ;; Division, a Category) and its profit centers are built on
+                ;; top in reports (axis-value), not nested in the chart. A
+                ;; hierarchy with no values, and Location or Item with none,
+                ;; drops out.
+                (let ((shaped (lists:filter (lambda (h) (=/= (hierarchy-values-of i h) '())) (shape-hierarchies i))))
+                  (++ (if (=:= (locations-of i) '()) '() (list #"Location"))
+                      (if (=:= (items-of i) '()) '() (list #"Item"))
                       shaped)))))
       (product-levels :Function
         (Do . (lambda (i product)
                 ;; #(Dimension Value) for each dimension, Value undefined where the
-                ;; product has none; first its profit center, when it has one.
-                (++ (case (lists:keyfind #"Profit Center" 1 (map-get product 'extra)) ('false '()) (pc (list pc)))
+                ;; product has none.
                 (lists:map (lambda (d)
                              (tuple d (case d
                                         (#"Item" (map-get product 'item))
                                         (#"Location" (map-get product 'location))
                                         (_ (case (lists:keyfind d 1 (map-get product 'extra)) ('false 'undefined) ((tuple _ v) v))))))
-                           (product-dimensions i))))))
+                           (product-dimensions i)))))
       (product-name :Function
         (Do . (lambda (product)
                 (let* ((item (map-get product 'item))
@@ -15588,8 +15538,8 @@
                         (tuple key (summarise rows)
                                (if (=:= inner #"Consolidated") '()
                                  (lists:map (lambda (g2) (tuple (element 1 g2) (summarise (element 2 g2)) '()))
-                                            (group-by (lambda (b) (axis-value (element 1 b) inner)) rows))))))
-                    (group-by (lambda (b) (axis-value (element 1 b) outer)) balances))))))
+                                            (group-by (lambda (b) (axis-value i (element 1 b) inner)) rows))))))
+                    (group-by (lambda (b) (axis-value i (element 1 b) outer)) balances))))))
       (profit-before-tax :Function
         (Do . (lambda (i first last)
                 ;; The profit of a period (dated FIRST to LAST): every Income
@@ -16998,7 +16948,8 @@
                 (case (existing-quantity-account i #"On Hand" of)
                   ('undefined '())
                   (qa
-                   (let* ((accounts (cons (id qa) (lists:map (lambda (a) (id a)) (inventory-value-accounts i of))))
+                   (let* ((va (existing-product-account i #"Inventory" of))
+                          (accounts (if (=:= va 'undefined) (list (id qa)) (list (id qa) (id va))))
                           (moves (lists:foldl
                                    (lambda (line acc)
                                      (let* ((e (map-get line 'entry))
@@ -18937,15 +18888,6 @@
                                                 (- (element 2 s))))
                              (lists:filter (lambda (s) (=/= (element 2 s) 0)) shares)))
                 (relations (list (tuple #"Profit Year" last))))))
-      (profit-center-move :Posting
-        (Do . (posting (item lines)
-                ;; An item's stock changing profit center
-                ;; (move-profit-center-stock): its Inventory value from the
-                ;; account under the old profit center to the new one's, as
-                ;; PC-MOVE-<item>. Its quantity does not move.
-                (reference (free-reference i (cat (list #"PC-MOVE-" (name item)))))
-                (lines lines)
-                (relations (list (tuple #"Item" (id item)))))))
       (proposal :Posting
         (Do . (posting (reference prototype client item total &optional date target)
                 ;; A proposal to a client from a prototype: a sales order for
@@ -23686,7 +23628,7 @@
         (- :Section
           (Name . profitsIntro)
           (Tab . profits)
-          (Text . "A profit center is a line of the business with a profit of its own, at every location: soft drinks, or beer, wine and spirits; parts, or labour. It stands for a category of items, and an item can be named to one of its own. An item's stock, sales and cost of goods sold are kept under its profit center in the chart of accounts, and each profit center closes to its own retained earnings. Stock moves with an item that changes profit center."))
+          (Text . "A profit center is a line of the business with a profit of its own, at every location: soft drinks, or beer, wine and spirits; parts, or labour. It stands for a value of any hierarchy of items (a Category, a Menu), and an item, a service or a recipe can be named to one of its own. The chart of accounts stays a location and an item; profit centers are built on top of it in the reports, and each closes to its own retained earnings."))
         (- :Section
           (Columns . "name=Profit_Center category=Category items=Items")
           (Each . profitCentersList)

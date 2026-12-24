@@ -70,7 +70,7 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 
 ### Division
 
-A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: the product accounts nest by it, and the Profit and Loss can be broken down by it. A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
+A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: every report can break the figures down by it (the chart of accounts itself is a location and an item). A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
 
 ### Double-entry accounting
 

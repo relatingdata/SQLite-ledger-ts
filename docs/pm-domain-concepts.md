@@ -13,8 +13,9 @@ locations, Category and Bottle Size for its items). Each hierarchy under
 `Items`, `Locations`, `Contacts` or `Anything`): one of the first three takes
 only things of that branch (or their addresses), one of `Anything` any
 thing at all, a City grouping locations, contacts and addresses alike
-(`hierarchy-kinds`, `group-thing`). Only a hierarchy of `Locations` or
-`Items` nests the product accounts (`product-dimensions`). `make check-hierarchy-names`
+(`hierarchy-kinds`, `group-thing`). No hierarchy nests the product accounts but those a product shape names
+(`product-dimensions`: Location, Item, then the shapes'); the others group
+them in reports. `make check-hierarchy-names`
 (`scripts/check-hierarchy-names.ts`) collects every hierarchy name the
 fixtures create and fails if one appears as a string literal in
 `frontend/src`, `tui/src`, the step runner and its

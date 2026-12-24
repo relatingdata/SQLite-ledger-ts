@@ -78,20 +78,25 @@ Sold, Inventory and Write-offs. A header is a total account: it is
 never posted to, and `getAccounts` gives it `postable` false. Under
 each is `Miscellaneous` (`miscellaneous`), the null product, then the
 Cartesian product of the business's dimensions (`product-dimensions`),
-nested in this order: the hierarchies of locations (a Division), then
-Location; the hierarchies of items (a Category), then Item; then each
-hierarchy a product shape names (`shape-hierarchies`), which tells one
-of an item apart from another (a Size, a Package, a storage space). A
-hierarchy of locations or items that no shape names classes (`classing?`):
-a location or item has one value of it, its own (a tag), or
-Miscellaneous. A hierarchy a shape names tells apart: a posting gives
-its value (a combination: `completePosSale`'s and
-`receiveIntoStorageStock`'s shape and values), an item's or location's
-own value when it has one (`normal-product`), else Miscellaneous. A
-dimension the business has nothing of drops out. Each value but the
-last is a total account (`product-total`, `Header`, its `Total Of`
-the dimension); the last is the product's own account (`leaf-name`):
-Sales Revenue › North › Main Street › Rainwear › Umbrella › Large. A
+nested in this order: the Location, the Item, then each hierarchy a
+product shape names (`shape-hierarchies`), which tells one of an item
+apart from another (a Size, a Container, a Temperature: themselves a
+Cartesian product). The account of a location and an item, with its
+shape's values, is the fundamental account of Sales Revenue, Cost of
+Goods Sold and Inventory; everything else is built on top of it in
+reports and names. The business's other hierarchies of locations and
+items (a Division, a Category) and its profit centers are not levels
+of the chart: the reports group the accounts by them (`axis-value`:
+the account's item's or location's value, or its item's profit center),
+so income, cost of goods sold and stock can be compared at any level,
+in as many statements as are wanted. A hierarchy a shape names tells
+apart: a posting gives its value (a combination: `completePosSale`'s
+and `receiveIntoStorageStock`'s shape and values), an item's or
+location's own value when it has one (`normal-product`), else
+Miscellaneous. A dimension the business has nothing of drops out. Each
+value but the last is a total account (`product-total`, `Header`, its
+`Total Of` the dimension); the last is the product's own account
+(`leaf-name`): Sales Revenue › Main Street › Umbrella › Large. A
 hierarchy a posting gives that is no dimension (a lot's) is part of the
 account's name, each name once (`distinct-names`, in `product-name` and
 `leaf-name`: a component named the same as an earlier one is left out).
@@ -102,7 +107,7 @@ values of the hierarchies the business's product shapes name, in the
 shapes' order (`shape-hierarchies`: brand, size, style), each once:
 *Umbrella — Large*. Its location, categories and profit center are not
 in the line's name; the statement's tree it is nested in says them
-(*Write-offs › Pier › Rainwear › Umbrella › Large*), since where a sale
+(*Write-offs › Pier › Umbrella › Large*), since where a sale
 happened is plain to whoever reads it, and what tells the items apart is
 not. A product with no item is shown by its `product-name`. Only the
 name is short: the account is still related to every value (its
@@ -176,7 +181,7 @@ statement. `account-types` names the five statement types.
 Tested by:
 
 - "each mandatory header is a total account over Miscellaneous and the Cartesian products, virtual until the first posting to each" (`backend/test/core-api.test.ts`)
-- "the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
+- "the fundamental product account is a location and an item, then what tells items apart (a Cartesian product); divisions and categories are reported on top; any of them opens on its first posting, by hand or not" (`backend/test/core-api.test.ts`)
 - "a location's storage is an account per space, any combination of hierarchies' values, virtual until its capacity is set" (`backend/test/core-api.test.ts`)
 - "a lot is a value of a hierarchy the business names, the expiring lots report finds it by its expiration date, and stock is used from the lot that expires first" (`backend/test/core-api.test.ts`)
 - "pay is the business's own pay items: withholdings and on-costs by rate or scale, each cost once, direct with the time booked to a job and the rest indirect" (`backend/test/core-api.test.ts`)
@@ -365,7 +370,6 @@ does not balance.
 | `proposal` | reference, prototype, client, item, total \| date, target | the order counter accounts: a sales order for the item at the total, a draft | |
 | `proposal-change` | proposal, item, change \| date | the order counter accounts: the order's value moved by the change | |
 | `proposal-acceptance` | proposal, client, item, total \| date | the client the total | Sales Revenue the total; the order released, with each change |
-| `profit-center-move` | item, lines | the Inventory account under the profit center the item now belongs to | the account it was held in |
 | `on-account` | side, counterparty, amount, tax, reference, invoice \| revenue-account, tax-account, date | a sale (AR): the customer, amount and tax; a purchase (AP): the expense account (Expense if none) and the tax account | a sale: the revenue account (Sales Revenue if none) the amount and the tax account (Sales Tax Payable if none) the tax; a purchase: the provider |
 | `count` | of, counted, difference, value, year-end \| reference, date | On Hand the difference; Inventory the value | Count Adjustment the difference; Write-offs the value |
 | `closing` | as-of, retained | each income and expense account's balance, closed (`closing-lines`) to the retained earnings account | |
@@ -1155,51 +1159,40 @@ business has not used) and listed by `getProfitCenters` (each one's
 category and the items named to it).
 
 What belongs to a profit center is data. `setProfitCenterCategory`
-makes it stand for a value of a hierarchy of items (its `Covers`):
-every item with that value, or a value within it, is the profit
-center's. `setItemProfitCenter` names an item (or a service, such as
-Labour) to a profit center of its own, whatever its hierarchies say; a
-blank name goes back to its category. `item-profit-center` decides: the
-item's own, else the profit center standing for the nearest of its
-values (`value-chain`), else none.
+makes it stand for a value of any hierarchy of items the business makes
+(its `Covers`): a Category, a Menu, a Product Line. Every item with that
+value, or a value within it, is the profit center's. `setItemProfitCenter`
+names an item to a profit center of its own, whatever its hierarchies
+say: a service (Labour), or a recipe (a Rum and Cola, a pre-framed
+window, made from its Bill of Materials, so its cost of goods sold is
+the cost of what went into it); a blank name goes back to its
+hierarchies. `item-profit-center` decides: the item's own, else the
+profit center standing for the nearest of its values (`value-chain`),
+else none.
 
-`normal-product` gives a product under any header (Sales Revenue, Cost
-of Goods Sold, Inventory, Write-offs and any the business adds) its
-item's profit center as one more value, `#(<<"Profit Center">> PC)`,
-and `product-levels` nests it first: `Inventory > Soft Drinks > Cola`,
-`Sales Revenue > Soft Drinks > Cola`, the total `Soft Drinks` with
-`Total Of: Profit Center`, each account related to the profit center.
-Quantities are not split: an item belongs to one profit center at a
-time, so its On Hand is its profit center's. The business keeps one
-balance sheet, each profit center's stock nested under its Inventory.
-
-An item that changes profit center takes its stock with it
-(`move-profit-center-stock`): each Inventory account it holds value in
-under another profit center (or none) is moved to the account of the
-one it now belongs to, at its value, by the `profit-center-move`
-posting rule (`PC-MOVE-<item>`); its quantity does not move, and its
-past sales and cost stay where they were earned. Its cost layers are
-read from every Inventory account its value has been held in
-(`stock-layers`, `inventory-value-accounts`), so the next sale costs
-what the stock cost when bought.
+A profit center is reported on top of the accounts, never nested in
+them: the accounts stay one per location and item (and its shape's
+values). Nothing is posted when a profit center's items change; an item
+named to another profit center takes its whole history with it, since
+the reports ask the item where it belongs each time.
 
 Reports find a profit center as an axis: `getAxisValues` lists
 `Profit Center` and its values in the group `account` when the
-business has any, and `getProfitAndLossByAxis` groups by the account's
-own `Profit Center` (`axis-value`).
+business has any, and `getProfitAndLossByAxis` groups each account by
+its item's profit center (`axis-value`).
 
 Closing (`closing`, `closing-lines`): each Income and Expense
 account's balance is closed as before, and the net of the accounts of
-each profit center goes to its own retained earnings, a sibling of the
-account named, `<retained> (<profit center>)`, made by the first close
-that needs it (`retained-account`, `retained-lines`); the rest to the
-account named. `closeBooks` and `previewCloseBooks` give the net
-income of each in `profitCenterBreakdown` (blank for the rest). The
+each profit center's items goes to its own retained earnings, a sibling
+of the account named, `<retained> (<profit center>)`, made by the first
+close that needs it (`retained-account`, `retained-lines`); the rest
+to the account named. `closeBooks` and `previewCloseBooks` give the
+net income of each in `profitCenterBreakdown` (blank for the rest). The
 rollover carries each retained earnings account forward like any other.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "profit-centers" (`shared-fixtures/tests/profit-centers.csv`, by `make test-steps`)
-- "a profit center is a line of the business at every location: an item's stock, sales and cost of goods sold are nested under it, an item moving to another takes its stock at cost, and each closes to its own retained earnings" (`backend/test/core-api.test.ts`)
+- "a profit center is a line of the business at every location, reported on top of the accounts of its items: they stay one per location and item, an item moving to another takes its whole history with it, and each closes to its own retained earnings" (`backend/test/core-api.test.ts`)
 
 ## Operations
 

@@ -5,15 +5,15 @@
 > 2026), and restored in the core. What the core does is in the Programmer's
 > Manual (*Core and middleware*, "Profit centers") and the functional
 > specification; where this history differs, they are right. The main
-> difference: a profit center is a line of the business at every location
+> differences: a profit center is a line of the business at every location
 > (soft drinks, liquor, parts, labour), so what is sold decides it, not who
-> is working. A profit center stands for a category of items, and an item can
-> be named to one of its own. Its stock, sales and cost of goods sold all
-> nest under it (Inventory included); an item changing profit center takes
-> its stock at cost (`profit-center-move`). The session picker described in
-> Phase C below is retired. Phases D and E are still to come. The rest of
-> this document is the history, with file names of code that no longer
-> exists.
+> is working; and it is reported on top of the accounts, never nested in the
+> chart, whose fundamental account is a location and an item. A profit
+> center stands for a value of any hierarchy of items, and an item can be
+> named to one of its own. The session picker of Phase C is retired; the
+> subtree of Phases A and B is replaced by reporting. Phases D and E are
+> still to come. The rest of this document is the history, with file names
+> of code that no longer exists.
 
 Per direct instruction: designed and documented fully here before any code changes,
 not built first and explained after — the same discipline `docs/session-business-context.md`

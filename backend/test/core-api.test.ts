@@ -141,7 +141,7 @@ test('each mandatory header is a total account over Miscellaneous and the Cartes
   assert.deepEqual([balance('Write-offs', 'Miscellaneous'), balance('Expense', 'Miscellaneous'), balance('Write-offs', 'Snow')], ['700', '300', '50']);
 });
 
-test('the product accounts nest by location under its division, item under its category, then what tells items apart; any of them opens on its first posting, by hand or not', async () => {
+test('the fundamental product account is a location and an item, then what tells items apart (a Cartesian product); divisions and categories are reported on top; any of them opens on its first posting, by hand or not', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); };
   await ok('createBusiness', 'Hail', '2026-27', 'sole trader', 'AUD', '', '');
@@ -165,33 +165,35 @@ test('the product accounts nest by location under its division, item under its c
   const under = (rows: Record<string, string>[], path: string) =>
     rows.filter((r) => r.path.startsWith(`Income › Sales Revenue › ${path}`)).map((r) => `${r.path.slice('Income › Sales Revenue › '.length)}${r.header === 'true' ? ' (total)' : ''}${r.virtual === 'true' ? ' (virtual)' : ''}`);
 
-  // Division over Location, Category over Item, then Size: Main Street is
-  // North's, Pier no division's; Umbrella is Rainwear, Boots no category's.
+  // Location, then Item, then Size: the Division (Main Street is North's)
+  // and the Category (Umbrella is Rainwear) are not levels of the chart.
   let rows = await accounts();
-  assert.deepEqual(under(rows, 'North › Main Street › '), [
-    'North › Main Street › Rainwear (total) (virtual)', 'North › Main Street › Rainwear › Umbrella (total) (virtual)',
-    'North › Main Street › Rainwear › Umbrella › Small (virtual)', 'North › Main Street › Rainwear › Umbrella › Large (virtual)',
-    'North › Main Street › Miscellaneous (total) (virtual)', 'North › Main Street › Miscellaneous › Boots (total) (virtual)',
-    'North › Main Street › Miscellaneous › Boots › Small (virtual)', 'North › Main Street › Miscellaneous › Boots › Large (virtual)',
+  assert.deepEqual(under(rows, 'Main Street › '), [
+    'Main Street › Umbrella (total) (virtual)', 'Main Street › Umbrella › Small (virtual)', 'Main Street › Umbrella › Large (virtual)',
+    'Main Street › Boots (total) (virtual)', 'Main Street › Boots › Small (virtual)', 'Main Street › Boots › Large (virtual)',
   ]);
-  assert.ok(under(rows, 'Miscellaneous › Pier › Rainwear › Umbrella › Large').length === 1);
-  const large = rows.find((r) => r.path === 'Income › Sales Revenue › North › Main Street › Rainwear › Umbrella › Large')!;
-  assert.deepEqual([large.postable, large.post_as], ['true', 'Sales Revenue › North › Main Street › Rainwear › Umbrella › Large']);
+  assert.equal(rows.filter((r) => /North|Rainwear/.test(r.path)).length, 0);
+  assert.ok(under(rows, 'Pier › Umbrella › Large').length === 1);
+  const large = rows.find((r) => r.path === 'Income › Sales Revenue › Main Street › Umbrella › Large')!;
+  assert.deepEqual([large.postable, large.post_as], ['true', 'Sales Revenue › Main Street › Umbrella › Large']);
 
   // By hand: a virtual account's path opens it and the totals above it; a
   // total is refused.
   const post = (lines: string[]) => callCore([`createRecurringJournal,,,J-${lines.length},2026-07-01,monthly,Adjust,1`, ...lines].map(csvEscapeLine).join('\n'), token);
-  assert.equal((await post(['Write-offs › North,5,Adjust,', 'Cash and Bank,-5,Adjust,'])).status, 400);
-  const opened = await post(['Write-offs › Miscellaneous › Pier › Rainwear › Umbrella › Large,700,Adjust,', 'Cash and Bank,-700,Adjust,']);
+  assert.equal((await post(['Write-offs › Main Street,5,Adjust,', 'Cash and Bank,-5,Adjust,'])).status, 400);
+  const opened = await post(['Write-offs › Pier › Umbrella › Large,700,Adjust,', 'Cash and Bank,-700,Adjust,']);
   assert.equal(opened.status, 200, opened.body);
   await ok('listRecurringJournals');
   // Not by hand: a purchase gives no size, so Miscellaneous.
   await ok('cashPurchaseSimple', '', 'Main Street', 'Umbrella', '5', '100', '');
   rows = await accounts();
   const at = (path: string) => rows.find((r) => r.path === path);
-  assert.deepEqual([at('Expense › Write-offs › Miscellaneous › Pier › Rainwear › Umbrella › Large')?.balance_minor, at('Expense › Write-offs › Miscellaneous › Pier')?.virtual], ['700', 'false']);
-  assert.equal(at('Expense › Write-offs › North › Main Street')?.virtual, 'true');
-  assert.equal(at('Asset › Inventory › North › Main Street › Rainwear › Umbrella › Miscellaneous')?.balance_minor, '500');
+  assert.deepEqual([at('Expense › Write-offs › Pier › Umbrella › Large')?.balance_minor, at('Expense › Write-offs › Pier')?.virtual], ['700', 'false']);
+  assert.equal(at('Expense › Write-offs › Main Street')?.virtual, 'true');
+  assert.equal(at('Asset › Inventory › Main Street › Umbrella › Miscellaneous')?.balance_minor, '500');
+  // The Category is reported on top: the Profit and Loss by Category puts
+  // Pier's umbrella write-off with Rainwear.
+  assert.match((await call(token, 'getProfitAndLossByAxis', '', '', 'Category', 'Consolidated')).body, /Rainwear/);
 
   // A statement's lines name a product's account by its item and what
   // its shape tells apart (the size, here): its location and category are
@@ -1157,7 +1159,7 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   assert.equal(await ok('getOpenProjectClock', 'Jordan'), 'ok,');
 });
 
-test('a profit center is a line of the business at every location: an item\'s stock, sales and cost of goods sold are nested under it, an item moving to another takes its stock at cost, and each closes to its own retained earnings', async () => {
+test('a profit center is a line of the business at every location, reported on top of the accounts of its items: they stay one per location and item, an item moving to another takes its whole history with it, and each closes to its own retained earnings', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   await ok('createBusiness', 'Bar', '2026-27', 'sole trader', 'AUD', '', '');
@@ -1189,25 +1191,23 @@ test('a profit center is a line of the business at every location: an item\'s st
   let tb = await ok('getTrialBalance');
   for (const line of [/,Cola,,600,0,/, /,Lager,,2400,0,/,
                       /,Cola,,0,800,/, /,Lager,,600,0,/]) assert.match(tb, line);
-  // A statement line names the item and what its shape tells apart: its
-  // location, category and profit center are the tree it is nested in.
+  // The accounts are a location and an item: no profit center in the chart.
   assert.doesNotMatch(tb, /Soft Drinks|Liquor|at Store/);
+  assert.equal(readCsv((await ok('getAccounts')).slice(3)).filter((a) => /Soft Drinks|Liquor/.test(a.path)).length, 0);
+  // Reported on top: by Profit Center, Soft Drinks made $4 and Liquor $4.
   assert.match(await ok('getAxisValues', '', ''), /Profit Center,Soft Drinks,account\nProfit Center,Liquor,account\n/);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.match(await ok('previewCloseBooks', '', '', today, 'Retained Earnings'), /Retained Earnings \(Liquor\),,-400"",""Retained Earnings \(Soft Drinks\),,-400"""/);
 
-  // Lager named to Soft Drinks: its 8 in stock move at their cost ($24),
-  // and the next one sold costs $3 there, as bought.
+  // Lager named to Soft Drinks: nothing is posted, and its whole history
+  // is reported there; the next one sold costs $3, as bought.
   await ok('setItemProfitCenter', '', 'Lager', 'Soft Drinks');
   assert.match(await ok('getProfitCenters', ''), /Soft Drinks,Category: Soft Drinks,Lager\n/);
-  assert.match(await ok('listJournalEntries', '', ''), /,PC-MOVE-Lager,,Bar,Actual,once,,2400,2400,/);
+  assert.doesNotMatch(await ok('listJournalEntries', '', ''), /PC-MOVE/);
   await ok('cashSaleSimple', '', 'Store', 'Lager', '1', '500', '');
-  tb = await ok('getTrialBalance');
-  assert.match(tb, /,Lager,,2100,0,/);
-  assert.match(tb, /,Lager,,300,0,/);
-
-  const today = new Date().toISOString().slice(0, 10);
-  assert.match(await ok('previewCloseBooks', '', '', today, 'Retained Earnings'), /Retained Earnings \(Liquor\),,-400"",""Retained Earnings \(Soft Drinks\),,-600"""/);
-  assert.equal(await ok('closeBooks', '', '', today, 'Retained Earnings'), `ok,CLOSE-${today},1000,6,,"""Liquor,400"",""Soft Drinks,600"""`);
-  assert.match(await ok('getTrialBalance'), /Retained Earnings \(Liquor\),,0,400,,false"",""\d+,Retained Earnings \(Soft Drinks\),,0,600,/);
+  assert.match(await ok('getTrialBalance'), /,Lager,,900,0,/);
+  assert.equal(await ok('closeBooks', '', '', today, 'Retained Earnings'), `ok,CLOSE-${today},1000,4,,"""Soft Drinks,1000"""`);
+  assert.match(await ok('getTrialBalance'), /Retained Earnings \(Soft Drinks\),,0,1000,/);
 });
 test('a proposal\'s lines are added to and changed after it is made, its order following its total, and accepting it invoices the total and releases the whole order', async () => {
   const token = await signIn();
