@@ -93,17 +93,22 @@ last is a total account (`product-total`, `Header`, its `Total Of`
 the dimension); the last is the product's own account (`leaf-name`):
 Sales Revenue › North › Main Street › Rainwear › Umbrella › Large. A
 hierarchy a posting gives that is no dimension (a lot's) is part of the
-account's name. On the statements the account is shown by its whole
-combination (`product-name`, kept as its `Combination`): the item at the
-location, then each other value, by dimension: *Umbrella at Pier —
-Rainwear — Large*. A name is said once (`distinct-names`, in
-`product-name` and `leaf-name`): when two components have the same name,
-as a profit center called after the category it stands for (Category:
-Soft Drinks and Profit Center: Soft Drinks), the later one is left out,
-so the account is *Cola at Store — Soft Drinks*, not *Cola at Store —
-Soft Drinks — Soft Drinks*. Only the name is shortened: the account is
-still related to every value (its `Dimensions`), which is how it is
-found (`same-product?`) and reported along each axis.
+account's name, each name once (`distinct-names`, in `product-name` and
+`leaf-name`: a component named the same as an earlier one is left out).
+
+On the statements a product account is shown by what sets its price
+(`combination-name`, kept as its `Combination`): the item, then its
+values of the hierarchies the business's product shapes name, in the
+shapes' order (`shape-hierarchies`: brand, size, style), each once:
+*Umbrella — Large*. Its location, categories and profit center are not
+in the line's name; the statement's tree it is nested in says them
+(*Write-offs › Pier › Rainwear › Umbrella › Large*), since where a sale
+happened is plain to whoever reads it, and what tells the items apart is
+not. A product with no item is shown by its `product-name`. Only the
+name is short: the account is still related to every value (its
+`Dimensions`), which is how it is found (`same-product?`) and reported
+along each axis. Two accounts can share a line's name (the same umbrella
+at two locations); the tree tells them apart.
 
 There is one account per product, never a tag on a journal line, and
 it is created by the first posting that needs it, by hand or by an
@@ -129,10 +134,11 @@ give, `path-product`, opened now); a total is refused. The search by
 a bare name does not look under a header (`find-account-named`), so
 the Expense account called Miscellaneous is still the one its name
 reaches. On a statement's lines (the Trial Balance, the Balance Sheet,
-the Profit and Loss) a product's account is named by its whole product,
-its `Combination` (`statement-name`): Umbrella at Pier — Rainwear —
-Large, so the nested accounts read as one line each; the statements'
-trees keep the nesting.
+the Profit and Loss) a product's account is named by its item and shape
+values, its `Combination` (`statement-name`, `combination-name`):
+Umbrella — Large, so the nested accounts read as one line each; the
+statements' trees keep the nesting, and with it the location,
+categories and profit center.
 
 **Storage.** A location's storage is kept in accounts too, one per
 storage space: a combination of values of hierarchies the business

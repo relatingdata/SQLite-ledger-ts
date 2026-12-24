@@ -158,20 +158,18 @@ Rules for the dimensions:
 A product account is opened by the first posting that needs it. Until
 then the chart shows it, and each total above it, as **virtual**.
 Choosing a virtual account shows nothing. On the statements a product's
-account is shown as one line named by its whole combination, for
-example *Umbrella at Pier — Rainwear — Large*, while the statements'
-trees keep the nesting. A name is said once: when two components of
-the combination have the same name (a profit centre called after the
-category it stands for), the later is left out — *Cola at Store — Soft
-Drinks*, not *Cola at Store — Soft Drinks — Soft Drinks*. The account
-still belongs to both, and is reported under each.
+account is shown as one line named by what sets its price: the item,
+then its values of the hierarchies the product shapes name, in the
+shapes' order (brand, size, style), each name once — *Umbrella — Large*.
+Its location, categories and profit centre are not in the line's name:
+the statements' trees, which keep the nesting, say them. The account
+still belongs to every value, and is reported under each.
 
 **Profit centres.** Under every header (Sales Revenue, Cost of Goods
 Sold, Inventory, Write-offs, any other), an item of a profit centre is
 nested under that profit centre first, before the other dimensions:
 *Inventory › Soft Drinks › Cola*, *Sales Revenue › Soft Drinks › Cola*,
-the account shown as *Cola at Store — Soft Drinks* (its category and
-its profit centre, both Soft Drinks, said once). An item of no profit centre
+the account shown as *Cola*, the tree above it saying Soft Drinks. An item of no profit centre
 posts as above. The business keeps one balance sheet, each profit
 centre's stock nested under its Inventory. An item that changes profit
 centre takes its stock with it: the Inventory value it holds moves to

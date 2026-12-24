@@ -12630,6 +12630,24 @@
                 (case header
                   ('() -1)
                   ((cons h more) (if (lists:member h names) n (column-of more names (+ n 1))))))))
+      (combination-name :Function
+        (Do . (lambda (i product)
+                ;; How a product account is shown on the statements
+                ;; (statement-name): the item, then its values of the
+                ;; hierarchies the business's product shapes name, in the
+                ;; shapes' order (brand, size, style: what sets its price),
+                ;; each name once (distinct-names). Its location, categories
+                ;; and profit center are left to the tree it is nested in. A
+                ;; product with no item is shown by its product-name.
+                (case (map-get product 'item)
+                  ('undefined (product-name product))
+                  (item (cat (lists:join (cat (list #" " (em-dash) #" "))
+                                         (distinct-names
+                                           (cons (name item)
+                                                 (lists:filtermap (lambda (h) (case (lists:keyfind h 1 (map-get product 'extra))
+                                                                                ('false 'false)
+                                                                                ((tuple _ v) (tuple 'true (name v)))))
+                                                                  (shape-hierarchies i)))))))))))
       (combinations :Function
         (Do . (lambda (i dims location item)
                 ;; Each path of values of the dimensions for a location and an
@@ -14798,7 +14816,7 @@
                   (if (=/= extra '())
                     (relate i (id account) #"Dimensions" (cat (lists:join #"," (lists:map (lambda (e) (element 1 e)) extra)))))
                   (lists:foreach (lambda (e) (relate i (id account) (element 1 e) (id (element 2 e)))) extra)
-                  (if nested (relate i (id account) #"Combination" (product-name product)))
+                  (if nested (relate i (id account) #"Combination" (combination-name i product)))
                   (if (=/= unit 'undefined) (relate i (id account) #"Unit" unit))
                   account))))
       (optional :Function

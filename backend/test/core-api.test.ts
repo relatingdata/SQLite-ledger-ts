@@ -193,8 +193,10 @@ test('the product accounts nest by location under its division, item under its c
   assert.equal(at('Expense › Write-offs › North › Main Street')?.virtual, 'true');
   assert.equal(at('Asset › Inventory › North › Main Street › Rainwear › Umbrella › Miscellaneous')?.balance_minor, '500');
 
-  // A statement's lines name a product's account by its whole product.
-  assert.match((await call(token, 'getTrialBalance')).body, /Umbrella at Pier \\u\{2014\} Rainwear \\u\{2014\} Large/);
+  // A statement's lines name a product's account by its item and what
+  // its shape tells apart (the size, here): its location and category are
+  // the tree it is nested in.
+  assert.match((await call(token, 'getTrialBalance')).body, /,Umbrella \\u\{2014\} Large,,700,0,/);
 });
 
 test('a location\'s storage is an account per space, any combination of hierarchies\' values, virtual until its capacity is set', async () => {
@@ -986,7 +988,7 @@ test('invoices are posted, paid and discarded by id, orders are received and dis
   await withLines(['completeStockTake', take, B, 'Actual', '', '', ''], []);
   assert.match(await ok('getStockTake', take), /completed.*Bolt,,,,2,1/);
   // Inventory keeps one bolt at $1; Write-offs the other; the books balance at $516.
-  assert.match(await ok('getTrialBalance', B, 'Actual', '', ''), /Bolt at Store,,100,0,,false.*51600,51600,true/);
+  assert.match(await ok('getTrialBalance', B, 'Actual', '', ''), /Bolt,,100,0,,false.*51600,51600,true/);
   // A tax rate and a pay item are removed and no longer listed.
   await ok('setTaxRate', B, 'Levy', '250', 'Local');
   assert.deepEqual((await table('listTaxRates', B)).map((r) => [r.name, r.rate, r.account]), [['Levy', '250', 'Levy Payable']]);
@@ -1185,11 +1187,11 @@ test('a profit center is a line of the business at every location: an item\'s st
   await ok('cashSaleSimple', '', 'Store', 'Cola', '4', '200', '');
   await ok('cashSaleSimple', '', 'Store', 'Lager', '2', '500', '');
   let tb = await ok('getTrialBalance');
-  for (const line of [/Cola at Store \\u\{2014\} Soft Drinks,,600,0,/, /Lager at Store \\u\{2014\} Liquor,,2400,0,/,
-                      /Cola at Store \\u\{2014\} Soft Drinks,,0,800,/, /Lager at Store \\u\{2014\} Liquor,,600,0,/]) assert.match(tb, line);
-  // A profit center called after the category it stands for is not
-  // said twice: Cola at Store \u2014 Soft Drinks, not \u2014 Soft Drinks \u2014 Soft Drinks.
-  assert.doesNotMatch(tb, /Soft Drinks \\u\{2014\} Soft Drinks/);
+  for (const line of [/,Cola,,600,0,/, /,Lager,,2400,0,/,
+                      /,Cola,,0,800,/, /,Lager,,600,0,/]) assert.match(tb, line);
+  // A statement line names the item and what its shape tells apart: its
+  // location, category and profit center are the tree it is nested in.
+  assert.doesNotMatch(tb, /Soft Drinks|Liquor|at Store/);
   assert.match(await ok('getAxisValues', '', ''), /Profit Center,Soft Drinks,account\nProfit Center,Liquor,account\n/);
 
   // Lager named to Soft Drinks: its 8 in stock move at their cost ($24),
@@ -1199,8 +1201,8 @@ test('a profit center is a line of the business at every location: an item\'s st
   assert.match(await ok('listJournalEntries', '', ''), /,PC-MOVE-Lager,,Bar,Actual,once,,2400,2400,/);
   await ok('cashSaleSimple', '', 'Store', 'Lager', '1', '500', '');
   tb = await ok('getTrialBalance');
-  assert.match(tb, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Soft Drinks,,2100,0,/);
-  assert.match(tb, /Lager at Store \\u\{2014\} Liquor \\u\{2014\} Soft Drinks,,300,0,/);
+  assert.match(tb, /,Lager,,2100,0,/);
+  assert.match(tb, /,Lager,,300,0,/);
 
   const today = new Date().toISOString().slice(0, 10);
   assert.match(await ok('previewCloseBooks', '', '', today, 'Retained Earnings'), /Retained Earnings \(Liquor\),,-400"",""Retained Earnings \(Soft Drinks\),,-600"""/);
