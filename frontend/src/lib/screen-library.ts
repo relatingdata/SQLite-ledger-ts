@@ -324,6 +324,7 @@ import {
   prepayExpense,
   accrueAmount,
   listAccruals,
+  getGrossProfit,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,

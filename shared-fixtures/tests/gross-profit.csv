@@ -1,0 +1,16 @@
+# Gross profit and stock turns: 24 Amber Ale bought at $3.00 into Head
+# Office, 12 moved on to Warehouse B, 2 sold there at $5.00. By item:
+# sales $10.00 against $6.00 cost, a 40.0% margin, $66.00 still in stock.
+# Within Warehouse B alone: the same sale, $30.00 in stock there.
+"Include","../common/business.csv"
+"Include","../common/two-locations-in-divisions.csv"
+"Set","category","Beer"
+"Set","item","Amber Ale 330ml"
+"Include","../common/item-in-category.csv"
+"Include","../common/buy-move-sell.csv"
+"Open Page","/reports/gross-profit"
+"Page Shows","table","Amber Ale 330ml"
+"Page Shows","table","40.0"
+"Page Shows","table","66.00"
+"Select Option","select >> nth=1","Warehouse B"
+"Page Shows","table","30.00"

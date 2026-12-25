@@ -850,6 +850,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "bad-debts" (`shared-fixtures/tests/bad-debts.csv`)
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`)
 - "accruals" (`shared-fixtures/tests/accruals.csv`)
+- "gross-profit" (`shared-fixtures/tests/gross-profit.csv`)
 - "prepayments" (`shared-fixtures/tests/prepayments.csv`)
 - "fringe-benefits" (`shared-fixtures/tests/fringe-benefits.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)

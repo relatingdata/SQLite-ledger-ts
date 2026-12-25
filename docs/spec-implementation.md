@@ -871,6 +871,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getPickingList` | `invoiceId`, `locationName` | table |
 | `getProductShapes` | `businessName` | row |
 | `getProfitAndLoss` | `businessName`, `ledger`, `fromDate`, `toDate`, `group`, `hierarchyPath`, `hierarchyName` | row |
+| `getGrossProfit` | `businessName`, `ledger`, `axis`, `fromDate`, `toDate`, `withinAxis`, `within` | table |
 | `getProfitAndLossByAxis` | `businessName`, `ledger`, `outerAxis`, `innerAxis`, `fromDate`, `toDate`, `outerFilter`, `innerFilter`, `currency` | row |
 | `getProfitAndLossComparison` | `businessName`, `ledgerA`, `ledgerB` | row |
 | `getProfitCenters` | `businessName` | table |

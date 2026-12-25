@@ -854,6 +854,20 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 - The loan schedule shows each instalment, posted or to come on what is
   owed after the last. The loan list shows what is owed today.
 
+## 20a. Gross profit and stock turns
+
+The fundamental accounts (each location's each item in each shape)
+under Sales Revenue, Cost of Goods Sold, Write-offs and Inventory are
+grouped by any axis (item, location, profit center, any hierarchy of
+items, locations or accounts) and may be narrowed to one value of
+another. Over a period (the start of the financial year to today when
+not given), each group and the whole show sales, cost of goods sold,
+gross profit, margin, write-offs, stock at the start (the end less what
+moved, opening entries not counted), at the end and on average, stock
+turns (cost over average stock), days of stock (average stock over cost,
+times the days) and the return on stock (gross profit over average
+stock); a ratio is blank when it would divide by nothing.
+
 ## 21. Prepayments, accruals and the change of ledgers
 
 An amount earned or incurred by a day but not yet invoiced is accrued
@@ -1087,6 +1101,7 @@ description are those the user sees, in their language.
 | `/gl/fx-adjustment` | FX Adjustment | Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. | State the year in the home currency |
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
+| `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
 | `/gl/accruals` | Accruals | Amounts earned or incurred by the end of a period but not yet invoiced, each accrued on the day and reversed by itself on a later day; a reversal after the period's end lands in the next period's ledger. | Accruals; Accrue |
 | `/gl/prepayments` | Prepayments | Costs paid ahead for some months — business insurance, key person insurance on an owner or a key employee, a subscription, a lease paid in advance. | Prepayments; Pay ahead |
 | `/goods-services` | Goods & Services | What the business sells: goods it keeps in stock and services it does not, each with its unit, barcode and price, grouped by one of the business's own item hierarchies. | Catalog; Add or change an entry; Find by barcode |
@@ -1238,6 +1253,7 @@ them all. Their figures are the expected results.
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
+| `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
 | `accruals` | June's electricity, $300, accrued on 30 June reverses by itself on 1 July; once the year is rolled over the reversal is taken out of the old ledger and posted in the new one: Electricity $300 in the old year, -$300 in the new, Accrued Expenses carried and cleared. June rent of $1,000 accrued in the old ledger after the rollover corrects the new opening. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Soft Drinks stands for the category Soft Drinks (cola), Liquor for Liquor (lager). Cola: 10 bought at $1.00, 4 sold at $2.00; lager: 10 at $3.00, 2 sold at $5.00. Lager is named to Soft Drinks, nothing posted, its history now reported there; one more sold costs $3.00. The year closes $10.00 to Retained Earnings (Soft Drinks). |
@@ -1278,6 +1294,12 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- Gross profit and stock turns: cola 10 and 5 bought at $1.00 into the
+  Store and the Pier, 4 and 5 sold at $2.00; lager 10 bought at $3.00, 2
+  sold at $5.00. Over 100 days by item: cola $18.00 sales, $9.00 cost,
+  50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
+  lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
+  days, return 0.87. Within the Pier: no stock, so no turns.
 - An accrual reverses by itself; after a rollover its reversal, a
   prepayment's later months and a late accrual land in the ledger of
   their period: $300 power and $500 fees accrued to 30 June, $1,200

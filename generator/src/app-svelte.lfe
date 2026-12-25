@@ -439,7 +439,7 @@
       (if (== (lists:filter (lambda (f) (=/= (val s f #"Route") 'undefined)) params) '()) #""
         #"  import { page } from '$app/stores';\n  import { get } from 'svelte/store';\n")
       #"  import { goto } from '$app/navigation';\n"
-      #"  import { reports, formActions, " (if (== commands '()) #"" #"commands, ") (if (== chooses '()) #"" #"sources, filters, type Choice, ")
+      #"  import { reports, formActions, " (if (== commands '()) #"" #"commands, ") (if (== chooses '()) #"" #"sources, filters, groupsOf, type Choice, ")
       (if (== reacting '()) #"" #"reactions, type Patch, ")
       #"type Report } from '$lib/screen-runtime';\n\n"
       (if (== chooses '()) #""

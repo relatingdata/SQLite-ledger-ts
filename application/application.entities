@@ -3165,6 +3165,26 @@
                    }")
           (Doc . "/** Two ledgers side by side (ledgerA, ledgerB): their Profit and Loss
                    * with each line's variance, and their Trial Balances. */"))
+        (grossProfit :Behaviour
+          (Code . "async (c, v) => {
+                     const [axis] = (v.groupBy || 'Item').split('::');
+                     const [withinAxis, within] = (v.within || 'Consolidated').split('::');
+                     const rows = await getGrossProfit(asBusinessName(c.business), asLedgerName(c.ledger), axis, v.fromDate || '', v.toDate || '', within === undefined ? '' : withinAxis, within ?? '');
+                     const cells = (r: (typeof rows)[number]) => ({
+                       key: r.total ? t('Total') : r.key, sales: money(r.sales), cogs: money(r.cogs), grossProfit: money(r.grossProfit), margin: r.margin,
+                       writeOffs: money(r.writeOffs), openingInventory: money(r.openingInventory), closingInventory: money(r.closingInventory),
+                       averageInventory: money(r.averageInventory), turnover: r.turnover, daysOfStock: r.daysOfStock, gmroi: r.gmroi,
+                     });
+                     const body = rows.filter((r) => !r.total);
+                     const total = rows.find((r) => r.total);
+                     return { columns: [{
+                       groups: body.length === 0 ? [] : [{ title: '', rows: body.map((r, i) => line(String(i), cells(r))), footer: total ? cells(total) : undefined }],
+                     }] };
+                   }")
+          (Doc . "/** Sales against cost of goods sold, gross profit and margin, write-offs,
+                   * inventory and stock turns, grouped by an axis (groupBy), only what
+                   * falls within one axis's value (within, \"Axis::value\"), over an
+                   * optional period (fromDate, toDate). */"))
         (inventoryListing :Behaviour
           (Code . "async (c) => {
                      let hierarchy: string | undefined;
@@ -6978,6 +6998,31 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . yearEnd)))
+      (getGrossProfit :Call
+        (As . table)
+        (Client . getGrossProfit)
+        (Do . (lambda (businessName ledger axis fromDate toDate withinAxis within)
+                ;; Sales, cost, gross profit and stock turns grouped along an
+                ;; axis (gross-profit), the whole last with total yes.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple rows total) (gross-profit i (if (blank? axis) #"Consolidated" (string:trim axis)) (trimmed fromDate) (trimmed toDate)
+                                                         (trimmed withinAxis) (trimmed within)))
+                       (line (lambda (m flag)
+                               (list (map-get m 'key) (num (map-get m 'sales)) (num (map-get m 'cogs)) (num (map-get m 'gross-profit)) (map-get m 'margin)
+                                     (num (map-get m 'write-offs)) (num (map-get m 'opening)) (num (map-get m 'closing)) (num (map-get m 'average))
+                                     (map-get m 'turnover) (map-get m 'days-of-stock) (map-get m 'gmroi) flag))))
+                  (tuple 'table (list #"key" #"sales" #"cogs" #"grossProfit" #"margin" #"writeOffs" #"openingInventory" #"closingInventory"
+                                      #"averageInventory" #"turnover" #"daysOfStock" #"gmroi" #"total")
+                         (++ (lists:map (lambda (m) (funcall line m #"")) rows) (list (funcall line total #"yes")))))))
+        (Reads . "(f): { key: string; sales: number; cogs: number; grossProfit: number; margin: string; writeOffs: number; openingInventory: number; closingInventory: number; averageInventory: number; turnover: string; daysOfStock: string; gmroi: string; total: boolean } => ({ key: f.key, sales: Number(f.sales), cogs: Number(f.cogs), grossProfit: Number(f.grossProfit), margin: f.margin, writeOffs: Number(f.writeOffs), openingInventory: Number(f.openingInventory), closingInventory: Number(f.closingInventory), averageInventory: Number(f.averageInventory), turnover: f.turnover, daysOfStock: f.daysOfStock, gmroi: f.gmroi, total: f.total === 'yes' })")
+        (Takes . "businessName: string, ledger: string, axis: string, fromDate: string, toDate: string, withinAxis: string, within: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . axis))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate))
+        (- :Parameter (Name . withinAxis))
+        (- :Parameter (Name . within)))
       (getGroup :Call
         (Do . (lambda (businessName thingName hierarchyName)
                 (tuple 'row (list (or-blank (group-of (inst session businessName 'undefined) thingName hierarchyName)))))))
@@ -13795,6 +13840,59 @@
         (Do . (lambda (session) (instance (map-get session 'user) (global-business) #"Actual"))))
       (global-business :Function (Do . (lambda () #"Global Business")))
       ("global?" :Function (Do . (lambda (i) (=:= (core:ledger i) 'undefined))))
+      (gross-profit :Function
+        (Do . (lambda (i axis from to within-axis within)
+                ;; Sales against their cost at any level, and how hard the
+                ;; stock and the money in it work: the fundamental accounts
+                ;; (Location \u00d7 Item and its shape) under Sales Revenue, Cost
+                ;; of Goods Sold, Write-offs and Inventory (header-of), each
+                ;; grouped by where it falls along an axis (axis-value), only
+                ;; those falling on WITHIN along WITHIN-AXIS when one is given.
+                ;; Over FROM to TO (TO today, FROM the start of TO's financial
+                ;; year, when blank): sales and cost without closing entries;
+                ;; inventory at TO, and at the start as that less what moved
+                ;; in the period (an opening entry is no movement). A group's
+                ;; measures (gross-profit-measures), then the whole's.
+                ;; #(Rows Total).
+                (let* ((last (if (blank? to) (today) to))
+                       (first (if (blank? from) (next-day (year-end (shift-day last -370) (book-year-start i))) from))
+                       (days (+ 1 (days-between last first)))
+                       (inside (lambda (b) (orelse (blank? within-axis) (=:= (axis-value i (element 1 b) within-axis) within))))
+                       (picked (lambda (balances header field sign)
+                                 (lists:filtermap (lambda (b) (if (andalso (=:= (header-of i (element 1 b)) header) (funcall inside b))
+                                                                (tuple 'true (tuple (axis-value i (element 1 b) axis) field (* sign (element 3 b))))
+                                                                'false))
+                                                  balances)))
+                       (flows (money-balances i (range first last) (entries-marked i #"Closing") 'undefined))
+                       (held (money-balances i (range 'undefined last) '() 'undefined))
+                       (moved (money-balances i (range first last) (entries-marked i #"Opening") 'undefined))
+                       (facts (++ (funcall picked flows #"Sales Revenue" 'sales -1) (funcall picked flows #"Cost of Goods Sold" 'cogs 1)
+                                  (funcall picked flows #"Write-offs" 'write-offs 1) (funcall picked held #"Inventory" 'closing 1)
+                                  (funcall picked moved #"Inventory" 'moved 1)))
+                       (totals (lambda (fs) (lists:foldl (lambda (x m) (maps:update_with (element 2 x) (lambda (v) (+ v (element 3 x))) (element 3 x) m))
+                                                         (map 'sales 0 'cogs 0 'write-offs 0 'closing 0 'moved 0) fs))))
+                  (tuple (lists:map (lambda (g) (gross-profit-measures (element 1 g) (funcall totals (element 2 g)) days))
+                                    (lists:sort (lambda (x y) (locale=< (element 1 x) (element 1 y))) (group-by (lambda (x) (element 1 x)) facts)))
+                         (gross-profit-measures #"" (funcall totals facts) days))))))
+      (gross-profit-measures :Function
+        (Do . (lambda (key t days)
+                ;; A group's sales, cost of goods sold, gross profit (sales
+                ;; less cost) and margin (gross profit as a percentage of
+                ;; sales), write-offs, inventory at the start, at the end and
+                ;; on average (half the two), stock turns (cost over average
+                ;; inventory), days of stock (average inventory over cost,
+                ;; times the days), and gross margin return on inventory
+                ;; (gross profit over average inventory); a ratio blank when
+                ;; what it divides by is nothing. A map.
+                (let* ((sales (map-get t 'sales)) (cogs (map-get t 'cogs))
+                       (gp (- sales cogs))
+                       (closing (map-get t 'closing)) (opening (- closing (map-get t 'moved)))
+                       (average (round-half-up (/ (+ opening closing) 2)))
+                       (ratio (lambda (a b places) (if (== b 0) #"" (float_to_binary (/ a b) (list (tuple 'decimals places)))))))
+                  (map 'key key 'sales sales 'cogs cogs 'gross-profit gp 'margin (funcall ratio (* 100 gp) sales 1)
+                       'write-offs (map-get t 'write-offs) 'opening opening 'closing closing 'average average
+                       'turnover (funcall ratio cogs average 2) 'days-of-stock (funcall ratio (* average days) cogs 1)
+                       'gmroi (funcall ratio gp average 2))))))
       (group-by :Function
         (Do . (lambda (key-of values)
                 ;; VALUES grouped by KEY-OF, in the order each key is first
@@ -13827,6 +13925,13 @@
                 (let* ((salt (crypto:strong_rand_bytes 16))
                        (hash (crypto:pbkdf2_hmac 'sha256 password salt 100000 32)))
                   (cat (list #"pbkdf2-sha256$100000$" (binary:encode_hex salt) #"$" (binary:encode_hex hash)))))))
+      (header-of :Function
+        (Do . (lambda (i account)
+                ;; The header an account is under, the second name of its path
+                ;; (Income \u203a Sales Revenue \u203a \u2026), else undefined.
+                (case (path-below account (id (accounts-root i)) '())
+                  ((cons _ (cons h _)) (name h))
+                  (_ 'undefined)))))
       ("header?" :Function
         (Do . (lambda (account)
                 (orelse (is account #"Header")
@@ -23084,6 +23189,10 @@
           (Href . "/reports/profit-and-loss")
           (Title . "Profit and Loss Statement"))
         (- :Tile
+          (Description . "Sales against their cost at any level \u2014 by item, location, profit center, brand, size or any hierarchy \u2014 with gross profit, margin, stock turns, days of stock and the return on the money in stock.")
+          (Href . "/reports/gross-profit")
+          (Title . "Gross Profit and Stock Turns"))
+        (- :Tile
           (Description . "Actual vs. a budget or scenario, side by side, with variance.")
           (Href . "/reports/compare")
           (Title . "Compare Ledgers"))
@@ -23209,6 +23318,40 @@
         (- :Entry (Control . amount) (Name . aCredit) (Table . tb))
         (- :Entry (Control . amount) (Name . bDebit) (Table . tb))
         (- :Entry (Control . amount) (Name . bCredit) (Table . tb)))
+      ("/reports/gross-profit" :Screen
+        ("Empty Text" . "Nothing sold or in stock for this choice.")
+        (Intro . "Sales against their cost, from the fundamental accounts \u2014 each location's each item in each shape \u2014 grouped at whatever level is chosen: item, location, profit center, or any hierarchy of items, locations or shapes. Gross profit is sales less cost of goods sold; stock turns are cost of goods sold over the average inventory; days of stock are how long the average inventory lasts at that rate; the return on inventory is gross profit over the average inventory. Write-offs are shown apart.")
+        (Report . grossProfit)
+        (Template . report)
+        (Title . "Gross Profit and Stock Turns")
+        (- :Field
+          (Choices . axes)
+          (Control . choose)
+          (Default . Item)
+          (Grouped . yes)
+          (Label . "Group by")
+          (Name . groupBy))
+        (- :Field
+          (Choices . axes)
+          (Control . choose)
+          (Default . Consolidated)
+          (Grouped . yes)
+          (Label . Within)
+          (Name . within))
+        (- :Field (Control . date) (Label . From) (Name . fromDate))
+        (- :Field (Control . date) (Label . To) (Name . toDate))
+        (- :Entry (Label . Group) (Name . key))
+        (- :Entry (Control . amount) (Label . Sales) (Name . sales))
+        (- :Entry (Control . amount) (Label . "Cost of goods sold") (Name . cogs))
+        (- :Entry (Control . amount) (Label . "Gross profit") (Name . grossProfit))
+        (- :Entry (Control . amount) (Label . "Margin %") (Name . margin))
+        (- :Entry (Control . amount) (Label . Write-offs) (Name . writeOffs))
+        (- :Entry (Control . amount) (Label . "Opening stock") (Name . openingInventory))
+        (- :Entry (Control . amount) (Label . "Closing stock") (Name . closingInventory))
+        (- :Entry (Control . amount) (Label . "Average stock") (Name . averageInventory))
+        (- :Entry (Control . amount) (Label . "Stock turns") (Name . turnover))
+        (- :Entry (Control . amount) (Label . "Days of stock") (Name . daysOfStock))
+        (- :Entry (Control . amount) (Label . "Return on stock") (Name . gmroi)))
       ("/reports/new-stock-on-hand" :Screen
         ("Axis Chooser" . drag)
         ("Column Axis" . Location)

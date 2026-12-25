@@ -687,6 +687,37 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('gross profit and stock turns compare sales with their cost at any level of the fundamental accounts, within any value of another', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  await ok('createBusiness', 'Turns', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Turns', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createAndConfigureLocation', '', 'Pier');
+  await ok('createUncategorizedItem', '', 'Cola');
+  await ok('createUncategorizedItem', '', 'Lager');
+  await ok('cashPurchaseSimple', '', 'Store', 'Cola', '10', '100', '');
+  await ok('cashPurchaseSimple', '', 'Store', 'Lager', '10', '300', '');
+  await ok('cashPurchaseSimple', '', 'Pier', 'Cola', '5', '100', '');
+  await ok('cashSaleSimple', '', 'Store', 'Cola', '4', '200', '');
+  await ok('cashSaleSimple', '', 'Store', 'Lager', '2', '500', '');
+  await ok('cashSaleSimple', '', 'Pier', 'Cola', '5', '200', '');
+  const report = async (...args: string[]) => (await ok('getGrossProfit', 'Turns', 'Actual', ...args)).split('\n').slice(2).filter(Boolean);
+  // Over 100 days, by item: cola sold $18.00 for $9.00 of cost, $6.00 left
+  // in stock, $3.00 on average: turned three times, 33.3 days of stock.
+  assert.deepEqual(await report('Item', day(-99), day(0), '', ''), [
+    'Cola,1800,900,900,50.0,0,0,600,300,3.00,33.3,3.00,',
+    'Lager,1000,600,400,40.0,0,0,2400,1200,0.50,200.0,0.33,',
+    ',2800,1500,1300,46.4,0,0,3000,1500,1.00,100.0,0.87,yes',
+  ]);
+  // Within the Pier alone: nothing left in stock, so no turns.
+  assert.deepEqual(await report('Item', day(-99), day(0), 'Location', 'Pier'), ['Cola,1000,500,500,50.0,0,0,0,0,,0.0,,', ',1000,500,500,50.0,0,0,0,0,,0.0,,yes']);
+  // By location, the period the start of the financial year to today.
+  const byLocation = await report('Location', '', '', '', '');
+  assert.deepEqual(byLocation.map((r) => r.split(',').slice(0, 5).join(',')), ['Pier,1000,500,500,50.0', 'Store,1800,1000,800,44.4', ',2800,1500,1300,46.4']);
+});
+
 test('an accrual reverses by itself, and its reversal, a prepayment\'s later months and a late accrual each land in the ledger of the period they belong to after a rollover', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

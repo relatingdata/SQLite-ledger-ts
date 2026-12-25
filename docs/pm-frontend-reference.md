@@ -940,6 +940,20 @@ unless the outer axis is Consolidated, and the total line follows.
 Tests (*Testing: Unit*, "Running the tests"):
 - "profit-and-loss-by-division-and-category" (`shared-fixtures/tests/profit-and-loss-by-division-and-category.csv`)
 
+## `/reports/gross-profit` — gross profit and stock turns (generated)
+
+Generated from its description (template `report`). **Group by** and
+**Within** are axis dropdowns (`sources.axes`, `axisChoices`, grouped by
+heading, `groupsOf`: the report template imports it whenever a screen
+has a choice); a Within of `Axis::value` narrows the report to that
+value, Consolidated to nothing. The report (`reports.grossProfit`,
+`getGrossProfit`) is one row per group and the whole as the footer
+(`total`), money in the home currency and the ratios as the backend
+writes them.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "gross-profit" (`shared-fixtures/tests/gross-profit.csv`)
+
 ## `frontend/src/lib/components/TypedList.svelte` — the generic typed sub-list
 
 The list behind every typed sub-list of an entity (addresses, phones,

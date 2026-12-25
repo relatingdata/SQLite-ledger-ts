@@ -616,7 +616,7 @@ from the library, or from where the library imports it. The tables:
   account or, when the party is `Cash`, paid at once; `transfer`,
   `purchaseOrder`, `salesOrder`, `orderReceipt`, `orderDispatch`, `quotation`),
   and `downloads` what a saved one offers (`dispatchInvoice`);
-- `reports`: `trialBalance`, `balanceSheet`, `belowReorder`, `storageSpace`, `aged`, `reminders`, `statement`, `sales`, `cashFlow`, `businessConfiguration`, `stockOutRisk`, `journalEntries`, `journalEntry`, `compareLedgers`, and for `drill` `profitAndLossByAxis`, `stockMovement`, `inventoryListing` (a row can carry a class, `mark`, and cells classes, `marks`);
+- `reports`: `trialBalance`, `balanceSheet`, `belowReorder`, `storageSpace`, `aged`, `reminders`, `statement`, `sales`, `cashFlow`, `businessConfiguration`, `stockOutRisk`, `journalEntries`, `journalEntry`, `compareLedgers`, `grossProfit`, and for `drill` `profitAndLossByAxis`, `stockMovement`, `inventoryListing` (a row can carry a class, `mark`, and cells classes, `marks`);
 - `formInitials`, `formActions`, `previews`: a `forms` screen's forms
   (`pageSize`, `formats`, `closeThrough`; `savePageSize`, `saveFormats`,
   `changePassword`, `closePeriod`, `reopenPeriod`, `saveVocabulary`,

@@ -509,7 +509,7 @@ on its Functions and Posting rules; the names below are theirs.
 | Area | What it holds |
 |---|---|
 | Operations | What the business does, written only in terms of the four calls; among them `hierarchy-tree`, a hierarchy as a tree: every value, then every item or location in one, each with the value it is within. |
-| Reports | `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unit-for`, from `money-balances`: the balances of the statement accounts in a currency over a range), `profitAndLossByAxis`, `inventoryListing`. |
+| Reports | `grossProfit` (`gross-profit`), `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unit-for`, from `money-balances`: the balances of the statement accounts in a currency over a range), `profitAndLossByAxis`, `inventoryListing`. |
 | Bank reconciliation | Bank reconciliation: `importStatement`, `statement-lines`, `auto-match`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`. |
 | Reorder levels | Reorder levels: `setItemLocationLevels`, `item-levels`, `proposePurchaseOrders`, `generatePurchaseOrders`. |
 | Invoices | Invoices: `createInvoice`, `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices`, `order-deliveries`, `generateSalesInvoices`. |
@@ -1092,6 +1092,31 @@ it) or to Owner's Capital, marked `Profit Year`.
 Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
+
+## Gross profit and stock turns
+
+`gross-profit` (`getGrossProfit`) compares sales with their cost from the
+fundamental accounts: those under Sales Revenue, Cost of Goods Sold,
+Write-offs and Inventory (`header-of`: the second name of an account's
+path), each grouped by `axis-value` along the axis asked for, and only
+those whose value along a second axis is the one given (Within). Over
+the period (the start of the financial year of its end, `book-year-start`,
+to today, when not given): sales and cost leave closing entries out;
+inventory is its balance at the end, and at the start that less what
+moved in the period, opening entries not counting as movement, so a
+period beginning a ledger starts with its opening stock.
+`gross-profit-measures` works out, per group and for the whole: gross
+profit (sales less cost of goods sold), margin (gross profit as a
+percentage of sales, one place), the average inventory (half the start
+and end, rounded half up), stock turns (cost over the average, two
+places), days of stock (the average over cost, times the period's days,
+one place) and the gross margin return on inventory (gross profit over
+the average, two places); a ratio is blank when what it divides by is
+nothing. The whole is the last row, `total` yes.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "gross-profit" (`shared-fixtures/tests/gross-profit.csv`, by `make test-steps`)
+- "gross profit and stock turns compare sales with their cost at any level of the fundamental accounts, within any value of another" (`backend/test/core-api.test.ts`)
 
 ## Accruals and the change of ledgers
 
