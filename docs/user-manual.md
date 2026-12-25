@@ -371,6 +371,18 @@ with no tax of its own is then taxed at that rate, and when the invoice
 is posted with the tax account left blank, the tax goes to that rate's
 account.
 
+**An item's own tax code.** Some things are taxed differently from the
+rest: in Australia bread and milk are GST-free while drinks carry GST.
+On Goods & Services, **An item's own tax code** gives an item its code.
+From then on that item is taxed by it wherever it is sold or bought: on
+an invoice, at the till, on a cash sale or purchase, and in the online
+shop, whatever code the sale as a whole names. One invoice can then hold
+lines under several codes: each code's tax goes to its own account and
+each is reported under its own code on the tax return. For example, two
+loaves at $5.00 (GST-free) and two cans at $3.00 sold at the till under
+GST carry $0.60 of GST, and the return shows the $10.00 of bread as
+GST-free sales.
+
 Each tax is a **tax code**. Besides its rate, a code says how much of
 its tax a purchase **claims** back (100% unless said: GST or VAT paid on
 inputs is claimed back from the tax office; 0% for a sales tax, or input
@@ -491,7 +503,7 @@ Anyone can **search** the catalog: every word typed must be found in the item's 
 
 **Your order** takes items and quantities (**Add** a row for each). **Pick up or delivery** chooses either a location to pick it up from or an address to deliver to and a way to ship it (**Ship by**). **Place the order** makes it a draft sales invoice from the online source (WEB- and the day), each line at the customer's price, marked with where it is picked up or delivered and how it ships.
 
-**Tax.** Under **Tax and search engines (staff)** an Administrator chooses the shop's tax code (a tax rate of Tax Rates, or none) and whether its prices include it. Including tax, the prices shown are what the customer pays, with the price before tax beside them, and the tax is taken out of each line; not including it, the tax is added to each line. The order's invoice carries the shop's tax code, so its tax goes on the tax return when it is posted. For example, at 10% GST included, six cola at $2.00 and two chips at $4.00 with $10.00 standard post come to $30.00, $2.73 of it GST.
+**Tax.** Under **Tax and search engines (staff)** an Administrator chooses the shop's tax code (a tax rate of Tax Rates, or none) and whether its prices include it. Including tax, the prices shown are what the customer pays, with the price before tax beside them, and the tax is taken out of each line; not including it, the tax is added to each line. An item with its own tax code (see Taxes) is taxed by it instead, so GST-free goods carry none beside taxed ones; shipping is taxed by the shop's code. The order's invoice carries the shop's code and each line its own, so each line's tax goes on the tax return under its code when it is posted. For example, at 10% GST included, six cola at $2.00 and two chips at $4.00 with $10.00 standard post come to $30.00, $2.73 of it GST.
 
 **Shipping methods.** Under **Shipping methods (staff)** an Administrator sets each way of delivering (standard post, courier): its price, as the shop's prices are (with or without tax), and the order value it becomes free over, if any; a blank price retires it. A delivered order must choose one; it adds a "Shipping:" line, nothing once the goods (with tax) reach its free-over value. With no methods set, delivery is free.
 

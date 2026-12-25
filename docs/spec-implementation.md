@@ -94,7 +94,7 @@ application's own screens.
   Project, Prototype, Question, Reconciliation, Record, Recurring
   Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Shipping Method, Skill,
   Staged Entry, Staged Line, Statement Line, Stock Take, Tax
-  Jurisdiction, Tax Prototype, Tax Rate, Tax Return Box, Terminal,
+  Jurisdiction, Tax Line, Tax Prototype, Tax Rate, Tax Return Box, Terminal,
   Tile, Use, User, Value and Word.
 - **Ordered children** (kind or entity related `Ordered` to Active) are
   named `a0`, `a1`, … by the loader, and written `-` in the Lisp form.
@@ -1086,6 +1086,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setItemCostAndPackSize` | `businessName`, `itemName`, `providerName`, `unitCostMinor`, `packageQuantity` | row |
 | `setItemLocationLevels` | `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel`, `shelfSide`, `rack`, `level`, `businessName`, `ledger` | row |
 | `setItemLocationLevelsSimple` | `businessName`, `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel` | row |
+| `setItemTaxCode` | `business`, `item`, `taxCode` | row |
 | `setLanguageDirection` | `language`, `direction` | row |
 | `setListPrice` | `business`, `priceList`, `item`, `minimumQuantity`, `priceMinor`, `fromDate`, `toDate` | row |
 | `setLocationGroup` | `businessName`, `locationName`, `hierarchyName`, `valueName` | row |

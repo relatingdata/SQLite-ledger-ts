@@ -1427,6 +1427,13 @@
           (Name . profitCenterName)
           (Selector . "fieldset.section-box:has(> legend:text-is('The profit center of one item')) fieldset:has(> legend:text-is('Profit Center')) select")
           (Type . select)))
+      ("Set Item Tax Code" :Step
+        (Call . setItemTaxCode)
+        (Path . "/goods-services")
+        (Submits . "button:text-is('Save the tax code')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . taxedItem) (Name . item) (Type . select))
+        (a2 :Field (Field . itemTaxCode) (Name . taxCode) (Type . select_value)))
       ("Set List Price" :Step
         (Call . setListPrice)
         (Path . "/price-lists")

@@ -1,0 +1,15 @@
+# An item's own tax code: under Australia's GST, bread is given GST-free
+# and cola is left to the sale. Two loaves at $5.00 and two cans at $3.00
+# are sold for cash under GST: the bread carries no GST, the cola $0.60.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Save Catalog Item","${business}","","Bread","goods","","loaf","","500"
+"Save Catalog Item","${business}","","Cola","goods","","can","","300"
+"Set Item Tax Code","${business}","Bread","GST-free"
+"Cash Purchase Taxed","${business}","${location}","Bread","20","200","GST-free",""
+"Cash Purchase Taxed","${business}","${location}","Cola","20","100","GST-free",""
+"Cash Sale Taxed","${business}","${location}","Bread","2","500","GST",""
+"Check Account Balance","${business}","Actual","GST Payable","0","@api"
+"Cash Sale Taxed","${business}","${location}","Cola","2","300","GST",""
+"Check Account Balance","${business}","Actual","GST Payable","-60","@api"

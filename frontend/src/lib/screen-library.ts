@@ -344,6 +344,7 @@ import {
   shopShippingMethods,
   setShippingMethod,
   setShopSettings,
+  setItemTaxCode,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,

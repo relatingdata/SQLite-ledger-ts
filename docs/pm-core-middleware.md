@@ -850,6 +850,24 @@ return. The entry carries what the return needs: `Tax Code`, `Tax Side`
 (Sales or Purchases), `Tax Net`, `Tax Amount`, `Tax Claimable` and `Tax
 Reverse`.
 
+An item may have its own `Tax Code` (`setItemTaxCode`, blank to clear);
+`item-tax-code` gives it, else the code it is given. `sell` and `purchase`
+tax by the item's code before the sale's. `create-invoice` taxes each line
+by its own `tax-code`, else its item's, else the invoice's, keeping the
+line's `Tax Code` when it is not the invoice's (`read-invoice` lines carry
+`tax-code`, blank for the invoice's). `invoicing` groups the lines by code
+(`invoice-tax-groups`, each group through `tax-treatment`): one credit or
+debit to each code's account; with one code the entry carries its tax
+relations as before, with several `post-invoice` gives the entry a `Tax
+Line` child for each (`Tax <code>`) carrying them, and `tax-figures` reads
+an entry's Tax Lines when it has them, else the entry. The shop taxes an
+item line by `shop-tax-code` (the item's code, else the shop's; the
+shop's alone for shipping) and passes it as the line's `tax-code`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "item-tax-codes" (`shared-fixtures/tests/item-tax-codes.csv`, by `make test-steps`)
+- "an item taxed by its own code beside others: GST-free bread and taxed cola on one invoice, at the till and in the shop, each reported under its own code" (`backend/test/core-api.test.ts`)
+
 A code's jurisdiction is a thing (kind `Tax Jurisdiction`, `tax-jurisdiction`)
 under `Tax Jurisdictions`, with its `Authority` (a provider,
 `setTaxAuthority`), and its

@@ -620,6 +620,11 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
     colon;
   - an earlier box, `[Box]`;
   - a number.
+- **An item's own tax code** taxes it wherever it is sold or bought
+  (invoice, till, cash sale or purchase, online shop) before the code
+  the sale names. An invoice line is taxed by its own code, else its
+  item's, else the invoice's; an invoice taxed by several codes posts
+  each code's tax to its account and reports each under its code.
 - **The return** for a period works each box out over the taxed entries
   dated in it. **Settling** it posts `tax-settlement`. Each ledger
   settles its own returns. A period at or before the latest period
@@ -1309,6 +1314,7 @@ them all. Their figures are the expected results.
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |
 | `payroll-prototype` | A payroll prototype makes a country's and a province's pay items the business's own, with their accounts and payees: here Australia and Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy, the superannuation guarantee and Queensland payroll tax). 62 net. |
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
+| `item-tax-codes` | Under Australia's GST, bread given GST-free: two loaves at $5.00 sold for cash under GST leave GST Payable nil; two cans of cola at $3.00 add $0.60. |
 | `online-shop` | The business opens its shop with GST 10% included and standard post at $10.00 free over $50.00; a customer registers, is approved, finds cola at $2.50 ($2.27 before tax) with 48 in stock, orders 6 delivered for $25.00 and sees it being prepared; the page carries structured data naming the cola. |
 | `cash-flow-statement` | 24 Amber Ale bought for cash at $3.00, 2 sold for cash at $5.00: net profit $4.00, $66.00 more stock, $62.00 used by operating activities, the cash accounts' own movement. |
 | `landed-costs` | 10 rum bought on account at $30.00, 5 sold, $60.00 of freight landed by value: $30.00 into stock, $30.00 into cost of goods sold; the shipper owed $60.00, Landed Costs clear. |
@@ -1356,6 +1362,12 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- Item tax codes: bread GST-free, cola by the sale; at the till under
+  GST two loaves at $5.00 and two cans at $3.00 carry $0.60 GST; an
+  invoice under GST of ten loaves ($40.00) and ten cans ($20.00) charges
+  the cafe $62.00; the return shows $50.00 GST-free sales (G3) and $2.60
+  GST (1A); in the shop with GST included the bread's $5.00 has no tax,
+  the cola's $3.30 is $3.00 before it.
 - Online shop: closed until opened; "cola 375" finds only the 375ml cola,
   by name or barcode; by price high to low 2l, chips, 375ml; in stock
   only, the 375ml and chips; with GST 10% included, chips $4.00 are

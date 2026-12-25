@@ -151,7 +151,7 @@ down.
 | Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` |
 | Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` |
 | Price Lists (`/price-lists`) | `getPriceLists`, `createPriceList`, `getPriceListPrices`, `setListPrice`, `setContactPriceList` |
-| Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` |
+| Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode`, `setItemTaxCode` (An item's own tax code: `formActions.saveItemTaxCode`, `sources.items`, `sources.taxRates`) |
 | Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` |
 | Taxes (`/setup/taxes`) | `listTaxCodes`, `setTaxCode`, `removeTaxRate`, `listTaxPrototypes`, `applyTaxPrototype`, `listTaxJurisdictions`, `setTaxAuthority`, `setTaxReturnBox`, `getTaxReturn`, `settleTaxReturn` |
 | Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` |

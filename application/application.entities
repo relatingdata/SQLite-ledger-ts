@@ -1562,6 +1562,14 @@
                      return { message: `${t(v.picked)} \\u2014 ${t('Saved.')}` };
                    }")
           (Doc . "/** Saves the item picked (picked): its description, unit and UPC. */"))
+        (saveItemTaxCode :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.taxedItem) throw new Invalid(t('Choose an item.'));
+                     await setItemTaxCode(asBusinessName(c.business), v.taxedItem, v.itemTaxCode ?? '');
+                     return { message: `${v.taxedItem}: ${v.itemTaxCode || t('As the sale says')}` };
+                   }")
+          (Doc . "/** Gives an item (taxedItem) its own tax code (itemTaxCode), or takes it
+                   * away so the item goes by the sale's. */"))
         (saveLocationDetails :Behaviour
           (Code . "async (c, v) => {
                      await saveLocation(v.location, { is_billing_address: false, timezone: v.timezone }, c.business);
@@ -11087,6 +11095,22 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . profitCenterName)))
+      (setItemTaxCode :Call
+        (Client . setItemTaxCode)
+        (Do . (lambda (businessName itemName taxCode)
+                ;; The tax code an item is always taxed by, sold or bought, on
+                ;; an invoice, at the till or in the shop (item-tax-code): GST
+                ;; free food beside taxed drinks; blank to go by the sale's.
+                (let* ((i (inst session businessName 'undefined))
+                       (it (item i (string:trim itemName)))
+                       (code (string:trim taxCode)))
+                  (core:transaction (core)
+                    (lambda () (relate i (id it) #"Tax Code" (if (blank? code) 'null (id (existing i #"Tax Rates" (element 1 (tax-rate i code))))))))
+                  'ok)))
+        (Takes . "business: BusinessName, item: string, taxCode: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . taxCode)))
       (setLanguageDirection :Call
         (Client . setLanguageDirection)
         (Do . (lambda (language direction)
@@ -11619,7 +11643,7 @@
                 ;; what the goods must come to for it to be free (0 never).
                 (let ((i (shop businessName)))
                   (tuple 'table (list #"name" #"priceMinor" #"grossMinor" #"freeOverMinor")
-                         (lists:map (lambda (m) (let (((tuple net tax) (shop-taxed i (map-get m 'price))))
+                         (lists:map (lambda (m) (let (((tuple net tax) (shop-taxed i (map-get m 'price) 'shop)))
                                                   (list (map-get m 'name) (num (map-get m 'price)) (num (+ net tax)) (num (map-get m 'free-over)))))
                                     (shipping-methods i))))))
         (Open . yes)
@@ -13740,7 +13764,11 @@
       (create-invoice :Function
         (Do . (lambda (i type reference counterparty date source lines tax-code)
                 ;; A draft invoice. Each line a map: description, amount, tax,
-                ;; and optionally quantity, unit-price, item.
+                ;; and optionally quantity, unit-price, item, tax-code. A line
+                ;; is taxed by its own tax code, else its item's, else the
+                ;; invoice's (item-tax-code), its Tax Code kept when it is not
+                ;; the invoice's; its tax the one given, else that code's rate
+                ;; of its amount.
                 (if (=:= lines '()) (refuse #"An invoice needs at least one line."))
                 (let ((contact (contact i counterparty)))
                   (if (=/= (existing i #"Invoices" reference) 'undefined)
@@ -13756,8 +13784,14 @@
                     (lists:foldl
                       (lambda (l n)
                         (let* ((tax (or-zero (maps:get 'tax l 0)))
-                               (line-tax (if (andalso (=:= tax 0) (=/= rate 'undefined)) (tax-on (map-get l 'amount) (element 2 rate)) tax))
+                               (invoice-code (if (=:= rate 'undefined) 'undefined (element 1 rate)))
+                               (code (case (maps:get 'tax-code l 'undefined)
+                                       ('undefined (item-tax-code i (maps:get 'item l 'undefined) invoice-code))
+                                       (#"" (item-tax-code i (maps:get 'item l 'undefined) invoice-code))
+                                       (c (element 1 (tax-rate i c)))))
+                               (line-tax (if (andalso (=:= tax 0) (=/= code 'undefined)) (tax-on (map-get l 'amount) (element 2 (tax-rate i code))) tax))
                                (line (thing i (cat (list #"Line " (integer_to_binary n))) (id node) #"Invoice Line")))
+                          (if (andalso (=/= code 'undefined) (=/= code invoice-code)) (relate i (id line) #"Tax Code" (id (existing i #"Tax Rates" code))))
                           (relate i (id line) #"Description" (map-get l 'description))
                           (relate i (id line) #"Amount" (num (map-get l 'amount)))
                           (if (=/= line-tax 0) (relate i (id line) #"Tax" (num line-tax)))
@@ -14863,6 +14897,20 @@
                                (map 'description (funcall at 0) 'quantity (to-number (funcall at 1)) 'unit-price (to-number (funcall at 2))
                                     'amount (n (funcall at 3)) 'tax (n (funcall at 4)) 'item (optional (funcall at 5)))))
                            lines))))
+      (invoice-tax-groups :Function
+        (Do . (lambda (i inv)
+                ;; An invoice's lines grouped by the tax code taxing them (the
+                ;; line's, else the invoice's; undefined for none), each group's
+                ;; net and tax taxed (tax-treatment), in order of code.
+                ;; [#(Code Taxed)].
+                (let* ((side (if (=:= (map-get inv 'type) #"AR") #"Sales" #"Purchases"))
+                       (invoice-code (case (map-get inv 'tax-code) (#"" 'undefined) (c c)))
+                       (keyed (lists:map (lambda (l) (tuple (case (map-get l 'tax-code) (#"" invoice-code) (c c)) l)) (map-get inv 'lines)))
+                       (codes (lists:usort (lists:map (lambda (k) (element 1 k)) keyed))))
+                  (lists:map (lambda (code)
+                               (let ((mine (lists:filtermap (lambda (k) (if (=:= (element 1 k) code) (tuple 'true (element 2 k)) 'false)) keyed)))
+                                 (tuple code (tax-treatment i code side (sum (lambda (l) (map-get l 'amount)) mine) (sum (lambda (l) (map-get l 'tax)) mine)))))
+                             codes)))))
       (invoices :Function
         (Do . (lambda (i type source)
                 ;; The invoices of a type (AR, AP, or 'any) and source ('all
@@ -14935,6 +14983,14 @@
         (Do . (lambda (item)
                 (lists:filter (lambda (c) (andalso (=/= (string:prefix (name c) #"Source: ") 'nomatch) (=/= (map-get c 'relation) 'undefined)))
                               (children (id item))))))
+      (item-tax-code :Function
+        (Do . (lambda (i item otherwise)
+                ;; The tax code a line of an item is taxed by: the item's own
+                ;; (Tax Code, setItemTaxCode: GST-free food beside taxed
+                ;; drinks), else OTHERWISE (the sale's, invoice's or shop's).
+                (case (if (orelse (=:= item 'undefined) (blank? item)) 'undefined (existing i #"Items" item))
+                  ('undefined otherwise)
+                  (it (case (related (id it) #"Tax Code") ('undefined otherwise) (c (name c))))))))
       (items-of :Function (Do . (lambda (i) (records-of i #"Item"))))
       (job :Function
         (Do . (lambda (i job-name)
@@ -16257,12 +16313,19 @@
       (post-invoice :Function
         (Do . (lambda (i reference account tax-account)
                 ;; A draft invoice posted once (the invoicing posting rule),
-                ;; then marked posted.
+                ;; with a Tax Line for each tax code when its lines are taxed
+                ;; by more than one, then marked posted.
                 (let ((node (require i #"Invoices" reference #"invoice")))
                   (let ((status (map-get (read-invoice i node) 'status)))
                     (if (=/= status #"draft")
                       (refuse (cat (list #"Invoice " reference #" is " status #", not a draft.")))))
                   (let ((e (invoicing i (map 'invoice node 'account account 'tax-account tax-account))))
+                    (case (invoice-tax-groups i (read-invoice i node))
+                      ((list _) 'ok)
+                      (groups (lists:foreach (lambda (g) (let* (((tuple code taxed) g)
+                                                                (t (thing i (cat (list #"Tax " (if (=:= code 'undefined) #"none" code))) (id e) #"Tax Line")))
+                                                           (lists:foreach (lambda (r) (relate i (id t) (element 1 r) (element 2 r))) (map-get taxed 'relations))))
+                                             groups)))
                     (relate i (id node) #"Status" #"posted")
                     e)))))
       (post-on-account :Function
@@ -16815,7 +16878,8 @@
       (read-invoice :Function
         (Do . (lambda (i node)
                 ;; An invoice as a map: id, reference, type, counterparty, date,
-                ;; source, status, tax-code, lines, total, tax.
+                ;; source, status, tax-code, lines (each with its own tax-code,
+                ;; blank for the invoice's), total, tax.
                 (let ((lines (lists:map
                                (lambda (l)
                                  (map 'description (value-or (id l) #"Description" #"")
@@ -16824,6 +16888,7 @@
                                       'quantity (number-of (id l) #"Quantity")
                                       'unit-price (number-of (id l) #"Unit Price")
                                       'item (case (related (id l) #"Item") ('undefined 'undefined) (n (name n)))
+                                      'tax-code (case (related (id l) #"Tax Code") ('undefined #"") (t (name t)))
                                       'node l))
                                (things (id node) #"Invoice Line"))))
                   (map 'id (id node) 'reference (name node)
@@ -17870,7 +17935,7 @@
                                  (let* (((tuple price source) (price-for i n customer 1 (today)))
                                         (available (if (storable? it) (maps:get n held 0) 'undefined)))
                                    (if (orelse (not (is_number price)) (andalso (=:= in-stock #"yes") (not (andalso (is_number available) (> available 0))))) 'false
-                                     (let (((tuple net tax) (shop-taxed i price)))
+                                     (let (((tuple net tax) (shop-taxed i price n)))
                                        (tuple 'true (map 'item n 'unit (value-or (id it) #"Unit Of Measure" #"") 'price price 'source source
                                                          'net net 'gross (+ net tax) 'available available
                                                          'rank (let ((ln (string:lowercase n)))
@@ -17903,7 +17968,8 @@
                 ;; A customer's online order: a draft sales invoice from the
                 ;; online source (WEB-<date>-<n>) under the shop's tax code,
                 ;; each line an item at the customer's price for its quantity
-                ;; (price-for), before tax and its tax (shop-taxed); delivered,
+                ;; (price-for), before tax and its tax by its item's tax code,
+                ;; else the shop's (shop-taxed, shop-tax-code); delivered,
                 ;; with the chosen shipping method's charge (shop-shipping);
                 ;; marked how it is to be fulfilled (Fulfilment pickup, at a
                 ;; Pickup Location; or delivery, to a Delivery Address, by a
@@ -17923,8 +17989,9 @@
                        (goods (lists:map (lambda (w) (let* (((tuple item q) w)
                                                             ((tuple price _) (price-for i item customer q date)))
                                                        (if (not (is_number price)) (refuse (cat (list #"\"" item #"\" has no price."))))
-                                                       (let (((tuple net tax) (shop-taxed i (round-half-up (* q price)))))
-                                                         (map 'description item 'quantity q 'unit-price price 'amount net 'tax tax 'item item))))
+                                                       (let (((tuple net tax) (shop-taxed i (round-half-up (* q price)) item)))
+                                                         (map 'description item 'quantity q 'unit-price price 'amount net 'tax tax 'item item
+                                                              'tax-code (shop-tax-code i item)))))
                                          wanted))
                        (charge (if (=:= fulfilment #"delivery")
                                  (shop-shipping i shipping (sum (lambda (g) (+ (map-get g 'amount) (map-get g 'tax))) goods))
@@ -17932,7 +17999,7 @@
                        (priced (++ goods (case charge
                                            ('undefined '())
                                            ((tuple method 0) '())
-                                           ((tuple method listed) (let (((tuple net tax) (shop-taxed i listed)))
+                                           ((tuple method listed) (let (((tuple net tax) (shop-taxed i listed 'shop)))
                                                                     (list (map 'description (cat (list #"Shipping: " method)) 'quantity 'undefined 'unit-price 'undefined
                                                                                'amount net 'tax tax 'item 'undefined)))))))
                        (reference (free-web-reference i date 1))
@@ -17957,16 +18024,25 @@
                      ((tuple 'value m) (tuple (map-get m 'name)
                                               (if (andalso (> (map-get m 'free-over) 0) (>= goods (map-get m 'free-over))) 0 (map-get m 'price))))
                      ('false (refuse #"Choose how to ship the order."))))))))
+      (shop-tax-code :Function
+        (Do . (lambda (i item)
+                ;; The tax code a shop line is taxed by: an item's own
+                ;; (item-tax-code), else the shop's (Shop Tax Code); shop for
+                ;; the shop's alone (shipping). Blank for none.
+                (let ((shop (value-or (core:business i) #"Shop Tax Code" #"")))
+                  (case item
+                    ('shop shop)
+                    (_ (case (item-tax-code i item shop) ('undefined #"") (c c))))))))
       (shop-taxed :Function
-        (Do . (lambda (i listed)
-                ;; A listed amount split into what is before tax and the tax,
-                ;; by the shop's tax code (Shop Tax Code; none, no tax): out of
-                ;; it when the shop's prices include tax (Shop Prices Include
-                ;; Tax yes), else on top of it. #(Net Tax).
-                (let* ((b (core:business i))
-                       (code (value-or b #"Shop Tax Code" #""))
+        (Do . (lambda (i listed item)
+                ;; A listed amount of an item (or of the shop's own, shop)
+                ;; split into what is before tax and the tax, by its tax code
+                ;; (shop-tax-code; none, no tax): out of it when the shop's
+                ;; prices include tax (Shop Prices Include Tax yes), else on top
+                ;; of it. #(Net Tax).
+                (let* ((code (shop-tax-code i item))
                        (rate (if (blank? code) 0 (element 2 (tax-rate i code)))))
-                  (if (=:= (value-or b #"Shop Prices Include Tax" #"no") #"yes")
+                  (if (=:= (value-or (core:business i) #"Shop Prices Include Tax" #"no") #"yes")
                     (let ((tax (round-half-up (/ (* listed rate) (+ 10000 rate))))) (tuple (- listed tax) tax))
                     (tuple listed (tax-on listed rate)))))))
       (shop-words :Function
@@ -18440,19 +18516,24 @@
         (Do . (lambda (i jurisdiction from to)
                 ;; The taxed entries of a period (dated from FROM to TO) under
                 ;; a jurisdiction's codes, as #(Side Code Net Tax Claimable
-                ;; Reverse).
+                ;; Reverse): an entry's own tax relations, or one for each of
+                ;; its Tax Lines (an invoice taxed by several codes).
                 (let ((codes (lists:filtermap (lambda (r) (if (=:= (element 3 r) jurisdiction) (tuple 'true (element 1 r)) 'false)) (tax-rates i))))
                   (case (child (id (ledger-of i)) #"Entries")
                     ('undefined '())
-                    (root (lists:filtermap
+                    (root (lists:flatmap
                             (lambda (e)
-                              (let ((code (value (id e) #"Tax Code"))
-                                    (date (core:entry_date (core) (id e))))
-                                (if (andalso (lists:member code codes) (is_binary date) (>= date from) (=< date to))
-                                  (tuple 'true (tuple (value (id e) #"Tax Side") code
-                                                      (or-zero (number-of (id e) #"Tax Net")) (or-zero (number-of (id e) #"Tax Amount"))
-                                                      (or-zero (number-of (id e) #"Tax Claimable")) (or-zero (number-of (id e) #"Tax Reverse"))))
-                                  'false)))
+                              (let ((date (core:entry_date (core) (id e))))
+                                (if (not (andalso (is_binary date) (>= date from) (=< date to))) '()
+                                  (lists:filtermap
+                                    (lambda (t)
+                                      (let ((code (value (id t) #"Tax Code")))
+                                        (if (lists:member code codes)
+                                          (tuple 'true (tuple (value (id t) #"Tax Side") code
+                                                              (or-zero (number-of (id t) #"Tax Net")) (or-zero (number-of (id t) #"Tax Amount"))
+                                                              (or-zero (number-of (id t) #"Tax Claimable")) (or-zero (number-of (id t) #"Tax Reverse"))))
+                                          'false)))
+                                    (case (things (id e) #"Tax Line") ('() (list e)) (ts ts))))))
                             (children (id root)))))))))
       (tax-jurisdiction :Function
         (Do . (lambda (i jurisdiction)
@@ -19226,6 +19307,7 @@
       ("Statement Line")
       ("Stock Take")
       ("Tax Jurisdiction")
+      ("Tax Line")
       ("Tax Prototype")
       ("Tax Rate")
       ("Tax Return Box")
@@ -19997,31 +20079,39 @@
         (Do . (posting (invoice account &optional tax-account)
                 ;; An invoice (an entity) posted under its reference. A sale
                 ;; (AR) debits the customer the total and tax and credits the
-                ;; revenue account the total and the tax account the tax; a
-                ;; purchase (AP) credits the provider and debits the expense
-                ;; and tax accounts. A counterparty in a foreign currency is
+                ;; revenue account the total and each tax code's account its
+                ;; tax; a purchase (AP) credits the provider and debits the
+                ;; expense and tax accounts. Its lines are taxed by code
+                ;; (invoice-tax-groups): with one code the entry carries its
+                ;; tax relations; with several, post-invoice gives it a Tax
+                ;; Line for each. A counterparty in a foreign currency is
                 ;; invoiced in it: the revenue or expense and the tax go to
-                ;; their siblings in that currency. With no tax account: the
-                ;; invoice's tax rate's account, or Sales Tax Payable.
+                ;; their siblings in that currency. With no tax account: each
+                ;; code's account, or Sales Tax Payable.
                 (where (inv (read-invoice i invoice))
                        (party (contact i (map-get inv 'counterparty)))
                        (party-account (contact-account i party))
                        (unit (case (unit-of (id party-account)) (#"" 'undefined) (u u)))
                        (sign (if (=:= (map-get inv 'type) #"AR") 1 -1))
-                       (code (case (map-get inv 'tax-code) (#"" 'undefined) (c c)))
-                       (taxed (tax-treatment i code (if (=:= sign 1) #"Sales" #"Purchases") (map-get inv 'total) (map-get inv 'tax)))
-                       (charged (map-get taxed 'charged))
-                       (taxed-to (cond ((not (blank? tax-account)) tax-account)
-                                       ((=/= code 'undefined) (map-get taxed 'account))
-                                       ('true #"Sales Tax Payable"))))
+                       (groups (invoice-tax-groups i inv))
+                       (charged (sum (lambda (g) (map-get (element 2 g) 'charged)) groups))
+                       (cost (sum (lambda (g) (map-get (element 2 g) 'cost)) groups))
+                       (tax-lines (lists:filtermap
+                                    (lambda (g)
+                                      (let* (((tuple code taxed) g)
+                                             (to (cond ((not (blank? tax-account)) tax-account)
+                                                       ((=/= code 'undefined) (map-get taxed 'account))
+                                                       ('true #"Sales Tax Payable")))
+                                             (amount (if (=:= sign 1) (map-get taxed 'charged) (- (map-get taxed 'reverse) (map-get taxed 'claimable)))))
+                                        (if (== amount 0) 'false (tuple 'true (tuple (id (in-currency i (account-named i to) unit)) (- amount))))))
+                                    groups)))
                 (reference (name invoice))
                 (date (map-get inv 'date))
-                (lines
-                  (debit party-account (* sign (+ (map-get inv 'total) charged)))
-                  (credit (in-currency i (account-named i account) unit) (* sign (+ (map-get inv 'total) (map-get taxed 'cost))))
-                  (credit (in-currency i (account-named i taxed-to) unit)
-                          (if (=:= sign 1) charged (- (map-get taxed 'reverse) (map-get taxed 'claimable)))))
-                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice))) (map-get taxed 'relations)))))
+                (lines (++ (list (tuple (id party-account) (* sign (+ (map-get inv 'total) charged)))
+                                 (tuple (id (in-currency i (account-named i account) unit)) (- (* sign (+ (map-get inv 'total) cost)))))
+                           tax-lines))
+                (relations (list (tuple #"Counterparty" (id party)) (tuple #"Invoice" (id invoice)))
+                           (case groups ((list (tuple _ taxed)) (map-get taxed 'relations)) (_ '()))))))
       (job-close :Posting
         (Do . (posting (job cost &optional date)
                 ;; A job closed: its cost from its Work in Progress to Job
@@ -20202,8 +20292,9 @@
                 (relations (list (tuple #"Order" (id proposal)) (tuple #"Proposal Change" 'true))))))
       (purchase :Posting
         (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order tax-code)
-                ;; A purchase. The payee (the provider, or Cash and Bank) is
-                ;; credited the cost and its tax; Purchases Tax Claimed is
+                ;; A purchase, taxed by the item's tax code, else the
+                ;; purchase's (item-tax-code). The payee (the provider, or
+                ;; Cash and Bank) is credited the cost and its tax; Purchases Tax Claimed is
                 ;; debited the tax. Stock is debited to Inventory at its cost,
                 ;; a new layer, and its quantity to On Hand; anything else
                 ;; is debited to Cost of Goods Sold. A delivery against an
@@ -20213,7 +20304,7 @@
                        (stock (map-get of 'item))
                        (storable (storable? stock))
                        (cost (round-half-up (* quantity unit)))
-                       (taxed (tax-treatment i tax-code #"Purchases" cost tax))
+                       (taxed (tax-treatment i (item-tax-code i item tax-code) #"Purchases" cost tax))
                        (tax-paid (map-get taxed 'charged))
                        (payee (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (order-part (delivery i 'purchase fields stock cost)))
@@ -20258,7 +20349,8 @@
                 (relations (list (tuple #"Reversal Of" (id entry)))))))
       (sell :Posting
         (Do . (posting (item quantity unit &optional location counterparty tax currency reference date order tax-code)
-                ;; A sale. The payer (the customer, or the cash in the
+                ;; A sale, taxed by the item's tax code, else the sale's
+                ;; (item-tax-code). The payer (the customer, or the cash in the
                 ;; sale's currency) is debited the price and its tax; Sales
                 ;; Revenue is credited the price and Sales Tax Payable the
                 ;; tax. For stock, the cost of what was sold, oldest first,
@@ -20270,7 +20362,7 @@
                        (stock (map-get of 'item))
                        (storable (storable? stock))
                        (revenue (* quantity unit))
-                       (taxed (tax-treatment i tax-code #"Sales" (round-half-up revenue) tax))
+                       (taxed (tax-treatment i (item-tax-code i item tax-code) #"Sales" (round-half-up revenue) tax))
                        (tax-due (map-get taxed 'tax))
                        (payer (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (cost (if storable (progn (require-on-hand i of quantity #"sell") (cost-of i of quantity)) 0))
@@ -22873,7 +22965,26 @@
             (Label . Barcode)
             (Name . lookupBarcode)
             (Placeholder . "Scan or type a barcode")
-            (Reset . yes))))
+            (Reset . yes)))
+        (- :Section
+          (Action . saveItemTaxCode)
+          (Card . form-card)
+          (Name . itemTax)
+          ("Submit Label" . "Save the tax code")
+          (Title . "An item's own tax code")
+          (a0 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Label . "Taxed item")
+            (Name . taxedItem))
+          (a1 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . "As the sale says")
+            (Hint . "Used whenever the item is sold or bought: on invoices, at the till and in the shop.")
+            (Label . "Item tax code")
+            (Name . itemTaxCode))))
       ("/hr" :Screen
         (Intro . "An employee is owed their pay, as a provider is owed an invoice. Their time booked to a job or a project is a direct cost of it, owed to them when booked; paying them charges the rest of their gross to the wages account, as an indirect cost. The business's own pay items take withholdings (income tax by its scale, say) from what they are owed and put on-costs (superannuation, payroll tax) on top, each owed to its payee.")
         (State . employeePay)

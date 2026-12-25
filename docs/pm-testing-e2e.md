@@ -855,6 +855,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "landed-costs" (`shared-fixtures/tests/landed-costs.csv`)
 - "cash-flow-statement" (`shared-fixtures/tests/cash-flow-statement.csv`)
 - "online-shop" (`shared-fixtures/tests/online-shop.csv`)
+- "item-tax-codes" (`shared-fixtures/tests/item-tax-codes.csv`)
 - "prepayments" (`shared-fixtures/tests/prepayments.csv`)
 - "fringe-benefits" (`shared-fixtures/tests/fringe-benefits.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)

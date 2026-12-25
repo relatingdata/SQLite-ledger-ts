@@ -687,6 +687,45 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('an item taxed by its own code beside others: GST-free bread and taxed cola on one invoice, at the till and in the shop, each reported under its own code', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][], who: string | undefined = token) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), who);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  await ok('createBusiness', 'Bakery AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Bakery AU', 'Actual');
+  await ok('applyTaxPrototype', 'Bakery AU', 'Australia: GST');
+  await ok('createAndConfigureLocation', '', 'Shop');
+  await ok('saveCatalogItemSimple', 'Bakery AU', '', 'Bread', 'goods', '', 'loaf', '', '500');
+  await ok('saveCatalogItemSimple', 'Bakery AU', '', 'Cola', 'goods', '', 'can', '', '330');
+  await ok('setItemTaxCode', 'Bakery AU', 'Bread', 'GST-free');
+  assert.equal((await call(token, 'setItemTaxCode', 'Bakery AU', 'Bread', 'Nothing')).status, 404);
+  await withLines(['completeCashPurchase', 'Bakery AU', 'Actual', 'Shop', '', 'GST', '', '2026-08-01'], [['Bread', '20', '200', ''], ['Cola', '20', '100', '']]);
+  // At the till under GST: two loaves carry none, two cans carry 10%.
+  await withLines(['completePosSale', 'Bakery AU', 'Actual', 'Shop', '', '', 'GST', '', '', '2026-08-03', '', ''], [['Bread', '2', '500', ''], ['Cola', '2', '300', '']]);
+  // One draft invoice under GST of bread and cola, posted: one entry, two
+  // codes.
+  await ok('createCustomerSimple', 'Bakery AU', 'Cafe', '');
+  await withLines(['createInvoice', 'AR', 'Bakery AU', 'Actual', 'INV-1', 'Cafe', '2026-08-05', 'Weekly order', 'GST'], [['Bread', '10', '400', '4000', '0', 'Bread', ''], ['Cola', '10', '200', '2000', '0', 'Cola', '']]);
+  await ok('postSalesInvoiceSimple', 'Bakery AU', 'INV-1');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Bakery AU', 'Actual', account, ''))[1]);
+  assert.equal(await balance('Cafe'), 4000 + 2000 + 200);
+  // The return: $50.00 of GST-free sales (G3), $2.60 of GST on sales (1A).
+  const ret = readCsv((await ok('getTaxReturn', 'Bakery AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).slice(3));
+  const box = (b: string) => ret.find((r) => r.box === b)?.amount;
+  assert.equal(box('G3'), '5000');
+  assert.equal(box('1A'), '260');
+  // In the shop, under GST with prices including it, the bread carries none.
+  await ok('setOnlineShop', 'Bakery AU', 'yes');
+  await ok('setShopSettings', 'Bakery AU', 'GST', 'yes', '', '', '');
+  const shelf = (await call(undefined, 'shopCatalog', 'Bakery AU', '', '', '', 'name', '')).body;
+  assert.match(shelf, /Bread,loaf,500,Retail Price,500,500,/);
+  assert.match(shelf, /Cola,can,330,Retail Price,300,330,/);
+});
+
 test('the online shop, once a business opens it, lets anyone search its catalog by every word, sorted and filtered, and a verified customer order at their own prices for pickup or delivery by a shipping method, with the shop\'s tax, as draft sales invoices staff pick and dispatch', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
