@@ -874,6 +874,14 @@
                      return { location: name, inserting: '' };
                    }")
           (Doc . "/** Creates a location (name, timezone) and chooses it. */"))
+        (createPriceListAction :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.priceListName ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the price list.'));
+                     await createPriceList(asBusinessName(c.business), name);
+                     return { message: `${t('Price list made.')} ${name}` };
+                   }")
+          (Doc . "/** Makes a price list (priceListName). */"))
         (createStructureLocation :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -1224,6 +1232,14 @@
                      return { message: `${t('Provided.')} ${done.reference}: ${amount(done.amount)}` };
                    }")
           (Doc . "/** Provides for the income year ending on a day (provideYearEnd). */"))
+        (putCustomerOnList :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.listCustomer) throw new Invalid(t('Choose the customer.'));
+                     await setContactPriceList(asBusinessName(c.business), v.listCustomer, v.customerList ?? '');
+                     return { message: `${v.listCustomer}: ${v.customerList || t('Retail Price')}` };
+                   }")
+          (Doc . "/** Puts a customer (listCustomer) on a price list (customerList), or
+                   * back on the retail price when none. */"))
         (receiveIntoStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
@@ -1648,6 +1664,16 @@
                    }")
           (Doc . "/** Names an item (pcItem) to a profit center (pcItemProfitCenter), or
                    * back to its category's (blank). */"))
+        (setListPriceAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.priceList || !v.priceItem) throw new Invalid(t('Choose the price list and the item.'));
+                     const price = (v.listPrice ?? '').trim() === '' ? '' : String(parseMinorUnits(v.listPrice));
+                     await setListPrice(asBusinessName(c.business), v.priceList, v.priceItem, (v.minimumQuantity ?? '').trim(), price, v.priceFrom ?? '', v.priceTo ?? '');
+                     return { message: `${t('Price set.')} ${v.priceItem}` };
+                   }")
+          (Doc . "/** Sets an item's price (listPrice; blank retires it) on a list
+                   * (priceList) from a minimum quantity (minimumQuantity) over days
+                   * (priceFrom, priceTo). */"))
         (setPickedManager :Behaviour
           (Code . "async (_c, v) => {
                      if (v.manager) await setEmployeeManager(v.picked, v.manager);
@@ -2162,6 +2188,13 @@
                        key: j.name, title: j.name, values: {}, options: {}, readonly: true,
                        cells: { name: j.name, customer: j.customer, status: j.status === 'closed' ? t('Closed') : t('Open'), materials: amount(j.materials_minor), labour: amount(j.labour_minor), cost: amount(j.cost_minor) },
                      }))"))
+        (listPriceRows :Behaviour
+          (Code . "async (c) =>
+                     (await getPriceListPrices(asBusinessName(c.business), '')).map((p, i) => ({
+                       key: String(i), title: p.item, values: {}, options: {}, readonly: true,
+                       cells: { priceList: p.priceList, item: p.item, minimumQuantity: String(p.minimumQuantity), price: money(p.priceMinor), from: p.from, to: p.to },
+                     }))")
+          (Doc . "/** Every price on every price list. */"))
         (loans :Behaviour
           (Code . "async (c) =>
                      (await listLoans(asBusinessName(c.business), asLedgerName(c.ledger))).map((l) => ({
@@ -2227,6 +2260,13 @@
                        cells: { name: p.name, payee: p.payee, total: money(p.total), start: p.start, months: String(p.months), expenseAccount: p.expenseAccount, charged: money(p.charged), remaining: money(p.remaining) },
                      }))")
           (Doc . "/** The ledger's prepayments, charged and still prepaid. */"))
+        (priceListRows :Behaviour
+          (Code . "async (c) =>
+                     (await getPriceLists(asBusinessName(c.business))).map((l) => ({
+                       key: l.name, title: l.name, values: {}, options: {}, readonly: true,
+                       cells: { name: l.name, prices: String(l.prices), customers: l.customers },
+                     }))")
+          (Doc . "/** The business's price lists, their prices and customers. */"))
         (profitCentersList :Behaviour
           (Code . "async (c) => (await getProfitCenters(c.business)).map((p) => ({ key: p.name, title: p.name, values: {}, options: {}, readonly: true, cells: { name: p.name, category: p.category, items: p.items } }))")
           (Doc . "/** The business's profit centers. */"))
@@ -3906,6 +3946,9 @@
                        .map((i) => ({ value: String(i.id), label: `${i.reference} \\u2014 ${i.counterparty}` }))")
           (Doc . "/** The posted invoices (sales and purchases) a credit note or debit memo
                    * can reference: reference and counterparty. */"))
+        (priceListNames :Behaviour
+          (Code . "async (business) => (await getPriceLists(asBusinessName(business))).map((l) => ({ value: l.name, label: l.name }))")
+          (Doc . "/** The business's price lists, by name. */"))
         (profitCentersOf :Behaviour
           (Code . "async (business) => (business ? (await getProfitCenters(business)).map((p) => ({ value: p.name, label: p.name })) : [])")
           (Doc . "/** The profit centers of a business (given as the first argument). */"))
@@ -5300,8 +5343,8 @@
         (Client . completePosSale)
         (Do . (lambda (businessName ledger locationName customerName revenueAccount taxAccount paymentMethod cashTenderedMinor transdate terminalName paidIn)
               ;; A sale at the till: each line (item, quantity, unit price, tax)
-              ;; sold from the location at its price (the line's, else the item's
-              ;; retail price) in the drawer's currency, one entry each.
+              ;; sold from the location at its price (the line's, else the
+              ;; customer's, price-for) in the drawer's currency, one entry each.
               (let* ((i (inst session businessName ledger))
                  (date (date-or-today transdate))
                  (paid-in (if (blank? terminalName) 'undefined (sale-currency i locationName terminalName paidIn)))
@@ -5315,7 +5358,7 @@
                                            (lambda (line acc)
                                              (let* (((list* item quantity unit rest) (++ line (list #"" #"" #"" #"")))
                                                     (q (n quantity))
-                                                    (price (if (blank? unit) (number-of (id (item i item)) #"Retail Price") (n unit)))
+                                                    (price (if (blank? unit) (element 1 (price-for i item customerName q date)) (n unit)))
                                                     (_ (if (not (is_number price)) (refuse (cat (list #"\"" item #"\" has no price.")))))
                                                     (tax (n (case rest ((cons t _) t) (_ #""))))
                                                     (ref (if (=:= k 1) reference (cat (list reference #"-" (integer_to_binary (element 1 acc)))))))
@@ -5728,6 +5771,22 @@
         (- :Parameter (Name . locationName) (Type . text))
         (- :Parameter (Name . terminalName) (Type . text))
         (- :Parameter (Name . currency) (Type . text)))
+      (createPriceList :Call
+        (Client . createPriceList)
+        (Do . (lambda (businessName priceListName)
+                ;; A price list of the business's own: trade, wholesale, a
+                ;; contract; a name once each.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (string:trim priceListName))
+                       (root (branch i #"Price Lists")))
+                  (if (blank? n) (refuse #"Name the price list."))
+                  (if (=/= (child (id root) n) 'undefined) (refuse (cat (list #"There is already a price list named \"" n #"\"."))))
+                  (let ((l (core:transaction (core) (lambda () (thing i n (id root) #"Price List")))))
+                    (tuple 'row (list (num (id l)) (name l)))))))
+        (Reads . "(f): { id: number; name: string } => ({ id: Number(f[0]), name: f[1] })")
+        (Takes . "business: BusinessName, priceList: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . priceList)))
       (createProfitCenter :Call
         (Client . createProfitCenter)
         (Do . (lambda (businessName profitCenterName)
@@ -7653,6 +7712,55 @@
         (Reads . "(f) => ({ name: f.name, currency: f.currency || null, drawers: f.drawers ? f.drawers.split(' ') : [] })")
         (Takes . "locationName: string")
         (- :Parameter (Name . locationName)))
+      (getPrice :Call
+        (Client . getPrice)
+        (Do . (lambda (businessName itemName customerName quantity date)
+                ;; What an item costs a customer for a quantity on a day
+                ;; (price-for): the price and where it came from.
+                (let (((tuple price source) (price-for (inst session businessName 'undefined) (string:trim itemName) (trimmed customerName)
+                                                       (case (to-number (trimmed quantity)) ('undefined 1) (q q)) (date-or-today date))))
+                  (tuple 'row (list (if (is_number price) (num price) #"") source)))))
+        (Reads . "(f): { priceMinor: number | null; source: string } => ({ priceMinor: f[0] === '' ? null : Number(f[0]), source: f[1] })")
+        (Takes . "business: BusinessName, item: string, customer: string, quantity: string, date: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . customer))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . date)))
+      (getPriceListPrices :Call
+        (As . table)
+        (Client . getPriceListPrices)
+        (Do . (lambda (businessName priceListName)
+                ;; The prices of one price list, or of every list when none is
+                ;; named: list, item, minimum quantity, price, from, to.
+                (let* ((i (inst session businessName 'undefined))
+                       (lists (if (blank? priceListName) (things (id (branch i #"Price Lists")) #"Price List") (list (price-list i priceListName)))))
+                  (tuple 'table (list #"priceList" #"item" #"minimumQuantity" #"priceMinor" #"from" #"to")
+                         (lists:flatmap (lambda (l) (lists:map (lambda (p) (list (name l) (map-get p 'item) (num (map-get p 'minimum)) (num (map-get p 'price)) (map-get p 'from) (map-get p 'to)))
+                                                               (price-list-prices l)))
+                                        lists)))))
+        (Reads . "(f): { priceList: string; item: string; minimumQuantity: number; priceMinor: number; from: string; to: string } => ({ priceList: f.priceList, item: f.item, minimumQuantity: Number(f.minimumQuantity), priceMinor: Number(f.priceMinor), from: f.from, to: f.to })")
+        (Takes . "business: BusinessName, priceList: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . priceList)))
+      (getPriceLists :Call
+        (As . table)
+        (Client . getPriceLists)
+        (Do . (lambda (businessName)
+                ;; The business's price lists: each one's name, its prices,
+                ;; and the customers on it.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"name" #"prices" #"customers")
+                         (lists:map (lambda (l)
+                                      (list (name l) (integer_to_binary (length (price-list-prices l)))
+                                            (cat (lists:join #", " (lists:filtermap (lambda (c) (case (existing i #"Contacts" c)
+                                                                                                  ('undefined 'false)
+                                                                                                  (n (if (same-id? (related (id n) #"Price List") l) (tuple 'true c) 'false))))
+                                                                                    (contacts-of i #"Customer"))))))
+                                    (things (id (branch i #"Price Lists")) #"Price List"))))))
+        (Reads . "(f): { name: string; prices: number; customers: string } => ({ name: f.name, prices: Number(f.prices), customers: f.customers })")
+        (Takes . "business: BusinessName")
+        (- :Parameter (Name . business)))
       (getProductShapes :Call
         (Client . getProductShapes)
         (Code . "async (business: string): Promise<[string, string][][]> => {
@@ -10497,6 +10605,19 @@
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . contactName) (Type . select))
         (- :Parameter (Name . currency) (Type . select)))
+      (setContactPriceList :Call
+        (Client . setContactPriceList)
+        (Do . (lambda (businessName contactName priceListName)
+                ;; A customer put on a price list; blank to take them off it.
+                (let* ((i (inst session businessName 'undefined))
+                       (c (contact i (string:trim contactName))))
+                  (core:transaction (core)
+                    (lambda () (relate i (id c) #"Price List" (if (blank? priceListName) 'null (id (price-list i priceListName))))))
+                  'ok)))
+        (Takes . "business: BusinessName, contact: string, priceList: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . contact))
+        (- :Parameter (Name . priceList)))
       (setCurrencyExchangeRate :Call
         (Client . setCurrencyExchangeRate)
         (Do . (lambda (businessName fromCurrency toCurrency buyRate sellRate)
@@ -10704,6 +10825,24 @@
         (Takes . "language: string, direction: 'LTR' | 'RTL' | null")
         (- :Parameter (Name . language))
         (- :Parameter (Name . "direction ?? ''")))
+      (setListPrice :Call
+        (Client . setListPrice)
+        (Do . (lambda (businessName priceListName itemName minimumQuantity priceMinor fromDate toDate)
+                ;; A price on a list (set-list-price); no price retires it.
+                (let ((i (inst session businessName 'undefined)))
+                  (core:transaction (core)
+                    (lambda () (set-list-price i (price-list i priceListName) (string:trim itemName)
+                                               (case (to-number (trimmed minimumQuantity)) ('undefined 0) (m m))
+                                               (if (blank? priceMinor) 'undefined (n priceMinor)) (trimmed fromDate) (trimmed toDate))))
+                  'ok)))
+        (Takes . "business: BusinessName, priceList: string, item: string, minimumQuantity: string, priceMinor: string, fromDate: string, toDate: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . priceList))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . minimumQuantity))
+        (- :Parameter (Name . priceMinor))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate)))
       (setLocationGroup :Call
         (Do . (lambda (businessName locationName hierarchyName valueName) (set-group (inst session businessName 'undefined) locationName hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -15777,6 +15916,42 @@
                                       (++ postings2 (list (tuple (thing i #"Foreign Currency Translation Reserve" (id (chart-account i #"Equity")) #"Account") (- reserve))))
                                       postings2)))
                     (tuple lines (if (> (length postings3) 1) postings3 '())))))))
+      (price-for :Function
+        (Do . (lambda (i item-name customer quantity date)
+                ;; What an item costs a customer: from the customer's price
+                ;; list (its Price List), the lowest of the item's prices whose
+                ;; minimum quantity is at or below QUANTITY and whose days
+                ;; (From, To, either open) include DATE, the larger minimum
+                ;; when two tie; else the item's Retail Price. #(Price Source),
+                ;; Source the list's name or Retail Price; Price undefined when
+                ;; the item has none.
+                (let* ((it (item i item-name))
+                       (list (if (blank? customer) 'undefined
+                               (case (existing i #"Contacts" customer) ('undefined 'undefined) (c (related (id c) #"Price List")))))
+                       (fits (if (=:= list 'undefined) '()
+                               (lists:filter (lambda (p) (andalso (=:= (map-get p 'item) (name it)) (=< (map-get p 'minimum) quantity)
+                                                                  (orelse (blank? (map-get p 'from)) (=< (map-get p 'from) date))
+                                                                  (orelse (blank? (map-get p 'to)) (>= (map-get p 'to) date))))
+                                             (price-list-prices list)))))
+                  (case (lists:sort (lambda (a b) (=< (tuple (map-get a 'price) (- (map-get a 'minimum))) (tuple (map-get b 'price) (- (map-get b 'minimum))))) fits)
+                    ((cons best _) (tuple (map-get best 'price) (name list)))
+                    ('() (tuple (number-of (id it) #"Retail Price") #"Retail Price")))))))
+      (price-list :Function
+        (Do . (lambda (i wanted)
+                ;; One of the business's price lists, by name.
+                (case (child (id (branch i #"Price Lists")) (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No price list named \"" (string:trim wanted) #"\"."))))
+                  (l l)))))
+      (price-list-prices :Function
+        (Do . (lambda (l)
+                ;; A price list's prices not retired, each a map: item, minimum
+                ;; quantity, price, from and to (blank for open), by item, then
+                ;; minimum, then from.
+                (lists:sort (lambda (a b) (=< (tuple (map-get a 'item) (map-get a 'minimum) (map-get a 'from)) (tuple (map-get b 'item) (map-get b 'minimum) (map-get b 'from))))
+                            (lists:filtermap (lambda (p) (if (is (id p) #"Retired") 'false
+                                                           (tuple 'true (map 'item (related-name (id p) #"Item") 'minimum (or-zero (number-of (id p) #"Minimum Quantity"))
+                                                                             'price (or-zero (number-of (id p) #"Price")) 'from (value-or (id p) #"From" #"") 'to (value-or (id p) #"To" #"")))))
+                                             (things (id l) #"Price"))))))
       (product :Function
         (Do . (lambda (item location)
                 ;; A product: an item and a location, either undefined.
@@ -16843,6 +17018,27 @@
                           (#"" 'ok)
                           (v (relate i (id node) relation (num v))))))
                     (recipe-line-relations))))))
+      (set-list-price :Function
+        (Do . (lambda (i l item-name minimum price from to)
+                ;; A price on a list for an item from a minimum quantity over
+                ;; days (From, To, either blank for open); the same item,
+                ;; minimum and From set again replaces it; no price retires it.
+                (let* ((it (item i item-name))
+                       (key (cat (list (name it) #" \u00d7 " (num minimum) #" from " (if (blank? from) #"always" from))))
+                       (p (thing i key (id l) #"Price")))
+                  (if (andalso (=/= minimum 0) (not (is_integer minimum))) (refuse #"A minimum quantity is a whole number."))
+                  (if (andalso (not (blank? from)) (not (blank? to)) (< to from)) (refuse #"A price ends on or after the day it starts."))
+                  (if (=:= price 'undefined)
+                    (relate i (id p) #"Retired" 'true)
+                    (progn
+                      (if (< price 0) (refuse #"A price is not less than nothing."))
+                      (relate i (id p) #"Retired" 'null)
+                      (relate i (id p) #"Item" (id it))
+                      (relate i (id p) #"Minimum Quantity" (num minimum))
+                      (relate i (id p) #"Price" (num price))
+                      (relate i (id p) #"From" (if (blank? from) 'null from))
+                      (relate i (id p) #"To" (if (blank? to) 'null to))))
+                  p))))
       (set-own :Function
         (Do . (lambda (session relation text)
                 (let ((i (global session))) (relate i (id (user-of i)) relation text)))))
@@ -18290,6 +18486,8 @@
       (Plant)
       (Posting)
       (Prepayment)
+      (Price)
+      ("Price List")
       ("Product Shape")
       ("Profit Center"
         (Doc . "A part of a business with a profit of its own: its sales, cost of goods sold and other income and expense accounts are nested under it, and it closes to its own retained earnings. Kept under its Profit Centers.")
@@ -18390,6 +18588,7 @@
         (- :"Menu Link" (Href . "/contacts") (Label . Manufacturers))
         (- :"Menu Link" (Href . "/items") (Label . "Inventory Catalog"))
         (- :"Menu Link" (Href . "/goods-services") (Label . "Goods & Services"))
+        (- :"Menu Link" (Href . "/price-lists") (Label . "Price Lists"))
         (- :"Menu Link" (Href . "/stock/listing") (Label . "Inventory Listing"))
         (- :"Menu Link" (Href . "/reports/storage-space") (Label . "Inventory and Storage"))
         (- :"Menu Link" (Href . "/stock/stock-take") (Label . "Stock Take"))
@@ -23037,6 +23236,90 @@
           (a1 :Field (Choices . journalAccounts) (Label . Account) (Name . account))
           (a2 :Field (Control . amount) (Label . Debit) (Name . debit) (Placeholder . "0.00"))
           (a3 :Field (Control . amount) (Label . Credit) (Name . credit) (Placeholder . "0.00"))))
+      ("/price-lists" :Screen
+        (Intro . "Prices of the business's own beside each item's retail price: a trade list, a wholesale list, a contract. A list prices an item from a minimum quantity, for good or between two days; a customer on a list pays the lowest of its prices that fit the quantity and the day, and the retail price when none does.")
+        (Template . forms)
+        (Title . "Price Lists")
+        (- :Section
+          (Columns . "name=Price_list prices=Prices customers=Customers")
+          (Each . priceListRows)
+          ("Empty Text" . "No price lists yet.")
+          (Name . priceListList)
+          (Title . "Price Lists"))
+        (- :Section
+          (Action . createPriceListAction)
+          (Name . newPriceList)
+          ("Submit Label" . "Make the list")
+          (Title . "New price list")
+          (a0 :Field
+            (Label . "Price list")
+            (Name . priceListName)
+            (Placeholder . "e.g. Trade")
+            (Reset . yes)))
+        (- :Section
+          (Columns . "priceList=Price_list item=Item minimumQuantity=From_quantity price=Price from=From to=To")
+          (Each . listPriceRows)
+          ("Empty Text" . "No prices yet.")
+          (Name . listPriceList)
+          (Title . Prices))
+        (- :Section
+          (Action . setListPriceAction)
+          (Name . setPrice)
+          ("Submit Label" . "Set the price")
+          (Title . "Price an item")
+          (a0 :Field
+            (Choices . priceListNames)
+            (Control . select)
+            (Empty . "Price list\u2026")
+            (Label . "On price list")
+            (Name . priceList))
+          (a1 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Label . "Priced item")
+            (Name . priceItem))
+          (a2 :Field
+            (Hint . "The price holds from this many up; blank for any.")
+            (Label . "From quantity")
+            (Name . minimumQuantity)
+            (Placeholder . "e.g. 24")
+            (Reset . yes))
+          (a3 :Field
+            (Hint . "Blank takes the price off the list.")
+            (Label . "List price")
+            (Name . listPrice)
+            (Placeholder . "e.g. 1.80")
+            (Reset . yes))
+          (a4 :Field
+            (Control . date)
+            (Hint . "Blank for always.")
+            (Label . "Price from")
+            (Name . priceFrom)
+            (Reset . yes))
+          (a5 :Field
+            (Control . date)
+            (Hint . "Blank for no end.")
+            (Label . "Price to")
+            (Name . priceTo)
+            (Reset . yes)))
+        (- :Section
+          (Action . putCustomerOnList)
+          (Name . customerOnList)
+          ("Submit Label" . "Put on the list")
+          (Title . "A customer's price list")
+          (a0 :Field
+            (Choices . customers)
+            (Control . select)
+            (Empty . "Customer\u2026")
+            (Label . "List customer")
+            (Name . listCustomer))
+          (a1 :Field
+            (Choices . priceListNames)
+            (Control . select)
+            (Empty . "Retail price")
+            (Label . "Customer price list")
+            (Name . customerList))))
       ("/projects" :Screen
         (Intro . "Clocking in is placing a real, standing order for an employee's own product \u2014 their time, at their own real price per hour. Clocking out completes its real delivery, rendering the hours worked genuinely due for payment.")
         (State . projectClock)

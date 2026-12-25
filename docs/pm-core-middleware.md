@@ -1093,6 +1093,27 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
 
+## Price lists
+
+A `Price List` is the business's own (`Price Lists` branch;
+`createPriceList`, `getPriceLists` with each one's prices and the
+customers on it). Its `Price`s (`set-list-price`, `setListPrice`;
+`getPriceListPrices`, of one list or all) are each an `Item`, a
+`Minimum Quantity`, a `Price` and optional `From` and `To` days, keyed
+by item, minimum and From: setting the same again replaces it, no price
+retires it (`Retired`), nothing is removed (`price-list-prices` leaves
+retired ones out). A contact's `Price List` (`setContactPriceList`,
+blank to take it off) decides what it pays: `price-for` (`getPrice`)
+takes the lowest of the list's prices for the item whose minimum is at
+or below the quantity and whose days include the day, the larger
+minimum on a tie, else the item's `Retail Price`; it returns where the
+price came from. `completePosSale` prices a line given no price by
+`price-for` for the sale's customer.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "price-lists" (`shared-fixtures/tests/price-lists.csv`, by `make test-steps`)
+- "a customer on a price list pays the lowest of its prices that fit the quantity and the day, else the retail price, at the till too" (`backend/test/core-api.test.ts`)
+
 ## Gross profit and stock turns
 
 `gross-profit` (`getGrossProfit`) compares sales with their cost from the

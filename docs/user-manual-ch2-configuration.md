@@ -167,6 +167,20 @@ barcode** shows whose a scanned barcode is and its price.
 
 ![Goods & Services: a pipe sold by the metre and a plumber's call-out](manual-images/goods_services.png)
 
+## Price Lists
+
+Price Lists (under Inventory) keeps prices of the business's own beside
+each item's retail price: a trade list, a wholesale list, a contract
+with one customer. **New price list** makes one. **Price an item** puts
+a price on a list for an item, from a quantity up if you give one
+(quantity breaks: $2.00 each, $1.80 from 24) and between two days if you
+give them (a January special); leaving the price blank takes it off the
+list. **A customer's price list** puts a customer on a list. A customer
+on a list pays the lowest of its prices that fit the quantity and the
+day; when none fits, or the customer is on no list, the retail price.
+The till prices a line left without a price the same way for the
+customer named, and so does the customer ordering website.
+
 ## Purchase Order --- matching a vendor to what's actually being bought
 
 Choosing which real item to order on a **Purchase Order** narrows the vendor list down to that item's own, real, known suppliers --- the ones already on record in the Parts Catalog --- with the preferred one selected automatically and its own known price filled in. Picking a different, real, known alternate instead follows that source's own price too. If a genuinely new supplier is needed --- one this item has never been bought from before --- "Show all vendors" opens the full list; nothing is ever silently blocked, known suppliers are simply the sensible default.

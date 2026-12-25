@@ -90,7 +90,7 @@ application's own screens.
   Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
   Card, Language, Ledger, Line, Loan, Location, Location Rule, Menu
   Link, Menu Override, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
-  Phone Type, Plant, Posting, Prepayment, Product Shape, Profit Share,
+  Phone Type, Plant, Posting, Prepayment, Price, Price List, Product Shape, Profit Share,
   Project, Prototype, Question, Reconciliation, Record, Recurring
   Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Skill,
   Staged Entry, Staged Line, Statement Line, Stock Take, Tax
@@ -747,6 +747,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `createPlantItemSimple` | `plantName`, `businessName`, `hourlyRateMinor`, `ownedOrHired`, `hireVendor` | row |
 | `createPosTerminal` | `locationName`, `terminalName`, `currency`, `businessName` | row |
 | `createPosTerminalSimple` | `businessName`, `locationName`, `terminalName`, `currency` | row |
+| `createPriceList` | `business`, `priceList` | row |
 | `createProfitCenter` | `businessName`, `profitCenterName` | row |
 | `createPrototypeSimple` | `prototypeName`, `businessName` | row |
 | `createProvider` | `name` | row |
@@ -869,6 +870,9 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getPlantItem` | `plantName` | row |
 | `getPosTerminals` | `locationName` | table |
 | `getPickingList` | `invoiceId`, `locationName` | table |
+| `getPrice` | `business`, `item`, `customer`, `quantity`, `date` | row |
+| `getPriceListPrices` | `business`, `priceList` | table |
+| `getPriceLists` | `business` | table |
 | `getProductShapes` | `businessName` | row |
 | `getProfitAndLoss` | `businessName`, `ledger`, `fromDate`, `toDate`, `group`, `hierarchyPath`, `hierarchyName` | row |
 | `getGrossProfit` | `businessName`, `ledger`, `axis`, `fromDate`, `toDate`, `withinAxis`, `within` | table |
@@ -1058,6 +1062,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setContact` | `name`, `business_name`, `phone`, `email`, `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country`, `payment_terms_days`, `credit_limit_minor`, `wage_minor_per_hour`, `salary_minor_per_year`, `preferred_language` | row |
 | `setContactCurrency` | `businessName`, `contactName`, `currency` | row |
 | `setContactCurrencySimple` | `businessName`, `contactName`, `currency` | row |
+| `setContactPriceList` | `business`, `contact`, `priceList` | row |
 | `setCurrencyExchangeRate` | `businessName`, `fromCurrency`, `toCurrency`, `buyRate`, `sellRate` | row |
 | `setDefaultLanguage` | `language` | row |
 | `setDoubtfulDebtRule` | `businessName`, `overdueDays`, `percent` | row |
@@ -1076,6 +1081,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setItemLocationLevels` | `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel`, `shelfSide`, `rack`, `level`, `businessName`, `ledger` | row |
 | `setItemLocationLevelsSimple` | `businessName`, `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel` | row |
 | `setLanguageDirection` | `language`, `direction` | row |
+| `setListPrice` | `business`, `priceList`, `item`, `minimumQuantity`, `priceMinor`, `fromDate`, `toDate` | row |
 | `setLocationGroup` | `businessName`, `locationName`, `hierarchyName`, `valueName` | row |
 | `setLocationOpenHours` | `locationName` | row |
 | `setMenuOverride` | `menuItemKey`, `scope`, `label`, `hidden` | row |

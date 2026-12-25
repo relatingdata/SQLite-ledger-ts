@@ -306,6 +306,8 @@ export const CORE_API_VERIFY: Record<string, Verify> = {
   // What a lot still holds (any lot expiring within ten years of the date).
   lot_held_is: async (a, api) =>
     (await api.must('getExpiringStock', [a.asOfDate, '3650'])).table.some((r) => r.item === a.itemName && r.lot_number === a.lotNumber && r.quantity_on_hand === a.quantity),
+  // What an item costs a customer for a quantity today (price-for).
+  price_is: async (a, api) => (await api.must('getPrice', [a.businessName, a.itemName, a.customerName, a.quantity, ''])).row[0] === a.priceMinor,
   // An account's balance, by name.
   account_balance_is: async (a, api) => (await api.must('getAccountBalance', [a.businessName, a.ledger, a.account, ''])).row[0] === a.balanceMinor,
   // What is left of a credit note.

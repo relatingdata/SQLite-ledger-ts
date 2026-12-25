@@ -150,6 +150,7 @@ down.
 | Generate Sales Invoices (`/order-entry/generate-invoices`) | `proposeSalesInvoices`, `generateSalesInvoices` |
 | Assembly BOM Transfer (`/logistics/assembly-bom`) | `listAssemblyItems`, `previewAssembly`, `assembleFromBom` |
 | Shipping (`/shipping`) | `listUnshippedDispatches`, `recordShipment`, `listShipments`, `markDelivered` |
+| Price Lists (`/price-lists`) | `getPriceLists`, `createPriceList`, `getPriceListPrices`, `setListPrice`, `setContactPriceList` |
 | Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode` |
 | Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` |
 | Taxes (`/setup/taxes`) | `listTaxCodes`, `setTaxCode`, `removeTaxRate`, `listTaxPrototypes`, `applyTaxPrototype`, `listTaxJurisdictions`, `setTaxAuthority`, `setTaxReturnBox`, `getTaxReturn`, `settleTaxReturn` |
@@ -939,6 +940,19 @@ unless the outer axis is Consolidated, and the total line follows.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "profit-and-loss-by-division-and-category" (`shared-fixtures/tests/profit-and-loss-by-division-and-category.csv`)
+
+## `/price-lists` — price lists (generated)
+
+Lists the price lists (`formRecords.priceListRows`) and every price on
+them (`formRecords.listPriceRows`); makes a list
+(`formActions.createPriceListAction`), prices an item on one
+(`formActions.setListPriceAction`, `sources.priceListNames`,
+`sources.items`; a blank price retires it) and puts a customer on one
+(`formActions.putCustomerOnList`, `sources.customers`; none for the
+retail price).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "price-lists" (`shared-fixtures/tests/price-lists.csv`)
 
 ## `/reports/gross-profit` — gross profit and stock turns (generated)
 

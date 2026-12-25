@@ -687,6 +687,36 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('a customer on a price list pays the lowest of its prices that fit the quantity and the day, else the retail price, at the till too', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Prices', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Prices', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('saveCatalogItemSimple', 'Prices', '', 'Cola', 'goods', '', 'can', '', '250');
+  await ok('createCustomerSimple', 'Prices', 'Cafe', '');
+  assert.match(await ok('createPriceList', 'Prices', 'Trade'), /^ok,\d+,Trade$/);
+  assert.equal((await call(token, 'createPriceList', 'Prices', 'Trade')).status, 400);
+  await ok('setListPrice', 'Prices', 'Trade', 'Cola', '', '200', '', '');
+  await ok('setListPrice', 'Prices', 'Trade', 'Cola', '24', '180', '', '');
+  await ok('setListPrice', 'Prices', 'Trade', 'Cola', '', '150', '2026-01-01', '2026-01-31');
+  assert.equal((await call(token, 'setListPrice', 'Prices', 'Trade', 'Cola', '', '150', '2026-02-01', '2026-01-31')).status, 400);
+  await ok('setContactPriceList', 'Prices', 'Cafe', 'Trade');
+  assert.equal(await ok('getPriceLists', 'Prices'), 'ok\nname,prices,customers\nTrade,3,Cafe\n');
+  assert.equal(await ok('getPriceListPrices', 'Prices', 'Trade'), 'ok\npriceList,item,minimumQuantity,priceMinor,from,to\nTrade,Cola,0,200,,\nTrade,Cola,0,150,2026-01-01,2026-01-31\nTrade,Cola,24,180,,\n');
+  const price = async (customer: string, quantity: string, date: string) => (await ok('getPrice', 'Prices', 'Cola', customer, quantity, date)).slice(3);
+  assert.deepEqual([await price('Cafe', '1', '2026-07-01'), await price('Cafe', '30', '2026-07-01'), await price('Cafe', '30', '2026-01-15'), await price('', '1', '')],
+    ['200,Trade', '180,Trade', '150,Trade', '250,Retail Price']);
+  // Taken off the list (no price retires it), the $2.00 no longer applies.
+  await ok('setListPrice', 'Prices', 'Trade', 'Cola', '', '', '', '');
+  assert.equal(await price('Cafe', '1', '2026-07-01'), '250,Retail Price');
+  // At the till, a line with no price is the customer's.
+  await ok('cashPurchaseSimple', '', 'Store', 'Cola', '48', '100', '');
+  const r = await callCore([['completePosSale', 'Prices', 'Actual', 'Store', 'Cafe', '', '', '', '', '', '', ''].map(csvField).join(','), ['Cola', '24', '', ''].map(csvField).join(',')].join('\n'), token);
+  assert.equal(r.status, 200, r.body);
+  assert.equal(r.body.split(',')[3], String(24 * 180));
+});
+
 test('gross profit and stock turns compare sales with their cost at any level of the fundamental accounts, within any value of another', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

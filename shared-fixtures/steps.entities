@@ -399,6 +399,12 @@
         (a4 :Field (Name . innerAxis) (Selector . "select >> nth=1") (Type . select_value))
         (a5 :Field (Name . outerAxis) (Selector . "select >> nth=0") (Type . select_value))
         (a6 :Field (Name . valueName)))
+      ("Check Price" :Step (Check . price_is) (Mode . api)
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Name . itemName))
+        (a2 :Field (Name . customerName))
+        (a3 :Field (Name . quantity))
+        (a4 :Field (Name . priceMinor)))
       ("Check Profit And Loss Net Income Matches Recorded" :Step
         (Check . profit_and_loss_net_income_matches_recorded)
         (Path . "/reports/profit-and-loss")
@@ -661,6 +667,12 @@
         (a2 :Field (Name . hourlyRateMinor))
         (a3 :Field (Name . ownedOrHired))
         (a4 :Field (Name . hireVendor)))
+      ("Create Price List" :Step
+        (Call . createPriceList)
+        (Path . "/price-lists")
+        (Submits . "button:text-is('Make the list')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . priceListName) (Name . priceList)))
       ("Create Profit Center" :Step
         (Call . createProfitCenter)
         (Opens . "button:has-text('Profit Centers')")
@@ -1299,6 +1311,13 @@
         (a0 :Field (Name . businessName))
         (a1 :Field (Field . contact) (Name . contactName) (Type . select))
         (a2 :Field (Field . contactCurrency) (Name . currency) (Type . select)))
+      ("Set Contact Price List" :Step
+        (Call . setContactPriceList)
+        (Path . "/price-lists")
+        (Submits . "button:text-is('Put on the list')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . listCustomer) (Name . contact) (Type . select))
+        (a2 :Field (Field . customerList) (Name . priceList) (Type . select)))
       ("Set Doubtful Debt Rule" :Step
         (Call . setDoubtfulDebtRule)
         (Opens . "button:text-is('Rules')")
@@ -1369,6 +1388,17 @@
           (Name . profitCenterName)
           (Selector . "fieldset.section-box:has(> legend:text-is('The profit center of one item')) fieldset:has(> legend:text-is('Profit Center')) select")
           (Type . select)))
+      ("Set List Price" :Step
+        (Call . setListPrice)
+        (Path . "/price-lists")
+        (Submits . "button:text-is('Set the price')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . priceList) (Name . priceList) (Type . select))
+        (a2 :Field (Field . priceItem) (Name . item) (Type . select))
+        (a3 :Field (Field . minimumQuantity) (Name . minimumQuantity))
+        (a4 :Field (Field . listPrice) (Name . priceMinor) (Type . money))
+        (a5 :Field (Field . priceFrom) (Name . fromDate))
+        (a6 :Field (Field . priceTo) (Name . toDate)))
       ("Set Pay Periods" :Step
         (Call . setPayPeriods)
         (Opens . "button:has-text('Pay Items')")

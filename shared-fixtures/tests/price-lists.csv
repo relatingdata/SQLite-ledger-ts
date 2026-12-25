@@ -1,0 +1,16 @@
+# Price lists: cola sells at $2.50 retail. The Trade list prices it at
+# $2.00, $1.80 from 24, and a cafe is put on Trade: one costs the cafe
+# $2.00, thirty $1.80 each, and a customer on no list pays $2.50.
+"Include","../common/business.csv"
+"Include","../common/customer.csv"
+"Save Catalog Item","${business}","","Cola","goods","","can","","250"
+"Create Price List","${business}","Trade"
+"Page Shows","table","Trade"
+"Set List Price","${business}","Trade","Cola","","200","",""
+"Set List Price","${business}","Trade","Cola","24","180","",""
+"Page Shows","table","1.80"
+"Set Contact Price List","${business}","${customer}","Trade"
+"Page Shows","table","${customer}"
+"Check Price","${business}","Cola","${customer}","1","200","@api"
+"Check Price","${business}","Cola","${customer}","30","180","@api"
+"Check Price","${business}","Cola","","1","250","@api"
