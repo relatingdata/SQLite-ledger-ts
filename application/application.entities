@@ -3185,6 +3185,30 @@
                    }")
           (Doc . "/** Cash projected forward: outstanding invoices on their due dates and
                    * recurring movements on their schedules, against the overdraft limit. */"))
+        (cashFlowStatement :Behaviour
+          (Code . "async (c, v) => {
+                     const rows = await getCashFlowStatement(asBusinessName(c.business), asLedgerName(c.ledger), v.fromDate || '', v.toDate || '');
+                     const signed = (minor: number) => (minor < 0 ? `(${money(-minor)})` : money(minor));
+                     const totals = Object.fromEntries(rows.filter((r) => r.activity === 'Total').map((r) => [r.name, r.amount]));
+                     const titles: Record<string, string> = { Operating: 'Operating activities', Investing: 'Investing activities', Financing: 'Financing activities' };
+                     return { columns: [{
+                       groups: [
+                         ...['Operating', 'Investing', 'Financing'].map((a) => ({
+                           title: t(titles[a]),
+                           rows: rows.filter((r) => r.activity === a).map((r, i) => line(`${a}-${i}`, { name: t(r.name), amount: signed(r.amount) })),
+                           footer: { name: t(`Net cash from ${a.toLowerCase()} activities`), amount: signed(totals[a] ?? 0) },
+                         })),
+                         { title: '', rows: [
+                           line('net', { name: t('Net change in cash'), amount: signed(totals['Net change in cash'] ?? 0) }),
+                           line('start', { name: t('Cash at start'), amount: signed(totals['Cash at start'] ?? 0) }),
+                           line('end', { name: t('Cash at end'), amount: signed(totals['Cash at end'] ?? 0) }),
+                         ] },
+                       ],
+                     }] };
+                   }")
+          (Doc . "/** The statement of cash flows over an optional period (fromDate,
+                   * toDate): operating, investing and financing activities, each with its
+                   * net, then the net change in cash and the cash at the start and end. */"))
         (compareLedgers :Behaviour
           (Code . "async (c, v) => {
                      if (!v.ledgerA || !v.ledgerB) return { columns: [] };
@@ -6797,6 +6821,27 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . asOfDate))
         (- :Parameter (Name . "horizonDays ? String(horizonDays) : undefined")))
+      (getCashFlowStatement :Call
+        (As . table)
+        (Client . getCashFlowStatement)
+        (Do . (lambda (businessName ledger fromDate toDate)
+                ;; The statement of cash flows (cash-flow-statement): each
+                ;; line's activity, name and amount, then the totals, each
+                ;; with the activity Total and its name: Operating, Investing,
+                ;; Financing, Net change in cash, Cash at start, Cash at end.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple lines t) (cash-flow-statement i (trimmed fromDate) (trimmed toDate))))
+                  (tuple 'table (list #"activity" #"name" #"amount")
+                         (++ (lists:map (lambda (l) (list (element 1 l) (element 2 l) (num (element 3 l)))) lines)
+                             (lists:map (lambda (kv) (list #"Total" (element 1 kv) (num (map-get t (element 2 kv)))))
+                                        (list (tuple #"Operating" 'operating) (tuple #"Investing" 'investing) (tuple #"Financing" 'financing)
+                                              (tuple #"Net change in cash" 'net-change) (tuple #"Cash at start" 'cash-start) (tuple #"Cash at end" 'cash-end))))))))
+        (Reads . "(f): { activity: string; name: string; amount: number } => ({ activity: f.activity, name: f.name, amount: Number(f.amount) })")
+        (Takes . "businessName: string, ledger: string, fromDate: string, toDate: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . fromDate))
+        (- :Parameter (Name . toDate)))
       (getCashPosition :Call
         (As . table)
         (Client . getCashPosition)
@@ -10657,6 +10702,24 @@
         (- :Parameter (Name . componentItem) (Type . select))
         (- :Parameter (Name . quantity) (Type . text))
         (- :Parameter (Name . unit) (Type . select)))
+      (setCashFlowActivity :Call
+        (Client . setCashFlowActivity)
+        (Do . (lambda (businessName ledger account activity)
+                ;; Which part of the statement of cash flows an account, and
+                ;; what is under it, falls in: Cash, Operating, Investing or
+                ;; Financing; blank to go by the defaults (cash-flow-activity).
+                (let* ((i (inst session businessName ledger))
+                       (a (account-named i (string:trim account)))
+                       (v (string:trim activity)))
+                  (if (not (lists:member v (list #"" #"Cash" #"Operating" #"Investing" #"Financing")))
+                    (refuse #"An activity is Cash, Operating, Investing or Financing."))
+                  (core:transaction (core) (lambda () (relate i (id a) #"Cash Flow" (if (blank? v) 'null v))))
+                  'ok)))
+        (Takes . "businessName: string, ledger: string, account: string, activity: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . account))
+        (- :Parameter (Name . activity)))
       (setContact :Call
         (Client . setContact)
         (Do . (lambda (name business_name phone email address_line1 address_line2 city region postal_code country payment_terms_days credit_limit_minor wage_minor_per_hour salary_minor_per_year preferred_language)
@@ -12853,6 +12916,64 @@
                                                                       'lines lines 'date (value (id to) #"Opened On") 'carried-from (core:ledger i)))))))))))
       (cash-at-bank :Function
         (Do . (lambda (i) (thing i #"Cash at Bank" (id (chart-account i #"Asset")) #"Account"))))
+      (cash-flow-activity :Function
+        (Do . (lambda (i account investing)
+                ;; Which part of the statement of cash flows a balance sheet
+                ;; account's movements fall in: the Cash Flow an account, or
+                ;; the nearest account above it, is given (Cash, Operating,
+                ;; Investing, Financing; setCashFlowActivity); else Cash for a
+                ;; registered bank account or one under Cash and Bank or Cash
+                ;; at Bank, Financing for Equity and Loans, Investing for an
+                ;; asset class's account (INVESTING, their names), Operating
+                ;; for the rest.
+                (let* ((path (path-below account (id (accounts-root i)) '()))
+                       (names (lists:map (lambda (n) (name n)) path))
+                       (given (lists:foldl (lambda (n found) (case (value (id n) #"Cash Flow") ('undefined found) (v v))) 'undefined path)))
+                  (cond ((=/= given 'undefined) given)
+                        ((=/= (value (id account) #"Bank Scope") 'undefined) #"Cash")
+                        ((lists:any (lambda (n) (lists:member n (list #"Cash and Bank" #"Cash at Bank"))) names) #"Cash")
+                        ((=:= (type-of i (id account)) #"Equity") #"Financing")
+                        ((lists:member #"Loans" names) #"Financing")
+                        ((lists:any (lambda (n) (lists:member n investing)) names) #"Investing")
+                        ('true #"Operating"))))))
+      (cash-flow-statement :Function
+        (Do . (lambda (i from to)
+                ;; The statement of cash flows by the indirect method over FROM
+                ;; to TO (TO today, FROM the start of TO's financial year, when
+                ;; blank), closing and opening entries left out: the net
+                ;; profit, then each balance sheet account's movement, cash
+                ;; out when it rises (an asset) or in when it falls, grouped
+                ;; by activity (cash-flow-activity) and by the header it is
+                ;; under (header-of, else its own name); the cash accounts'
+                ;; own movement is the net change, and the cash at the start
+                ;; is that at the end less it. #(Lines Totals): Lines
+                ;; [#(Activity Name Amount)], Totals a map.
+                (let* ((last (if (blank? to) (today) to))
+                       (first (if (blank? from) (next-day (year-end (shift-day last -370) (book-year-start i))) from))
+                       (left-out (++ (entries-marked i #"Closing") (entries-marked i #"Opening")))
+                       (moves (money-balances i (range first last) left-out 'undefined))
+                       (investing (lists:filtermap (lambda (c) (case (value (id c) #"Account") ('undefined 'false) (a (tuple 'true a))))
+                                                   (things (id (branch i #"Asset Classes")) #"Asset Class")))
+                       (profit (- (sum (lambda (b) (if (lists:member (element 2 b) (list #"Income" #"Expense")) (element 3 b) 0)) moves)))
+                       (sheet (lists:filter (lambda (b) (not (lists:member (element 2 b) (list #"Income" #"Expense")))) moves))
+                       (tagged (lists:map (lambda (b) (let ((a (element 1 b)))
+                                                        (tuple (cash-flow-activity i a investing) (case (header-of i a) ('undefined (name a)) (h h)) (- (element 3 b)))))
+                                          sheet))
+                       (cash-change (- (sum (lambda (t) (if (=:= (element 1 t) #"Cash") (element 3 t) 0)) tagged)))
+                       (cash-end (sum (lambda (b) (let ((a (element 1 b))) (if (=:= (cash-flow-activity i a investing) #"Cash") (element 3 b) 0)))
+                                      (lists:filter (lambda (b) (not (lists:member (element 2 b) (list #"Income" #"Expense"))))
+                                                    (money-balances i (range 'undefined last) '() 'undefined))))
+                       (lines (lists:flatmap
+                                (lambda (activity)
+                                  (let ((mine (lists:filter (lambda (t) (=:= (element 1 t) activity)) tagged)))
+                                    (++ (if (=:= activity #"Operating") (list (tuple activity #"Net profit" profit)) '())
+                                        (lists:filtermap (lambda (g) (let ((v (sum (lambda (t) (element 3 t)) (element 2 g))))
+                                                                       (if (=:= v 0) 'false (tuple 'true (tuple activity (element 1 g) v)))))
+                                                         (lists:sort (lambda (x y) (locale=< (element 1 x) (element 1 y))) (group-by (lambda (t) (element 2 t)) mine))))))
+                                (list #"Operating" #"Investing" #"Financing")))
+                       (total (lambda (activity) (sum (lambda (l) (if (=:= (element 1 l) activity) (element 3 l) 0)) lines))))
+                  (tuple lines (map 'operating (funcall total #"Operating") 'investing (funcall total #"Investing") 'financing (funcall total #"Financing")
+                                    'net-change cash-change 'cash-start (- cash-end cash-change) 'cash-end cash-end 'from first 'to last))))))
       (cash-in :Function
         (Do . (lambda (i currency)
                 ;; The bank account money in a currency goes into.
@@ -23687,6 +23808,10 @@
           (Href . "/reports/gross-profit")
           (Title . "Gross Profit and Stock Turns"))
         (- :Tile
+          (Description . "Where the cash came from and went: the net profit and the movements of the balance sheet, as operating, investing and financing activities.")
+          (Href . "/reports/cash-flow-statement")
+          (Title . "Statement of Cash Flows"))
+        (- :Tile
           (Description . "Actual vs. a budget or scenario, side by side, with variance.")
           (Href . "/reports/compare")
           (Title . "Compare Ledgers"))
@@ -23783,6 +23908,16 @@
         (- :Entry (Label . Source) (Name . source))
         (- :Entry (Control . amount) (Label . Amount) (Name . amount))
         (- :Entry (Control . amount) (Label . "Running balance") (Name . balance)))
+      ("/reports/cash-flow-statement" :Screen
+        ("Empty Text" . "No movement in this period.")
+        (Intro . "The statement of cash flows, by the indirect method: the net profit, adjusted by how every balance sheet account moved over the period \u2014 stock bought and not yet sold, customers not yet paid, bills not yet paid, depreciation that is no cash \u2014 as operating activities; assets bought and sold as investing; loans and the owners' money as financing. Which part an account falls in can be changed on the account (Cash Flow); the cash accounts' own movement is the net change.")
+        (Report . cashFlowStatement)
+        (Template . report)
+        (Title . "Statement of Cash Flows")
+        (- :Field (Control . date) (Label . From) (Name . fromDate))
+        (- :Field (Control . date) (Label . To) (Name . toDate))
+        (- :Entry (Label . "") (Name . name))
+        (- :Entry (Control . amount) (Label . Amount) (Name . amount)))
       ("/reports/compare" :Screen
         (Intro . "Any two ledgers in {NAME} side by side \u2014 Actual against a proposed budget, or two proposed budgets against each other. Not limited to whichever ledger you're currently in.")
         ("Intro Name" . business)

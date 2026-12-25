@@ -1,0 +1,15 @@
+# The statement of cash flows: 24 Amber Ale bought for cash at $3.00, 12
+# moved on, 2 sold for cash at $5.00. Net profit $4.00, less $66.00 more
+# stock, is $62.00 of cash used by operating activities: the cash
+# accounts' own movement.
+"Include","../common/business.csv"
+"Include","../common/two-locations-in-divisions.csv"
+"Set","category","Beer"
+"Set","item","Amber Ale 330ml"
+"Include","../common/item-in-category.csv"
+"Include","../common/buy-move-sell.csv"
+"Open Page","/reports/cash-flow-statement"
+"Page Shows","table","Net profit"
+"Page Shows","table","(66.00)"
+"Page Shows","table","(62.00)"
+"Check Account Balance","${business}","Actual","Cash and Bank","-6200","@api"

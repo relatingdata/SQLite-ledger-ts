@@ -333,6 +333,8 @@ import {
   getPrice,
   addLandedCost,
   listLandedCosts,
+  getCashFlowStatement,
+  setCashFlowActivity,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,

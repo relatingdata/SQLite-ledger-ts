@@ -964,6 +964,18 @@ retail price).
 Tests (*Testing: Unit*, "Running the tests"):
 - "price-lists" (`shared-fixtures/tests/price-lists.csv`)
 
+## `/reports/cash-flow-statement` — the statement of cash flows (generated)
+
+Generated from its description (template `report`). The report
+(`reports.cashFlowStatement`, `getCashFlowStatement`) is a group per
+activity (operating, investing, financing), each line an account group
+and its amount (a negative in brackets), its net as the footer, then the
+net change in cash and the cash at the start and the end, from the
+backend's `Total` rows.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "cash-flow-statement" (`shared-fixtures/tests/cash-flow-statement.csv`)
+
 ## `/reports/gross-profit` — gross profit and stock turns (generated)
 
 Generated from its description (template `report`). **Group by** and

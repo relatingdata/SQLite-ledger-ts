@@ -687,6 +687,35 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('the statement of cash flows starts from the net profit and adds each balance sheet account\'s movement by activity, as data, coming to the cash accounts\' own movement', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Flows', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Flows', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createUncategorizedItem', '', 'Cola');
+  await ok('createProviderSimple', 'Flows', 'Bank', '');
+  await ok('createProviderSimple', 'Flows', 'Bottler', '');
+  // $5,000 borrowed; 100 cola bought for cash and 50 on account at $1.00;
+  // 60 sold for cash at $2.00.
+  await ok('borrowLoan', 'Flows', 'Actual', 'Van loan', 'Bank', '500000', '6', '2026-12-01', '12', 'monthly', 'Principal and interest', '0', '', '');
+  await ok('cashPurchaseSimple', '', 'Store', 'Cola', '100', '100', '');
+  await ok('purchaseGoodsOnAccountSimple', 'Flows', 'Actual', 'B-1', 'Bottler', '', 'Store', 'Cola', '50', '100');
+  await ok('cashSaleSimple', '', 'Store', 'Cola', '60', '200', '');
+  const statement = async () => (await ok('getCashFlowStatement', 'Flows', 'Actual', '', '')).split('\n').slice(2).filter(Boolean);
+  assert.deepEqual(await statement(), [
+    'Operating,Net profit,6000', 'Operating,Accounts Payable,5000', 'Operating,Inventory,-9000', 'Financing,Loans,500000',
+    'Total,Operating,2000', 'Total,Investing,0', 'Total,Financing,500000', 'Total,Net change in cash,502000', 'Total,Cash at start,0', 'Total,Cash at end,502000',
+  ]);
+  assert.equal(splitCsvLine(await ok('getAccountBalance', 'Flows', 'Actual', 'Cash and Bank', ''))[1], '502000');
+  // Which part an account falls in is data: the loan put in investing.
+  await ok('setCashFlowActivity', 'Flows', 'Actual', 'Loans', 'Investing');
+  assert.ok((await statement()).includes('Investing,Loans,500000'));
+  await ok('setCashFlowActivity', 'Flows', 'Actual', 'Loans', '');
+  assert.ok((await statement()).includes('Financing,Loans,500000'));
+  assert.equal((await call(token, 'setCashFlowActivity', 'Flows', 'Actual', 'Loans', 'Elsewhere')).status, 400);
+});
+
 test('a landed cost is billed on account and spread over the goods of a purchase invoice by value or quantity, into stock for what is on hand and cost of goods sold for what is sold', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

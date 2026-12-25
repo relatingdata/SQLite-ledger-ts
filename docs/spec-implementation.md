@@ -814,6 +814,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getBusinessTypeAccounts` | `businessType` | table |
 | `getBusinessTypes` | none | table |
 | `getCashFlowForecast` | `businessName`, `ledger`, `asOfDate`, `horizonDays` | row |
+| `getCashFlowStatement` | `businessName`, `ledger`, `fromDate`, `toDate` | table |
 | `getCashPosition` | `businessName`, `ledger` | table |
 | `getConceptsWithAlternates` | none | table |
 | `getContact` | `name` | row |
@@ -1062,6 +1063,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setAssetClass` | `businessName`, `name`, `method`, `life`, `rate`, `table`, `taxMethod`, `taxLife`, `taxRate`, `taxTable`, `account`, `taxPool`, `smallPoolMinor` | row |
 | `setBomComponent` | `itemName`, `businessName`, `componentItem`, `quantity`, `unit` | row |
 | `setBomComponentSimple` | `assemblyItem`, `businessName`, `componentItem`, `quantity`, `unit` | row |
+| `setCashFlowActivity` | `businessName`, `ledger`, `account`, `activity` | row |
 | `setContact` | `name`, `business_name`, `phone`, `email`, `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country`, `payment_terms_days`, `credit_limit_minor`, `wage_minor_per_hour`, `salary_minor_per_year`, `preferred_language` | row |
 | `setContactCurrency` | `businessName`, `contactName`, `currency` | row |
 | `setContactCurrencySimple` | `businessName`, `contactName`, `currency` | row |

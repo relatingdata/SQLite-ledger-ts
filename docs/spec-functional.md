@@ -855,6 +855,18 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 - The loan schedule shows each instalment, posted or to come on what is
   owed after the last. The loan list shows what is owed today.
 
+## 20d. The statement of cash flows
+
+By the indirect method over a period (the financial year to date when
+not given), closing and opening entries left out: the net profit, then
+each balance sheet account's movement with its sign turned (an asset
+rising uses cash), grouped by activity and by the header it is under.
+An account's activity is its own Cash Flow or the nearest above it
+(Cash, Operating, Investing, Financing); else cash for bank accounts and
+those under Cash and Bank or Cash at Bank, financing for Equity and
+Loans, investing for the asset classes' accounts, operating for the
+rest. The three activities come to the cash accounts' own change.
+
 ## 20c. Landed costs
 
 Freight, duty or insurance billed by a provider is landed on a purchase
@@ -1150,6 +1162,7 @@ description are those the user sees, in their language.
 | `/reports/balance-sheet` | Balance Sheet | For {NAME} only. |  |
 | `/reports/below-reorder` | Below Reorder | Every item at every location currently at or below its own reorder level — the real trigger for "time to order," distinct from the floor min level, which only says something has already gone wrong. |  |
 | `/reports/business-configuration` | Business Configuration Report | Everything this business's own setup actually captured - name, addresses, phones, owner(s)/partner(s), banking details, currencies, hierarchies (such as Division), locations, and categories. |  |
+| `/reports/cash-flow-statement` | Statement of Cash Flows | The indirect method: net profit and every balance sheet account's movement as operating, investing and financing activities, coming to the change in cash. | one group per activity, then the change and the cash at the start and end |
 | `/reports/cash-flow-forecast` | Cash Flow Forecast | A real, forward-looking projection — not the historical Cashflow Statement. |  |
 | `/reports/compare` | Compare Ledgers | Any two ledgers in {NAME} side by side — Actual against a proposed budget, or two proposed budgets against each other. |  |
 | `/reports/new-stock-on-hand` | Stock on Hand | Current stock on hand, broken down by any two of Item, Category, Location and the business's own hierarchies — quantity, what it cost (first in, first out, as the books hold it), and realizable value at current retail price. |  |
@@ -1273,6 +1286,7 @@ them all. Their figures are the expected results.
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |
 | `payroll-prototype` | A payroll prototype makes a country's and a province's pay items the business's own, with their accounts and payees: here Australia and Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy, the superannuation guarantee and Queensland payroll tax). 62 net. |
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
+| `cash-flow-statement` | 24 Amber Ale bought for cash at $3.00, 2 sold for cash at $5.00: net profit $4.00, $66.00 more stock, $62.00 used by operating activities, the cash accounts' own movement. |
 | `landed-costs` | 10 rum bought on account at $30.00, 5 sold, $60.00 of freight landed by value: $30.00 into stock, $30.00 into cost of goods sold; the shipper owed $60.00, Landed Costs clear. |
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
@@ -1318,6 +1332,11 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- Statement of cash flows: $5,000 borrowed, 100 cola bought for cash and
+  50 on account at $1.00, 60 sold for cash at $2.00: net profit $60.00,
+  Accounts Payable $50.00, Inventory -$90.00, operating $20.00,
+  financing $5,000, cash $5,020; with Loans given Investing it moves
+  there.
 - Landed costs: 10 rum at $30.00 and 10 gin at $10.00 on one invoice, 5
   rum sold; $80.00 of freight by value puts $30.00 into the rum's stock,
   $30.00 into its cost of goods sold and $20.00 into the gin's stock;

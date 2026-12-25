@@ -510,7 +510,7 @@ on its Functions and Posting rules; the names below are theirs.
 | Area | What it holds |
 |---|---|
 | Operations | What the business does, written only in terms of the four calls; among them `hierarchy-tree`, a hierarchy as a tree: every value, then every item or location in one, each with the value it is within. |
-| Reports | `grossProfit` (`gross-profit`), `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unit-for`, from `money-balances`: the balances of the statement accounts in a currency over a range), `profitAndLossByAxis`, `inventoryListing`. |
+| Reports | `cashFlowStatement` (`cash-flow-statement`), `grossProfit` (`gross-profit`), `trialBalance`, `profitAndLoss`, `balanceSheet` (each for one currency, `unit-for`, from `money-balances`: the balances of the statement accounts in a currency over a range), `profitAndLossByAxis`, `inventoryListing`. |
 | Bank reconciliation | Bank reconciliation: `importStatement`, `statement-lines`, `auto-match`, `previewReconciliation`, `postBankItems`, `closeReconciliation`, `reconcilableAccounts`. |
 | Reorder levels | Reorder levels: `setItemLocationLevels`, `item-levels`, `proposePurchaseOrders`, `generatePurchaseOrders`. |
 | Invoices | Invoices: `createInvoice`, `invoice`, `invoices`, `postInvoice`, `discardDraftInvoice`, `proposeSalesInvoices`, `order-deliveries`, `generateSalesInvoices`. |
@@ -1093,6 +1093,29 @@ it) or to Owner's Capital, marked `Profit Year`.
 Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
+
+## The statement of cash flows
+
+`cash-flow-statement` (`getCashFlowStatement`) is the indirect method over
+a period (the start of the financial year of its end to today when not
+given), closing and opening entries left out (`money-balances`): the net
+profit (income and expense, negated), then every balance sheet account's
+movement, negated (an asset rising uses cash), grouped by its activity
+and by its header (`header-of`, else its own name), lines of nothing
+left out. `cash-flow-activity` decides the activity: the `Cash Flow`
+value of the account or the nearest account above it
+(`setCashFlowActivity`: Cash, Operating, Investing or Financing, blank
+to clear); else Cash for a registered bank account (`Bank Scope`) or one
+under Cash and Bank or Cash at Bank, Financing for Equity and anything
+under Loans, Investing for an asset class's `Account`, Operating for the
+rest. The cash accounts' own movement, negated back, is the net change;
+the cash at the end is their balance at the end, at the start that less
+the net change. Because every entry balances, operating, investing and
+financing come to the net change.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "cash-flow-statement" (`shared-fixtures/tests/cash-flow-statement.csv`, by `make test-steps`)
+- "the statement of cash flows starts from the net profit and adds each balance sheet account's movement by activity, as data, coming to the cash accounts' own movement" (`backend/test/core-api.test.ts`)
 
 ## Landed costs
 
