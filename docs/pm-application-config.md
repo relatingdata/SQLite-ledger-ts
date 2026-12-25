@@ -262,7 +262,9 @@ with `Once`, its form gives way to its outcome. An action returning `go`
 goes to that page. The screen's `Frame` (a class, with its `Frame
 Title`) frames the page instead of the usual page title, its
 `Fieldset Class` is the form's class, `Needs Session` goes to that page
-when there is no session, `Greet` adds the user's name to the title,
+when there is no session, `Business Query` (forms) names the address's
+query parameter that gives the business when no one is signed in (the
+online shop), `Greet` adds the user's name to the title,
 `Keep Together` keeps a phrase of the intro on one line, and `Enter
 Submits` names the section that Enter anywhere saves.
 

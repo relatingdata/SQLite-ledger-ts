@@ -687,6 +687,56 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('the online shop, once a business opens it, lets anyone search its catalog and a verified customer order at their own prices for pickup or delivery, as draft sales invoices staff pick and dispatch', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const open = async (...args: string[]) => { const r = await call(undefined, args[0], ...args.slice(1)); return `${r.status} ${r.body}`; };
+  const order = async (head: string[], lines: string[][]) => {
+    const r = await callCore([['placeShopOrder', ...head].map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), undefined);
+    return `${r.status} ${r.body}`;
+  };
+  await ok('createBusiness', 'Corner Shop', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Corner Shop', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('saveCatalogItemSimple', 'Corner Shop', '', 'Cola', 'goods', '', 'can', '930001', '250');
+  await ok('saveCatalogItemSimple', 'Corner Shop', '', 'Chips', 'goods', '', 'bag', '', '400');
+  await ok('saveCatalogItemSimple', 'Corner Shop', '', 'Delivery', 'service', '', '', '', '500');
+  await ok('cashPurchaseSimple', '', 'Store', 'Cola', '48', '100', '');
+  // Closed until the business opens it.
+  assert.equal(await open('shopCatalog', 'Corner Shop', '', '', ''), '400 error,This business does not take orders online.');
+  await ok('setOnlineShop', 'Corner Shop', 'yes');
+  // Anyone may search, at the retail price; by name or barcode.
+  assert.equal(await open('shopCatalog', 'Corner Shop', 'co', '', ''), '200 ok\nitem,unit,priceMinor,source,available\nCola,can,250,Retail Price,48\n');
+  assert.equal(await open('shopCatalog', 'Corner Shop', '930001', '', ''), '200 ok\nitem,unit,priceMinor,source,available\nCola,can,250,Retail Price,48\n');
+  assert.equal(await open('shopPickupLocations', 'Corner Shop'), '200 ok\nname\nStore\n');
+  // A customer registered at the terminal orders once staff verify them.
+  const reg = await callCore(['registerCustomer', 'Pat Shopper', 'pat@example.com', '', '1 Main St', '', 'Brisbane', 'QLD', '4000', 'AU', '', 'secret123', ''].map(csvField).join(','), undefined);
+  assert.equal(reg.status, 200);
+  assert.equal(await open('shopCatalog', 'Corner Shop', '', 'Pat Shopper', 'secret123'), '400 error,Your account is waiting for a staff member to verify it.');
+  await ok('verifyCustomer', 'Pat Shopper', 'true');
+  assert.equal(await open('shopCatalog', 'Corner Shop', '', 'Pat Shopper', 'wrong'), '400 error,Incorrect name or password.');
+  // Signed in the first time, they become a customer of the business.
+  assert.match(await open('shopCatalog', 'Corner Shop', 'cola', 'Pat Shopper', 'secret123'), /Cola,can,250,Retail Price,48/);
+  assert.match(await ok('listContacts', 'Corner Shop', 'Customer'), /Pat Shopper/);
+  // On a price list, the shop shows them their own price.
+  await ok('createPriceList', 'Corner Shop', 'Regulars');
+  await ok('setListPrice', 'Corner Shop', 'Regulars', 'Cola', '', '200', '', '');
+  await ok('setContactPriceList', 'Corner Shop', 'Pat Shopper', 'Regulars');
+  assert.equal(await open('shopCatalog', 'Corner Shop', '', 'Pat Shopper', 'secret123'),
+    '200 ok\nitem,unit,priceMinor,source,available\nChips,bag,400,Retail Price,0\nCola,can,200,Regulars,48\nDelivery,,500,Retail Price,\n');
+  // Delivered: six cola and two chips, with the business's Delivery item.
+  assert.equal(await order(['Corner Shop', 'Pat Shopper', 'secret123', 'delivery', '', '1 Main St, Brisbane'], [['Cola', '6'], ['Chips', '2']]), `200 ok,WEB-${new Date().toISOString().slice(0, 10)}-1,2500`);
+  assert.equal(await order(['Corner Shop', 'Pat Shopper', 'secret123', 'pickup', 'Store', ''], [['Cola', '1']]), `200 ok,WEB-${new Date().toISOString().slice(0, 10)}-2,200`);
+  assert.equal(await order(['Corner Shop', 'Pat Shopper', 'secret123', 'pickup', '', ''], [['Cola', '1']]), '400 error,Choose where to pick the order up.');
+  assert.equal(await order(['Corner Shop', 'Pat Shopper', 'secret123', 'delivery', '', ''], [['Cola', '1']]), '400 error,Give the address to deliver to.');
+  assert.equal(await order(['Corner Shop', 'Pat Shopper', 'wrong', 'pickup', 'Store', ''], [['Cola', '1']]), '400 error,Incorrect name or password.');
+  const mine = readCsv((await open('shopOrders', 'Corner Shop', 'Pat Shopper', 'secret123')).slice(7));
+  assert.deepEqual(mine.map((o) => [o.fulfilment, o.where, o.totalMinor, o.status]), [['pickup', 'Store', '200', 'draft'], ['delivery', '1 Main St, Brisbane', '2500', 'draft']]);
+  // Staff see them as draft sales invoices from the online source.
+  const drafts = await ok('listDraftInvoices', 'Corner Shop', 'Actual', 'AR');
+  assert.match(drafts, /WEB-/);
+});
+
 test('the statement of cash flows starts from the net profit and adds each balance sheet account\'s movement by activity, as data, coming to the cash accounts\' own movement', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

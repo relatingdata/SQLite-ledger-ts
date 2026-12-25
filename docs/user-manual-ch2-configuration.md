@@ -327,6 +327,14 @@ A shop can leave the **customer terminal** (`/customer-terminal`) open for custo
 
 A customer who has registered signs in on the same screen, under **Already registered? Sign in**, with their name and password. They are told where they stand: their account is active, still waiting for a staff member to verify their card, or was not accepted. A wrong name or password is refused without saying which was wrong.
 
+## The online shop --- customers order for pickup or delivery
+
+The **online shop** (`/shop?business=` and the business's name) lets customers order from anywhere, with no one signed in. An Administrator opens it at the foot of the shop page (**The online shop (staff)**, **Shop open**); until then it says the business does not take orders online. Orders are recorded as made by the Administrator who opened it.
+
+Anyone can **search** the catalog by name or barcode and see each item's unit, its retail price and how many are in stock across the business's locations (services, such as Delivery, show no stock). A customer who registered at the customer terminal and has been verified by staff enters their name and password at the top; from then on the search shows their own prices from their price list (see Price Lists), and the first time they sign in they become one of the business's customers, so staff can put them on a list.
+
+**Your order** takes items and quantities (**Add** a row for each). **Pick up or delivery** chooses either a location to pick it up from or an address to deliver to; a delivered order also carries the business's **Delivery** item, if it sells one, at its price. **Place the order** makes it a draft sales invoice from the online source (WEB- and the day), each line at the customer's price, marked with where it is picked up or delivered. Staff see it among the draft sales invoices and pick and dispatch it on **Pick and Dispatch**, which posts it. **Show my orders** lists the customer's orders, each being prepared until it is dispatched, then sent.
+
 ## Paying employees --- wages, withholdings and on-costs
 
 An employee is owed their pay, as a provider is owed an invoice. Their wage is a cost once, and it is either **direct** or **indirect**: the hours booked to a job (a time card) or clocked to a project are a direct cost of that job or project, owed to the employee when booked; when the employee is paid, only the rest of their gross goes to the wages account, as an indirect cost.

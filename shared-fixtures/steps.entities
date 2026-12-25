@@ -938,6 +938,12 @@
         (a2 :Field
           (Name . customer)
           (Selector . ".form-card:has-text('Open a job') input[placeholder='optional']")))
+      ("Open Online Shop" :Step
+        (Call . setOnlineShop)
+        (Path . "/shop")
+        (Submits . "button:text-is('Save')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . shopOpen) (Name . open) (Type . select_value)))
       ("Open Page" :Step (Mode . ui)
         (a0 :Field (Name . route)))
       ("POS Sale" :Step

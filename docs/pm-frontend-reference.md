@@ -647,8 +647,8 @@ Generated from the forms template: `paramLoads.sessionChoice`,
 
 **No business yet**: a new database has none. The page then says so and,
 for an Administrator, offers **New Business** (`/setup/new-business`),
-the one page besides `/session`, `/login` and `/customer-terminal` that
-the layout opens without a session. Anyone else is asked to have an
+the one page besides `/session`, `/login`, `/customer-terminal` and
+`/shop` that the layout opens without a session. Anyone else is asked to have an
 Administrator create one.
 
 **Default ledger**: the business's active ledger (set when the
@@ -706,6 +706,22 @@ verify their card, or not accepted.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "customer-terminal-sign-in" (`shared-fixtures/tests/customer-terminal-sign-in.csv`)
+
+## `/shop` — the online shop (generated)
+
+Open without signing in (the layout lets `/shop` through, like the
+customer terminal); its business is the session's, else the address's
+`business` (`Business Query`). The customer's name and password, and
+pickup (a location from `sources.shopPickup`, `shopPickupLocations`) or
+delivery (an address), are the screen's fields. **Find** searches
+(`formOutcomes.shopSearch`, `shopCatalog`); **Your order** is a Lines
+section of items and quantities (`lineLoads.emptyCart`) placed by
+`formActions.placeOrder` (`placeShopOrder`); **Your orders** lists them
+(`formOutcomes.shopOrderHistory`, `shopOrders`); an Administrator opens
+or closes the shop (`formActions.openShop`, `setOnlineShop`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "online-shop" (`shared-fixtures/tests/online-shop.csv`)
 
 ## `/setup/yearend` — Close Books and Rollover
 

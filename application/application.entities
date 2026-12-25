@@ -1179,6 +1179,23 @@
         (openNewInvoice :Behaviour
           (Code . "async () => ({ mode: 'new', invoice: '' })")
           (Doc . "/** A new sales or purchase invoice to write. */"))
+        (openShop :Behaviour
+          (Code . "async (c, v) => {
+                     await setOnlineShop(asBusinessName(c.business), v.shopOpen === 'yes' ? 'yes' : 'no');
+                     return { message: v.shopOpen === 'yes' ? `${t('The shop is open at')} /shop?business=${encodeURIComponent(c.business)}` : t('The shop is closed.') };
+                   }")
+          (Doc . "/** Opens (shopOpen yes) or closes the business's online shop. */"))
+        (placeOrder :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Invalid(t('Enter your name and password.'));
+                     const rows = (JSON.parse(v.shopCart || '[]') as Values[]).filter((r) => (r.item ?? '').trim());
+                     const result = await placeShopOrder(c.business, v.shopName.trim(), v.shopPassword, v.fulfilment || 'pickup', v.pickupLocation ?? '', v.deliveryAddress ?? '',
+                                                         rows.map((r) => ({ item: r.item.trim(), quantity: Number(r.quantity || 0) })));
+                     return { message: `${t('Thank you! Your order')} ${result.reference}: ${t('Total')} ${money(result.totalMinor)}` };
+                   }")
+          (Doc . "/** Places the signed-in customer's order (shopName, shopPassword): the
+                   * cart's items and quantities, picked up at a location (pickupLocation)
+                   * or delivered to an address (deliveryAddress) as fulfilment says. */"))
         (postInvoice :Behaviour
           (Code . "async (_c, v) => {
                      await postInvoiceById(Number(v.invoice), v.account, v.taxAccount, v.restock === 'yes');
@@ -2010,6 +2027,37 @@
                    }")
           (Doc . "/** A customer registering themselves: name, email and password (twice)
                    * needed; a card only by its type and last 4 digits. */"))
+        (shopOrderHistory :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Error(t('Enter your name and password.'));
+                     const rows = await shopOrders(c.business, v.shopName.trim(), v.shopPassword);
+                     return {
+                       title: rows.length === 0 ? t('No orders yet.') : t('Your orders'),
+                       lines: rows.map((r) => ({
+                         label: `${r.reference} \u00b7 ${r.date}`,
+                         value: `${money(r.totalMinor)} \u00b7 ${r.fulfilment === 'pickup' ? t('Pick up at') : t('Deliver to')} ${r.where} \u00b7 ${r.status === 'draft' ? t('Being prepared') : t('Sent')}`,
+                       })),
+                       note: '',
+                     };
+                   }")
+          (Doc . "/** The signed-in customer's orders: each reference, day, total, how it
+                   * is fulfilled and whether it is still being prepared or sent. */"))
+        (shopSearch :Behaviour
+          (Code . "async (c, v) => {
+                     if (!c.business) throw new Error(t('Open the shop from its own address.'));
+                     const rows = await shopCatalog(c.business, v.shopSearch ?? '', (v.shopName ?? '').trim(), v.shopPassword ?? '');
+                     return {
+                       title: rows.length === 0 ? t('Nothing found.') : t('Found'),
+                       lines: rows.map((r) => ({
+                         label: r.unit ? `${r.item} (${r.unit})` : r.item,
+                         value: `${money(r.priceMinor)}${r.source !== 'Retail Price' ? ` \u00b7 ${r.source}` : ''}${r.available === null ? '' : ` \u00b7 ${r.available} ${t('in stock')}`}`,
+                       })),
+                       note: (v.shopName ?? '').trim() ? '' : t('Sign in to see your own prices.'),
+                     };
+                   }")
+          (Doc . "/** The shop's catalog matching a search (shopSearch), priced for the
+                   * customer signed in (shopName, shopPassword) or at the retail price:
+                   * each item, its unit, price, any price list, and what is in stock. */"))
         (showTaxReturn :Behaviour
           (Code . "async (c, v) => {
                      if (!v.returnJurisdiction || !v.returnFrom || !v.returnTo) throw new Error(t('Choose a jurisdiction and the period.'));
@@ -4025,6 +4073,9 @@
         (roles :Behaviour
           (Code . "async () => (await getRoles()).map((r) => ({ value: r.name, label: r.name }))")
           (Doc . "/** The roles, by name. */"))
+        (shopPickup :Behaviour
+          (Code . "async (business) => (await shopPickupLocations(business)).map((n) => ({ value: n, label: n }))")
+          (Doc . "/** Where an online order can be picked up. */"))
         (skills :Behaviour
           (Code . "async (business) => (await listSkills(business)).map((k) => ({ value: k.name, label: k.name }))")
           (Doc . "/** The business's skills. */"))
@@ -9650,6 +9701,26 @@
         (- :Parameter (Name . location))
         (- :Parameter (Name . transdate))
         (- :Parameter (Name . description)))
+      (placeShopOrder :Call
+        (Client . placeShopOrder)
+        (Do . (lambda (businessName customer password fulfilment pickupLocation deliveryAddress)
+                ;; A signed-in customer's online order (shop-order), its lines
+                ;; each an item and a quantity: its reference and total.
+                (let* ((i (shop businessName))
+                       (who (shop-customer i customer password))
+                       ((tuple reference total) (core:transaction (core) (lambda () (shop-order i who (string:trim fulfilment) (trimmed pickupLocation) (trimmed deliveryAddress) lines)))))
+                  (tuple 'row (list reference (num total))))))
+        (Lines . "lines.map((l) => [l.item, String(l.quantity)])")
+        (Open . yes)
+        (Reads . "(f): { reference: string; totalMinor: number } => ({ reference: f[0], totalMinor: Number(f[1]) })")
+        (Sends . "business, customer, password, fulfilment, pickupLocation, deliveryAddress")
+        (Takes . "business: string, customer: string, password: string, fulfilment: string, pickupLocation: string, deliveryAddress: string, lines: { item: string; quantity: number }[]")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . customer))
+        (- :Parameter (Name . password))
+        (- :Parameter (Name . fulfilment))
+        (- :Parameter (Name . pickupLocation))
+        (- :Parameter (Name . deliveryAddress)))
       (posSaleAtTerminalSimple :Call
         (Do . (lambda (businessName locationName terminalName itemName quantity unitPriceMinor transdate)
                 (let ((i (inst session businessName 'undefined)))
@@ -11030,6 +11101,20 @@
         (- :Parameter (Name . scope))
         (- :Parameter (Name . label))
         (- :Parameter (Name . hidden)))
+      (setOnlineShop :Call
+        (Client . setOnlineShop)
+        (Do . (lambda (businessName open)
+                ;; The business's online shop opened (yes) or closed; the
+                ;; orders it takes are recorded as made by the user opening it.
+                (let ((i (inst session businessName 'undefined)))
+                  (core:transaction (core)
+                    (lambda ()
+                      (relate i (core:business i) #"Online Shop" (if (=:= (string:trim open) #"yes") #"yes" #"no"))
+                      (relate i (core:business i) #"Online Shop User" (name (user-of i)))))
+                  'ok)))
+        (Takes . "business: BusinessName, open: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . open)))
       (setOwnDateFormat :Call
         (Client . setOwnDateFormat)
         (Do . (lambda (dateFormat) (set-own session #"Date Format" dateFormat)))
@@ -11340,6 +11425,60 @@
         (- :Parameter (Name . carrier) (Type . text))
         (- :Parameter (Name . tracking) (Type . text))
         (- :Parameter (Name . freightMinor) (Type . money)))
+      (shopCatalog :Call
+        (As . table)
+        (Client . shopCatalog)
+        (Do . (lambda (businessName search customer password)
+                ;; The shop's catalog (shop-catalog), priced for the customer
+                ;; signed in (shop-customer) or at the retail price for no one.
+                (let* ((i (shop businessName))
+                       (who (if (blank? customer) #"" (shop-customer i customer password))))
+                  (tuple 'table (list #"item" #"unit" #"priceMinor" #"source" #"available")
+                         (lists:map (lambda (r) (list (element 1 r) (element 2 r) (num (element 3 r)) (element 4 r) (case (element 5 r) ('undefined #"") (q (num q)))))
+                                    (shop-catalog i search who))))))
+        (Open . yes)
+        (Reads . "(f): { item: string; unit: string; priceMinor: number; source: string; available: number | null } => ({ item: f.item, unit: f.unit, priceMinor: Number(f.priceMinor), source: f.source, available: f.available === '' ? null : Number(f.available) })")
+        (Takes . "business: string, search: string, customer: string, password: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . search))
+        (- :Parameter (Name . customer))
+        (- :Parameter (Name . password)))
+      (shopOrders :Call
+        (As . table)
+        (Client . shopOrders)
+        (Do . (lambda (businessName customer password)
+                ;; A signed-in customer's online orders, newest first: each
+                ;; reference, day, how it is fulfilled (where picked up, or the
+                ;; address), total, and whether it is still being prepared
+                ;; (draft) or sent (posted).
+                (let* ((i (shop businessName))
+                       (who (shop-customer i customer password)))
+                  (tuple 'table (list #"reference" #"date" #"fulfilment" #"where" #"totalMinor" #"status")
+                         (lists:filtermap (lambda (inv)
+                                            (if (=/= (map-get inv 'counterparty) who) 'false
+                                              (let ((n (map-get inv 'id)))
+                                                (tuple 'true (list (map-get inv 'reference) (map-get inv 'date) (value-or n #"Fulfilment" #"")
+                                                                   (value-or n #"Pickup Location" (value-or n #"Delivery Address" #""))
+                                                                   (num (map-get inv 'total)) (map-get inv 'status))))))
+                                          (invoices i #"AR" #"online"))))))
+        (Open . yes)
+        (Reads . "(f): { reference: string; date: string; fulfilment: string; where: string; totalMinor: number; status: string } => ({ reference: f.reference, date: f.date, fulfilment: f.fulfilment, where: f.where, totalMinor: Number(f.totalMinor), status: f.status })")
+        (Takes . "business: string, customer: string, password: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . customer))
+        (- :Parameter (Name . password)))
+      (shopPickupLocations :Call
+        (As . table)
+        (Client . shopPickupLocations)
+        (Column . name)
+        (Do . (lambda (businessName)
+                ;; Where an online order can be picked up: the business's
+                ;; locations.
+                (let ((i (shop businessName)))
+                  (tuple 'table (list #"name") (lists:map (lambda (l) (list (name l))) (lists:sort (lambda (a b) (=< (name a) (name b))) (locations-of i)))))))
+        (Open . yes)
+        (Takes . "business: string")
+        (- :Parameter (Name . business)))
       (stageAPPayment :Call
         (Client . stageAPPayment)
         (Do . (lambda (reference businessName ledger vendor amountMinor transdate description)
@@ -14126,6 +14265,10 @@
         (Do . (lambda (i date k)
                 (let ((r (cat (list #"TRANSLATE-" (name (ledger-of i)) #"-" date #"-" (integer_to_binary k)))))
                   (if (=:= (entry i r) 'undefined) r (free-translate-reference i date (+ k 1)))))))
+      (free-web-reference :Function
+        (Do . (lambda (i date n)
+                (let ((r (cat (list #"WEB-" date #"-" (integer_to_binary n)))))
+                  (if (=:= (existing i #"Invoices" r) 'undefined) r (free-web-reference i date (+ n 1)))))))
       (fy-label :Function
         (Do . (lambda (fy-start at)
                 (let* (((tuple _ sm sd) fy-start)
@@ -17533,6 +17676,85 @@
                                     (if (=:= (funcall v #"Delivered") #"") #"shipped" #"delivered")
                                     (funcall v #"Delivered") (or-zero (number-of (id n) #"Freight")))))
                          (things (id root) #"Shipment")))))))))
+      (shop :Function
+        (Do . (lambda (business-name)
+                ;; The business its online shop serves, in its Actual ledger,
+                ;; as the user who opened the shop (Online Shop User, so every
+                ;; order is someone's): refused unless the business has opened
+                ;; it (Online Shop yes, setOnlineShop).
+                (let ((b (child (id (at (list #"Businesses"))) (string:trim business-name))))
+                  (if (orelse (=:= b 'undefined) (=/= (value-or (id b) #"Online Shop" #"") #"yes"))
+                    (refuse #"This business does not take orders online."))
+                  (instance (value (id b) #"Online Shop User") (name b) #"Actual")))))
+      (shop-catalog :Function
+        (Do . (lambda (i search customer)
+                ;; What the shop offers: each item whose name or barcode holds
+                ;; SEARCH (any case; everything when blank), its unit, its price
+                ;; to the customer (price-for; the retail price for no one) and
+                ;; where that came from, and how many are on hand in all the
+                ;; business's locations (undefined for a service). Items with
+                ;; no price are left out.
+                ;; [#(Item Unit Price Source Available)].
+                (let* ((wanted (string:lowercase (string:trim search)))
+                       (held (lists:foldl (lambda (g acc) (lists:foldl (lambda (r a) (maps:update_with (element 1 r) (lambda (q) (+ q (element 2 r))) (element 2 r) a)) acc (element 2 g)))
+                                          (map) (inventory-listing i))))
+                  (lists:filtermap
+                    (lambda (it)
+                      (let ((n (name it)))
+                        (if (andalso (=/= wanted #"")
+                                     (=:= (string:find (string:lowercase n) wanted) 'nomatch)
+                                     (=:= (string:find (string:lowercase (value-or (id it) #"Barcode" #"")) wanted) 'nomatch))
+                          'false
+                          (let (((tuple price source) (price-for i n customer 1 (today))))
+                            (if (not (is_number price)) 'false
+                              (tuple 'true (tuple n (value-or (id it) #"Unit Of Measure" #"") price source (if (storable? it) (maps:get n held 0) 'undefined))))))))
+                    (lists:sort (lambda (a b) (=< (name a) (name b))) (items-of i)))))))
+      (shop-customer :Function
+        (Do . (lambda (i customer password)
+                ;; A customer registered at the terminal, signed in by name and
+                ;; password and verified by staff, as a customer of the
+                ;; business (made one the first time, create-contact).
+                (let* ((n (string:trim customer))
+                       (c (child (id (terminal-contacts)) n)))
+                  (if (orelse (=:= c 'undefined) (not (verify-password password (value (id c) #"Password Hash"))))
+                    (refuse #"Incorrect name or password."))
+                  (if (=/= (value-or (id c) #"Verification Status" #"pending") #"active")
+                    (refuse #"Your account is waiting for a staff member to verify it."))
+                  (if (=:= (existing i #"Contacts" n) 'undefined) (create-contact i n #"Customer"))
+                  n))))
+      (shop-order :Function
+        (Do . (lambda (i customer fulfilment pickup address lines)
+                ;; A customer's online order: a draft sales invoice from the
+                ;; online source (WEB-<date>-<n>), each line an item at the
+                ;; customer's price for its quantity (price-for), with
+                ;; Delivery (an item of that name, if the business sells one)
+                ;; when it is to be delivered; marked how it is to be fulfilled
+                ;; (Fulfilment pickup, at a Pickup Location; or delivery, to a
+                ;; Delivery Address) so staff pick and dispatch it. #(Reference
+                ;; Total).
+                (if (not (lists:member fulfilment (list #"pickup" #"delivery"))) (refuse #"An order is picked up or delivered."))
+                (if (andalso (=:= fulfilment #"pickup") (blank? pickup)) (refuse #"Choose where to pick the order up."))
+                (if (andalso (=:= fulfilment #"delivery") (blank? address)) (refuse #"Give the address to deliver to."))
+                (if (=:= fulfilment #"pickup") (location i pickup))
+                (let* ((date (today))
+                       (wanted (lists:filtermap (lambda (l) (let (((list* item quantity _) (++ l (list #"" #""))))
+                                                             (case (to-number (string:trim quantity))
+                                                               ('undefined 'false)
+                                                               (q (if (andalso (> q 0) (not (blank? item))) (tuple 'true (tuple (string:trim item) q)) 'false)))))
+                                                lines))
+                       (_ (if (=:= wanted '()) (refuse #"Add something to the order.")))
+                       (delivery (if (andalso (=:= fulfilment #"delivery") (=/= (existing i #"Items" #"Delivery") 'undefined)) (list (tuple #"Delivery" 1)) '()))
+                       (priced (lists:map (lambda (w) (let* (((tuple item q) w)
+                                                             ((tuple price _) (price-for i item customer q date)))
+                                                        (if (not (is_number price)) (refuse (cat (list #"\"" item #"\" has no price."))))
+                                                        (map 'description item 'quantity q 'unit-price price 'amount (round-half-up (* q price)) 'tax 0 'item item)))
+                                          (++ wanted delivery)))
+                       (reference (free-web-reference i date 1))
+                       (made (create-invoice i #"AR" reference customer date #"online" priced 'undefined))
+                       (node (map-get made 'id)))
+                  (relate i node #"Fulfilment" fulfilment)
+                  (if (=:= fulfilment #"pickup") (relate i node #"Pickup Location" (string:trim pickup)) (relate i node #"Delivery Address" (string:trim address)))
+                  (tuple reference (sum (lambda (p) (map-get p 'amount)) priced))))))
       (shown :Function
         (Do . (lambda (n)
                 ;; A node that is part of the tree: a thing, or a folder (it relates
@@ -25692,6 +25914,70 @@
           (Name . shipments)
           ("Submit Label" . Delivered)
           (Title . Shipments)))
+      ("/shop" :Screen
+        ("Business Query" . business)
+        ("Fieldset Class" . card-legend)
+        (Frame . terminal-wrap)
+        (Intro . "Find what you want, add it to your order, and pick it up or have it delivered. Sign in with the name and password you registered with; your own prices show once you do.")
+        (Template . forms)
+        (Title . Shop)
+        (- :Field (Control . text) (Label . "Your name") (Name . shopName))
+        (- :Field (Control . password) (Label . "Your password") (Name . shopPassword))
+        (- :Field
+          (Control . toggle)
+          (Default . pickup)
+          (Label . "Pick up or delivery")
+          (Name . fulfilment)
+          (Options . "pickup=Pick_up delivery=Delivery"))
+        (- :Field
+          (Choices . shopPickup)
+          (Control . select)
+          (Empty . "Where\u2026")
+          (In . pickup)
+          (Label . "Pick up at")
+          (Name . pickupLocation)
+          ("When Param" . fulfilment))
+        (- :Field
+          (Control . text)
+          (In . delivery)
+          (Label . "Deliver to")
+          (Name . deliveryAddress)
+          (Placeholder . "Street, suburb, postcode")
+          ("When Param" . fulfilment))
+        (- :Section
+          (Kept . yes)
+          (Name . find)
+          (Outcome . shopSearch)
+          ("Result Class" . "card shop-results")
+          ("Submit Label" . Search)
+          (Title . Find)
+          (a0 :Field (Label . "Search for") (Name . shopSearch) (Placeholder . "e.g. cola")))
+        (- :Section
+          (Action . placeOrder)
+          (Lines . emptyCart)
+          (Name . shopCart)
+          (Reset . yes)
+          ("Submit Label" . "Place the order")
+          (Title . "Your order")
+          (a0 :Field (Label . Item) (Name . item))
+          (a1 :Field (Control . number) (Label . Qty) (Name . quantity)))
+        (- :Section
+          (Name . history)
+          (Outcome . shopOrderHistory)
+          ("Result Class" . "card shop-orders")
+          ("Submit Label" . "Show my orders")
+          (Title . "Your orders"))
+        (- :Section
+          (Action . openShop)
+          (Name . openTheShop)
+          ("Needs Role" . Administrator)
+          ("Submit Label" . Save)
+          (Title . "The online shop (staff)")
+          (a0 :Field
+            (Control . select)
+            (Label . "Shop open")
+            (Name . shopOpen)
+            (Options . "no=Closed yes=Open"))))
       ("/stock" :Screen
         (Intro . "Purchase and Sales Orders are commitments only \u2014 placing one never touches a real account. Fulfilling one (a Stock Receipt or Dispatch) is what actually posts to the ledger.")
         (Template . tiles)

@@ -990,6 +990,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `payEmployeeWages` | `businessName`, `ledger`, `employeeName`, `hours`, `wagesExpenseAccount`, `paymentMethod`, `transdate` | row |
 | `placePurchaseOrder` | `businessName`, `ledger`, `reference`, `provider`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
 | `placeSalesOrder` | `businessName`, `ledger`, `reference`, `customer`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
+| `placeShopOrder` | `business`, `customer`, `password`, `fulfilment`, `pickupLocation`, `deliveryAddress` | row |
 | `posSaleAtTerminalSimple` | `businessName`, `locationName`, `terminalName`, `itemName`, `quantity`, `unitPriceMinor`, `transdate` | row |
 | `posSaleInLedgerSimple` | `businessName`, `locationName`, `ledger`, `itemName`, `quantity`, `unitPriceMinor` | row |
 | `posSalePaidInSimple` | `businessName`, `locationName`, `terminalName`, `paidIn`, `itemName`, `quantity`, `unitPriceMinor`, `transdate` | row |
@@ -1091,6 +1092,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setLocationOpenHours` | `locationName` | row |
 | `setMenuOverride` | `menuItemKey`, `scope`, `label`, `hidden` | row |
 | `setItemProfitCenter` | `businessName`, `itemName`, `profitCenterName` | row |
+| `setOnlineShop` | `business`, `open` | row |
 | `setOwnDateFormat` | `dateFormat` | row |
 | `setOwnNumberFormat` | `numberFormat` | row |
 | `setOwnPageSize` | `pageSize` | row |
@@ -1116,6 +1118,9 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setUserRolesSimple` | `username`, `roles` | row |
 | `setVocabularyPreference` | `conceptName`, `scope`, `scopeId`, `preferredAlternateName` | row |
 | `shipDispatchSimple` | `businessName`, `dispatch`, `carrier`, `tracking`, `freightMinor` | row |
+| `shopCatalog` | `business`, `search`, `customer`, `password` | table |
+| `shopOrders` | `business`, `customer`, `password` | table |
+| `shopPickupLocations` | `business` | table |
 | `stageAPPayment` | `reference`, `businessName`, `ledger`, `vendor`, `amountMinor`, `transdate`, `description` | row |
 | `stageARReceipt` | `reference`, `businessName`, `ledger`, `customer`, `amountMinor`, `transdate`, `description` | row |
 | `stagedShortfalls` | `businessName`, `ledger` | table |

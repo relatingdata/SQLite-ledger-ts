@@ -1094,6 +1094,35 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
 
+## The online shop
+
+A business opens its online shop with `setOnlineShop` (the business's
+`Online Shop` yes, and `Online Shop User` the user opening it). The shop's
+calls are open (no session): `shop` finds the business by name, refuses
+unless it is open, and serves it as that user in its Actual ledger, so
+every order is someone's. `shopCatalog` (`shop-catalog`) lists the items
+whose name or barcode holds the search, any case, each with its unit,
+its price (`price-for`; the retail price for no one), where the price
+came from and how many are on hand across the locations
+(`inventory-listing`; blank for a service); items with no price are
+left out. A customer named must sign in (`shop-customer`): a contact
+registered at the terminal (`terminal-contacts`) whose password verifies
+and whose registration is active; the first time, they are made a
+customer of the business (`create-contact`). `shopPickupLocations` lists
+the locations. `placeShopOrder` (`shop-order`) takes lines of item and
+quantity and makes a draft sales invoice from the `online` source
+(`create-invoice`, `WEB-<date>-<n>`, `free-web-reference`), each line at
+the customer's price for its quantity, with the business's `Delivery`
+item (if any) when delivered, related `Fulfilment` (pickup or delivery)
+and `Pickup Location` (a location of the business) or `Delivery
+Address`; staff pick and dispatch it like any draft sales invoice.
+`shopOrders` lists the customer's online invoices with their fulfilment,
+total and status.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "online-shop" (`shared-fixtures/tests/online-shop.csv`, by `make test-steps`)
+- "the online shop, once a business opens it, lets anyone search its catalog and a verified customer order at their own prices for pickup or delivery, as draft sales invoices staff pick and dispatch" (`backend/test/core-api.test.ts`)
+
 ## The statement of cash flows
 
 `cash-flow-statement` (`getCashFlowStatement`) is the indirect method over

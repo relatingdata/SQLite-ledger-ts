@@ -72,6 +72,7 @@ frontend/src/routes/reports/gross-profit/+page.svelte
 frontend/src/routes/price-lists/+page.svelte
 frontend/src/routes/arap/landed-costs/+page.svelte
 frontend/src/routes/reports/cash-flow-statement/+page.svelte
+frontend/src/routes/shop/+page.svelte
 frontend/src/routes/gl/prepayments/+page.svelte
 frontend/src/routes/hr/fringe-benefits/+page.svelte
 frontend/src/routes/setup/contact-types/+page.svelte

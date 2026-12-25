@@ -877,7 +877,11 @@
       #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, menus, type MenuSection, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
-      #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n"
+      (case (val s id #"Business Query")
+        ;; A screen open to the public (the online shop) names its business
+        ;; in the address when no one is signed in.
+        ('undefined #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n")
+        (q (list #"  const context = () => ({ business: session.current?.businessName || ($page.url.searchParams.get(" (js q) #") ?? ''), ledger: session.current?.ledgerName ?? '', party: '' });\n")))
       #"  let options: Record<string, string[]> = $state({});\n"
       #"  let optionLabels: Record<string, Record<string, string>> = $state({});\n"
       #"  let status = $state('');\n"

@@ -855,6 +855,21 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 - The loan schedule shows each instalment, posted or to come on what is
   owed after the last. The loan list shows what is owed today.
 
+## 20e. The online shop
+
+A business opens or closes its shop; closed, the shop refuses. Open, it
+is served with no one signed in, as the user who opened it. Anyone can
+search the catalog by name or barcode: unit, retail price, stock on hand
+across locations (none shown for a service). A customer registered at
+the terminal, verified by staff, signs in by name and password and sees
+their price-list prices; the first sign-in makes them a customer of the
+business. An order is items and quantities, picked up at a location or
+delivered to an address (with the Delivery item when the business sells
+one); it becomes a draft sales invoice from the online source,
+WEB-<date>-<n>, each line at the customer's price, for staff to pick and
+dispatch. A customer lists their orders, each draft (being prepared) or
+posted (sent).
+
 ## 20d. The statement of cash flows
 
 By the indirect method over a period (the financial year to date when
@@ -1127,6 +1142,7 @@ description are those the user sees, in their language.
 | `/arap/rfq` | RFQ (Request for Quotation) | A request sent to a provider — a real Purchase Order, staged but not yet posted. |  |
 | `/cash` | Cash | Money in and out straight through the bank, with no receivable or payable, and the bank itself: its statements and its currencies. | Cash Sale; Cash Purchase; Receipt; Payment; Reconciliation; Exchange Rates |
 | `/contacts` | Contacts |  | Employees; Customers; Providers; Manufacturers; History |
+| `/shop` | Shop | Open without signing in: search the catalog, sign in as a verified customer for your own prices, order for pickup at a location or delivery to an address, and see your orders; staff open or close it. | Find; Your order; Your orders; The online shop (staff) |
 | `/customer-terminal` | Register as a customer | Fill in your details below. |  |
 | `/editor` | Structured Editor | Create, rename, reparent, or change the relation of any entity directly. | Edit; Contact details; History; New entity |
 | `/exchange-rates` | Exchange Rates | A foreign currency is bought and sold like any other item: its exchange rates are its buy and sell prices in another currency, to four decimal places, and each trade has a quantity and a total. | A currency's rates; Buy a currency; Sell a currency |
@@ -1286,6 +1302,7 @@ them all. Their figures are the expected results.
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |
 | `payroll-prototype` | A payroll prototype makes a country's and a province's pay items the business's own, with their accounts and payees: here Australia and Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy, the superannuation guarantee and Queensland payroll tax). 62 net. |
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
+| `online-shop` | The business opens its shop; a customer registers at the terminal, is approved, signs in at the shop, finds cola at $2.50 with 48 in stock, orders 6 for pickup at the store and sees it being prepared. |
 | `cash-flow-statement` | 24 Amber Ale bought for cash at $3.00, 2 sold for cash at $5.00: net profit $4.00, $66.00 more stock, $62.00 used by operating activities, the cash accounts' own movement. |
 | `landed-costs` | 10 rum bought on account at $30.00, 5 sold, $60.00 of freight landed by value: $30.00 into stock, $30.00 into cost of goods sold; the shipper owed $60.00, Landed Costs clear. |
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
@@ -1332,6 +1349,12 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- Online shop: closed until opened; anyone finds cola at $2.50 with 48
+  in stock, by name or barcode; a registered customer is refused until
+  verified, then on a price list sees $2.00; six cola and two chips
+  delivered come to $25.00 with the $5.00 delivery, one cola picked up
+  at the store $2.00; pickup with no location, delivery with no address
+  and a wrong password are refused; both show as draft online orders.
 - Statement of cash flows: $5,000 borrowed, 100 cola bought for cash and
   50 on account at $1.00, 60 sold for cash at $2.00: net profit $60.00,
   Accounts Payable $50.00, Inventory -$90.00, operating $20.00,
