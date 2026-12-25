@@ -264,7 +264,9 @@ Title`) frames the page instead of the usual page title, its
 `Fieldset Class` is the form's class, `Needs Session` goes to that page
 when there is no session, `Business Query` (forms) names the address's
 query parameter that gives the business when no one is signed in (the
-online shop), `Greet` adds the user's name to the title,
+online shop), `Head` (forms) names a `heads` behaviour whose title,
+description, keywords, canonical address and JSON-LD the page's head
+carries (with Open Graph tags), `Greet` adds the user's name to the title,
 `Keep Together` keeps a phrase of the intro on one line, and `Enter
 Submits` names the section that Enter anywhere saves.
 

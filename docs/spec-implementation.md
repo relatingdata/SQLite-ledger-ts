@@ -92,7 +92,7 @@ application's own screens.
   Link, Menu Override, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
   Phone Type, Plant, Posting, Prepayment, Price, Price List, Product Shape, Profit Share,
   Project, Prototype, Question, Reconciliation, Record, Recurring
-  Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Skill,
+  Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Shipping Method, Skill,
   Staged Entry, Staged Line, Statement Line, Stock Take, Tax
   Jurisdiction, Tax Prototype, Tax Rate, Tax Return Box, Terminal,
   Tile, Use, User, Value and Word.
@@ -990,7 +990,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `payEmployeeWages` | `businessName`, `ledger`, `employeeName`, `hours`, `wagesExpenseAccount`, `paymentMethod`, `transdate` | row |
 | `placePurchaseOrder` | `businessName`, `ledger`, `reference`, `provider`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
 | `placeSalesOrder` | `businessName`, `ledger`, `reference`, `customer`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
-| `placeShopOrder` | `business`, `customer`, `password`, `fulfilment`, `pickupLocation`, `deliveryAddress` | row |
+| `placeShopOrder` | `business`, `customer`, `password`, `fulfilment`, `pickupLocation`, `deliveryAddress`, `shippingMethod` | row |
 | `posSaleAtTerminalSimple` | `businessName`, `locationName`, `terminalName`, `itemName`, `quantity`, `unitPriceMinor`, `transdate` | row |
 | `posSaleInLedgerSimple` | `businessName`, `locationName`, `ledger`, `itemName`, `quantity`, `unitPriceMinor` | row |
 | `posSalePaidInSimple` | `businessName`, `locationName`, `terminalName`, `paidIn`, `itemName`, `quantity`, `unitPriceMinor`, `transdate` | row |
@@ -1101,6 +1101,8 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setProfitShare` | `businessName`, `partner`, `percent` | row |
 | `setProfitCenterCategory` | `businessName`, `profitCenterName`, `hierarchyName`, `valueName` | row |
 | `setSessionBusiness` | `businessName` | row |
+| `setShippingMethod` | `business`, `shippingMethod`, `priceMinor`, `freeOverMinor` | row |
+| `setShopSettings` | `business`, `taxCode`, `pricesIncludeTax`, `title`, `description`, `keywords` | row |
 | `setStorageCapacity` | `businessName`, `locationName`, `dimensions`, `values`, `capacity` | row |
 | `setTaxAuthority` | `businessName`, `jurisdiction`, `authority` | row |
 | `setTaxCode` | `businessName`, `name`, `percent`, `jurisdiction`, `claimable`, `reverseCharge`, `account` | row |
@@ -1118,9 +1120,11 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setUserRolesSimple` | `username`, `roles` | row |
 | `setVocabularyPreference` | `conceptName`, `scope`, `scopeId`, `preferredAlternateName` | row |
 | `shipDispatchSimple` | `businessName`, `dispatch`, `carrier`, `tracking`, `freightMinor` | row |
-| `shopCatalog` | `business`, `search`, `customer`, `password` | table |
+| `shopCatalog` | `business`, `search`, `customer`, `password`, `sort`, `inStock` | table |
 | `shopOrders` | `business`, `customer`, `password` | table |
 | `shopPickupLocations` | `business` | table |
+| `shopProfile` | `business` | row |
+| `shopShippingMethods` | `business` | table |
 | `stageAPPayment` | `reference`, `businessName`, `ledger`, `vendor`, `amountMinor`, `transdate`, `description` | row |
 | `stageARReceipt` | `reference`, `businessName`, `ledger`, `customer`, `amountMinor`, `transdate`, `description` | row |
 | `stagedShortfalls` | `businessName`, `ledger` | table |

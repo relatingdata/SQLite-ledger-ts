@@ -874,7 +874,7 @@
         #"  import OrgChartNode from '$lib/components/OrgChartNode.svelte';\n  import type { OrgChartBox } from '$lib/org-chart-layout';\n")
       (lists:map (lambda (c) (list #"  import " c #" from '$lib/components/" c #".svelte';\n"))
                  (lists:usort (lists:append (lists:map (lambda (sec) (case (val s sec #"Uses") ('undefined '()) (u (binary:split u #" " '(global trim_all))))) sections))))
-      #"  import { formActions, formInitials, formOutcomes, formRecords, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, menus, type MenuSection, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
+      #"  import { formActions, formInitials, formOutcomes, formRecords, heads, type Head, outlines, paramLoads, previews, reactions, sources, states, statuses, type Choice, type FormRecord, type OutlinePart, type Outcome, type Patch, type Table, type TreeNode, type Values, type GroupNode, type GroupTree, groupTrees, orgCharts, menus, type MenuSection, lineEdits, lineLoads, lineScans, lineTotals, pickLists, sectionLoads, tables, trees } from '$lib/screen-runtime';\n"
       #"  import { pageSize } from '$lib/pagination';\n\n"
       #"  const t = (word: string) => translations.current[word] ?? word;\n"
       (case (val s id #"Business Query")
@@ -882,6 +882,13 @@
         ;; in the address when no one is signed in.
         ('undefined #"  const context = () => ({ business: session.current?.businessName ?? '', ledger: session.current?.ledgerName ?? '', party: '' });\n")
         (q (list #"  const context = () => ({ business: session.current?.businessName || ($page.url.searchParams.get(" (js q) #") ?? ''), ledger: session.current?.ledgerName ?? '', party: '' });\n")))
+      (case (val s id #"Head")
+        ;; A public page's title, description and structured data for search
+        ;; engines and link previews (heads).
+        ('undefined #"")
+        (h (list #"  let head: Head = $state({});\n"
+                 #"  $effect(() => {\n    heads." h #"(context()).then((x) => (head = x)).catch(() => (head = {}));\n  });\n"
+                 #"  const jsonLd = (data: unknown) => '<script type=\"application/ld+json\">' + JSON.stringify(data).replace(/</g, '\\\\u003c') + '</' + 'script>';\n")))
       #"  let options: Record<string, string[]> = $state({});\n"
       #"  let optionLabels: Record<string, Record<string, string>> = $state({});\n"
       #"  let status = $state('');\n"
@@ -1022,7 +1029,17 @@
       (if (== (lists:filter (lambda (f) (andalso (=/= (val s f #"Choices") 'undefined) (=/= (val s f #"Choices From") 'undefined))) params) '()) #"" #"    choicesVersion++;\n")
       #"  }\n"
       #"</script>\n\n"
-      #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"
+      (case (val s id #"Head")
+        ('undefined (list #"<svelte:head><title>{t(" (js (val s id #"Title")) #")}</title></svelte:head>\n\n"))
+        (_ (list #"<svelte:head>\n  <title>{head.title || t(" (js (val s id #"Title")) #")}</title>\n"
+                 #"  {#if head.description}<meta name='description' content={head.description} /><meta property='og:description' content={head.description} />{/if}\n"
+                 #"  {#if head.keywords}<meta name='keywords' content={head.keywords} />{/if}\n"
+                 #"  <meta property='og:title' content={head.title || t(" (js (val s id #"Title")) #")} />\n"
+                 #"  {#if head.type}<meta property='og:type' content={head.type} />{/if}\n"
+                 #"  {#if head.canonical}<link rel='canonical' href={head.canonical} /><meta property='og:url' content={head.canonical} />{/if}\n"
+                 #"  <meta name='twitter:card' content='summary' />\n"
+                 #"  {#if head.jsonLd}{@html jsonLd(head.jsonLd)}{/if}\n"
+                 #"</svelte:head>\n\n")))
       (case (val s id #"Frame")
         ('undefined #"")
         (fr (list #"<div class='" fr #" generated' dir={textDirection}>\n"

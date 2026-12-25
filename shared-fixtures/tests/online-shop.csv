@@ -1,13 +1,19 @@
-# The online shop: the business opens it, a customer registers at the
+# The online shop: the business opens it, charges GST at 10% with its
+# prices including it, names itself for search engines, and ships by
+# standard post at $10.00, free over $50.00. A customer registers at the
 # customer terminal and is approved by staff, then signs in at the shop,
-# finds cola at its $2.50 retail price with 48 in stock, orders 6 for
-# pickup at the store, and sees the order being prepared. (The ordering
-# is on the page only: the core test makes the same calls.)
+# finds cola at its $2.50 retail price ($2.27 before tax) with 48 in
+# stock, orders 6 delivered by standard post, $25.00 in all, and sees the
+# order being prepared. (The ordering is on the page only: the core test
+# makes the same calls.)
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Save Catalog Item","${business}","","Cola","goods","","can","","250"
 "Cash Purchase","${business}","${location}","Cola","48","100","Actual"
 "Open Online Shop","${business}","yes"
+"Add Tax Rate","${business}","GST","10","Australia"
+"Save Shop Settings","${business}","GST","yes","Corner Shop Drinks","Cold drinks delivered.","drinks"
+"Set Shipping Method","${business}","Standard post","1000","5000"
 "Open Page","/customer-terminal"
 "Fill","fieldset:has(> legend:text-is('Full name')) input >> nth=0","Pat Shopper"
 "Fill","fieldset:has(> legend:text-is('Email')) input","pat@example.com"
@@ -18,17 +24,20 @@
 "Open Page","/pos"
 "Click","tr:has-text('Pat Shopper') button:has-text('Approve')"
 "Open Page","/shop?business=${business}"
+"Page Shows","head script[type='application/ld+json']","Cola"
 "Fill","fieldset:has(> legend:text-is('Your name')) input","Pat Shopper"
 "Fill","fieldset:has(> legend:text-is('Your password')) input","secret123"
 "Fill","fieldset:has(> legend:text-is('Search for')) input","co"
 "Click","button:text-is('Search')"
 "Page Shows",".shop-results","Cola (can)"
+"Page Shows",".shop-results","2.27"
 "Page Shows",".shop-results","48 in stock"
 "Click","button:text-is('Add')"
 "Fill","table input >> nth=0","Cola"
 "Fill","table input >> nth=1","6"
-"Select Option","fieldset:has(> legend:text-is('Pick up at')) select","${location}"
+"Click","button:text-is('Delivery')"
+"Fill","fieldset:has(> legend:text-is('Deliver to')) input","1 Main St, Brisbane"
 "Click","button:text-is('Place the order')"
-"Page Shows",".success","WEB-"
+"Page Shows",".success","25.00"
 "Click","button:text-is('Show my orders')"
 "Page Shows",".shop-orders","Being prepared"

@@ -1101,27 +1101,43 @@ A business opens its online shop with `setOnlineShop` (the business's
 calls are open (no session): `shop` finds the business by name, refuses
 unless it is open, and serves it as that user in its Actual ledger, so
 every order is someone's. `shopCatalog` (`shop-catalog`) lists the items
-whose name or barcode holds the search, any case, each with its unit,
-its price (`price-for`; the retail price for no one), where the price
-came from and how many are on hand across the locations
-(`inventory-listing`; blank for a service); items with no price are
-left out. A customer named must sign in (`shop-customer`): a contact
+in which every word of the search (any case) is found among their words
+(`shop-words`: name, barcode, unit, and the value in each of the
+business's hierarchies), only those on hand when in-stock is yes, each
+with its unit, its price as listed (`price-for`; the retail price for no
+one), where it came from, before tax and with tax (`shop-taxed`), and
+how many are on hand across the locations (`inventory-listing`; blank
+for a service); items with no price are left out. Sorted by price,
+price-desc or name, else by relevance (the name starting with the
+search, then holding it, then the rest), then name. `shop-taxed` splits a
+listed amount by the shop's tax code (`Shop Tax Code`; none, no tax):
+out of it, rounded half up, when `Shop Prices Include Tax` is yes, else
+on top (`tax-on`). `setShopSettings` sets the tax code, whether prices
+include it, and the shop's `Shop Title`, `Shop Description` and `Shop
+Keywords`, which `shopProfile` returns with the business's name, home
+currency and locations. A customer named must sign in (`shop-customer`): a contact
 registered at the terminal (`terminal-contacts`) whose password verifies
 and whose registration is active; the first time, they are made a
 customer of the business (`create-contact`). `shopPickupLocations` lists
 the locations. `placeShopOrder` (`shop-order`) takes lines of item and
 quantity and makes a draft sales invoice from the `online` source
-(`create-invoice`, `WEB-<date>-<n>`, `free-web-reference`), each line at
-the customer's price for its quantity, with the business's `Delivery`
-item (if any) when delivered, related `Fulfilment` (pickup or delivery)
-and `Pickup Location` (a location of the business) or `Delivery
-Address`; staff pick and dispatch it like any draft sales invoice.
-`shopOrders` lists the customer's online invoices with their fulfilment,
-total and status.
+under the shop's tax code (`create-invoice`, `WEB-<date>-<n>`,
+`free-web-reference`), each line at the customer's price for its
+quantity, before tax and its tax (`shop-taxed`); delivered, with a
+`Shipping: <method>` line (`shop-shipping`), related `Fulfilment` (pickup
+or delivery) and `Pickup Location` (a location of the business) or
+`Delivery Address` and `Shipping Method`; staff pick and dispatch it like
+any draft sales invoice. `Shipping Method`s are the business's
+(`setShippingMethod`, a `Price` as listed and an optional `Free Over`; no
+price retires one; `shipping-methods`, `shopShippingMethods` with the
+price with tax): `shop-shipping` charges the chosen one's price, nothing
+once the goods with tax reach its Free Over; with none set, delivery is
+free; with some, one must be chosen. `shopOrders` lists the customer's
+online invoices with their fulfilment, total with tax, tax and status.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "online-shop" (`shared-fixtures/tests/online-shop.csv`, by `make test-steps`)
-- "the online shop, once a business opens it, lets anyone search its catalog and a verified customer order at their own prices for pickup or delivery, as draft sales invoices staff pick and dispatch" (`backend/test/core-api.test.ts`)
+- "the online shop, once a business opens it, lets anyone search its catalog by every word, sorted and filtered, and a verified customer order at their own prices for pickup or delivery by a shipping method, with the shop's tax, as draft sales invoices staff pick and dispatch" (`backend/test/core-api.test.ts`)
 
 ## The statement of cash flows
 

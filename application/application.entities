@@ -1189,13 +1189,14 @@
           (Code . "async (c, v) => {
                      if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Invalid(t('Enter your name and password.'));
                      const rows = (JSON.parse(v.shopCart || '[]') as Values[]).filter((r) => (r.item ?? '').trim());
-                     const result = await placeShopOrder(c.business, v.shopName.trim(), v.shopPassword, v.fulfilment || 'pickup', v.pickupLocation ?? '', v.deliveryAddress ?? '',
+                     const result = await placeShopOrder(c.business, v.shopName.trim(), v.shopPassword, v.fulfilment || 'pickup', v.pickupLocation ?? '', v.deliveryAddress ?? '', v.shippingMethod ?? '',
                                                          rows.map((r) => ({ item: r.item.trim(), quantity: Number(r.quantity || 0) })));
                      return { message: `${t('Thank you! Your order')} ${result.reference}: ${t('Total')} ${money(result.totalMinor)}` };
                    }")
           (Doc . "/** Places the signed-in customer's order (shopName, shopPassword): the
                    * cart's items and quantities, picked up at a location (pickupLocation)
-                   * or delivered to an address (deliveryAddress) as fulfilment says. */"))
+                   * or delivered to an address (deliveryAddress) by a shipping method
+                   * (shippingMethod) as fulfilment says. */"))
         (postInvoice :Behaviour
           (Code . "async (_c, v) => {
                      await postInvoiceById(Number(v.invoice), v.account, v.taxAccount, v.restock === 'yes');
@@ -1642,6 +1643,25 @@
           (Doc . "/** Adds a return box, or changes one of that name (boxName), to a
                    * jurisdiction's (boxJurisdiction) return: its label (boxLabel), its
                    * formula (boxFormula) and its place (boxOrder). */"))
+        (saveShippingMethod :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.shipMethodName ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the shipping method.'));
+                     const price = (v.shipMethodPrice ?? '').trim() === '' ? '' : String(parseMinorUnits(v.shipMethodPrice));
+                     const freeOver = (v.shipMethodFreeOver ?? '').trim() === '' ? '' : String(parseMinorUnits(v.shipMethodFreeOver));
+                     await setShippingMethod(asBusinessName(c.business), name, price, freeOver);
+                     return { message: `${t('Shipping method saved.')} ${name}` };
+                   }")
+          (Doc . "/** Sets a shipping method (shipMethodName): its price (shipMethodPrice;
+                   * blank retires it) and the order value it is free over
+                   * (shipMethodFreeOver). */"))
+        (saveShopSettings :Behaviour
+          (Code . "async (c, v) => {
+                     await setShopSettings(asBusinessName(c.business), v.shopTaxCode ?? '', v.shopPricesIncludeTax === 'yes' ? 'yes' : 'no', v.shopTitle ?? '', v.shopDescription ?? '', v.shopKeywords ?? '');
+                     return { message: t('Shop settings saved.') };
+                   }")
+          (Doc . "/** Saves how the shop charges tax (shopTaxCode, shopPricesIncludeTax) and
+                   * what it says of itself (shopTitle, shopDescription, shopKeywords). */"))
         (saveTaxAuthority :Behaviour
           (Code . "async (c, v) => {
                      if (!v.authorityJurisdiction || !v.authority) throw new Invalid(t('Choose a jurisdiction and its authority.'));
@@ -2045,19 +2065,22 @@
         (shopSearch :Behaviour
           (Code . "async (c, v) => {
                      if (!c.business) throw new Error(t('Open the shop from its own address.'));
-                     const rows = await shopCatalog(c.business, v.shopSearch ?? '', (v.shopName ?? '').trim(), v.shopPassword ?? '');
+                     const rows = await shopCatalog(c.business, v.shopSearch ?? '', (v.shopName ?? '').trim(), v.shopPassword ?? '', v.shopSort ?? '', v.shopInStock ?? '');
+                     const taxed = rows.some((r) => r.grossMinor !== r.netMinor);
                      return {
-                       title: rows.length === 0 ? t('Nothing found.') : t('Found'),
+                       title: rows.length === 0 ? t('Nothing found.') : `${t('Found')}: ${rows.length}`,
                        lines: rows.map((r) => ({
                          label: r.unit ? `${r.item} (${r.unit})` : r.item,
-                         value: `${money(r.priceMinor)}${r.source !== 'Retail Price' ? ` \u00b7 ${r.source}` : ''}${r.available === null ? '' : ` \u00b7 ${r.available} ${t('in stock')}`}`,
+                         value: `${money(r.grossMinor)}${r.grossMinor !== r.netMinor ? ` (${money(r.netMinor)} ${t('before tax')})` : ''}${r.source !== 'Retail Price' ? ` \u00b7 ${r.source}` : ''}${r.available === null ? '' : r.available > 0 ? ` \u00b7 ${r.available} ${t('in stock')}` : ` \u00b7 ${t('out of stock')}`}`,
                        })),
-                       note: (v.shopName ?? '').trim() ? '' : t('Sign in to see your own prices.'),
+                       note: [taxed ? t('Prices include tax.') : '', (v.shopName ?? '').trim() ? '' : t('Sign in to see your own prices.')].filter(Boolean).join(' '),
                      };
                    }")
-          (Doc . "/** The shop's catalog matching a search (shopSearch), priced for the
-                   * customer signed in (shopName, shopPassword) or at the retail price:
-                   * each item, its unit, price, any price list, and what is in stock. */"))
+          (Doc . "/** The shop's catalog matching every word of a search (shopSearch), in
+                   * an order (shopSort), only what is in stock if asked (shopInStock),
+                   * priced for the customer signed in (shopName, shopPassword) or at the
+                   * retail price: each item, its unit, price with tax (and before, when
+                   * they differ), any price list, and what is in stock. */"))
         (showTaxReturn :Behaviour
           (Code . "async (c, v) => {
                      if (!v.returnJurisdiction || !v.returnFrom || !v.returnTo) throw new Error(t('Choose a jurisdiction and the period.'));
@@ -2652,6 +2675,35 @@
                        legend: hierarchy ? `${chart.business} \\u2014 ${t(hierarchy)} ${t('for Locations')}` : `${chart.business} \\u2014 ${t('Locations')}`,
                      };
                    }")))
+      (heads :Behaviours
+        (Doc . "/** What a public page tells search engines and link previews: its title, description, keywords, address and structured data (JSON-LD). */")
+        (Type . "(c: Context) => Promise<Head>")
+        (shopHead :Behaviour
+          (Code . "async (c) => {
+                     if (!c.business) return {};
+                     const shop = await shopProfile(c.business);
+                     const items = (await shopCatalog(c.business, '', '', '', 'name', '')).slice(0, 50);
+                     const url = `${location.origin}/shop?business=${encodeURIComponent(c.business)}`;
+                     const description = shop.description || `${shop.name}: ${items.slice(0, 8).map((i) => i.item).join(', ')}`;
+                     return {
+                       title: shop.title, description, keywords: shop.keywords, canonical: url, type: 'website',
+                       jsonLd: {
+                         '@context': 'https://schema.org',
+                         '@graph': [
+                           { '@type': 'Store', name: shop.name, description, url, currenciesAccepted: shop.currency, ...(shop.locations ? { areaServed: shop.locations } : {}) },
+                           { '@type': 'ItemList', name: shop.title, itemListElement: items.map((i, n) => ({
+                               '@type': 'ListItem', position: n + 1,
+                               item: { '@type': 'Product', name: i.item, offers: { '@type': 'Offer', price: (i.grossMinor / 100).toFixed(2), priceCurrency: shop.currency,
+                                 availability: i.available === null || i.available > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url } },
+                             })) },
+                         ],
+                       },
+                     };
+                   }")
+          (Doc . "/** The shop's title, description (its own, else its name and first
+                   * items), keywords and address, and structured data: the store and its
+                   * first 50 items as products with their retail price with tax and
+                   * whether they are in stock. */")))
       (lineActions :Behaviours
         (Doc . "/** Saving a list screen's growable rows together. */")
         (Type . "(c: Context, lines: Values[]) => Promise<void>")
@@ -4076,6 +4128,9 @@
         (shopPickup :Behaviour
           (Code . "async (business) => (await shopPickupLocations(business)).map((n) => ({ value: n, label: n }))")
           (Doc . "/** Where an online order can be picked up. */"))
+        (shopShipping :Behaviour
+          (Code . "async (business) => (await shopShippingMethods(business)).map((m) => ({ value: m.name, label: `${m.name} \u2014 ${money(m.grossMinor)}${m.freeOverMinor > 0 ? ` (${t('free over')} ${money(m.freeOverMinor)})` : ''}` }))")
+          (Doc . "/** How an online order can be shipped, each with its price. */"))
         (skills :Behaviour
           (Code . "async (business) => (await listSkills(business)).map((k) => ({ value: k.name, label: k.name }))")
           (Doc . "/** The business's skills. */"))
@@ -9703,24 +9758,27 @@
         (- :Parameter (Name . description)))
       (placeShopOrder :Call
         (Client . placeShopOrder)
-        (Do . (lambda (businessName customer password fulfilment pickupLocation deliveryAddress)
+        (Do . (lambda (businessName customer password fulfilment pickupLocation deliveryAddress shippingMethod)
                 ;; A signed-in customer's online order (shop-order), its lines
-                ;; each an item and a quantity: its reference and total.
+                ;; each an item and a quantity: its reference and total with
+                ;; tax.
                 (let* ((i (shop businessName))
                        (who (shop-customer i customer password))
-                       ((tuple reference total) (core:transaction (core) (lambda () (shop-order i who (string:trim fulfilment) (trimmed pickupLocation) (trimmed deliveryAddress) lines)))))
+                       ((tuple reference total) (core:transaction (core) (lambda () (shop-order i who (string:trim fulfilment) (trimmed pickupLocation) (trimmed deliveryAddress)
+                                                                                              (trimmed shippingMethod) lines)))))
                   (tuple 'row (list reference (num total))))))
         (Lines . "lines.map((l) => [l.item, String(l.quantity)])")
         (Open . yes)
         (Reads . "(f): { reference: string; totalMinor: number } => ({ reference: f[0], totalMinor: Number(f[1]) })")
-        (Sends . "business, customer, password, fulfilment, pickupLocation, deliveryAddress")
-        (Takes . "business: string, customer: string, password: string, fulfilment: string, pickupLocation: string, deliveryAddress: string, lines: { item: string; quantity: number }[]")
+        (Sends . "business, customer, password, fulfilment, pickupLocation, deliveryAddress, shippingMethod")
+        (Takes . "business: string, customer: string, password: string, fulfilment: string, pickupLocation: string, deliveryAddress: string, shippingMethod: string, lines: { item: string; quantity: number }[]")
         (- :Parameter (Name . business))
         (- :Parameter (Name . customer))
         (- :Parameter (Name . password))
         (- :Parameter (Name . fulfilment))
         (- :Parameter (Name . pickupLocation))
-        (- :Parameter (Name . deliveryAddress)))
+        (- :Parameter (Name . deliveryAddress))
+        (- :Parameter (Name . shippingMethod)))
       (posSaleAtTerminalSimple :Call
         (Do . (lambda (businessName locationName terminalName itemName quantity unitPriceMinor transdate)
                 (let ((i (inst session businessName 'undefined)))
@@ -11212,6 +11270,55 @@
                  * that read the session's business (Inventory and Storage, Below Reorder,
                  * the stock listings) need it. */")
         (Takes . "businessName: string"))
+      (setShippingMethod :Call
+        (Client . setShippingMethod)
+        (Do . (lambda (businessName shippingMethod priceMinor freeOverMinor)
+                ;; A way the business ships online orders: its price as listed
+                ;; and what the goods must come to for it to be free (blank,
+                ;; never); set again it changes, no price retires it.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (string:trim shippingMethod)))
+                  (if (blank? n) (refuse #"Name the shipping method."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((m (thing i n (id (branch i #"Shipping Methods")) #"Shipping Method")))
+                        (if (blank? priceMinor)
+                          (relate i (id m) #"Retired" 'true)
+                          (progn
+                            (if (< (n priceMinor) 0) (refuse #"A price is not less than nothing."))
+                            (relate i (id m) #"Retired" 'null)
+                            (relate i (id m) #"Price" (num (n priceMinor)))
+                            (relate i (id m) #"Free Over" (if (blank? freeOverMinor) 'null (num (n freeOverMinor)))))))))
+                  'ok)))
+        (Takes . "business: BusinessName, shippingMethod: string, priceMinor: string, freeOverMinor: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . shippingMethod))
+        (- :Parameter (Name . priceMinor))
+        (- :Parameter (Name . freeOverMinor)))
+      (setShopSettings :Call
+        (Client . setShopSettings)
+        (Do . (lambda (businessName taxCode pricesIncludeTax title description keywords)
+                ;; How the online shop charges tax (a tax code, or none, and
+                ;; whether its prices include it) and what it says of itself to
+                ;; customers and search engines (title, description, keywords).
+                (let* ((i (inst session businessName 'undefined))
+                       (b (core:business i))
+                       (code (string:trim taxCode)))
+                  (if (not (blank? code)) (tax-rate i code))
+                  (core:transaction (core)
+                    (lambda ()
+                      (relate i b #"Shop Tax Code" (if (blank? code) 'null code))
+                      (relate i b #"Shop Prices Include Tax" (if (=:= (string:trim pricesIncludeTax) #"yes") #"yes" #"no"))
+                      (lists:foreach (lambda (kv) (relate i b (element 1 kv) (if (blank? (element 2 kv)) 'null (string:trim (element 2 kv)))))
+                                     (list (tuple #"Shop Title" title) (tuple #"Shop Description" description) (tuple #"Shop Keywords" keywords)))))
+                  'ok)))
+        (Takes . "business: BusinessName, taxCode: string, pricesIncludeTax: string, title: string, description: string, keywords: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . pricesIncludeTax))
+        (- :Parameter (Name . title))
+        (- :Parameter (Name . description))
+        (- :Parameter (Name . keywords)))
       (setStorageCapacity :Call
         (Client . setStorageCapacity)
         (Do . (lambda (businessName locationName dimensions values capacity)
@@ -11428,41 +11535,47 @@
       (shopCatalog :Call
         (As . table)
         (Client . shopCatalog)
-        (Do . (lambda (businessName search customer password)
+        (Do . (lambda (businessName search customer password sort inStock)
                 ;; The shop's catalog (shop-catalog), priced for the customer
-                ;; signed in (shop-customer) or at the retail price for no one.
+                ;; signed in (shop-customer) or at the retail price for no one:
+                ;; each item, unit, price as listed, where it came from, price
+                ;; before tax and with tax, and how many are on hand (blank for
+                ;; a service).
                 (let* ((i (shop businessName))
                        (who (if (blank? customer) #"" (shop-customer i customer password))))
-                  (tuple 'table (list #"item" #"unit" #"priceMinor" #"source" #"available")
-                         (lists:map (lambda (r) (list (element 1 r) (element 2 r) (num (element 3 r)) (element 4 r) (case (element 5 r) ('undefined #"") (q (num q)))))
-                                    (shop-catalog i search who))))))
+                  (tuple 'table (list #"item" #"unit" #"priceMinor" #"source" #"netMinor" #"grossMinor" #"available")
+                         (lists:map (lambda (r) (list (map-get r 'item) (map-get r 'unit) (num (map-get r 'price)) (map-get r 'source) (num (map-get r 'net)) (num (map-get r 'gross))
+                                                      (case (map-get r 'available) ('undefined #"") (q (num q)))))
+                                    (shop-catalog i search who (trimmed sort) (trimmed inStock)))))))
         (Open . yes)
-        (Reads . "(f): { item: string; unit: string; priceMinor: number; source: string; available: number | null } => ({ item: f.item, unit: f.unit, priceMinor: Number(f.priceMinor), source: f.source, available: f.available === '' ? null : Number(f.available) })")
-        (Takes . "business: string, search: string, customer: string, password: string")
+        (Reads . "(f): { item: string; unit: string; priceMinor: number; source: string; netMinor: number; grossMinor: number; available: number | null } => ({ item: f.item, unit: f.unit, priceMinor: Number(f.priceMinor), source: f.source, netMinor: Number(f.netMinor), grossMinor: Number(f.grossMinor), available: f.available === '' ? null : Number(f.available) })")
+        (Takes . "business: string, search: string, customer: string, password: string, sort: string, inStock: string")
         (- :Parameter (Name . business))
         (- :Parameter (Name . search))
         (- :Parameter (Name . customer))
-        (- :Parameter (Name . password)))
+        (- :Parameter (Name . password))
+        (- :Parameter (Name . sort))
+        (- :Parameter (Name . inStock)))
       (shopOrders :Call
         (As . table)
         (Client . shopOrders)
         (Do . (lambda (businessName customer password)
                 ;; A signed-in customer's online orders, newest first: each
                 ;; reference, day, how it is fulfilled (where picked up, or the
-                ;; address), total, and whether it is still being prepared
-                ;; (draft) or sent (posted).
+                ;; address), total with tax, the tax, and whether it is still
+                ;; being prepared (draft) or sent (posted).
                 (let* ((i (shop businessName))
                        (who (shop-customer i customer password)))
-                  (tuple 'table (list #"reference" #"date" #"fulfilment" #"where" #"totalMinor" #"status")
+                  (tuple 'table (list #"reference" #"date" #"fulfilment" #"where" #"totalMinor" #"taxMinor" #"status")
                          (lists:filtermap (lambda (inv)
                                             (if (=/= (map-get inv 'counterparty) who) 'false
                                               (let ((n (map-get inv 'id)))
                                                 (tuple 'true (list (map-get inv 'reference) (map-get inv 'date) (value-or n #"Fulfilment" #"")
                                                                    (value-or n #"Pickup Location" (value-or n #"Delivery Address" #""))
-                                                                   (num (map-get inv 'total)) (map-get inv 'status))))))
+                                                                   (num (+ (map-get inv 'total) (map-get inv 'tax))) (num (map-get inv 'tax)) (map-get inv 'status))))))
                                           (invoices i #"AR" #"online"))))))
         (Open . yes)
-        (Reads . "(f): { reference: string; date: string; fulfilment: string; where: string; totalMinor: number; status: string } => ({ reference: f.reference, date: f.date, fulfilment: f.fulfilment, where: f.where, totalMinor: Number(f.totalMinor), status: f.status })")
+        (Reads . "(f): { reference: string; date: string; fulfilment: string; where: string; totalMinor: number; taxMinor: number; status: string } => ({ reference: f.reference, date: f.date, fulfilment: f.fulfilment, where: f.where, totalMinor: Number(f.totalMinor), taxMinor: Number(f.taxMinor), status: f.status })")
         (Takes . "business: string, customer: string, password: string")
         (- :Parameter (Name . business))
         (- :Parameter (Name . customer))
@@ -11477,6 +11590,40 @@
                 (let ((i (shop businessName)))
                   (tuple 'table (list #"name") (lists:map (lambda (l) (list (name l))) (lists:sort (lambda (a b) (=< (name a) (name b))) (locations-of i)))))))
         (Open . yes)
+        (Takes . "business: string")
+        (- :Parameter (Name . business)))
+      (shopProfile :Call
+        (Client . shopProfile)
+        (Do . (lambda (businessName)
+                ;; What the shop says of itself, for its page and for search
+                ;; engines: the business's name, the shop's title (the name when
+                ;; none), description and keywords, its home currency, whether
+                ;; its prices include tax and under what tax code, and its
+                ;; locations.
+                (let* ((i (shop businessName))
+                       (b (core:business i))
+                       (n (name (core:get (core) b))))
+                  (tuple 'row (list n (value-or b #"Shop Title" n) (value-or b #"Shop Description" #"") (value-or b #"Shop Keywords" #"")
+                                    (home-currency i) (value-or b #"Shop Prices Include Tax" #"no") (value-or b #"Shop Tax Code" #"")
+                                    (cat (lists:join #", " (lists:sort (lists:map (lambda (l) (name l)) (locations-of i))))))))))
+        (Open . yes)
+        (Reads . "(f): { name: string; title: string; description: string; keywords: string; currency: string; pricesIncludeTax: boolean; taxCode: string; locations: string } => ({ name: f[0], title: f[1], description: f[2], keywords: f[3], currency: f[4], pricesIncludeTax: f[5] === 'yes', taxCode: f[6], locations: f[7] })")
+        (Takes . "business: string")
+        (- :Parameter (Name . business)))
+      (shopShippingMethods :Call
+        (As . table)
+        (Client . shopShippingMethods)
+        (Do . (lambda (businessName)
+                ;; How an online order can be delivered (shipping-methods): each
+                ;; method's name, price as listed, with tax (shop-taxed), and
+                ;; what the goods must come to for it to be free (0 never).
+                (let ((i (shop businessName)))
+                  (tuple 'table (list #"name" #"priceMinor" #"grossMinor" #"freeOverMinor")
+                         (lists:map (lambda (m) (let (((tuple net tax) (shop-taxed i (map-get m 'price))))
+                                                  (list (map-get m 'name) (num (map-get m 'price)) (num (+ net tax)) (num (map-get m 'free-over)))))
+                                    (shipping-methods i))))))
+        (Open . yes)
+        (Reads . "(f): { name: string; priceMinor: number; grossMinor: number; freeOverMinor: number } => ({ name: f.name, priceMinor: Number(f.priceMinor), grossMinor: Number(f.grossMinor), freeOverMinor: Number(f.freeOverMinor) })")
         (Takes . "business: string")
         (- :Parameter (Name . business)))
       (stageAPPayment :Call
@@ -17676,6 +17823,15 @@
                                     (if (=:= (funcall v #"Delivered") #"") #"shipped" #"delivered")
                                     (funcall v #"Delivered") (or-zero (number-of (id n) #"Freight")))))
                          (things (id root) #"Shipment")))))))))
+      (shipping-methods :Function
+        (Do . (lambda (i)
+                ;; The business's shipping methods not retired, by price then
+                ;; name: each a map name, price and free-over (0 for never).
+                (lists:sort (lambda (a b) (=< (tuple (map-get a 'price) (map-get a 'name)) (tuple (map-get b 'price) (map-get b 'name))))
+                            (lists:filtermap (lambda (m) (if (is (id m) #"Retired") 'false
+                                                           (tuple 'true (map 'name (name m) 'price (or-zero (number-of (id m) #"Price"))
+                                                                             'free-over (or-zero (number-of (id m) #"Free Over"))))))
+                                             (things (id (branch i #"Shipping Methods")) #"Shipping Method"))))))
       (shop :Function
         (Do . (lambda (business-name)
                 ;; The business its online shop serves, in its Actual ledger,
@@ -17687,28 +17843,48 @@
                     (refuse #"This business does not take orders online."))
                   (instance (value (id b) #"Online Shop User") (name b) #"Actual")))))
       (shop-catalog :Function
-        (Do . (lambda (i search customer)
-                ;; What the shop offers: each item whose name or barcode holds
-                ;; SEARCH (any case; everything when blank), its unit, its price
-                ;; to the customer (price-for; the retail price for no one) and
-                ;; where that came from, and how many are on hand in all the
-                ;; business's locations (undefined for a service). Items with
-                ;; no price are left out.
-                ;; [#(Item Unit Price Source Available)].
+        (Do . (lambda (i search customer sort in-stock)
+                ;; What the shop offers: each item every word of SEARCH (any
+                ;; case; everything when blank) is found in its words
+                ;; (shop-words: name, barcode, unit, and its values in the
+                ;; business's hierarchies), with no price left out; only those
+                ;; on hand when IN-STOCK is yes. Each its unit, its price to the
+                ;; customer as listed (price-for; the retail price for no one)
+                ;; and where that came from, that price with and without tax
+                ;; (shop-taxed), and how many are on hand in all the business's
+                ;; locations (undefined for a service). In order of SORT: price
+                ;; (cheapest first), price-desc, name, or by relevance (the name
+                ;; starting with the search, then holding it, then the rest),
+                ;; then name. [map].
                 (let* ((wanted (string:lowercase (string:trim search)))
+                       (words (string:lexemes wanted (list 32 9)))
                        (held (lists:foldl (lambda (g acc) (lists:foldl (lambda (r a) (maps:update_with (element 1 r) (lambda (q) (+ q (element 2 r))) (element 2 r) a)) acc (element 2 g)))
-                                          (map) (inventory-listing i))))
-                  (lists:filtermap
-                    (lambda (it)
-                      (let ((n (name it)))
-                        (if (andalso (=/= wanted #"")
-                                     (=:= (string:find (string:lowercase n) wanted) 'nomatch)
-                                     (=:= (string:find (string:lowercase (value-or (id it) #"Barcode" #"")) wanted) 'nomatch))
-                          'false
-                          (let (((tuple price source) (price-for i n customer 1 (today))))
-                            (if (not (is_number price)) 'false
-                              (tuple 'true (tuple n (value-or (id it) #"Unit Of Measure" #"") price source (if (storable? it) (maps:get n held 0) 'undefined))))))))
-                    (lists:sort (lambda (a b) (=< (name a) (name b))) (items-of i)))))))
+                                          (map) (inventory-listing i)))
+                       (hierarchies (hierarchies-of i))
+                       (found
+                         (lists:filtermap
+                           (lambda (it)
+                             (let* ((n (name it))
+                                    (hay (string:lowercase (cat (lists:join #" " (shop-words it hierarchies))))))
+                               (if (not (lists:all (lambda (w) (=/= (string:find hay w) 'nomatch)) words)) 'false
+                                 (let* (((tuple price source) (price-for i n customer 1 (today)))
+                                        (available (if (storable? it) (maps:get n held 0) 'undefined)))
+                                   (if (orelse (not (is_number price)) (andalso (=:= in-stock #"yes") (not (andalso (is_number available) (> available 0))))) 'false
+                                     (let (((tuple net tax) (shop-taxed i price)))
+                                       (tuple 'true (map 'item n 'unit (value-or (id it) #"Unit Of Measure" #"") 'price price 'source source
+                                                         'net net 'gross (+ net tax) 'available available
+                                                         'rank (let ((ln (string:lowercase n)))
+                                                                 (cond ((=:= wanted #"") 2)
+                                                                       ((=:= (string:prefix ln wanted) 'nomatch) (if (=:= (string:find ln wanted) 'nomatch) 2 1))
+                                                                       ('true 0)))))))))))
+                           (items-of i))))
+                  (lists:sort (lambda (a b)
+                                (case sort
+                                  (#"price" (=< (tuple (map-get a 'gross) (map-get a 'item)) (tuple (map-get b 'gross) (map-get b 'item))))
+                                  (#"price-desc" (=< (tuple (- (map-get a 'gross)) (map-get a 'item)) (tuple (- (map-get b 'gross)) (map-get b 'item))))
+                                  (#"name" (=< (map-get a 'item) (map-get b 'item)))
+                                  (_ (=< (tuple (map-get a 'rank) (map-get a 'item)) (tuple (map-get b 'rank) (map-get b 'item))))))
+                              found)))))
       (shop-customer :Function
         (Do . (lambda (i customer password)
                 ;; A customer registered at the terminal, signed in by name and
@@ -17723,15 +17899,16 @@
                   (if (=:= (existing i #"Contacts" n) 'undefined) (create-contact i n #"Customer"))
                   n))))
       (shop-order :Function
-        (Do . (lambda (i customer fulfilment pickup address lines)
+        (Do . (lambda (i customer fulfilment pickup address shipping lines)
                 ;; A customer's online order: a draft sales invoice from the
-                ;; online source (WEB-<date>-<n>), each line an item at the
-                ;; customer's price for its quantity (price-for), with
-                ;; Delivery (an item of that name, if the business sells one)
-                ;; when it is to be delivered; marked how it is to be fulfilled
-                ;; (Fulfilment pickup, at a Pickup Location; or delivery, to a
-                ;; Delivery Address) so staff pick and dispatch it. #(Reference
-                ;; Total).
+                ;; online source (WEB-<date>-<n>) under the shop's tax code,
+                ;; each line an item at the customer's price for its quantity
+                ;; (price-for), before tax and its tax (shop-taxed); delivered,
+                ;; with the chosen shipping method's charge (shop-shipping);
+                ;; marked how it is to be fulfilled (Fulfilment pickup, at a
+                ;; Pickup Location; or delivery, to a Delivery Address, by a
+                ;; Shipping Method) so staff pick and dispatch it. #(Reference
+                ;; Total), the total with tax.
                 (if (not (lists:member fulfilment (list #"pickup" #"delivery"))) (refuse #"An order is picked up or delivered."))
                 (if (andalso (=:= fulfilment #"pickup") (blank? pickup)) (refuse #"Choose where to pick the order up."))
                 (if (andalso (=:= fulfilment #"delivery") (blank? address)) (refuse #"Give the address to deliver to."))
@@ -17743,18 +17920,61 @@
                                                                (q (if (andalso (> q 0) (not (blank? item))) (tuple 'true (tuple (string:trim item) q)) 'false)))))
                                                 lines))
                        (_ (if (=:= wanted '()) (refuse #"Add something to the order.")))
-                       (delivery (if (andalso (=:= fulfilment #"delivery") (=/= (existing i #"Items" #"Delivery") 'undefined)) (list (tuple #"Delivery" 1)) '()))
-                       (priced (lists:map (lambda (w) (let* (((tuple item q) w)
-                                                             ((tuple price _) (price-for i item customer q date)))
-                                                        (if (not (is_number price)) (refuse (cat (list #"\"" item #"\" has no price."))))
-                                                        (map 'description item 'quantity q 'unit-price price 'amount (round-half-up (* q price)) 'tax 0 'item item)))
-                                          (++ wanted delivery)))
+                       (goods (lists:map (lambda (w) (let* (((tuple item q) w)
+                                                            ((tuple price _) (price-for i item customer q date)))
+                                                       (if (not (is_number price)) (refuse (cat (list #"\"" item #"\" has no price."))))
+                                                       (let (((tuple net tax) (shop-taxed i (round-half-up (* q price)))))
+                                                         (map 'description item 'quantity q 'unit-price price 'amount net 'tax tax 'item item))))
+                                         wanted))
+                       (charge (if (=:= fulfilment #"delivery")
+                                 (shop-shipping i shipping (sum (lambda (g) (+ (map-get g 'amount) (map-get g 'tax))) goods))
+                                 'undefined))
+                       (priced (++ goods (case charge
+                                           ('undefined '())
+                                           ((tuple method 0) '())
+                                           ((tuple method listed) (let (((tuple net tax) (shop-taxed i listed)))
+                                                                    (list (map 'description (cat (list #"Shipping: " method)) 'quantity 'undefined 'unit-price 'undefined
+                                                                               'amount net 'tax tax 'item 'undefined)))))))
                        (reference (free-web-reference i date 1))
-                       (made (create-invoice i #"AR" reference customer date #"online" priced 'undefined))
+                       (code (value-or (core:business i) #"Shop Tax Code" #""))
+                       (made (create-invoice i #"AR" reference customer date #"online" priced code))
                        (node (map-get made 'id)))
                   (relate i node #"Fulfilment" fulfilment)
                   (if (=:= fulfilment #"pickup") (relate i node #"Pickup Location" (string:trim pickup)) (relate i node #"Delivery Address" (string:trim address)))
-                  (tuple reference (sum (lambda (p) (map-get p 'amount)) priced))))))
+                  (case charge ((tuple method _) (relate i node #"Shipping Method" method)) (_ 'ok))
+                  (tuple reference (sum (lambda (p) (+ (map-get p 'amount) (map-get p 'tax))) priced))))))
+      (shop-shipping :Function
+        (Do . (lambda (i chosen goods)
+                ;; What delivery costs by a shipping method of the business
+                ;; (Shipping Methods; shipping-methods), as listed: its Price,
+                ;; nothing once the goods (with tax) come to its Free Over, if it
+                ;; has one. With no methods, delivery is free; with some, one
+                ;; must be chosen. #(Method Listed), or undefined.
+                (case (shipping-methods i)
+                  ('() 'undefined)
+                  (methods
+                   (case (lists:search (lambda (m) (=:= (map-get m 'name) (string:trim chosen))) methods)
+                     ((tuple 'value m) (tuple (map-get m 'name)
+                                              (if (andalso (> (map-get m 'free-over) 0) (>= goods (map-get m 'free-over))) 0 (map-get m 'price))))
+                     ('false (refuse #"Choose how to ship the order."))))))))
+      (shop-taxed :Function
+        (Do . (lambda (i listed)
+                ;; A listed amount split into what is before tax and the tax,
+                ;; by the shop's tax code (Shop Tax Code; none, no tax): out of
+                ;; it when the shop's prices include tax (Shop Prices Include
+                ;; Tax yes), else on top of it. #(Net Tax).
+                (let* ((b (core:business i))
+                       (code (value-or b #"Shop Tax Code" #""))
+                       (rate (if (blank? code) 0 (element 2 (tax-rate i code)))))
+                  (if (=:= (value-or b #"Shop Prices Include Tax" #"no") #"yes")
+                    (let ((tax (round-half-up (/ (* listed rate) (+ 10000 rate))))) (tuple (- listed tax) tax))
+                    (tuple listed (tax-on listed rate)))))))
+      (shop-words :Function
+        (Do . (lambda (it hierarchies)
+                ;; The words an item is found by in the shop: its name, barcode
+                ;; and unit, and its value in each hierarchy.
+                (++ (list (name it) (value-or (id it) #"Barcode" #"") (value-or (id it) #"Unit Of Measure" #""))
+                    (lists:filtermap (lambda (h) (case (related (id it) (name h)) ('undefined 'false) (v (tuple 'true (name v))))) hierarchies)))))
       (shown :Function
         (Do . (lambda (n)
                 ;; A node that is part of the tree: a thing, or a folder (it relates
@@ -18999,6 +19219,7 @@
       (Screen (Ordered > /Root/Active))
       (Section)
       (Shipment)
+      ("Shipping Method")
       (Skill)
       ("Staged Entry")
       ("Staged Line")
@@ -25918,6 +26139,7 @@
         ("Business Query" . business)
         ("Fieldset Class" . card-legend)
         (Frame . terminal-wrap)
+        (Head . shopHead)
         (Intro . "Find what you want, add it to your order, and pick it up or have it delivered. Sign in with the name and password you registered with; your own prices show once you do.")
         (Template . forms)
         (Title . Shop)
@@ -25944,6 +26166,14 @@
           (Name . deliveryAddress)
           (Placeholder . "Street, suburb, postcode")
           ("When Param" . fulfilment))
+        (- :Field
+          (Choices . shopShipping)
+          (Control . select)
+          (Default . first)
+          (In . delivery)
+          (Label . "Ship by")
+          (Name . shippingMethod)
+          ("When Param" . fulfilment))
         (- :Section
           (Kept . yes)
           (Name . find)
@@ -25951,7 +26181,17 @@
           ("Result Class" . "card shop-results")
           ("Submit Label" . Search)
           (Title . Find)
-          (a0 :Field (Label . "Search for") (Name . shopSearch) (Placeholder . "e.g. cola")))
+          (a0 :Field (Label . "Search for") (Name . shopSearch) (Placeholder . "e.g. cola 375ml"))
+          (a1 :Field
+            (Control . select)
+            (Label . "Sort by")
+            (Name . shopSort)
+            (Options . "relevance=Best_match price=Price_low_to_high price-desc=Price_high_to_low name=Name"))
+          (a2 :Field
+            (Control . select)
+            (Label . "Only in stock")
+            (Name . shopInStock)
+            (Options . "no=No yes=Yes")))
         (- :Section
           (Action . placeOrder)
           (Lines . emptyCart)
@@ -25977,7 +26217,59 @@
             (Control . select)
             (Label . "Shop open")
             (Name . shopOpen)
-            (Options . "no=Closed yes=Open"))))
+            (Options . "no=Closed yes=Open")))
+        (- :Section
+          (Action . saveShopSettings)
+          (Name . shopSettings)
+          ("Needs Role" . Administrator)
+          ("Submit Label" . "Save the settings")
+          (Title . "Tax and search engines (staff)")
+          (a0 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Shop tax code")
+            (Name . shopTaxCode))
+          (a1 :Field
+            (Control . select)
+            (Label . "Prices include tax")
+            (Name . shopPricesIncludeTax)
+            (Options . "yes=Yes no=No"))
+          (a2 :Field
+            (Hint . "Shown in the browser tab and by search engines; the business's name when blank.")
+            (Label . "Shop title")
+            (Name . shopTitle))
+          (a3 :Field
+            (Hint . "A sentence or two search engines show under the title.")
+            (Label . "Shop description")
+            (Name . shopDescription))
+          (a4 :Field
+            (Label . "Shop keywords")
+            (Name . shopKeywords)
+            (Placeholder . "e.g. drinks, snacks, Brisbane")))
+        (- :Section
+          (Action . saveShippingMethod)
+          (Name . shipping)
+          ("Needs Role" . Administrator)
+          ("Submit Label" . "Save the method")
+          (Title . "Shipping methods (staff)")
+          (a0 :Field
+            (Label . "Shipping method")
+            (Name . shipMethodName)
+            (Placeholder . "e.g. Standard post")
+            (Reset . yes))
+          (a1 :Field
+            (Hint . "Blank retires the method.")
+            (Label . "Shipping price")
+            (Name . shipMethodPrice)
+            (Placeholder . "e.g. 9.95")
+            (Reset . yes))
+          (a2 :Field
+            (Hint . "Free once the order comes to this; blank for never.")
+            (Label . "Free over")
+            (Name . shipMethodFreeOver)
+            (Placeholder . "e.g. 100.00")
+            (Reset . yes))))
       ("/stock" :Screen
         (Intro . "Purchase and Sales Orders are commitments only \u2014 placing one never touches a real account. Fulfilling one (a Stock Receipt or Dispatch) is what actually posts to the ledger.")
         (Template . tiles)

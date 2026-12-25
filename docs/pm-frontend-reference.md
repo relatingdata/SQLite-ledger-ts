@@ -718,7 +718,17 @@ delivery (an address), are the screen's fields. **Find** searches
 section of items and quantities (`lineLoads.emptyCart`) placed by
 `formActions.placeOrder` (`placeShopOrder`); **Your orders** lists them
 (`formOutcomes.shopOrderHistory`, `shopOrders`); an Administrator opens
-or closes the shop (`formActions.openShop`, `setOnlineShop`).
+or closes the shop (`formActions.openShop`, `setOnlineShop`), sets its
+tax and what it says to search engines (`formActions.saveShopSettings`,
+`setShopSettings`, tax codes from `sources.taxRates`) and its shipping
+methods (`formActions.saveShippingMethod`, `setShippingMethod`), which
+delivery chooses from (`sources.shopShipping`, `shopShippingMethods`).
+Search takes a sort and an in-stock filter and shows prices with tax,
+and before tax when they differ. The page's head (`Head`,
+`heads.shopHead`, `shopProfile` and `shopCatalog`) carries the shop's
+title, description, keywords, canonical address, Open Graph tags and
+JSON-LD: a schema.org Store and an ItemList of its first 50 items as
+Products with Offers (price with tax, in or out of stock).
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "online-shop" (`shared-fixtures/tests/online-shop.csv`)

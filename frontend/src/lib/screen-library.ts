@@ -340,6 +340,10 @@ import {
   placeShopOrder,
   shopOrders,
   setOnlineShop,
+  shopProfile,
+  shopShippingMethods,
+  setShippingMethod,
+  setShopSettings,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,
@@ -1010,6 +1014,15 @@ export interface ProposalRow {
   credit: string;
 }
 /** A heading and the items under it. */
+/** What a public page tells search engines and link previews. */
+export interface Head {
+  title?: string;
+  description?: string;
+  keywords?: string;
+  canonical?: string;
+  type?: string;
+  jsonLd?: unknown;
+}
 export interface Listing {
   heading: string;
   items: string[];
