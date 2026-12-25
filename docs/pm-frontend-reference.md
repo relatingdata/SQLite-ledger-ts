@@ -543,6 +543,16 @@ so when another is chosen.
 Tests (*Testing: Unit*, "Running the tests"):
 - "stock-movement-by-hierarchy" (`shared-fixtures/tests/stock-movement-by-hierarchy.csv`)
 
+## `/arap/landed-costs` — landed costs (generated)
+
+Lists the ledger's landed costs (`formRecords.landedCosts`) and lands one
+(`formActions.landCost`: the purchase invoice's reference, the payee from
+`sources.providers`, the amount, a tax code from `sources.taxRates`, the
+spread from `sources.landedBases`, the day and the bill's reference).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "landed-costs" (`shared-fixtures/tests/landed-costs.csv`)
+
 ## `/arap/picking` — Pick and Dispatch
 
 Generated from the forms template. An invoice (`sources.draftSales`,

@@ -127,6 +127,23 @@ received later forms new layers on top of that one.
 > of working out the cost of trading stock; check with your accountant
 > how your business must value its stock for tax.
 
+### Landed costs: freight, duty and insurance
+
+What it cost to bring goods in is part of what they cost. **Landed
+Costs** (under Purchases) takes the purchase invoice the goods came on,
+who billed the freight, duty or insurance, the amount (net of any tax
+claimed back) and its tax code. The bill is posted on account from that
+provider, so it is paid like any other bill, and the amount is spread
+over the invoice's goods by their value or by their quantity. What is
+still on hand takes its share into stock, so it is in the cost when it
+is sold; what has already been sold takes its share straight into cost
+of goods sold. Both are the goods' own location and item accounts, so
+the Gross Profit report shows margins after freight. For example, 10 rum
+bought at $30.00 and 10 gin at $10.00 on one invoice, 5 rum sold, then
+$80.00 of freight by value: the rum's share is $60.00, $30.00 into
+stock and $30.00 into cost of goods sold; the gin's $20.00 all into
+stock.
+
 ## Storage space: how much room is left
 
 Each location's physical storage space is kept too, as a count of its own,

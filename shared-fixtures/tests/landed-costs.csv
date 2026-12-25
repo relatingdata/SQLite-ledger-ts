@@ -1,0 +1,18 @@
+# Landed costs: 10 rum bought on account at $30.00 into a location, 5
+# sold, then $60.00 of freight billed by a shipper and landed on the
+# rum: half is still on hand, so $30.00 goes into stock and $30.00 into
+# cost of goods sold; the shipper is owed $60.00 and Landed Costs clears.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Set","item","Rum"
+"Include","../common/item.csv"
+"Set","provider","Distillery"
+"Include","../common/provider.csv"
+"Create Provider","${business}","Shipper","Provider"
+"Purchase Goods On Account","${business}","Actual","B-1","Distillery","","${location}","Rum","10","3000"
+"Cash Sale","${business}","${location}","Rum","5","6000","Actual"
+"Land Cost","${business}","Actual","B-1","Shipper","6000","","value","","FRT-1"
+"Page Shows","table","FRT-1"
+"Page Shows","table","30.00"
+"Check Account Balance","${business}","Actual","Shipper","-6000","@api"
+"Check Account Balance","${business}","Actual","Landed Costs","0","@api"

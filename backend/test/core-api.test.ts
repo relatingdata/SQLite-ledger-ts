@@ -687,6 +687,36 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('a landed cost is billed on account and spread over the goods of a purchase invoice by value or quantity, into stock for what is on hand and cost of goods sold for what is sold', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Landed', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Landed', 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createUncategorizedItem', '', 'Rum');
+  await ok('createUncategorizedItem', '', 'Gin');
+  await ok('createProviderSimple', 'Landed', 'Distillery', '');
+  await ok('createProviderSimple', 'Landed', 'Shipper', '');
+  const lines = [['Rum', '10', '3000', '30000', '0', 'Rum'], ['Gin', '10', '1000', '10000', '0', 'Gin']];
+  const r = await callCore([['postOnAccountInvoice', 'AP', 'Landed', 'Actual', 'B-1', 'Distillery', '2026-12-01', 'Spirits', 'Store', '', ''].map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+  assert.equal(r.status, 200, r.body);
+  await ok('cashSaleSimple', '', 'Store', 'Rum', '5', '6000', '');
+  // $80 of freight by value: rum $60 (half sold, so $30 to cost of goods
+  // sold), gin $20; then $20 of duty by quantity, $10 each.
+  assert.equal(await ok('addLandedCost', 'Landed', 'Actual', 'B-1', 'Shipper', '8000', '', '', '2026-12-02', ''), 'ok,LANDED-B-1');
+  assert.equal(await ok('addLandedCost', 'Landed', 'Actual', 'B-1', 'Shipper', '2000', '', 'quantity', '2026-12-02', 'DUTY-1'), 'ok,DUTY-1');
+  assert.deepEqual(readCsv((await ok('listLandedCosts', 'Landed', 'Actual')).slice(3)).map((l) => [l.reference, l.amount, l.basis, l.kept, l.sold]),
+    [['LANDED-B-1', '8000', 'value', '5000', '3000'], ['DUTY-1', '2000', 'quantity', '1500', '500']]);
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Landed', 'Actual', account, ''))[1]);
+  assert.deepEqual([await balance('Shipper'), await balance('Landed Costs')], [-10000, 0]);
+  const tb = await ok('getTrialBalance');
+  for (const line of [/,Rum,,18500,0,/, /,Gin,,13000,0,/]) assert.match(tb, line);
+  // The rest of the rum now costs $185.00 when sold.
+  await ok('cashSaleSimple', '', 'Store', 'Rum', '5', '6000', '');
+  assert.match(await ok('getTrialBalance'), /,Rum,,37000,0,/);
+  assert.equal((await call(token, 'addLandedCost', 'Landed', 'Actual', 'B-9', 'Shipper', '100', '', '', '', '')).status, 404);
+});
+
 test('a customer on a price list pays the lowest of its prices that fit the quantity and the day, else the retail price, at the till too', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

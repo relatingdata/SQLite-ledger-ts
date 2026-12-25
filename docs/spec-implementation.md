@@ -88,7 +88,7 @@ application's own screens.
   Depreciation Prototype, Doubtful Debt Rule, Entry, Exchange Rate, FBT
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
   Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
-  Card, Language, Ledger, Line, Loan, Location, Location Rule, Menu
+  Card, Landed Cost, Language, Ledger, Line, Loan, Location, Location Rule, Menu
   Link, Menu Override, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
   Phone Type, Plant, Posting, Prepayment, Price, Price List, Product Shape, Profit Share,
   Project, Prototype, Question, Reconciliation, Record, Recurring
@@ -269,7 +269,7 @@ interpreter.
     bad-debt-write-off, bank-items, carried-adjustment, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,
     currency-sale, depreciation, doubtful-debt-provision, fbt-liability,
-    freight, income-tax-provision, invoicing, job-close, loan-accrual,
+    freight, income-tax-provision, invoicing, job-close, landed-cost, loan-accrual,
     loan-drawdown, loan-repayment, on-account, opening,
     opening-correction, order, profit-allocation, proposal,
     proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
@@ -663,6 +663,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addContactDetailType` | `businessName`, `listName`, `typeName`, `headerAccount` | row |
 | `addItemGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addItemSourceSimple` | `itemName`, `providerName`, `priceMinor`, `preferred` | row |
+| `addLandedCost` | `businessName`, `ledger`, `invoiceReference`, `payee`, `amountMinor`, `taxCode`, `basis`, `date`, `reference` | row |
 | `addLocationGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addLocationRule` | `businessName`, `use`, `hierarchyName`, `fromValue`, `toValue`, `sameValue` | row |
 | `addOrUpdateItemSource` | `itemName`, `manufacturerName`, `vendorName`, `vendorSku`, `vendorUpc`, `priceMinor`, `currency`, `packageQuantity`, `isPreferred`, `preferenceNotes`, `leadTimeDays` | row |
@@ -947,6 +948,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listItemSources` | `itemName` | table |
 | `listJobs` | `businessName` | table |
 | `listJournalEntries` | `businessName`, `ledger`, `limit`, `offset` | row |
+| `listLandedCosts` | `businessName`, `ledger` | table |
 | `listLiveProjects` | `businessName` | table |
 | `listLoans` | `businessName`, `ledger` | table |
 | `listLocationRules` | `businessName` | table |
@@ -1010,6 +1012,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `proposeSalesInvoices` | `businessName`, `ledger` | table |
 | `provideDoubtfulDebts` | `businessName`, `ledger`, `asOfDate` | row |
 | `provideIncomeTax` | `businessName`, `ledger`, `yearEnd` | row |
+| `purchaseGoodsOnAccountSimple` | `businessName`, `ledger`, `reference`, `providerName`, `invoiceDate`, `locationName`, `itemName`, `quantity`, `unitCostMinor` | row |
 | `receiveFromCustomerSimple` | `businessName`, `customerName`, `reference`, `amountMinor` | row |
 | `receiveIntoStorageStock` | `locationName`, `businessName`, `ledger`, `reference`, `itemName`, `quantity`, `transdate`, `combinationValues`, `combinationShape` | row |
 | `receiveItems` | `locationName`, `businessName`, `ledger`, `reference`, `itemName`, `quantity`, `transdate`, `combinationValues`, `combinationShape` | row |

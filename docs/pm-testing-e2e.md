@@ -852,6 +852,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "accruals" (`shared-fixtures/tests/accruals.csv`)
 - "gross-profit" (`shared-fixtures/tests/gross-profit.csv`)
 - "price-lists" (`shared-fixtures/tests/price-lists.csv`)
+- "landed-costs" (`shared-fixtures/tests/landed-costs.csv`)
 - "prepayments" (`shared-fixtures/tests/prepayments.csv`)
 - "fringe-benefits" (`shared-fixtures/tests/fringe-benefits.csv`)
 - "shipping" (`shared-fixtures/tests/shipping.csv`)

@@ -1043,6 +1043,19 @@
                    }")
           (Doc . "/** A stores card for the job chosen (job): an item (cardItem) issued
                    * from a location (cardLocation), a quantity, a reference and a date. */"))
+        (landCost :Behaviour
+          (Code . "async (c, v) => {
+                     const amountMinor = parseMinorUnits(v.landedAmount ?? '');
+                     if (!(v.landedInvoice ?? '').trim() || !v.landedPayee || !amountMinor || amountMinor <= 0)
+                       throw new Invalid(t('Enter the purchase invoice, who is paid and the amount.'));
+                     const reference = await addLandedCost(asBusinessName(c.business), asLedgerName(c.ledger), v.landedInvoice.trim(), v.landedPayee, String(amountMinor),
+                                                           v.landedTaxCode ?? '', v.landedBasis ?? 'value', v.landedDate ?? '', (v.landedReference ?? '').trim());
+                     return { message: `${t('Landed.')} ${reference}` };
+                   }")
+          (Doc . "/** Lands a cost (landedAmount, taxed by landedTaxCode) billed by a
+                   * provider (landedPayee) on the goods of a purchase invoice
+                   * (landedInvoice), spread by value or quantity (landedBasis), on a day
+                   * (landedDate), as a reference (landedReference). */"))
         (leaveStockTake :Behaviour
           (Code . "async () => ({ takeId: '' })")
           (Doc . "/** Leaves the stock take, to start a different one. */"))
@@ -2188,6 +2201,13 @@
                        key: j.name, title: j.name, values: {}, options: {}, readonly: true,
                        cells: { name: j.name, customer: j.customer, status: j.status === 'closed' ? t('Closed') : t('Open'), materials: amount(j.materials_minor), labour: amount(j.labour_minor), cost: amount(j.cost_minor) },
                      }))"))
+        (landedCosts :Behaviour
+          (Code . "async (c) =>
+                     (await listLandedCosts(asBusinessName(c.business), asLedgerName(c.ledger))).map((l) => ({
+                       key: l.reference, title: l.reference, values: {}, options: {}, readonly: true,
+                       cells: { reference: l.reference, invoice: l.invoice, payee: l.payee, amount: money(l.amount), basis: t(l.basis === 'quantity' ? 'By quantity' : 'By value'), kept: money(l.kept), sold: money(l.sold) },
+                     }))")
+          (Doc . "/** The ledger's landed costs, what went to stock and what to cost of goods sold. */"))
         (listPriceRows :Behaviour
           (Code . "async (c) =>
                      (await getPriceListPrices(asBusinessName(c.business), '')).map((p, i) => ({
@@ -3828,6 +3848,9 @@
                    * not a child, and is not offered. Each names its number and, when it
                    * has one, its currency. And each item, by its name: its Inventory
                    * with no location, as the backend takes it (account-named). */"))
+        (landedBases :Behaviour
+          (Code . "async () => [{ value: 'value', label: 'By value' }, { value: 'quantity', label: 'By quantity' }]")
+          (Doc . "/** How a landed cost is spread: by the goods' value or quantity. */"))
         (languages :Behaviour
           (Code . "async () => (await getLanguages()).map((l) => ({ value: l.name, label: l.name }))")
           (Doc . "/** The languages, by name. */"))
@@ -4755,6 +4778,26 @@
         (- :Parameter (Name . providerName) (Type . text))
         (- :Parameter (Name . priceMinor) (Type . text))
         (- :Parameter (Name . preferred) (Type . text)))
+      (addLandedCost :Call
+        (Client . addLandedCost)
+        (Do . (lambda (businessName ledger invoiceReference payee amountMinor taxCode basis date reference)
+                ;; Freight, duty or insurance made part of the cost of goods
+                ;; bought on a purchase invoice (land-cost).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (land-cost i (string:trim invoiceReference) (trimmed payee) (n amountMinor) (trimmed taxCode)
+                                                            (trimmed basis) (trimmed date) (trimmed reference)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, invoiceReference: string, payee: string, amountMinor: string, taxCode: string, basis: string, date: string, reference: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . invoiceReference))
+        (- :Parameter (Name . payee))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . basis))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . reference)))
       (addLocationGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -8957,6 +9000,24 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . "String(limit)"))
         (- :Parameter (Name . "String(offset)")))
+      (listLandedCosts :Call
+        (As . table)
+        (Client . listLandedCosts)
+        (Do . (lambda (businessName ledger)
+                ;; The ledger's landed costs: each bill, the invoice it was
+                ;; landed on, its payee, amount, basis, and what of it went to
+                ;; stock still on hand (the rest to cost of goods sold).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"reference" #"invoice" #"payee" #"amount" #"basis" #"kept" #"sold")
+                         (lists:map (lambda (n)
+                                      (let ((amount (or-zero (number-of (id n) #"Amount"))) (kept (or-zero (number-of (id n) #"Kept"))))
+                                        (list (name n) (value-or (id n) #"Invoice" #"") (value-or (id n) #"Payee" #"") (num amount)
+                                              (value-or (id n) #"Basis" #"") (num kept) (num (- amount kept)))))
+                                    (things (id (landed-costs-root i)) #"Landed Cost"))))))
+        (Reads . "(f): { reference: string; invoice: string; payee: string; amount: number; basis: string; kept: number; sold: number } => ({ reference: f.reference, invoice: f.invoice, payee: f.payee, amount: Number(f.amount), basis: f.basis, kept: Number(f.kept), sold: Number(f.sold) })")
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (listLiveProjects :Call
         (As . table)
         (Client . listLiveProjects)
@@ -9889,6 +9950,24 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . yearEnd)))
+      (purchaseGoodsOnAccountSimple :Call
+        (Do . (lambda (businessName ledger reference providerName invoiceDate locationName itemName quantity unitCostMinor)
+                ;; A purchase invoice on account of one line of goods into a
+                ;; location.
+                (let ((q (n quantity)) (unit (n unitCostMinor)))
+                  (tuple 'row (list (map-get (post-on-account (inst session businessName ledger) #"AP" reference providerName (optional invoiceDate)
+                                                              locationName #"" #""
+                                                              (list (map 'description itemName 'quantity q 'unit-price unit 'amount (* q unit) 'tax 0 'item itemName)))
+                                             'id))))))
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . providerName))
+        (- :Parameter (Name . invoiceDate))
+        (- :Parameter (Name . locationName))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . unitCostMinor)))
       (receiveFromCustomerSimple :Call
         (Do . (lambda (businessName customerName reference amountMinor)
                 ;; A receipt from a customer, into the bank account in their currency.
@@ -11926,6 +12005,13 @@
                 ;; An account's whole path of names from its type down, as
                 ;; account-named reads one back.
                 (cat (lists:join (path-separator) (lists:map (lambda (n) (name n)) (path-below (core:get (core) account) (id (accounts-root i)) '())))))))
+      (account-product :Function
+        (Do . (lambda (account)
+                ;; The product an account under a mandatory header is: its
+                ;; Item, its Location and the value of each hierarchy its
+                ;; Dimensions name (same-product? the other way round).
+                (map 'item (related (id account) #"Item") 'location (related (id account) #"Location")
+                     'extra (lists:map (lambda (h) (tuple h (related (id account) h))) (field-list (value-or (id account) #"Dimensions" #"")))))))
       (account-types :Function
         (Do . (lambda () (list #"Asset" #"Liability" #"Equity" #"Income" #"Expense"))))
       (accounts-list :Function
@@ -14494,6 +14580,70 @@
                   (_ (refuse (cat (list #"\"" kind #"\" is not a kind that can be looked up."))))))))
       (kind-id :Function (Do . (lambda (kind) (id (at (list #"Application" #"Kinds" kind))))))
       (kind-of :Function (Do . (lambda (thing) (core:kind_of (core) thing))))
+      (land-cost :Function
+        (Do . (lambda (i invoice-reference payee amount tax-code basis date reference)
+                ;; Freight, duty or insurance on goods bought on a purchase
+                ;; invoice, made part of their cost: the payee's bill on
+                ;; account (post-on-account) to Landed Costs, then spread
+                ;; (landed-cost) over the invoice's goods by their value, or
+                ;; by their quantity (BASIS quantity), the last the rest; each
+                ;; share to the goods' Inventory account in proportion to
+                ;; what is still on hand of what was bought, the rest to
+                ;; their Cost of Goods Sold, both the same fundamental
+                ;; account (account-product). Kept in the ledger's register
+                ;; (landed-costs-root). The bill's reference.
+                (let* ((inv (invoice i invoice-reference))
+                       (_ (if (=/= (map-get inv 'type) #"AP") (refuse (cat (list #"\"" invoice-reference #"\" is not a purchase invoice.")))))
+                       (_ (if (not (andalso (is_integer amount) (> amount 0))) (refuse #"A landed cost is of more than nothing.")))
+                       (_ (if (=:= (existing i #"Contacts" payee) 'undefined) (refuse (cat (list #"No provider named \"" payee #"\".")))))
+                       (goods (lists:filtermap
+                                (lambda (de)
+                                  (let ((e (element 2 de)))
+                                    (if (andalso (=:= (case (related (id e) #"Invoice") ('undefined 'undefined) (x (id x))) (map-get inv 'id))
+                                                 (=:= (related (id e) #"Reversed By") 'undefined))
+                                      (case (lists:search (lambda (l) (=:= (header-of i (core:get (core) (element 1 l))) #"Inventory")) (core:entry_lines (core) (id e)))
+                                        ((tuple 'value (tuple account value))
+                                         (let* ((a (core:get (core) account))
+                                                (p (account-product a))
+                                                (qa (existing-quantity-account i #"On Hand" p))
+                                                (q (case (if (=:= qa 'undefined) 'false (lists:keyfind (id qa) 1 (core:entry_lines (core) (id e)))) ((tuple _ x) x) (_ 0))))
+                                           (if (> q 0) (tuple 'true (map 'account a 'product p 'quantity q 'value value)) 'false)))
+                                        ('false 'false))
+                                      'false)))
+                                (lists:reverse (ledger-entries i))))
+                       (_ (if (=:= goods '()) (refuse (cat (list #"Invoice " invoice-reference #" bought no goods to land a cost on.")))))
+                       (weight (lambda (g) (if (=:= basis #"quantity") (map-get g 'quantity) (map-get g 'value))))
+                       (whole (sum weight goods))
+                       (_ (if (=< whole 0) (refuse #"The goods have nothing to spread a cost by.")))
+                       (ref (free-reference i (if (blank? reference) (cat (list #"LANDED-" invoice-reference)) reference)))
+                       (clearing (pay-account i #"Landed Costs" #"Asset"))
+                       ((tuple lines _ _)
+                        (lists:foldl
+                          (lambda (g acc)
+                            (let* (((tuple ls given k) acc)
+                                   (share (if (=:= k (length goods)) (- amount given) (round-half-up (/ (* amount (funcall weight g)) whole))))
+                                   (q (map-get g 'quantity))
+                                   (held (min q (max 0 (on-hand i (map-get g 'product)))))
+                                   (kept (round-half-up (/ (* share held) q)))
+                                   (sold (- share kept))
+                                   (more (++ (if (=/= kept 0) (list (tuple (id (map-get g 'account)) kept)) '())
+                                             (if (=/= sold 0) (list (tuple (id (product-account i #"Cost of Goods Sold" (map-get g 'product))) sold)) '()))))
+                              (tuple (++ ls more) (+ given share) (+ k 1))))
+                          (tuple '() 0 1) goods)))
+                  (post-on-account i #"AP" ref payee date #"" (name clearing) tax-code
+                                   (list (map 'description (cat (list #"Landed on " invoice-reference)) 'quantity 'undefined 'unit-price 'undefined 'amount amount 'tax 0 'item 'undefined)))
+                  (let ((e (landed-cost i (map 'reference (cat (list ref #"-SPREAD")) 'lines (++ lines (list (tuple (id clearing) (- amount)))) 'date (optional date)
+                                               'invoice (map-get inv 'id))))
+                        (node (thing i ref (id (landed-costs-root i)) #"Landed Cost")))
+                    (lists:foreach (lambda (kv) (relate i (id node) (element 1 kv) (element 2 kv)))
+                                   (list (tuple #"Invoice" invoice-reference) (tuple #"Payee" payee) (tuple #"Amount" (num amount))
+                                         (tuple #"Basis" (if (=:= basis #"quantity") #"quantity" #"value")) (tuple #"Entry" (name e))
+                                         (tuple #"Kept" (num (sum (lambda (l) (if (=:= (header-of i (core:get (core) (element 1 l))) #"Inventory") (element 2 l) 0)) lines)))))
+                    ref)))))
+      (landed-costs-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of landed costs.
+                (ensure i #"Landed Costs" (id (ledger-of i))))))
       (language :Function
         (Do . (lambda (language-name)
                 (case (lists:search (lambda (l) (=:= (name l) language-name)) (languages))
@@ -18466,6 +18616,7 @@
         (a3 :Field (Name . retail_price_minor) (Relation . "Retail Price")))
       (Job)
       ("Job Card")
+      ("Landed Cost")
       (Language)
       (Ledger)
       (Line)
@@ -18574,6 +18725,7 @@
         (- :"Menu Link" (Href . "/reports/statement") (Label . "Customer Statement")))
       (- :"Menu Section" (Label . "Accounts Payable (Creditors / Purchasing)")
         (- :"Menu Link" (Href . "/arap/ap-purchase") (Label . Purchase))
+        (- :"Menu Link" (Href . "/arap/landed-costs") (Label . "Landed Costs"))
         (- :"Menu Link" (Href . "/arap/cash-purchase") (Label . "Cash Purchase"))
         (- :"Menu Link" (Href . "/arap/ap-payment") (Label . Payment))
         (- :"Menu Link" (Href . "/invoices?type=AP") (Label . "Purchase Invoices"))
@@ -19315,6 +19467,15 @@
                 (lines
                   (debit (thing i #"Job Costs" (id (chart-account i #"Expense")) #"Account") cost)
                   (credit (wip-account i job) cost)))))
+      (landed-cost :Posting
+        (Do . (posting (reference lines invoice &optional date)
+                ;; A landed cost spread over goods (land-cost): their
+                ;; Inventory and Cost of Goods Sold accounts debited, Landed
+                ;; Costs credited; related to the invoice it was landed on.
+                (reference reference)
+                (date date)
+                (lines lines)
+                (relations (list (tuple #"Landed On" invoice))))))
       (loan-accrual :Posting
         (Do . (posting (loan interest &optional date)
                 ;; A loan's interest to a day not yet charged by an instalment:
@@ -21062,6 +21223,56 @@
           (Label . "Payment method")
           (Name . paymentMethod)
           (Options . "cash=Cash eft=EFT")))
+      ("/arap/landed-costs" :Screen
+        (Intro . "Freight, duty and insurance paid to bring goods in, made part of what they cost. The bill is posted on account from whoever is paid, then spread over the goods of the purchase invoice by their value or their quantity: what is still on hand takes its share into stock, what has been sold takes it into cost of goods sold, each in the goods' own location and item account.")
+        (Template . forms)
+        (Title . "Landed Costs")
+        (- :Section
+          (Columns . "reference=Bill invoice=Landed_on payee=Paid_to amount=Amount basis=Spread kept=Into_stock sold=Into_cost_of_goods_sold")
+          (Each . landedCosts)
+          ("Empty Text" . "No landed costs yet.")
+          (Name . landedList)
+          (Title . "Landed Costs"))
+        (- :Section
+          (Action . landCost)
+          (Name . land)
+          ("Submit Label" . "Land the cost")
+          (Title . "Land a cost")
+          (a0 :Field
+            (Label . "Purchase invoice")
+            (Name . landedInvoice)
+            (Placeholder . "e.g. B-1042")
+            (Reset . yes))
+          (a1 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "Provider\u2026")
+            (Label . "Billed by")
+            (Name . landedPayee))
+          (a2 :Field
+            (Hint . "Net of any tax claimed back.")
+            (Label . "Landed amount")
+            (Name . landedAmount)
+            (Placeholder . "e.g. 80.00")
+            (Reset . yes))
+          (a3 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Landed tax code")
+            (Name . landedTaxCode))
+          (a4 :Field
+            (Choices . landedBases)
+            (Control . select)
+            (Default . value)
+            (Label . Spread)
+            (Name . landedBasis))
+          (a5 :Field (Control . date) (Default . today) (Label . "Billed on") (Name . landedDate))
+          (a6 :Field
+            (Label . "Landed bill")
+            (Name . landedReference)
+            (Placeholder . "e.g. FRT-77")
+            (Reset . yes))))
       ("/arap/picking" :Screen
         (Intro . "A draft sales invoice picked and sent: choose the invoice and the location it is sent from, tick each line once its stock is in hand, then dispatch. Dispatching sells each line's stock from the location and posts the invoice.")
         (Template . forms)

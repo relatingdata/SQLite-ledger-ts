@@ -270,6 +270,7 @@ line of zero is left out, and no account is opened for it.
 | `time-card` | job, employee, hours' cost | the job's Work in Progress | the employee |
 | `job-close` | job, its cost (`JOB-<job>-CLOSE`) | Job Costs | the job's Work in Progress |
 | `freight` | a dispatch, the freight (`SHIP-<dispatch>`) | Freight Out | Cash and Bank |
+| `landed-cost` | freight, duty or insurance landed on a purchase invoice's goods (`<bill>-SPREAD`) | each good's Inventory for what is on hand, its Cost of Goods Sold for what is sold | Landed Costs |
 | `clocking-on` | resource, hourly rate, service item, project expense account (`CLOCK-…`) | memorandum: an order for an hour of the service at the rate | |
 | `clocking-off` | the clock's order, resource, hours, cost, payee (`<order>-RECEIPT`) | the project's expense account the cost | the payee (the employee, the hire provider, or Other Income for owned plant); the order released |
 | `proposal` | reference, prototype, client, header item, total | memorandum: a draft sales order at the total | |
@@ -854,6 +855,16 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 - The loan schedule shows each instalment, posted or to come on what is
   owed after the last. The loan list shows what is owed today.
 
+## 20c. Landed costs
+
+Freight, duty or insurance billed by a provider is landed on a purchase
+invoice: the bill is posted on account to Landed Costs with its tax
+code, then spread over the invoice's goods by value or by quantity (the
+last share the rest). Each share goes into the goods' Inventory in
+proportion to what is still on hand of what was bought, the rest into
+their Cost of Goods Sold, the same location, item and shape accounts;
+Landed Costs clears. Stock on hand carries the cost until it is sold.
+
 ## 20b. Price lists
 
 A price list is the business's own. It prices an item from a minimum
@@ -1098,6 +1109,7 @@ description are those the user sees, in their language.
 | `/arap/bad-debts` | Bad Debts | Debts the business may not be paid. | Tabs: Provision, Write Off, Rules. Doubtful debts; Provide for doubtful debts; Write off a debt; Recover a debt written off; Rules; Add or change a rule; A customer's own share |
 | `/arap/cash-purchase` | Cash Purchase | A purchase from the 'Cash' provider — posted exactly like any on-account purchase, then paid off in full the same instant, so the balance is real even if only for a moment. |  |
 | `/arap/cash-sale` | Cash Sale | A sale to the 'Cash' customer — posted exactly like any on-account sale, then paid off in full the same instant, so the balance is real even if only for a moment. |  |
+| `/arap/landed-costs` | Landed Costs | Freight, duty and insurance paid to bring goods in, billed on account and spread over a purchase invoice's goods by value or quantity, into stock or cost of goods sold. | Landed Costs; Land a cost |
 | `/arap/picking` | Pick and Dispatch | A draft sales invoice picked and sent: tick each line once its stock is in hand, then dispatch. | Picking List |
 | `/arap/quotations` | Quotations | A quote to a customer — a real Sales Order, staged but not yet posted. |  |
 | `/arap/rfq` | RFQ (Request for Quotation) | A request sent to a provider — a real Purchase Order, staged but not yet posted. |  |
@@ -1261,6 +1273,7 @@ them all. Their figures are the expected results.
 | `payment-batch` | Payment Batch: a payment to a provider is staged on the batch screen and awaits approval; approving it posts it. |
 | `payroll-prototype` | A payroll prototype makes a country's and a province's pay items the business's own, with their accounts and payees: here Australia and Queensland (PAYG withholding by the 2026-27 scale, the Medicare levy, the superannuation guarantee and Queensland payroll tax). 62 net. |
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
+| `landed-costs` | 10 rum bought on account at $30.00, 5 sold, $60.00 of freight landed by value: $30.00 into stock, $30.00 into cost of goods sold; the shipper owed $60.00, Landed Costs clear. |
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
@@ -1305,6 +1318,11 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- Landed costs: 10 rum at $30.00 and 10 gin at $10.00 on one invoice, 5
+  rum sold; $80.00 of freight by value puts $30.00 into the rum's stock,
+  $30.00 into its cost of goods sold and $20.00 into the gin's stock;
+  $20.00 of duty by quantity $5.00, $5.00 and $10.00; the shipper owed
+  $100.00; the rest of the rum then costs $185.00 when sold.
 - Price lists: Trade prices cola $2.00, $1.80 from 24, and $1.50 in
   January; a cafe on Trade pays $2.00 for one, $1.80 for thirty, $1.50
   for thirty in January; a customer on no list the $2.50 retail price;

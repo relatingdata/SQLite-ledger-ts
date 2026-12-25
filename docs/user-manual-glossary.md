@@ -24,6 +24,10 @@ The real heading/subtotal account under which every real **vendor** lives, and t
 
 The mirror of Accounts Payable — the real heading under which every real **customer** lives, tracking what customers owe this business. "Accounts Receivable" and "Debtors" are the same real thing.
 
+### Landed cost
+
+Freight, duty, insurance and the like paid to bring goods in, added to what the goods cost: into stock for what is still on hand, into cost of goods sold for what has been sold.
+
 ### Assets
 
 Everything a business genuinely owns or is owed — cash, stock on hand, and real, outstanding Accounts Receivable balances are all real assets. One of the five universal top-level Chart of Accounts categories (see below).

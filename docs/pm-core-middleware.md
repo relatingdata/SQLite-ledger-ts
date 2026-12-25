@@ -358,6 +358,7 @@ does not balance.
 | `stock-issue` | item, location, quantity, into (an account), reference \| date | Issued the quantity; the account the cost | On Hand the quantity; Inventory the cost |
 | `order` | side (purchase or sales), reference, counterparty, item, quantity, value \| date | the order counter accounts (`order-lines`): nothing is owed yet | |
 | `wages` | employee, gross, direct, items \| paid, wages-account | the wages account the gross less the direct part; the employee each withholding; each on-cost's direct share to the accounts the time was charged to and the rest to its expense account; when paid, the employee the net | the employee the gross less the direct part; each pay item's payee (or payable account) its amount; when paid, Cash and Bank the net |
+| `landed-cost` | reference, lines, invoice \| date | each good's Inventory account its share of what is on hand, its Cost of Goods Sold account the rest (`land-cost`) | Landed Costs |
 | `freight` | dispatch, freight \| date | Freight Out (opened under Expense) | Cash and Bank |
 | `time-card` | job, cost, employee, reference \| date | the job's Work in Progress (a direct cost) | the employee (what they are owed) |
 | `job-close` | job, cost \| date | Job Costs (opened under Expense) | the job's Work in Progress |
@@ -1092,6 +1093,33 @@ it) or to Owner's Capital, marked `Profit Year`.
 Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
+
+## Landed costs
+
+`land-cost` (`addLandedCost`) makes freight, duty or insurance part of
+the cost of the goods of a purchase invoice. The payee's bill is posted
+on account (`post-on-account`, AP, `LANDED-<invoice>` unless a reference
+is given) to Landed Costs (`pay-account`, an asset that clears), taxed
+by its tax code. The invoice's goods are its purchase entries (`Invoice`,
+not reversed), each with its Inventory line (`header-of`) and the
+quantity on its On Hand account; the amount is spread by their value, or
+by their quantity (basis `quantity`), rounded half up, the last the
+rest. Each share goes in proportion to what is still on hand of what
+was bought (`on-hand`, at most the quantity bought) to the goods'
+Inventory account, the rest to their Cost of Goods Sold account, the same
+product (`account-product`: its Item, Location and Dimensions); Landed
+Costs is credited (`landed-cost`, `<reference>-SPREAD`, `Landed On` the
+invoice). Value posted to Inventory with no quantity joins the layers on
+hand (`replay-layers`), so the cost reaches cost of goods sold when they
+are sold. Each is kept in the ledger's register (`landed-costs-root`,
+kind `Landed Cost`: Invoice, Payee, Amount, Basis, Entry, Kept);
+`listLandedCosts` lists them with what went into stock and what into
+cost of goods sold. `purchaseGoodsOnAccountSimple` (a purchase invoice of
+one line of goods) is for the steps.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "landed-costs" (`shared-fixtures/tests/landed-costs.csv`, by `make test-steps`)
+- "a landed cost is billed on account and spread over the goods of a purchase invoice by value or quantity, into stock for what is on hand and cost of goods sold for what is sold" (`backend/test/core-api.test.ts`)
 
 ## Price lists
 
