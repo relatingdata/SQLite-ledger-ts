@@ -159,6 +159,7 @@ down.
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry`, `getStagedLines`, `removeStagedLine` (an entry chosen under **Lines of** lists its lines, each with Remove) |
 | Bad Debts (`/arap/bad-debts`) | `getDoubtfulDebts`, `provideDoubtfulDebts`, `writeOffDebt`, `recoverDebt`, `listDoubtfulDebtRules`, `setDoubtfulDebtRule`, `setDoubtfulPercent` |
 | Income Tax (`/gl/income-tax`) | `getIncomeTax`, `provideIncomeTax`, `listIncomeTaxPrototypes`, `applyIncomeTaxPrototype`, `listProfitShares`, `setProfitShare` |
+| Accruals (`/gl/accruals`) | `listAccruals`, `accrueAmount` |
 | Prepayments (`/gl/prepayments`) | `listPrepayments`, `prepayExpense`, `listTaxCodes` |
 | Fringe Benefits (`/hr/fringe-benefits`) | `listFringeBenefits`, `recordFringeBenefit`, `listBenefitCategories`, `listFbtPrototypes`, `applyFbtPrototype`, `getFbtReturn`, `lodgeFbtReturn` |
 | Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |
@@ -1322,6 +1323,10 @@ Loans (`/gl/loans`) has four tabs. **Loans** lists them
 (`formOutcomes.loanScheduleOf`, `sources.loanNames`). **Repayments**
 repays early or pays out (`formActions.repayMoney`). **Year End** accrues
 interest (`formActions.accrueInterest`).
+
+Accruals (`/gl/accruals`) lists them, each with the ledger its reversal
+posted in (`formRecords.accruals`), and accrues one
+(`formActions.accrueEntry`).
 
 Prepayments (`/gl/prepayments`) lists them (`formRecords.prepayments`)
 and pays one ahead (`formActions.prepayCost`, `sources.providers`,

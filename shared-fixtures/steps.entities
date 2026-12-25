@@ -9,6 +9,17 @@
         (a0 :Field (Name . reference))
         (a1 :Field (Name . projectName))
         (a2 :Field (Name . targetCompletionDate)))
+      ("Accrue Amount" :Step
+        (Call . accrueAmount)
+        (Path . "/gl/accruals")
+        (Submits . "button:text-is('Accrue')")
+        (a0 :Field (Name . businessName))
+        (a1 :Field (Name . ledger))
+        (a2 :Field (Field . accrualName) (Name . name))
+        (a3 :Field (Field . accrualAccount) (Name . account))
+        (a4 :Field (Field . accrualAmount) (Name . amountMinor) (Type . money))
+        (a5 :Field (Field . accrualDate) (Name . date))
+        (a6 :Field (Field . accrualReverseOn) (Name . reverseOn)))
       ("Accrue Loan Interest" :Step
         (Call . accrueLoanInterest)
         (Opens . "button:text-is('Year End')")

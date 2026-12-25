@@ -1,0 +1,24 @@
+# Accruals across the year end: June's electricity, $300 used but billed
+# in July, is accrued on 30 June (Electricity debited, Accrued Expenses
+# credited) and reverses by itself on 1 July. Once the year is rolled over
+# into a new ledger, the reversal is taken back out of the old ledger and
+# posted in the new one, so June bears the cost and July's invoice is
+# offset there; the liability is carried forward and cleared.
+"Include","../common/business.csv"
+"Accrue Amount","${business}","","June electricity","Electricity","30000","2026-06-30",""
+"Page Shows","table","June electricity"
+"Page Shows","table","reversed in Actual"
+"Check Account Balance","${business}","Actual","Electricity","0","@api"
+"Create Ledger","${business}","Actual 2026-27","@api"
+"Rollover To New Period","${business}","Actual","Actual 2026-27","2026-07-01"
+"Check Account Balance","${business}","Actual","Electricity","30000","@api"
+"Check Account Balance","${business}","Actual","Accrued Expenses","-30000","@api"
+"Check Account Balance","${business}","Actual 2026-27","Electricity","-30000","@api"
+"Check Account Balance","${business}","Actual 2026-27","Accrued Expenses","0","@api"
+# An accrual the accountant asks for after the rollover is made in the
+# old ledger and corrects the new ledger's opening: the liability carried
+# and its reversal there, the cost in Retained Earnings.
+"Accrue Amount","${business}","Actual","June rent","Rent","100000","2026-06-30",""
+"Check Account Balance","${business}","Actual","Rent","100000","@api"
+"Check Account Balance","${business}","Actual 2026-27","Rent","-100000","@api"
+"Check Account Balance","${business}","Actual 2026-27","Accrued Expenses","0","@api"

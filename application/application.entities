@@ -302,6 +302,19 @@
           (Code . "(choices, v) => choices.filter((c) => c.value !== v.referenceLanguage)")
           (Doc . "/** Every language but the reference language. */")))
       (formActions :Behaviours (Type . "(c: Context, v: Values) => Promise<Values | void>")
+        (accrueEntry :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.accrualName ?? '').trim();
+                     const amountMinor = parseMinorUnits(v.accrualAmount ?? '');
+                     if (!name || !(v.accrualAccount ?? '').trim() || !amountMinor || amountMinor <= 0 || !v.accrualDate)
+                       throw new Invalid(t('Enter the accrual, the account, the amount and the day it is accrued to.'));
+                     const reference = await accrueAmount(asBusinessName(c.business), asLedgerName(c.ledger), name, v.accrualAccount.trim(), String(amountMinor), v.accrualDate, v.accrualReverseOn ?? '');
+                     return { message: `${t('Accrued.')} ${name}: ${reference}` };
+                   }")
+          (Doc . "/** Accrues an amount (accrualAmount) earned or incurred but not yet
+                   * invoiced (accrualName) to an account (accrualAccount) on a day
+                   * (accrualDate), reversed on a later day (accrualReverseOn, the next
+                   * day when blank). */"))
         (accrueInterest :Behaviour
           (Code . "async (c, v) => {
                      if (!v.accrueTo) throw new Invalid(t('Give the day to accrue to.'));
@@ -2013,6 +2026,13 @@
       (formRecords :Behaviours
         (Doc . "/** The records of a forms Section with Each. */")
         (Type . "(c: Context, parent?: Row, v?: Values) => Promise<FormRecord[]>")
+        (accruals :Behaviour
+          (Code . "async (c) =>
+                     (await listAccruals(asBusinessName(c.business), asLedgerName(c.ledger))).map((a) => ({
+                       key: a.name, title: a.name, values: {}, options: {}, readonly: true,
+                       cells: { name: a.name, account: a.account, amount: money(a.amount), date: a.date, reversesOn: a.reversesOn, reference: a.reference, state: a.state },
+                     }))")
+          (Doc . "/** The ledger's accruals and whether each has reversed. */"))
         (addressBindings :Behaviour
           (Code . "async (c) =>
                      (await listAddressBindings(c.business)).map((b) => ({ key: b.line, title: b.line, values: {}, options: {}, readonly: true, cells: { line: b.line, hierarchy: t(b.hierarchy) } }))")
@@ -4559,6 +4579,23 @@
         (Do . (lambda (reference) (set-quote-status (inst session 'undefined 'undefined) reference #"accepted")))
         (Takes . "reference: string")
         (- :Parameter (Name . reference)))
+      (accrueAmount :Call
+        (Client . accrueAmount)
+        (Do . (lambda (businessName ledger name account amountMinor date reverseOn)
+                ;; An amount earned or incurred but not yet invoiced, accrued
+                ;; to a day and reversed later (accrue).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (accrue i name (trimmed account) (n amountMinor) (trimmed date) (trimmed reverseOn)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "businessName: string, ledger: string, name: string, account: string, amountMinor: string, date: string, reverseOn: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . name))
+        (- :Parameter (Name . account))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . reverseOn)))
       (accrueLoanInterest :Call
         (As . table)
         (Client . accrueLoanInterest)
@@ -8412,6 +8449,28 @@
         (- :Parameter (Name . item) (Type . select))
         (- :Parameter (Name . location) (Type . select))
         (- :Parameter (Name . quantity) (Type . text)))
+      (listAccruals :Call
+        (As . table)
+        (Client . listAccruals)
+        (Do . (lambda (businessName ledger)
+                ;; The accruals of the ledger and of those carried forward into
+                ;; it (ledger-and-earlier): each account, amount, the day it is
+                ;; accrued to, the day it reverses, and whether it has
+                ;; (accrual-state).
+                (let ((i (inst session businessName ledger)))
+                  (post-due i)
+                  (tuple 'table (list #"name" #"account" #"amount" #"date" #"reversesOn" #"reference" #"state")
+                         (lists:flatmap
+                           (lambda (l)
+                             (lists:map (lambda (a)
+                                          (list (name a) (value-or (id a) #"Account" #"") (value-or (id a) #"Amount" #"0") (value-or (id a) #"Date" #"")
+                                                (value-or (id a) #"Reverses On" #"") (value-or (id a) #"Entry" #"") (accrual-state l a)))
+                                        (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (accruals-root l)) #"Accrual"))))
+                           (ledger-and-earlier i))))))
+        (Reads . "(f): { name: string; account: string; amount: number; date: string; reversesOn: string; reference: string; state: string } => ({ name: f.name, account: f.account, amount: Number(f.amount), date: f.date, reversesOn: f.reversesOn, reference: f.reference, state: f.state })")
+        (Takes . "businessName: string, ledger: string")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . ledger)))
       (listAddressBindings :Call
         (As . table)
         (Client . listAddressBindings)
@@ -8877,7 +8936,8 @@
         (As . table)
         (Client . listPrepayments)
         (Do . (lambda (businessName ledger)
-                ;; The ledger's prepayments: each payee, what was prepaid, over
+                ;; The prepayments of the ledger and of those carried forward
+                ;; into it (ledger-and-earlier): each payee, what was prepaid, over
                 ;; how many months from when, to which account, and what is
                 ;; charged and still prepaid today.
                 (let ((i (inst session businessName ledger)))
@@ -8887,7 +8947,8 @@
                                       (let ((total (or-zero (number-of (id p) #"Total"))) (charged (prepaid-recognised i p)))
                                         (list (name p) (related-name (id p) #"Payee") (num total) (value-or (id p) #"Start" #"")
                                               (value-or (id p) #"Months" #"") (value-or (id p) #"Expense Account" #"") (num charged) (num (- total charged)))))
-                                    (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (prepayments-root i)) #"Prepayment")))))))
+                                    (lists:sort (lambda (a b) (=< (name a) (name b)))
+                                                (lists:flatmap (lambda (l) (things (id (prepayments-root l)) #"Prepayment")) (ledger-and-earlier i))))))))
         (Reads . "(f): { name: string; payee: string; total: number; start: string; months: number; expenseAccount: string; charged: number; remaining: number } => ({ name: f.name, payee: f.payee, total: Number(f.total), start: f.start, months: Number(f.months), expenseAccount: f.expenseAccount, charged: Number(f.charged), remaining: Number(f.remaining) })")
         (Takes . "businessName: string, ledger: string")
         (- :Parameter (Name . businessName))
@@ -11676,6 +11737,11 @@
                          (contact-account i (existing i #"Contacts" wanted)))
                         ('true (let ((account (chart-account i wanted)))
                                  (if (header? (id account)) (product-under i account (product 'undefined 'undefined) 'undefined) account)))))))))
+      (account-path :Function
+        (Do . (lambda (i account)
+                ;; An account's whole path of names from its type down, as
+                ;; account-named reads one back.
+                (cat (lists:join (path-separator) (lists:map (lambda (n) (name n)) (path-below (core:get (core) account) (id (accounts-root i)) '())))))))
       (account-types :Function
         (Do . (lambda () (list #"Asset" #"Liability" #"Equity" #"Income" #"Expense"))))
       (accounts-list :Function
@@ -11719,12 +11785,58 @@
                     (account-types)))
                   (storage-rows i)))))
       (accounts-root :Function (Do . (lambda (i) (ensure i #"Accounts" (id (ledger-of i))))))
+      (accrual-state :Function
+        (Do . (lambda (i a)
+                ;; Whether an accrual's reversal has posted: the ledger it
+                ;; posted in, else pending.
+                (let* ((back (value-or (id a) #"Reverses On" #""))
+                       (in (ledger-for-date i back))
+                       (ref (cat (list (value-or (id a) #"Entry" #"") #"-REVERSAL"))))
+                  (if (=:= (entry in ref) 'undefined) #"pending" (cat (list #"reversed in " (name (core:get (core) (core:ledger in))))))))))
+      (accruals-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of accruals.
+                (ensure i #"Accruals" (id (ledger-of i))))))
+      (accrue :Function
+        (Do . (lambda (i name account amount date reverse-on)
+                ;; An amount earned or incurred by a day but not yet invoiced
+                ;; (the accrual posting rule): an expense debited and Accrued
+                ;; Expenses (a liability) credited, or Accrued Income (an
+                ;; asset) debited and an income credited; reversed on a later
+                ;; day, the day after by default, by a one-off recurring journal
+                ;; (schedule-reversal), so the reversal lands in the next
+                ;; accounting period's ledger whenever it is opened. Accrued in
+                ;; a ledger already carried forward, the next ledger's opening
+                ;; is corrected too (carry-late). The accrual's reference.
+                (let ((n (string:trim name)))
+                  (if (blank? n) (refuse #"Name the accrual."))
+                  (if (=/= (child (id (accruals-root i)) n) 'undefined) (refuse (cat (list #"There is already an accrual named \"" n #"\"."))))
+                  (if (not (andalso (is_integer amount) (> amount 0))) (refuse #"An accrual is of more than nothing."))
+                  (if (blank? date) (refuse #"Give the day it is accrued to."))
+                  (if (blank? account) (refuse #"Name the account it is accrued to."))
+                  (let* ((target (account-named i account))
+                         (back (if (blank? reverse-on) (next-day date) reverse-on)))
+                    (if (=< back date) (refuse #"An accrual is reversed after the day it is accrued to."))
+                    (let* ((income (=:= (type-of i (id target)) #"Income"))
+                           (contra (if income (pay-account i #"Accrued Income" #"Asset") (pay-account i #"Accrued Expenses" #"Liability")))
+                           (e (accrual i (map 'reference (free-reference i (cat (list #"ACCRUE-" n #"-" date)))
+                                              'debit-account (if income contra target) 'credit-account (if income target contra)
+                                              'amount amount 'date date 'description n)))
+                           (node (thing i n (id (accruals-root i)) #"Accrual")))
+                      (lists:foreach (lambda (kv) (relate i (id node) (element 1 kv) (element 2 kv)))
+                                     (list (tuple #"Account" account) (tuple #"Amount" (num amount)) (tuple #"Date" date)
+                                           (tuple #"Reverses On" back) (tuple #"Entry" (name e))))
+                      (relate i (id e) #"Accrual" (id node))
+                      (carry-late i e)
+                      (schedule-reversal i e back (cat (list #"Reversal: " n)))
+                      (name e)))))))
       (accrue-loan-interest :Function
         (Do . (lambda (i date)
                 ;; Each loan's interest from its last instalment to a day (a
                 ;; financial year end) accrued (loan-accrual: Interest Expense
                 ;; debited, Accrued Interest credited) and reversed the next
-                ;; day, so the year bears its interest and the next instalment
+                ;; day (schedule-reversal, in the next period's ledger when the
+                ;; day starts one), so the year bears its interest and the next instalment
                 ;; is charged in full. #(Loan Interest Reference) each.
                 (post-due i)
                 (lists:filtermap
@@ -11736,7 +11848,7 @@
                                (interest (round-half-up (/ (* owed (or-zero (number-of (id l) #"Rate")) (days-between date last)) 36500))))
                           (if (=< interest 0) 'false
                             (let ((e (loan-accrual i (map 'loan l 'interest interest 'date date))))
-                              (reverse-entry i (name e) (next-day date))
+                              (schedule-reversal i e (next-day date) (cat (list #"Reversal: interest on " (name l))))
                               (tuple 'true (tuple (name l) interest (name e)))))))))
                   (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (loans-root i)) #"Loan"))))))
       (accumulated-name :Function
@@ -12394,6 +12506,47 @@
                 (if (orelse (=:= location 'undefined) (=:= delta 0) (=:= (location-capacity i location space) 'undefined)) '()
                   (list (tuple (id (capacity-account i #"Occupied" location space)) delta)
                         (tuple (id (capacity-account i #"Remaining" location space)) (- delta)))))))
+      (carried-year-end :Function
+        (Do . (lambda (i to)
+                ;; The last day of the period a ledger's balances were carried
+                ;; forward from into ledger TO (period-last-day).
+                (period-last-day i (value (id to) #"Opened On")))))
+      (carry-balances :Function
+        (Do . (lambda (i new-ledger as-of)
+                ;; The rollover's opening entry in the new ledger: every
+                ;; balance, with unclosed Income and Expense as Retained
+                ;; Earnings and the running counts as Brought Forward.
+                (let* ((next (for-ledger i new-ledger))
+                       (sums (core:sums (core) (map) '()))
+                       (statement (maps:from_list (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) (statement-accounts i))))
+                       (flow-counters (list #"Units Bought" #"Units Sold" #"Written Off" #"Count Adjustment" #"Assembled" #"Issued"))
+                       ((tuple lines unclosed flows)
+                        (lists:foldl
+                          (lambda (account acc)
+                            (let (((tuple ls u fs) acc)
+                                  (b (maps:get (id account) sums 0)))
+                              (if (=:= b 0) acc
+                                (let ((type (maps:get (id account) statement 'undefined)))
+                                  (if (andalso (lists:member type (list #"Income" #"Expense")) (=:= (unit-of (id account)) #""))
+                                    (tuple ls (+ u b) fs)
+                                    (let ((group (name (core:get (core) (map-get account 'parent))))
+                                          (item (related (id account) #"Item")))
+                                      (if (andalso (=/= item 'undefined) (lists:member group flow-counters))
+                                        (tuple ls u (maps:update_with (id item) (lambda (t) (+ t b)) b fs))
+                                        (tuple (cons (tuple (id (mirror i next account)) b) ls) u fs))))))))
+                          (tuple '() 0 (map)) (all (id (accounts-root i)) #"Account")))
+                       (all-lines (++ (lists:reverse lines)
+                                      (lists:filtermap
+                                        (lambda (kv)
+                                          (let (((tuple item-id total) kv))
+                                            (if (=:= total 0) 'false
+                                              (tuple 'true (tuple (id (quantity-account next #"Brought Forward" (product (core:get (core) item-id) 'undefined) 'undefined)) total)))))
+                                        (maps:to_list flows))
+                                      (if (=/= unclosed 0) (list (tuple (id (account-named next #"Retained Earnings")) unclosed)) '()))))
+                  (if (=:= all-lines '()) (refuse #"There are no balances to carry forward."))
+                  (relate i (core:ledger i) #"Carried Forward To" (core:ledger next))
+                  (relate i (core:ledger next) #"Opened On" as-of)
+                  (opening next (map 'as-of as-of 'lines all-lines 'carried-from (core:ledger i)))))))
       (carry-forward :Function
         (Do . (lambda (i correction of difference v)
                 ;; A year-end correction after the new year opened is made in
@@ -12405,6 +12558,29 @@
                    (opening-correction (for-ledger i (name to))
                                        (map 'correction correction 'of of 'difference difference 'value v
                                             'opened-on (value (id to) #"Opened On") 'carried-from (core:ledger i))))))))
+      (carry-late :Function
+        (Do . (lambda (i e)
+                ;; An entry posted in a ledger after its balances were carried
+                ;; forward, carried too: the next ledger's opening corrected
+                ;; (the carried-adjustment posting rule), its balance sheet
+                ;; lines to the same accounts there (mirror) and its income
+                ;; and expense to Retained Earnings; then on to the ledger
+                ;; after that, if any.
+                (case (related (core:ledger i) #"Carried Forward To")
+                  ('undefined 'ok)
+                  (to
+                   (let* ((next (for-ledger i (name to)))
+                          ((tuple kept profit)
+                           (lists:foldl (lambda (l acc)
+                                          (let (((tuple ks p) acc) ((tuple account amount) l))
+                                            (if (lists:member (type-of i account) (list #"Income" #"Expense"))
+                                              (tuple ks (+ p amount))
+                                              (tuple (cons (tuple (id (mirror i next (core:get (core) account))) amount) ks) p))))
+                                        (tuple '() 0) (core:entry_lines (core) (id e))))
+                          (lines (++ (lists:reverse kept) (if (=/= profit 0) (list (tuple (id (account-named next #"Retained Earnings")) profit)) '()))))
+                     (if (=/= lines '())
+                       (carry-late next (carried-adjustment next (map 'reference (free-reference next (cat (list (name e) #"-CARRIED")))
+                                                                      'lines lines 'date (value (id to) #"Opened On") 'carried-from (core:ledger i)))))))))))
       (cash-at-bank :Function
         (Do . (lambda (i) (thing i #"Cash at Bank" (id (chart-account i #"Asset")) #"Account"))))
       (cash-in :Function
@@ -14094,6 +14270,27 @@
                                    (cons (case (element 2 last) ('undefined (miscellaneous)) (v (name v)))
                                          (lists:filtermap (lambda (e) (if (lists:member (element 1 e) dimensions) 'false (tuple 'true (name (element 2 e)))))
                                                           (map-get product 'extra)))))))))
+      (ledger-and-earlier :Function
+        (Do . (lambda (i)
+                ;; This ledger, then every ledger whose balances were carried
+                ;; forward into it, the nearest first.
+                (case (lists:search (lambda (l) (let ((to (related (id l) #"Carried Forward To")))
+                                                  (andalso (=/= to 'undefined) (=:= (id to) (core:ledger i)))))
+                                    (things (id (branch i #"Ledgers")) #"Ledger"))
+                  ((tuple 'value l) (cons i (ledger-and-earlier (for-ledger i (name l)))))
+                  ('false (list i))))))
+      (ledger-and-later :Function
+        (Do . (lambda (i)
+                ;; This ledger, then every ledger its balances were carried
+                ;; forward to, in turn.
+                (case (related (core:ledger i) #"Carried Forward To")
+                  ('undefined (list i))
+                  (to (cons i (ledger-and-later (for-ledger i (name to)))))))))
+      (ledger-chain :Function
+        (Do . (lambda (i)
+                ;; Every ledger linked to this one by rollovers, the earliest
+                ;; first.
+                (ledger-and-later (lists:last (ledger-and-earlier i))))))
       (ledger-entries :Function
         (Do . (lambda (i)
                 ;; The ledger's posted entries, newest first.
@@ -14102,6 +14299,14 @@
                               (if (=:= root 'undefined) '()
                                 (lists:map (lambda (e) (tuple (case (core:entry_date (core) (id e)) ('undefined #"") (d d)) e))
                                            (things (id root) #"Entry"))))))))
+      (ledger-for-date :Function
+        (Do . (lambda (i date)
+                ;; The ledger a day's entry belongs in: this one, or, when the
+                ;; day is after the year whose balances were carried forward
+                ;; (carried-year-end), the ledger they went to, and so on.
+                (case (related (core:ledger i) #"Carried Forward To")
+                  ('undefined i)
+                  (to (if (> date (carried-year-end i to)) (ledger-for-date (for-ledger i (name to)) date) i))))))
       (ledger-line-list :Function
         (Do . (lambda (ls)
                 (encode-list (lists:map (lambda (l) (encode-list (list (map-get l 'date) (map-get l 'reference) (map-get l 'description) (num (map-get l 'amount)) (num (map-get l 'age-days))))) ls)))))
@@ -15125,6 +15330,12 @@
                 ;; Roughly how wide text is in Helvetica: digits and most letters
                 ;; about 0.556 of the size.
                 (* (length (unicode:characters_to_list text)) size 0.556))))
+      (period-last-day :Function
+        (Do . (lambda (i as-of)
+                ;; The last day of the period a rollover as of a day closes:
+                ;; that day when it ends a financial year (book-year-start),
+                ;; else the day before.
+                (if (=:= (year-end as-of (book-year-start i)) as-of) as-of (prev-day as-of)))))
       (periods-from :Function
         (Do . (lambda (fy-start cursor limit frequency months n guard)
                 (if (>= guard 1000) '()
@@ -15209,23 +15420,35 @@
         (Do . (lambda (i)
                 ;; Every occurrence of the recurring journals due by today posted
                 ;; (the recurring-occurrence posting rule), once each; one
-                ;; ended posts nothing after its end.
+                ;; ended posts nothing after its end. The journals are this
+                ;; ledger's and those of the ledgers carried forward into it
+                ;; (ledger-and-earlier); each occurrence goes in the ledger
+                ;; its day belongs in (ledger-for-date), so a schedule (a
+                ;; prepayment, an accrual's reversal, a loan, depreciation)
+                ;; carries on past the end of the accounting period, each line
+                ;; to the same account there (mirror).
                 (core:transaction (core)
                   (lambda ()
                     (lists:foreach
-                      (lambda (r)
-                        (let ((dates (occurrences-through r (today))))
-                          (lists:foreach
-                            (lambda (kd)
-                              (let* (((tuple k date) kd)
-                                     (reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date)))))
-                                (if (=:= (entry i reference) 'undefined)
-                                  (let (((tuple lines marks) (recurring-lines i r k date)))
-                                    (if (lists:any (lambda (l) (=/= (element 2 l) 0)) lines)
-                                      (recurring-occurrence i (map 'reference reference 'lines lines 'date date 'template (map-get r 'id)
-                                                                   'description (map-get r 'description) 'marks marks)))))))
-                            (lists:zip (lists:seq 0 (- (length dates) 1)) dates))))
-                      (recurring-journals i)))))))
+                      (lambda (source)
+                        (lists:foreach
+                          (lambda (r)
+                            (let ((dates (occurrences-through r (today))))
+                              (lists:foreach
+                                (lambda (kd)
+                                  (let* (((tuple k date) kd)
+                                         (in (ledger-for-date source date))
+                                         (reference (if (=:= date (map-get r 'start)) (map-get r 'reference) (cat (list (map-get r 'reference) #"-" date)))))
+                                    (if (=:= (entry in reference) 'undefined)
+                                      (let* (((tuple named marks) (recurring-lines in r k date))
+                                             (lines (if (=:= (core:ledger in) (core:ledger source)) named
+                                                      (lists:map (lambda (l) (setelement 1 l (id (mirror source in (account-named source (element 1 l)))))) named))))
+                                        (if (lists:any (lambda (l) (=/= (element 2 l) 0)) lines)
+                                          (recurring-occurrence in (map 'reference reference 'lines lines 'date date 'template (map-get r 'id)
+                                                                        'description (map-get r 'description) 'marks marks)))))))
+                                (lists:zip (lists:seq 0 (- (length dates) 1)) dates))))
+                          (recurring-journals source)))
+                      (lists:reverse (ledger-and-earlier i))))))))
       (post-invoice :Function
         (Do . (lambda (i reference account tax-account)
                 ;; A draft invoice posted once (the invoicing posting rule),
@@ -15297,13 +15520,17 @@
                     (p (name p)))))))
       (prepaid-recognised :Function
         (Do . (lambda (i p)
-                ;; What of a prepayment the ledger has charged so far.
-                (sum (lambda (de) (let ((e (element 2 de)))
-                                    (case (related (id e) #"Prepayment")
-                                      ('undefined 0)
-                                      (x (if (andalso (=:= (id x) (id p)) (=:= (related (id e) #"Reversed By") 'undefined))
-                                           (or-zero (number-of (id e) #"Prepaid Amount")) 0)))))
-                     (ledger-entries i)))))
+                ;; What of a prepayment has been charged so far, in this
+                ;; ledger and every ledger linked to it by a rollover
+                ;; (ledger-chain).
+                (sum (lambda (l)
+                       (sum (lambda (de) (let ((e (element 2 de)))
+                                           (case (related (id e) #"Prepayment")
+                                             ('undefined 0)
+                                             (x (if (andalso (=:= (id x) (id p)) (=:= (related (id e) #"Reversed By") 'undefined))
+                                                  (or-zero (number-of (id e) #"Prepaid Amount")) 0)))))
+                            (ledger-entries l)))
+                     (ledger-chain i)))))
       (prepaid-share :Function
         (Do . (lambda (total months k)
                 ;; The K-th (from 0) month's share of a prepaid total, the
@@ -16175,38 +16402,24 @@
         (Do . (lambda (i new-ledger as-of)
                 ;; Carries every balance into a new ledger as its opening
                 ;; entry; Income and Expense not yet closed go to Retained
-                ;; Earnings, and the running counts start again.
-                (let* ((next (for-ledger i new-ledger))
-                       (sums (core:sums (core) (map) '()))
-                       (statement (maps:from_list (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) (statement-accounts i))))
-                       (flow-counters (list #"Units Bought" #"Units Sold" #"Written Off" #"Count Adjustment" #"Assembled" #"Issued"))
-                       ((tuple lines unclosed flows)
-                        (lists:foldl
-                          (lambda (account acc)
-                            (let (((tuple ls u fs) acc)
-                                  (b (maps:get (id account) sums 0)))
-                              (if (=:= b 0) acc
-                                (let ((type (maps:get (id account) statement 'undefined)))
-                                  (if (andalso (lists:member type (list #"Income" #"Expense")) (=:= (unit-of (id account)) #""))
-                                    (tuple ls (+ u b) fs)
-                                    (let ((group (name (core:get (core) (map-get account 'parent))))
-                                          (item (related (id account) #"Item")))
-                                      (if (andalso (=/= item 'undefined) (lists:member group flow-counters))
-                                        (tuple ls u (maps:update_with (id item) (lambda (t) (+ t b)) b fs))
-                                        (tuple (cons (tuple (id (mirror i next account)) b) ls) u fs))))))))
-                          (tuple '() 0 (map)) (all (id (accounts-root i)) #"Account")))
-                       (all-lines (++ (lists:reverse lines)
-                                      (lists:filtermap
-                                        (lambda (kv)
-                                          (let (((tuple item-id total) kv))
-                                            (if (=:= total 0) 'false
-                                              (tuple 'true (tuple (id (quantity-account next #"Brought Forward" (product (core:get (core) item-id) 'undefined) 'undefined)) total)))))
-                                        (maps:to_list flows))
-                                      (if (=/= unclosed 0) (list (tuple (id (account-named next #"Retained Earnings")) unclosed)) '()))))
-                  (if (=:= all-lines '()) (refuse #"There are no balances to carry forward."))
-                  (relate i (core:ledger i) #"Carried Forward To" (core:ledger next))
-                  (relate i (core:ledger next) #"Opened On" as-of)
-                  (opening next (map 'as-of as-of 'lines all-lines 'carried-from (core:ledger i)))))))
+                ;; Earnings, and the running counts start again. A scheduled
+                ;; occurrence already posted here for a day after the year
+                ;; (carried-year-end) is reversed here first, and every
+                ;; schedule then posts what is due in the new ledger
+                ;; (post-due), so it lands in the year it belongs to.
+                (core:transaction (core)
+                  (lambda ()
+                    (let ((last (period-last-day i as-of)))
+                      (lists:foreach
+                        (lambda (de)
+                          (let (((tuple date e) de))
+                            (if (andalso (> date last) (=/= (related (id e) #"Recurring Journal") 'undefined)
+                                         (=:= (related (id e) #"Reversed By") 'undefined))
+                              (reverse-entry i (name e) date))))
+                        (ledger-entries i)))
+                    (let ((opened (carry-balances i new-ledger as-of)))
+                      (post-due (for-ledger i new-ledger))
+                      opened))))))
       (root :Function (Do . (lambda () (core:root (core)))))
       (round-half-up :Function
         (Do . (lambda (x)
@@ -16347,6 +16560,24 @@
                                         (part (max 0 (- (if (=:= upto 'infinity) amount (min amount upto)) from))))
                                    (tuple 'ok (+ (element 2 acc) (/ (* part pct) 100)))))
                                (tuple 'ok 0) brackets))))))
+      (schedule-reversal :Function
+        (Do . (lambda (i e date description)
+                ;; An entry's reversal scheduled for a day: a recurring journal
+                ;; <reference>-REVERSAL with one occurrence and every line
+                ;; negated, posted when due (post-due) in the ledger the day
+                ;; belongs in (ledger-for-date), marked as the entry's
+                ;; reversal; posted now if already due.
+                (let ((node (thing i (cat (list (name e) #"-REVERSAL")) (id (recurring-root i)) #"Recurring Journal")))
+                  (relate i (id node) #"Start Date" date)
+                  (relate i (id node) #"Recurrence" #"monthly")
+                  (relate i (id node) #"Occurrences" #"1")
+                  (relate i (id node) #"Description" description)
+                  (relate i (id node) #"Reversal Of" (id e))
+                  (lists:foreach (lambda (l) (let ((line (thing i (account-path i (element 1 l)) (id node) #"Recurring Line")))
+                                               (relate i (id line) #"Amount" (num (- (element 2 l))))))
+                                 (core:entry_lines (core) (id e)))
+                  (post-due i)
+                  node))))
       (schedule-risk :Function
         (Do . (lambda (i project-name) (value (id (require i #"Projects" project-name #"project")) #"Schedule Risk"))))
       (schedule-years :Function
@@ -17891,6 +18122,7 @@
         ("Year Start" . "01-01")))
     (Kinds
       (Account)
+      (Accrual)
       (Action)
       ("Address Line")
       ("Address Type")
@@ -18002,6 +18234,7 @@
         (- :"Menu Link" (Href . "/gl/fx-adjustment") (Label . "FX Adjustment"))
         (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Depreciated Assets"))
         (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
+        (- :"Menu Link" (Href . "/gl/accruals") (Label . Accruals))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
@@ -18455,6 +18688,14 @@
       (Mobile :"Phone Type")
       (Toll-Free :"Phone Type"))
     (Postings
+      (accrual :Posting
+        (Do . (posting (reference debit-account credit-account amount date &optional description)
+                ;; An accrual (accrue): the debit account debited and the
+                ;; credit account credited the amount.
+                (reference reference)
+                (date date)
+                (lines (debit debit-account amount) (credit credit-account amount))
+                (relations (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description)))))))
       (assembly :Posting
         (Do . (posting (assembly quantity from to &optional reference date)
                 ;; An assembly made from its recipe's Material lines in one
@@ -18552,6 +18793,14 @@
                                                      (element 2 p)))
                                   postings))
                 (relations (list (tuple #"Description" (cat (list #"Bank statement items to " statement-date))))))))
+      (carried-adjustment :Posting
+        (Do . (posting (reference lines date carried-from)
+                ;; A late entry in an earlier ledger carried into this one's
+                ;; opening (carry-late): its lines, each #(Account Amount).
+                (reference reference)
+                (date date)
+                (lines lines)
+                (relations (list (tuple #"Carried From" carried-from))))))
       (clocking-off :Posting
         (Do . (posting (order resource cost hours payee)
                 ;; A resource clocked off: a purchase on credit delivering
@@ -18960,12 +19209,12 @@
       (recurring-occurrence :Posting
         (Do . (posting (reference lines date template &optional description marks)
                 ;; One occurrence of a recurring journal, its lines each
-                ;; #(AccountName Amount Memo); an asset's depreciation or a
+                ;; #(AccountName Amount Memo) (or the account itself); an asset's depreciation or a
                 ;; loan's instalment marked as that (asset-history,
                 ;; loan-history).
                 (reference reference)
                 (date date)
-                (lines (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) lines))
+                (lines (lists:map (lambda (l) (tuple (if (is_integer (element 1 l)) (element 1 l) (id (account-named i (element 1 l)))) (element 2 l))) lines))
                 (relations (++ (list (tuple #"Recurring Journal" template))
                                (if (orelse (=:= description 'undefined) (=:= description #"")) '() (list (tuple #"Description" description)))
                                (if (=:= marks 'undefined) '() marks))))))
@@ -20936,6 +21185,45 @@
             (Name . sellTotal)
             (Placeholder . "Total received, in the home currency"))
           (a3 :Field (Control . date) (Default . today) (Label . Date) (Name . sellDate))))
+      ("/gl/accruals" :Screen
+        (Intro . "Amounts earned or incurred by the end of a period but not yet invoiced \u2014 power used in June billed in July, wages owing to the year end, work done but not yet billed. Each is accrued on the day (an expense to Accrued Expenses, or Accrued Income to an income) and reversed by itself on a later day, the day after unless said, when the invoice is posted in full. A reversal falling after the period's end lands in the next period's ledger when it is opened.")
+        (Template . forms)
+        (Title . Accruals)
+        (- :Section
+          (Columns . "name=Accrual account=Account amount=Amount date=Accrued_to reversesOn=Reverses_on reference=Entry state=State")
+          (Each . accruals)
+          ("Empty Text" . "No accruals yet.")
+          (Name . accrualList)
+          (Title . Accruals))
+        (- :Section
+          (Action . accrueEntry)
+          (Name . accrue)
+          ("Submit Label" . Accrue)
+          (Title . Accrue)
+          (a0 :Field
+            (Label . Accrual)
+            (Name . accrualName)
+            (Placeholder . "e.g. June electricity")
+            (Reset . yes))
+          (a1 :Field
+            (Hint . "An expense (accrued to Accrued Expenses) or an income (accrued from Accrued Income).")
+            (Label . "Accrued to account")
+            (Name . accrualAccount)
+            (Placeholder . "e.g. Electricity")
+            (Reset . yes))
+          (a2 :Field
+            (Hint . "Before tax: the tax is on the invoice when it comes.")
+            (Label . "Amount accrued")
+            (Name . accrualAmount)
+            (Placeholder . "e.g. 300.00")
+            (Reset . yes))
+          (a3 :Field (Control . date) (Default . today) (Label . "Accrued on") (Name . accrualDate))
+          (a4 :Field
+            (Control . date)
+            (Hint . "The day after unless said.")
+            (Label . "Reverses on")
+            (Name . accrualReverseOn)
+            (Reset . yes))))
       ("/gl/fixed-assets" :Screen
         (Intro . "The business's fixed assets: each bought from a provider on a purchase invoice at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and sold to a customer on a sales invoice, or scrapped, with a gain or a loss. Each class also says how its assets depreciate for tax, a schedule of its own that is not posted.")
         (Tabs . "register=Register depreciate=Depreciate sale=Sale_of_Asset classes=Asset_Classes tax=Tax_Depreciation")

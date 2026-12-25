@@ -295,6 +295,8 @@ line of zero is left out, and no account is opened for it.
 | `loan-drawdown` | a loan (`LOAN-<name>-DRAWN`) | the account the money went into, the principal less the fee; Unamortised Borrowing Costs the fee | the loan's own account under Loans the principal |
 | `loan-repayment` | extra principal or a payout (`LOAN-<name>-EXTRA`, `-PAYOUT`); also each instalment's lines | the loan's account the principal; Interest Expense the interest; Borrowing Costs the fee's share | where it is paid from (an account, or the lender), the payment; Unamortised Borrowing Costs the fee's share |
 | `loan-accrual` | each loan's interest to a day (`ACCRUE-<name>-<date>`), reversed the next day | Interest Expense | Accrued Interest |
+| `accrual` | an amount earned or incurred but not yet invoiced (`ACCRUE-<name>-<date>`), reversed on a later day | the expense, or Accrued Income | Accrued Expenses, or the income |
+| `carried-adjustment` | an entry posted in a ledger after it was carried forward (`<reference>-CARRIED`), in the next ledger's opening | its balance sheet lines | Retained Earnings its income and expense |
 | `income-tax-provision` | a company's tax for a year and the change in its deferred tax (`INCOME-TAX-<year end>`) | Income Tax Expense the tax; Deferred Tax Expense the change | Income Tax Payable the tax; Deferred Tax Liability the change |
 | `profit-allocation` | a partnership's or sole trader's year's profit (`PROFIT-<year end>`) | Retained Earnings the profit | each partner's current account its share, or Owner's Capital the whole (a loss the other way) |
 | `fbt-liability` | an FBT year's tax, once (`FBT-<year end>`) | Fringe Benefits Tax | FBT Payable |
@@ -852,7 +854,24 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
 - The loan schedule shows each instalment, posted or to come on what is
   owed after the last. The loan list shows what is owed today.
 
-## 21. Prepayments and insurance
+## 21. Prepayments, accruals and the change of ledgers
+
+An amount earned or incurred by a day but not yet invoiced is accrued
+to that day: an expense to Accrued Expenses, or Accrued Income to an
+income account, before tax. It reverses by itself on a later day, the
+day after unless said, by a recurring journal of one occurrence
+(`<reference>-REVERSAL`). The accruals list shows each one and whether
+it has reversed, and in which ledger.
+
+Every schedule (an accrual's reversal, a prepayment's months, a loan's
+instalments, depreciation) posts each occurrence in the ledger of the
+period its day belongs to. A ledger carried forward keeps the days to
+the end of the period it closed (the rollover's day when that ends a
+financial year, else the day before). The rollover reverses, in the old
+ledger, any occurrence already posted there for a later day, and posts
+it in the new ledger. An accrual made in the old ledger after the
+rollover also corrects the new ledger's opening: its balance sheet
+lines carried, its income and expense to Retained Earnings.
 
 A cost paid ahead for some months is bought from a provider on a
 purchase invoice to Prepayments, with its tax claimed by its tax code.
@@ -1068,6 +1087,7 @@ description are those the user sees, in their language.
 | `/gl/fx-adjustment` | FX Adjustment | Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. | State the year in the home currency |
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
+| `/gl/accruals` | Accruals | Amounts earned or incurred by the end of a period but not yet invoiced, each accrued on the day and reversed by itself on a later day; a reversal after the period's end lands in the next period's ledger. | Accruals; Accrue |
 | `/gl/prepayments` | Prepayments | Costs paid ahead for some months — business insurance, key person insurance on an owner or a key employee, a subscription, a lease paid in advance. | Prepayments; Pay ahead |
 | `/goods-services` | Goods & Services | What the business sells: goods it keeps in stock and services it does not, each with its unit, barcode and price, grouped by one of the business's own item hierarchies. | Catalog; Add or change an entry; Find by barcode |
 | `/hr` | HR / Payroll | An employee is owed their pay, as a provider is owed an invoice. | Tabs: Pay Wages, Pay Items, Org Chart. Pay items; A pay item; Start from a payroll prototype; Save these pay items as a prototype; Remove a pay item; Pay periods |
@@ -1218,6 +1238,7 @@ them all. Their figures are the expected results.
 | `pos-two-drawers` | A till on the border with a cash drawer for each currency: one sale paid in Canadian dollars, one in US dollars, each into its own drawer and in its own currency, each currency balancing on its own. |
 | `picking` | A draft sales invoice for 6 lagers at $5.00 and a $5.00 delivery is picked at the store; dispatch is refused until the lager is ticked, then posts the invoice, the customer owing $35.00. |
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
+| `accruals` | June's electricity, $300, accrued on 30 June reverses by itself on 1 July; once the year is rolled over the reversal is taken out of the old ledger and posted in the new one: Electricity $300 in the old year, -$300 in the new, Accrued Expenses carried and cleared. June rent of $1,000 accrued in the old ledger after the rollover corrects the new opening. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Soft Drinks stands for the category Soft Drinks (cola), Liquor for Liquor (lager). Cola: 10 bought at $1.00, 4 sold at $2.00; lager: 10 at $3.00, 2 sold at $5.00. Lager is named to Soft Drinks, nothing posted, its history now reported there; one more sold costs $3.00. The year closes $10.00 to Retained Earnings (Soft Drinks). |
 | `project-views` | A cabin proposed from its prototype ($8,000) is accepted as 1 Oak St; the Projects screen lists it, its milestone and booked lines, the prototype and the plant, and takes a skill off a contact. |
@@ -1257,6 +1278,13 @@ them all. Their figures are the expected results.
   repayment, payout and accrual.
 - Bad debts: provision by age and customer share, write-off with tax
   relief, and recovery.
+- An accrual reverses by itself; after a rollover its reversal, a
+  prepayment's later months and a late accrual land in the ledger of
+  their period: $300 power and $500 fees accrued to 30 June, $1,200
+  cover from January; rolled over on 1 July, the old ledger keeps
+  Electricity $300, Other Income -$500, Insurance $600 and Prepayments
+  $600; the new one has Electricity -$300, Other Income $500, Insurance
+  $600, and Accrued Expenses, Accrued Income and Prepayments nil.
 - A prepayment is charged a month at a time, and a pre-tax deduction
   comes off before the withholdings. 40 hours at $50 with a 5% pre-tax
   item, 20% income tax and 12% superannuation gives gross $2,000,

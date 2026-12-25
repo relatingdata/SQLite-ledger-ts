@@ -687,6 +687,42 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('an accrual reverses by itself, and its reversal, a prepayment\'s later months and a late accrual each land in the ledger of the period they belong to after a rollover', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Accrue AU', '2025-26', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Accrue AU', 'Actual');
+  await ok('createProviderSimple', 'Accrue AU', 'Insurer', '');
+  const balance = async (ledger: string, account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Accrue AU', ledger, account, ''))[1]);
+  // June's power and June's unbilled fees accrued to 30 June; a year's
+  // cover prepaid from January.
+  assert.equal(await ok('accrueAmount', 'Accrue AU', 'Actual', 'June power', 'Electricity', '30000', '2026-06-30', ''), 'ok,ACCRUE-June power-2026-06-30');
+  await ok('accrueAmount', 'Accrue AU', 'Actual', 'June fees', 'Other Income', '50000', '2026-06-30', '');
+  await ok('prepayExpense', 'Accrue AU', 'Actual', 'Cover', 'Insurer', '120000', '', '2026-01-01', '12', 'Insurance', '');
+  // Before the rollover all of it sits in the one ledger.
+  const before = readCsv((await ok('listAccruals', 'Accrue AU', 'Actual')).slice(3));
+  assert.deepEqual(before.map((a) => [a.name, a.account, a.reversesOn, a.state]),
+    [['June fees', 'Other Income', '2026-07-01', 'reversed in Actual'], ['June power', 'Electricity', '2026-07-01', 'reversed in Actual']]);
+  assert.deepEqual([await balance('Actual', 'Electricity'), await balance('Actual', 'Insurance')], [0, 120000]);
+  assert.equal((await call(token, 'accrueAmount', 'Accrue AU', 'Actual', 'June power', 'Electricity', '1', '2026-06-30', '')).status, 400);
+  assert.equal((await call(token, 'accrueAmount', 'Accrue AU', 'Actual', 'Odd', 'Electricity', '1', '2026-06-30', '2026-06-30')).status, 400);
+  // The year rolled over on 1 July: what is dated after 30 June leaves the
+  // old ledger and is posted in the new one.
+  await ok('createLedger', 'Accrue AU', 'Actual 2026-27');
+  await ok('rolloverToNewPeriod', 'Accrue AU', 'Actual', 'Actual 2026-27', '2026-07-01');
+  const row = async (l: string) => [await balance(l, 'Electricity'), await balance(l, 'Accrued Expenses'), await balance(l, 'Other Income'), await balance(l, 'Accrued Income'), await balance(l, 'Insurance'), await balance(l, 'Prepayments')];
+  assert.deepEqual(await row('Actual'), [30000, -30000, -50000, 50000, 60000, 60000]);
+  assert.deepEqual(await row('Actual 2026-27'), [-30000, 0, 50000, 0, 60000, 0]);
+  assert.deepEqual(readCsv((await ok('listAccruals', 'Accrue AU', 'Actual 2026-27')).slice(3)).map((a) => a.state), ['reversed in Actual 2026-27', 'reversed in Actual 2026-27']);
+  const cover = readCsv((await ok('listPrepayments', 'Accrue AU', 'Actual 2026-27')).slice(3))[0];
+  assert.deepEqual([cover.charged, cover.remaining], ['120000', '0']);
+  // An accrual made in the old ledger after the rollover corrects the new
+  // ledger's opening: the liability carried, the cost in Retained Earnings.
+  await ok('accrueAmount', 'Accrue AU', 'Actual', 'June rent', 'Rent', '1000', '2026-06-30', '');
+  assert.deepEqual([await balance('Actual', 'Rent'), await balance('Actual 2026-27', 'Rent'), await balance('Actual 2026-27', 'Accrued Expenses')], [1000, -1000, 0]);
+  assert.equal(await balance('Actual 2026-27', 'Retained Earnings'), 30000 - 50000 + 60000 + 1000);
+});
+
 test('fringe benefits are valued by their categories as data, grossed up by type, taxed for the FBT year, reported per employee, and lodged once', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

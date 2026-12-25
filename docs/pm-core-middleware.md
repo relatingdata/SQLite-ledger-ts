@@ -375,6 +375,8 @@ does not balance.
 | `closing` | as-of, retained | each income and expense account's balance, closed (`closing-lines`) to the retained earnings account | |
 | `closing-correction` | correction, of, value, closed-on | Write-offs the value | Retained Earnings the value |
 | `opening` | as-of, lines, carried-from | every balance carried into the new ledger (`rollover`'s lines) | |
+| `carried-adjustment` | reference, lines, date, carried-from | in the next ledger: each balance sheet line of an entry posted late in the earlier one, to the same account (`mirror`) | Retained Earnings its income and expense (`carry-late`) |
+| `accrual` | reference, debit-account, credit-account, amount, date \| description | an accrued expense, or Accrued Income | Accrued Expenses, or the income accrued (`accrue`) |
 | `opening-correction` | correction, of, difference, value, opened-on, carried-from | in the new ledger: On Hand the difference; Inventory the value | Brought Forward the difference; Retained Earnings the value |
 | `reversal` | entry \| date | every line of the entry, negated | |
 | `staged-entry` | reference, lines \| date, description | each staged line, its account by name | |
@@ -1030,7 +1032,9 @@ journal ended on the day, and any instalment dated after it reversed.
 `accrue-loan-interest` (`accrueLoanInterest`, `loan-accrual`,
 `ACCRUE-<name>-<date>`) accrues each loan's interest since its last
 instalment to a day, Interest Expense debited and Accrued Interest
-credited, and reverses it the next day. Recurring journals also recur
+credited, and schedules its reversal for the next day
+(`schedule-reversal`), so a reversal after the year end lands in the next
+year's ledger. Recurring journals also recur
 quarterly (`occurrence-date`).
 
 Tests (*Testing: Unit*, "Running the tests"):
@@ -1089,6 +1093,53 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "income-tax" (`shared-fixtures/tests/income-tax.csv`, by `make test-steps`)
 - "business income tax is by what the business is, as data: a company taxed by its scale with deferred tax on its assets and losses carried forward, a partnership's profit shared, a sole trader's the owner's" (`backend/test/core-api.test.ts`)
 
+## Accruals and the change of ledgers
+
+An amount earned or incurred by a day but not yet invoiced is an
+`Accrual` in the ledger's own register (`accruals-root`). `accrue`
+(`accrueAmount`) posts it (`accrual`, `ACCRUE-<name>-<date>`): an
+expense debited and Accrued Expenses (a liability) credited, or, for an
+account of the Income type (`type-of`), Accrued Income (an asset)
+debited and the income credited; no tax (the invoice carries it). It is
+reversed on a later day, the day after unless said, by
+`schedule-reversal`: a recurring journal `<reference>-REVERSAL` of one
+occurrence, every line of the entry negated, each named by its whole
+path (`account-path`), related to the entry (`Reversal Of`).
+`listAccruals` lists the accruals of the ledger and of those carried
+forward into it, each `pending` or `reversed in <ledger>`
+(`accrual-state`).
+
+A schedule does not stop at the end of an accounting period:
+
+- `post-due` posts the recurring journals of the ledger and of every
+  ledger carried forward into it (`ledger-and-earlier`), each
+  occurrence in the ledger its day belongs in (`ledger-for-date`): a
+  ledger whose balances were carried forward keeps the days up to the end
+  of the period it closed (`carried-year-end`, `period-last-day`: the
+  rollover's day when it ends a financial year, else the day before) and
+  passes later days to the ledger it was carried to, each line to the
+  same account there (`mirror`). So an accrual's reversal, a
+  prepayment's later months, a loan's instalments and depreciation
+  carry on in the new year's ledger.
+- `rollover` first reverses, in the old ledger, every occurrence of a
+  recurring journal already posted there for a day after that period
+  (`reverse-entry` on its own day), then carries the balances
+  (`carry-balances`), then posts what is due in the new ledger
+  (`post-due`): what was posted early is moved, never removed.
+- An accrual made in a ledger after its balances were carried forward
+  also corrects the next ledger's opening (`carry-late`,
+  `carried-adjustment`, `<reference>-CARRIED` dated its opening day):
+  its balance sheet lines to the same accounts, its income and expense
+  to Retained Earnings, and on to any ledger after that.
+- `ledger-chain` is every ledger linked by rollovers, the earliest
+  first (`ledger-and-later`); a prepayment's charges are summed across
+  it (`prepaid-recognised`), and `listPrepayments` lists those of the
+  ledger and of the ledgers carried forward into it.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "accruals" (`shared-fixtures/tests/accruals.csv`, by `make test-steps`)
+- "an accrual reverses by itself, and its reversal, a prepayment's later months and a late accrual each land in the ledger of the period they belong to after a rollover" (`backend/test/core-api.test.ts`)
+
 ## Prepayments and insurance
 
 A cost paid ahead for some months (business insurance, key person
@@ -1104,7 +1155,9 @@ related to it (`Prepayment`); `recurring-lines` works out each month's
 share when it posts (`prepaid-share`: equal shares, the last the rest),
 each occurrence marked `Prepayment` and `Prepaid Amount`.
 `listPrepayments` lists each with what is charged so far
-(`prepaid-recognised`) and still prepaid.
+(`prepaid-recognised`) and still prepaid. Its months after the year end
+are charged in the next year's ledger ("Accruals and the change of
+ledgers").
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "prepayments" (`shared-fixtures/tests/prepayments.csv`, by `make test-steps`)
@@ -1255,7 +1308,9 @@ and every quantity unit each adding up to zero on their own.
   quantity and value in its opening stock, dated its opening date, against
   Retained Earnings and the quantity brought forward, so the new year's
   profit is untouched. `rollover` records the link: the old ledger's
-  `Carried Forward To` relation and the new ledger's `Opened On`.
+  `Carried Forward To` relation and the new ledger's `Opened On`, by
+  which scheduled entries find the ledger their day belongs in
+  ("Accruals and the change of ledgers").
 - People and plant: `clockInToProject`, `clockOutOfProject`, `clock-on`,
   `clock-off`, and `payEmployeeWages` (`pay-wages`); the pay items and pay
   periods are the business's own.

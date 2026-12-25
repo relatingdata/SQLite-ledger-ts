@@ -322,6 +322,8 @@ import {
   writeOffDebt,
   recoverDebt,
   prepayExpense,
+  accrueAmount,
+  listAccruals,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,

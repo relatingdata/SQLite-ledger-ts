@@ -81,7 +81,7 @@ application's own screens.
   Application, and creates nothing. The first write makes a local
   instance (`localise`).
 - **A kind** is the `Kind` relation to `/Root/Application/Kinds/<kind>`.
-  The kinds are: Account, Action, Address Line, Address Type, Asset
+  The kinds are: Account, Accrual, Action, Address Line, Address Type, Asset
   Class, Bank Account, Behaviour, Behaviours, Benefit Category,
   Business, Business Type, Call, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
@@ -265,8 +265,8 @@ interpreter.
     (`loader:only_rules_post`).
   - **Logging.** Each rule logs its name to `POSTING_RULES_LOG` when
     that is set (`loader:posted`).
-  - **The rules** are: assembly, asset-disposal, bad-debt-recovery,
-    bad-debt-write-off, bank-items, clocking-off, clocking-on, closing,
+  - **The rules** are: accrual, assembly, asset-disposal, bad-debt-recovery,
+    bad-debt-write-off, bank-items, carried-adjustment, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,
     currency-sale, depreciation, doubtful-debt-provision, fbt-liability,
     freight, income-tax-provision, invoicing, job-close, loan-accrual,
@@ -319,6 +319,15 @@ interpreter.
   instalment, the month's share). Any other uses its fixed lines.
 - **Ending.** Ending a schedule sets `Ended` and reverses occurrences
   dated after the day. Nothing is deleted.
+- **Across ledgers.** `post-due i` takes the templates of `i` and of
+  every ledger carried forward into it (`ledger-and-earlier`) and posts
+  each occurrence in `(ledger-for-date source date)`: past a ledger's
+  `Carried Forward To`, a day after `carried-year-end` belongs to the
+  next ledger. Lines then name accounts of the next ledger (`mirror`).
+  `rollover` reverses later-dated occurrences in the old ledger, carries
+  the balances (`carry-balances`) and runs `post-due` on the new one.
+  `schedule-reversal` makes a one-occurrence template of an entry's
+  negated lines (accruals, loan interest).
 
 ### 6.3 HTTP protocol (`server/server.erl`)
 
@@ -644,6 +653,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 |---|---|---|
 | `acceptProjectProposalSimple` | `reference`, `projectName`, `targetCompletionDate` | row |
 | `acceptQuotation` | `reference` | row |
+| `accrueAmount` | `businessName`, `ledger`, `name`, `account`, `amountMinor`, `date`, `reverseOn` | row |
 | `accrueLoanInterest` | `businessName`, `ledger`, `accrueTo` | table |
 | `acquireFixedAsset` | `businessName`, `ledger`, `name`, `assetClass`, `costMinor`, `inService`, `residualMinor`, `taxCode`, `provider`, `reference` | row |
 | `addBankAccount` | `businessName`, `bankName`, `currency`, `routingDetail`, `accountNumber` | row |
@@ -907,6 +917,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `instantiateProjectProposalSimple` | `prototypeName`, `reference`, `client`, `businessName`, `ledger`, `headerItem`, `transdate`, `targetCompletionDate` | row |
 | `issueToJob` | `businessName`, `ledger`, `job`, `reference`, `item`, `location`, `quantity`, `date` | row |
 | `issueToJobSimple` | `businessName`, `job`, `reference`, `itemName`, `location`, `quantity` | row |
+| `listAccruals` | `businessName`, `ledger` | table |
 | `listAddressBindings` | `businessName` | table |
 | `listAddressTypes` | none | table |
 | `listAssemblyItems` | none | table |

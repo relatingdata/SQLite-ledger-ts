@@ -1319,6 +1319,29 @@ shows each one's share of the profit.
 
 Providing again for the same year reverses the earlier provision first.
 
+## Accruals
+
+Accruals (under General Ledger) records amounts earned or incurred by
+the end of a period but not yet invoiced: June's power, billed in July;
+wages owing at the year end; work done but not yet billed. **Accrue**
+records one: its name, the account, the amount before tax, the day it is
+accrued to and, if not the day after, the day it reverses. An expense is
+accrued to Accrued Expenses; an income account is accrued from Accrued
+Income. On the day it reverses, the accrual is taken back by itself, so
+when the invoice comes it is posted in full as usual and only the
+difference falls in the new period. The list shows each accrual and
+whether it has reversed, and in which ledger.
+
+**Across the year end.** A reversal, a prepayment's later months, a
+loan's instalments and an asset's depreciation are all schedules, and
+each entry lands in the ledger of the period its day belongs to. When the
+year is rolled over into a new ledger, anything already posted in the old
+ledger for a day after the year end is reversed there and posted in the
+new ledger instead, and the schedules carry on in the new ledger. An
+accrual made in the old ledger after the rollover (an adjustment the
+accountant asks for) also corrects the new ledger's opening balances: the
+liability carried forward, the cost in Retained Earnings.
+
 ## Prepayments and insurance
 
 Prepayments (under General Ledger) keeps costs paid ahead for some
@@ -1328,7 +1351,8 @@ from a provider on a purchase invoice to Prepayments, its GST or VAT
 claimed by its tax code. Its own **recurring journal**, PREPAID- and its
 name, charges it to its expense account a month at a time, the last
 month taking any rounding. The list shows what is charged so far and
-what is still prepaid.
+what is still prepaid. Months after the year end are charged in the new
+year's ledger once it is opened (see Accruals).
 
 ## Fringe benefits
 
@@ -2764,6 +2788,10 @@ This is a living document, built alongside a real consistency audit of the app's
 ### Account
 
 A real, ordinary **entity** (see below) that can hold a **balance** — a running total in minor units (cents). Not a separate kind of thing in the database; any entity can become an account the moment something is posted to it. See `docs/entity-model.md`.
+
+### Accrual
+
+An amount earned or incurred by the end of a period but not yet invoiced, recorded on that day (an expense to **Accrued Expenses**, or **Accrued Income** to an income) so the period bears it, and reversed by itself on a later day so the invoice can be posted in full when it comes. A reversal after the year end lands in the new year's ledger.
 
 ### Accounts Payable (AP) = Creditors
 
