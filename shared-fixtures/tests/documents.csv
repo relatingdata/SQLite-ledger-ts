@@ -1,0 +1,13 @@
+# Documents kept with the books: a $110 stationery receipt paid by card
+# is entered, and its scanned receipt (a small text file here) kept with
+# the entry's reference. The documents of that reference list it, ready
+# to download.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Add Credit Card","${business}","Visa 1234","500000"
+"Spend From Account","${business}","Actual","Visa 1234","Officeworks","Rent","11000","GST","2026-12-02","R-77","stationery"
+"Attach Document","${business}","Actual","R-77","receipt.txt","text/plain","T2ZmaWNld29ya3MgJDExMC4wMA=="
+"Open Page","/gl/documents"
+"Fill","fieldset:has(> legend:text-is('Documents of')) input","R-77"
+"Click","button:text-is('Show the documents')"
+"Page Shows",".documents-kept","receipt.txt (1 KB)"

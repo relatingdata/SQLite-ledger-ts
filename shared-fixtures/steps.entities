@@ -232,6 +232,13 @@
         (a4 :Field (Field . fromLocation) (Name . fromLocation) (Type . select_value))
         (a5 :Field (Field . toLocation) (Name . toLocation) (Type . select_value))
         (a6 :Field (Field . reference) (Name . reference)))
+      ("Attach Document" :Step (Call . attachDocument) (Mode . api)
+        (a0 :Field (Name . business))
+        (a1 :Field (Name . ledger))
+        (a2 :Field (Name . reference))
+        (a3 :Field (Name . fileName))
+        (a4 :Field (Name . mediaType))
+        (a5 :Field (Name . contentBase64)))
       ("Bind Address Line" :Step
         (Call . bindAddressLine)
         (Path . "/setup/location-rules")

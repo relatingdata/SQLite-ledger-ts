@@ -687,6 +687,32 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('a document is kept with an entry, an invoice or an expense claim by its reference, numbered beside the others, and returned as it was given', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const withLines = async (head: string[], lines: string[][]) => {
+    const r = await callCore([head.map(csvField).join(','), ...lines.map((l) => l.map(csvField).join(','))].join('\n'), token);
+    assert.equal(r.status, 200, `${head[0]}: ${r.body}`);
+    return r.body;
+  };
+  const B = 'Docs AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createCustomerSimple', B, 'Buyer', '');
+  await ok('addCreditCard', B, 'Visa', '');
+  await ok('spendFromAccount', B, 'Actual', 'Visa', 'Officeworks', 'Rent', '11000', '', '2026-12-02', 'R-77', '');
+  const receipt = Buffer.from('Officeworks $110.00').toString('base64');
+  assert.equal(await ok('attachDocument', B, 'Actual', 'R-77', 'receipt.txt', 'text/plain', receipt), 'ok,1 receipt.txt');
+  assert.equal(await ok('attachDocument', B, 'Actual', 'R-77', 'better scan.pdf', '', receipt), 'ok,2 better scan.pdf');
+  await withLines(['createInvoice', 'AR', B, 'Actual', 'INV-9', 'Buyer', '2026-12-03', 'Advice', ''], [['Advice', '', '', '50000', '0', '', '']]);
+  assert.equal(await ok('attachDocument', B, 'Actual', 'INV-9', 'contract.txt', 'text/plain', receipt), 'ok,1 contract.txt');
+  assert.equal((await call(token, 'attachDocument', B, 'Actual', 'NOPE', 'x.txt', '', receipt)).body, 'error,"Nothing with the reference ""NOPE"" to attach to."');
+  assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', ' ', '', receipt)).body, 'error,Name the document.');
+  assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'x.txt', '', '%%%')).body, 'error,The document could not be read.');
+  assert.deepEqual(readCsv((await ok('listAttachments', B, 'Actual', 'R-77')).slice(3)).map((a) => [a.attachment, a.mediaType, a.size]), [['1 receipt.txt', 'text/plain', '19'], ['2 better scan.pdf', 'application/octet-stream', '19']]);
+  assert.equal(await ok('getAttachment', B, 'Actual', 'R-77', '1 receipt.txt'), `ok,receipt.txt,text/plain,${receipt}`);
+});
+
 test('an expense claim waits for approval, then posts the expense and its tax owed to the employee, who is reimbursed from the bank', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

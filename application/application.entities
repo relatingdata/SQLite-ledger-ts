@@ -639,6 +639,14 @@
           (Doc . "/** Approves a draft purchase invoice (key: its id): posts it to the
                    * expense account (expenseAccount) and the tax account (taxAccount,
                    * Sales Tax Payable when none is given). */"))
+        (attachAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.attachTo ?? '').trim() || !v.attachFile) throw new Invalid(t('Give the reference and choose the document.'));
+                     const file = JSON.parse(v.attachFile) as { name: string; type: string; base64: string };
+                     const name = await attachDocument(asBusinessName(c.business), asLedgerName(c.ledger), v.attachTo.trim(), file.name, file.type, file.base64);
+                     return { message: `${t('Attached.')} ${name}` };
+                   }")
+          (Doc . "/** Keeps a document (attachFile) with what a reference (attachTo) names. */"))
         (bindAddress :Behaviour
           (Code . "async (c, v) => {
                      await bindAddressLine(c.business, v.addressLine || 'city', v.lineHierarchy ?? '');
@@ -1968,6 +1976,19 @@
       (formOutcomes :Behaviours
         (Doc . "/** A form whose saving says what was done (an Outcome shown under it). */")
         (Type . "(c: Context, v: Values) => Promise<Outcome>")
+        (attachedDocuments :Behaviour
+          (Code . "async (c, v) => {
+                     const reference = (v.documentsOf ?? '').trim();
+                     if (!reference) throw new Error(t('Give the reference.'));
+                     const kept = await listAttachments(asBusinessName(c.business), asLedgerName(c.ledger), reference);
+                     const files = await Promise.all(kept.map(async (a) => {
+                       const f = await getAttachment(asBusinessName(c.business), asLedgerName(c.ledger), reference, a.attachment);
+                       return { label: `${a.fileName} (${Math.max(1, Math.round(a.size / 1024))} KB)`, name: f.fileName, type: f.mediaType, base64: f.base64 };
+                     }));
+                     return { title: kept.length === 0 ? t('No documents kept.') : `${reference}: ${kept.length}`, lines: [], files, note: '' };
+                   }")
+          (Doc . "/** The documents kept with what a reference (documentsOf) names, each to
+                   * download. */"))
         (createBusiness :Behaviour
           (Code . "async (_c, v) => {
                      const name = v.businessName?.trim() ?? '';
@@ -5301,6 +5322,37 @@
         (- :Parameter (Name . fromLocation) (Type . select_value))
         (- :Parameter (Name . toLocation) (Type . select_value))
         (- :Parameter (Name . reference) (Type . text)))
+      (attachDocument :Call
+        (Client . attachDocument)
+        (Do . (lambda (businessName ledger reference fileName mediaType contentBase64)
+                ;; A document (a receipt, a supplier's invoice, a contract)
+                ;; kept with an entry, invoice or expense claim (attachable):
+                ;; an Attachment of its name, media type, size and content (in
+                ;; base64, at most 5 MB of file). Never removed. Its name, <n>
+                ;; <file name>.
+                (let* ((i (inst session businessName ledger))
+                       (to (attachable i reference))
+                       (file (string:trim fileName))
+                       (content (string:trim contentBase64))
+                       (size (try (byte_size (base64:decode content)) (catch (_ (refuse #"The document could not be read."))))))
+                  (if (blank? file) (refuse #"Name the document."))
+                  (if (> size 5242880) (refuse #"A document is at most 5 MB."))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda ()
+                                        (let ((a (thing i (cat (list (integer_to_binary (+ 1 (length (things (id to) #"Attachment")))) #" " file)) (id to) #"Attachment")))
+                                          (relate i (id a) #"File Name" file)
+                                          (relate i (id a) #"Media Type" (if (blank? mediaType) #"application/octet-stream" (string:trim mediaType)))
+                                          (relate i (id a) #"Size" (num size))
+                                          (relate i (id a) #"Content" content)
+                                          (name a)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, reference: string, fileName: string, mediaType: string, contentBase64: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . fileName))
+        (- :Parameter (Name . mediaType))
+        (- :Parameter (Name . contentBase64)))
       (authenticateCustomer :Call
         (Client . authenticateCustomer)
         (Do . (lambda (name password)
@@ -6895,6 +6947,21 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType))
         (- :Parameter (Name . asOfDate)))
+      (getAttachment :Call
+        (Client . getAttachment)
+        (Do . (lambda (businessName ledger reference attachment)
+                ;; One document kept with an entry, invoice or expense claim:
+                ;; its file name, media type and content in base64.
+                (let ((to (attachable (inst session businessName ledger) reference)))
+                  (case (child (id to) (string:trim attachment))
+                    ('undefined (not-found (cat (list #"No document \"" (string:trim attachment) #"\"."))))
+                    (a (tuple 'row (list (value-or (id a) #"File Name" #"") (value-or (id a) #"Media Type" #"") (value-or (id a) #"Content" #""))))))))
+        (Reads . "(f): { fileName: string; mediaType: string; base64: string } => ({ fileName: f[0], mediaType: f[1], base64: f[2] })")
+        (Takes . "business: BusinessName, ledger: LedgerName, reference: string, attachment: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . attachment)))
       (getAxisValues :Call
         (Do . (lambda (businessName ledger)
                 (let* ((i (inst session businessName ledger))
@@ -9067,6 +9134,21 @@
         (Reads . "(f): { name: string; method: string; life: string; rate: string; table: string; taxMethod: string; taxLife: string; taxRate: string; taxTable: string; account: string; taxPool: string; smallPool: string } => ({ name: f.name, method: f.method, life: f.life, rate: f.rate, table: f.table, taxMethod: f.taxMethod, taxLife: f.taxLife, taxRate: f.taxRate, taxTable: f.taxTable, account: f.account, taxPool: f.taxPool, smallPool: f.smallPool })")
         (Takes . "businessName: string")
         (- :Parameter (Name . businessName)))
+      (listAttachments :Call
+        (As . table)
+        (Client . listAttachments)
+        (Do . (lambda (businessName ledger reference)
+                ;; The documents kept with an entry, invoice or expense claim:
+                ;; each name, file name, media type and size.
+                (let ((to (attachable (inst session businessName ledger) reference)))
+                  (tuple 'table (list #"attachment" #"fileName" #"mediaType" #"size")
+                         (lists:map (lambda (a) (list (name a) (value-or (id a) #"File Name" #"") (value-or (id a) #"Media Type" #"") (value-or (id a) #"Size" #"0")))
+                                    (things (id to) #"Attachment"))))))
+        (Reads . "(f): { attachment: string; fileName: string; mediaType: string; size: number } => ({ attachment: f.attachment, fileName: f.fileName, mediaType: f.mediaType, size: Number(f.size) })")
+        (Takes . "business: BusinessName, ledger: LedgerName, reference: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . reference)))
       (listBenefitCategories :Call
         (As . table)
         (Client . listBenefitCategories)
@@ -13251,6 +13333,18 @@
                 (case (under (id (root)) names)
                   ('undefined (not-found (cat (list #"No \"" (lists:join #" / " names) #"\"."))))
                   (n n)))))
+      (attachable :Function
+        (Do . (lambda (i reference)
+                ;; What a document can be attached to by its reference: an
+                ;; entry of the ledger, else an invoice, else an expense claim.
+                (let ((r (string:trim reference)))
+                  (case (entry i r)
+                    ('undefined (case (existing i #"Invoices" r)
+                                  ('undefined (case (child (id (expense-claims-root i)) r)
+                                                ('undefined (not-found (cat (list #"Nothing with the reference \"" r #"\" to attach to."))))
+                                                (c c)))
+                                  (inv inv)))
+                    (e e))))))
       (auto-match :Function
         (Do . (lambda (i account statement-date)
                 ;; Matches each unmatched statement line to the bank
@@ -19676,6 +19770,7 @@
       ("Address Line")
       ("Address Type")
       ("Asset Class")
+      (Attachment)
       ("Bank Account")
       (Behaviour)
       (Behaviours)
@@ -19792,6 +19887,7 @@
         (- :"Menu Link" (Href . "/gl/accruals") (Label . Accruals))
         (- :"Menu Link" (Href . "/gl/cards") (Label . "Cards and Petty Cash"))
         (- :"Menu Link" (Href . "/gl/expense-claims") (Label . "Expense Claims"))
+        (- :"Menu Link" (Href . "/gl/documents") (Label . Documents))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
@@ -23010,6 +23106,29 @@
             (Label . "Filled from")
             (Name . floatBank))
           (a3 :Field (Control . date) (Default . today) (Label . "Filled on") (Name . floatDate))))
+      ("/gl/documents" :Screen
+        (Intro . "The documents behind the books: a receipt, a supplier's invoice, a contract, kept with the entry, invoice or expense claim its reference names, for an auditor or the tax office to see. A document is kept for good; another can be added beside it.")
+        (Template . forms)
+        (Title . Documents)
+        (- :Section
+          (Action . attachAction)
+          (Name . attach)
+          ("Submit Label" . "Keep the document")
+          (Title . "Keep a document")
+          (a0 :Field
+            (Hint . "An entry's, invoice's or expense claim's reference.")
+            (Label . "Kept with")
+            (Name . attachTo)
+            (Placeholder . "e.g. CARD-2026-12-02")
+            (Reset . yes))
+          (a1 :Field (Control . document) (Label . Document) (Name . attachFile)))
+        (- :Section
+          (Name . documents)
+          (Outcome . attachedDocuments)
+          ("Result Class" . "card documents-kept")
+          ("Submit Label" . "Show the documents")
+          (Title . "Documents kept")
+          (a0 :Field (Label . "Documents of") (Name . documentsOf) (Placeholder . "e.g. INV-1042"))))
       ("/gl/expense-claims" :Screen
         (Intro . "What staff paid for the business out of their own pocket. A claim is entered as the receipt reads, tax included, and waits for a decision; approved, the expense and its tax are posted and the business owes the employee; reimbursing pays them all they are owed from the bank.")
         (Template . forms)

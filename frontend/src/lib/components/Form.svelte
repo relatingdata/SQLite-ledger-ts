@@ -7,7 +7,7 @@
   export interface FormField {
     name: string;
     label: string;
-    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio' | 'checkbox' | 'file' | 'weekly' | 'hidden';
+    type: 'text' | 'number' | 'select' | 'password' | 'date' | 'multiselect' | 'radio' | 'checkbox' | 'file' | 'document' | 'weekly' | 'hidden';
     /** The control's id. */
     id?: string;
     /** Required for type: 'select' or 'multiselect'. */
@@ -175,6 +175,24 @@
             const reader = new FileReader();
             reader.onload = () => (values[field.name] = typeof reader.result === 'string' ? reader.result : '');
             reader.readAsText(file);
+          }}
+        />
+      {:else if field.type === 'document'}
+        <!-- A document of any kind: its name, type and content in base64, as JSON. -->
+        <input
+          type="file"
+          onchange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            if (!file) {
+              values[field.name] = '';
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              const url = typeof reader.result === 'string' ? reader.result : '';
+              values[field.name] = JSON.stringify({ name: file.name, type: file.type || 'application/octet-stream', base64: url.slice(url.indexOf(',') + 1) });
+            };
+            reader.readAsDataURL(file);
           }}
         />
       {:else}

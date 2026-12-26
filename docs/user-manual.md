@@ -1409,6 +1409,16 @@ The list shows each card and float with its balance, its limit or float,
 what is left to spend, and what a float needs to be full. Cards and
 floats can be reconciled against their statements like bank accounts.
 
+## Documents
+
+Documents (under General Ledger) keeps the paperwork behind the books
+with them: the receipt for a card payment, a supplier's invoice, a
+contract. **Keep a document** asks what it is kept with, the reference
+of an entry, an invoice or an expense claim, and the file to keep, of
+any kind up to 5 MB. **Documents kept** lists the documents of a
+reference, each a link that downloads it as it was kept. A document is
+never removed; a better scan is simply kept beside the first.
+
 ## Expense claims
 
 Expense Claims (under General Ledger) is for what staff paid for the
@@ -2965,6 +2975,10 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 ### Division
 
 A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: every report can break the figures down by it (the chart of accounts itself is a location and an item). A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
+
+### Document
+
+A file kept with the books for good: a receipt, a supplier's invoice or a contract, kept with the entry, invoice or expense claim its reference names (Documents, under General Ledger), and downloadable as it was kept.
 
 ### Double-entry accounting
 

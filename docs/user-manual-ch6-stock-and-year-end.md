@@ -354,6 +354,16 @@ The list shows each card and float with its balance, its limit or float,
 what is left to spend, and what a float needs to be full. Cards and
 floats can be reconciled against their statements like bank accounts.
 
+## Documents
+
+Documents (under General Ledger) keeps the paperwork behind the books
+with them: the receipt for a card payment, a supplier's invoice, a
+contract. **Keep a document** asks what it is kept with, the reference
+of an entry, an invoice or an expense claim, and the file to keep, of
+any kind up to 5 MB. **Documents kept** lists the documents of a
+reference, each a link that downloads it as it was kept. A document is
+never removed; a better scan is simply kept beside the first.
+
 ## Expense claims
 
 Expense Claims (under General Ledger) is for what staff paid for the

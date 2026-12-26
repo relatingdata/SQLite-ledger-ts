@@ -1283,6 +1283,27 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "cards-and-petty-cash" (`shared-fixtures/tests/cards-and-petty-cash.csv`, by `make test-steps`)
 - "a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt's tax taken out of it" (`backend/test/core-api.test.ts`)
 
+## Documents kept with the books
+
+`attachDocument` keeps a document with what a reference names
+(`attachable`: an entry of the ledger, else an invoice, else an expense
+claim; refused otherwise): an `Attachment` child, `<n> <file name>`,
+with File Name, Media Type (`application/octet-stream` when none is
+given), Size (the bytes of the decoded content) and Content (base64). A
+document that does not decode is refused, as is one over 5 MB; one is
+never removed, and another is numbered beside it. `listAttachments`
+lists a reference's documents (name, file name, media type, size) and
+`getAttachment` returns one's file name, media type and content. The
+Documents screen (`/gl/documents`) keeps one with the `document`
+control of `Form.svelte`, which reads the chosen file as a data URL
+and gives its value as JSON of name, type and base64; its outcome
+(`formOutcomes.attachedDocuments`) offers each as a download link, an
+Outcome's `files`.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "documents" (`shared-fixtures/tests/documents.csv`, by `make test-steps`)
+- "a document is kept with an entry, an invoice or an expense claim by its reference, numbered beside the others, and returned as it was given" (`backend/test/core-api.test.ts`)
+
 ## Expense claims
 
 `submitExpenseClaim` keeps an employee's claim (an `Expense Claim`,

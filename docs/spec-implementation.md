@@ -82,7 +82,7 @@ application's own screens.
   instance (`localise`).
 - **A kind** is the `Kind` relation to `/Root/Application/Kinds/<kind>`.
   The kinds are: Account, Accrual, Action, Address Line, Address Type, Asset
-  Class, Bank Account, Behaviour, Behaviours, Benefit Category,
+  Class, Attachment, Bank Account, Behaviour, Behaviours, Benefit Category,
   Business, Business Type, Call, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
   Depreciation Prototype, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
@@ -683,6 +683,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `approveStagedEntrySimple` | `businessName`, `ledger`, `reference` | row |
 | `assembleFromBom` | `businessName`, `ledger`, `reference`, `assembly`, `quantity`, `fromLocation`, `toLocation`, `transdate` | row |
 | `assembleFromBomSimple` | `businessName`, `ledger`, `assembly`, `quantity`, `fromLocation`, `toLocation`, `reference` | row |
+| `attachDocument` | `business`, `ledger`, `reference`, `fileName`, `mediaType`, `contentBase64` | row |
 | `authenticateCustomer` | `name`, `password` | row |
 | `bindAddressLine` | `businessName`, `line`, `hierarchyName` | row |
 | `bookTimeToJob` | `businessName`, `ledger`, `job`, `reference`, `employee`, `hours`, `date` | row |
@@ -807,6 +808,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getActiveLedger` | `businessName` | row |
 | `getAgedInvoices` | `businessName`, `ledger`, `invoiceType`, `asOfDate` | table |
 | `getAgedSummary` | `businessName`, `ledger`, `invoiceType`, `asOfDate` | table |
+| `getAttachment` | `business`, `ledger`, `reference`, `attachment` | row |
 | `getAxisValues` | `businessName`, `ledger` | row |
 | `getBalanceSheet` | `businessName`, `ledger`, `asOfDate`, `currency` | row |
 | `getBankAccounts` | `businessName`, `ledger` | table |
@@ -932,6 +934,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listAddressTypes` | none | table |
 | `listAssemblyItems` | none | table |
 | `listAssetClasses` | `businessName` | table |
+| `listAttachments` | `business`, `ledger`, `reference` | table |
 | `listBenefitCategories` | `businessName` | table |
 | `listBusinessCurrencies` | `businessName` | table |
 | `listCatalog` | `businessName`, `hierarchy` | table |

@@ -84,6 +84,10 @@ A customer isn't a separate kind of record — it's a real entity that happens t
 
 A value of a hierarchy of locations the business makes (it may call it a Division, a Region or anything else), which can be nested (e.g. "Retail" → "Retail North"). It groups: every report can break the figures down by it (the chart of accounts itself is a location and an item). A line of the business with a profit of its own (soft drinks, liquor) is a **Profit centre**.
 
+### Document
+
+A file kept with the books for good: a receipt, a supplier's invoice or a contract, kept with the entry, invoice or expense claim its reference names (Documents, under General Ledger), and downloadable as it was kept.
+
 ### Double-entry accounting
 
 The real, foundational rule every posting in this app already enforces, not an optional convention: every real transaction is an exchange, and both sides of that exchange must carry the same real value — a debit somewhere is only ever valid alongside an equal, real credit somewhere else. `postJournalEntry` rejects anything that doesn't balance, per currency, before it can ever reach the books. See **Trial Balance**, the report that exists specifically to prove this held true across every real account at once.

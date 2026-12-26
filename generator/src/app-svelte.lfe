@@ -1724,6 +1724,7 @@
         (_ (list #"  {#if outcome_" n #"}\n    <div class=" (js (val s sec #"Result Class" #"outcome")) #">\n"
                  #"      <p><strong>{outcome_" n #".title}</strong></p>\n"
                  #"      {#each outcome_" n #".lines as line}<p>{line.label}: {line.value}</p>{/each}\n"
+                 #"      {#each outcome_" n #".files ?? [] as file}<p class='outcome-file'><a href={'data:' + file.type + ';base64,' + file.base64} download={file.name}>{file.label}</a></p>{/each}\n"
                  #"      {#if outcome_" n #".note}<p>{outcome_" n #".note}</p>{/if}\n"
                  #"    </div>\n  {/if}\n")))
       (case (val s sec #"Preview")
@@ -1906,6 +1907,7 @@
       #"        <p><strong>{o.title}</strong></p>\n"
       #"        {#each o.lines as line}<p>{line.label}: {line.value}</p>{/each}\n"
       #"        {#each o.lists ?? [] as list}<p class='group-heading'>{list.heading}</p><ul class='group-list'>{#each list.items as item}<li>{item}</li>{/each}</ul>{/each}\n"
+      #"        {#each o.files ?? [] as file}<p class='outcome-file'><a href={'data:' + file.type + ';base64,' + file.base64} download={file.name}>{file.label}</a></p>{/each}\n"
       #"        {#if o.note}<p class='outcome-note'>{o.note}</p>{/if}\n"
       #"      </div>\n"
       #"    {/if}\n"

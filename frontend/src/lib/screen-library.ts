@@ -355,6 +355,9 @@ import {
   decideExpenseClaim,
   reimburseEmployee,
   listExpenseClaims,
+  attachDocument,
+  listAttachments,
+  getAttachment,
   listPrepayments,
   listFbtPrototypes,
   applyFbtPrototype,
@@ -1051,6 +1054,8 @@ export interface Outcome {
   title: string;
   lines: { label: string; value: string }[];
   lists?: Listing[];
+  /** Files it offers to download, each its content in base64. */
+  files?: { label: string; name: string; type: string; base64: string }[];
   note?: string;
   /** Parameters it sets (a forms screen's). */
   set?: Values;
