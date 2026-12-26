@@ -298,6 +298,7 @@ line of zero is left out, and no account is opened for it.
 | `loan-accrual` | each loan's interest to a day (`ACCRUE-<name>-<date>`), reversed the next day | Interest Expense | Accrued Interest |
 | `spend-posting` | a receipt paid by card or from petty cash (`CARD-<date>`, `PETTY-<date>`), its tax taken out | the expense, the tax account's claimable tax | the card or float |
 | `petty-cash-top-up` | a petty cash float filled back to its float (`TOPUP-<date>`) | the float | the bank |
+| `claim-reimbursement` | what an employee is owed for approved claims, paid (`REIMBURSE-<date>`) | the employee's Expense Claims account | the bank |
 | `card-payment` | a credit card's statement paid (`CARDPAY-<date>`) | the card | the bank |
 | `accrual` | an amount earned or incurred but not yet invoiced (`ACCRUE-<name>-<date>`), reversed on a later day | the expense, or Accrued Income | Accrued Expenses, or the income |
 | `carried-adjustment` | an entry posted in a ledger after it was carried forward (`<reference>-CARRIED`), in the next ledger's opening | its balance sheet lines | Retained Earnings its income and expense |
@@ -935,6 +936,15 @@ turns (cost over average stock), days of stock (average stock over cost,
 times the days) and the return on stock (gross profit over average
 stock); a ratio is blank when it would divide by nothing.
 
+## 20g. Expense claims
+
+An employee's claim for what they paid is entered as the receipt reads,
+tax included, and posts nothing until decided, once: approved, it posts
+like a card receipt, the employee's account under Expense Claims (a
+liability) credited; declined, with a reason. Reimbursing pays an
+employee all they are owed from the bank and marks their approved
+claims reimbursed.
+
 ## 20f. Credit cards and petty cash
 
 A credit card is a liability with an optional limit; a petty cash float
@@ -1182,6 +1192,7 @@ description are those the user sees, in their language.
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
+| `/gl/expense-claims` | Expense Claims | What staff paid out of their own pocket: a claim waits for approval, then posts the expense owed to the employee, who is reimbursed from the bank. | Expense Claims; A claim; Approve or decline; Reimburse an employee |
 | `/gl/cards` | Cards and Petty Cash | Credit cards and petty cash floats and the receipts paid with them: a card owes until its statement is paid; a float is topped up by what was spent; each receipt's tax is taken out of it. | Cards and Petty Cash; A receipt; Top up petty cash; Pay a credit card; New credit card; New petty cash |
 | `/gl/accruals` | Accruals | Amounts earned or incurred by the end of a period but not yet invoiced, each accrued on the day and reversed by itself on a later day; a reversal after the period's end lands in the next period's ledger. | Accruals; Accrue |
 | `/gl/prepayments` | Prepayments | Costs paid ahead for some months — business insurance, key person insurance on an owner or a key employee, a subscription, a lease paid in advance. | Prepayments; Pay ahead |
@@ -1342,6 +1353,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `expense-claims` | A $44 taxi under GST and $30 of parking claimed; the taxi approved ($40 expense, the employee owed $44), the parking declined; the employee reimbursed $44 from the bank. |
 | `cards-and-petty-cash` | A $5,000 Visa and a $200 float; $110 of stationery on the card under GST puts $100 to the expense, the card owing $110; $25 of milk from petty cash; the float topped up to $200 and the card paid off: the bank down $335. |
 | `accruals` | June's electricity, $300, accrued on 30 June reverses by itself on 1 July; once the year is rolled over the reversal is taken out of the old ledger and posted in the new one: Electricity $300 in the old year, -$300 in the new, Accrued Expenses carried and cleared. June rent of $1,000 accrued in the old ledger after the rollover corrects the new opening. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
@@ -1421,6 +1433,10 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- Expense claims: a $44 taxi under GST and $30 parking submitted, nothing
+  posted; an unknown employee refused; the taxi approved ($40 expense,
+  $4 GST), the parking declined, then refused approval; reimbursed $44,
+  again refused (owed nothing); the claim shows reimbursed.
 - Credit cards and petty cash: a $200-limit card and a $200 float; $110
   on the card under GST: rent $100, GST $10 claimed, the card owing
   $110; $100 more refused past the limit; $25 from the float, $300

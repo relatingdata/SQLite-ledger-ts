@@ -85,7 +85,7 @@ application's own screens.
   Class, Bank Account, Behaviour, Behaviours, Benefit Category,
   Business, Business Type, Call, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
-  Depreciation Prototype, Doubtful Debt Rule, Entry, Exchange Rate, FBT
+  Depreciation Prototype, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
   Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
   Card, Landed Cost, Language, Ledger, Line, Loan, Location, Location Rule, Menu
@@ -266,7 +266,7 @@ interpreter.
   - **Logging.** Each rule logs its name to `POSTING_RULES_LOG` when
     that is set (`loader:posted`).
   - **The rules** are: accrual, assembly, asset-disposal, bad-debt-recovery,
-    bad-debt-write-off, bank-items, card-payment, carried-adjustment, clocking-off, clocking-on, closing,
+    bad-debt-write-off, bank-items, card-payment, carried-adjustment, claim-reimbursement, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,
     currency-sale, depreciation, doubtful-debt-provision, fbt-liability,
     freight, income-tax-provision, invoicing, job-close, landed-cost, loan-accrual,
@@ -768,6 +768,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `createUser` | `username`, `password`, `roles` | row |
 | `createUserSimple` | `username`, `password`, `roles` | row |
 | `currencyShortfall` | `businessName`, `ledger`, `counterparty`, `amountMinor` | row |
+| `decideExpenseClaim` | `business`, `ledger`, `claim`, `decision`, `reason` | row |
 | `defineProductShape` | `businessName`, `dimensions` | row |
 | `deleteBomComponent` | `itemName`, `componentItem` | row |
 | `deleteEmployeeManager` | `employeeName` | row |
@@ -941,6 +942,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listDepreciationPrototypes` | none | table |
 | `listDoubtfulDebtRules` | `businessName` | table |
 | `listDraftInvoices` | `businessName`, `ledger`, `invoiceType` | row |
+| `listExpenseClaims` | `business`, `ledger` | table |
 | `listFbtPrototypes` | none | table |
 | `listFixedAssets` | `businessName`, `ledger` | table |
 | `listFringeBenefits` | `businessName`, `ledger`, `yearEnd` | table |
@@ -1034,6 +1036,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `recoverDebt` | `businessName`, `ledger`, `reference`, `recoveryDate`, `amountMinor`, `paidInto` | row |
 | `registerBankAccount` | `accountName`, `businessName`, `scopeName`, `overdraftLimitMinor` | row |
 | `registerCustomer` (no session) | `name`, `email`, `phone`, `address_line1`, `address_line2`, `city`, `region`, `postal_code`, `country`, `preferred_language`, `password`, `card_label` | row |
+| `reimburseEmployee` | `business`, `ledger`, `employee`, `bank`, `date` | row |
 | `rejectQuotation` | `reference` | row |
 | `removeLocationRule` | `businessName`, `ruleName` | row |
 | `removePayItem` | `businessName`, `name` | row |
@@ -1139,6 +1142,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `stagePaymentSimple` | `businessName`, `ledger`, `providerName`, `transdate`, `reference`, `amountMinor` | row |
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
+| `submitExpenseClaim` | `business`, `ledger`, `employee`, `payee`, `expenseAccount`, `amountMinor`, `taxCode`, `date`, `reference`, `memo` | row |
 | `supersedeEntity` | `id`, `name`, `parent`, `relation`, `accountnumber` | row |
 | `switchSession` | `businessName`, `ledger` | row |
 | `tagAddress` | `holderName`, `addressType`, `hierarchyName`, `valueName` | row |

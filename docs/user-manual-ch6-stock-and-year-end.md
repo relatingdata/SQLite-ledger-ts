@@ -354,6 +354,21 @@ The list shows each card and float with its balance, its limit or float,
 what is left to spend, and what a float needs to be full. Cards and
 floats can be reconciled against their statements like bank accounts.
 
+## Expense claims
+
+Expense Claims (under General Ledger) is for what staff paid for the
+business out of their own pocket. **A claim** records the employee, who
+was paid, the expense account, the amount as the receipt reads with tax
+included, its tax code and the receipt number. It posts nothing until
+**Approve or decline** decides it: approved, the expense and its tax are
+posted as for a card receipt and the business owes the employee (under
+Expense Claims, a liability); declined, with a reason, it stays on the
+list and posts nothing. **Reimburse an employee** pays them all they are
+owed for approved claims from the bank, and those claims show as
+reimbursed. For example, a $44.00 taxi under 10% GST approved puts
+$40.00 to the expense and $4.00 of GST to be claimed, and reimbursing
+pays the employee $44.00.
+
 ## Accruals
 
 Accruals (under General Ledger) records amounts earned or incurred by

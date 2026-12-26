@@ -379,6 +379,7 @@ does not balance.
 | `carried-adjustment` | reference, lines, date, carried-from | in the next ledger: each balance sheet line of an entry posted late in the earlier one, to the same account (`mirror`) | Retained Earnings its income and expense (`carry-late`) |
 | `spend-posting` | reference, source, expense, cost, tax-account, claimable, gross, date, description, relations | the expense its cost, the tax account the claimable tax | the card or float the whole (`spend`) |
 | `petty-cash-top-up` | reference, float, bank, amount, date | the float | the bank (`top-up`) |
+| `claim-reimbursement` | reference, claims, bank, amount, date | the employee's Expense Claims account | the bank (`reimburseEmployee`) |
 | `card-payment` | reference, card, bank, amount, date | the card | the bank (`payCreditCard`) |
 | `accrual` | reference, debit-account, credit-account, amount, date \| description | an accrued expense, or Accrued Income | Accrued Expenses, or the income accrued (`accrue`) |
 | `opening-correction` | correction, of, difference, value, opened-on, carried-from | in the new ledger: On Hand the difference; Inventory the value | Brought Forward the difference; Retained Earnings the value |
@@ -1264,7 +1265,7 @@ float an account under Petty Cash, an asset whose `Cash Flow` is Cash
 (`petty-cash-header`; `addPettyCash`, its `Float`, filled at once).
 `spending-accounts` lists both as #(Account Kind Limit) and
 `spending-account` finds one by name; `reconcilable-accounts` includes
-them. `spend` (`spendFromAccount`) records a receipt: the amount paid,
+them. `spend` (`spendFromAccount`) records a receipt through `post-receipt`: the amount paid,
 tax included, its tax taken out by the code's rate (rounded half up) and
 treated as a purchase (`tax-treatment`); `spend-posting`
 (`CARD-<date>` or `PETTY-<date>`) debits the expense the rest plus any
@@ -1281,6 +1282,26 @@ is left to spend and what a float needs to be full.
 Tests (*Testing: Unit*, "Running the tests"):
 - "cards-and-petty-cash" (`shared-fixtures/tests/cards-and-petty-cash.csv`, by `make test-steps`)
 - "a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt's tax taken out of it" (`backend/test/core-api.test.ts`)
+
+## Expense claims
+
+`submitExpenseClaim` keeps an employee's claim (an `Expense Claim`,
+`CLAIM-<n>`, in the ledger's register `expense-claims-root`): Employee
+(one of the business's employees), Payee, Expense (an account), Amount
+with tax, Tax Code, Date, Receipt, Memo, Status submitted; it posts
+nothing. `decideExpenseClaim` decides a submitted claim once: approve
+posts it as a receipt (`post-receipt`, the shared core of `spend`) owed
+to the employee's account under Expense Claims, a liability
+(`claim-account`), its reference the claim's name, and keeps its Entry;
+decline keeps a reason (`Declined Because`). `reimburseEmployee` pays
+the employee all their claims account holds from a bank account
+(`claim-reimbursement`, `REIMBURSE-<date>`) and marks their approved
+claims reimbursed (`Reimbursed By`). `listExpenseClaims` lists them,
+newest first.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "expense-claims" (`shared-fixtures/tests/expense-claims.csv`, by `make test-steps`)
+- "an expense claim waits for approval, then posts the expense and its tax owed to the employee, who is reimbursed from the bank" (`backend/test/core-api.test.ts`)
 
 ## Accruals and the change of ledgers
 

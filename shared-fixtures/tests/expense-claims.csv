@@ -1,0 +1,18 @@
+# Expense claims: an employee paid $44 for a taxi (GST included) and $30
+# for parking (no GST). Both are submitted; the taxi is approved ($40 to
+# the expense, $4 of GST claimed, the employee owed $44) and the parking
+# declined. Reimbursing pays the employee the $44 from the bank.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Create Employee","${business}","Chloe Ferraro","${location}"
+"Submit Expense Claim","${business}","Actual","Chloe Ferraro","Cabs Co","Electricity","4400","GST","2026-12-02","T-1","client visit"
+"Submit Expense Claim","${business}","Actual","Chloe Ferraro","City Parking","Rent","3000","","2026-12-02","P-1",""
+"Page Shows","table","CLAIM-2"
+"Decide Expense Claim","${business}","Actual","CLAIM-1","approve",""
+"Decide Expense Claim","${business}","Actual","CLAIM-2","decline","Not a business trip"
+"Check Account Balance","${business}","Actual","Electricity","4000","@api"
+"Check Account Balance","${business}","Actual","Chloe Ferraro","-4400","@api"
+"Reimburse Employee","${business}","Actual","Chloe Ferraro","Cash and Bank","2026-12-10"
+"Check Account Balance","${business}","Actual","Cash and Bank","-4400","@api"
+"Page Shows","table","reimbursed"

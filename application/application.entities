@@ -918,6 +918,14 @@
                    }")
           (Doc . "/** A new user (username) with a password (password, at least 8
                    * characters) and at least one role (roles, comma-separated). */"))
+        (decideClaimAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.decideClaim || !v.claimDecision) throw new Invalid(t('Choose the claim and the decision.'));
+                     await decideExpenseClaim(asBusinessName(c.business), asLedgerName(c.ledger), v.decideClaim, v.claimDecision, v.claimReason ?? '');
+                     return { message: `${v.decideClaim}: ${t(v.claimDecision === 'approve' ? 'Approved.' : 'Declined.')}` };
+                   }")
+          (Doc . "/** Approves or declines (claimDecision) a submitted claim (decideClaim),
+                   * with a reason (claimReason). */"))
         (deleteAccount :Behaviour
           (Code . "async (c, v) => {
                      if (!v.account || STRUCTURAL_ACCOUNTS.has(v.account)) return;
@@ -1366,6 +1374,14 @@
                    }")
           (Doc . "/** Registers an account as a bank account of a scope, with an optional
                    * overdraft limit. */"))
+        (reimburseAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.reimburseWho || !v.reimburseBank) throw new Invalid(t('Choose the employee and the bank.'));
+                     const reference = await reimburseEmployee(asBusinessName(c.business), asLedgerName(c.ledger), v.reimburseWho, v.reimburseBank, v.reimburseDate ?? '');
+                     return { message: `${t('Reimbursed.')} ${reference}` };
+                   }")
+          (Doc . "/** Pays an employee (reimburseWho) all their approved claims from a bank
+                   * account (reimburseBank) on a day (reimburseDate). */"))
         (rejectCustomer :Behaviour
           (Code . "async (_c, v) => {
                      await verifyCustomer(v.key, false);
@@ -1845,6 +1861,18 @@
                    }")
           (Doc . "/** Starts a stock take of a location (location) on a date (date); its
                    * id becomes the screen's takeId. */"))
+        (submitClaimAction :Behaviour
+          (Code . "async (c, v) => {
+                     const amount = parseMinorUnits(v.claimAmount ?? '');
+                     if (!v.claimEmployee || !v.claimExpense || !amount || amount <= 0) throw new Invalid(t('Choose the employee, the expense and the amount.'));
+                     const claim = await submitExpenseClaim(asBusinessName(c.business), asLedgerName(c.ledger), v.claimEmployee, v.claimPayee ?? '', v.claimExpense, String(amount),
+                                                            v.claimTaxCode ?? '', v.claimDate ?? '', (v.claimReceipt ?? '').trim(), v.claimMemo ?? '');
+                     return { message: `${t('Claim submitted.')} ${claim}` };
+                   }")
+          (Doc . "/** Submits an employee's (claimEmployee) claim for an expense they paid:
+                   * who was paid (claimPayee), the expense (claimExpense), the amount with
+                   * tax (claimAmount) under a tax code (claimTaxCode), the day (claimDate),
+                   * the receipt (claimReceipt) and a note (claimMemo). */"))
         (tickPicked :Behaviour
           (Code . "async (c, v) => {
                      await confirmRestockPickedLine(v.runReference, v.key, asBusinessName(c.business), asLedgerName(c.ledger));
@@ -2269,6 +2297,13 @@
                      }))")
           (Doc . "/** The draft purchase invoices in the session's ledger, awaiting
                    * approval. */"))
+        (expenseClaimRows :Behaviour
+          (Code . "async (c) =>
+                     (await listExpenseClaims(asBusinessName(c.business), asLedgerName(c.ledger))).map((r) => ({
+                       key: r.claim, title: r.claim, values: {}, options: {}, readonly: true,
+                       cells: { claim: r.claim, employee: r.employee, payee: r.payee, expense: r.expense, amount: money(r.amountMinor), date: r.date, receipt: r.receipt, status: t(r.status) },
+                     }))")
+          (Doc . "/** The ledger's expense claims and where each stands. */"))
         (fixedAssets :Behaviour
           (Code . "async (c) =>
                      (await listFixedAssets(asBusinessName(c.business), asLedgerName(c.ledger))).map((a) => ({
@@ -4231,6 +4266,9 @@
                    }")
           (Doc . "/** What stock movements group by: the business's location hierarchies,
                    * Location, Provider, then its item hierarchies. */"))
+        (submittedClaims :Behaviour
+          (Code . "async (business, ledger) => (await listExpenseClaims(asBusinessName(business), asLedgerName(ledger))).filter((r) => r.status === 'submitted').map((r) => ({ value: r.claim, label: `${r.claim} \u2014 ${r.employee}, ${money(r.amountMinor)}` }))")
+          (Doc . "/** The claims waiting for a decision. */"))
         (taxJurisdictionNames :Behaviour
           (Code . "async (business) => (await listTaxJurisdictions(asBusinessName(business))).map((j) => ({ value: j.name, label: j.name }))")
           (Doc . "/** The business's tax jurisdictions, by name. */"))
@@ -6290,6 +6328,36 @@
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . counterparty))
         (- :Parameter (Name . amountMinor)))
+      (decideExpenseClaim :Call
+        (Client . decideExpenseClaim)
+        (Do . (lambda (businessName ledger claim decision reason)
+                ;; A submitted claim approved (posted as a receipt owed the
+                ;; employee, post-receipt to their Expense Claims account,
+                ;; CLAIM-<n>) or declined (with the reason), once.
+                (let* ((i (inst session businessName ledger))
+                       (c (expense-claim i claim))
+                       (status (value-or (id c) #"Status" #"")))
+                  (if (=/= status #"submitted") (refuse (cat (list (name c) #" is " status #" already."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (case (string:trim decision)
+                        (#"approve"
+                         (let ((ref (post-receipt i (claim-account i (value (id c) #"Employee")) (value-or (id c) #"Payee" #"") (value (id c) #"Expense")
+                                                  (or-zero (number-of (id c) #"Amount")) (value-or (id c) #"Tax Code" #"") (value (id c) #"Date")
+                                                  (name c) (value-or (id c) #"Memo" #""))))
+                           (relate i (id c) #"Entry" ref)
+                           (relate i (id c) #"Status" #"approved")))
+                        (#"decline"
+                         (relate i (id c) #"Declined Because" (if (blank? reason) 'null (string:trim reason)))
+                         (relate i (id c) #"Status" #"declined"))
+                        (_ (refuse #"A claim is approved or declined.")))))
+                  'ok)))
+        (Takes . "business: BusinessName, ledger: LedgerName, claim: string, decision: string, reason: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . claim))
+        (- :Parameter (Name . decision))
+        (- :Parameter (Name . reason)))
       (defineProductShape :Call
         (Client . defineProductShape)
         (Do . (lambda (businessName dimensions)
@@ -9110,6 +9178,24 @@
         (Doc . "/** The draft invoices of one type awaiting approval, oldest first. */")
         (Reads . "(f): Invoice[] => decodeStringList(f[0]).map(decodeInvoice)")
         (Takes . "business: BusinessName, ledger: LedgerName, invoiceType: 'AR' | 'AP'"))
+      (listExpenseClaims :Call
+        (As . table)
+        (Client . listExpenseClaims)
+        (Do . (lambda (businessName ledger)
+                ;; The ledger's expense claims, newest first: each name,
+                ;; employee, who was paid, expense, amount, tax code, day,
+                ;; receipt and status (submitted, approved, declined,
+                ;; reimbursed).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"claim" #"employee" #"payee" #"expense" #"amountMinor" #"taxCode" #"date" #"receipt" #"status")
+                         (lists:map (lambda (c) (list (name c) (value-or (id c) #"Employee" #"") (value-or (id c) #"Payee" #"") (value-or (id c) #"Expense" #"")
+                                                      (value-or (id c) #"Amount" #"0") (value-or (id c) #"Tax Code" #"") (value-or (id c) #"Date" #"")
+                                                      (value-or (id c) #"Receipt" #"") (value-or (id c) #"Status" #"")))
+                                    (lists:reverse (things (id (expense-claims-root i)) #"Expense Claim")))))))
+        (Reads . "(f): { claim: string; employee: string; payee: string; expense: string; amountMinor: number; taxCode: string; date: string; receipt: string; status: string } => ({ claim: f.claim, employee: f.employee, payee: f.payee, expense: f.expense, amountMinor: Number(f.amountMinor), taxCode: f.taxCode, date: f.date, receipt: f.receipt, status: f.status })")
+        (Takes . "business: BusinessName, ledger: LedgerName")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger)))
       (listFbtPrototypes :Call
         (As . table)
         (Client . listFbtPrototypes)
@@ -10611,6 +10697,32 @@
         (- :Parameter (Name . "input.preferred_language ?? undefined"))
         (- :Parameter (Name . input.password))
         (- :Parameter (Name . "input.card_label ?? undefined")))
+      (reimburseEmployee :Call
+        (Client . reimburseEmployee)
+        (Do . (lambda (businessName ledger employee bank date)
+                ;; All an employee is owed for approved claims paid from a bank
+                ;; account (claim-reimbursement, REIMBURSE-<date>), each such
+                ;; claim then reimbursed. The reference.
+                (let* ((i (inst session businessName ledger))
+                       (who (string:trim employee))
+                       (account (claim-account i who))
+                       (owed (- (balance (id account)))))
+                  (if (not (> owed 0)) (refuse (cat (list who #" is owed nothing."))))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda ()
+                                        (let ((e (claim-reimbursement i (map 'reference (free-reference i (cat (list #"REIMBURSE-" (date-or-today date))))
+                                                                             'claims (id account) 'bank (id (account-named i bank)) 'amount owed 'date (date-or-today date)))))
+                                          (lists:foreach (lambda (c) (if (andalso (=:= (value-or (id c) #"Employee" #"") who) (=:= (value-or (id c) #"Status" #"") #"approved"))
+                                                                       (progn (relate i (id c) #"Status" #"reimbursed") (relate i (id c) #"Reimbursed By" (name e)))))
+                                                         (things (id (expense-claims-root i)) #"Expense Claim"))
+                                          (name e)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, employee: string, bank: string, date: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . employee))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . date)))
       (rejectQuotation :Call
         (Client . rejectQuotation)
         (Do . (lambda (reference) (set-quote-status (inst session 'undefined 'undefined) reference #"rejected")))
@@ -11942,6 +12054,41 @@
         (Do . (lambda () (server:stop_recording (map-get session 'user)) (tuple 'row (list 'false))))
         (Takes . "")
         (- :Field (Name . recording) (Type . boolean)))
+      (submitExpenseClaim :Call
+        (Client . submitExpenseClaim)
+        (Do . (lambda (businessName ledger employee payee expenseAccount amountMinor taxCode date reference memo)
+                ;; An employee's claim for an expense they paid themselves,
+                ;; entered as the receipt reads, tax included: kept for approval
+                ;; (Status submitted), posting nothing. Its name, CLAIM-<n>.
+                (let* ((i (inst session businessName ledger))
+                       (who (string:trim employee))
+                       (amount (n amountMinor)))
+                  (if (not (lists:member who (contacts-of i #"Employee"))) (refuse (cat (list #"No employee named \"" who #"\"."))))
+                  (if (not (> amount 0)) (refuse #"A claim is of more than nothing."))
+                  (account-named i (string:trim expenseAccount))
+                  (if (not (blank? taxCode)) (tax-rate i (string:trim taxCode)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda ()
+                                        (let* ((root (expense-claims-root i))
+                                               (c (thing i (cat (list #"CLAIM-" (integer_to_binary (+ 1 (length (things (id root) #"Expense Claim")))))) (id root) #"Expense Claim")))
+                                          (lists:foreach (lambda (kv) (relate i (id c) (element 1 kv) (element 2 kv)))
+                                                         (list (tuple #"Employee" who) (tuple #"Payee" (trimmed payee)) (tuple #"Expense" (string:trim expenseAccount))
+                                                               (tuple #"Amount" (num amount)) (tuple #"Tax Code" (if (blank? taxCode) 'null (string:trim taxCode)))
+                                                               (tuple #"Date" (date-or-today date)) (tuple #"Receipt" (if (blank? reference) 'null (string:trim reference)))
+                                                               (tuple #"Memo" (if (blank? memo) 'null (string:trim memo))) (tuple #"Status" #"submitted")))
+                                          (name c)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, employee: string, payee: string, expenseAccount: string, amountMinor: string, taxCode: string, date: string, reference: string, memo: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . employee))
+        (- :Parameter (Name . payee))
+        (- :Parameter (Name . expenseAccount))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . memo)))
       (supersedeEntity :Call
         (Client . supersedeEntity)
         (Do . (lambda (id name parent relation accountnumber)
@@ -13574,6 +13721,11 @@
                   home))))
       (child :Function (Do . (lambda (parent name) (core:child (core) parent name))))
       (children :Function (Do . (lambda (parent) (core:children (core) parent))))
+      (claim-account :Function
+        (Do . (lambda (i employee)
+                ;; What the business owes an employee for expenses they paid:
+                ;; an account under Expense Claims (a liability).
+                (thing i (string:trim employee) (id (pay-account i #"Expense Claims" #"Liability")) #"Account"))))
       (classes-of :Function
         (Do . (lambda (i t)
                 ;; The values a thing is in, one per hierarchy that groups it, in
@@ -14514,6 +14666,16 @@
                       (#"Word" (=/= (lookup i #"Vocabulary" thing-name) 'undefined))
                       (#"Anything" (orelse (=/= (anything i thing-name) 'undefined) (=/= (lookup i #"Vocabulary" thing-name) 'undefined)))
                       (_ (=/= (existing i (kind-branch kind) thing-name) 'undefined))))))))
+      (expense-claim :Function
+        (Do . (lambda (i wanted)
+                ;; An expense claim by its name.
+                (case (child (id (expense-claims-root i)) (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No expense claim \"" (string:trim wanted) #"\"."))))
+                  (c c)))))
+      (expense-claims-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's register of expense claims.
+                (ensure i #"Expense Claims" (id (ledger-of i))))))
       (fbt-lodged :Function
         (Do . (lambda (i last)
                 ;; Whether the ledger has lodged the FBT year ending on a day
@@ -16579,6 +16741,25 @@
                                              'invoice (map-get created 'id) 'revenue-account revenue-account 'tax-account tax-account 'date date))))
                       (relate i (map-get created 'id) #"Status" #"posted")
                       (invoice i reference)))))))
+      (post-receipt :Function
+        (Do . (lambda (i account payee expense gross code date reference memo)
+                ;; A receipt paid from an account (a card, a float, what is
+                ;; owed an employee) (the spend posting rule): GROSS is what
+                ;; was paid, tax included; its tax by the code (none, no tax)
+                ;; taken out of it (tax-treatment as a purchase): the expense
+                ;; debited the rest and any tax not claimable, the code's
+                ;; account the claimable tax, ACCOUNT credited it all. The
+                ;; reference.
+                (let* ((_ (if (not (andalso (is_integer gross) (> gross 0))) (refuse #"A receipt is of more than nothing.")))
+                       (rate (if (blank? code) 0 (element 2 (tax-rate i code))))
+                       (tax (round-half-up (/ (* gross rate) (+ 10000 rate))))
+                       (taxed (tax-treatment i (if (blank? code) 'undefined code) #"Purchases" (- gross tax) (if (blank? code) 0 tax))))
+                  (name (spend-posting i (map 'reference (free-reference i reference)
+                                              'source (id account) 'expense (id (account-named i expense))
+                                              'cost (+ (- gross tax) (map-get taxed 'cost)) 'tax-account (if (blank? code) (id account) (id (account-named i (map-get taxed 'account))))
+                                              'claimable (if (blank? code) 0 (map-get taxed 'claimable)) 'gross gross 'date date
+                                              'description (cat (lists:join #": " (lists:filter (lambda (x) (not (blank? x))) (list payee memo))))
+                                              'relations (map-get taxed 'relations))))))))
       (post-staged :Function
         (Do . (lambda (i reference)
                 ;; A staged entry posted (the staged-entry posting rule) and
@@ -18290,27 +18471,16 @@
                 (cat (list #"SPACE-" (string:uppercase (cat (lists:join #"-" (lists:map (lambda (p) (element 2 p)) (as-space space))))))))))
       (spend :Function
         (Do . (lambda (i source payee expense gross code date reference memo)
-                ;; A receipt paid by card or from petty cash (the spend posting
-                ;; rule): GROSS is what was paid, tax included; its tax by the
-                ;; code (none, no tax) taken out of it (tax-treatment as a
-                ;; purchase): the expense debited the rest and any tax not
-                ;; claimable, the code's account the claimable tax, the card or
-                ;; float credited it all. A card may not go past its limit, nor
-                ;; a float below nothing. The reference.
+                ;; A receipt paid by card or from petty cash (post-receipt,
+                ;; CARD-<date> or PETTY-<date>): a card may not go past its
+                ;; limit, nor a float below nothing. The reference.
                 (let* (((tuple account kind limit) (spending-account i source))
-                       (_ (if (not (andalso (is_integer gross) (> gross 0))) (refuse #"A receipt is of more than nothing.")))
-                       (rate (if (blank? code) 0 (element 2 (tax-rate i code))))
-                       (tax (round-half-up (/ (* gross rate) (+ 10000 rate))))
-                       (taxed (tax-treatment i (if (blank? code) 'undefined code) #"Purchases" (- gross tax) (if (blank? code) 0 tax)))
                        (held (balance (id account))))
+                  (if (not (andalso (is_integer gross) (> gross 0))) (refuse #"A receipt is of more than nothing."))
                   (if (andalso (=:= kind #"card") (> limit 0) (> (- gross held) limit)) (refuse (cat (list (name account) #" would go past its limit."))))
                   (if (andalso (=:= kind #"petty-cash") (> gross held)) (refuse (cat (list (name account) #" holds only " (decimal held) #"."))))
-                  (name (spend-posting i (map 'reference (free-reference i (if (blank? reference) (cat (list (if (=:= kind #"card") #"CARD-" #"PETTY-") date)) reference))
-                                              'source (id account) 'expense (id (account-named i expense))
-                                              'cost (+ (- gross tax) (map-get taxed 'cost)) 'tax-account (if (blank? code) (id account) (id (account-named i (map-get taxed 'account))))
-                                              'claimable (if (blank? code) 0 (map-get taxed 'claimable)) 'gross gross 'date date
-                                              'description (cat (lists:join #": " (lists:filter (lambda (x) (not (blank? x))) (list payee memo))))
-                                              'relations (map-get taxed 'relations))))))))
+                  (post-receipt i account payee expense gross code date
+                                (if (blank? reference) (cat (list (if (=:= kind #"card") #"CARD-" #"PETTY-") date)) reference) memo)))))
       (spending-account :Function
         (Do . (lambda (i wanted)
                 ;; A credit card or petty cash float by name: #(Account Kind
@@ -19525,6 +19695,7 @@
       ("Doubtful Debt Rule")
       (Entry)
       ("Exchange Rate")
+      ("Expense Claim")
       ("FBT Prototype")
       (Field)
       ("Fixed Asset")
@@ -19620,6 +19791,7 @@
         (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
         (- :"Menu Link" (Href . "/gl/accruals") (Label . Accruals))
         (- :"Menu Link" (Href . "/gl/cards") (Label . "Cards and Petty Cash"))
+        (- :"Menu Link" (Href . "/gl/expense-claims") (Label . "Expense Claims"))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
@@ -20194,6 +20366,13 @@
                 (date date)
                 (lines lines)
                 (relations (list (tuple #"Carried From" carried-from))))))
+      (claim-reimbursement :Posting
+        (Do . (posting (reference claims bank amount date)
+                ;; What is owed an employee for expenses paid from a bank
+                ;; account.
+                (reference reference)
+                (date date)
+                (lines (list (tuple claims amount) (tuple bank (- amount)))))))
       (clocking-off :Posting
         (Do . (posting (order resource cost hours payee)
                 ;; A resource clocked off: a purchase on credit delivering
@@ -22831,6 +23010,92 @@
             (Label . "Filled from")
             (Name . floatBank))
           (a3 :Field (Control . date) (Default . today) (Label . "Filled on") (Name . floatDate))))
+      ("/gl/expense-claims" :Screen
+        (Intro . "What staff paid for the business out of their own pocket. A claim is entered as the receipt reads, tax included, and waits for a decision; approved, the expense and its tax are posted and the business owes the employee; reimbursing pays them all they are owed from the bank.")
+        (Template . forms)
+        (Title . "Expense Claims")
+        (- :Section
+          (Columns . "claim=Claim employee=Employee payee=Paid_to expense=Expense amount=Amount date=Date receipt=Receipt status=Status")
+          (Each . expenseClaimRows)
+          ("Empty Text" . "No expense claims yet.")
+          (Name . claimList)
+          (Title . "Expense Claims"))
+        (- :Section
+          (Action . submitClaimAction)
+          (Name . newClaim)
+          ("Submit Label" . "Submit the claim")
+          (Title . "A claim")
+          (a0 :Field
+            (Choices . employees)
+            (Control . select)
+            (Empty . "Employee\u2026")
+            (Label . "Claimed by")
+            (Name . claimEmployee))
+          (a1 :Field
+            (Label . "Claim paid to")
+            (Name . claimPayee)
+            (Placeholder . "e.g. Taxi")
+            (Reset . yes))
+          (a2 :Field
+            (Choices . expenseAccounts)
+            (Control . select)
+            (Empty . "Expense\u2026")
+            (Label . "Claim expense")
+            (Name . claimExpense))
+          (a3 :Field
+            (Hint . "As the receipt reads, tax included.")
+            (Label . "Claim amount")
+            (Name . claimAmount)
+            (Placeholder . "e.g. 44.00")
+            (Reset . yes))
+          (a4 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Claim tax code")
+            (Name . claimTaxCode))
+          (a5 :Field (Control . date) (Default . today) (Label . "Claim date") (Name . claimDate))
+          (a6 :Field (Label . "Claim receipt") (Name . claimReceipt) (Reset . yes))
+          (a7 :Field (Label . "Claim note") (Name . claimMemo) (Reset . yes)))
+        (- :Section
+          (Action . decideClaimAction)
+          (Name . decide)
+          ("Submit Label" . Decide)
+          (Title . "Approve or decline")
+          (a0 :Field
+            (Choices . submittedClaims)
+            (Control . select)
+            (Empty . "Claim\u2026")
+            (Label . "Claim to decide")
+            (Name . decideClaim))
+          (a1 :Field
+            (Control . select)
+            (Label . Decision)
+            (Name . claimDecision)
+            (Options . "approve=Approve decline=Decline"))
+          (a2 :Field (Label . Reason) (Name . claimReason) (Reset . yes)))
+        (- :Section
+          (Action . reimburseAction)
+          (Name . reimburse)
+          ("Submit Label" . Reimburse)
+          (Title . "Reimburse an employee")
+          (a0 :Field
+            (Choices . employees)
+            (Control . select)
+            (Empty . "Employee\u2026")
+            (Label . Reimburse)
+            (Name . reimburseWho))
+          (a1 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Bank\u2026")
+            (Label . "Reimburse from")
+            (Name . reimburseBank))
+          (a2 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Reimbursed on")
+            (Name . reimburseDate))))
       ("/gl/fixed-assets" :Screen
         (Intro . "The business's fixed assets: each bought from a provider on a purchase invoice at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and sold to a customer on a sales invoice, or scrapped, with a gain or a loss. Each class also says how its assets depreciate for tax, a schedule of its own that is not posted.")
         (Tabs . "register=Register depreciate=Depreciate sale=Sale_of_Asset classes=Asset_Classes tax=Tax_Depreciation")

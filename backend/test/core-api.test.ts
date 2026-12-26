@@ -687,6 +687,31 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('an expense claim waits for approval, then posts the expense and its tax owed to the employee, who is reimbursed from the bank', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Claims AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Claims AU', 'Actual');
+  await ok('applyTaxPrototype', 'Claims AU', 'Australia: GST');
+  await ok('createAndConfigureLocation', '', 'Office');
+  await ok('createEmployeeAt', 'Claims AU', 'Sam', 'Office');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Claims AU', 'Actual', account, ''))[1]);
+  assert.equal(await ok('submitExpenseClaim', 'Claims AU', 'Actual', 'Sam', 'Cabs Co', 'Electricity', '4400', 'GST', '2026-12-02', 'T-1', 'client visit'), 'ok,CLAIM-1');
+  assert.equal(await ok('submitExpenseClaim', 'Claims AU', 'Actual', 'Sam', 'City Parking', 'Rent', '3000', '', '2026-12-02', '', ''), 'ok,CLAIM-2');
+  assert.equal((await call(token, 'submitExpenseClaim', 'Claims AU', 'Actual', 'Nobody', '', 'Rent', '100', '', '', '', '')).body, 'error,"No employee named ""Nobody""."');
+  // Nothing is posted until a claim is approved.
+  assert.equal(await balance('Electricity'), 0);
+  await ok('decideExpenseClaim', 'Claims AU', 'Actual', 'CLAIM-1', 'approve', '');
+  await ok('decideExpenseClaim', 'Claims AU', 'Actual', 'CLAIM-2', 'decline', 'Not a business trip');
+  assert.equal((await call(token, 'decideExpenseClaim', 'Claims AU', 'Actual', 'CLAIM-2', 'approve', '')).body, 'error,CLAIM-2 is declined already.');
+  assert.deepEqual([await balance('Electricity'), await balance('GST Payable'), await balance('Rent')], [4000, 400, 0]);
+  assert.deepEqual(readCsv((await ok('listExpenseClaims', 'Claims AU', 'Actual')).slice(3)).map((c) => [c.claim, c.amountMinor, c.status]), [['CLAIM-2', '3000', 'declined'], ['CLAIM-1', '4400', 'approved']]);
+  assert.equal(await ok('reimburseEmployee', 'Claims AU', 'Actual', 'Sam', 'Cash and Bank', '2026-12-10'), 'ok,REIMBURSE-2026-12-10');
+  assert.equal(await balance('Cash and Bank'), -4400);
+  assert.equal((await call(token, 'reimburseEmployee', 'Claims AU', 'Actual', 'Sam', 'Cash and Bank', '2026-12-11')).body, 'error,Sam is owed nothing.');
+  assert.match(await ok('listExpenseClaims', 'Claims AU', 'Actual'), /CLAIM-1,Sam,Cabs Co,Electricity,4400,GST,2026-12-02,T-1,reimbursed/);
+});
+
 test('a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt\'s tax taken out of it', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
