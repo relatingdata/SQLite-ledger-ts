@@ -796,6 +796,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `ensureItemInventoryAccountSimple` | `businessName`, `itemName` | row |
 | `ensureSkillSimple` | `skillName` | row |
 | `exists` | `kind`, `thingName`, `businessName`, `ledger` | row |
+| `exportBankFile` | `business`, `ledger`, `bank`, `date`, `description`, `balanced` | row |
 | `exportInvoiceAsEInvoice` | `id` | row |
 | `exportInvoicePdf` | `invoiceReference`, `customerName`, `date`, `businessName`, `ledger`, `lineReferences` | row |
 | `findByBarcode` | `businessName`, `barcode` | row |
@@ -1072,6 +1073,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `sendReminder` | `counterparty` | row |
 | `setAddressSimple` | `holderName`, `addressType`, `companyName`, `addressLine1`, `addressLine2`, `city`, `region`, `postalCode`, `country` | row |
 | `setAssetClass` | `businessName`, `name`, `method`, `life`, `rate`, `table`, `taxMethod`, `taxLife`, `taxRate`, `taxTable`, `account`, `taxPool`, `smallPoolMinor` | row |
+| `setBankFileDetails` | `business`, `bank`, `bsb`, `accountNumber`, `bankCode`, `userName`, `userId` | ok |
 | `setBomComponent` | `itemName`, `businessName`, `componentItem`, `quantity`, `unit` | row |
 | `setBomComponentSimple` | `assemblyItem`, `businessName`, `componentItem`, `quantity`, `unit` | row |
 | `setCashFlowActivity` | `businessName`, `ledger`, `account`, `activity` | row |
@@ -1109,6 +1111,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setOwnPageSize` | `pageSize` | row |
 | `setPayItem` | `businessName`, `name`, `kind`, `rate`, `scale`, `over`, `expenseAccount`, `payableAccount`, `payee`, `appliesHierarchy`, `appliesValue` | row |
 | `setPayPeriods` | `businessName`, `periods` | row |
+| `setPayeeBankDetails` | `business`, `contact`, `bsb`, `accountNumber`, `accountTitle` | ok |
 | `setProfitShare` | `businessName`, `partner`, `percent` | row |
 | `setProfitCenterCategory` | `businessName`, `profitCenterName`, `hierarchyName`, `valueName` | row |
 | `setSessionBusiness` | `businessName` | row |

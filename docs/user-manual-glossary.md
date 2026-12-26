@@ -44,6 +44,10 @@ The real, unbroken record of who changed what and when — the concrete reason t
 
 A real report: everything the business owns (**Assets**) must equal everything it owes plus what the owners have put in or earned (**Liabilities** + **Equity**), as of one specific date. If it doesn't balance, something is genuinely wrong.
 
+### Bank file
+
+A file of the payments a bank account made on a day, each to its payee's BSB and account, in the Australian banks' format (ABA, also called Cemtex or Direct Entry), made under Bank Files and uploaded to the bank so it makes them.
+
 ### Business
 
 A real, top-level entity representing one company or organization — has its own real Chart of Accounts leaves (see **CoA prototype**), its own **ledgers**, and its own **locations**.

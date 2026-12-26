@@ -687,6 +687,50 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('a bank file holds a day\'s payments from a bank account, a credit to each payee\'s BSB and account, optionally balanced by the paying account\'s debit, each record 120 characters', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const refused = async (...args: string[]) => (await call(token, args[0], ...args.slice(1))).body;
+  const B = 'ABA AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createProviderSimple', B, 'Mill Supplies', '');
+  await ok('createAndConfigureLocation', '', 'Office');
+  await ok('createEmployeeAt', B, 'Sam', 'Office');
+  await ok('stageAPPayment', 'PAY-1', B, 'Actual', 'Mill Supplies', '55000', '2026-12-10', 'December');
+  await ok('postAPPayment', 'PAY-1', B, 'Actual');
+  await ok('submitExpenseClaim', B, 'Actual', 'Sam', 'Cabs', 'Rent', '4400', '', '2026-12-02', '', '');
+  await ok('decideExpenseClaim', B, 'Actual', 'CLAIM-1', 'approve', '');
+  await ok('reimburseEmployee', B, 'Actual', 'Sam', 'Cash and Bank', '2026-12-10');
+  assert.equal(await refused('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-10', 'CREDITORS', 'no'), 'error,"Cash and Bank has no bank file details: its BSB, account number, bank code, user name and user ID."');
+  assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'WB', 'ABA Pty Ltd', '301500'), 'error,"A bank code is three letters, e.g. WBC."');
+  assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '03200', '123456', 'WBC', 'ABA Pty Ltd', '301500'), 'error,"""03200"" is not a BSB: six digits are needed."');
+  await ok('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'wbc', 'ABA Pty Ltd', '301500');
+  assert.equal(await refused('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-10', 'CREDITORS', 'no'), 'error,"No bank details for Mill Supplies, Sam."');
+  assert.equal(await refused('setPayeeBankDetails', B, 'Sam', '063-001', '1234567890', ''), 'error,"""1234567890"" is not an account number: one to nine digits are needed."');
+  await ok('setPayeeBankDetails', B, 'Mill Supplies', '062-000', '98765432', '');
+  await ok('setPayeeBankDetails', B, 'Sam', '063 001', '11112222', 'S J Smith');
+  assert.equal(await refused('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-11', 'CREDITORS', 'no'), 'error,Cash and Bank made no payments to payees on 2026-12-11.');
+  const file = async (balanced: string) => {
+    const row = splitCsvLine(await ok('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-10', 'CREDITORS', balanced));
+    assert.deepEqual(row.slice(1, 4), ['Cash and Bank-2026-12-10.aba', '2', '59400']);
+    const text = Buffer.from(row[4], 'base64').toString('latin1');
+    assert.ok(text.endsWith('\r\n'));
+    const records = text.slice(0, -2).split('\r\n');
+    for (const r of records) assert.equal(r.length, 120);
+    return records;
+  };
+  const trace = '032-000   123456ABA Pty Ltd     00000000';
+  const plain = await file('no');
+  assert.equal(plain[0], '0' + ' '.repeat(17) + '01WBC' + ' '.repeat(7) + 'ABA Pty Ltd'.padEnd(26) + '301500' + 'CREDITORS   ' + '101226' + ' '.repeat(40));
+  assert.equal(plain[1], '1062-000 98765432 500000055000' + 'Mill Supplies'.padEnd(32) + 'PAY-1'.padEnd(18) + trace);
+  assert.equal(plain[2], '1063-001 11112222 500000004400' + 'S J Smith'.padEnd(32) + 'REIMBURSE-2026-12-' + trace);
+  assert.equal(plain[3], '7999-999' + ' '.repeat(12) + '0000059400' + '0000059400' + '0000000000' + ' '.repeat(24) + '000002' + ' '.repeat(40));
+  const balanced = await file('yes');
+  assert.equal(balanced[3], '1032-000   123456 130000059400' + 'ABA Pty Ltd'.padEnd(32) + 'CREDITORS'.padEnd(18) + trace);
+  assert.equal(balanced[4], '7999-999' + ' '.repeat(12) + '0000000000' + '0000059400' + '0000059400' + ' '.repeat(24) + '000003' + ' '.repeat(40));
+});
+
 test('a document is kept with an entry, an invoice or an expense claim by its reference, numbered beside the others, and returned as it was given', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

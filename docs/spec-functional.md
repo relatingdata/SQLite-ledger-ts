@@ -936,6 +936,17 @@ turns (cost over average stock), days of stock (average stock over cost,
 times the days) and the return on stock (gross profit over average
 stock); a ratio is blank when it would divide by nothing.
 
+## 20i. Bank files
+
+The payments a bank account made on a day, each entered and posted as
+usual, are written as one bank file in the Australian Banking
+Association's format (ABA) to upload to the bank: a credit to each
+payee's BSB and account of what the bank paid in that entry, optionally
+balanced by a debit of the total from the paying account. The business's
+BSB, account, bank code, user name and six-digit user ID, and each
+payee's BSB and account, are kept first; a file is refused without them,
+naming the payees lacking theirs.
+
 ## 20h. Documents kept with the books
 
 A document (a receipt, a supplier's invoice, a contract) is kept with
@@ -1200,6 +1211,7 @@ description are those the user sees, in their language.
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
+| `/gl/bank-files` | Bank Files | Paying suppliers and staff through the bank: a bank file (ABA, also called Cemtex or Direct Entry) of the payments a bank account made on a day, each to its payee's BSB and account, to upload to the bank's internet banking. The payments are entered and posted as usual first; the file only tells the bank to make them. | Where a payee is paid; The business's bank; Make a bank file |
 | `/gl/documents` | Documents | The documents behind the books: a receipt, a supplier's invoice, a contract, kept with the entry, invoice or expense claim its reference names, for an auditor or the tax office to see. A document is kept for good; another can be added beside it. | Keep a document; Documents kept |
 | `/gl/expense-claims` | Expense Claims | What staff paid out of their own pocket: a claim waits for approval, then posts the expense owed to the employee, who is reimbursed from the bank. | Expense Claims; A claim; Approve or decline; Reimburse an employee |
 | `/gl/cards` | Cards and Petty Cash | Credit cards and petty cash floats and the receipts paid with them: a card owes until its statement is paid; a float is topped up by what was spent; each receipt's tax is taken out of it. | Cards and Petty Cash; A receipt; Top up petty cash; Pay a credit card; New credit card; New petty cash |
@@ -1362,6 +1374,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `bank-files` | $550 paid to a supplier and $44 of expense claims reimbursed from Cash and Bank on 2026-12-10; with the bank's and payees' details kept, the day's file holds two payments, 594.00, to download. |
 | `documents` | A $110 stationery receipt paid by card (R-77) and its scanned receipt kept with it; the documents of R-77 list receipt.txt (1 KB) to download. |
 | `expense-claims` | A $44 taxi under GST and $30 of parking claimed; the taxi approved ($40 expense, the employee owed $44), the parking declined; the employee reimbursed $44 from the bank. |
 | `cards-and-petty-cash` | A $5,000 Visa and a $200 float; $110 of stationery on the card under GST puts $100 to the expense, the card owing $110; $25 of milk from petty cash; the float topped up to $200 and the card paid off: the bank down $335. |
@@ -1443,6 +1456,7 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- Bank files: refused without the bank's details, with a two-letter bank code or a five-digit BSB; refused naming the two payees without details, and a ten-digit account refused; nothing paid on the 11th refused; the 10th's file: two payments, $594.00, every record 120 characters with CR LF, the descriptive, detail and total records exactly as the format places them; balanced, a 13 debit of $594.00 from the paying account and the totals net nil.
 - Documents: a receipt kept with a card entry (1 receipt.txt, text/plain, 19 bytes), a second numbered 2 beside it, one kept with an invoice; an unknown reference, a nameless document and content that does not decode refused; the content returned as given.
 - Expense claims: a $44 taxi under GST and $30 parking submitted, nothing
   posted; an unknown employee refused; the taxi approved ($40 expense,

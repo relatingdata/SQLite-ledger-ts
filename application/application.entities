@@ -647,6 +647,14 @@
                      return { message: `${t('Attached.')} ${name}` };
                    }")
           (Doc . "/** Keeps a document (attachFile) with what a reference (attachTo) names. */"))
+        (bankFileDetailsAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.fileBank) throw new Invalid(t('Choose the bank account.'));
+                     await setBankFileDetails(asBusinessName(c.business), v.fileBank, v.fileBsb ?? '', v.fileAccount ?? '', v.fileBankCode ?? '', v.fileUserName ?? '', v.fileUserId ?? '');
+                     return { message: `${t('Bank file details kept.')} ${v.fileBank}` };
+                   }")
+          (Doc . "/** Keeps a bank account's (fileBank) bank file details: BSB, account
+                   * number, bank code, user name and user ID. */"))
         (bindAddress :Behaviour
           (Code . "async (c, v) => {
                      await bindAddressLine(c.business, v.addressLine || 'city', v.lineHierarchy ?? '');
@@ -1228,6 +1236,14 @@
                    }")
           (Doc . "/** Pays a credit card (payCard) from a bank account (payCardBank): an
                    * amount (payCardAmount), or all it owes, on a day (payCardDate). */"))
+        (payeeBankAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.payeeName || !(v.payeeBsb ?? '').trim() || !(v.payeeAccount ?? '').trim()) throw new Invalid(t('Choose the payee and give the BSB and account number.'));
+                     await setPayeeBankDetails(asBusinessName(c.business), v.payeeName, v.payeeBsb, v.payeeAccount, v.payeeTitle ?? '');
+                     return { message: `${t('Bank details kept.')} ${v.payeeName}` };
+                   }")
+          (Doc . "/** Keeps where a payee (payeeName) is paid: BSB (payeeBsb), account
+                   * number (payeeAccount) and account name (payeeTitle). */"))
         (placeOrder :Behaviour
           (Code . "async (c, v) => {
                      if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Invalid(t('Enter your name and password.'));
@@ -1989,6 +2005,15 @@
                    }")
           (Doc . "/** The documents kept with what a reference (documentsOf) names, each to
                    * download. */"))
+        (bankFile :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.payFrom || !v.payDay) throw new Error(t('Choose the bank account and the day.'));
+                     const f = await exportBankFile(asBusinessName(c.business), asLedgerName(c.ledger), v.payFrom, v.payDay, v.payDescription ?? '', v.payBalanced === 'yes');
+                     return { title: f.fileName, lines: [{ label: t('Payments'), value: String(f.payments) }, { label: t('Total'), value: amount(f.totalMinor) }], files: [{ label: `${t('Download')} ${f.fileName}`, name: f.fileName, type: 'text/plain', base64: f.base64 }], note: '' };
+                   }")
+          (Doc . "/** The bank file of what a bank account (payFrom) paid payees on a day
+                   * (payDay), its description (payDescription), balanced or not
+                   * (payBalanced), to download. */"))
         (createBusiness :Behaviour
           (Code . "async (_c, v) => {
                      const name = v.businessName?.trim() ?? '';
@@ -6725,6 +6750,27 @@
         (- :Parameter (Name . skillName) (Type . text)))
       (exists :Call
         (Do . (lambda (kind thingName businessName ledger) (tuple 'row (list (exists? session kind thingName businessName ledger))))))
+      (exportBankFile :Call
+        (Client . exportBankFile)
+        (Do . (lambda (businessName ledger bank date description balanced)
+                ;; The bank file (bank-file) of what a bank account paid payees
+                ;; on a day, to upload to the bank: its name, <bank>-<day>.aba,
+                ;; the payments, their total and its content in base64.
+                ;; balanced yes adds the paying account's debit.
+                (let* ((i (inst session businessName ledger))
+                       (from (account-named i bank))
+                       (day (string:trim date))
+                       ((tuple payments total content) (bank-file i from day (string:trim description) (=:= balanced #"yes"))))
+                  (tuple 'row (list (cat (list (name from) #"-" day #".aba")) payments total (base64:encode content))))))
+        (Reads . "(f): { fileName: string; payments: number; totalMinor: number; base64: string } => ({ fileName: f[0], payments: Number(f[1]), totalMinor: Number(f[2]), base64: f[3] })")
+        (Sends . "business, ledger, bank, date, description, balanced ? 'yes' : 'no'")
+        (Takes . "business: BusinessName, ledger: LedgerName, bank: string, date: string, description: string, balanced: boolean")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . description))
+        (- :Parameter (Name . balanced)))
       (exportInvoiceAsEInvoice :Call
         (Client . exportInvoiceAsEInvoice)
         (Do . (lambda (id)
@@ -11178,6 +11224,37 @@
         (- :Parameter (Name . account))
         (- :Parameter (Name . taxPool))
         (- :Parameter (Name . smallPoolMinor)))
+      (setBankFileDetails :Call
+        (Client . setBankFileDetails)
+        (Do . (lambda (businessName bank bsb accountNumber bankCode userName userId)
+                ;; What a bank account's bank files need (bank-file): its BSB
+                ;; and account number, the bank's three-letter code and the
+                ;; user name and six-digit user ID the bank gave the business.
+                (let* ((i (inst session businessName 'undefined))
+                       (a (account-named i bank))
+                       (code (string:uppercase (string:trim bankCode)))
+                       (uid (string:trim userId)))
+                  (if (orelse (=/= (byte_size code) 3) (lists:any (lambda (c) (orelse (< c 65) (> c 90))) (binary_to_list code)))
+                    (refuse #"A bank code is three letters, e.g. WBC."))
+                  (if (orelse (=/= (byte_size uid) 6) (lists:any (lambda (c) (orelse (< c 48) (> c 57))) (binary_to_list uid)))
+                    (refuse #"A user ID is six digits."))
+                  (if (blank? userName) (refuse #"Give the user name the bank knows the business by."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (relate i (id a) #"Routing Detail" (aba-bsb bsb))
+                      (relate i (id a) #"Account Number" (aba-account accountNumber))
+                      (relate i (id a) #"Bank Code" code)
+                      (relate i (id a) #"APCA User Name" (string:trim userName))
+                      (relate i (id a) #"APCA User Id" uid)))
+                  'ok)))
+        (Takes . "business: BusinessName, bank: string, bsb: string, accountNumber: string, bankCode: string, userName: string, userId: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . bsb))
+        (- :Parameter (Name . accountNumber))
+        (- :Parameter (Name . bankCode))
+        (- :Parameter (Name . userName))
+        (- :Parameter (Name . userId)))
       (setBomComponent :Call
         (Client . setBomComponent)
         (Code . "async (itemName: string, business: string, componentItem: string, quantity: number, unit: string): Promise<{ components: BomComponent[] }> => ({
@@ -11617,6 +11694,25 @@
         (Takes . "businessName: string, periods: string")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . periods)))
+      (setPayeeBankDetails :Call
+        (Client . setPayeeBankDetails)
+        (Do . (lambda (businessName contactName bsb accountNumber accountTitle)
+                ;; Where a supplier or employee is paid: their BSB, account
+                ;; number and the account's name (theirs when blank).
+                (let* ((i (inst session businessName 'undefined))
+                       (c (contact i (string:trim contactName))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (relate i (id c) #"Routing Detail" (aba-bsb bsb))
+                      (relate i (id c) #"Account Number" (aba-account accountNumber))
+                      (relate i (id c) #"Account Title" (if (blank? accountTitle) (name c) (string:trim accountTitle)))))
+                  'ok)))
+        (Takes . "business: BusinessName, contact: string, bsb: string, accountNumber: string, accountTitle: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . contact))
+        (- :Parameter (Name . bsb))
+        (- :Parameter (Name . accountNumber))
+        (- :Parameter (Name . accountTitle)))
       (setProfitCenterCategory :Call
         (Client . setProfitCenterCategory)
         (Do . (lambda (businessName profitCenterName hierarchyName valueName)
@@ -12734,6 +12830,59 @@
           (Method . "Expense payment")
           (Reportable . yes))))
     (Functions
+      (aba-account :Function
+        (Do . (lambda (value)
+                ;; An account number as a bank file takes it: one to nine digits
+                ;; or hyphens.
+                (let ((t (string:trim value)))
+                  (if (orelse (blank? t) (> (byte_size t) 9)
+                              (lists:any (lambda (c) (not (orelse (=:= c 45) (andalso (>= c 48) (=< c 57))))) (binary_to_list t)))
+                    (refuse (cat (list #"\"" t #"\" is not an account number: one to nine digits are needed."))))
+                  t))))
+      (aba-ascii :Function
+        (Do . (lambda (value)
+                ;; Text for a bank file: printable ASCII only, anything else a
+                ;; question mark.
+                (list_to_binary (lists:map (lambda (c) (if (andalso (>= c 32) (=< c 126)) c 63))
+                                           (unicode:characters_to_list (string:trim value)))))))
+      (aba-bsb :Function
+        (Do . (lambda (value)
+                ;; A BSB as a bank file writes it, 000-000; six digits needed.
+                (let ((digits (list_to_binary (lists:filter (lambda (c) (andalso (>= c 48) (=< c 57))) (unicode:characters_to_list (string:trim value))))))
+                  (if (=/= (byte_size digits) 6) (refuse (cat (list #"\"" (string:trim value) #"\" is not a BSB: six digits are needed."))))
+                  (cat (list (binary:part digits 0 3) #"-" (binary:part digits 3 3)))))))
+      (aba-payments :Function
+        (Do . (lambda (i from day)
+                ;; The payments a bank account made on a day: each entry of the
+                ;; day that credits it pays its payee, the one contact whose
+                ;; account (its own, or one named for it, as an employee's
+                ;; claims) it debits, what the bank was credited. Entries with
+                ;; no payee (a fee, a card paid) are left out; one paying two
+                ;; is refused. Oldest first: #(Contact Amount Reference).
+                (lists:flatmap
+                  (lambda (de)
+                    (let* ((e (element 2 de))
+                           (lines (core:entry_lines (core) (id e)))
+                           (paid (- (sum (lambda (l) (if (=:= (element 1 l) (id from)) (element 2 l) 0)) lines))))
+                      (if (orelse (=/= (element 1 de) day) (=< paid 0)) '()
+                        (case (lists:usort (lists:filtermap (lambda (l) (if (=< (element 2 l) 0) 'false
+                                                                          (case (payee-of i (element 1 l)) ('undefined 'false) (c (tuple 'true (id c))))))
+                                                            lines))
+                          ('() '())
+                          ((list c) (list (tuple (core:get (core) c) paid (name e))))
+                          (_ (refuse (cat (list (name e) #" pays more than one payee: a bank file needs one payment for each."))))))))
+                  (lists:reverse (ledger-entries i))))))
+      (aba-right :Function
+        (Do . (lambda (value width fill)
+                ;; A number field of a bank file: to the right, fill before.
+                (let ((t (aba-ascii value)))
+                  (if (> (byte_size t) width) (refuse (cat (list #"\"" t #"\" is too long for a bank file."))))
+                  (unicode:characters_to_binary (string:pad t width 'leading fill))))))
+      (aba-text :Function
+        (Do . (lambda (value width)
+                ;; A text field of a bank file: cut to its width, blanks after.
+                (let ((t (aba-ascii value)))
+                  (unicode:characters_to_binary (string:pad (binary:part t 0 (min width (byte_size t))) width 'trailing #" "))))))
       (about :Function
         (Do . (lambda (of)
                 (++ (if (=:= (map-get of 'item) 'undefined) '() (list (tuple #"Item" (id (map-get of 'item)))))
@@ -13425,6 +13574,46 @@
                   (if (=:= currency home) (cons #"Cash and Bank" under) under)))))
       (bank-currency :Function
         (Do . (lambda (i account) (case (unit-of (id account)) (#"" (home-currency i)) (u u)))))
+      (bank-file :Function
+        (Do . (lambda (i from day description balanced)
+                ;; A bank file (the Australian Banking Association's, also
+                ;; called Cemtex or Direct Entry) of the payments a bank account
+                ;; made on a day (aba-payments): its descriptive record, a
+                ;; credit (50) to each payee's BSB and account, and its file
+                ;; total record; balanced, a debit (13) of the total from the
+                ;; paying account before it. Each line 120 characters, CR LF.
+                ;; #(Payments Total Content).
+                (let* ((bsb (value-or (id from) #"Routing Detail" #""))
+                       (number (value-or (id from) #"Account Number" #""))
+                       (user (value-or (id from) #"APCA User Name" #""))
+                       (_ (if (lists:any (lambda (v) (blank? v)) (list bsb number user (value-or (id from) #"Bank Code" #"") (value-or (id from) #"APCA User Id" #"")))
+                            (refuse (cat (list (name from) #" has no bank file details: its BSB, account number, bank code, user name and user ID.")))))
+                       (payments (aba-payments i from day))
+                       (_ (if (=:= payments '()) (refuse (cat (list (name from) #" made no payments to payees on " day #".")))))
+                       (lacking (lists:usort (lists:filtermap (lambda (p) (let ((c (element 1 p))) (if (blank? (value-or (id c) #"Routing Detail" #"")) (tuple 'true (name c)) 'false))) payments)))
+                       (_ (if (=/= lacking '()) (refuse (cat (list #"No bank details for " (lists:join #", " lacking) #".")))))
+                       (total (sum (lambda (p) (element 2 p)) payments))
+                       (trace (cat (list (aba-bsb bsb) (aba-right (aba-account number) 9 #" "))))
+                       (remitter (aba-text user 16))
+                       (detail (lambda (to-bsb to-number code amount title reference)
+                                 (cat (list #"1" (aba-bsb to-bsb) (aba-right (aba-account to-number) 9 #" ") #" " code
+                                            (aba-right (integer_to_binary amount) 10 #"0") (aba-text title 32) (aba-text reference 18)
+                                            trace remitter #"00000000"))))
+                       (credits (lists:map (lambda (p) (let ((c (element 1 p)))
+                                                         (funcall detail (value-or (id c) #"Routing Detail" #"") (value-or (id c) #"Account Number" #"") #"50"
+                                                                  (element 2 p) (value-or (id c) #"Account Title" (name c)) (element 3 p))))
+                                           payments))
+                       (records (if balanced (++ credits (list (funcall detail bsb number #"13" total user description))) credits))
+                       (date (cat (list (binary:part day 8 2) (binary:part day 5 2) (binary:part day 2 2))))
+                       (head (cat (list #"0" (binary:copy #" " 17) #"01" (aba-text (value-or (id from) #"Bank Code" #"") 3) (binary:copy #" " 7)
+                                        (aba-text user 26) (aba-right (value-or (id from) #"APCA User Id" #"") 6 #"0") (aba-text description 12) date
+                                        (binary:copy #" " 40))))
+                       (debits (if balanced total 0))
+                       (tail (cat (list #"7999-999" (binary:copy #" " 12) (aba-right (integer_to_binary (abs (- total debits))) 10 #"0")
+                                        (aba-right (integer_to_binary total) 10 #"0") (aba-right (integer_to_binary debits) 10 #"0")
+                                        (binary:copy #" " 24) (aba-right (integer_to_binary (length records)) 6 #"0") (binary:copy #" " 40)))))
+                  (tuple (length payments) total
+                         (iolist_to_binary (lists:map (lambda (r) (list r 13 10)) (++ (list head) records (list tail)))))))))
       (bank-item-account :Function
         (Do . (lambda (i account-name)
                 (try (chart-account i account-name)
@@ -16604,6 +16793,13 @@
                         (clear-direct i person)
                         (lists:foreach (lambda (x) (note-pay-item i (element 1 x) person (element 4 x) (element 3 x))) worked-all)
                         result)))))))
+      (payee-of :Function
+        (Do . (lambda (i account-id)
+                ;; The contact an account is kept for: its Contact, else the
+                ;; contact it is named for; undefined when neither.
+                (case (related account-id #"Contact")
+                  ('undefined (existing i #"Contacts" (name (core:get (core) account-id))))
+                  (c c)))))
       (payroll-prototypes :Function
         (Do . (lambda ()
                 ;; The payroll prototypes: a country's or a province's pay
@@ -19888,6 +20084,7 @@
         (- :"Menu Link" (Href . "/gl/cards") (Label . "Cards and Petty Cash"))
         (- :"Menu Link" (Href . "/gl/expense-claims") (Label . "Expense Claims"))
         (- :"Menu Link" (Href . "/gl/documents") (Label . Documents))
+        (- :"Menu Link" (Href . "/gl/bank-files") (Label . "Bank Files"))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
@@ -22977,6 +23174,94 @@
             (Label . "Reverses on")
             (Name . accrualReverseOn)
             (Reset . yes))))
+      ("/gl/bank-files" :Screen
+        (Intro . "Paying suppliers and staff through the bank: a bank file (ABA, also called Cemtex or Direct Entry) of the payments a bank account made on a day, each to its payee's BSB and account, to upload to the bank's internet banking. The payments are entered and posted as usual first; the file only tells the bank to make them.")
+        (Template . forms)
+        (Title . "Bank Files")
+        (- :Section
+          (Action . payeeBankAction)
+          (Name . payeeBank)
+          ("Submit Label" . "Keep the bank details")
+          (Title . "Where a payee is paid")
+          (a0 :Field
+            (Choices . contactNames)
+            (Control . select)
+            (Empty . "Payee\u2026")
+            (Label . Payee)
+            (Name . payeeName))
+          (a1 :Field
+            (Control . text)
+            (Label . "Payee BSB")
+            (Name . payeeBsb)
+            (Placeholder . "e.g. 062-000")
+            (Reset . yes))
+          (a2 :Field
+            (Control . text)
+            (Label . "Payee account number")
+            (Name . payeeAccount)
+            (Reset . yes))
+          (a3 :Field
+            (Control . text)
+            (Label . "Payee account name")
+            (Name . payeeTitle)
+            (Placeholder . "blank: as the payee is named")
+            (Reset . yes)))
+        (- :Section
+          (Action . bankFileDetailsAction)
+          (Name . fileDetails)
+          ("Submit Label" . "Keep the bank file details")
+          (Title . "The business's bank")
+          (a0 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Bank account\u2026")
+            (Label . "Bank account")
+            (Name . fileBank))
+          (a1 :Field
+            (Control . text)
+            (Label . "Bank account BSB")
+            (Name . fileBsb)
+            (Placeholder . "e.g. 032-000"))
+          (a2 :Field (Control . text) (Label . "Bank account number") (Name . fileAccount))
+          (a3 :Field
+            (Control . text)
+            (Hint . "The bank's three-letter code, e.g. WBC, CBA, NAB, ANZ.")
+            (Label . "Bank code")
+            (Name . fileBankCode))
+          (a4 :Field
+            (Control . text)
+            (Hint . "As the bank gave it for direct entry.")
+            (Label . "User name")
+            (Name . fileUserName))
+          (a5 :Field
+            (Control . text)
+            (Hint . "The six-digit direct entry user ID the bank gave.")
+            (Label . "User ID")
+            (Name . fileUserId)))
+        (- :Section
+          (Name . payFile)
+          (Outcome . bankFile)
+          ("Result Class" . "card bank-file")
+          ("Submit Label" . "Make the bank file")
+          (Title . "Make a bank file")
+          (a0 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Paid from\u2026")
+            (Label . "Paid from")
+            (Name . payFrom))
+          (a1 :Field (Control . date) (Label . "Paid on day") (Name . payDay))
+          (a2 :Field
+            (Control . text)
+            (Hint . "Up to 12 characters, shown on the bank's records.")
+            (Label . "File description")
+            (Name . payDescription)
+            (Placeholder . "e.g. CREDITORS"))
+          (a3 :Field
+            (Control . select)
+            (Label . "Balancing debit")
+            (Name . payBalanced)
+            (Options . "no=No yes=Yes"))))
       ("/gl/cards" :Screen
         (Intro . "Credit cards and petty cash floats, and the receipts paid with them. A card owes what is spent on it until its statement is paid from the bank; a float is kept at a fixed amount, each receipt paid out of it, and topped up from the bank by what was spent. Each receipt's tax is taken out of what was paid, so a tax invoice from the shop is entered as it reads.")
         (Template . forms)

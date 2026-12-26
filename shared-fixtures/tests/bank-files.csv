@@ -1,0 +1,21 @@
+# Bank files: $550 paid to a supplier and $44 of expense claims
+# reimbursed to an employee from Cash and Bank on one day. With the
+# business's bank file details (BSB, account, bank code, user name and
+# ID) and each payee's BSB and account kept, the day's bank file holds
+# the two payments, $594.00 in all, to upload to the bank.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Set","provider","Mill Supplies"
+"Include","../common/provider.csv"
+"Create Employee","${business}","Chloe Ferraro","${location}"
+"Stage Payment","${business}","Actual","Mill Supplies","2026-12-10","PAY-1","55000"
+"Approve Payment","${business}","Actual","PAY-1"
+"Submit Expense Claim","${business}","Actual","Chloe Ferraro","Cabs Co","Rent","4400","","2026-12-02","T-1",""
+"Decide Expense Claim","${business}","Actual","CLAIM-1","approve",""
+"Reimburse Employee","${business}","Actual","Chloe Ferraro","Cash and Bank","2026-12-10"
+"Set Bank File Details","${business}","Cash and Bank","032-000","123456","WBC","Bank Files Pty Ltd","301500"
+"Set Payee Bank Details","${business}","Mill Supplies","062-000","98765432",""
+"Set Payee Bank Details","${business}","Chloe Ferraro","063-001","11112222","C Ferraro"
+"Make Bank File","${business}","Actual","Cash and Bank","2026-12-10","CREDITORS","no"
+"Page Shows",".bank-file","Total: 594.00"
+"Page Shows",".bank-file","Download Cash and Bank-2026-12-10.aba"

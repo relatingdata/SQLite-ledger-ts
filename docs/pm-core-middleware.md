@@ -1283,6 +1283,41 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "cards-and-petty-cash" (`shared-fixtures/tests/cards-and-petty-cash.csv`, by `make test-steps`)
 - "a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt's tax taken out of it" (`backend/test/core-api.test.ts`)
 
+## Bank files
+
+`setPayeeBankDetails` keeps where a contact (a supplier, an employee) is
+paid: Routing Detail (a BSB, `aba-bsb`: six digits, kept as 000-000),
+Account Number (`aba-account`: one to nine digits or hyphens) and
+Account Title (the contact's name when blank). `setBankFileDetails`
+keeps a bank account's: its Routing Detail and Account Number, Bank Code
+(three letters, upper-cased), APCA User Name and APCA User Id (six
+digits). `exportBankFile` makes the bank file (`bank-file`) of what a
+bank account paid payees on a day (`aba-payments`): each entry of that
+day crediting the account is one payment, of what the account was
+credited, to its payee, the one contact whose account it debits (the
+account's Contact, else the contact it is named for, as an employee's
+expense claims account: `payee-of`); an entry with no payee (a bank fee,
+a card paid) is left out and one with two is refused. The file is the
+Australian Banking Association's (ABA, Cemtex, Direct Entry): a
+descriptive record (0: reel 01, bank code, user name, user ID, the
+description cut to 12, the day as DDMMYY), a detail record (1) crediting
+(50) each payee's BSB and account its amount in cents, the account title,
+the entry's reference as the lodgement reference, the paying account as
+the trace and the user name as remitter, then, balanced, a debit (13) of
+the total from the paying account, and the file total record (7: 999-999,
+net, credits, debits, the count of detail records). Each record is 120
+characters of printable ASCII (`aba-ascii`), ended CR LF; text is cut
+and padded with blanks (`aba-text`), numbers padded before
+(`aba-right`). Refused without the bank's details, without payments on
+the day, or naming the payees without bank details. It returns the file's
+name (`<bank>-<day>.aba`), the payments, their total and the content in
+base64; the Bank Files screen (`/gl/bank-files`) offers it as a download
+(`formOutcomes.bankFile`).
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "bank-files" (`shared-fixtures/tests/bank-files.csv`, by `make test-steps`)
+- "a bank file holds a day's payments from a bank account, a credit to each payee's BSB and account, optionally balanced by the paying account's debit, each record 120 characters" (`backend/test/core-api.test.ts`)
+
 ## Documents kept with the books
 
 `attachDocument` keeps a document with what a reference names

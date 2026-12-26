@@ -71,6 +71,7 @@ frontend/src/routes/gl/accruals/+page.svelte
 frontend/src/routes/gl/cards/+page.svelte
 frontend/src/routes/gl/expense-claims/+page.svelte
 frontend/src/routes/gl/documents/+page.svelte
+frontend/src/routes/gl/bank-files/+page.svelte
 frontend/src/routes/reports/gross-profit/+page.svelte
 frontend/src/routes/price-lists/+page.svelte
 frontend/src/routes/arap/landed-costs/+page.svelte

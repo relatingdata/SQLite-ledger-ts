@@ -1409,6 +1409,29 @@ The list shows each card and float with its balance, its limit or float,
 what is left to spend, and what a float needs to be full. Cards and
 floats can be reconciled against their statements like bank accounts.
 
+## Bank files
+
+Bank Files (under General Ledger) pays suppliers and staff through the
+bank's internet banking. Enter and post the payments as usual (a payment
+batch, wages, reimbursed expense claims), then make the day's bank file
+and upload it to the bank, which makes the payments. The file is in the
+Australian banks' format, called ABA, Cemtex or Direct Entry.
+
+First, once: **The business's bank** keeps the bank account's BSB and
+account number, the bank's three-letter code (WBC, CBA, NAB, ANZ…) and
+the user name and six-digit user ID the bank gave the business for
+direct entry. **Where a payee is paid** keeps each supplier's or
+employee's BSB and account number, and the account's name if it is not
+theirs.
+
+**Make a bank file** asks which account paid, the day, a short
+description (up to 12 characters, shown on the bank's records) and
+whether to add a balancing debit (some banks ask for one; most don't).
+It shows how many payments the file holds and their total, and a link
+that downloads it. A file can be made again for the same day; it holds
+the same payments. A payee without bank details is named, so their
+details can be kept first.
+
 ## Documents
 
 Documents (under General Ledger) keeps the paperwork behind the books
@@ -2935,6 +2958,10 @@ The real, unbroken record of who changed what and when — the concrete reason t
 ### Balance Sheet
 
 A real report: everything the business owns (**Assets**) must equal everything it owes plus what the owners have put in or earned (**Liabilities** + **Equity**), as of one specific date. If it doesn't balance, something is genuinely wrong.
+
+### Bank file
+
+A file of the payments a bank account made on a day, each to its payee's BSB and account, in the Australian banks' format (ABA, also called Cemtex or Direct Entry), made under Bank Files and uploaded to the bank so it makes them.
 
 ### Business
 
