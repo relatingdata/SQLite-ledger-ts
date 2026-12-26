@@ -227,6 +227,12 @@ loaves at $5.00 (GST-free) and two cans at $3.00 sold at the till under
 GST carry $0.60 of GST, and the return shows the $10.00 of bread as
 GST-free sales.
 
+An invoice sent as an e-invoice (UBL, Peppol) carries each line's tax
+code and rate, and a subtotal for each code, so the customer's system
+sees the GST-free lines apart from the taxed ones. An e-invoice received
+from a provider is read the same way: each line is taxed by your tax
+code of the same name, else at the rate it states.
+
 Each tax is a **tax code**. Besides its rate, a code says how much of
 its tax a purchase **claims** back (100% unless said: GST or VAT paid on
 inputs is claimed back from the tax office; 0% for a sales tax, or input

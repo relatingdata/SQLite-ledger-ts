@@ -519,10 +519,15 @@ line of zero is left out, and no account is opened for it.
   a reminder raises the reminder level by one, to at most 3. A reset
   brings it back to 0.
 - **E-invoices and PDFs.** A posted sales invoice can be exported as a
-  UBL 2.1 Peppol BIS Billing 3.0 document in the home currency, or as a
+  UBL 2.1 Peppol BIS Billing 3.0 document in the home currency (each
+  line with its tax category, each tax code with its own subtotal:
+  standard above nothing, zero-rated at nothing, not subject with no
+  code), or as a
   PDF on A4 pages with the customer's address, in the customer's
   preferred language (else the default). A provider's e-invoice can be
-  imported as a draft purchase invoice. When it quotes a purchase
+  imported as a draft purchase invoice, each line taxed by the
+  business's code of its category's name, else its percentage. When it
+  quotes a purchase
   order's reference, its provider and total are checked against the
   order, a cent a line allowed, and each difference is listed.
 
@@ -1367,7 +1372,9 @@ them all. Their figures are the expected results.
   invoice under GST of ten loaves ($40.00) and ten cans ($20.00) charges
   the cafe $62.00; the return shows $50.00 GST-free sales (G3) and $2.60
   GST (1A); in the shop with GST included the bread's $5.00 has no tax,
-  the cola's $3.30 is $3.00 before it.
+  the cola's $3.30 is $3.00 before it; the invoice's e-invoice has a
+  zero-rated $40.00 subtotal and a standard $20.00 one with $2.00, and
+  imported back as a bill its $2.00 is claimed (1B $4.00).
 - Online shop: closed until opened; "cola 375" finds only the 375ml cola,
   by name or barcode; by price high to low 2l, chips, 375ml; in stock
   only, the 375ml and chips; with GST 10% included, chips $4.00 are

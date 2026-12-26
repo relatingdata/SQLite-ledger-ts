@@ -709,8 +709,14 @@ test('an item taxed by its own code beside others: GST-free bread and taxed cola
   // One draft invoice under GST of bread and cola, posted: one entry, two
   // codes.
   await ok('createCustomerSimple', 'Bakery AU', 'Cafe', '');
-  await withLines(['createInvoice', 'AR', 'Bakery AU', 'Actual', 'INV-1', 'Cafe', '2026-08-05', 'Weekly order', 'GST'], [['Bread', '10', '400', '4000', '0', 'Bread', ''], ['Cola', '10', '200', '2000', '0', 'Cola', '']]);
+  const invoiceId = splitCsvLine(await withLines(['createInvoice', 'AR', 'Bakery AU', 'Actual', 'INV-1', 'Cafe', '2026-08-05', 'Weekly order', 'GST'], [['Bread', '10', '400', '4000', '0', 'Bread', ''], ['Cola', '10', '200', '2000', '0', 'Cola', '']]))[1];
   await ok('postSalesInvoiceSimple', 'Bakery AU', 'INV-1');
+  // Its e-invoice gives each line its tax category and each code its own
+  // subtotal: the bread zero-rated, the cola standard at 10%.
+  const xml = unescapeAscii(splitCsvLine(await ok('exportInvoiceAsEInvoice', invoiceId))[1]);
+  assert.match(xml, /<cac:TaxSubtotal>\s*<cbc:TaxableAmount currencyID="AUD">40\.00<\/cbc:TaxableAmount>\s*<cbc:TaxAmount currencyID="AUD">0\.00<\/cbc:TaxAmount>\s*<cac:TaxCategory><cbc:ID>Z<\/cbc:ID><cbc:Name>GST-free<\/cbc:Name><cbc:Percent>0\.00<\/cbc:Percent>/);
+  assert.match(xml, /<cac:TaxSubtotal>\s*<cbc:TaxableAmount currencyID="AUD">20\.00<\/cbc:TaxableAmount>\s*<cbc:TaxAmount currencyID="AUD">2\.00<\/cbc:TaxAmount>\s*<cac:TaxCategory><cbc:ID>S<\/cbc:ID><cbc:Name>GST<\/cbc:Name><cbc:Percent>10\.00<\/cbc:Percent>/);
+  assert.match(xml, /<cbc:Name>Bread<\/cbc:Name>\s*<cac:ClassifiedTaxCategory><cbc:ID>Z<\/cbc:ID>/);
   const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Bakery AU', 'Actual', account, ''))[1]);
   assert.equal(await balance('Cafe'), 4000 + 2000 + 200);
   // The return: $50.00 of GST-free sales (G3), $2.60 of GST on sales (1A).
@@ -718,6 +724,14 @@ test('an item taxed by its own code beside others: GST-free bread and taxed cola
   const box = (b: string) => ret.find((r) => r.box === b)?.amount;
   assert.equal(box('G3'), '5000');
   assert.equal(box('1A'), '260');
+  // Imported back as a supplier's bill, each line keeps its code: the
+  // cola's $2.00 of GST is claimed (1B, beside $2.00 on the cash purchase).
+  await ok('createProviderSimple', 'Bakery AU', 'Mill', '');
+  const imported = await call(token, 'importEInvoice', xml.replace('<cbc:ID>INV-1</cbc:ID>', '<cbc:ID>MILL-1</cbc:ID>'), 'Bakery AU', 'Actual', 'Mill', '');
+  assert.equal(imported.status, 200, imported.body);
+  await ok('postInvoiceById', splitCsvLine(imported.body)[1], 'Cost of Goods Sold', '', 'false');
+  const after = readCsv((await ok('getTaxReturn', 'Bakery AU', 'Actual', 'Australia', '2026-07-01', '2026-09-30')).slice(3));
+  assert.equal(after.find((r) => r.box === '1B')?.amount, '400');
   // In the shop, under GST with prices including it, the bread carries none.
   await ok('setOnlineShop', 'Bakery AU', 'yes');
   await ok('setShopSettings', 'Bakery AU', 'GST', 'yes', '', '', '');

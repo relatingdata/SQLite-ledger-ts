@@ -6495,7 +6495,9 @@
       (exportInvoiceAsEInvoice :Call
         (Client . exportInvoiceAsEInvoice)
         (Do . (lambda (id)
-              ;; A posted invoice as a UBL 2.1 (Peppol BIS Billing 3.0) document.
+              ;; A posted invoice as a UBL 2.1 (Peppol BIS Billing 3.0) document:
+              ;; each line's tax category (ubl-tax-category: its own tax code,
+              ;; else the invoice's), and a tax subtotal for each code.
               (let* ((i (inst session 'undefined 'undefined))
                  (inv (invoice-by-id i id)))
               (if (=/= (map-get inv 'status) #"posted")
@@ -6504,12 +6506,21 @@
                    (amount (lambda (tag minor) (cat (list #"<cbc:" tag #" currencyID=\"" currency #"\">" (decimal minor) #"</cbc:" tag #">"))))
                    (me (name (core:get (core) (core:business i))))
                    ((tuple supplier customer) (if (=:= (map-get inv 'type) #"AR") (tuple me (map-get inv 'counterparty)) (tuple (map-get inv 'counterparty) me)))
+                   (line-code (lambda (l) (case (map-get l 'tax-code) (#"" (map-get inv 'tax-code)) (c c))))
+                   (codes (lists:usort (lists:map line-code (map-get inv 'lines))))
+                   (subtotals (lists:map (lambda (code)
+                                           (let ((mine (lists:filter (lambda (l) (=:= (funcall line-code l) code)) (map-get inv 'lines))))
+                                             (cat (list #"\n    <cac:TaxSubtotal>\n      " (funcall amount #"TaxableAmount" (sum (lambda (l) (map-get l 'amount)) mine))
+                                                        #"\n      " (funcall amount #"TaxAmount" (sum (lambda (l) (map-get l 'tax)) mine))
+                                                        #"\n      " (ubl-tax-category i #"TaxCategory" code) #"\n    </cac:TaxSubtotal>"))))
+                                         codes))
                    (lines (lists:map (lambda (lk)
                                        (let (((tuple l k) lk))
                                          (cat (list #"  <cac:InvoiceLine>\n    <cbc:ID>" (integer_to_binary k) #"</cbc:ID>\n    <cbc:InvoicedQuantity unitCode=\"EA\">"
                                                     (num (case (map-get l 'quantity) ('undefined 1) (q q))) #"</cbc:InvoicedQuantity>\n    "
                                                     (funcall amount #"LineExtensionAmount" (map-get l 'amount))
-                                                    #"\n    <cac:Item>\n      <cbc:Name>" (xml-escape (map-get l 'description)) #"</cbc:Name>\n    </cac:Item>\n    <cac:Price>\n      "
+                                                    #"\n    <cac:Item>\n      <cbc:Name>" (xml-escape (map-get l 'description)) #"</cbc:Name>\n      "
+                                                    (ubl-tax-category i #"ClassifiedTaxCategory" (funcall line-code l)) #"\n    </cac:Item>\n    <cac:Price>\n      "
                                                     (funcall amount #"PriceAmount" (case (map-get l 'unit-price) ('undefined (map-get l 'amount)) (p p)))
                                                     #"\n    </cac:Price>\n  </cac:InvoiceLine>"))))
                                      (lists:zip (map-get inv 'lines) (lists:seq 1 (length (map-get inv 'lines))))))
@@ -6523,7 +6534,7 @@
                                            #"  <cbc:DocumentCurrencyCode>" currency #"</cbc:DocumentCurrencyCode>\n"
                                            #"  <cac:AccountingSupplierParty>\n    <cac:Party>\n      <cac:PartyName><cbc:Name>" (xml-escape supplier) #"</cbc:Name></cac:PartyName>\n    </cac:Party>\n  </cac:AccountingSupplierParty>\n"
                                            #"  <cac:AccountingCustomerParty>\n    <cac:Party>\n      <cac:PartyName><cbc:Name>" (xml-escape customer) #"</cbc:Name></cac:PartyName>\n    </cac:Party>\n  </cac:AccountingCustomerParty>\n"
-                                           #"  <cac:TaxTotal>\n    " (funcall amount #"TaxAmount" tax) #"\n  </cac:TaxTotal>\n"
+                                           #"  <cac:TaxTotal>\n    " (funcall amount #"TaxAmount" tax) subtotals #"\n  </cac:TaxTotal>\n"
                                            #"  <cac:LegalMonetaryTotal>\n    " (funcall amount #"LineExtensionAmount" total) #"\n    " (funcall amount #"TaxExclusiveAmount" total)
                                            #"\n    " (funcall amount #"TaxInclusiveAmount" (+ total tax)) #"\n    " (funcall amount #"PayableAmount" (+ total tax)) #"\n  </cac:LegalMonetaryTotal>\n"
                                            (lists:join #"\n" lines) #"\n</Invoice>\n"))))))))
@@ -8724,8 +8735,10 @@
       (importEInvoice :Call
         (Client . importEInvoice)
         (Do . (lambda (xml businessName ledger vendorName poReference)
-              ;; A provider's UBL invoice as a draft purchase invoice; with a
-              ;; purchase order's reference, the provider and total checked
+              ;; A provider's UBL invoice as a draft purchase invoice, each line
+              ;; taxed by its tax category: the business's tax code of that
+              ;; Name, else its Percent of the line; with a purchase order's
+              ;; reference, the provider and total checked
               ;; against the order (a cent a line allowed).
               (let* ((i (inst session businessName ledger))
                  (reference (ubl-tag #"ID" xml))
@@ -8737,11 +8750,16 @@
                    (lines (lists:map (lambda (b)
                                        (let* ((amount (ubl-minor (ubl-tag #"LineExtensionAmount" b)))
                                               (price (ubl-block #"Price" b))
-                                              (it (ubl-block #"Item" b)))
+                                              (it (ubl-block #"Item" b))
+                                              (category (ubl-block #"ClassifiedTaxCategory" b))
+                                              (named (if (=:= category 'undefined) 'undefined (ubl-tag #"Name" category)))
+                                              (code (if (andalso (=/= named 'undefined) (=/= (existing i #"Tax Rates" named) 'undefined)) named #""))
+                                              (percent (if (=:= category 'undefined) 'undefined (ubl-minor (ubl-tag #"Percent" category)))))
                                          (map 'description (case (if (=:= it 'undefined) 'undefined (ubl-tag #"Name" it)) ('undefined #"(unnamed item)") (d d))
                                               'quantity (case (to-number (ubl-tag #"InvoicedQuantity" b)) ('undefined 1) (q q))
                                               'unit-price (if (=:= price 'undefined) amount (ubl-minor (ubl-tag #"PriceAmount" price)))
-                                              'amount amount 'tax 0)))
+                                              'amount amount 'tax-code code
+                                              'tax (if (andalso (=:= code #"") (is_integer percent)) (tax-on amount percent) 0))))
                                      blocks))
                    (discrepancies
                      (if (blank? poReference) '()
@@ -18918,6 +18936,18 @@
                 (case (re:run source (cat (list #"<(?:cbc:)?" tag #"[^>]*>([^<]*)</(?:cbc:)?" tag #">")) '(#(capture all_but_first binary)))
                   ((tuple 'match (list v)) v)
                   (_ 'undefined)))))
+      (ubl-tax-category :Function
+        (Do . (lambda (i tag code)
+                ;; A UBL tax category (TAG: ClassifiedTaxCategory on a line,
+                ;; TaxCategory in a subtotal) for a tax code: S at a rate above
+                ;; nothing, Z at none, O for no code; the code as its Name and
+                ;; its rate as Percent, under the VAT scheme (as Peppol names
+                ;; every such tax).
+                (if (orelse (=:= code 'undefined) (blank? code))
+                  (cat (list #"<cac:" tag #"><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:" tag #">"))
+                  (let ((rate (element 2 (tax-rate i code))))
+                    (cat (list #"<cac:" tag #"><cbc:ID>" (if (> rate 0) #"S" #"Z") #"</cbc:ID><cbc:Name>" (xml-escape code) #"</cbc:Name><cbc:Percent>"
+                               (decimal rate) #"</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:" tag #">")))))))
       (unamortised-account :Function
         (Do . (lambda (i)
                 ;; Borrowing costs paid and not yet charged: an asset.
