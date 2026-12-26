@@ -161,6 +161,7 @@ down.
 | Bad Debts (`/arap/bad-debts`) | `getDoubtfulDebts`, `provideDoubtfulDebts`, `writeOffDebt`, `recoverDebt`, `listDoubtfulDebtRules`, `setDoubtfulDebtRule`, `setDoubtfulPercent` |
 | Income Tax (`/gl/income-tax`) | `getIncomeTax`, `provideIncomeTax`, `listIncomeTaxPrototypes`, `applyIncomeTaxPrototype`, `listProfitShares`, `setProfitShare` |
 | Accruals (`/gl/accruals`) | `listAccruals`, `accrueAmount` |
+| Cards and Petty Cash (`/gl/cards`) | `listSpendingAccounts` (`formRecords.spendingAccountRows`), `spendFromAccount` (`formActions.spendAction`), `topUpPettyCash` (`formActions.topUpAction`), `payCreditCard` (`formActions.payCardAction`), `addCreditCard` (`formActions.addCardAction`), `addPettyCash` (`formActions.addFloatAction`); choices `sources.spendingSources`, `sources.cardNames`, `sources.floatNames`, `sources.payingBanks`, `sources.expenseAccounts`, `sources.taxRates` |
 | Prepayments (`/gl/prepayments`) | `listPrepayments`, `prepayExpense`, `listTaxCodes` |
 | Fringe Benefits (`/hr/fringe-benefits`) | `listFringeBenefits`, `recordFringeBenefit`, `listBenefitCategories`, `listFbtPrototypes`, `applyFbtPrototype`, `getFbtReturn`, `lodgeFbtReturn` |
 | Loans (`/gl/loans`) | `listLoans`, `borrowLoan`, `getLoanSchedule`, `repayLoan`, `accrueLoanInterest` |

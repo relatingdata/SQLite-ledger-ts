@@ -12,6 +12,10 @@ This is a living document, built alongside a real consistency audit of the app's
 
 A real, ordinary **entity** (see below) that can hold a **balance** — a running total in minor units (cents). Not a separate kind of thing in the database; any entity can become an account the moment something is posted to it. See `docs/entity-model.md`.
 
+### Petty cash
+
+A small float of cash kept for small purchases, held at a fixed amount: each receipt is paid out of it, and it is topped up from the bank by what was spent.
+
 ### Accrual
 
 An amount earned or incurred by the end of a period but not yet invoiced, recorded on that day (an expense to **Accrued Expenses**, or **Accrued Income** to an income) so the period bears it, and reversed by itself on a later day so the invoice can be posted in full when it comes. A reversal after the year end lands in the new year's ledger.

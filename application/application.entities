@@ -369,6 +369,14 @@
                    }")
           (Doc . "/** Adds a component (component, quantity, unit) to the Bill of
                    * Materials of the item picked (picked). */"))
+        (addCardAction :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.cardName ?? '').trim();
+                     if (!name) throw new Invalid(t('Name the card.'));
+                     await addCreditCard(asBusinessName(c.business), name, (v.cardLimit ?? '').trim() === '' ? '' : String(parseMinorUnits(v.cardLimit)));
+                     return { message: `${t('Card added.')} ${name}` };
+                   }")
+          (Doc . "/** Adds a credit card (cardName) with its limit (cardLimit). */"))
         (addChildAccount :Behaviour
           (Code . "async (c, v) => {
                      const name = (v.childName ?? '').trim();
@@ -399,6 +407,16 @@
                      await createEmployeeContact(name, v.member);
                    }")
           (Doc . "/** Adds an employee (name) filed under a location (member). */"))
+        (addFloatAction :Behaviour
+          (Code . "async (c, v) => {
+                     const name = (v.floatName ?? '').trim();
+                     const amount = parseMinorUnits(v.floatAmount ?? '');
+                     if (!name || !amount || amount <= 0 || !v.floatBank) throw new Invalid(t('Name the petty cash, its float and the bank it is filled from.'));
+                     const reference = await addPettyCash(asBusinessName(c.business), asLedgerName(c.ledger), name, String(amount), v.floatBank, v.floatDate ?? '');
+                     return { message: `${t('Petty cash added.')} ${name}: ${reference}` };
+                   }")
+          (Doc . "/** Adds a petty cash float (floatName) of an amount (floatAmount), filled
+                   * from a bank account (floatBank) on a day (floatDate). */"))
         (addHierarchyValueTo :Behaviour
           (Code . "async (c, v) => {
                      const name = v.name?.trim() ?? '';
@@ -1185,6 +1203,15 @@
                      return { message: v.shopOpen === 'yes' ? `${t('The shop is open at')} /shop?business=${encodeURIComponent(c.business)}` : t('The shop is closed.') };
                    }")
           (Doc . "/** Opens (shopOpen yes) or closes the business's online shop. */"))
+        (payCardAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.payCard || !v.payCardBank) throw new Invalid(t('Choose the card and the bank.'));
+                     const amount = (v.payCardAmount ?? '').trim() === '' ? '' : String(parseMinorUnits(v.payCardAmount));
+                     const reference = await payCreditCard(asBusinessName(c.business), asLedgerName(c.ledger), v.payCard, v.payCardBank, amount, v.payCardDate ?? '');
+                     return { message: `${t('Paid.')} ${reference}` };
+                   }")
+          (Doc . "/** Pays a credit card (payCard) from a bank account (payCardBank): an
+                   * amount (payCardAmount), or all it owes, on a day (payCardDate). */"))
         (placeOrder :Behaviour
           (Code . "async (c, v) => {
                      if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Invalid(t('Enter your name and password.'));
@@ -1786,6 +1813,18 @@
         (showAllContacts :Behaviour
           (Code . "async () => ({ go: '/contacts' })")
           (Doc . "/** Back to every kind of contact. */"))
+        (spendAction :Behaviour
+          (Code . "async (c, v) => {
+                     const amount = parseMinorUnits(v.spendAmount ?? '');
+                     if (!v.spendSource || !v.spendExpense || !amount || amount <= 0) throw new Invalid(t('Choose the card or petty cash, the expense and the amount.'));
+                     const reference = await spendFromAccount(asBusinessName(c.business), asLedgerName(c.ledger), v.spendSource, v.spendPayee ?? '', v.spendExpense, String(amount),
+                                                              v.spendTaxCode ?? '', v.spendDate ?? '', (v.spendReference ?? '').trim(), v.spendMemo ?? '');
+                     return { message: `${t('Recorded.')} ${reference}` };
+                   }")
+          (Doc . "/** Records a receipt paid by card or from petty cash (spendSource): who
+                   * was paid (spendPayee), the expense (spendExpense), what was paid with
+                   * tax (spendAmount) under a tax code (spendTaxCode), on a day
+                   * (spendDate), a reference (spendReference) and a note (spendMemo). */"))
         (stagePayment :Behaviour
           (Code . "async (c, v) => {
                      const reference = (v.reference ?? '').trim();
@@ -1811,6 +1850,14 @@
                      await confirmRestockPickedLine(v.runReference, v.key, asBusinessName(c.business), asLedgerName(c.ledger));
                    }")
           (Doc . "/** Ticks off a line (key) of the run (runReference) as picked. */"))
+        (topUpAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.topUpFloat || !v.topUpBank) throw new Invalid(t('Choose the petty cash and the bank.'));
+                     const reference = await topUpPettyCash(asBusinessName(c.business), asLedgerName(c.ledger), v.topUpFloat, v.topUpBank, v.topUpDate ?? '');
+                     return { message: reference ? `${t('Topped up.')} ${reference}` : t('It is full already.') };
+                   }")
+          (Doc . "/** Fills a petty cash float (topUpFloat) back to its float from a bank
+                   * account (topUpBank) on a day (topUpDate). */"))
         (useDepreciationPrototype :Behaviour
           (Code . "async (c, v) => {
                      if (!v.depreciationPrototype) throw new Invalid(t('Choose a prototype.'));
@@ -2413,6 +2460,16 @@
                        cells: { dispatch: x.dispatch, customer: x.customer, carrier: x.carrier, tracking: x.tracking, shipped: x.shipped, status: x.status === 'delivered' ? `${t('Delivered')} ${x.delivered}` : t('Shipped'), freight: x.freight_minor ? amount(x.freight_minor) : '' },
                      }))")
           (Doc . "/** The business's shipments; one not delivered yet can be marked so. */"))
+        (spendingAccountRows :Behaviour
+          (Code . "async (c) =>
+                     (await listSpendingAccounts(asBusinessName(c.business), asLedgerName(c.ledger))).map((a) => ({
+                       key: a.name, title: a.name, values: {}, options: {}, readonly: true,
+                       cells: { name: a.name, kind: t(a.kind === 'card' ? 'Credit card' : 'Petty cash'), balance: money(a.balanceMinor),
+                                limit: a.limitMinor ? money(a.limitMinor) : '', available: a.kind === 'card' && !a.limitMinor ? '' : money(a.availableMinor),
+                                topUp: a.kind === 'card' ? '' : money(a.topUpMinor) },
+                     }))")
+          (Doc . "/** The credit cards and petty cash floats: balance, limit or float, what
+                   * is left to spend, and what a float needs to be full. */"))
         (stagedEntries :Behaviour
           (Code . "async (c) =>
                      (await listStagedEntries(asBusinessName(c.business), asLedgerName(c.ledger))).map((e) => ({
@@ -3874,6 +3931,9 @@
         (businesses :Behaviour
           (Code . "async () => (await getBusinesses()).map((b) => ({ value: b.name, label: b.name }))")
           (Doc . "/** Every business, by name. */"))
+        (cardNames :Behaviour
+          (Code . "async (business, ledger) => (await listSpendingAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.kind === 'card').map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** The credit cards, by name. */"))
         (chartHierarchies :Behaviour
           (Code . "async (business) => {
                      const all = await getHierarchy(business);
@@ -3939,6 +3999,9 @@
         (fixedAssetNames :Behaviour
           (Code . "async (business, ledger) => (await listFixedAssets(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.status === 'Held').map((a) => ({ value: a.name, label: a.name }))")
           (Doc . "/** The fixed assets the ledger holds, by name. */"))
+        (floatNames :Behaviour
+          (Code . "async (business, ledger) => (await listSpendingAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.kind !== 'card').map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** The petty cash floats, by name. */"))
         (headerAccounts :Behaviour
           (Code . "async (business, ledger) =>
                      (await getAccounts(asBusinessName(business), asLedgerName(ledger))).filter((a) => a.type === 'Asset' || a.type === 'Liability').map((a) => ({ value: a.name, label: a.name }))")
@@ -4074,6 +4137,13 @@
         (payItemNames :Behaviour
           (Code . "async (business) => (await listPayItems(business)).map((p) => ({ value: p.name, label: p.name }))")
           (Doc . "/** The business's pay items, by name. */"))
+        (payingBanks :Behaviour
+          (Code . "async (business, ledger) => {
+                     const [all, spending] = await Promise.all([getReconcilableAccounts(asBusinessName(business)), listSpendingAccounts(asBusinessName(business), asLedgerName(ledger))]);
+                     const not = new Set(spending.map((a) => a.name));
+                     return all.filter((a) => !not.has(a)).map((a) => ({ value: a, label: a }));
+                   }")
+          (Doc . "/** The bank accounts money is paid from: Cash and Bank and the registered banks. */"))
         (payrollPrototypes :Behaviour
           (Code . "async () => (await listPayrollPrototypes()).map((p) => ({ value: p.name, label: p.name, note: p.source }))")
           (Doc . "/** The payroll prototypes, each noting where its figures come from. */"))
@@ -4142,6 +4212,9 @@
         (skills :Behaviour
           (Code . "async (business) => (await listSkills(business)).map((k) => ({ value: k.name, label: k.name }))")
           (Doc . "/** The business's skills. */"))
+        (spendingSources :Behaviour
+          (Code . "async (business, ledger) => (await listSpendingAccounts(asBusinessName(business), asLedgerName(ledger))).map((a) => ({ value: a.name, label: a.name }))")
+          (Doc . "/** The credit cards and petty cash floats, by name. */"))
         (stagedReferences :Behaviour
           (Code . "async (business, ledger) => (await listStagedEntries(asBusinessName(business), asLedgerName(ledger))).map((e) => ({ value: e.reference, label: e.reference }))")
           (Doc . "/** The references of the entries staged in the ledger. */"))
@@ -4900,6 +4973,24 @@
         (- :Parameter (Name . listName))
         (- :Parameter (Name . typeName))
         (- :Parameter (Name . headerAccount)))
+      (addCreditCard :Call
+        (Client . addCreditCard)
+        (Do . (lambda (businessName cardName limitMinor)
+                ;; A credit card: an account under Credit Cards (a liability),
+                ;; with its limit (blank for none); reconciled like a bank
+                ;; account.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (string:trim cardName)))
+                  (if (blank? n) (refuse #"Name the card."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((a (thing i n (id (credit-cards-header i)) #"Account")))
+                        (relate i (id a) #"Card Limit" (if (blank? limitMinor) 'null (num (n limitMinor)))))))
+                  'ok)))
+        (Takes . "business: BusinessName, card: string, limitMinor: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . card))
+        (- :Parameter (Name . limitMinor)))
       (addItemGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -4990,6 +5081,28 @@
         (- :Parameter (Name . "source.preferenceNotes ?? undefined"))
         (- :Parameter
           (Name . "source.leadTimeDays != null ? String(source.leadTimeDays) : undefined")))
+      (addPettyCash :Call
+        (Client . addPettyCash)
+        (Do . (lambda (businessName ledger floatName floatMinor bank date)
+                ;; A petty cash float: an account under Petty Cash (cash), kept
+                ;; at FLOAT, filled from the bank to it now (topUpPettyCash).
+                (let* ((i (inst session businessName ledger))
+                       (n (string:trim floatName)))
+                  (if (blank? n) (refuse #"Name the petty cash."))
+                  (if (not (> (n floatMinor) 0)) (refuse #"A float is of more than nothing."))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda ()
+                                        (let ((a (thing i n (id (petty-cash-header i)) #"Account")))
+                                          (relate i (id a) #"Float" (num (n floatMinor)))
+                                          (top-up i n bank (date-or-today date))))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, floatName: string, floatMinor: string, bank: string, date: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . floatName))
+        (- :Parameter (Name . floatMinor))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . date)))
       (addPrototypeLineSimple :Call
         (Do . (lambda (prototypeName businessName kind resourceOrItemName quantity unit priceMinor durationHours scheduledStart)
                 (let ((i (inst session businessName 'undefined)))
@@ -9436,6 +9549,26 @@
         (Takes . "businessName?: string")
         (- :Parameter (Name . businessName))
         (- :Field (Name . name)))
+      (listSpendingAccounts :Call
+        (As . table)
+        (Client . listSpendingAccounts)
+        (Do . (lambda (businessName ledger)
+                ;; The credit cards and petty cash floats: each name, kind,
+                ;; balance (a card's owed as a negative), limit or float, and
+                ;; what is left to spend (a card's limit less what is owed, a
+                ;; float's balance) or to top up (a float's float less its
+                ;; balance).
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'table (list #"name" #"kind" #"balanceMinor" #"limitMinor" #"availableMinor" #"topUpMinor")
+                         (lists:map (lambda (a) (let* (((tuple account kind limit) a) (b (balance (id account))))
+                                                  (list (name account) kind (num b) (num limit)
+                                                        (num (if (=:= kind #"card") (if (> limit 0) (+ limit b) 0) b))
+                                                        (num (if (=:= kind #"card") 0 (max 0 (- limit b)))))))
+                                    (spending-accounts i))))))
+        (Reads . "(f): { name: string; kind: string; balanceMinor: number; limitMinor: number; availableMinor: number; topUpMinor: number } => ({ name: f.name, kind: f.kind, balanceMinor: Number(f.balanceMinor), limitMinor: Number(f.limitMinor), availableMinor: Number(f.availableMinor), topUpMinor: Number(f.topUpMinor) })")
+        (Takes . "business: BusinessName, ledger: LedgerName")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger)))
       (listStagedEntries :Call
         (As . table)
         (Client . listStagedEntries)
@@ -9717,6 +9850,29 @@
         (- :Parameter (Name . "encodeStringList(input.unitValues)"))
         (- :Parameter (Name . "String(input.unitsProduced)"))
         (- :Parameter (Name . input.reference)))
+      (payCreditCard :Call
+        (Client . payCreditCard)
+        (Do . (lambda (businessName ledger card bank amountMinor date)
+                ;; A credit card's statement paid from a bank account
+                ;; (card-payment, CARDPAY-<date>); the whole balance when no
+                ;; amount is given. The reference.
+                (let* ((i (inst session businessName ledger))
+                       ((tuple account kind _) (spending-account i card))
+                       (owed (- (balance (id account))))
+                       (amount (if (blank? amountMinor) owed (n amountMinor))))
+                  (if (=/= kind #"card") (refuse (cat (list card #" is not a credit card."))))
+                  (if (not (> amount 0)) (refuse #"Nothing to pay."))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (name (card-payment i (map 'reference (free-reference i (cat (list #"CARDPAY-" (date-or-today date))))
+                                                                             'card (id account) 'bank (id (account-named i bank)) 'amount amount 'date (date-or-today date)))))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, card: string, bank: string, amountMinor: string, date: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . card))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . date)))
       (payEmployeeWages :Call
         (Client . payEmployeeWages)
         (Do . (lambda (businessName ledger employeeName hours wagesExpenseAccount paymentMethod transdate)
@@ -11668,6 +11824,27 @@
         (Reads . "(f): { name: string; priceMinor: number; grossMinor: number; freeOverMinor: number } => ({ name: f.name, priceMinor: Number(f.priceMinor), grossMinor: Number(f.grossMinor), freeOverMinor: Number(f.freeOverMinor) })")
         (Takes . "business: string")
         (- :Parameter (Name . business)))
+      (spendFromAccount :Call
+        (Client . spendFromAccount)
+        (Do . (lambda (businessName ledger source payee expenseAccount amountMinor taxCode date reference memo)
+                ;; A receipt paid by credit card or from petty cash (spend):
+                ;; its reference.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (spend i source (trimmed payee) (string:trim expenseAccount) (n amountMinor) (trimmed taxCode)
+                                                        (date-or-today date) (trimmed reference) (trimmed memo)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, source: string, payee: string, expenseAccount: string, amountMinor: string, taxCode: string, date: string, reference: string, memo: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . source))
+        (- :Parameter (Name . payee))
+        (- :Parameter (Name . expenseAccount))
+        (- :Parameter (Name . amountMinor))
+        (- :Parameter (Name . taxCode))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . reference))
+        (- :Parameter (Name . memo)))
       (stageAPPayment :Call
         (Client . stageAPPayment)
         (Do . (lambda (reference businessName ledger vendor amountMinor transdate description)
@@ -11817,6 +11994,20 @@
         (- :Parameter (Name . contactName) (Type . text))
         (- :Parameter (Name . skillName) (Type . text))
         (- :Parameter (Name . rateMinorPerHour) (Type . text)))
+      (topUpPettyCash :Call
+        (Client . topUpPettyCash)
+        (Do . (lambda (businessName ledger floatName bank date)
+                ;; A petty cash float filled back to its float (top-up): the
+                ;; reference, blank when it was full.
+                (let ((i (inst session businessName ledger)))
+                  (tuple 'row (list (core:transaction (core) (lambda () (top-up i floatName bank (date-or-today date)))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, floatName: string, bank: string, date: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . floatName))
+        (- :Parameter (Name . bank))
+        (- :Parameter (Name . date)))
       (transferItems :Call
         (Client . transferItems)
         (Do . (lambda (businessName ledger itemName fromLocationName toLocationName quantity reference unused)
@@ -13911,6 +14102,10 @@
                   (relate i (id user) #"Password Hash" (hash-password password))
                   (set-user-roles i username roles)
                   user))))
+      (credit-cards-header :Function
+        (Do . (lambda (i)
+                ;; Where the credit cards are: Credit Cards, under Liability.
+                (pay-account i #"Credit Cards" #"Liability"))))
       (credit-notes :Function
         (Do . (lambda (i type counterparty as-of)
                 ;; A side's credit notes (one counterparty's, or 'any) to a
@@ -16231,6 +16426,13 @@
                     (if (>= end limit) (list period)
                       (cons period (periods-from fy-start next limit frequency months
                                                  (if (>= n (div 12 months)) 1 (+ n 1)) (+ guard 1)))))))))
+      (petty-cash-header :Function
+        (Do . (lambda (i)
+                ;; Where the petty cash floats are: Petty Cash, under Asset,
+                ;; cash in the statement of cash flows (its Cash Flow).
+                (let ((h (pay-account i #"Petty Cash" #"Asset")))
+                  (if (=:= (value (id h) #"Cash Flow") 'undefined) (relate i (id h) #"Cash Flow" #"Cash"))
+                  h))))
       (picking-invoice :Function
         (Do . (lambda (i invoice-id)
                 ;; A draft sales invoice to pick, by its id.
@@ -16957,7 +17159,10 @@
                                                  'closed-on (lists:last (lists:sort (lists:map (lambda (e) (core:entry_date (core) e)) closings)))))))))))
       (reconcilable-accounts :Function
         (Do . (lambda (i)
-                (lists:usort (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))))))
+                ;; Cash and Bank, the bank accounts, the credit cards and the
+                ;; petty cash floats (spending-accounts).
+                (lists:usort (++ (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))
+                                 (lists:map (lambda (a) (name (element 1 a))) (spending-accounts i)))))))
       (record-benefit :Function
         (Do . (lambda (i description employee category from to cost base business-use contribution deductible)
                 ;; A fringe benefit given an employee in a category: for a
@@ -18083,6 +18288,44 @@
         (Do . (lambda (space)
                 ;; A space's unit, SPACE- and its values: SPACE-BOTTLE.
                 (cat (list #"SPACE-" (string:uppercase (cat (lists:join #"-" (lists:map (lambda (p) (element 2 p)) (as-space space))))))))))
+      (spend :Function
+        (Do . (lambda (i source payee expense gross code date reference memo)
+                ;; A receipt paid by card or from petty cash (the spend posting
+                ;; rule): GROSS is what was paid, tax included; its tax by the
+                ;; code (none, no tax) taken out of it (tax-treatment as a
+                ;; purchase): the expense debited the rest and any tax not
+                ;; claimable, the code's account the claimable tax, the card or
+                ;; float credited it all. A card may not go past its limit, nor
+                ;; a float below nothing. The reference.
+                (let* (((tuple account kind limit) (spending-account i source))
+                       (_ (if (not (andalso (is_integer gross) (> gross 0))) (refuse #"A receipt is of more than nothing.")))
+                       (rate (if (blank? code) 0 (element 2 (tax-rate i code))))
+                       (tax (round-half-up (/ (* gross rate) (+ 10000 rate))))
+                       (taxed (tax-treatment i (if (blank? code) 'undefined code) #"Purchases" (- gross tax) (if (blank? code) 0 tax)))
+                       (held (balance (id account))))
+                  (if (andalso (=:= kind #"card") (> limit 0) (> (- gross held) limit)) (refuse (cat (list (name account) #" would go past its limit."))))
+                  (if (andalso (=:= kind #"petty-cash") (> gross held)) (refuse (cat (list (name account) #" holds only " (decimal held) #"."))))
+                  (name (spend-posting i (map 'reference (free-reference i (if (blank? reference) (cat (list (if (=:= kind #"card") #"CARD-" #"PETTY-") date)) reference))
+                                              'source (id account) 'expense (id (account-named i expense))
+                                              'cost (+ (- gross tax) (map-get taxed 'cost)) 'tax-account (if (blank? code) (id account) (id (account-named i (map-get taxed 'account))))
+                                              'claimable (if (blank? code) 0 (map-get taxed 'claimable)) 'gross gross 'date date
+                                              'description (cat (lists:join #": " (lists:filter (lambda (x) (not (blank? x))) (list payee memo))))
+                                              'relations (map-get taxed 'relations))))))))
+      (spending-account :Function
+        (Do . (lambda (i wanted)
+                ;; A credit card or petty cash float by name: #(Account Kind
+                ;; Limit).
+                (case (lists:search (lambda (a) (=:= (name (element 1 a)) (string:trim wanted))) (spending-accounts i))
+                  ((tuple 'value a) a)
+                  ('false (not-found (cat (list #"No credit card or petty cash named \"" (string:trim wanted) #"\"."))))))))
+      (spending-accounts :Function
+        (Do . (lambda (i)
+                ;; The credit cards and petty cash floats, each #(Account Kind
+                ;; Limit): card with its Card Limit, petty-cash with its Float.
+                (++ (lists:map (lambda (a) (tuple a #"card" (or-zero (number-of (id a) #"Card Limit"))))
+                               (case (find-account-named (id (accounts-root i)) #"Credit Cards") ('undefined '()) (h (things (id h) #"Account"))))
+                    (lists:map (lambda (a) (tuple a #"petty-cash" (or-zero (number-of (id a) #"Float"))))
+                               (case (find-account-named (id (accounts-root i)) #"Petty Cash") ('undefined '()) (h (things (id h) #"Account"))))))))
       (split-csv :Function
         (Do . (lambda (line cur acc quoted)
                 (case line
@@ -18778,6 +19021,17 @@
         (Do . (lambda (at root)
                 (if (orelse (=:= (map-get at 'parent) 'undefined) (=:= (map-get at 'parent) root)) at
                   (top-account (core:get (core) (map-get at 'parent)) root)))))
+      (top-up :Function
+        (Do . (lambda (i float-name bank date)
+                ;; A petty cash float filled back to its Float from a bank
+                ;; account (petty-cash-top-up, TOPUP-<date>): what was spent.
+                ;; The reference, or none when it is full.
+                (let* (((tuple account kind limit) (spending-account i float-name))
+                       (_ (if (=/= kind #"petty-cash") (refuse (cat (list float-name #" is not petty cash.")))))
+                       (short (- limit (balance (id account)))))
+                  (if (=< short 0) #""
+                    (name (petty-cash-top-up i (map 'reference (free-reference i (cat (list #"TOPUP-" date))) 'float (id account)
+                                                    'bank (id (account-named i bank)) 'amount short 'date date))))))))
       (trade :Function
         (Do . (lambda (fields)
                 ;; A purchase or sale: item, quantity and unit are needed;
@@ -19365,6 +19619,7 @@
         (- :"Menu Link" (Href . "/gl/fixed-assets") (Label . "Depreciated Assets"))
         (- :"Menu Link" (Href . "/gl/loans") (Label . Loans))
         (- :"Menu Link" (Href . "/gl/accruals") (Label . Accruals))
+        (- :"Menu Link" (Href . "/gl/cards") (Label . "Cards and Petty Cash"))
         (- :"Menu Link" (Href . "/gl/prepayments") (Label . Prepayments))
         (- :"Menu Link" (Href . "/gl/income-tax") (Label . "Income Tax"))
         (- :"Menu Link" (Href . "/reports/trial-balance") (Label . "Trial Balance"))
@@ -19925,6 +20180,12 @@
                                                      (element 2 p)))
                                   postings))
                 (relations (list (tuple #"Description" (cat (list #"Bank statement items to " statement-date))))))))
+      (card-payment :Posting
+        (Do . (posting (reference card bank amount date)
+                ;; A credit card's statement paid from a bank account.
+                (reference reference)
+                (date date)
+                (lines (list (tuple card amount) (tuple bank (- amount)))))))
       (carried-adjustment :Posting
         (Do . (posting (reference lines date carried-from)
                 ;; A late entry in an earlier ledger carried into this one's
@@ -20273,6 +20534,12 @@
                 (date date)
                 (lines (order-lines i side stock quantity value))
                 (relations (list (tuple #"Counterparty" (id party)) (tuple #"Item" (id stock)) (tuple #"Status" #"placed"))))))
+      (petty-cash-top-up :Posting
+        (Do . (posting (reference float bank amount date)
+                ;; A petty cash float filled from a bank account.
+                (reference reference)
+                (date date)
+                (lines (list (tuple float amount) (tuple bank (- amount)))))))
       (profit-allocation :Posting
         (Do . (posting (shares profit last &optional date)
                 ;; A year's profit carried from Retained Earnings to the
@@ -20456,6 +20723,16 @@
                   (credit (capacity-account i #"Installed" location to) to-quantity)
                   (debit (capacity-account i #"Remaining" location to) to-quantity))
                 (relations (list (tuple #"Location" (id location)))))))
+      (spend-posting :Posting
+        (Do . (posting (reference source expense cost tax-account claimable gross date description relations)
+                ;; A receipt paid by card or from petty cash (spend): the
+                ;; expense debited, the tax account the claimable tax, the card
+                ;; or float credited the whole; with the tax code's relations.
+                (reference reference)
+                (date date)
+                (lines (lists:filter (lambda (l) (=/= (element 2 l) 0))
+                                     (list (tuple expense cost) (tuple tax-account claimable) (tuple source (- gross)))))
+                (relations (++ relations (if (blank? description) '() (list (tuple #"Description" description))))))))
       (staged-entry :Posting
         (Do . (posting (reference lines &optional date description)
                 ;; An entry kept in the ledger until it is approved, posted
@@ -22425,6 +22702,135 @@
             (Label . "Reverses on")
             (Name . accrualReverseOn)
             (Reset . yes))))
+      ("/gl/cards" :Screen
+        (Intro . "Credit cards and petty cash floats, and the receipts paid with them. A card owes what is spent on it until its statement is paid from the bank; a float is kept at a fixed amount, each receipt paid out of it, and topped up from the bank by what was spent. Each receipt's tax is taken out of what was paid, so a tax invoice from the shop is entered as it reads.")
+        (Template . forms)
+        (Title . "Cards and Petty Cash")
+        (- :Section
+          (Columns . "name=Account kind=Kind balance=Balance limit=Limit_or_float available=Left_to_spend topUp=To_top_up")
+          (Each . spendingAccountRows)
+          ("Empty Text" . "No credit cards or petty cash yet.")
+          (Name . spendingList)
+          (Title . "Cards and Petty Cash"))
+        (- :Section
+          (Action . spendAction)
+          (Name . spendReceipt)
+          ("Submit Label" . "Record the receipt")
+          (Title . "A receipt")
+          (a0 :Field
+            (Choices . spendingSources)
+            (Control . select)
+            (Empty . "Paid with\u2026")
+            (Label . "Paid with")
+            (Name . spendSource))
+          (a1 :Field
+            (Label . "Paid to")
+            (Name . spendPayee)
+            (Placeholder . "e.g. Officeworks")
+            (Reset . yes))
+          (a2 :Field
+            (Choices . expenseAccounts)
+            (Control . select)
+            (Empty . "Expense\u2026")
+            (Label . "Expense account")
+            (Name . spendExpense))
+          (a3 :Field
+            (Hint . "As the receipt reads, tax included.")
+            (Label . "Amount paid")
+            (Name . spendAmount)
+            (Placeholder . "e.g. 110.00")
+            (Reset . yes))
+          (a4 :Field
+            (Choices . taxRates)
+            (Control . select)
+            (Empty . None)
+            (Label . "Receipt tax code")
+            (Name . spendTaxCode))
+          (a5 :Field (Control . date) (Default . today) (Label . "Receipt date") (Name . spendDate))
+          (a6 :Field (Label . "Receipt number") (Name . spendReference) (Reset . yes))
+          (a7 :Field (Label . "Receipt note") (Name . spendMemo) (Reset . yes)))
+        (- :Section
+          (Action . topUpAction)
+          (Name . topUp)
+          ("Submit Label" . "Top up")
+          (Title . "Top up petty cash")
+          (a0 :Field
+            (Choices . floatNames)
+            (Control . select)
+            (Empty . "Petty cash\u2026")
+            (Label . "Petty cash to top up")
+            (Name . topUpFloat))
+          (a1 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Bank\u2026")
+            (Label . "Top up from")
+            (Name . topUpBank))
+          (a2 :Field (Control . date) (Default . today) (Label . "Topped up on") (Name . topUpDate)))
+        (- :Section
+          (Action . payCardAction)
+          (Name . payCard)
+          ("Submit Label" . "Pay the card")
+          (Title . "Pay a credit card")
+          (a0 :Field
+            (Choices . cardNames)
+            (Control . select)
+            (Empty . "Card\u2026")
+            (Label . "Card to pay")
+            (Name . payCard))
+          (a1 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Bank\u2026")
+            (Label . "Pay from")
+            (Name . payCardBank))
+          (a2 :Field
+            (Hint . "Blank pays all the card owes.")
+            (Label . "Amount to pay")
+            (Name . payCardAmount)
+            (Reset . yes))
+          (a3 :Field
+            (Control . date)
+            (Default . today)
+            (Label . "Card paid on")
+            (Name . payCardDate)))
+        (- :Section
+          (Action . addCardAction)
+          (Name . newCard)
+          ("Submit Label" . "Add the card")
+          (Title . "New credit card")
+          (a0 :Field
+            (Label . Card)
+            (Name . cardName)
+            (Placeholder . "e.g. Visa 1234")
+            (Reset . yes))
+          (a1 :Field
+            (Label . "Card limit")
+            (Name . cardLimit)
+            (Placeholder . "e.g. 5000.00")
+            (Reset . yes)))
+        (- :Section
+          (Action . addFloatAction)
+          (Name . newFloat)
+          ("Submit Label" . "Add the petty cash")
+          (Title . "New petty cash")
+          (a0 :Field
+            (Label . "Petty cash")
+            (Name . floatName)
+            (Placeholder . "e.g. Front desk")
+            (Reset . yes))
+          (a1 :Field
+            (Label . Float)
+            (Name . floatAmount)
+            (Placeholder . "e.g. 200.00")
+            (Reset . yes))
+          (a2 :Field
+            (Choices . payingBanks)
+            (Control . select)
+            (Empty . "Bank\u2026")
+            (Label . "Filled from")
+            (Name . floatBank))
+          (a3 :Field (Control . date) (Default . today) (Label . "Filled on") (Name . floatDate))))
       ("/gl/fixed-assets" :Screen
         (Intro . "The business's fixed assets: each bought from a provider on a purchase invoice at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and sold to a customer on a sales invoice, or scrapped, with a gain or a loss. Each class also says how its assets depreciate for tax, a schedule of its own that is not posted.")
         (Tabs . "register=Register depreciate=Depreciate sale=Sale_of_Asset classes=Asset_Classes tax=Tax_Depreciation")

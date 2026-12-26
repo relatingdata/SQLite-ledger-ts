@@ -1,0 +1,20 @@
+# Credit cards and petty cash: a Visa card with a $5,000 limit and a
+# $200 petty cash float filled from the bank. $110 of stationery (GST
+# included) on the card: $100 to the expense, $10 of GST claimed, the
+# card owing $110. $25 of milk from petty cash, no GST. The float is
+# topped up by the $25 spent, and the card's statement paid in full.
+"Include","../common/business.csv"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Add Credit Card","${business}","Visa 1234","500000"
+"Add Petty Cash","${business}","Actual","Front desk","20000","Cash and Bank","2026-12-01"
+"Page Shows","table","Front desk"
+"Spend From Account","${business}","Actual","Visa 1234","Officeworks","Rent","11000","GST","2026-12-02","R-1","stationery"
+"Check Account Balance","${business}","Actual","Visa 1234","-11000","@api"
+"Check Account Balance","${business}","Actual","Rent","10000","@api"
+"Spend From Account","${business}","Actual","Front desk","Corner store","Electricity","2500","","2026-12-03","R-2","milk"
+"Check Account Balance","${business}","Actual","Front desk","17500","@api"
+"Top Up Petty Cash","${business}","Actual","Front desk","Cash and Bank","2026-12-04"
+"Check Account Balance","${business}","Actual","Front desk","20000","@api"
+"Pay Credit Card","${business}","Actual","Visa 1234","Cash and Bank","","2026-12-20"
+"Check Account Balance","${business}","Actual","Visa 1234","0","@api"
+"Check Account Balance","${business}","Actual","Cash and Bank","-33500","@api"

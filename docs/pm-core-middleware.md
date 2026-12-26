@@ -377,6 +377,9 @@ does not balance.
 | `closing-correction` | correction, of, value, closed-on | Write-offs the value | Retained Earnings the value |
 | `opening` | as-of, lines, carried-from | every balance carried into the new ledger (`rollover`'s lines) | |
 | `carried-adjustment` | reference, lines, date, carried-from | in the next ledger: each balance sheet line of an entry posted late in the earlier one, to the same account (`mirror`) | Retained Earnings its income and expense (`carry-late`) |
+| `spend-posting` | reference, source, expense, cost, tax-account, claimable, gross, date, description, relations | the expense its cost, the tax account the claimable tax | the card or float the whole (`spend`) |
+| `petty-cash-top-up` | reference, float, bank, amount, date | the float | the bank (`top-up`) |
+| `card-payment` | reference, card, bank, amount, date | the card | the bank (`payCreditCard`) |
 | `accrual` | reference, debit-account, credit-account, amount, date \| description | an accrued expense, or Accrued Income | Accrued Expenses, or the income accrued (`accrue`) |
 | `opening-correction` | correction, of, difference, value, opened-on, carried-from | in the new ledger: On Hand the difference; Inventory the value | Brought Forward the difference; Retained Earnings the value |
 | `reversal` | entry \| date | every line of the entry, negated | |
@@ -1252,6 +1255,32 @@ nothing. The whole is the last row, `total` yes.
 Tests (*Testing: Unit*, "Running the tests"):
 - "gross-profit" (`shared-fixtures/tests/gross-profit.csv`, by `make test-steps`)
 - "gross profit and stock turns compare sales with their cost at any level of the fundamental accounts, within any value of another" (`backend/test/core-api.test.ts`)
+
+## Credit cards and petty cash
+
+A credit card is an account under Credit Cards, a liability
+(`credit-cards-header`; `addCreditCard`, its `Card Limit`); a petty cash
+float an account under Petty Cash, an asset whose `Cash Flow` is Cash
+(`petty-cash-header`; `addPettyCash`, its `Float`, filled at once).
+`spending-accounts` lists both as #(Account Kind Limit) and
+`spending-account` finds one by name; `reconcilable-accounts` includes
+them. `spend` (`spendFromAccount`) records a receipt: the amount paid,
+tax included, its tax taken out by the code's rate (rounded half up) and
+treated as a purchase (`tax-treatment`); `spend-posting`
+(`CARD-<date>` or `PETTY-<date>`) debits the expense the rest plus any
+tax not claimable and the code's account the claimable tax, and credits
+the card or float the whole, with the code's relations for the return.
+A card is refused past its limit (when it has one), a float past what it
+holds. `top-up` (`topUpPettyCash`) fills a float back to its Float from a
+bank account (`petty-cash-top-up`, `TOPUP-<date>`; nothing when full);
+`payCreditCard` pays a card from a bank account, all it owes unless an
+amount is given (`card-payment`, `CARDPAY-<date>`).
+`listSpendingAccounts` gives each with its balance, limit or float, what
+is left to spend and what a float needs to be full.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "cards-and-petty-cash" (`shared-fixtures/tests/cards-and-petty-cash.csv`, by `make test-steps`)
+- "a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt's tax taken out of it" (`backend/test/core-api.test.ts`)
 
 ## Accruals and the change of ledgers
 

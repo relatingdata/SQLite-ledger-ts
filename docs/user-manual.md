@@ -1386,6 +1386,29 @@ shows each one's share of the profit.
 
 Providing again for the same year reverses the earlier provision first.
 
+## Cards and petty cash
+
+Cards and Petty Cash (under General Ledger) keeps the business's credit
+cards and petty cash floats, and the receipts paid with them.
+
+- **New credit card** adds a card with its limit. What is spent on it is
+  owed on the card (a liability) until **Pay a credit card** pays it from
+  the bank: all it owes, or an amount.
+- **New petty cash** adds a float (say $200 at the front desk) and fills
+  it from the bank. **Top up petty cash** fills it back to its float from
+  the bank, by what was spent; petty cash counts as cash in the statement
+  of cash flows.
+- **A receipt** records what was paid by card or from petty cash: who was
+  paid, the expense account, the amount as the receipt reads with tax
+  included, and its tax code. The tax is taken out of the amount, so a
+  $110.00 receipt under 10% GST puts $100.00 to the expense and $10.00 of
+  GST to be claimed. A card may not go past its limit, nor a float pay
+  out more than it holds.
+
+The list shows each card and float with its balance, its limit or float,
+what is left to spend, and what a float needs to be full. Cards and
+floats can be reconciled against their statements like bank accounts.
+
 ## Accruals
 
 Accruals (under General Ledger) records amounts earned or incurred by
@@ -2855,6 +2878,10 @@ This is a living document, built alongside a real consistency audit of the app's
 ### Account
 
 A real, ordinary **entity** (see below) that can hold a **balance** — a running total in minor units (cents). Not a separate kind of thing in the database; any entity can become an account the moment something is posted to it. See `docs/entity-model.md`.
+
+### Petty cash
+
+A small float of cash kept for small purchases, held at a fixed amount: each receipt is paid out of it, and it is topped up from the bank by what was spent.
 
 ### Accrual
 

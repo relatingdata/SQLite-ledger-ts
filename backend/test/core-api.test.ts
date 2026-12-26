@@ -687,6 +687,34 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt\'s tax taken out of it', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  await ok('createBusiness', 'Cards AU', '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', 'Cards AU', 'Actual');
+  await ok('applyTaxPrototype', 'Cards AU', 'Australia: GST');
+  await ok('addCreditCard', 'Cards AU', 'Visa 1234', '20000');
+  assert.equal(await ok('addPettyCash', 'Cards AU', 'Actual', 'Front desk', '20000', 'Cash and Bank', '2026-12-01'), 'ok,TOPUP-2026-12-01');
+  const balance = async (account: string) => Number(splitCsvLine(await ok('getAccountBalance', 'Cards AU', 'Actual', account, ''))[1]);
+  // $110 on the card under GST: $100 rent, $10 GST claimed.
+  assert.equal(await ok('spendFromAccount', 'Cards AU', 'Actual', 'Visa 1234', 'Officeworks', 'Rent', '11000', 'GST', '2026-12-02', '', 'paper'), 'ok,CARD-2026-12-02');
+  assert.deepEqual([await balance('Visa 1234'), await balance('Rent'), await balance('GST Payable')], [-11000, 10000, 1000]);
+  // Not past the $200 limit, nor more than the float holds.
+  assert.equal((await call(token, 'spendFromAccount', 'Cards AU', 'Actual', 'Visa 1234', 'Big', 'Rent', '10000', '', '2026-12-02', '', '')).body, 'error,Visa 1234 would go past its limit.');
+  await ok('spendFromAccount', 'Cards AU', 'Actual', 'Front desk', 'Bakery', 'Electricity', '2500', '', '2026-12-03', '', 'morning tea');
+  assert.equal((await call(token, 'spendFromAccount', 'Cards AU', 'Actual', 'Front desk', 'Big', 'Electricity', '30000', '', '2026-12-03', '', '')).body, 'error,Front desk holds only 175.00.');
+  assert.equal(await ok('listSpendingAccounts', 'Cards AU', 'Actual'),
+    'ok\nname,kind,balanceMinor,limitMinor,availableMinor,topUpMinor\nVisa 1234,card,-11000,20000,9000,0\nFront desk,petty-cash,17500,20000,17500,2500\n');
+  // Topped up by the $25 spent; the card's statement paid in full.
+  assert.equal(await ok('topUpPettyCash', 'Cards AU', 'Actual', 'Front desk', 'Cash and Bank', '2026-12-04'), 'ok,TOPUP-2026-12-04');
+  assert.equal(await ok('topUpPettyCash', 'Cards AU', 'Actual', 'Front desk', 'Cash and Bank', '2026-12-05'), 'ok,');
+  assert.equal(await ok('payCreditCard', 'Cards AU', 'Actual', 'Visa 1234', 'Cash and Bank', '', '2026-12-20'), 'ok,CARDPAY-2026-12-20');
+  assert.deepEqual([await balance('Visa 1234'), await balance('Front desk'), await balance('Cash and Bank')], [0, 20000, -33500]);
+  // Both are reconciled like bank accounts; petty cash is cash.
+  assert.match(await ok('getReconcilableAccounts', 'Cards AU'), /Front desk\nVisa 1234/);
+  assert.match(await ok('getCashFlowStatement', 'Cards AU', 'Actual', '2026-12-01', '2026-12-31'), /Total,Cash at end,-13500/);
+});
+
 test('an item taxed by its own code beside others: GST-free bread and taxed cola on one invoice, at the till and in the shop, each reported under its own code', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

@@ -296,6 +296,9 @@ line of zero is left out, and no account is opened for it.
 | `loan-drawdown` | a loan (`LOAN-<name>-DRAWN`) | the account the money went into, the principal less the fee; Unamortised Borrowing Costs the fee | the loan's own account under Loans the principal |
 | `loan-repayment` | extra principal or a payout (`LOAN-<name>-EXTRA`, `-PAYOUT`); also each instalment's lines | the loan's account the principal; Interest Expense the interest; Borrowing Costs the fee's share | where it is paid from (an account, or the lender), the payment; Unamortised Borrowing Costs the fee's share |
 | `loan-accrual` | each loan's interest to a day (`ACCRUE-<name>-<date>`), reversed the next day | Interest Expense | Accrued Interest |
+| `spend-posting` | a receipt paid by card or from petty cash (`CARD-<date>`, `PETTY-<date>`), its tax taken out | the expense, the tax account's claimable tax | the card or float |
+| `petty-cash-top-up` | a petty cash float filled back to its float (`TOPUP-<date>`) | the float | the bank |
+| `card-payment` | a credit card's statement paid (`CARDPAY-<date>`) | the card | the bank |
 | `accrual` | an amount earned or incurred but not yet invoiced (`ACCRUE-<name>-<date>`), reversed on a later day | the expense, or Accrued Income | Accrued Expenses, or the income |
 | `carried-adjustment` | an entry posted in a ledger after it was carried forward (`<reference>-CARRIED`), in the next ledger's opening | its balance sheet lines | Retained Earnings its income and expense |
 | `income-tax-provision` | a company's tax for a year and the change in its deferred tax (`INCOME-TAX-<year end>`) | Income Tax Expense the tax; Deferred Tax Expense the change | Income Tax Payable the tax; Deferred Tax Liability the change |
@@ -932,6 +935,17 @@ turns (cost over average stock), days of stock (average stock over cost,
 times the days) and the return on stock (gross profit over average
 stock); a ratio is blank when it would divide by nothing.
 
+## 20f. Credit cards and petty cash
+
+A credit card is a liability with an optional limit; a petty cash float
+is cash kept at a fixed amount. A receipt paid with either is entered as
+it reads, tax included: its tax by the code's rate is taken out and
+claimed (as a purchase), the rest is the expense, the card or float
+credited the whole. A card is refused past its limit, a float past what
+it holds. A float is topped up from the bank by what it lacks of its
+float; a card is paid from the bank, all it owes unless an amount is
+given. Both can be reconciled like bank accounts.
+
 ## 21. Prepayments, accruals and the change of ledgers
 
 An amount earned or incurred by a day but not yet invoiced is accrued
@@ -1168,6 +1182,7 @@ description are those the user sees, in their language.
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
+| `/gl/cards` | Cards and Petty Cash | Credit cards and petty cash floats and the receipts paid with them: a card owes until its statement is paid; a float is topped up by what was spent; each receipt's tax is taken out of it. | Cards and Petty Cash; A receipt; Top up petty cash; Pay a credit card; New credit card; New petty cash |
 | `/gl/accruals` | Accruals | Amounts earned or incurred by the end of a period but not yet invoiced, each accrued on the day and reversed by itself on a later day; a reversal after the period's end lands in the next period's ledger. | Accruals; Accrue |
 | `/gl/prepayments` | Prepayments | Costs paid ahead for some months — business insurance, key person insurance on an owner or a key employee, a subscription, a lease paid in advance. | Prepayments; Pay ahead |
 | `/price-lists` | Price Lists | Prices of the business's own beside each item's retail price, by quantity and over days; a customer on a list pays the lowest that fits. | Price Lists; New price list; Prices; Price an item; A customer's price list |
@@ -1327,6 +1342,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `cards-and-petty-cash` | A $5,000 Visa and a $200 float; $110 of stationery on the card under GST puts $100 to the expense, the card owing $110; $25 of milk from petty cash; the float topped up to $200 and the card paid off: the bank down $335. |
 | `accruals` | June's electricity, $300, accrued on 30 June reverses by itself on 1 July; once the year is rolled over the reversal is taken out of the old ledger and posted in the new one: Electricity $300 in the old year, -$300 in the new, Accrued Expenses carried and cleared. June rent of $1,000 accrued in the old ledger after the rollover corrects the new opening. |
 | `prepayments` | Insurance as a prepayment: a year's public liability cover bought from an insurer in January 2025 for $1,200 plus GST, its GST claimed, is charged to Insurance $100 a month by its own recurring journal, PREPAID-Public liability, all of it by now; key person insurance on the owner, bought the same way, is charged to its own account. |
 | `profit-centers` | Soft Drinks stands for the category Soft Drinks (cola), Liquor for Liquor (lager). Cola: 10 bought at $1.00, 4 sold at $2.00; lager: 10 at $3.00, 2 sold at $5.00. Lager is named to Soft Drinks, nothing posted, its history now reported there; one more sold costs $3.00. The year closes $10.00 to Retained Earnings (Soft Drinks). |
@@ -1405,6 +1421,12 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- Credit cards and petty cash: a $200-limit card and a $200 float; $110
+  on the card under GST: rent $100, GST $10 claimed, the card owing
+  $110; $100 more refused past the limit; $25 from the float, $300
+  refused (it holds $175); topped up by $25, again nothing; the card
+  paid in full: the bank down $335; both reconcilable; cash at the end
+  of the month -$135 (the float counts as cash).
 - An accrual reverses by itself; after a rollover its reversal, a
   prepayment's later months and a late accrual land in the ledger of
   their period: $300 power and $500 fees accrued to 30 June, $1,200

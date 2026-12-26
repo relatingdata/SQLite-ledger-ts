@@ -68,6 +68,7 @@ frontend/src/routes/gl/loans/+page.svelte
 frontend/src/routes/arap/bad-debts/+page.svelte
 frontend/src/routes/gl/income-tax/+page.svelte
 frontend/src/routes/gl/accruals/+page.svelte
+frontend/src/routes/gl/cards/+page.svelte
 frontend/src/routes/reports/gross-profit/+page.svelte
 frontend/src/routes/price-lists/+page.svelte
 frontend/src/routes/arap/landed-costs/+page.svelte

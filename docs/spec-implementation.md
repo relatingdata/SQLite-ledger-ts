@@ -266,14 +266,14 @@ interpreter.
   - **Logging.** Each rule logs its name to `POSTING_RULES_LOG` when
     that is set (`loader:posted`).
   - **The rules** are: accrual, assembly, asset-disposal, bad-debt-recovery,
-    bad-debt-write-off, bank-items, carried-adjustment, clocking-off, clocking-on, closing,
+    bad-debt-write-off, bank-items, card-payment, carried-adjustment, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,
     currency-sale, depreciation, doubtful-debt-provision, fbt-liability,
     freight, income-tax-provision, invoicing, job-close, landed-cost, loan-accrual,
     loan-drawdown, loan-repayment, on-account, opening,
-    opening-correction, order, profit-allocation, proposal,
+    opening-correction, petty-cash-top-up, order, profit-allocation, proposal,
     proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
-    sell, settlement, space-conversion, staged-entry, stock-dispatch,
+    sell, spend-posting, settlement, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
     lot-consumption,
     tax-settlement, time-card, translation, wages and write-off.
@@ -661,12 +661,14 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addBusinessCurrency` | `businessName`, `currency` | row |
 | `addBusinessCurrencySimple` | `businessName`, `currency` | row |
 | `addContactDetailType` | `businessName`, `listName`, `typeName`, `headerAccount` | row |
+| `addCreditCard` | `business`, `card`, `limitMinor` | row |
 | `addItemGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addItemSourceSimple` | `itemName`, `providerName`, `priceMinor`, `preferred` | row |
 | `addLandedCost` | `businessName`, `ledger`, `invoiceReference`, `payee`, `amountMinor`, `taxCode`, `basis`, `date`, `reference` | row |
 | `addLocationGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addLocationRule` | `businessName`, `use`, `hierarchyName`, `fromValue`, `toValue`, `sameValue` | row |
 | `addOrUpdateItemSource` | `itemName`, `manufacturerName`, `vendorName`, `vendorSku`, `vendorUpc`, `priceMinor`, `currency`, `packageQuantity`, `isPreferred`, `preferenceNotes`, `leadTimeDays` | row |
+| `addPettyCash` | `business`, `ledger`, `floatName`, `floatMinor`, `bank`, `date` | row |
 | `addPrototypeLineSimple` | `prototypeName`, `businessName`, `kind`, `resourceOrItemName`, `quantity`, `unit`, `priceMinor`, `durationHours`, `scheduledStart` | row |
 | `addQuotationLine` | `reference`, `kind`, `resourceOrItemName`, `quantity`, `unit`, `priceMinor`, `durationHours`, `scheduledStart` | row |
 | `addTaxRateSimple` | `businessName`, `taxName`, `percent`, `jurisdiction` | row |
@@ -966,6 +968,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listRecurringJournals` | `businessName`, `ledger` | table |
 | `listShipments` | `businessName`, `ledger` | table |
 | `listSkills` | `businessName` | table |
+| `listSpendingAccounts` | `business`, `ledger` | table |
 | `listStagedEntries` | `businessName`, `ledger` | table |
 | `listStagedPayments` | `businessName`, `ledger` | table |
 | `listTaxCodes` | `businessName` | table |
@@ -987,6 +990,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `openContainer` | `businessName`, `locationName`, `itemName`, `containerValue`, `cartonsOpened`, `unitValue`, `unitsProduced`, `ledger`, `hierarchyName` | row |
 | `openJobSimple` | `businessName`, `jobName`, `customer` | row |
 | `openStorageContainer` | `businessName`, `ledger`, `locationName`, `itemName`, `definitionDimensions`, `containerValues`, `cartonsOpened`, `unitValues`, `unitsProduced`, `reference` | row |
+| `payCreditCard` | `business`, `ledger`, `card`, `bank`, `amountMinor`, `date` | row |
 | `payEmployeeWages` | `businessName`, `ledger`, `employeeName`, `hours`, `wagesExpenseAccount`, `paymentMethod`, `transdate` | row |
 | `placePurchaseOrder` | `businessName`, `ledger`, `reference`, `provider`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
 | `placeSalesOrder` | `businessName`, `ledger`, `reference`, `customer`, `item`, `quantity`, `priceMinor`, `location`, `transdate`, `description` | row |
@@ -1126,6 +1130,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `shopPickupLocations` | `business` | table |
 | `shopProfile` | `business` | row |
 | `shopShippingMethods` | `business` | table |
+| `spendFromAccount` | `business`, `ledger`, `source`, `payee`, `expenseAccount`, `amountMinor`, `taxCode`, `date`, `reference`, `memo` | row |
 | `stageAPPayment` | `reference`, `businessName`, `ledger`, `vendor`, `amountMinor`, `transdate`, `description` | row |
 | `stageARReceipt` | `reference`, `businessName`, `ledger`, `customer`, `amountMinor`, `transdate`, `description` | row |
 | `stagedShortfalls` | `businessName`, `ledger` | table |
@@ -1139,6 +1144,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `tagAddress` | `holderName`, `addressType`, `hierarchyName`, `valueName` | row |
 | `tagItemHierarchy` | `businessName`, `itemName`, `hierarchyName`, `valueName` | row |
 | `tagSkillSimple` | `contactName`, `skillName`, `rateMinorPerHour` | row |
+| `topUpPettyCash` | `business`, `ledger`, `floatName`, `bank`, `date` | row |
 | `transferItems` | `businessName`, `ledger`, `itemName`, `fromLocationName`, `toLocationName`, `quantity`, `reference`, `unused` | row |
 | `transferItemsSimple` | `businessName`, `itemName`, `fromLocationName`, `toLocationName`, `quantity`, `reference`, `ledger` | row |
 | `translateToReportingCurrency` | `businessName`, `ledger`, `asOfDate` | row |
