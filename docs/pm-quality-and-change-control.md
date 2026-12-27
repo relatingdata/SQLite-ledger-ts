@@ -172,3 +172,14 @@ each to be done as its own change:
 - **Test:** `D-4: a posting rule whose posting is refused is not logged as posted` (`backend/test/core-api.test.ts`); seen to fail with "the refused sale was logged as posted" (commit c8b5332).
 - **Fixed by:** each rule says it posted once its posting is made, its body first and then `loader:posted` (`loader:compile`).
 - **Status:** fixed.
+
+### D-5: the defect gate could be passed by a defect's test commented out, skipped or behind a condition, or by a test of a defect with no entry
+
+- **Found:** 27 December 2026, by the second independent review of the change-control pull request (docs/reviews/change-control-review-2.md).
+- **Severity:** major.
+- **What happened:** `check-defects` read the test files with a scanner of its own. A regular expression in `backend/test/core-api.test.ts` with an odd number of quote marks threw it out of step, so from there on a test commented out counted as there. A test could also pass for its defect while skipped by an option (`skip: 1`, a variable, nested braces), skipped from inside (`t.skip()`), in a `describe.skip`, behind an `if`, or only as text in a string; a test of a defect with no entry went unseen when written with `it(`, inside a `describe`, with its name joined from parts, or in a `.test.js` file; and an entry passed with "not yet seen to fail" or "Fixed by: -".
+- **Cause:** test files read with a hand-written scanner, not parsed, and the entry's wording matched loosely.
+- **Impact on records:** none; no record is wrong. The register's four entries and their tests were in fact right, as both reviews found.
+- **Test:** `D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail` (`scripts/check-defects.test.ts`); seen to fail with "not refused: commented out after a regular expression with quotes".
+- **Fixed by:** not yet.
+- **Status:** open.

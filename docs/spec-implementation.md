@@ -472,15 +472,16 @@ repeated in either front end.
 
 ### 8.1 Levels
 
-`make test-unit` runs five levels, each needing the one below:
+`make test-unit` runs six levels, each needing the one below:
 
 | Level | Target | File(s) | What it tests |
 |---|---|---|---|
-| 1 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
-| 2 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
-| 3 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
-| 4 | `test-unit-core` | `core-api.test.ts` | the protocol over HTTP on its own backend and database |
-| 5 | `test-unit-calls` | `step-runner.test.ts` | the step runner |
+| 1 | `test-unit-gates` | `scripts/check-defects.test.ts` | the repository's own gates, on scratch repositories |
+| 2 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
+| 3 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
+| 4 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
+| 5 | `test-unit-core` | `core-api.test.ts` | the protocol over HTTP on its own backend and database |
+| 6 | `test-unit-calls` | `step-runner.test.ts` | the step runner |
 
 Every test builds its own data on its own database. Business names must
 be unique within a test file, because its tests share a database.
@@ -629,7 +630,7 @@ gate has a baseline or exception list.
 | `format-application-config` | canonical form of the entities and step screens |
 | `print-screen` | prints screens' forms as written |
 | `test` | unit tests, step tests on the Erlang backend, then `check-manual` |
-| `test-unit`, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core`, `test-unit-calls` | the unit-test levels |
+| `test-unit`, `test-unit-gates`, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core`, `test-unit-calls` | the unit-test levels |
 | `test-one` | backend tests whose title contains `TEST` |
 | `test-steps`, `test-steps-erlang` | standalone tests and tutorials on the API path (`TEST=a,b` for some) |
 | `test-steps-browser` | standalone tests in the browser |
