@@ -314,8 +314,9 @@ how much, as data the loader compiles (`loader:posting`). Every journal
 entry the Erlang backend posts is posted by one: the loader refuses to
 compile a function (other than `post`, which the rules call) or a call
 that posts directly, naming it (`loader:only_rules_post`). Each rule
-first says it posted (`loader:posted`): with `POSTING_RULES_LOG` set,
-its name is written to that file, a line each time, which is how
+says it posted once its posting is made (`loader:posted`): with `POSTING_RULES_LOG` set,
+its name is written to that file, a line each time (its folder made
+when missing; a write that fails fails the posting), which is how
 `make test-steps-erlang` checks every rule was posted (*Testing: End
 to End*, "Every posting rule tested"). A rule may
 be given another ledger's instance (`for-ledger`) to post there. Each field

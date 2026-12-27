@@ -49,6 +49,118 @@ async function signIn(): Promise<string> {
   return reply.body.split(',')[1];
 }
 
+/** A backend of its own, its environment changed by `env` while it starts
+ * (a child copies the environment when it is spawned), on a database of its
+ * own; `fn` is given a way to call it signed in (signing in first), and a
+ * way to call it without signing in. The environment, the backend and the
+ * database are put back or removed whatever happens. */
+async function withOwnBackend(env: Record<string, string>, fn: (at: (line: string) => Promise<string>, raw: (line: string) => Promise<string>) => Promise<void>): Promise<void> {
+  const db = path.join(os.tmpdir(), `sql-ledger-ts-own-${process.pid}-${Date.now()}.sqlite`);
+  const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  let own: Awaited<ReturnType<typeof startErlang>> | undefined;
+  try {
+    const port = await freePort();
+    Object.assign(process.env, env);
+    try {
+      own = await startErlang(port, db);
+    } finally {
+      for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    const post = (body: string, token?: string) => fetch(`http://localhost:${port}/api/call`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body }).then((r) => r.text());
+    let token: string | undefined;
+    const at = async (line: string) => {
+      token ??= (await post('login,admin,changeme123')).split(',')[1];
+      return post(line, token);
+    };
+    await fn(at, (line) => post(line));
+  } finally {
+    if (own) stopErlang(own);
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
+  }
+}
+
+/** A folder of its own that nothing has made yet, under one that is removed afterwards. */
+function unmadeFolder(name: string): { folder: string; cleanUp: () => void } {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), `sql-ledger-ts-${name}-`));
+  return { folder: path.join(top, 'not-made-yet'), cleanUp: () => fs.rmSync(top, { recursive: true, force: true }) };
+}
+
+test('D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
+  const { folder, cleanUp } = unmadeFolder('rules');
+  const log = path.join(folder, 'posting-rules-used.log');
+  try {
+    await withOwnBackend({ POSTING_RULES_LOG: log }, async (at) => {
+      for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
+                          'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500', 'buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'])
+        assert.match(await at(line), /^ok/, line);
+    });
+    assert.ok(fs.existsSync(log), 'the log was not written');
+    assert.match(fs.readFileSync(log, 'utf8'), /^currency-purchase$/m);
+    // A log that cannot be written (its folder would be under a file) fails the posting with the write's own error, so it cannot pass unseen.
+    fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
+    await withOwnBackend({ POSTING_RULES_LOG: path.join(path.dirname(folder), 'a-file', 'rules.log') }, async (at) => {
+      for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
+                          'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500'])
+        assert.match(await at(line), /^ok/, line);
+      assert.match(await at('buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'), /^error,.*badmatch.*(eexist|enotdir)/);
+    });
+  } finally {
+    cleanUp();
+  }
+});
+
+test('D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
+  const { folder, cleanUp } = unmadeFolder('calls');
+  const log = path.join(folder, 'calls-used.log');
+  try {
+    await withOwnBackend({ CALLS_LOG: log }, async (at) => {
+      assert.match(await at('createBusiness,Calls AU,2026-27,sole trader,AUD,,'), /^ok/);
+    });
+    assert.ok(fs.existsSync(log), 'the log was not written');
+    assert.match(fs.readFileSync(log, 'utf8'), /^createBusiness$/m);
+    // A log that cannot be written (its folder would be under a file) fails the call with the write's own error, so it cannot pass unseen: signing in, the first call, fails so.
+    fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
+    await withOwnBackend({ CALLS_LOG: path.join(path.dirname(folder), 'a-file', 'calls.log') }, async (_at, raw) => {
+      assert.match(await raw('login,admin,changeme123'), /^error,.*badmatch.*(eexist|enotdir)/);
+    });
+  } finally {
+    cleanUp();
+  }
+});
+
+test('D-4: a posting rule whose posting is refused is not logged as posted', async () => {
+  const { folder, cleanUp } = unmadeFolder('refused');
+  const log = path.join(folder, 'posting-rules-used.log');
+  try {
+    await withOwnBackend({ POSTING_RULES_LOG: log }, async (at) => {
+      for (const line of ['createBusiness,Refused AU,2026-27,sole trader,AUD,,', 'switchSession,Refused AU,Actual', 'createAndConfigureLocation,,Store',
+                          'createUncategorizedItem,,Milk'])
+        assert.match(await at(line), /^ok/, line);
+      // Nothing on hand: the sale is refused by the sell rule's own check.
+      assert.match(await at('cashSaleSimple,,Store,Milk,1,300,'), /^error,.*on hand/);
+    });
+    const logged = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+    assert.doesNotMatch(logged, /^sell$/m, 'the refused sale was logged as posted');
+  } finally {
+    cleanUp();
+  }
+});
+
+test('D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'D-2 AU';
+  await ok('createBusiness', B, '2026-27', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('addBusinessCurrency', B, 'USD');
+  await ok('setCurrencyExchangeRate', B, 'USD', 'AUD', '15000', '15500');
+  // US$100 bought for A$150: at the A$1.55 sell rate it is A$155, so A$5 goes to the reserve, not A$150.
+  await ok('buyCurrency', B, 'Actual', 'USD', '10000', '15000', '2026-11-15');
+  const preview = await ok('previewTranslation', B, 'Actual', '2026-11-30');
+  assert.match(preview, /Foreign Net Assets \(USD\),15500/);
+  assert.match(preview, /Foreign Currency Translation Reserve,-500/);
+});
+
 test('the frontend API refuses a call without a session, an unknown function, and a wrong password', async () => {
   assert.deepEqual(await call(undefined, 'whoAmI'), { status: 401, body: 'error,Not signed in.' });
   assert.equal((await call(undefined, 'login', 'admin', 'not-the-password')).status, 401);

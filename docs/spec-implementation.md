@@ -264,7 +264,10 @@ interpreter.
     (other than `post`) or call that posts directly
     (`loader:only_rules_post`).
   - **Logging.** Each rule logs its name to `POSTING_RULES_LOG` when
-    that is set (`loader:posted`).
+    that is set, once its posting is made (`loader:posted`); each call
+    logs its name to `CALLS_LOG` when that is set (`server:called`).
+    Either log's folder is made when missing, and a write that fails
+    fails the posting or the call.
   - **The rules** are: accrual, assembly, asset-disposal, bad-debt-recovery,
     bad-debt-write-off, bank-items, card-payment, carried-adjustment, claim-reimbursement, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,
@@ -469,15 +472,16 @@ repeated in either front end.
 
 ### 8.1 Levels
 
-`make test-unit` runs five levels, each needing the one below:
+`make test-unit` runs six levels, each needing the one below:
 
 | Level | Target | File(s) | What it tests |
 |---|---|---|---|
-| 1 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
-| 2 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
-| 3 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
-| 4 | `test-unit-core` | `core-api.test.ts` | the protocol over HTTP on its own backend and database |
-| 5 | `test-unit-calls` | `step-runner.test.ts` | the step runner |
+| 1 | `test-unit-gates` | `scripts/check-defects.test.ts` | the repository's own gates, on scratch repositories |
+| 2 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
+| 3 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
+| 4 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
+| 5 | `test-unit-core` | `core-api.test.ts` | the protocol over HTTP on its own backend and database |
+| 6 | `test-unit-calls` | `step-runner.test.ts` | the step runner |
 
 Every test builds its own data on its own database. Business names must
 be unique within a test file, because its tests share a database.
@@ -574,6 +578,7 @@ gate has a baseline or exception list.
 | `check-unit-levels` | every unit test file is in exactly one level |
 | `check-backend-types` | the tooling type-checks |
 | `check-screens-described` | no hand-written page; menu "not implemented" marks match |
+| `check-defects` | every registered defect has a test reproducing it, and every such test an entry |
 | `check-posting-rules-tested` | every posting rule is posted by some fixture |
 | `check-calls-tested` | every call is made by some test, or listed in the manual as not tested yet; in `make test`, by the calls the backend logged (`CALLS_LOG`), and the list only shrinks |
 
@@ -625,7 +630,7 @@ gate has a baseline or exception list.
 | `format-application-config` | canonical form of the entities and step screens |
 | `print-screen` | prints screens' forms as written |
 | `test` | unit tests, step tests on the Erlang backend, then `check-manual` |
-| `test-unit`, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core`, `test-unit-calls` | the unit-test levels |
+| `test-unit`, `test-unit-gates`, `test-unit-frontend`, `test-unit-store`, `test-unit-core-erlang`, `test-unit-core`, `test-unit-calls` | the unit-test levels |
 | `test-one` | backend tests whose title contains `TEST` |
 | `test-steps`, `test-steps-erlang` | standalone tests and tutorials on the API path (`TEST=a,b` for some) |
 | `test-steps-browser` | standalone tests in the browser |
@@ -637,7 +642,7 @@ gate has a baseline or exception list.
 | `tutorial-section-user-manual`, `tutorial-section-user-manual-tui`, `tutorial-section-user-manual-manufacturing-tui`, `tutorial-section-user-manual-project-builder-tui` | tutorial chapters with pictures |
 | `pictures`, `manual-diagrams` | the manuals' pictures and diagrams |
 | `screens-inventory`, `function-inventory`, `source-reference` | generated references |
-| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-calls-tested`, `check-specs` | § 10 |
+| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-calls-tested`, `check-specs`, `check-defects` | § 10 |
 | `check-frontend`, `check-node-refs`, `knip` | further checks and reports |
 | `release`, `checkpoint`, `untrack` | packaging and git housekeeping |
 | `call-graph`, `svelte-call-trace`, `find-symbols`, `find-uses`, `search`, `explain-function`, `rename-identifiers`, `comment-out-functions`, `measure-comments`, `show-comments`, `strip-comments`, `analyze-classification`, `analyze-vocabulary` | analysis and refactoring aids |

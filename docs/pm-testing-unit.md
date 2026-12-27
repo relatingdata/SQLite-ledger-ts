@@ -54,6 +54,7 @@ how to run it:
 | File | Kind | Run by |
 |---|---|---|
 | `backend/test/*.test.ts`, `backend/scripts/*.test.ts` | backend unit tests, Node's built-in test runner | `make test-unit` (in `make test`), by level (below) |
+| `scripts/*.test.ts` | the repository's own gates, on scratch repositories | `make test-unit-gates` |
 | `frontend/test/*.test.ts` | frontend unit tests (logic, not rendered components) | `make test-unit-frontend` |
 | `shared-fixtures/tests/*.csv` | standalone step-runner tests, each on a fresh database | `make test-steps` (in `make test`), `make test-steps-browser`; see *Testing: The Test-Runner*, "Standalone tests" |
 
@@ -64,13 +65,14 @@ title"` runs only the backend tests whose titles hold it.
 
 ### Levels
 
-`make test-unit` runs the unit tests in five levels, from the least
+`make test-unit` runs the unit tests in six levels, from the least
 code under test to the most. Each level's target depends on the one
 before, so `make test-unit-core` runs the first four, and a level
 runs only once everything beneath it passes:
 
 | Target | Files (`UNIT_*` in the Makefile) | What they exercise |
 |---|---|---|
+| `test-unit-gates` | `scripts/check-defects.test.ts` | the repository's own gates (`scripts/defects.ts`), on scratch repositories made for each test; no database, no server |
 | `test-unit-frontend` | `frontend/test/format.test.ts`, `journalGrid.test.ts`, `entityTree.test.ts`, `org-chart-layout.test.ts` | pure functions; no database, no server |
 | `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its Lisp form, in memory |
 | `test-unit-core-erlang` | `core/core_tests.erl` (eunit) | the core in Erlang: its two stores, four writes and reads (*The Core Middleware*, "The core in Erlang") |

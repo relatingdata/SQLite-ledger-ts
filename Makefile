@@ -1,4 +1,4 @@
-.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
+.PHONY: all analyze-classification analyze-vocabulary backend backend-erlang call-graph core-erlang check-backend-types check-cycles check-docs-coverage check-docs-staleness check-frontend check-function-inventory check-hierarchy-names check-manual check-manual-pictures check-no-python check-node-refs check-schema-table-count check-screens-described check-step-tests check-test-docs check-translations check-unit-levels check-unused checkpoint clean comment-out-functions dev ensure-servers explain-function find-symbols find-uses format-application-config frontend function-inventory generate generator historical-manual install knip load-translations-api load-translations-ui manual manual-diagrams manual-terminal measure-comments print-screen programmer-manual release rename-identifiers reset-db screens-inventory search servers-status show-comments source-reference stop-servers strip-comments svelte-call-trace pictures test test-e2e-border-tutorial test-e2e-border-tutorial-browser test-e2e-border-tutorial-text test-e2e-manufacturing-tutorial test-e2e-manufacturing-tutorial-browser test-e2e-project-builder-tutorial test-e2e-project-builder-tutorial-browser test-e2e-tutorial test-e2e-tutorial-browser test-e2e-tutorial-docs test-e2e-tutorial-text test-e2e-tutorials test-e2e-tutorials-browser test-e2e-tutorials-text test-e2e-manufacturing-tutorial-text test-e2e-project-builder-tutorial-text test-one test-steps test-steps-browser test-steps-erlang test-unit test-unit-calls test-unit-core test-unit-core-erlang test-unit-gates test-unit-frontend test-unit-store text-frontend tui-renderer tutorial-section-user-manual tutorial-section-user-manual-manufacturing-tui tutorial-section-user-manual-project-builder-tui tutorial-section-user-manual-tui untrack verify-fresh web-frontend
 
 # The JavaScript runtime the scripts run on (node, bun or deno): every
 # command below is derived from it. make test RUNTIME=bun, say.
@@ -108,16 +108,21 @@ tui/.vendor/built: tui/vendor/svelte.patch tui/vendor/svelterm.patch
 	cd tui/.vendor/svelterm && npm install --no-save --ignore-scripts --silent typescript@6 @types/node @types/ws ws ../svelte/packages/svelte && npx tsc -p .
 	touch $@
 
-# The unit tests in five levels, each building on the one before, so a
+# The unit tests in six levels, each building on the one before, so a
 # level runs only once everything beneath it passes (docs/pm-testing-unit.md,
 # "Levels"). check-unit-levels fails on a test file in no level or in two.
+UNIT_GATES    = scripts/check-defects.test.ts
 UNIT_FRONTEND = frontend/test/format.test.ts frontend/test/journalGrid.test.ts frontend/test/entityTree.test.ts frontend/test/org-chart-layout.test.ts
 UNIT_STORE    = backend/test/application-config.test.ts
 UNIT_CORE     = backend/test/core-api.test.ts
 UNIT_CALLS    = backend/scripts/step-runner.test.ts
 
 # Each test file opens its own temporary database (an Erlang backend of its own where it needs one).
-test-unit-frontend:
+# The repository's own gates, on scratch repositories.
+test-unit-gates:
+	cd backend && $(RUN_TEST) $(UNIT_GATES:%=../%)
+
+test-unit-frontend: test-unit-gates
 	cd frontend && $(RUN_TEST) $(UNIT_FRONTEND:frontend/%=%)
 
 test-unit-store: test-unit-frontend
@@ -181,6 +186,11 @@ check-calls-tested:
 check-screens-described:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-screens-described.ts
 
+# The defect register and the tests reproducing each defect agree
+# (docs/pm-quality-and-change-control.md, "Defects").
+check-defects:
+	cd backend && $(RUN_SCRIPT) ../scripts/check-defects.mts
+
 # The two specifications name every route, posting rule, call, Makefile
 # target and kind (docs/pm-build-and-tooling.md, "Gates").
 check-specs:
@@ -192,7 +202,7 @@ check-translations: generate
 	cd backend && $(RUN_SCRIPT) scripts/check-translations.ts
 
 check-unit-levels:
-	@$(RUN_SCRIPT) scripts/check-unit-levels.ts $(UNIT_FRONTEND) -- $(UNIT_STORE) -- $(UNIT_CORE) -- $(UNIT_CALLS)
+	@$(RUN_SCRIPT) scripts/check-unit-levels.ts $(UNIT_GATES) -- $(UNIT_FRONTEND) -- $(UNIT_STORE) -- $(UNIT_CORE) -- $(UNIT_CALLS)
 
 # The calls every test makes, logged by the backend (CALLS_LOG), so that
 # check-calls-tested knows which calls no test makes.
@@ -209,7 +219,7 @@ test: generate
 # one failing gate never hides another; `make test`, the pre-commit hook
 # (githooks/pre-commit) and CI (.github/workflows/check.yml) all run this.
 # See docs/pm-build-and-tooling.md, "Gates".
-MANUAL_GATES = check-specs check-calls-tested check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
+MANUAL_GATES = check-specs check-defects check-calls-tested check-translations check-posting-rules-tested check-hierarchy-names check-screens-described check-unit-levels check-backend-types check-docs-coverage check-docs-staleness check-test-docs check-function-inventory check-cycles check-schema-table-count check-unused check-no-python check-step-tests check-manual-pictures
 check-manual:
 	@fail=0; for g in $(MANUAL_GATES); do \
 	  $(MAKE) -s $$g || { echo "GATE FAILED: $$g"; fail=1; }; \
