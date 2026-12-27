@@ -154,7 +154,7 @@ down.
 | Goods & Services (`/goods-services`) | `listCatalog`, `saveCatalogItem`, `findByBarcode`, `setItemTaxCode` (An item's own tax code: `formActions.saveItemTaxCode`, `sources.items`, `sources.taxRates`) |
 | Jobs (`/jobs`) | `listJobs`, `getJobCards`, `createJob`, `issueToJob`, `bookTimeToJob`, `closeJob` |
 | Taxes (`/setup/taxes`) | `listTaxCodes`, `setTaxCode`, `removeTaxRate`, `listTaxPrototypes`, `applyTaxPrototype`, `listTaxJurisdictions`, `setTaxAuthority`, `setTaxReturnBox`, `getTaxReturn`, `settleTaxReturn` |
-| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount` |
+| Currencies (`/setup/currencies`) | `listBusinessCurrencies`, `addBusinessCurrency`, `addBankAccount`, `setDatedExchangeRate` (`formActions.setDatedRate`), `listDatedExchangeRates` (`sources.datedRates`), `setTranslationTreatment` (`formActions.setTreatment`) |
 | Payable Batch (`/vouchers/payable`) | `listDraftInvoices`, `postInvoiceById`, `discardDraftInvoice` |
 | Payment Batch (`/vouchers/payment`) | `stageAPPayment`, `listStagedPayments`, `stagedShortfalls`, `postJournalEntry`, `discardStagedEntry` |
 | General Ledger Batch (`/vouchers/general-ledger`) | `listStagedEntries`, `postJournalEntry`, `discardStagedEntry`, `getStagedLines`, `removeStagedLine` (an entry chosen under **Lines of** lists its lines, each with Remove) |

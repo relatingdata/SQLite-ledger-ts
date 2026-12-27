@@ -687,6 +687,36 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('foreign money is revalued at each month end at that day\'s own rate, through profit or into the reserve as the business chooses, posting only what changed', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const refused = async (...args: string[]) => (await call(token, args[0], ...args.slice(1))).body;
+  const B = 'FX AU';
+  await ok('createBusiness', B, '2026-27', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('addBusinessCurrency', B, 'USD');
+  await ok('setCurrencyExchangeRate', B, 'USD', 'AUD', '15000', '15500');
+  // US$100 bought for A$150: by default the difference goes to the reserve.
+  await ok('buyCurrency', B, 'Actual', 'USD', '10000', '15000', '2026-11-15');
+  assert.match(await ok('previewTranslation', B, 'Actual', '2026-11-30'), /Foreign Net Assets \(USD\),15500.*Foreign Currency Translation Reserve,-500/);
+  assert.equal(await refused('setTranslationTreatment', B, 'equity'), 'error,Translation differences go to profit or to the reserve.');
+  assert.equal(await refused('setDatedExchangeRate', B, 'USD', 'AUD', '30/11/2026', '15200'), 'error,"Give the day, as 2026-12-31."');
+  assert.equal(await refused('setDatedExchangeRate', B, 'USD', 'AUD', '2026-11-30', '0'), 'error,A rate is more than nothing.');
+  await ok('setTranslationTreatment', B, 'profit');
+  await ok('setDatedExchangeRate', B, 'usd', 'AUD', '2026-11-30', '15100');
+  await ok('setDatedExchangeRate', B, 'USD', 'AUD', '2026-11-30', '15200'); // set again: replaced
+  await ok('setDatedExchangeRate', B, 'USD', 'AUD', '2026-12-31', '14800');
+  assert.deepEqual(readCsv((await ok('listDatedExchangeRates', B)).slice(3)).map((r) => [r.pair, r.date, r.rate]), [['USD in AUD', '2026-11-30', '15200'], ['USD in AUD', '2026-12-31', '14800']]);
+  // 30 November at 1.52: A$152, a A$2 unrealised gain; 31 December at 1.48: a A$4 loss.
+  assert.match(await ok('previewTranslation', B, 'Actual', '2026-11-30'), /Foreign Net Assets \(USD\),15200.*Unrealised FX Gain\/Loss,-200.*USD,10000,15200,15200,15200/);
+  await ok('translateToReportingCurrency', B, 'Actual', '2026-11-30');
+  assert.match(await ok('previewTranslation', B, 'Actual', '2026-12-31'), /^ok,"""Foreign Net Assets \(USD\),-400"",""Unrealised FX Gain\/Loss,400"""/);
+  await ok('translateToReportingCurrency', B, 'Actual', '2026-12-31');
+  assert.equal(await ok('getAccountBalance', B, 'Actual', 'Unrealised FX Gain/Loss', ''), 'ok,200');
+  // A day with no rate of its own takes the sell rate.
+  assert.match(await ok('previewTranslation', B, 'Actual', '2027-01-15'), /Foreign Net Assets \(USD\),700.*USD,10000,15500,15500,700/);
+});
+
 test('a bank file holds a day\'s payments from a bank account, a credit to each payee\'s BSB and account, optionally balanced by the paying account\'s debit, each record 120 characters', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1451,8 +1481,8 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   await ok('setCurrencyExchangeRate', B, 'USD', 'AUD', '15000', '15500');
   assert.equal(await ok('buyCurrency', B, 'Actual', 'USD', '10000', '15000', '2025-08-01'), 'ok,FX-BUY-USD-2025-08-01');
   assert.equal(await ok('sellCurrency', B, 'Actual', 'USD', '4000', '6400', '2025-09-01'), 'ok,FX-SELL-USD-2025-09-01,6000,400');
-  // At the year end the US$60 held is stated at the A$1.55 sell rate.
-  assert.match(await ok('previewTranslation', B, 'Actual', '2026-06-30'), /Foreign Currency Translation Reserve,9000/);
+  // At the year end the US$60 held, which cost A$90, is stated at the A$1.55 sell rate: A$93, the A$3 difference to the reserve.
+  assert.match(await ok('previewTranslation', B, 'Actual', '2026-06-30'), /Foreign Net Assets \(USD\),9300.*Foreign Currency Translation Reserve,-300/);
   assert.equal(await ok('translateToReportingCurrency', B, 'Actual', '2026-06-30'), 'ok,TRANSLATE-Actual-2026-06-30-1');
   // A nominated bank's accounts per currency; a bank account registered and unregistered.
   await ok('nominateBankAccount', B, 'Westpac', '032-000', '123456');

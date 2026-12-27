@@ -294,6 +294,21 @@ currency cannot change once anything is posted to them.
 
 ![Currencies: a customer put in US dollars](manual-images/contact_currency.png)
 
+Foreign money is restated in the home currency at the year end, and can
+be at any month end too (FX Adjustment, under General Ledger). The rate
+for a month end is kept under **A month end's rate**: the currency, the
+day and its rate in the home currency, to four decimal places. Restating
+as at that day uses it; a day without a rate of its own uses the sell
+rate. **Rates kept for a day** lists them. Restating a later month end
+posts only what changed since the last.
+
+**Translation differences** says where the difference goes. *Profit* is
+for the business's own foreign money, debtors and creditors: each month
+end's change is an unrealised gain or loss in Unrealised FX Gain/Loss,
+in the profit and loss, until the money is spent or sold. *Reserve*, the
+default, is for a business run abroad: the change goes to the Foreign
+Currency Translation Reserve in equity.
+
 ## Reporting across more than one currency
 
 *Design stated here, ahead of the mechanism it describes --- see the Programmer's Manual for what's actually built today versus what this section specifies.*

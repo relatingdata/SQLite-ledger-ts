@@ -1771,6 +1771,16 @@
                    }")
           (Doc . "/** Puts a customer's or provider's account (contact) in a currency
                    * (contactCurrency): its invoices, receipts and payments are then in it. */"))
+        (setDatedRate :Behaviour
+          (Code . "async (c, v) => {
+                     const from = (v.datedCurrency ?? '').trim().toUpperCase();
+                     if (!from || !v.datedDay || !(v.datedRate ?? '').trim()) throw new Invalid(t('Choose the currency, the day and the rate.'));
+                     const home = (await listBusinessCurrencies(asBusinessName(c.business))).find((x) => x.home)?.currency ?? '';
+                     await setDatedExchangeRate(asBusinessName(c.business), from, home, v.datedDay, Math.round(Number(v.datedRate) * 10000));
+                     return { message: `${t('Saved.')} ${from} ${v.datedDay}` };
+                   }")
+          (Doc . "/** A foreign currency's (datedCurrency) rate in the home currency on a
+                   * day (datedDay), typed to four decimal places (datedRate). */"))
         (setExchangeRate :Behaviour
           (Code . "async (c, v) => {
                      const from = (v.fromCurrency ?? '').trim().toUpperCase();
@@ -1834,6 +1844,13 @@
                    }")
           (Doc . "/** A word's (parent, or key when translating many) text (text) in a
                    * language (key, or targetLanguage); a blank text changes nothing. */"))
+        (setTreatment :Behaviour
+          (Code . "async (c, v) => {
+                     if (v.treatment !== 'profit' && v.treatment !== 'reserve') throw new Invalid(t('Choose where translation differences go.'));
+                     await setTranslationTreatment(asBusinessName(c.business), v.treatment);
+                     return { message: t('Saved.') };
+                   }")
+          (Doc . "/** Where the business's translation differences go (treatment). */"))
         (settleReturn :Behaviour
           (Code . "async (c, v) => {
                      if (!v.settleJurisdiction || !v.settleFrom || !v.settleTo) throw new Invalid(t('Choose a jurisdiction and the period.'));
@@ -2328,6 +2345,10 @@
         (contactsTypes :Behaviour
           (Code . "async () => (await listContactTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
           (Doc . "/** The business's contact types. */"))
+        (datedRates :Behaviour
+          (Code . "async (c) =>
+                     (await listDatedExchangeRates(asBusinessName(c.business))).map((x) => ({ key: `${x.pair} ${x.date}`, title: x.pair, values: {}, options: {}, readonly: true, cells: { pair: x.pair, date: x.date, rate: (x.rate / 10000).toFixed(4) } }))")
+          (Doc . "/** The rates kept for a day, by pair then day. */"))
         (doubtfulRules :Behaviour
           (Code . "async (c) =>
                      (await listDoubtfulDebtRules(asBusinessName(c.business))).map((r) => ({
@@ -9274,6 +9295,25 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . invoiceType)))
+      (listDatedExchangeRates :Call
+        (As . table)
+        (Client . listDatedExchangeRates)
+        (Do . (lambda (businessName)
+                ;; Every rate kept for a day: the pair, the day and the rate,
+                ;; by pair then day.
+                (let ((i (inst session businessName 'undefined)))
+                  (tuple 'table (list #"pair" #"date" #"rate")
+                         (lists:sort
+                           (case (existing-branch i #"Exchange Rates")
+                             ('undefined '())
+                             (b (lists:flatmap (lambda (pair)
+                                                 (lists:map (lambda (d) (list (name pair) (binary:part (name d) 5 (- (byte_size (name d)) 5))
+                                                                              (value-or (id d) #"Rate" #"0")))
+                                                            (things (id pair) #"Dated Exchange Rate")))
+                                               (things (id b) #"Exchange Rate")))))))))
+        (Reads . "(f): { pair: string; date: string; rate: number } => ({ pair: f.pair, date: f.date, rate: Number(f.rate) })")
+        (Takes . "business: BusinessName")
+        (- :Parameter (Name . business)))
       (listDepreciationPrototypes :Call
         (As . table)
         (Client . listDepreciationPrototypes)
@@ -11353,6 +11393,35 @@
         (- :Parameter (Name . toCurrency))
         (- :Parameter (Name . "buyRate === undefined ? undefined : String(buyRate)"))
         (- :Parameter (Name . "sellRate === undefined ? undefined : String(sellRate)")))
+      (setDatedExchangeRate :Call
+        (Client . setDatedExchangeRate)
+        (Do . (lambda (businessName fromCurrency toCurrency date rate)
+                ;; A currency's rate in another on one day, as a month end's
+                ;; (to four decimal places as an integer): translating as at
+                ;; that day uses it (translation-rate). A Dated Exchange Rate,
+                ;; Rate <date>, under the pair; setting it again replaces it.
+                (let* ((i (inst session businessName 'undefined))
+                       (from (string:uppercase (string:trim fromCurrency)))
+                       (to (string:uppercase (string:trim toCurrency)))
+                       (day (string:trim date))
+                       (r (to-number rate)))
+                  (if (=:= from to) (refuse (cat (list from #" against itself is always 1."))))
+                  (if (not (try (andalso (=:= (byte_size day) 10) (calendar:valid_date (parse-date day))) (catch (_ (quote false)))))
+                    (refuse #"Give the day, as 2026-12-31."))
+                  (if (orelse (=:= r 'undefined) (=< r 0)) (refuse #"A rate is more than nothing."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let* ((pair (thing-in i #"Exchange Rates" (cat (list from #" in " to)) #"Exchange Rate"))
+                             (d (thing i (cat (list #"Rate " day)) (id pair) #"Dated Exchange Rate")))
+                        (relate i (id d) #"Rate" (num r)))))
+                  'ok)))
+        (Sends . "business, fromCurrency, toCurrency, date, String(rate)")
+        (Takes . "business: BusinessName, fromCurrency: string, toCurrency: string, date: string, rate: number")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . fromCurrency))
+        (- :Parameter (Name . toCurrency))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . rate)))
       (setDefaultLanguage :Call
         (Client . setDefaultLanguage)
         (Do . (lambda (language)
@@ -11908,6 +11977,20 @@
         (- :Parameter (Name . concept) (Type . search_and_select))
         (- :Parameter (Name . language) (Type . text))
         (- :Parameter (Name . translationText) (Type . text)))
+      (setTranslationTreatment :Call
+        (Client . setTranslationTreatment)
+        (Do . (lambda (businessName treatment)
+                ;; Where the business's translation differences go
+                ;; (translation-account): profit, for its own foreign money,
+                ;; debtors and creditors; reserve, for a foreign operation.
+                (let ((i (inst session businessName 'undefined))
+                      (t (string:trim treatment)))
+                  (if (not (lists:member t (list #"profit" #"reserve"))) (refuse #"Translation differences go to profit or to the reserve."))
+                  (relate i (core:business i) #"Translation Treatment" t)
+                  'ok)))
+        (Takes . "business: BusinessName, treatment: 'profit' | 'reserve'")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . treatment)))
       (setTypedAddress :Call
         (Client . setTypedAddress)
         (Do . (lambda (name addressType business_name address_line1 address_line2 city region postal_code country)
@@ -17199,8 +17282,9 @@
       (preview-translation :Function
         (Do . (lambda (i date)
                 ;; #(Lines Postings): each foreign currency's net assets at its
-                ;; sell rate, less what Foreign Net Assets holds; the home
-                ;; clearing balance into the reserve.
+                ;; rate for the date (translation-rate), less what Foreign Net
+                ;; Assets holds; the home clearing balance and the difference
+                ;; into the business's translation account (translation-account).
                 (let ((home (home-currency i)))
                   (if (=:= home #"") (refuse (cat (list (name (business-of i)) #" has no home currency to translate into."))))
                   (let* ((held (core:sums (core) (map 'to date) '()))
@@ -17210,17 +17294,20 @@
                           (lists:foldl
                             (lambda (currency acc)
                               (let* (((tuple ls ps) acc)
-                                     ((tuple assets liabilities _ _ _) (balance-sheet i date currency)))
-                                (if (andalso (=:= assets 0) (=:= liabilities 0)) acc
-                                  (let ((rate (case (exchange-rate i currency home 'sell) ('undefined (exchange-rate i currency home 'buy)) (r r))))
+                                     ((tuple assets liabilities _ _ _) (balance-sheet i date currency))
+                                     (net (- assets liabilities (funcall balance-of (clearing i currency))))
+                                     (account-name (cat (list #"Foreign Net Assets (" currency #")")))
+                                     (stated (case (child (id asset) account-name) ('undefined 0) (a (funcall balance-of a)))))
+                                ;; Nothing to state when the currency holds nothing
+                                ;; and nothing was stated for it before.
+                                (if (andalso (=:= net 0) (=:= stated 0)) acc
+                                  (let ((rate (translation-rate i currency home date)))
                                     (if (=:= rate 'undefined)
                                       (refuse (cat (list #"There is no exchange rate from " currency #" to " home #" to translate " currency #" at."))))
-                                    (let* ((net (- assets liabilities (funcall balance-of (clearing i currency))))
-                                           (translated (round-half-up (/ (* net rate) 10000)))
-                                           (account (thing i (cat (list #"Foreign Net Assets (" currency #")")) (id asset) #"Account"))
-                                           (posted (- translated (funcall balance-of account))))
+                                    (let* ((translated (round-half-up (/ (* net rate) 10000)))
+                                           (posted (- translated stated)))
                                       (tuple (++ ls (list (map 'currency currency 'net-assets net 'rate rate 'translated translated 'posted posted)))
-                                             (if (=/= posted 0) (++ ps (list (tuple account posted))) ps)))))))
+                                             (if (=/= posted 0) (++ ps (list (tuple (thing i account-name (id asset) #"Account") posted))) ps)))))))
                             (tuple '() '()) (currencies i)))
                          (home-clearing (clearing i home))
                          (postings2 (if (=/= (funcall balance-of home-clearing) 0)
@@ -17228,7 +17315,7 @@
                                       postings))
                          (reserve (sum (lambda (p) (element 2 p)) postings2))
                          (postings3 (if (=/= reserve 0)
-                                      (++ postings2 (list (tuple (thing i #"Foreign Currency Translation Reserve" (id (chart-account i #"Equity")) #"Account") (- reserve))))
+                                      (++ postings2 (list (tuple (translation-account i) (- reserve))))
                                       postings2)))
                     (tuple lines (if (> (length postings3) 1) postings3 '())))))))
       (price-for :Function
@@ -19515,6 +19602,29 @@
                     (let (((tuple _ postings) (preview-translation i date)))
                       (if (=:= postings '()) 'undefined
                         (translation i (map 'date date 'postings postings)))))))))
+      (translation-account :Function
+        (Do . (lambda (i)
+                ;; Where translation differences go: Unrealised FX Gain/Loss
+                ;; (Income) when the business's Translation Treatment is
+                ;; profit, its own foreign money revalued through profit; else
+                ;; the Foreign Currency Translation Reserve (Equity), as for a
+                ;; foreign operation.
+                (if (=:= (value-or (core:business i) #"Translation Treatment" #"reserve") #"profit")
+                  (thing i #"Unrealised FX Gain/Loss" (id (chart-account i #"Income")) #"Account")
+                  (thing i #"Foreign Currency Translation Reserve" (id (chart-account i #"Equity")) #"Account")))))
+      (translation-rate :Function
+        (Do . (lambda (i currency home date)
+                ;; A currency's rate in the home currency on a date: the rate
+                ;; kept for that day (a month end's, setDatedExchangeRate), else
+                ;; its sell rate, else its buy rate; undefined when none.
+                (let ((dated (case (existing i #"Exchange Rates" (cat (list currency #" in " home)))
+                               ('undefined 'undefined)
+                               (pair (case (child (id pair) (cat (list #"Rate " date)))
+                                       ('undefined 'undefined)
+                                       (r (number-of (id r) #"Rate")))))))
+                  (case dated
+                    ('undefined (case (exchange-rate i currency home 'sell) ('undefined (exchange-rate i currency home 'buy)) (r r)))
+                    (r r))))))
       (translations :Function
         (Do . (lambda (language-name business user)
                 ;; A concept's word in a language: the business's own vocabulary
@@ -19982,6 +20092,7 @@
       ("Contact Type")
       ("Count Line")
       ("Credit Note")
+      ("Dated Exchange Rate")
       ("Depreciation Prototype")
       ("Doubtful Debt Rule")
       (Entry)
@@ -23753,7 +23864,7 @@
             (Name . poolYearStart)
             (Placeholder . "e.g. 04-06"))))
       ("/gl/fx-adjustment" :Screen
-        (Intro . "Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. Translating a date again posts only the difference.")
+        (Intro . "Each foreign currency's net assets as at a date, valued into the home currency at the rate kept for that day (a month end's, on Currencies) or else its sell rate, against the translation reserve or, when the business's differences go to profit, Unrealised FX Gain/Loss: the same entry the Year End Close makes at the year end, at any date, such as each month end. Translating a date again posts only the difference.")
         (Template . review)
         (Title . "FX Adjustment")
         (- :Field (Control . date) (Default . today) (Label . "As of date") (Name . asOfDate))
@@ -26523,7 +26634,7 @@
           (Title . "Add a phone type")
           (a0 :Field (Label . "New phone type") (Name . newPhoneType) (Reset . yes))))
       ("/setup/currencies" :Screen
-        (Intro . "The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency. A currency and a bank account are separate: a business may trade a currency it holds in no account, and open any number of bank accounts, several in one currency. Rates are set on Exchange Rates.")
+        (Intro . "The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency, the rates kept for a month end, and where translation differences go. A currency and a bank account are separate: a business may trade a currency it holds in no account, and open any number of bank accounts, several in one currency. Rates are set on Exchange Rates.")
         (Template . forms)
         (Title . Currencies)
         (- :Section
@@ -26577,7 +26688,44 @@
             (Placeholder . "e.g. USD; blank for the home currency")
             (Reset . yes))
           (a2 :Field (Label . "BSB / routing detail") (Name . routingDetail) (Reset . yes))
-          (a3 :Field (Label . "Account Number") (Name . accountNumber) (Reset . yes))))
+          (a3 :Field (Label . "Account Number") (Name . accountNumber) (Reset . yes)))
+        (- :Section
+          (Action . setDatedRate)
+          (Card . form-card)
+          (Name . dated)
+          ("Submit Label" . "Keep the rate")
+          (Title . "A month end's rate")
+          (a0 :Field
+            (Choices . businessCurrencies)
+            (Control . select)
+            (Label . "Foreign currency")
+            (Name . datedCurrency))
+          (a1 :Field (Control . date) (Label . "Rate on day") (Name . datedDay))
+          (a2 :Field
+            (Control . text)
+            (Hint . "In the home currency, to four decimal places; translating as at that day uses it.")
+            (Label . "Rate that day")
+            (Name . datedRate)
+            (Placeholder . "e.g. 1.5200")
+            (Reset . yes)))
+        (- :Section
+          (Columns . "pair=Pair date=Day rate=Rate")
+          (Each . datedRates)
+          ("Empty Text" . "No rates kept for a day yet.")
+          (Name . datedList)
+          (Title . "Rates kept for a day"))
+        (- :Section
+          (Action . setTreatment)
+          (Card . form-card)
+          (Name . treatment)
+          ("Submit Label" . "Save where differences go")
+          (Title . "Translation differences")
+          (a0 :Field
+            (Control . select)
+            (Hint . "Profit: the business's own foreign money, debtors and creditors, revalued each month end through Unrealised FX Gain/Loss. Reserve: a foreign operation, into the Foreign Currency Translation Reserve.")
+            (Label . "Differences go to")
+            (Name . treatment)
+            (Options . "reserve=Reserve profit=Profit"))))
       ("/setup/hierarchy" :Screen
         (Intro . "A Hierarchy groups real, named values for reporting \u2014 Storage temperature, glass size, anything worth breaking a report down by \u2014 kept separate from the product\u2019s own name.")
         ("Lists Class" . hierarchy-layout)

@@ -192,6 +192,10 @@ One delivery of an item at a location that has not all been sold yet: so many un
 
 A real report listing every account's own real balance, split into its debit or credit side — the most basic real check that the books are internally consistent (total debits must equal total credits).
 
+### Unrealised FX gain or loss
+
+The change, not yet realised by spending or selling it, in what foreign money, debtors or creditors are worth in the home currency between two restatements, such as two month ends: in the profit and loss when the business's translation differences go to profit.
+
 ### Vendor = Supplier = a real Accounts Payable account
 
 The exact same real thing, three different words for it. A vendor is created by creating an entity under "Accounts Payable" — there's no separate "supplier" record type.

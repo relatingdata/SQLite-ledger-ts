@@ -1430,6 +1430,15 @@
         (a0 :Field (Name . business))
         (a1 :Field (Field . listCustomer) (Name . contact) (Type . select))
         (a2 :Field (Field . customerList) (Name . priceList) (Type . select)))
+      ("Set Dated Exchange Rate" :Step
+        (Call . setDatedExchangeRate)
+        (Path . "/setup/currencies")
+        (Submits . "button:text-is('Keep the rate')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . datedCurrency) (Name . fromCurrency) (Type . select))
+        (a2 :Field (Name . toCurrency))
+        (a3 :Field (Field . datedDay) (Name . date))
+        (a4 :Field (Field . datedRate) (Name . rate) (Type . rate)))
       ("Set Doubtful Debt Rule" :Step
         (Call . setDoubtfulDebtRule)
         (Opens . "button:text-is('Rules')")
@@ -1586,6 +1595,12 @@
         (a2 :Field
           (Name . translationText)
           (Selector . ".edit-card fieldset:has(legend:has-text('{{language}}')) input")))
+      ("Set Translation Treatment" :Step
+        (Call . setTranslationTreatment)
+        (Path . "/setup/currencies")
+        (Submits . "button:text-is('Save where differences go')")
+        (a0 :Field (Name . business))
+        (a1 :Field (Field . treatment) (Name . treatment) (Type . select_value)))
       ("Set Typed Address" :Step (Call . setAddressSimple) (Mode . api)
         (a0 :Field (Name . holderName))
         (a1 :Field (Name . addressType))

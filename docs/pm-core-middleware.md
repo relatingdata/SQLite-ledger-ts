@@ -616,9 +616,24 @@ currency's code for another (`unit-for`; `trialBalance`,
   the entry pays out of.
 - `previewTranslation` and `translate` (`TRANSLATE-<ledger>-<date>-<n>`)
   state each foreign currency's net assets, its clearing half left out,
-  at its sell rate in `Foreign Net Assets (<currency>)`, the home
-  clearing balance and the other side in `Foreign Currency Translation
-  Reserve`, posting only what changed.
+  at its rate for the date (`translation-rate`: the Dated Exchange Rate
+  kept for that day, `Rate <date>` under the pair, else the sell rate,
+  else the buy rate) in `Foreign Net Assets (<currency>)`, the home
+  clearing balance and the other side in the business's translation
+  account (`translation-account`), posting only what changed. A
+  currency is left out only when its net assets are nil and nothing was
+  stated for it before (the account is opened when first posted to), so
+  cash bought, whose clearing half nets the foreign balance sheet to
+  nil, is still stated. The translation account is `Unrealised FX
+  Gain/Loss` (Income) when the business's `Translation Treatment` is
+  `profit` (`setTranslationTreatment`: its own foreign money, debtors
+  and creditors revalued through profit each month end), else `Foreign
+  Currency Translation Reserve` (Equity, `reserve`, the default: a
+  foreign operation). `setDatedExchangeRate` keeps a pair's rate for a
+  day (a real date, a rate above nil; setting it again replaces it) and
+  `listDatedExchangeRates` lists them by pair and day; the Currencies
+  screen keeps them (`formActions.setDatedRate`, `setTreatment`;
+  `sources.datedRates`).
 
 Over the frontend API: `currencyShortfall`, the border tutorial's steps
 (`createPosTerminalSimple`, `setExchangeRateSimple`,
@@ -629,6 +644,8 @@ Over the frontend API: `currencyShortfall`, the border tutorial's steps
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "foreign-currency-shortfall" (`shared-fixtures/tests/foreign-currency-shortfall.csv`, by `make test-steps`)
+- "fx-revaluation" (`shared-fixtures/tests/fx-revaluation.csv`, by `make test-steps`)
+- "foreign money is revalued at each month end at that day's own rate, through profit or into the reserve as the business chooses, posting only what changed" (`backend/test/core-api.test.ts`)
 
 ## Bank reconciliation
 

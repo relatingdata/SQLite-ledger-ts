@@ -85,7 +85,7 @@ application's own screens.
   Class, Attachment, Bank Account, Behaviour, Behaviours, Benefit Category,
   Business, Business Type, Call, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
-  Depreciation Prototype, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
+  Dated Exchange Rate, Depreciation Prototype, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
   Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
   Card, Landed Cost, Language, Ledger, Line, Loan, Location, Location Rule, Menu
@@ -943,6 +943,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listContacts` | `businessName`, `contactType` | table |
 | `listContactTypes` | none | table |
 | `listCreditNotes` | `businessName`, `ledger`, `invoiceType` | row |
+| `listDatedExchangeRates` | `business` | table |
 | `listDepreciationPrototypes` | none | table |
 | `listDoubtfulDebtRules` | `businessName` | table |
 | `listDraftInvoices` | `businessName`, `ledger`, `invoiceType` | row |
@@ -1082,6 +1083,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setContactCurrencySimple` | `businessName`, `contactName`, `currency` | row |
 | `setContactPriceList` | `business`, `contact`, `priceList` | row |
 | `setCurrencyExchangeRate` | `businessName`, `fromCurrency`, `toCurrency`, `buyRate`, `sellRate` | row |
+| `setDatedExchangeRate` | `business`, `fromCurrency`, `toCurrency`, `date`, `rate` | ok |
 | `setDefaultLanguage` | `language` | row |
 | `setDoubtfulDebtRule` | `businessName`, `overdueDays`, `percent` | row |
 | `setDoubtfulPercent` | `businessName`, `customer`, `percent` | row |
@@ -1122,6 +1124,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setTaxCode` | `businessName`, `name`, `percent`, `jurisdiction`, `claimable`, `reverseCharge`, `account` | row |
 | `setTaxRate` | `businessName`, `taxName`, `rate`, `jurisdiction` | row |
 | `setTaxReturnBox` | `businessName`, `jurisdiction`, `box`, `label`, `formula`, `order` | row |
+| `setTranslationTreatment` | `business`, `treatment` | ok |
 | `settleTaxReturn` | `businessName`, `ledger`, `jurisdiction`, `fromDate`, `toDate` | row |
 | `setTranslation` | `entity`, `language`, `text` | row |
 | `setTranslationSimple` | `concept`, `language`, `translationText` | row |

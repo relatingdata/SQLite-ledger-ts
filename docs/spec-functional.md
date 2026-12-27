@@ -278,7 +278,7 @@ line of zero is left out, and no account is opened for it.
 | `proposal-acceptance` | proposal, client, total (`<reference>-ACCEPTED`) | the client the total | Sales Revenue the total; the order released, with every change |
 | `currency-purchase` | currency, quantity, home-currency total (`BUY-<currency>-…`) | the currency's cash the quantity; the home clearing account the total | the home cash the total; the currency's clearing account the quantity |
 | `currency-sale` | currency, quantity, total (`SELL-<currency>-…`) | the home cash the total; the currency's clearing account the quantity | the currency's cash the quantity; the home clearing account the cost of what was held, oldest first; FX Gain/Loss the gain |
-| `translation` | the change in each foreign currency's net assets at its rate (`TRANSLATE-…`) | Foreign Net Assets (<currency>) | Foreign Currency Translation Reserve (or the reverse) |
+| `translation` | the change in each foreign currency's net assets at its rate for the day (`TRANSLATE-…`) | Foreign Net Assets (<currency>) | Foreign Currency Translation Reserve, or Unrealised FX Gain/Loss when differences go to profit (or the reverse) |
 | `bank-items` | a bank account, a statement date, the bank's own items (`BANK-<date>-<n>`) | each item to the bank account or to its category's account (Bank Charges, Interest Received or Paid, Bank Suspense) | the other side |
 | `tax-settlement` | a jurisdiction, a period (`TAX-<jurisdiction>-<to>`) | each tax code's account what the period owes | the tax authority the net (debited for a refund) |
 | `closing` | the year end, the retained earnings account (`CLOSE-<date>`) | every Income and Expense account's balance, closed | Retained Earnings |
@@ -606,9 +606,15 @@ holds too little of first buys the shortfall (§ 14) at the price shown.
   was shown, and is refused, stating shortfall, rate and cost, when it
   does not. It is refused when there is no sell rate. This applies to a
   payment to a provider and to approving a staged entry.
-- **Translation** at the year end states each foreign currency's net
-  assets at its sell rate, the other side in Foreign Currency
-  Translation Reserve, posting only what changed (`translation`).
+- **Translation** at the year end, or at any date such as each month
+  end, states each foreign currency's net assets at the rate kept for
+  that day, else its sell rate, posting only what changed
+  (`translation`). The other side goes to Unrealised FX Gain/Loss
+  (Income) when the business chose profit (its own foreign money,
+  debtors and creditors revalued through profit), else to Foreign
+  Currency Translation Reserve (Equity, the default, for a foreign
+  operation). A currency held as cash bought is stated even though its
+  own balance sheet nets to nil with its clearing half.
 
 ## 15. Taxes on sales and purchases
 
@@ -1207,7 +1213,7 @@ description are those the user sees, in their language.
 | `/editor` | Structured Editor | Create, rename, reparent, or change the relation of any entity directly. | Edit; Contact details; History; New entity |
 | `/exchange-rates` | Exchange Rates | A foreign currency is bought and sold like any other item: its exchange rates are its buy and sell prices in another currency, to four decimal places, and each trade has a quantity and a total. | A currency's rates; Buy a currency; Sell a currency |
 | `/gl/fixed-assets` | Depreciated Assets | The business's fixed assets: each bought from a provider on a purchase invoice at its cost into its class's account, depreciated in the books by its class's method into the class's accumulated depreciation, and sold to a customer on a sales invoice, or scrapped, with a gain or a loss. | Tabs: Register, Depreciate, Sale of Asset, Asset Classes, Tax Depreciation. Assets; Purchase of Asset; Depreciation schedule; Depreciated assets held; Sale of Asset; Start from a prototype; Asset classes; Add or change an asset class; Tax depreciation; Tax pool |
-| `/gl/fx-adjustment` | FX Adjustment | Each foreign currency's net assets as at a date, valued into the home currency at its sell rate, against the translation reserve: the same entry the Year End Close makes at the year end, at any date. | State the year in the home currency |
+| `/gl/fx-adjustment` | FX Adjustment | Each foreign currency's net assets as at a date, valued into the home currency at the rate kept for that day (a month end's, on Currencies) or else its sell rate, against the translation reserve or, when the business's differences go to profit, Unrealised FX Gain/Loss: the same entry the Year End Close makes at the year end, at any date, such as each month end. Translating a date again posts only the difference. | State the year in the home currency |
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
@@ -1262,7 +1268,7 @@ description are those the user sees, in their language.
 | `/setup/business-structure` | Business Structure | Add locations, divisions, item categories and other hierarchies to your current business, and move things between them — the same screens as Locations, Hierarchies & Products and Inventory Catalog, in one graphical view. | Tabs: Org Chart, Item Hierarchies, Other Hierarchies. New Location; New top-level value; Hierarchies; New Hierarchy |
 | `/setup/chart-of-accounts` | Chart of Accounts | Every real account, in hierarchy order, under Asset, Liability, Equity, Income, and Expense. |  |
 | `/setup/contact-types` | Contact Types | The kinds of contact, contact person, address and phone the business uses. | Tabs: Contact Types, Contact Person Types, Address Types, Phone Types. Contact Types; Add a contact type; Contact Person Types; Add a contact person type; Address Types; Add an address type; Phone Types; Add a phone type |
-| `/setup/currencies` | Currencies | The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency. | Currencies; Add a currency; A customer's or provider's currency; Open a bank account |
+| `/setup/currencies` | Currencies | The currencies the business transacts in: its home (native) currency, recorded when the business was created, and each foreign currency it trades, with the bank accounts holding each and its rates against the home currency, the rates kept for a month end, and where translation differences go. | Currencies; Add a currency; A customer's or provider's currency; Open a bank account; A month end's rate; Rates kept for a day; Translation differences |
 | `/setup/hierarchy` | Hierarchies | A Hierarchy groups real, named values for reporting — Storage temperature, glass size, anything worth breaking a report down by — kept separate from the product’s own name. | Product Shapes |
 | `/setup/location-rules` | Location Rules | Rules the business states in its own hierarchies about where its locations can sell, restock and transfer to — transfers only within the same City value, say, or restocking only from a Location Type value Warehouse to Retail. | Rules; Add a rule; Remove a rule; Address lines; Bind an address line |
 | `/setup/new-business` | New Business | Creates a brand-new business and its Actual and Budget ledgers, ready to transact in. | The accounts of this business type; Nominate each real bank account; Bank accounts × currencies — tick every real combination that actually exists; General Journal; Compare Ledgers; Business Structure; Entity Tree; Locations |
@@ -1374,6 +1380,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `fx-revaluation` | US$100 bought for A$150 on 15 November, differences to profit, month-end rates 1.5200 and 1.4800: Foreign Net Assets (USD) 152.00 and Unrealised FX Gain/Loss a 2.00 gain at 30 November; 148.00 and a 2.00 loss so far at 31 December. |
 | `bank-files` | $550 paid to a supplier and $44 of expense claims reimbursed from Cash and Bank on 2026-12-10; with the bank's and payees' details kept, the day's file holds two payments, 594.00, to download. |
 | `documents` | A $110 stationery receipt paid by card (R-77) and its scanned receipt kept with it; the documents of R-77 list receipt.txt (1 KB) to download. |
 | `expense-claims` | A $44 taxi under GST and $30 of parking claimed; the taxi approved ($40 expense, the employee owed $44), the parking declined; the employee reimbursed $44 from the bank. |
@@ -1456,6 +1463,7 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- FX revaluation: US$100 bought for A$150 stated at A$155 into the reserve by default; a treatment other than profit or reserve, a day not a date and a nil rate refused; a day's rate set again replaced; with differences to profit, 30 November at 1.52 a A$2 gain, 31 December at 1.48 only the A$4 loss posted, A$2 down so far; a day without its own rate takes the sell rate. The year-end test's US$60 that cost A$90 is now stated at A$93, A$3 to the reserve.
 - Bank files: refused without the bank's details, with a two-letter bank code or a five-digit BSB; refused naming the two payees without details, and a ten-digit account refused; nothing paid on the 11th refused; the 10th's file: two payments, $594.00, every record 120 characters with CR LF, the descriptive, detail and total records exactly as the format places them; balanced, a 13 debit of $594.00 from the paying account and the totals net nil.
 - Documents: a receipt kept with a card entry (1 receipt.txt, text/plain, 19 bytes), a second numbered 2 beside it, one kept with an invoice; an unknown reference, a nameless document and content that does not decode refused; the content returned as given.
 - Expense claims: a $44 taxi under GST and $30 parking submitted, nothing
