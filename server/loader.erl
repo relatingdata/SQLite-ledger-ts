@@ -125,12 +125,16 @@ posts(_) -> false.
 
 %% Every posting rule says it posted, first: with POSTING_RULES_LOG set, its
 %% name is written to that file, a line each time (`make test-steps-erlang`
-%% checks every rule is there).
+%% checks every rule is there). The file's folder is made when missing, and
+%% a write that fails fails the posting, so it cannot pass unseen (D-1,
+%% docs/pm-quality-and-change-control.md).
 posted(Rule) ->
     case os:getenv("POSTING_RULES_LOG") of
         false -> ok;
         "" -> ok;
-        File -> file:write_file(File, [atom_to_list(Rule), $\n], [append])
+        File ->
+            ok = filelib:ensure_dir(File),
+            ok = file:write_file(File, [atom_to_list(Rule), $\n], [append])
     end.
 
 %% Says which functions of other modules the code calls that do not exist.

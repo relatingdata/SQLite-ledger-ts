@@ -37,7 +37,9 @@ regulated manufacturing.
 5. **A branch and a pull request.** Nothing reaches `main` but through a
    pull request. Continuous integration (`.github/workflows/check.yml`)
    runs `make test` on it; a pull request whose run has not passed is not
-   merged.
+   merged. Each pull request follows the template .github/pull_request_template.md:
+   what changes, its tests first, the whole system, the independent
+   review, and what it does to records already made.
 6. **An independent review.** A reviewer that took no part in making the
    change reads it against the specifications and this manual, and its
    report is attached to the pull request: what it checked, what it
@@ -107,9 +109,9 @@ each to be done as its own change:
 - **What happened:** `make test-steps-erlang` has each posting rule write its name to `POSTING_RULES_LOG` (`backend/data/posting-rules-used.log`) and then fails naming any rule the run did not post. On a fresh checkout `backend/data/` does not exist, the backend's write failed, the failure was ignored (`loader:posted`), and no rule was logged. Every run on GitHub failed this way from commit 8b1ab69 on: about 80 runs, while every test passed.
 - **Cause:** the log was written into a folder nothing made, and the failure to write it was not reported. Behind that, a process defect: changes went straight to `main` and nobody looked at the runs.
 - **Impact on records:** none; no record is wrong. The check that every posting rule is posted did not run on GitHub over that time, though it ran on every local run.
-- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written".
-- **Fixed by:** not yet.
-- **Status:** open.
+- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb).
+- **Fixed by:** the log's folder made before it is written, and a write that fails now fails the posting, so it cannot pass unseen (`loader:posted`); changes now made by pull request, merged only once their run has passed.
+- **Status:** fixed.
 
 ### D-2: a currency held as cash bought was left out of translation, its home-currency cost put into the reserve
 
