@@ -181,13 +181,13 @@ check-calls-tested:
 check-screens-described:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-screens-described.ts
 
-# The two specifications name every route, posting rule, call, Makefile
-# target and kind (docs/pm-build-and-tooling.md, "Gates").
 # The defect register and the tests reproducing each defect agree
 # (docs/pm-quality-and-change-control.md, "Defects").
 check-defects:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-defects.mts
 
+# The two specifications name every route, posting rule, call, Makefile
+# target and kind (docs/pm-build-and-tooling.md, "Gates").
 check-specs:
 	cd backend && $(RUN_SCRIPT) ../scripts/check-specs.ts
 

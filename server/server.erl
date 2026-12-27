@@ -236,18 +236,21 @@ call(Body, Token, Screen) ->
 
 %% Every call says it was made, first: with CALLS_LOG set, its name is
 %% written to that file, a line each time (`make test` checks every call
-%% is made by some test, or listed as not yet: check-calls-tested).
+%% is made by some test, or listed as not yet: check-calls-tested). The
+%% file's folder is made when missing, and a write that fails fails the
+%% call, so it cannot pass unseen (D-3, docs/pm-quality-and-change-control.md).
 called(Name) ->
     case os:getenv("CALLS_LOG") of
         false -> ok;
         "" -> ok;
-        File -> file:write_file(File, [Name, $\n], [append])
+        File ->
+            ok = filelib:ensure_dir(File),
+            ok = file:write_file(File, [Name, $\n], [append])
     end.
 
 run(Name, Arity, Session, Lines, Values) ->
-    called(Name),
     Args = lists:sublist(Values ++ lists:duplicate(Arity, <<>>), Arity),
-    try apply(app, binary_to_atom(<<"call ", Name/binary>>), [Session, Lines | Args]) of
+    try called(Name), apply(app, binary_to_atom(<<"call ", Name/binary>>), [Session, Lines | Args]) of
         {row, Row} -> {200, [<<"ok">> | [[$,, field(V)] || V <- Row]]};
         {table, Header, Rows} ->
             {200, [<<"ok\n">>, lists:join($,, [field(H) || H <- Header]), $\n,

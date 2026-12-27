@@ -88,7 +88,9 @@ id(#{id := Id}) -> Id.
 compile(Store) ->
     App = 'app-entities':path(Store, [<<"Root">>, <<"Application">>]),
     Functions = coded(Store, App, <<"Functions">>),
-    Postings = [{Name, {Args, [['loader:posted', [quote, binary_to_atom(Name)]] | Body]}, X}
+    %% A rule says it posted once its posting is made, not before (D-4).
+    Postings = [{Name, {Args, [['let', [['posted-result', [progn | Body]]],
+                                ['loader:posted', [quote, binary_to_atom(Name)]], 'posted-result']]}, X}
                 || {Name, {Args, Body}, X} <- coded(Store, App, <<"Postings">>)],
     Calls = coded(Store, App, <<"Calls">>),
     only_rules_post(Functions ++ Calls),
@@ -123,8 +125,8 @@ posts(['core:post' | _]) -> true;
 posts([H | T]) -> posts(H) orelse posts(T);
 posts(_) -> false.
 
-%% Every posting rule says it posted, first: with POSTING_RULES_LOG set, its
-%% name is written to that file, a line each time (`make test-steps-erlang`
+%% Every posting rule says it posted, once its posting is made (D-4): with
+%% POSTING_RULES_LOG set, its name is written to that file, a line each time (`make test-steps-erlang`
 %% checks every rule is there). The file's folder is made when missing, and
 %% a write that fails fails the posting, so it cannot pass unseen (D-1,
 %% docs/pm-quality-and-change-control.md).

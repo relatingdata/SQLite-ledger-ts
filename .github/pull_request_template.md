@@ -18,9 +18,11 @@
 
 ## Independent review
 
+Reviewed at commit: <!-- sha -->, by: <!-- who -->, on: <!-- date -->
+
 <!-- The reviewer's report, from a reviewer that took no part in the change:
      what it checked against the specifications, what it found, and how each
-     finding was settled. -->
+     finding was settled. The report is also committed under docs/reviews/. -->
 
 ## Records already made
 

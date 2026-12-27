@@ -175,7 +175,8 @@ Tested by:
   `SVELTERM_DEBUG_PORT` set, svelterm's debug protocol, which the step
   runner uses to find and press things (`terminal-page.ts`).
 - **Every posting rule.** With `POSTING_RULES_LOG` set the backend
-  writes each posting rule it posts; `make test-steps-erlang` checks
+  writes each posting rule once it has posted (not one its checks
+  refuse); `make test-steps-erlang` checks
   that the tests post every one.
 
 ## Reading the database

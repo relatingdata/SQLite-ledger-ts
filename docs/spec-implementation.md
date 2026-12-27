@@ -264,7 +264,10 @@ interpreter.
     (other than `post`) or call that posts directly
     (`loader:only_rules_post`).
   - **Logging.** Each rule logs its name to `POSTING_RULES_LOG` when
-    that is set (`loader:posted`).
+    that is set, once its posting is made (`loader:posted`); each call
+    logs its name to `CALLS_LOG` when that is set (`server:called`).
+    Either log's folder is made when missing, and a write that fails
+    fails the posting or the call.
   - **The rules** are: accrual, assembly, asset-disposal, bad-debt-recovery,
     bad-debt-write-off, bank-items, card-payment, carried-adjustment, claim-reimbursement, clocking-off, clocking-on, closing,
     closing-correction, container-opening, count, currency-purchase,

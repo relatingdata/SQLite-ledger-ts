@@ -123,7 +123,8 @@ committed, pushed or merged unnoticed:
 `make test` runs the unit tests (`make test-unit`), every standalone
 test and the four tutorials on the Erlang backend, checking every
 posting rule was posted (`make test-steps-erlang`), with the backend
-logging every call made (`CALLS_LOG`), checks every call was made or is
+logging every call made (`CALLS_LOG`; its folder made when missing,
+a write that fails failing the call), checks every call was made or is
 listed as not tested yet (`make check-calls-tested LOG=…`), type-checks
 the generated front end (`make check-frontend`), then `make
 check-manual`.
