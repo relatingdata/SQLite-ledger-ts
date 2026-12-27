@@ -2,7 +2,7 @@
 # is entered, and its scanned receipt (a small text file here) kept with
 # the entry's reference. The documents of that reference list it, ready
 # to download.
-# Verifies: FR-20h.1, FR-20h.6
+# Verifies in the browser: FR-20h.1, FR-20h.6
 "Include","../common/business.csv"
 "Apply Tax Prototype","${business}","Australia: GST"
 "Add Credit Card","${business}","Visa 1234","500000"

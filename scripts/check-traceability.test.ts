@@ -20,8 +20,14 @@ const spec = (first = 'A thing is done. [FR-1.1] Another is done too. [FR-1.2]',
 /** The chapter, its backlog of sections not yet numbered. */
 const chapter = (backlog: string[] = ['2. Other things']) =>
   `# Quality and Change Control\n\n## Requirements and their tests\n\n### Sections not yet numbered (${backlog.length})\n\n${backlog.map((b) => `- ${b}`).join('\n')}\n\n## The defect register\n`;
-const unit = (verifies = 'FR-1.1', how = 'test') => `// Verifies: ${verifies}\n${how}('the thing is done', async () => {});\n`;
-const fixture = (verifies = 'FR-1.2') => `# The other thing.\n# Verifies: ${verifies}\n"Step","x"\n`;
+/** A unit test file's head: node:test's own test. */
+const HEAD = "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n";
+const unit = (verifies = 'FR-1.1', how = 'test') => `${HEAD}// Verifies: ${verifies}\n${how}('the thing is done', async () => { assert.ok(true); });\n`;
+/** A standalone test's row that checks something on the path make test runs. */
+const ROW = '"Check Thing","x"\n';
+const fixture = (verifies = 'FR-1.2', rows = ROW) => `# The other thing.\n# Verifies: ${verifies}\n${rows}`;
+const STEPS = 'shared-fixtures/steps.entities';
+const steps = '(Steps\n      ("Check Thing" :Step (Call . x) (Mode . api) (Check . thing_done))\n      ("Page Shows" :Step (Mode . ui)\n        (a0 :Field (Name . selector))))\n';
 const TUTORIAL = 'shared-fixtures/border-tutorial-steps.csv';
 const OTHER_CSV = 'shared-fixtures/translations.csv';
 
@@ -29,7 +35,7 @@ const OTHER_CSV = 'shared-fixtures/translations.csv';
  *  to; then the files of `after` written over them. */
 function repo(files: Record<string, string>, withMatrix = true, after: Record<string, string> = {}): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sql-ledger-ts-trace-'));
-  const all: Record<string, string> = { [SPEC]: spec(), [CHAPTER]: chapter(), [UNIT]: unit(), [FIXTURE]: fixture(), ...files };
+  const all: Record<string, string> = { [SPEC]: spec(), [CHAPTER]: chapter(), [UNIT]: unit(), [FIXTURE]: fixture(), [STEPS]: steps, ...files };
   for (const [f, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
     fs.writeFileSync(path.join(root, f), text);
@@ -54,14 +60,18 @@ test('check-traceability passes requirements, tests and a matrix that agree', ()
   assert.deepEqual(problems({}), []);
   // A test may verify several requirements; a requirement may be verified by several tests.
   assert.deepEqual(problems({ [UNIT]: unit('FR-1.1, FR-1.2') }), []);
+  // A citation may go on over lines, each but the last ending in a comma, a note above it.
+  assert.deepEqual(problems({ [UNIT]: `${HEAD}// The thing.\n// Verifies: FR-1.1,\n// FR-1.2\ntest('the thing is done', async () => { assert.ok(true); });\n`, [FIXTURE]: ROW }), []);
+  // A standalone test may say what it checks in the browser besides.
+  assert.deepEqual(problems({ [FIXTURE]: `# The other thing.\n# Verifies: FR-1.2\n# Verifies in the browser: FR-1.1\n${ROW}"Page Shows","x"\n` }), []);
 });
 
 test('the traceability matrix lists each requirement, its words and the tests that verify it', () => {
   const root = repo({});
   try {
     const m = matrix(root);
-    assert.match(m, /\| FR-1\.1 \| A thing is done\. \| `backend\/test\/core-api\.test\.ts`: the thing is done \|/);
-    assert.match(m, /\| FR-1\.2 \| Another is done too\. \| `shared-fixtures\/tests\/thing\.csv` \|/);
+    assert.match(m, /\| FR-1\.1 \| A thing is done\. \| `backend\/test\/core-api\.test\.ts`: the thing is done \| — \|/);
+    assert.match(m, /\| FR-1\.2 \| Another is done too\. \| `shared-fixtures\/tests\/thing\.csv` \| — \|/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -79,13 +89,19 @@ const REASONS: [RegExp, RegExp][] = [
   [/not a section/, /"9\. Nothing" in the backlog is no section/],
   [/count/, /The backlog says 5 sections but lists 1/],
   [/no backlog/, /has no "### Sections not yet numbered/],
-  [/under ####|unnumbered section/, /FR-1\.3 is outside every numbered section/],
+  [/unnumbered section/, /FR-1\.3 is outside every numbered section/],
   [/malformed/, /"\[FR-1\.3 \]" is not a requirement's tag/],
   [/mis-numbered heading/, /"## 3: Odd" is a heading of neither form/],
-  [/code fence/, /FR-1\.2 is verified by no test/],
-  [/untagged sentence|untagged paragraph/, /in section 1 is no requirement: each statement of a numbered section ends in its tag/],
-  [/not run|after its header/, /FR-1\.2 is verified by no test/],
-  [/above a commented-out test/, /FR-1\.2 is verified by no test/],
+  [/code fence|tilde fence|indented fence/, /Section 1 has a code block/],
+  [/untagged/, /in section 1 is no requirement: each statement of a numbered section ends in its tag/],
+  [/not run|after its header/, /a Verifies line that is not in the comments heading the file|FR-1\.2 is verified by no test/],
+  [/above a commented-out test|note after/, /A Verifies: is the last comment before its test/],
+  [/browser only|all marked/, /checks nothing that make test runs/],
+  [/cited only in the browser|never run by make|empty test|shadowed/, /FR-1\.\d is verified by no test that make test runs/],
+  [/prose/, /is not a list of requirements/],
+  [/trailing|blank line/, /a Verifies: that is not just before a test/],
+  [/leading zero/, /"\[FR-1\.01\]" is not a requirement's tag/],
+  [/out of order|gap/, /is out of order: FR-1\.\d was expected/],
   [/subsection title/, /"3\.1\.? The chart" (has no requirement numbered and is not in the backlog|in the backlog is no section)/],
   [/stale/, /docs\/traceability-matrix\.md is not as generated/],
   [/missing matrix/, /docs\/traceability-matrix\.md is not as generated/],
@@ -112,20 +128,36 @@ test('check-traceability refuses each way requirements, tests and the matrix can
   refused('a stale matrix', {}, true, { [UNIT]: unit('FR-1.1, FR-1.2') });
   refused('a missing matrix', {}, false);
   refused('no backlog heading', { [CHAPTER]: '# Quality and Change Control\n\n## The defect register\n' });
-  refused('a tag under #### outside its section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]') + '\n#### Aside\n\nHidden. [FR-1.3]\n' });
   refused('a tag in an unnumbered section', { [SPEC]: spec() + '\n## Glossary\n\nHidden. [FR-1.3]\n' });
   refused('a malformed tag', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2] Odd. [FR-1.3 ]') });
   refused('a mis-numbered heading', { [SPEC]: spec() + '\n## 3: Odd\n\nText.\n' });
-  refused('a code fence hiding a heading', { [SPEC]: spec('A thing is done. [FR-1.1]\n\n```\n# not a heading\n```\n\nAnother is done too. [FR-1.2]'), [FIXTURE]: '"Step","x"\n' }, true);
+  refused('a code fence in a numbered section', { [SPEC]: spec('A thing is done. [FR-1.1]\n\n```\nHidden; # not a heading\n```\n\nAnother is done too. [FR-1.2]') });
+  refused('a tilde fence in a numbered section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\n~~~\nHidden.\n~~~') });
+  refused('an indented fence in a numbered section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\n   ```\nHidden.\n   ```') });
+  refused('an untagged statement under an unnumbered ###', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\n### Notes\n\nHidden statement.') });
+  refused('an untagged statement under ####', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\n#### Aside\n\nHidden statement.') });
   refused('an untagged sentence after a tag', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2] And one more.') });
   refused('an untagged paragraph in a numbered section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\nAn untagged paragraph.') });
-  refused('a fixture that is not run', { [FIXTURE]: '"Step","x"\n', [OTHER_CSV]: fixture() });
-  refused('a Verifies line after its header', { [FIXTURE]: `# The other thing.\n"Step","x"\n# Verifies: FR-1.2\n` });
-  refused('a Verifies above a commented-out test', { [FIXTURE]: '"Step","x"\n', [UNIT]: `${unit()}// Verifies: FR-1.2\n// test('gone', async () => {});\n// a note\ntest('another', async () => {});\n` });
+  refused('a fixture that is not run', { [FIXTURE]: ROW, [OTHER_CSV]: fixture() });
+  refused('a Verifies line after its header', { [FIXTURE]: `# The other thing.\n${ROW}# Verifies: FR-1.2\n` });
+  refused('a Verifies above a commented-out test', { [UNIT]: `${unit()}// Verifies: FR-1.1\n// test('gone', async () => {});\ntest('another', async () => { assert.ok(true); });\n` });
+  refused('a note after the citation', { [UNIT]: `${HEAD}// Verifies: FR-1.1\n// a note\ntest('the thing is done', async () => { assert.ok(true); });\n`, [FIXTURE]: fixture('FR-1.1, FR-1.2') });
+  refused('a fixture citing what it checks in the browser only', { [FIXTURE]: fixture('FR-1.2', '"Page Shows","x"\n') });
+  refused('a fixture whose checks are all marked @skip', { [FIXTURE]: fixture('FR-1.2', '"Check Thing","x","@skip"\n') });
+  refused('a requirement cited only in the browser', { [FIXTURE]: `# The other thing.\n# Verifies in the browser: FR-1.2\n${ROW}` });
+  refused('a test file never run by make', { [FIXTURE]: ROW, 'backend/test/extra.test.mjs': `${HEAD}// Verifies: FR-1.2\ntest('x', async () => { assert.ok(true); });\n` });
+  refused('an empty test', { [UNIT]: `${HEAD}// Verifies: FR-1.1\ntest('the thing is done', async () => {});\n` });
+  refused('a shadowed test', { [UNIT]: `const test = (n: string, f: () => void) => {};\n// Verifies: FR-1.1\ntest('the thing is done', () => { console.log(1); });\n` });
+  refused('prose in a citation', { [UNIT]: unit('FR-1.1 (not FR-1.2, see D-6)'), [FIXTURE]: fixture('FR-1.1, FR-1.2') });
+  refused('a trailing citation', { [UNIT]: `${HEAD}const y = 1; // Verifies: FR-1.1\ntest('the thing is done', async () => { assert.ok(y); });\n`, [FIXTURE]: fixture('FR-1.1, FR-1.2') });
+  refused('a citation parted by a blank line', { [UNIT]: `${HEAD}// Verifies: FR-1.1\n\ntest('the thing is done', async () => { assert.ok(true); });\n`, [FIXTURE]: fixture('FR-1.1, FR-1.2') });
+  refused('a tag with a leading zero', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2] Odd. [FR-1.01]') });
+  refused('requirements out of order', { [SPEC]: spec('Another is done too. [FR-1.2] A thing is done. [FR-1.1]') });
+  refused('a gap in the numbering', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.3]'), [FIXTURE]: fixture('FR-1.3') });
   refused('a subsection title as written', { [SPEC]: spec() + '\n### 3.1 The chart\n\nText.\n', [CHAPTER]: chapter(['2. Other things', '3.1. The chart']) });
 });
 
 test('check-traceability counts a tutorial, a numbered ### subsection, and a parent with no text of its own', () => {
-  assert.deepEqual(problems({ [FIXTURE]: '"Step","x"\n', [TUTORIAL]: fixture() }), []);
+  assert.deepEqual(problems({ [FIXTURE]: ROW, [TUTORIAL]: fixture() }), []);
   assert.deepEqual(problems({ [SPEC]: spec() + '\n## 3. Parent\n\n### 3.1 The chart\n\nCharted. [FR-3.1.1]\n', [UNIT]: unit('FR-1.1, FR-3.1.1') }), []);
 });

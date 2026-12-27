@@ -6,7 +6,7 @@
 # be undercooked, shown as the same batch, and passes it at 78: a false
 # negative, which the review flags for her. The batch's record lists the
 # one real inspection, with the probe and the strips used.
-# Verifies: FR-20k.1, FR-20k.2, FR-20k.6, FR-20k.7, FR-20k.10, FR-20k.19, FR-20k.22
+# Verifies in the browser: FR-20k.6, FR-20k.7, FR-20k.10, FR-20k.12, FR-20k.19
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Create Location","${business}","Lab","@api"

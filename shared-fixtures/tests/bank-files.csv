@@ -3,7 +3,7 @@
 # business's bank file details (BSB, account, bank code, user name and
 # ID) and each payee's BSB and account kept, the day's bank file holds
 # the two payments, $594.00 in all, to upload to the bank.
-# Verifies: FR-20i.1, FR-20i.3, FR-20i.4
+# Verifies in the browser: FR-20i.1
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Set","provider","Mill Supplies"

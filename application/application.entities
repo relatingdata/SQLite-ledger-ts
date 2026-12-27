@@ -12534,8 +12534,16 @@
         (Do . (lambda (businessName locationName)
                 ;; The location the business keeps stock on hold at, apart
                 ;; from what can be sold, picked or used (hold-stock).
-                (let ((i (inst session businessName 'undefined)))
-                  (relate i (core:business i) #"Quarantine Location" (id (location i (string:trim locationName))))
+                (let* ((i (inst session businessName 'undefined))
+                       (to (location i (string:trim locationName)))
+                       (held (lists:sort (lists:filter (lambda (r) (=/= (value-or (id r) #"Held" #"0") #"0"))
+                                                       (things (id (branch i #"Nonconformances")) #"Nonconformance")))))
+                  ;; Not moved while stock is held there: the held stock
+                  ;; would be left at an ordinary location (D-6).
+                  (if (andalso (=/= held '()) (not (same-id? to (related (core:business i) #"Quarantine Location"))))
+                    (refuse (cat (list #"Stock is held under " (iolist_to_binary (lists:join #", " (lists:map #'name/1 held)))
+                                       #": dispose of it before naming another quarantine location."))))
+                  (relate i (core:business i) #"Quarantine Location" (id to))
                   'ok)))
         (Takes . "business: BusinessName, location: string")
         (- :Parameter (Name . business))
@@ -13342,6 +13350,7 @@
                                  (_ (refuse (cat (list (name x) #" failed its calibration on " (value-or (id last) #"Date" #"") #": it cannot be used.")))))))
                             (#"reagent"
                              (let* ((of (trade-product i (string:trim what) (string:trim locationName)))
+                                    (_ (if (quarantined? i of) (refuse (cat (list #"\"" (string:trim what) #"\" is held at the quarantine location: cannot use it there.")))))
                                     (found (lists:search (lambda (l) (=:= (name (element 2 l)) (string:trim lot))) (lots-held i of))))
                                (case found
                                  ((tuple 'value (tuple _ node _ expiry))
@@ -19008,6 +19017,12 @@
                 (if (blank? reference) (refuse (cat (list #"A " what #" needs a reference."))))
                 (if (lists:any (lambda (c) (=:= (name c) reference)) (things (id job) #"Job Card"))
                   (refuse (cat (list #"Card " reference #" is already booked.")))))))
+      (require-not-into-quarantine :Function
+        (Do . (lambda (i of verb)
+                ;; Stock reaches the quarantine location only by being held
+                ;; (quality-move), each part under its report (D-6).
+                (if (quarantined? i of)
+                  (refuse (cat (list #"\"" (name (map-get of 'item)) #"\" goes to the quarantine location only when held: it cannot be " verb #" there.")))))))
       (require-on-hand :Function
         (Do . (lambda (i of quantity verb)
                 ;; At the quarantine location stock leaves only as its
@@ -20104,6 +20119,9 @@
                   (if (< counted 0) (refuse #"A count cannot be negative."))
                   (let* ((held (on-hand i of))
                          (difference (- counted held)))
+                    ;; Held stock is counted by its reports (D-6).
+                    (if (andalso (=/= difference 0) (quarantined? i of))
+                      (refuse (cat (list #"\"" item-name #"\" is held at the quarantine location: a count there cannot change it; its report records what becomes of it."))))
                     (if (andalso (=:= difference 0) (not year-end)) 'undefined
                       (let* ((v (cond (year-end (if (> held 0) (round-half-up (/ (* (layers-value (stock-layers i of 'undefined)) difference) held)) 0))
                                       ((< difference 0) (- (cost-of i of (- difference))))
@@ -21673,6 +21691,7 @@
                 (where (made (trade-product i assembly to))
                        (materials (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (map-get made 'item)))))
                 (check (require-storable (map-get made 'item) #"assembled")
+                       (require-not-into-quarantine i made #"assembled")
                        (if (=:= materials '()) (refuse (cat (list #"\"" assembly #"\" has no bill of materials.")))))
                 (where (parts (lists:map
                                 (lambda (m)
@@ -22190,6 +22209,7 @@
                        (tax-paid (map-get taxed 'charged))
                        (payee (if (blank? counterparty) 'undefined (contact i counterparty)))
                        (order-part (delivery i 'purchase fields stock cost)))
+                (check (if storable (require-not-into-quarantine i of #"bought")))
                 (reference (if (blank? reference) (generated #"PURCHASE") reference))
                 (date date)
                 (lines
@@ -22415,7 +22435,8 @@
                              (trade-product i item location)
                              (maps:put 'extra extra (trade-product i item location)))))
                 (check (require-storable (map-get of 'item) #"received")
-                       (require-positive quantity))
+                       (require-positive quantity)
+                       (require-not-into-quarantine i of #"received"))
                 (reference reference)
                 (date date)
                 (lines
@@ -22436,7 +22457,8 @@
                        (to-of (product stock destination)))
                 (check (require-storable stock #"transferred")
                        (require-positive quantity)
-                       (require-on-hand i from-of quantity #"transfer"))
+                       (require-on-hand i from-of quantity #"transfer")
+                       (require-not-into-quarantine i to-of #"transferred"))
                 (where (cost (cost-of i from-of quantity)))
                 (reference (free-reference i reference))
                 (lines

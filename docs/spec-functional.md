@@ -954,7 +954,7 @@ has not fallen due; one never calibrated, overdue or failed is refused.
 
 A reagent, an item kept in lots, can be used only from a lot not
 expired by the inspection's day. [FR-20k.2] It can be used only from a
-lot held where it is used. [FR-20k.3]
+lot held at the location it is said to be kept at. [FR-20k.3]
 
 When an instrument fails a calibration, the inspections it was used in
 up to then are listed, to be tested again. [FR-20k.4] Only those since
@@ -972,9 +972,8 @@ a false negative. [FR-20k.10] A good sample failed is a false positive.
 [FR-20k.11]
 
 Each answer counts how often it was given, and keeps the first given.
-[FR-20k.12] It marks a failing answer that became a passing one.
-[FR-20k.13] An inspection's answers show each given more than once,
-how often and the first given. [FR-20k.22]
+[FR-20k.12] An answer that failed and was then answered to pass is
+marked changed to pass, and the review counts them. [FR-20k.13]
 
 The review compares the failure rate of each inspector, each instrument
 and each checklist with that of all inspections, z = (failed - n p) /
@@ -1004,8 +1003,8 @@ by hand too, with a reason. [FR-20j.10] Held stock is moved to the
 business's quarantine location under a numbered nonconformance report,
 so it is no longer on hand where it was. [FR-20j.11] A lot held keeps
 its lot, and lot use passes it over. [FR-20j.12] At the quarantine
-location it cannot be sold, moved, written off or used, but only
-released, scrapped or returned. [FR-20j.13]
+location it cannot be sold, moved, counted, written off or used, but
+only released, reworked, scrapped or returned. [FR-20j.13]
 
 What becomes of held stock is recorded on its report, all or part at a
 time. [FR-20j.14] Released or reworked, it goes back to where it came
@@ -1013,6 +1012,10 @@ from. [FR-20j.15] Scrapped, it is written off at cost. [FR-20j.16]
 Returned, the supplier owes the cost and the tax claimed on it.
 [FR-20j.17] A report closes when nothing is left held, and is kept,
 with what became of each part. [FR-20j.18]
+
+Stock reaches the quarantine location only by being held. [FR-20j.19]
+The quarantine location is not changed while stock is held there.
+[FR-20j.20]
 
 ## 20i. Bank files
 
@@ -1035,7 +1038,8 @@ file, is kept with the entry its reference names. [FR-20h.1] It is kept
 with an invoice the same way. [FR-20h.2] It is kept with an expense
 claim the same way. [FR-20h.3] A document is at most 5 MB. [FR-20h.4]
 It is kept for good, beside any other kept with the same reference, each
-numbered. [FR-20h.5] The documents of a reference are listed and each
+numbered: one given again under the same name is kept as another.
+[FR-20h.5] The documents of a reference are listed and each
 can be downloaded as it was given. [FR-20h.6]
 
 ## 20g. Expense claims

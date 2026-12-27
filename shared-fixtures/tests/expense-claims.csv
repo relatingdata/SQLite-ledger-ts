@@ -2,7 +2,8 @@
 # for parking (no GST). Both are submitted; the taxi is approved ($40 to
 # the expense, $4 of GST claimed, the employee owed $44) and the parking
 # declined. Reimbursing pays the employee the $44 from the bank.
-# Verifies: FR-20g.1, FR-20g.2, FR-20g.3, FR-20g.4
+# Verifies: FR-20g.2, FR-20g.4
+# Verifies in the browser: FR-20g.3
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Apply Tax Prototype","${business}","Australia: GST"

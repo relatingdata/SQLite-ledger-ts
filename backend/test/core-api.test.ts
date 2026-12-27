@@ -146,11 +146,12 @@ test('D-4: a posting rule whose posting is refused is not logged as posted', asy
   }
 });
 
-// Verifies: FR-20j.13
+// Verifies: FR-20j.13, FR-20j.19, FR-20j.20
 test('D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   const held = /held at the quarantine location/;
+  const refusedWith = async (why: RegExp, ...args: string[]) => assert.match((await call(token, args[0], ...args.slice(1))).body, why, args[0]);
   const B = 'D-6 AU';
   await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', B, 'Actual');
@@ -161,15 +162,41 @@ test('D-6: stock held at the quarantine location cannot be sold, moved, written 
   await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
   await ok('holdStock', B, 'Actual', 'Milk', 'Store', '', '6', '2026-12-10', 'complaint');
   // From the quarantine location: no sale, no transfer, no write-off.
-  assert.match((await call(token, 'cashSaleSimple', '', 'Quarantine', 'Milk', '1', '300', '')).body, held);
-  assert.match((await call(token, 'transferItemsSimple', B, 'Milk', 'Quarantine', 'Store', '1', 'T-1', 'Actual')).body, held);
-  assert.match((await call(token, 'writeOffItems', B, 'Actual', 'W-1', 'Milk', '1', '150', '', '', 'spoilt', '2026-12-11', 'Quarantine')).body, held);
+  await refusedWith(held, 'cashSaleSimple', '', 'Quarantine', 'Milk', '1', '300', '');
+  await refusedWith(held, 'transferItemsSimple', B, 'Milk', 'Quarantine', 'Store', '1', 'T-1', 'Actual');
+  await refusedWith(held, 'writeOffItems', B, 'Actual', 'W-1', 'Milk', '1', '150', '', '', 'spoilt', '2026-12-11', 'Quarantine');
   // A lot held there is not used either.
   await ok('createUncategorizedItem', '', 'Yoghurt');
   await ok('createHierarchy', B, 'Batch', 'Items');
   await ok('receiveLot', B, 'Actual', 'LOT-7', 'Yoghurt', 'Store', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '5');
   await ok('holdStock', B, 'Actual', 'Yoghurt', 'Store', 'B-7', '5', '2026-12-10', 'recall');
-  assert.match((await call(token, 'consumeFromLots', B, 'Actual', 'U1', 'Yoghurt', 'Quarantine', '1', '')).body, held);
+  await refusedWith(held, 'consumeFromLots', B, 'Actual', 'U1', 'Yoghurt', 'Quarantine', '1', '');
+  // Nor dispatched, issued to a job, or assembled into something else from there.
+  await refusedWith(held, 'dispatchStockQuantitySimple', 'D-1', B, 'Actual', 'Milk', 'Quarantine', '1');
+  await ok('createCustomerSimple', B, 'Mrs Smith', '');
+  await ok('openJobSimple', B, 'Refit', 'Mrs Smith');
+  await refusedWith(held, 'issueToJobSimple', B, 'Refit', 'SC-1', 'Milk', 'Quarantine', '1');
+  await ok('createUncategorizedItem', '', 'Cheese');
+  await ok('setBomComponent', 'Cheese', B, 'Milk', '2', 'each');
+  await refusedWith(held, 'assembleFromBomSimple', B, 'Actual', 'Cheese', '1', 'Quarantine', 'Store', 'ASM-1');
+  // Nor counted away by a stock take there (review 2, finding 2).
+  const take = splitCsvLine(await ok('createStockTake', 'Quarantine', '2026-12-11', B))[1];
+  await ok('recordStockTakeCount', take, 'Milk', '0');
+  await refusedWith(held, 'completeStockTake', take, B, 'Actual', '', '', '');
+  // Nor is a held lot used as a reagent in an inspection (finding 3).
+  await ok('createChecklist', B, 'Milk check', 'in-process', 'Milk', '', '');
+  await ok('addCheck', B, 'Milk check', 'Looks right', 'pass-fail', '', '', '');
+  const inspection = (await ok('startInspection', B, 'Actual', 'Milk check', 'Milk', 'Store', '', '1', '2026-12-11', 'Ann')).slice(3);
+  await refusedWith(held, 'useInInspection', B, inspection, 'reagent', 'Yoghurt', 'B-7', 'Quarantine');
+  // Stock reaches the quarantine location only by being held: not moved, bought or received into it (finding 5).
+  const intoQuarantine = /goes to the quarantine location only when held/;
+  await refusedWith(intoQuarantine, 'transferItemsSimple', B, 'Milk', 'Store', 'Quarantine', '1', 'T-2', 'Actual');
+  await refusedWith(intoQuarantine, 'purchaseGoodsOnAccountSimple', B, 'Actual', 'B-2', 'Dairy Co', '', 'Quarantine', 'Milk', '3', '150');
+  await refusedWith(intoQuarantine, 'receiveLot', B, 'Actual', 'LOT-9', 'Yoghurt', 'Quarantine', 'Batch', 'B-9', '2026-12-01', '2026-12-20', '5');
+  await refusedWith(intoQuarantine, 'assembleFromBomSimple', B, 'Actual', 'Cheese', '1', 'Store', 'Quarantine', 'ASM-2');
+  // And the quarantine location is not changed while stock is held there (finding 1).
+  await ok('createAndConfigureLocation', '', 'Cool Room');
+  await refusedWith(/held under NCR-1, NCR-2/, 'setQuarantineLocation', B, 'Cool Room');
   // What a report decides still moves it: released back, scrapped, returned.
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'release', '2', '2026-12-12', '', ''), 'ok,4');
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '2', '2026-12-12', '', ''), 'ok,2');
@@ -177,6 +204,8 @@ test('D-6: stock held at the quarantine location cannot be sold, moved, written 
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-2', 'release', '', '2026-12-12', '', ''), 'ok,0');
   // Stock at an ordinary location is sold as before.
   assert.match(await ok('cashSaleSimple', '', 'Store', 'Milk', '1', '300', ''), /^ok/);
+  // Nothing held: another quarantine location can be named.
+  assert.equal(await ok('setQuarantineLocation', B, 'Cool Room'), 'ok');
 });
 
 test('D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve', async () => {
@@ -872,6 +901,7 @@ test('stock failing its checklist is held at the quarantine location under a non
   await ok('setQuarantineLocation', B, 'Quarantine');
   // It failed: the 20 held under NCR-1, naming what failed.
   assert.equal(await ok('finishInspection', B, 'Actual', 'INSP-1'), 'ok,failed,NCR-1');
+  assert.deepEqual([await onHand('Milk', 'Store'), await onHand('Milk', 'Quarantine')], ['0', '20']);
   assert.equal(await refused('recordInspectionResult', B, 'INSP-1', '1', '3'), 'error,INSP-1 is finished.');
   assert.deepEqual((await rows('getInspection', B, 'INSP-1')).map((r) => [r.check, r.answer, r.passed]), [['1', '7.5', 'no'], ['2', 'pass', 'yes'], ['3', 'Bob', 'yes']]);
   assert.deepEqual((await rows('listInspections', B)).map((r) => [r.inspection, r.status, r.nonconformance]), [['INSP-1', 'failed', 'NCR-1']]);
@@ -949,7 +979,7 @@ test('inspections use instruments in calibration and unexpired reagents; control
   assert.equal(await refused('useInInspection', B, first, 'instrument', 'Probe 2', '', ''), 'error,Probe 2 was due for calibration on 2026-11-28: it cannot be used on 2026-12-10.');
   assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-1', 'Lab'), 'error,Test Strips lot TS-1 expired on 2026-12-05: it cannot be used on 2026-12-10.');
   assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-9', 'Lab'), 'error,No lot TS-9 of Test Strips is held at Lab.');
-  // A lot that is held, but in the lab, not where the batch is inspected.
+  // A lot is used from where it is said to be kept: TS-2 is kept in the lab, not the kitchen.
   assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-2', 'Kitchen'), 'error,No lot TS-2 of Test Strips is held at Kitchen.');
   await ok('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-2', 'Lab');
   await ok('calibrateInstrument', B, 'Probe 2', '2026-09-01', 'pass', 'C-11', 'NATA lab');
@@ -999,7 +1029,7 @@ test('inspections use instruments in calibration and unexpired reagents; control
   assert.deepEqual((await rows('listInstruments', B, '2026-12-12')).map((r) => [r.instrument, r.due, r.status]), [['Probe 2', '', 'out-of-calibration'], ['Scale 1', '', 'never']]);
 });
 
-// Verifies: FR-20k.5, FR-20k.9, FR-20k.11, FR-20k.15, FR-20k.17, FR-20k.18
+// Verifies: FR-20k.5, FR-20k.6, FR-20k.9, FR-20k.11, FR-20k.15, FR-20k.16, FR-20k.17, FR-20k.18, FR-20k.19
 test('a failed calibration puts in doubt only what was tested since the last good one; a good control sample failed holds nothing; the review compares each supplier and flags a rate far below, but not under five inspections', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1053,6 +1083,30 @@ test('a failed calibration puts in doubt only what was tested since the last goo
     ['inspector', 'Hal', '1', '0', '-100', '0', '0', ''],
     ['instrument', 'Probe 4', '2', '0', '-141', '0', '0', ''],
     ['supplier', 'Sea Co', '22', '12', '43', '1', '1', 'control sample missed']]);
+  // The batch's record: the receiving inspections before those in process, the control left out.
+  assert.deepEqual([...new Set((await rows('getBatchRecord', B, 'Fish', 'F-1')).map((r) => r.stage))], ['receiving', 'in-process']);
+  // At the edges: five inspections are enough to flag, and a z of exactly 2, either way, is flagged.
+  for (const [name, ivy, jon, flag] of [['QA Edge High', 'fail', 'pass', 'failure rate high'], ['QA Edge Low', 'pass', 'fail', 'failure rate low']]) {
+    await ok('createBusiness', name, '2026-27', 'sole trader', 'AUD', '', '');
+    await ok('switchSession', name, 'Actual');
+    await ok('createAndConfigureLocation', '', 'Dock');
+    await ok('createAndConfigureLocation', '', 'Hold');
+    await ok('setQuarantineLocation', name, 'Hold');
+    await ok('createUncategorizedItem', '', 'Crate');
+    await ok('createHierarchy', name, 'Batch', 'Items');
+    await ok('receiveLot', name, 'Actual', 'R-1', 'Crate', 'Dock', 'Batch', 'C-1', '2026-07-30', '2027-06-30', '20');
+    await ok('createChecklist', name, 'Crate in', 'receiving', 'Crate', '', '');
+    await ok('addCheck', name, 'Crate in', 'Sealed', 'pass-fail', '', '', '');
+    const one = async (who: string, answer: string) => {
+      const ref = (await ok('startInspection', name, 'Actual', 'Crate in', 'Crate', 'Dock', 'C-1', '1', '2026-08-01', who)).slice(3);
+      await ok('recordInspectionResult', name, ref, '1', answer);
+      await ok('finishInspection', name, 'Actual', ref);
+    };
+    for (let k = 0; k < 5; k++) await one('Ivy', ivy);
+    for (let k = 0; k < 4; k++) await one('Jon', jon);
+    assert.deepEqual((await rows('qualityReview', name, '', '')).filter((r) => r.by === 'inspector').map((r) => [r.name, r.inspections, r.z, r.flags]),
+      [['Ivy', '5', ivy === 'fail' ? '200' : '-200', flag], ['Jon', '4', ivy === 'fail' ? '-224' : '224', '']]);
+  }
 });
 
 test('foreign money is revalued at each month end at that day\'s own rate, through profit or into the reserve as the business chooses, posting only what changed', async () => {
@@ -1163,7 +1217,9 @@ test('a document is kept with an entry, an invoice or an expense claim by its re
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'x.txt', '', '%%%')).body, 'error,The document could not be read.');
   // At most 5 MB of file: one byte more is refused.
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'big.bin', '', Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64'))).body, 'error,A document is at most 5 MB.');
-  assert.deepEqual(readCsv((await ok('listAttachments', B, 'Actual', 'R-77')).slice(3)).map((a) => [a.attachment, a.mediaType, a.size]), [['1 receipt.txt', 'text/plain', '19'], ['2 better scan.pdf', 'application/octet-stream', '19']]);
+  // Given again under the same name, it is kept as another: none is replaced.
+  assert.equal(await ok('attachDocument', B, 'Actual', 'R-77', 'receipt.txt', 'text/plain', receipt), 'ok,3 receipt.txt');
+  assert.deepEqual(readCsv((await ok('listAttachments', B, 'Actual', 'R-77')).slice(3)).map((a) => [a.attachment, a.mediaType, a.size]), [['1 receipt.txt', 'text/plain', '19'], ['2 better scan.pdf', 'application/octet-stream', '19'], ['3 receipt.txt', 'text/plain', '19']]);
   assert.equal(await ok('getAttachment', B, 'Actual', 'R-77', '1 receipt.txt'), `ok,receipt.txt,text/plain,${receipt}`);
 });
 

@@ -123,29 +123,47 @@ Each requirement of *Functional Specification* (`docs/spec-functional.md`)
 is numbered where it is stated, `[FR-<section>.<n>]` after its words: one
 thing a test can check. A numbered section is a heading `## 20j. `,
 `## 3. ` or `### 3.1 `; a section's statements each end in its tag, so
-nothing it says goes untested. Each test says which it verifies: a unit
-test by the comment just before it, `// Verifies: FR-20j.1, FR-20j.2`; a
-standalone test (shared-fixtures/tests) or a tutorial
-(shared-fixtures/*-tutorial-steps.csv) by a line of the comments heading
-it, `# Verifies: FR-20j.3`.
+nothing it says goes untested. Numbers run from 1 in each section, in
+order. Each test says which it verifies:
+
+- a unit test by the last line comment just before it, `// Verifies:
+  FR-20j.1, FR-20j.2`, a list of requirements and nothing else, going
+  on over the next lines while one ends in a comma; a note goes above it;
+- a standalone test (shared-fixtures/tests) or a tutorial
+  (shared-fixtures/*-tutorial-steps.csv) by a line of the comments heading
+  it: `# Verifies: FR-20j.3` for what it checks on the path `make test`
+  runs, the API's, and `# Verifies in the browser: FR-20j.4` for what only
+  its browser steps (`Page Shows` and the like, skipped on that path)
+  check, which `make test-steps-browser` runs.
+
+Only the first counts toward a requirement being verified. The matrix
+shows both.
 
 `make check-traceability` (`scripts/check-traceability.mts` over
 `scripts/traceability.ts`, a gate of `make check-manual`) fails when:
 
-- a requirement is verified by no test that always runs (a unit test
-  counts as the defect gate counts one: a plain `test(…)` at the top of
-  its file, never skipped);
+- a requirement is verified by no test that `make test` runs. A unit test
+  counts as the defect gate counts one: a plain `test(…)` at the top of a
+  .test.ts file, never skipped. Its `test` must be node:test's, and its
+  function must not be empty;
+- a standalone test cites requirements under `Verifies:` but has no row
+  that checks something on the API path: none of its steps has a check,
+  or they are browser-only or skipped;
+- a citation is not a list of requirements, or a `Verifies:` comment is
+  not the last comment just before a test;
 - a test cites a requirement there is not;
-- a requirement is given twice, or numbered outside its section, or is
-  in no numbered section (under a `####` heading or an unnumbered one);
-- a tag is not of the form, as `[FR-1.3 ]`;
+- a requirement is given twice, out of order, or numbered outside its
+  section, or is in no numbered section (under an unnumbered `##`);
+- a tag is not of the form, as `[FR-1.3 ]` or `[FR-1.03]`;
 - a heading starting with a number is of neither form, as `## 3: Odd`;
 - words of a numbered section that has tags follow its last tag in a
-  paragraph, or make a paragraph with none;
+  paragraph, or make a paragraph with none, under any heading within the
+  section that is not itself numbered;
+- a numbered section that has tags holds a code block;
 - docs/traceability-matrix.md, the matrix of each requirement, its whole
   words and its tests, is not as `make traceability` writes it.
 
-Code blocks are passed over: nothing in one is a heading or a tag. Its own
+Elsewhere code blocks (fenced by ``` or ~~~) are passed over: nothing in one is a heading or a tag. Its own
 tests are `scripts/check-traceability.test.ts` (`make test-unit-gates`),
 each case refused for its own reason only.
 
@@ -288,11 +306,11 @@ each to be done as its own change:
 
 ### D-6: stock held at the quarantine location could still be sold, moved, written off or used from there
 
-- **Found:** 28 December 2026, checking the tests of FR-20j.3 against the independent review of numbered requirements.
+- **Found:** 28 December 2026, checking the tests of FR-20j.3 against the independent review of numbered requirements; found again, by more routes, by review 2 of traceability (docs/reviews/traceability-review-2.md, findings 1 to 5) after the first fix.
 - **Severity:** critical.
-- **What happened:** holding stock moves it to the quarantine location, so it is no longer on hand where it was. But the quarantine location is a location like any other: a sale, a transfer, a write-off or a use of lots made *at* it was accepted, so held stock could leave quarantine without the report deciding what became of it.
-- **Cause:** nothing checked, when stock left a location, whether that location was the quarantine location.
-- **Impact on records:** in any business with a quarantine location (from commit 9c267d9, 27 December 2026), a sale, transfer, write-off, dispatch, issue or use of lots made at that location took held stock without its nonconformance report recording it; the report still shows it held. To find them, list the entries of the quarantine location's products other than `NCR-…` entries.
-- **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`); seen to fail with a sale at the quarantine location answered `ok` (commit eb72ce6).
-- **Fixed by:** `require-on-hand`, through which every sale, transfer, write-off, dispatch, issue and assembly takes stock, refuses at the quarantine location all but a release, a scrapping or a return (`quarantined?`); `consume-lots` refuses to use lots there.
+- **What happened:** holding stock moves it to the quarantine location, so it is no longer on hand where it was. But the quarantine location was a location like any other, so held stock could leave quarantine without its report recording what became of it. A sale, transfer, write-off, dispatch, issue, assembly or use of lots made *at* it was accepted. So were a stock take counting it differently, a held lot used as a reagent in an inspection, and naming another quarantine location while stock was held (which left the held stock at an ordinary location). Stock could also be bought, received, moved or assembled *into* it, pooled with held stock under no report.
+- **Cause:** nothing checked, when stock left or reached a location, whether that location was the quarantine location. The first fix checked only the routes through `require-on-hand` and `consume-lots`.
+- **Impact on records:** in any business with a quarantine location (from commit 9c267d9, 27 December 2026), stock may have left it by these routes without its nonconformance report recording it, and the report still shows it held. Stock may also have reached it outside any report. And if the quarantine location was changed with stock held, the reports name the old one. To find them, list the entries of the quarantine location's products other than `NCR-…` entries.
+- **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`). Seen to fail with a sale at the quarantine location answered `ok` (commit eb72ce6). With review 2's routes added, seen to fail again with each of these answered `ok`: the stock take, the reagent, the transfer, purchase, lot and assembly into the quarantine location, and the change of quarantine location.
+- **Fixed by:** at the quarantine location (`quarantined?`), `require-on-hand` refuses all but a release (a rework is one), a scrapping or a return; every sale, transfer, write-off, dispatch, issue and assembly takes stock through it. `consume-lots` and `useInInspection` refuse to use lots there. `stock-take` refuses a count there that differs from what is held. `require-not-into-quarantine` refuses a purchase, a receipt, a transfer or an assembly into it. `setQuarantineLocation` refuses another location while any report holds stock. An opening correction carried forward at year end is left as it is, since it states again stock already there.
 - **Status:** fixed.

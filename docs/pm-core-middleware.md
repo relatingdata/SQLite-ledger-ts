@@ -1335,10 +1335,19 @@ Location of the business; `quarantine-location` refuses without one). It
 moves the stock there (`quality-move`, `NCR-<n>-HOLD`), so it is no
 longer on hand where it was; a lot keeps its dimension, so lot use
 (`consume-lots`) passes it over. At the quarantine location
-(`quarantined?`) `require-on-hand`, through which every sale, transfer,
-write-off, dispatch, issue and assembly takes stock, refuses all but a
-release, a scrapping or a return, and `consume-lots` refuses to use lots,
-so held stock leaves only as its report decides (D-6). It
+(`quarantined?`):
+
+- `require-on-hand`, through which every sale, transfer, write-off,
+  dispatch, issue and assembly takes stock, refuses all but a release (a
+  rework is one), a scrapping or a return;
+- `consume-lots`, and `useInInspection` for a reagent, refuse to use lots;
+- `stock-take` refuses a count that differs from what is held.
+
+Stock reaches the quarantine location only by being held:
+`require-not-into-quarantine` refuses a purchase, a receipt (`stock-receipt`),
+a transfer or an assembly into it. `setQuarantineLocation` refuses
+another location while any report holds stock. So held stock leaves only
+as its report decides (D-6). Holding stock
 opens a Nonconformance, `NCR-<n>` under Nonconformances: Item, Location
 (where from), Lot, Quantity, Held, Date, Description, Status open, and
 its Inspection and Supplier when known. `disposeNonconformance` records
@@ -1347,7 +1356,7 @@ what becomes of all or part of what is held, a Disposition (`Disposition
 `NCR-<n>-<DISPOSITION>-<k>`): release (used as is, or passed when
 inspected again) and rework move it back to where it came from
 (`quality-move`); scrap writes it off (`quality-scrap`); return sends it
-to the supplier, the report's unless one is named (`supplier-return`).
+to the supplier, the report's unless one is named (`supplier-return`); stock held by hand has none, so a return of it names one.
 Held goes down by the quantity and the report closes at nil; more than
 is held, or anything on a closed report, is refused.
 `listNonconformances` lists the reports, latest first, with what became
@@ -1409,7 +1418,7 @@ inspection's answers show each answer given more than once, how often and
 the first given.
 
 Tests (*Testing: Unit*, "Running the tests"):
-- "quality-review" (`shared-fixtures/tests/quality-review.csv`, by `make test-steps`)
+- "quality-review" (`shared-fixtures/tests/quality-review.csv`, by `make test-steps`; what it shows on the screens by `make test-steps-browser`)
 - "inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits" (`backend/test/core-api.test.ts`)
 - "a failed calibration puts in doubt only what was tested since the last good one; a good control sample failed holds nothing; the review compares each supplier and flags a rate far below, but not under five inspections" (`backend/test/core-api.test.ts`)
 

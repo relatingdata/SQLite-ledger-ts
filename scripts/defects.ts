@@ -23,14 +23,122 @@ export interface Found {
   /** The requirements its comment says it verifies (`// Verifies: FR-…`,
    *  just before it; scripts/traceability.ts). */
   verifies: string[];
+  /** Whether its function does nothing: no statement at all. */
+  empty: boolean;
+  /** Whether `test` is node:test's own: imported from it, and not declared
+   *  again in the file. */
+  nodeTest: boolean;
+  /** The lines (from 1) of its citation. */
+  citedOn: number[];
+  /** What is wrong with its citation, when something is. */
+  miscited?: string;
 }
 
-/** The requirements the comment just before a statement says it verifies:
- *  only the last comment before it, so one above a test commented out or
- *  above another comment is not taken for it. */
-function verifiesOf(text: string, node: ts.Node): string[] {
-  const ranges = (ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []).slice(-1);
-  return ranges.flatMap((r) => [...text.slice(r.pos, r.end).matchAll(/Verifies:([^\n]*)/g)].flatMap((m) => m[1].match(/FR-[0-9a-z.]+\.\d+/g) ?? []));
+/** A requirement's identifier: FR-, its section (a number, a letter or a
+ *  .number after it), then .n; no number begins with 0. */
+export const ID = 'FR-[1-9]\\d*[a-z]?(?:\\.[1-9]\\d*)?\\.[1-9]\\d*';
+const LIST = new RegExp(`^\\s*${ID}(?:\\s*,\\s*${ID})*\\s*(,?)\\s*$`);
+
+/** A citation read from comment lines, each without its comment mark: the
+ *  line `Verifies: FR-…, FR-…`, continued on the next lines while one ends
+ *  in a comma; the lines it took (indexes into lines), and what is wrong
+ *  with it, if anything. `label` is the word before the colon. */
+export function citation(lines: string[], label = 'Verifies'): { ids: string[]; took: number[]; wrong?: string } | undefined {
+  const at = lines.findIndex((l) => new RegExp(`^\\s*${label}:`).test(l));
+  if (at < 0) return undefined;
+  const ids: string[] = [];
+  const took: number[] = [];
+  let rest = lines[at].replace(new RegExp(`^\\s*${label}:`), '');
+  for (let k = at; ; ) {
+    took.push(k);
+    const m = rest.match(LIST);
+    if (!m) return { ids, took, wrong: `"${lines[k].trim()}" is not a list of requirements: ${label}: FR-<section>.<n>, …` };
+    ids.push(...rest.split(',').map((x) => x.trim()).filter((x) => x !== ''));
+    if (m[1] !== ',') return { ids, took };
+    k += 1;
+    if (k >= lines.length) return { ids, took, wrong: `The citation ends in a comma with nothing after it.` };
+    rest = lines[k];
+  }
+}
+
+/** The run of // line comments just before a statement (no blank line
+ *  between them, nor between the last and the statement). */
+function commentBlock(text: string, node: ts.Node): { lines: string[]; first: number }[] {
+  const ranges = ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [];
+  const block: ts.CommentRange[] = [];
+  let next = node.getStart();
+  for (let k = ranges.length - 1; k >= 0; k--) {
+    const r = ranges[k];
+    if (r.kind !== ts.SyntaxKind.SingleLineCommentTrivia || (text.slice(r.end, next).match(/\n/g) ?? []).length !== 1 || /\S/.test(text.slice(r.end, next))) break;
+    block.unshift(r);
+    next = r.pos;
+  }
+  if (block.length === 0) return [];
+  const lineOf = (pos: number) => text.slice(0, pos).split('\n').length;
+  return [{ lines: block.map((r) => text.slice(r.pos + 2, r.end)), first: lineOf(block[0].pos) }];
+}
+
+/** The lines (from 1) on which a comment of a file says `Verifies:`: every
+ *  comment before or after a node of the parsed file, so text in a string
+ *  or a template is not taken for one. */
+export function citingLines(file: string, text: string): number[] {
+  const kind = /\.m?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const seen = new Set<number>();
+  const out: number[] = [];
+  const take = (rs: ts.CommentRange[] | undefined) => {
+    for (const r of rs ?? []) {
+      if (seen.has(r.pos)) continue;
+      seen.add(r.pos);
+      const first = text.slice(0, r.pos).split('\n').length;
+      text.slice(r.pos, r.end).split('\n').forEach((l, k) => { if (/Verifies:/.test(l)) out.push(first + k); });
+    }
+  };
+  const visit = (n: ts.Node): void => {
+    take(ts.getLeadingCommentRanges(text, n.pos));
+    take(ts.getTrailingCommentRanges(text, n.end));
+    n.getChildren(source).forEach(visit);
+  };
+  visit(source);
+  return out;
+}
+
+/** Whether a file's `test` is node:test's: imported from it and not
+ *  declared again at its top. */
+function ownTest(source: ts.SourceFile): boolean {
+  let imported = false;
+  let declared = false;
+  for (const st of source.statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier) && st.moduleSpecifier.text === 'node:test') {
+      const b = st.importClause?.namedBindings;
+      if (b && ts.isNamedImports(b) && b.elements.some((e) => e.name.text === 'test' && (e.propertyName?.text ?? 'test') === 'test')) imported = true;
+    } else if (ts.isFunctionDeclaration(st) && st.name?.text === 'test') declared = true;
+    else if (ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === 'test')) declared = true;
+    else if (ts.isImportDeclaration(st) && st.importClause?.namedBindings && ts.isNamedImports(st.importClause.namedBindings)
+             && st.importClause.namedBindings.elements.some((e) => e.name.text === 'test')) declared = true;
+  }
+  return imported && !declared;
+}
+
+/** Whether a test's function has no statement. */
+function emptyFn(fn: ts.Expression | undefined): boolean {
+  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return false;
+  return ts.isBlock(fn.body) && fn.body.statements.length === 0;
+}
+
+/** The requirements the comments just before a statement say it verifies,
+ *  the lines they are on, and what is wrong with the citation: the citation
+ *  is the last of the run of line comments touching the statement, so one
+ *  parted from it by a blank line, another comment or a test commented out
+ *  is not taken for it. */
+function verifiesOf(text: string, node: ts.Node): { ids: string[]; lines: number[]; wrong?: string } {
+  const [block] = commentBlock(text, node);
+  const c = block && citation(block.lines);
+  if (!c) return { ids: [], lines: [] };
+  const lines = c.took.map((k) => block.first + k);
+  // Last, so a test commented out, or a note, between it and its test is not passed over.
+  if (!c.wrong && c.took[c.took.length - 1] !== block.lines.length - 1) return { ids: [], lines, wrong: 'A Verifies: is the last comment before its test: a note goes above it.' };
+  return { ids: c.ids, lines, wrong: c.wrong };
 }
 
 /** The name a call gives its test: the text of a plain string, or the start
@@ -80,6 +188,7 @@ export function testsIn(file: string, text: string): Found[] {
   const kind = /\.m?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const found: Found[] = [];
+  const nodeTest = ownTest(source);
   const visit = (n: ts.Node): void => {
     if (ts.isCallExpression(n)) {
       const callee = n.expression;
@@ -91,8 +200,9 @@ export function testsIn(file: string, text: string): Found[] {
           const topLevel = ts.isExpressionStatement(n.parent) && ts.isSourceFile(n.parent.parent);
           const options = n.arguments.length >= 3 ? n.arguments[1] : undefined;
           const fn = n.arguments[n.arguments.length - 1];
+          const cited = verifiesOf(text, ts.isExpressionStatement(n.parent) ? n.parent : n);
           found.push({ name: named.name, file, runs: named.plain && plainTest && topLevel && !skips(options) && !skipsItself(fn),
-                       verifies: verifiesOf(text, ts.isExpressionStatement(n.parent) ? n.parent : n) });
+                       verifies: cited.ids, citedOn: cited.lines, miscited: cited.wrong, empty: emptyFn(fn), nodeTest });
         }
       }
     }
