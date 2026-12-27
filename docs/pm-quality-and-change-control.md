@@ -58,6 +58,17 @@ takes the same risk-based approach, and Annex 11 is being revised.
 7. **Approval.** The owner of the system reads the pull request, its run
    and its review, and merges it. That merge is the change's approval.
 
+### Until the system is first deployed
+
+Until the system is first used in earnest, on the owner's instruction of
+28 December 2026 ("proceed on main until deployed in anger"), steps 5 and
+7 are left out: changes are made on `main` directly, each commit pushed
+and its run of continuous integration seen to pass before the next piece
+of work is called done. Steps 1 to 4 and the defect procedure hold in
+full, and step 6 for each piece of work large enough to be worth it, its
+report under docs/reviews/. From the first deployment every change takes
+all seven steps, and `main` is protected on GitHub.
+
 ### What enforces each step
 
 | Step | Enforced by |
@@ -112,7 +123,8 @@ The software does not yet meet the standards above in these respects,
 each to be done as its own change:
 
 - **`main` protected on GitHub** (step 5), which the repository cannot
-  set itself.
+  set itself, at the first deployment ("Until the system is first
+  deployed").
 - **Requirements numbered and traced.** Each requirement of the
   Functional Specification to have an identifier, each test to name the
   requirements it verifies, and a gate to fail on a requirement with no
