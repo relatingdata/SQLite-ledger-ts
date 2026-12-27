@@ -2258,7 +2258,7 @@
                      const which = (v.showInspection ?? '').trim();
                      if (!which) throw new Error(t('Choose the inspection.'));
                      const checks = await getInspection(asBusinessName(c.business), which);
-                     return { title: which, lines: checks.map((x) => ({ label: `${x.check}. ${x.question}${x.limits && x.limits !== 'pass-fail' && x.limits !== 'text' ? ` (${x.limits.trim()})` : ''}`, value: x.answer ? `${x.answer} \u2014 ${x.passed === 'yes' ? t('pass') : t('fail')}` : t('not answered') })), note: '' };
+                     return { title: which, lines: checks.map((x) => ({ label: `${x.check}. ${x.question}${x.limits && x.limits !== 'pass-fail' && x.limits !== 'text' ? ` (${x.limits.trim()})` : ''}`, value: x.answer ? `${x.answer} \u2014 ${x.passed === 'yes' ? t('pass') : t('fail')}${x.times > 1 ? ` (${t('answered')} ${x.times} ${t('times; first')} ${x.first})` : ''}` : t('not answered') })), note: '' };
                    }")
           (Doc . "/** An inspection's checks and answers (showInspection). */"))
         (loanScheduleOf :Behaviour
@@ -2522,7 +2522,7 @@
           (Code . "async (c) =>
                      (await listExpenseClaims(asBusinessName(c.business), asLedgerName(c.ledger))).map((r) => ({
                        key: r.claim, title: r.claim, values: {}, options: {}, readonly: true,
-                       cells: { claim: r.claim, employee: r.employee, payee: r.payee, expense: r.expense, amount: money(r.amountMinor), date: r.date, receipt: r.receipt, status: t(r.status) },
+                       cells: { claim: r.claim, employee: r.employee, payee: r.payee, expense: r.expense, amount: money(r.amountMinor), date: r.date, receipt: r.receipt, status: t(r.status), reason: r.reason },
                      }))")
           (Doc . "/** The ledger's expense claims and where each stands. */"))
         (fixedAssets :Behaviour
@@ -8203,17 +8203,19 @@
         (Client . getInspection)
         (Do . (lambda (businessName inspectionRef)
                 ;; An inspection's checks with their answers: number,
-                ;; question, limits, answer and whether it passed.
+                ;; question, limits, answer, whether it passed, how many
+                ;; times it was answered and the first answer given.
                 (let* ((i (inst session businessName 'undefined))
                        (x (inspection i inspectionRef)))
-                  (tuple 'table (list #"check" #"question" #"limits" #"answer" #"passed")
+                  (tuple 'table (list #"check" #"question" #"limits" #"answer" #"passed" #"times" #"first")
                          (lists:map (lambda (ch)
                                       (let ((r (child (id x) (cat (list #"Result " (value-or (id ch) #"Order" #""))))))
                                         (list (value-or (id ch) #"Order" #"") (value-or (id ch) #"Question" #"")
                                               (case (value-or (id ch) #"Check Kind" #"") (#"measure" (cat (list (value-or (id ch) #"Lower Limit" #"") #" to " (value-or (id ch) #"Upper Limit" #"") #" " (value-or (id ch) #"Unit" #"")))) (k k))
-                                              (if (=:= r 'undefined) #"" (value-or (id r) #"Answer" #"")) (if (=:= r 'undefined) #"" (value-or (id r) #"Passed" #"")))))
+                                              (if (=:= r 'undefined) #"" (value-or (id r) #"Answer" #"")) (if (=:= r 'undefined) #"" (value-or (id r) #"Passed" #""))
+                                              (if (=:= r 'undefined) #"0" (value-or (id r) #"Times Answered" #"0")) (if (=:= r 'undefined) #"" (value-or (id r) #"First Answer" #"")))))
                                     (checks-of (related (id x) #"Checklist")))))))
-        (Reads . "(f): { check: number; question: string; limits: string; answer: string; passed: string } => ({ check: Number(f.check), question: f.question, limits: f.limits, answer: f.answer, passed: f.passed })")
+        (Reads . "(f): { check: number; question: string; limits: string; answer: string; passed: string; times: number; first: string } => ({ check: Number(f.check), question: f.question, limits: f.limits, answer: f.answer, passed: f.passed, times: Number(f.times), first: f.first })")
         (Takes . "business: BusinessName, inspection: string")
         (- :Parameter (Name . business))
         (- :Parameter (Name . inspection)))
@@ -9899,15 +9901,15 @@
         (Do . (lambda (businessName ledger)
                 ;; The ledger's expense claims, newest first: each name,
                 ;; employee, who was paid, expense, amount, tax code, day,
-                ;; receipt and status (submitted, approved, declined,
-                ;; reimbursed).
+                ;; receipt, status (submitted, approved, declined,
+                ;; reimbursed) and, when declined, why.
                 (let ((i (inst session businessName ledger)))
-                  (tuple 'table (list #"claim" #"employee" #"payee" #"expense" #"amountMinor" #"taxCode" #"date" #"receipt" #"status")
+                  (tuple 'table (list #"claim" #"employee" #"payee" #"expense" #"amountMinor" #"taxCode" #"date" #"receipt" #"status" #"reason")
                          (lists:map (lambda (c) (list (name c) (value-or (id c) #"Employee" #"") (value-or (id c) #"Payee" #"") (value-or (id c) #"Expense" #"")
                                                       (value-or (id c) #"Amount" #"0") (value-or (id c) #"Tax Code" #"") (value-or (id c) #"Date" #"")
-                                                      (value-or (id c) #"Receipt" #"") (value-or (id c) #"Status" #"")))
+                                                      (value-or (id c) #"Receipt" #"") (value-or (id c) #"Status" #"") (value-or (id c) #"Declined Because" #"")))
                                     (lists:reverse (things (id (expense-claims-root i)) #"Expense Claim")))))))
-        (Reads . "(f): { claim: string; employee: string; payee: string; expense: string; amountMinor: number; taxCode: string; date: string; receipt: string; status: string } => ({ claim: f.claim, employee: f.employee, payee: f.payee, expense: f.expense, amountMinor: Number(f.amountMinor), taxCode: f.taxCode, date: f.date, receipt: f.receipt, status: f.status })")
+        (Reads . "(f): { claim: string; employee: string; payee: string; expense: string; amountMinor: number; taxCode: string; date: string; receipt: string; status: string; reason: string } => ({ claim: f.claim, employee: f.employee, payee: f.payee, expense: f.expense, amountMinor: Number(f.amountMinor), taxCode: f.taxCode, date: f.date, receipt: f.receipt, status: f.status, reason: f.reason })")
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
@@ -24586,7 +24588,7 @@
         (Template . forms)
         (Title . "Expense Claims")
         (- :Section
-          (Columns . "claim=Claim employee=Employee payee=Paid_to expense=Expense amount=Amount date=Date receipt=Receipt status=Status")
+          (Columns . "claim=Claim employee=Employee payee=Paid_to expense=Expense amount=Amount date=Date receipt=Receipt status=Status reason=Why_declined")
           (Each . expenseClaimRows)
           ("Empty Text" . "No expense claims yet.")
           (Name . claimList)

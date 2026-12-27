@@ -10,7 +10,7 @@ import ts from 'typescript';
 
 const PARTS = ['Found', 'Severity', 'What happened', 'Cause', 'Impact on records', 'Test', 'Fixed by', 'Status'];
 /** Where a defect's test may be: the unit test files. */
-const TEST_DIRS = ['backend/test', 'backend/scripts', 'frontend/test', 'scripts'];
+export const TEST_DIRS = ['backend/test', 'backend/scripts', 'frontend/test', 'scripts'];
 
 /** A test, or something that looks like one, found in a test file. */
 export interface Found {
@@ -20,6 +20,15 @@ export interface Found {
   /** A plain `test('<name>', …)` at the top of its file, never skipped:
    *  the only way a defect's test counts as there and run. */
   runs: boolean;
+  /** The requirements its comment says it verifies (`// Verifies: FR-…`,
+   *  just before it; scripts/traceability.ts). */
+  verifies: string[];
+}
+
+/** The requirements a comment just before a statement says it verifies. */
+function verifiesOf(text: string, node: ts.Node): string[] {
+  const ranges = ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [];
+  return ranges.flatMap((r) => [...text.slice(r.pos, r.end).matchAll(/Verifies:([^\n]*)/g)].flatMap((m) => m[1].match(/FR-[0-9a-z.]+\.\d+/g) ?? []));
 }
 
 /** The name a call gives its test: the text of a plain string, or the start
@@ -65,7 +74,7 @@ function skipsItself(fn: ts.Expression | undefined): boolean {
 
 /** Every test-like call in a file: test, it or describe, with .skip, .todo
  *  or .only or none, at any depth. */
-function testsIn(file: string, text: string): Found[] {
+export function testsIn(file: string, text: string): Found[] {
   const kind = /\.m?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const found: Found[] = [];
@@ -80,7 +89,8 @@ function testsIn(file: string, text: string): Found[] {
           const topLevel = ts.isExpressionStatement(n.parent) && ts.isSourceFile(n.parent.parent);
           const options = n.arguments.length >= 3 ? n.arguments[1] : undefined;
           const fn = n.arguments[n.arguments.length - 1];
-          found.push({ name: named.name, file, runs: named.plain && plainTest && topLevel && !skips(options) && !skipsItself(fn) });
+          found.push({ name: named.name, file, runs: named.plain && plainTest && topLevel && !skips(options) && !skipsItself(fn),
+                       verifies: verifiesOf(text, ts.isExpressionStatement(n.parent) ? n.parent : n) });
         }
       }
     }
@@ -91,7 +101,7 @@ function testsIn(file: string, text: string): Found[] {
 }
 
 /** Every test-like call in the test files of a repository. */
-function tests(root: string): Found[] {
+export function tests(root: string): Found[] {
   const found: Found[] = [];
   for (const d of TEST_DIRS) {
     const dir = path.join(root, d);

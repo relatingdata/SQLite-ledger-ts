@@ -117,6 +117,72 @@ Severity: **critical**, the books or quality records are wrong or can be
 changed unseen; **major**, a control does not work, though no record is
 wrong; **minor**, anything else.
 
+## Requirements and their tests
+
+Each requirement of *Functional Specification* (`docs/spec-functional.md`)
+is numbered where it is stated, `[FR-<section>.<n>]` after its words: one
+thing a test can check. Each test says which it verifies: a unit test by a
+comment just before it, `// Verifies: FR-20j.1, FR-20j.2`; a standalone
+test or tutorial by a line of its header, `# Verifies: FR-20j.3`.
+`make check-traceability` (`scripts/check-traceability.mts` over
+`scripts/traceability.ts`, a gate of `make check-manual`) fails when a
+requirement is verified by no test that always runs (a unit test counts as
+the defect gate counts one: a plain `test(…)` at the top of its file, never
+skipped), when a test cites a requirement there is not, when one is given
+twice or numbered outside its section, and when docs/traceability-matrix.md,
+the matrix of each requirement, its words and its tests, is not as
+`make traceability` writes it. Its own tests are
+`scripts/check-traceability.test.ts` (`make test-unit-gates`).
+
+Sections are numbered one at a time. A section with no requirement
+numbered yet is listed below, and the gate fails on one that is neither
+numbered nor listed, on one listed that is numbered, and when the count is
+wrong. Numbering a section is a change of its own: its statements tagged,
+each made one thing a test can check, and a test added for any that none
+checks.
+
+### Sections not yet numbered (39)
+
+- 1. Purpose and principles
+- 2. Businesses, ledgers, users and sessions
+- 3.1. The chart
+- 3.2. Product accounts: one account per product
+- 3.3. Quantities, commitments and storage
+- 4. The journal
+- 5. Business events and their postings
+- 5.1. Common rules for trading
+- 6. Contacts and people
+- 7. Locations, hierarchies and rules
+- 8. Items
+- 9. Buying and selling
+- 10. Stock
+- 11. Invoices, receipts and payments
+- 12. Approval batches
+- 13. Banking
+- 14. Foreign currency
+- 15. Taxes on sales and purchases
+- 16. Payroll
+- 17. Jobs, projects and shipping
+- 18. Fixed assets and depreciation
+- 19. Bad and doubtful debts
+- 20. Loans and interest
+- 20e. The online shop
+- 20d. The statement of cash flows
+- 20c. Landed costs
+- 20b. Price lists
+- 20a. Gross profit and stock turns
+- 21. Prepayments, accruals and the change of ledgers
+- 22. Fringe benefits tax
+- 23. Business income tax
+- 24. Periods and the year end
+- 25. Reports
+- 26. Languages, vocabulary, users and tools
+- 27. Screens
+- 28. Acceptance scenarios
+- 28.1. The four tutorials
+- 28.2. The standalone scenarios
+- 28.3. Scenarios checked directly against the calls
+
 ## What is still open
 
 The software does not yet meet the standards above in these respects,
@@ -125,10 +191,8 @@ each to be done as its own change:
 - **`main` protected on GitHub** (step 5), which the repository cannot
   set itself, at the first deployment ("Until the system is first
   deployed").
-- **Requirements numbered and traced.** Each requirement of the
-  Functional Specification to have an identifier, each test to name the
-  requirements it verifies, and a gate to fail on a requirement with no
-  test.
+- **Requirements numbered:** the sections still listed in
+  "Sections not yet numbered".
 - **The person is the signed-in user.** An inspection's inspector, a
   calibration's maker and a disposition's decider are typed names; they
   are to be the signed-in user.
@@ -205,3 +269,14 @@ each to be done as its own change:
 - **Test:** `D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail` (`scripts/check-defects.test.ts`); seen to fail with "not refused: commented out after a regular expression with quotes" (commit 8180cf5).
 - **Fixed by:** the test files parsed with TypeScript (`scripts/defects.ts`): only a plain `test(…)` at the top of its file, with a name of one plain string and nothing that skips it, counts as a defect's test, and every test, `it` or `describe` whose name starts `D-<n>: ` needs an entry; an entry's Test refused when it says it was not or never seen to fail, and its Fixed by checked against its Status. The gate's own tests, `scripts/check-defects.test.ts`, each refused for its own reason.
 - **Status:** fixed.
+
+### D-6: stock held at the quarantine location could still be sold, moved, written off or used from there
+
+- **Found:** 28 December 2026, checking the tests of FR-20j.3 against the independent review of numbered requirements.
+- **Severity:** critical.
+- **What happened:** holding stock moves it to the quarantine location, so it is no longer on hand where it was. But the quarantine location is a location like any other: a sale, a transfer, a write-off or a use of lots made *at* it was accepted, so held stock could leave quarantine without the report deciding what became of it.
+- **Cause:** nothing checked, when stock left a location, whether that location was the quarantine location.
+- **Impact on records:** in any business with a quarantine location (from commit 9c267d9, 27 December 2026), a sale, transfer, write-off, dispatch, issue or use of lots made at that location took held stock without its nonconformance report recording it; the report still shows it held. To find them, list the entries of the quarantine location's products other than `NCR-…` entries.
+- **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`); seen to fail with a sale at the quarantine location answered `ok`.
+- **Fixed by:** not yet.
+- **Status:** open.

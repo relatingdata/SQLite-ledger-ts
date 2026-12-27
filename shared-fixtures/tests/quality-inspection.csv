@@ -5,6 +5,7 @@
 # ($4.50 written off) and the other 15 returned to Dairy Co, which then
 # owes $24.75 back ($22.50 and the $2.25 of GST claimed on them): it is
 # owed $8.25 for the five kept.
+# Verifies: FR-20j.1, FR-20j.2, FR-20j.3, FR-20j.4
 "Include","../common/business.csv"
 "Include","../common/location.csv"
 "Create Location","${business}","Quarantine","@api"

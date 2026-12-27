@@ -949,79 +949,88 @@ stock); a ratio is blank when it would divide by nothing.
 
 An instrument can be used in an inspection only while it is in
 calibration on the inspection's day: its latest calibration passed and
-has not fallen due. A reagent, an item kept in lots, can be used only
-from a lot held where it is used and not expired by that day. When an
+has not fallen due; one never calibrated, overdue or failed is refused.
+[FR-20k.1] A reagent, an item kept in lots, can be used only from a lot
+held where it is used and not expired by that day. [FR-20k.2] When an
 instrument fails a calibration, every inspection it was used in since
-its last good calibration is listed, to be tested again. A batch's
-record lists its inspections before (receiving), during (in-process) and
-after (final, monitoring), each with what it used.
+its last good calibration is listed, to be tested again. [FR-20k.3] A
+batch's record lists its inspections before (receiving), during
+(in-process) and after (final, monitoring), each with what it used,
+control samples left out. [FR-20k.4]
 
 A control sample, whose outcome is known, is given to an inspector as
-ordinary stock; finished, it holds nothing and its outcome is kept: a
-good sample failed is a false positive, a bad one passed a false
-negative. Each answer counts how often it was given and whether a fail
-became a pass. The review compares each inspector's, instrument's,
-checklist's and supplier's failure rate with that of all inspections
-(z = (failed - n p) / sqrt(n p (1 - p))) and flags a rate far above or
-below (z at least 2 either way, five or more inspections), a control
-sample missed, two or more answers changed to pass, and more than half
-of five or more readings within a tenth of their range of a limit.
+ordinary stock, listed like any other inspection; finished, it holds
+nothing and its outcome is kept: a good sample failed is a false
+positive, a bad one passed a false negative. [FR-20k.5] Each answer
+counts how often it was given and keeps the first, and whether a fail
+became a pass. [FR-20k.6] The review compares each inspector's,
+instrument's, checklist's and supplier's failure rate with that of all
+inspections (z = (failed - n p) / sqrt(n p (1 - p))) and flags a rate
+far above or below (z at least 2 either way, five or more inspections),
+a control sample missed, two or more answers changed to pass, and more
+than half of five or more readings within a tenth of their range of a
+limit. [FR-20k.7]
 
 ## 20j. Quality: inspections and held stock
 
 The business writes its own checklists, each of a stage (receiving,
 in-process, final, monitoring) and for an item, supplier or location;
-each check a pass or fail, a measure within limits, or a note. Stock is
-inspected against a checklist, each check answered (a measure outside
-its limits, or a fail, fails it; answering again replaces the answer),
-and the inspection finished once every check is answered. A failed
-inspection, or a hold by hand with a reason, moves the stock (of a lot,
-when it is kept in lots) to the business's quarantine location under a
-numbered nonconformance report, so it can no longer be sold, picked or
-used. What becomes of it is recorded on the report, all or part at a
-time: released or reworked back to where it came from, scrapped as a
-write-off at cost, or returned to the supplier, who then owes the cost
-and the tax claimed on it. A report closes when nothing is left held;
-nothing is removed.
+each check a pass or fail, a measure within limits, or a note. [FR-20j.1]
+Stock is inspected against a checklist, each check answered (a measure
+outside its limits, or a fail, fails it; answering again replaces the
+answer), and the inspection finished once every check is answered.
+[FR-20j.2] A failed inspection, or a hold by hand with a reason, moves the
+stock (of a lot, when it is kept in lots) to the business's quarantine
+location under a numbered nonconformance report, so it can no longer be
+sold, picked or used. [FR-20j.3] What becomes of it is recorded on the
+report, all or part at a time: released or reworked back to where it
+came from, scrapped as a write-off at cost, or returned to the supplier,
+who then owes the cost and the tax claimed on it. [FR-20j.4] A report
+closes when nothing is left held, and is kept, with what became of each
+part. [FR-20j.5]
 
 ## 20i. Bank files
 
 The payments a bank account made on a day, each entered and posted as
 usual, are written as one bank file in the Australian Banking
 Association's format (ABA) to upload to the bank: a credit to each
-payee's BSB and account of what the bank paid in that entry, optionally
-balanced by a debit of the total from the paying account. The business's
-BSB, account, bank code, user name and six-digit user ID, and each
-payee's BSB and account, are kept first; a file is refused without them,
-naming the payees lacking theirs.
+payee's BSB and account of what the bank paid in that entry, each record
+120 characters. [FR-20i.1] The file is optionally balanced by a debit of
+the total from the paying account. [FR-20i.2] The business's BSB,
+account, bank code, user name and six-digit user ID, and each payee's
+BSB and account, are kept first; a file is refused without them, naming
+the payees lacking theirs. [FR-20i.3]
 
 ## 20h. Documents kept with the books
 
 A document (a receipt, a supplier's invoice, a contract) is kept with
 the entry, invoice or expense claim its reference names, of any kind of
-file up to 5 MB, and is never removed; another is kept beside it. The
-documents of a reference are listed and each can be downloaded as it
-was given.
+file. [FR-20h.1] A document is at most 5 MB. [FR-20h.2] It is kept for
+good, beside any other kept with the same reference, each numbered.
+[FR-20h.3] The documents of a reference are listed and each can be
+downloaded as it was given. [FR-20h.4]
 
 ## 20g. Expense claims
 
 An employee's claim for what they paid is entered as the receipt reads,
-tax included, and posts nothing until decided, once: approved, it posts
-like a card receipt, the employee's account under Expense Claims (a
-liability) credited; declined, with a reason. Reimbursing pays an
-employee all they are owed from the bank and marks their approved
-claims reimbursed.
+tax included, and posts nothing until decided, once. [FR-20g.1]
+Approved, it posts like a card receipt, the employee's account under
+Expense Claims (a liability) credited. [FR-20g.2] Declined, it keeps its
+reason, which the claims show. [FR-20g.3] Reimbursing pays an employee all
+they are owed from the bank and marks their approved claims reimbursed.
+[FR-20g.4]
 
 ## 20f. Credit cards and petty cash
 
 A credit card is a liability with an optional limit; a petty cash float
-is cash kept at a fixed amount. A receipt paid with either is entered as
-it reads, tax included: its tax by the code's rate is taken out and
-claimed (as a purchase), the rest is the expense, the card or float
-credited the whole. A card is refused past its limit, a float past what
-it holds. A float is topped up from the bank by what it lacks of its
-float; a card is paid from the bank, all it owes unless an amount is
-given. Both can be reconciled like bank accounts.
+is cash kept at a fixed amount. [FR-20f.1] A receipt paid with either is
+entered as it reads, tax included: its tax by the code's rate is taken
+out and claimed (as a purchase), the rest is the expense, the card or
+float credited the whole. [FR-20f.2] A card is refused past its limit, a
+float past what it holds. [FR-20f.3] A float is topped up from the bank
+by what it lacks of its float. [FR-20f.4] A card is paid from the bank,
+all it owes unless an amount is given. [FR-20f.5] Both can be reconciled
+like bank accounts. [FR-20f.6]
 
 ## 21. Prepayments, accruals and the change of ledgers
 

@@ -1544,7 +1544,7 @@ Called from: nowhere the compiler could find.
 **`getInspection`** *(exported)*
 
 ```
-getInspection(business: BusinessName, inspection: string): Promise<{ check: number; question: string; limits: string; answer: string; passed: string; }[]>
+getInspection(business: BusinessName, inspection: string): Promise<{ check: number; question: string; limits: string; answer: string; passed: string; times: number; first: string; }[]>
 ```
 
 Called from: nowhere the compiler could find.
@@ -2280,7 +2280,7 @@ Called from: nowhere the compiler could find.
 **`listExpenseClaims`** *(exported)*
 
 ```
-listExpenseClaims(business: BusinessName, ledger: LedgerName): Promise<{ claim: string; employee: string; payee: string; expense: string; amountMinor: number; taxCode: string; date: string; receipt: string; status: string; }[]>
+listExpenseClaims(business: BusinessName, ledger: LedgerName): Promise<{ claim: string; employee: string; payee: string; expense: string; amountMinor: number; taxCode: string; date: string; receipt: string; status: string; reason: string; }[]>
 ```
 
 Called from: nowhere the compiler could find.

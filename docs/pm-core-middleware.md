@@ -1325,7 +1325,8 @@ Passed, replaced when answered again. `finishInspection` refuses until
 every check is answered; it passes when every answer passed. A failed
 inspection holds the stock inspected (`hold-stock`), its supplier the
 checklist's, the report's description naming each failed check with its
-answer. `getInspection` lists its checks with limits and answers and
+answer. `getInspection` lists its checks with limits, answers, whether
+each passed, how many times each was answered and its first answer, and
 `listInspections` the inspections, latest first.
 
 `hold-stock` (and `holdStock`, by hand, with a reason) needs the
@@ -1475,7 +1476,8 @@ decline keeps a reason (`Declined Because`). `reimburseEmployee` pays
 the employee all their claims account holds from a bank account
 (`claim-reimbursement`, `REIMBURSE-<date>`) and marks their approved
 claims reimbursed (`Reimbursed By`). `listExpenseClaims` lists them,
-newest first.
+newest first, a declined one with why (`Declined Because`); the Expense
+Claims screen shows it.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "expense-claims" (`shared-fixtures/tests/expense-claims.csv`, by `make test-steps`)

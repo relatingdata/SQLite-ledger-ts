@@ -476,7 +476,7 @@ repeated in either front end.
 
 | Level | Target | File(s) | What it tests |
 |---|---|---|---|
-| 1 | `test-unit-gates` | `scripts/check-defects.test.ts` | the repository's own gates, on scratch repositories |
+| 1 | `test-unit-gates` | `scripts/check-defects.test.ts`, `scripts/check-traceability.test.ts` | the repository's own gates, on scratch repositories |
 | 2 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
 | 3 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
 | 4 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
@@ -578,6 +578,7 @@ gate has a baseline or exception list.
 | `check-unit-levels` | every unit test file is in exactly one level |
 | `check-backend-types` | the tooling type-checks |
 | `check-screens-described` | no hand-written page; menu "not implemented" marks match |
+| `check-traceability` | every numbered requirement is verified by a test, and the traceability matrix is as generated |
 | `check-defects` | every registered defect has a test reproducing it, and every such test an entry |
 | `check-posting-rules-tested` | every posting rule is posted by some fixture |
 | `check-calls-tested` | every call is made by some test, or listed in the manual as not tested yet; in `make test`, by the calls the backend logged (`CALLS_LOG`), and the list only shrinks |
@@ -641,8 +642,8 @@ gate has a baseline or exception list.
 | `manual`, `programmer-manual`, `historical-manual`, `manual-terminal` | builds the manuals as PDFs |
 | `tutorial-section-user-manual`, `tutorial-section-user-manual-tui`, `tutorial-section-user-manual-manufacturing-tui`, `tutorial-section-user-manual-project-builder-tui` | tutorial chapters with pictures |
 | `pictures`, `manual-diagrams` | the manuals' pictures and diagrams |
-| `screens-inventory`, `function-inventory`, `source-reference` | generated references |
-| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-calls-tested`, `check-specs`, `check-defects` | § 10 |
+| `screens-inventory`, `function-inventory`, `source-reference`, `traceability` | generated references |
+| `check-manual` and each gate: `check-docs-coverage`, `check-docs-staleness`, `check-test-docs`, `check-function-inventory`, `check-cycles`, `check-schema-table-count`, `check-unused`, `check-no-python`, `check-step-tests`, `check-manual-pictures`, `check-translations`, `check-hierarchy-names`, `check-unit-levels`, `check-backend-types`, `check-screens-described`, `check-posting-rules-tested`, `check-calls-tested`, `check-specs`, `check-defects`, `check-traceability` | § 10 |
 | `check-frontend`, `check-node-refs`, `knip` | further checks and reports |
 | `release`, `checkpoint`, `untrack` | packaging and git housekeeping |
 | `call-graph`, `svelte-call-trace`, `find-symbols`, `find-uses`, `search`, `explain-function`, `rename-identifiers`, `comment-out-functions`, `measure-comments`, `show-comments`, `strip-comments`, `analyze-classification`, `analyze-vocabulary` | analysis and refactoring aids |

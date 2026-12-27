@@ -146,6 +146,38 @@ test('D-4: a posting rule whose posting is refused is not logged as posted', asy
   }
 });
 
+test('D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const held = /held at the quarantine location/;
+  const B = 'D-6 AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Store', 'Quarantine']) await ok('createAndConfigureLocation', '', l);
+  await ok('setQuarantineLocation', B, 'Quarantine');
+  await ok('saveCatalogItemSimple', B, '', 'Milk', 'goods', '', 'carton', '', '300');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
+  await ok('holdStock', B, 'Actual', 'Milk', 'Store', '', '6', '2026-12-10', 'complaint');
+  // From the quarantine location: no sale, no transfer, no write-off.
+  assert.match((await call(token, 'cashSaleSimple', '', 'Quarantine', 'Milk', '1', '300', '')).body, held);
+  assert.match((await call(token, 'transferItemsSimple', B, 'Milk', 'Quarantine', 'Store', '1', 'T-1', 'Actual')).body, held);
+  assert.match((await call(token, 'writeOffItems', B, 'Actual', 'W-1', 'Milk', '1', '150', '', '', 'spoilt', '2026-12-11', 'Quarantine')).body, held);
+  // A lot held there is not used either.
+  await ok('createUncategorizedItem', '', 'Yoghurt');
+  await ok('createHierarchy', B, 'Batch', 'Items');
+  await ok('receiveLot', B, 'Actual', 'LOT-7', 'Yoghurt', 'Store', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '5');
+  await ok('holdStock', B, 'Actual', 'Yoghurt', 'Store', 'B-7', '5', '2026-12-10', 'recall');
+  assert.match((await call(token, 'consumeFromLots', B, 'Actual', 'U1', 'Yoghurt', 'Quarantine', '1', '')).body, held);
+  // What a report decides still moves it: released back, scrapped, returned.
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'release', '2', '2026-12-12', '', ''), 'ok,4');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '2', '2026-12-12', '', ''), 'ok,2');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'return', '', '2026-12-12', '', ''), 'ok,0');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-2', 'release', '', '2026-12-12', '', ''), 'ok,0');
+  // Stock at an ordinary location is sold as before.
+  assert.match(await ok('cashSaleSimple', '', 'Store', 'Milk', '1', '300', ''), /^ok/);
+});
+
 test('D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -799,6 +831,7 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+// Verifies: FR-20j.1, FR-20j.2, FR-20j.3, FR-20j.4, FR-20j.5
 test('stock failing its checklist is held at the quarantine location under a nonconformance report, then released, reworked, scrapped or returned to its supplier, lots kept apart', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -869,6 +902,7 @@ test('stock failing its checklist is held at the quarantine location under a non
   assert.deepEqual((await rows('consumeFromLots', B, 'Actual', 'U2', 'Yoghurt', 'Store', '6', '')).map((r) => [r.lot_number, r.consumed]), [['B-7', '5'], ['B-8', '1']]);
 });
 
+// Verifies: FR-20k.1, FR-20k.2, FR-20k.3, FR-20k.4, FR-20k.5, FR-20k.6, FR-20k.7
 test('inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -926,6 +960,9 @@ test('inspections use instruments in calibration and unexpired reagents; control
   await ok('recordInspectionResult', B, control, '1', '78');
   assert.equal(await ok('finishInspection', B, 'Actual', control), 'ok,passed,');
   assert.deepEqual((await rows('listInspections', B))[0], { inspection: 'INSP-20', date: '2026-12-12', checklist: 'Cook', item: 'Stock Pot', location: 'Kitchen', lot: 'SP-1', quantity: '1', inspector: 'Cat', status: 'passed', nonconformance: '' });
+  // Each answer counts how often it was given, and keeps the first: Cat's first answers were 60.
+  assert.deepEqual((await rows('getInspection', B, 'INSP-14')).map((r) => [r.answer, r.passed, r.times, r.first]), [['75.5', 'yes', '2', '60']]);
+  assert.deepEqual((await rows('getInspection', B, 'INSP-2')).map((r) => [r.answer, r.times, r.first]), [['82', '1', '82']]);
   assert.deepEqual((await rows('qualityReview', B, '', '')).map((r) => [r.by, r.name, r.inspections, r.failed, r.rate, r.z, r.controls, r.falseNegatives, r.changedToPass, r.nearLimit, r.measures, r.flags]), [
     ['checklist', 'Cook', '18', '4', '2222', '12', '1', '1', '5', '6', '19', 'control sample missed; answers changed to pass'],
     ['checklist', 'Cool', '1', '0', '0', '-52', '0', '0', '0', '0', '1', ''],
@@ -976,6 +1013,7 @@ test('foreign money is revalued at each month end at that day\'s own rate, throu
   assert.match(await ok('previewTranslation', B, 'Actual', '2027-01-15'), /Foreign Net Assets \(USD\),700.*USD,10000,15500,15500,700/);
 });
 
+// Verifies: FR-20i.1, FR-20i.2, FR-20i.3
 test('a bank file holds a day\'s payments from a bank account, a credit to each payee\'s BSB and account, optionally balanced by the paying account\'s debit, each record 120 characters', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1020,6 +1058,7 @@ test('a bank file holds a day\'s payments from a bank account, a credit to each 
   assert.equal(balanced[4], '7999-999' + ' '.repeat(12) + '0000000000' + '0000059400' + '0000059400' + ' '.repeat(24) + '000003' + ' '.repeat(40));
 });
 
+// Verifies: FR-20h.1, FR-20h.2, FR-20h.3, FR-20h.4
 test('a document is kept with an entry, an invoice or an expense claim by its reference, numbered beside the others, and returned as it was given', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1042,10 +1081,13 @@ test('a document is kept with an entry, an invoice or an expense claim by its re
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'NOPE', 'x.txt', '', receipt)).body, 'error,"Nothing with the reference ""NOPE"" to attach to."');
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', ' ', '', receipt)).body, 'error,Name the document.');
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'x.txt', '', '%%%')).body, 'error,The document could not be read.');
+  // At most 5 MB of file: one byte more is refused.
+  assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'big.bin', '', Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64'))).body, 'error,A document is at most 5 MB.');
   assert.deepEqual(readCsv((await ok('listAttachments', B, 'Actual', 'R-77')).slice(3)).map((a) => [a.attachment, a.mediaType, a.size]), [['1 receipt.txt', 'text/plain', '19'], ['2 better scan.pdf', 'application/octet-stream', '19']]);
   assert.equal(await ok('getAttachment', B, 'Actual', 'R-77', '1 receipt.txt'), `ok,receipt.txt,text/plain,${receipt}`);
 });
 
+// Verifies: FR-20g.1, FR-20g.2, FR-20g.3, FR-20g.4
 test('an expense claim waits for approval, then posts the expense and its tax owed to the employee, who is reimbursed from the bank', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1064,13 +1106,14 @@ test('an expense claim waits for approval, then posts the expense and its tax ow
   await ok('decideExpenseClaim', 'Claims AU', 'Actual', 'CLAIM-2', 'decline', 'Not a business trip');
   assert.equal((await call(token, 'decideExpenseClaim', 'Claims AU', 'Actual', 'CLAIM-2', 'approve', '')).body, 'error,CLAIM-2 is declined already.');
   assert.deepEqual([await balance('Electricity'), await balance('GST Payable'), await balance('Rent')], [4000, 400, 0]);
-  assert.deepEqual(readCsv((await ok('listExpenseClaims', 'Claims AU', 'Actual')).slice(3)).map((c) => [c.claim, c.amountMinor, c.status]), [['CLAIM-2', '3000', 'declined'], ['CLAIM-1', '4400', 'approved']]);
+  assert.deepEqual(readCsv((await ok('listExpenseClaims', 'Claims AU', 'Actual')).slice(3)).map((c) => [c.claim, c.amountMinor, c.status, c.reason]), [['CLAIM-2', '3000', 'declined', 'Not a business trip'], ['CLAIM-1', '4400', 'approved', '']]);
   assert.equal(await ok('reimburseEmployee', 'Claims AU', 'Actual', 'Sam', 'Cash and Bank', '2026-12-10'), 'ok,REIMBURSE-2026-12-10');
   assert.equal(await balance('Cash and Bank'), -4400);
   assert.equal((await call(token, 'reimburseEmployee', 'Claims AU', 'Actual', 'Sam', 'Cash and Bank', '2026-12-11')).body, 'error,Sam is owed nothing.');
   assert.match(await ok('listExpenseClaims', 'Claims AU', 'Actual'), /CLAIM-1,Sam,Cabs Co,Electricity,4400,GST,2026-12-02,T-1,reimbursed/);
 });
 
+// Verifies: FR-20f.1, FR-20f.2, FR-20f.3, FR-20f.4, FR-20f.5, FR-20f.6
 test('a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt\'s tax taken out of it', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1092,6 +1135,9 @@ test('a credit card owes what is spent on it to its limit until paid from the ba
   // Topped up by the $25 spent; the card's statement paid in full.
   assert.equal(await ok('topUpPettyCash', 'Cards AU', 'Actual', 'Front desk', 'Cash and Bank', '2026-12-04'), 'ok,TOPUP-2026-12-04');
   assert.equal(await ok('topUpPettyCash', 'Cards AU', 'Actual', 'Front desk', 'Cash and Bank', '2026-12-05'), 'ok,');
+  // Paid $10 of it first, then, with no amount given, all it still owes.
+  assert.equal(await ok('payCreditCard', 'Cards AU', 'Actual', 'Visa 1234', 'Cash and Bank', '1000', '2026-12-15'), 'ok,CARDPAY-2026-12-15');
+  assert.equal(await balance('Visa 1234'), -10000);
   assert.equal(await ok('payCreditCard', 'Cards AU', 'Actual', 'Visa 1234', 'Cash and Bank', '', '2026-12-20'), 'ok,CARDPAY-2026-12-20');
   assert.deepEqual([await balance('Visa 1234'), await balance('Front desk'), await balance('Cash and Bank')], [0, 20000, -33500]);
   // Both are reconciled like bank accounts; petty cash is cash.
