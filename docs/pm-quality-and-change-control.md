@@ -106,10 +106,10 @@ each to be done as its own change:
 
 - **Found:** 27 December 2026, reading the runs of continuous integration on GitHub.
 - **Severity:** major.
-- **What happened:** `make test-steps-erlang` has each posting rule write its name to `POSTING_RULES_LOG` (`backend/data/posting-rules-used.log`) and then fails naming any rule the run did not post. On a fresh checkout `backend/data/` does not exist, the backend's write failed, the failure was ignored (`loader:posted`), and no rule was logged. Every run on GitHub failed this way from commit 8b1ab69 on: about 80 runs, while every test passed.
+- **What happened:** `make test-steps-erlang` has each posting rule write its name to `POSTING_RULES_LOG` (`backend/data/posting-rules-used.log`) and then fails naming any rule the run did not post. On a fresh checkout `backend/data/` does not exist, the backend's write failed, the failure was ignored (`loader:posted`), and no rule was logged. Every run of `main` on GitHub failed this way from commit 8b1ab69 (12 December 2026) to bcddc16: 62 runs, while every test passed.
 - **Cause:** the log was written into a folder nothing made, and the failure to write it was not reported. Behind that, a process defect: changes went straight to `main` and nobody looked at the runs.
-- **Impact on records:** none; no record is wrong. The check that every posting rule is posted did not run on GitHub over that time, though it ran on every local run.
-- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb).
+- **Impact on records:** none; no record is wrong. Because `make test` stops at its first failure, over that time nothing after `test-steps-erlang` ran on GitHub: the check that every posting rule was posted, `check-calls-tested`, `check-frontend` and every gate of `make check-manual`. All of them ran on every local run.
+- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb, locally and on GitHub). It also checks that a log that cannot be written fails the posting.
 - **Fixed by:** the log's folder made before it is written, and a write that fails now fails the posting, so it cannot pass unseen (`loader:posted`); changes now made by pull request, merged only once their run has passed.
 - **Status:** fixed.
 
@@ -123,3 +123,25 @@ each to be done as its own change:
 - **Test:** `D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve` (`backend/test/core-api.test.ts`); seen to fail on the code with the fix taken out (the skip tested again on the balance sheet's assets and liabilities): no Foreign Net Assets (USD) line, and the translation's lines `FX Conversion Clearing,-15000` and `Foreign Currency Translation Reserve,15000`, the whole A$150 of cash moved into the reserve.
 - **Fixed by:** commit 7a106b2: a currency left out only when its net assets, its clearing half left out, are nil and nothing was stated for it before.
 - **Status:** fixed.
+
+### D-3: the calls were not logged on a fresh checkout, so the check that every call is tested could read an incomplete log
+
+- **Found:** 27 December 2026, by the independent review of D-1's fix.
+- **Severity:** major.
+- **What happened:** `make test` runs the unit tests with `CALLS_LOG` (`backend/data/calls-used.log`), and `check-calls-tested` then fails naming any call no test made and that is not listed as not tested yet. Each call writes its name there (`server:called`), but on a fresh checkout `backend/data/` did not exist when the unit tests ran, the write failed, and the failure was ignored, the same as D-1.
+- **Cause:** the same as D-1, in the twin of `loader:posted` for calls.
+- **Impact on records:** none; no record is wrong. On a fresh checkout calls made by the unit tests could go unlogged, so `check-calls-tested` could fail on a call that was tested, or pass only because the folder was made later in the same run.
+- **Test:** `D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written". It also checks that a log that cannot be written fails the call.
+- **Fixed by:** not yet.
+- **Status:** open.
+
+### D-4: a posting rule whose posting was refused was logged as posted
+
+- **Found:** 27 December 2026, by the independent review of D-1's fix.
+- **Severity:** minor.
+- **What happened:** each posting rule wrote its name to `POSTING_RULES_LOG` first, before its checks and its posting. A rule whose posting its checks refused was still logged, so the check that every posting rule is posted could count a rule that no test ever posted.
+- **Cause:** `loader:posted` was called at the start of each rule, not after its posting.
+- **Impact on records:** none; no record is wrong. The check that every rule is posted could pass for a rule only ever refused.
+- **Test:** `D-4: a posting rule whose posting is refused is not logged as posted` (`backend/test/core-api.test.ts`); seen to fail with "the refused sale was logged as posted".
+- **Fixed by:** not yet.
+- **Status:** open.

@@ -49,30 +49,95 @@ async function signIn(): Promise<string> {
   return reply.body.split(',')[1];
 }
 
-test('D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
-  // A backend of its own, its log in a folder nothing has made yet.
-  const folder = path.join(os.tmpdir(), `sql-ledger-ts-rules-${process.pid}`, 'not-made-yet');
-  const log = path.join(folder, 'posting-rules-used.log');
-  fs.rmSync(path.dirname(folder), { recursive: true, force: true });
-  const db = path.join(os.tmpdir(), `sql-ledger-ts-rules-${process.pid}.sqlite`);
-  for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
-  const port = await freePort();
-  const before = process.env.POSTING_RULES_LOG;
-  process.env.POSTING_RULES_LOG = log;
-  const own = await startErlang(port, db);
-  if (before === undefined) delete process.env.POSTING_RULES_LOG; else process.env.POSTING_RULES_LOG = before;
+/** A backend of its own, its environment changed by `env` while it starts
+ * (a child copies the environment when it is spawned), on a database of its
+ * own; `fn` is given a way to call it, signed in. The environment, the
+ * backend and the database are put back or removed whatever happens. */
+async function withOwnBackend(env: Record<string, string>, fn: (at: (line: string) => Promise<string>) => Promise<void>): Promise<void> {
+  const db = path.join(os.tmpdir(), `sql-ledger-ts-own-${process.pid}-${Date.now()}.sqlite`);
+  const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  let own: Awaited<ReturnType<typeof startErlang>> | undefined;
   try {
-    const at = (body: string, token?: string) => fetch(`http://localhost:${port}/api/call`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body }).then((r) => r.text());
-    const token = (await at('login,admin,changeme123')).split(',')[1];
-    for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
-                        'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500', 'buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'])
-      assert.match(await at(line, token), /^ok/, line);
+    const port = await freePort();
+    Object.assign(process.env, env);
+    try {
+      own = await startErlang(port, db);
+    } finally {
+      for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    const post = (body: string, token?: string) => fetch(`http://localhost:${port}/api/call`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body }).then((r) => r.text());
+    const token = (await post('login,admin,changeme123')).split(',')[1];
+    await fn((line) => post(line, token));
+  } finally {
+    if (own) stopErlang(own);
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
+  }
+}
+
+/** A folder of its own that nothing has made yet, under one that is removed afterwards. */
+function unmadeFolder(name: string): { folder: string; cleanUp: () => void } {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), `sql-ledger-ts-${name}-`));
+  return { folder: path.join(top, 'not-made-yet'), cleanUp: () => fs.rmSync(top, { recursive: true, force: true }) };
+}
+
+test('D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
+  const { folder, cleanUp } = unmadeFolder('rules');
+  const log = path.join(folder, 'posting-rules-used.log');
+  try {
+    await withOwnBackend({ POSTING_RULES_LOG: log }, async (at) => {
+      for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
+                          'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500', 'buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'])
+        assert.match(await at(line), /^ok/, line);
+    });
     assert.ok(fs.existsSync(log), 'the log was not written');
     assert.match(fs.readFileSync(log, 'utf8'), /^currency-purchase$/m);
+    // A log that cannot be written fails the posting, so it cannot pass unseen.
+    fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
+    await withOwnBackend({ POSTING_RULES_LOG: path.join(path.dirname(folder), 'a-file', 'rules.log') }, async (at) => {
+      for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
+                          'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500'])
+        await at(line);
+      assert.doesNotMatch(await at('buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'), /^ok/);
+    });
   } finally {
-    stopErlang(own);
-    fs.rmSync(path.dirname(folder), { recursive: true, force: true });
-    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
+    cleanUp();
+  }
+});
+
+test('D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
+  const { folder, cleanUp } = unmadeFolder('calls');
+  const log = path.join(folder, 'calls-used.log');
+  try {
+    await withOwnBackend({ CALLS_LOG: log }, async (at) => {
+      assert.match(await at('createBusiness,Calls AU,2026-27,sole trader,AUD,,'), /^ok/);
+    });
+    assert.ok(fs.existsSync(log), 'the log was not written');
+    assert.match(fs.readFileSync(log, 'utf8'), /^createBusiness$/m);
+    // A log that cannot be written fails the call, so it cannot pass unseen.
+    fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
+    await withOwnBackend({ CALLS_LOG: path.join(path.dirname(folder), 'a-file', 'calls.log') }, async (at) => {
+      assert.doesNotMatch(await at('createBusiness,Calls AU,2026-27,sole trader,AUD,,'), /^ok/);
+    });
+  } finally {
+    cleanUp();
+  }
+});
+
+test('D-4: a posting rule whose posting is refused is not logged as posted', async () => {
+  const { folder, cleanUp } = unmadeFolder('refused');
+  const log = path.join(folder, 'posting-rules-used.log');
+  try {
+    await withOwnBackend({ POSTING_RULES_LOG: log }, async (at) => {
+      for (const line of ['createBusiness,Refused AU,2026-27,sole trader,AUD,,', 'switchSession,Refused AU,Actual', 'createAndConfigureLocation,,Store',
+                          'createUncategorizedItem,,Milk'])
+        assert.match(await at(line), /^ok/, line);
+      // Nothing on hand: the sale is refused by the sell rule's own check.
+      assert.match(await at('cashSaleSimple,,Store,Milk,1,300,'), /^error,.*on hand/);
+    });
+    const logged = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+    assert.doesNotMatch(logged, /^sell$/m, 'the refused sale was logged as posted');
+  } finally {
+    cleanUp();
   }
 });
 
