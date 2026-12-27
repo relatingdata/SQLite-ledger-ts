@@ -259,6 +259,9 @@ line of zero is left out, and no account is opened for it.
 | `stock-dispatch` | item, location, quantity | Units Sold | On Hand |
 | `stock-transfer` | item, from, to, quantity | the destination's On Hand and Inventory (the source's cost layers carried) | the source's |
 | `write-off` | item, quantity, location (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand; Inventory |
+| `quality-move` | stock put on hold or released (`NCR-<n>-HOLD`, `-RELEASE-`, `-REWORK-`) | the destination's On Hand; Inventory the cost unless kept in lots | the source's |
+| `quality-scrap` | held stock scrapped (`NCR-<n>-SCRAP-<k>`) | Written Off; Write-offs the cost unless kept in lots | On Hand; Inventory |
+| `supplier-return` | held stock returned (`NCR-<n>-RETURN-<k>`) | Returned; the supplier the cost and the tax claimed unless kept in lots | On Hand; Inventory; the tax code's account |
 | `lot-consumption` | the lot, quantity (`CONSUME-<item>` unless given) | Consumed the quantity | the lot's On Hand the quantity |
 | `stock-issue` | item, location, quantity, into account | Issued the quantity; the account the cost | On Hand; Inventory |
 | `count` | a stock count's difference and value (`STOCKTAKE-…`, `YEAR-END-COUNT-…`) | On Hand the difference; Inventory the value | Count Adjustment; Write-offs |
@@ -942,6 +945,23 @@ turns (cost over average stock), days of stock (average stock over cost,
 times the days) and the return on stock (gross profit over average
 stock); a ratio is blank when it would divide by nothing.
 
+## 20j. Quality: inspections and held stock
+
+The business writes its own checklists, each of a stage (receiving,
+in-process, final, monitoring) and for an item, supplier or location;
+each check a pass or fail, a measure within limits, or a note. Stock is
+inspected against a checklist, each check answered (a measure outside
+its limits, or a fail, fails it; answering again replaces the answer),
+and the inspection finished once every check is answered. A failed
+inspection, or a hold by hand with a reason, moves the stock (of a lot,
+when it is kept in lots) to the business's quarantine location under a
+numbered nonconformance report, so it can no longer be sold, picked or
+used. What becomes of it is recorded on the report, all or part at a
+time: released or reworked back to where it came from, scrapped as a
+write-off at cost, or returned to the supplier, who then owes the cost
+and the tax claimed on it. A report closes when nothing is left held;
+nothing is removed.
+
 ## 20i. Bank files
 
 The payments a bank account made on a day, each entered and posted as
@@ -1217,6 +1237,9 @@ description are those the user sees, in their language.
 | `/gl/income-tax` | Income Tax | The business's own income tax, by what it is. | Tabs: Year, Settings. The year's income tax; Provide for the year; Start from a prototype; Partners' profit shares; A partner's share |
 | `/gl/loans` | Loans | The business's loans: each drawn from a lender into an account, owed on its own account under Loans, and repaid by its own recurring journal, an instalment each period, the interest worked out on what is owed then. | Tabs: Loans, Schedule, Repayments, Year End. Loans; Borrow; Instalments; Extra repayment or payout; Accrue interest at the year end |
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
+| `/quality/checklists` | Checklists | The checks the business makes, written by the business: a checklist for goods received from a supplier, for a step of making, for finished goods before they leave, or for regular monitoring (a cool room's temperature), each check a pass or fail, a measure within limits, or a note. Checklists are used by Inspections. | A checklist; A check; The checklists |
+| `/quality/inspections` | Inspections | Stock checked against a checklist: begun with the stock inspected, each check answered, then finished. An inspection that fails puts the stock on hold at the quarantine location, under a nonconformance report, so it cannot be sold, picked or used until it is dealt with. | Where held stock is kept; Start an inspection; Answer a check; Finish an inspection; An inspection's answers; The inspections |
+| `/quality/nonconformances` | Nonconformances | Stock that does not conform, held at the quarantine location under a report: raised by a failed inspection or by hand, as on a customer's complaint. What becomes of it is recorded on the report: released to be used as it is, reworked and put back, scrapped as a write-off, or returned to its supplier for credit. A report closes when nothing is left held. | Hold stock; What becomes of held stock; The reports |
 | `/gl/bank-files` | Bank Files | Paying suppliers and staff through the bank: a bank file (ABA, also called Cemtex or Direct Entry) of the payments a bank account made on a day, each to its payee's BSB and account, to upload to the bank's internet banking. The payments are entered and posted as usual first; the file only tells the bank to make them. | Where a payee is paid; The business's bank; Make a bank file |
 | `/gl/documents` | Documents | The documents behind the books: a receipt, a supplier's invoice, a contract, kept with the entry, invoice or expense claim its reference names, for an auditor or the tax office to see. A document is kept for good; another can be added beside it. | Keep a document; Documents kept |
 | `/gl/expense-claims` | Expense Claims | What staff paid out of their own pocket: a claim waits for approval, then posts the expense owed to the employee, who is reimbursed from the bank. | Expense Claims; A claim; Approve or decline; Reimburse an employee |
@@ -1380,6 +1403,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `quality-inspection` | 20 cartons of milk at $1.50 plus GST fail their receiving inspection at 7.5 degrees against 0 to 5 and are held under NCR-1; 2 released, 3 scrapped, 15 returned: Dairy Co owed 8.25 and GST Payable 0.75; the report shows release 2; scrap 3; return 15. |
 | `fx-revaluation` | US$100 bought for A$150 on 15 November, differences to profit, month-end rates 1.5200 and 1.4800: Foreign Net Assets (USD) 152.00 and Unrealised FX Gain/Loss a 2.00 gain at 30 November; 148.00 and a 2.00 loss so far at 31 December. |
 | `bank-files` | $550 paid to a supplier and $44 of expense claims reimbursed from Cash and Bank on 2026-12-10; with the bank's and payees' details kept, the day's file holds two payments, 594.00, to download. |
 | `documents` | A $110 stationery receipt paid by card (R-77) and its scanned receipt kept with it; the documents of R-77 list receipt.txt (1 KB) to download. |
@@ -1463,6 +1487,7 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- Quality: a stage other than the four, a checklist without checks, a limit not a number refused; checks numbered 1 to 3; a measure not a number and an answer neither pass nor fail refused; answering again replaces; finishing refused until every check is answered and without a quarantine location; failed at 7.5, held under NCR-1, nothing left to sell at the store; release 2, more than held refused, an unknown disposition refused, scrap 3, return the rest: the supplier owes back $24.75 and GST Payable is $0.75; a closed report refused; a hold by hand needs a reason (NCR-2) and is reworked back; a lot not held refused; a held lot passed over by lot use, then released and used first again.
 - FX revaluation: US$100 bought for A$150 stated at A$155 into the reserve by default; a treatment other than profit or reserve, a day not a date and a nil rate refused; a day's rate set again replaced; with differences to profit, 30 November at 1.52 a A$2 gain, 31 December at 1.48 only the A$4 loss posted, A$2 down so far; a day without its own rate takes the sell rate. The year-end test's US$60 that cost A$90 is now stated at A$93, A$3 to the reserve.
 - Bank files: refused without the bank's details, with a two-letter bank code or a five-digit BSB; refused naming the two payees without details, and a ten-digit account refused; nothing paid on the 11th refused; the 10th's file: two payments, $594.00, every record 120 characters with CR LF, the descriptive, detail and total records exactly as the format places them; balanced, a 13 debit of $594.00 from the paying account and the totals net nil.
 - Documents: a receipt kept with a card entry (1 receipt.txt, text/plain, 19 bytes), a second numbered 2 beside it, one kept with an invoice; an unknown reference, a nameless document and content that does not decode refused; the content returned as given.

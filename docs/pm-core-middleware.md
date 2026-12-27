@@ -354,6 +354,9 @@ does not balance.
 | `stock-dispatch` | the same | Units Sold the quantity | On Hand the quantity |
 | `stock-transfer` | item, from, to, quantity, reference | the destination's On Hand the quantity and Inventory the cost | the source's |
 | `write-off` | item, quantity \| location, reference (`WRITEOFF-…`) | Written Off the quantity; Write-offs the cost | On Hand the quantity; Inventory the cost |
+| `quality-move` | from, to (products, a lot's dimension kept), quantity, reference \| date | the destination's On Hand the quantity; for stock not kept in lots, its Inventory the cost | the source's |
+| `quality-scrap` | of (the product, its lot when kept in lots), quantity, reference \| date | Written Off the quantity; for stock not kept in lots, Write-offs the cost | On Hand the quantity; Inventory the cost |
+| `supplier-return` | of, quantity, supplier, reference \| date | Returned the quantity; for stock not kept in lots, the supplier the cost and the tax claimed on it (the item's tax code) | On Hand the quantity; Inventory the cost; the tax code's account the tax claimed |
 | `lot-consumption` | of (the product with its lot), quantity, reference \| date | Consumed the quantity | the lot's On Hand the quantity (no money: lots are received as a quantity) |
 | `stock-issue` | item, location, quantity, into (an account), reference \| date | Issued the quantity; the account the cost | On Hand the quantity; Inventory the cost |
 | `order` | side (purchase or sales), reference, counterparty, item, quantity, value \| date | the order counter accounts (`order-lines`): nothing is owed yet | |
@@ -1299,6 +1302,56 @@ is left to spend and what a float needs to be full.
 Tests (*Testing: Unit*, "Running the tests"):
 - "cards-and-petty-cash" (`shared-fixtures/tests/cards-and-petty-cash.csv`, by `make test-steps`)
 - "a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt's tax taken out of it" (`backend/test/core-api.test.ts`)
+
+## Quality: checklists, inspections and held stock
+
+The business writes its own checklists (`createChecklist`: a Checklist
+under Checklists, its Stage receiving, in-process, final or monitoring,
+and an Item, Supplier and Location it is for, any or none) and their
+checks (`addCheck`: a Check, `Check <n>`, with its Order, Question and
+Check Kind, pass-fail, measure or text; a measure's Lower Limit, Upper
+Limit and Unit, each limit a number or blank). `listChecklists` and
+`getChecklist` read them back.
+
+`startInspection` begins an Inspection, `INSP-<n>` under Inspections, of
+an item at a location (`quality-product`: of a lot when one is named,
+refused when that lot is not held there) against a checklist with checks:
+its Quantity, Date, Inspector and Status open. `recordInspectionResult`
+answers one check by number (`check-result`: pass or fail, any case; a
+measure a number within its limits, both inclusive; a note any answer;
+blank refused), an Inspection Result `Result <n>` with its Answer and
+Passed, replaced when answered again. `finishInspection` refuses until
+every check is answered; it passes when every answer passed. A failed
+inspection holds the stock inspected (`hold-stock`), its supplier the
+checklist's, the report's description naming each failed check with its
+answer. `getInspection` lists its checks with limits and answers and
+`listInspections` the inspections, latest first.
+
+`hold-stock` (and `holdStock`, by hand, with a reason) needs the
+business's quarantine location (`setQuarantineLocation`, a Quarantine
+Location of the business; `quarantine-location` refuses without one). It
+moves the stock there (`quality-move`, `NCR-<n>-HOLD`), so it is no
+longer on hand where it was and cannot be sold, picked or used; a lot
+keeps its dimension, so lot use (`consume-lots`) passes it over. It
+opens a Nonconformance, `NCR-<n>` under Nonconformances: Item, Location
+(where from), Lot, Quantity, Held, Date, Description, Status open, and
+its Inspection and Supplier when known. `disposeNonconformance` records
+what becomes of all or part of what is held, a Disposition (`Disposition
+<n>`: Disposition, Quantity, Date, Note, Entry Reference, its entry
+`NCR-<n>-<DISPOSITION>-<k>`): release (used as is, or passed when
+inspected again) and rework move it back to where it came from
+(`quality-move`); scrap writes it off (`quality-scrap`); return sends it
+to the supplier, the report's unless one is named (`supplier-return`).
+Held goes down by the quantity and the report closes at nil; more than
+is held, or anything on a closed report, is refused.
+`listNonconformances` lists the reports, latest first, with what became
+of each. The screens are Checklists (`/quality/checklists`),
+Inspections (`/quality/inspections`) and Nonconformances
+(`/quality/nonconformances`), under Quality.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "quality-inspection" (`shared-fixtures/tests/quality-inspection.csv`, by `make test-steps`)
+- "stock failing its checklist is held at the quarantine location under a nonconformance report, then released, reworked, scrapped or returned to its supplier, lots kept apart" (`backend/test/core-api.test.ts`)
 
 ## Bank files
 

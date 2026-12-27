@@ -331,6 +331,44 @@ shows each one's share of the profit.
 
 Providing again for the same year reverses the earlier provision first.
 
+## Quality: inspections and held stock
+
+Quality (in the menu) keeps the checks the business makes on its stock,
+as ISO 9001 and food safety (HACCP, ISO 22000) ask: what was checked,
+when, by whom, what was found and what was done about it, never removed.
+
+**Checklists** are the business's own. A checklist has a stage
+(receiving, for goods from a supplier; in-process, for a step of making;
+final, before goods leave; monitoring, for regular checks such as a cool
+room) and may be for one item, supplier or location. Add its checks one
+by one: a **pass or fail**, a **measure** with a lower and upper limit
+(either may be blank) and a unit, or a **note**.
+
+**Inspections**: first, once, choose the **quarantine location**, a
+location kept apart for stock on hold. Then **Start an inspection** of
+an item at a location (and its lot, if it is kept in lots) against a
+checklist, answer each check by its number (pass or fail; a number for a
+measure; anything for a note), and **Finish** it. It passes when every
+answer does. If any fails, the stock inspected is moved to the
+quarantine location and a nonconformance report (NCR-1, NCR-2, ...)
+opened, naming what failed. **An inspection's answers** shows each check
+with its limits and answer.
+
+**Nonconformances**: stock can also be held by hand, as on a customer's
+complaint (say why). Held stock is not on hand where it came from, so it
+cannot be sold, picked or used; a held lot is passed over. Record what
+becomes of it, all at once or part by part:
+
+- **Released**: used as it is (a concession) or passed when inspected
+  again; it goes back where it came from.
+- **Reworked**: made good and put back.
+- **Scrapped**: written off at what it cost, the cost of poor quality,
+  in Write-offs.
+- **Returned to supplier**: the supplier then owes back what it cost and
+  the GST claimed on it.
+
+A report closes when nothing is left held.
+
 ## Cards and petty cash
 
 Cards and Petty Cash (under General Ledger) keeps the business's credit

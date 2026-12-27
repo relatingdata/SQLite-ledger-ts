@@ -687,6 +687,76 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
+test('stock failing its checklist is held at the quarantine location under a nonconformance report, then released, reworked, scrapped or returned to its supplier, lots kept apart', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const refused = async (...args: string[]) => (await call(token, args[0], ...args.slice(1))).body;
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const B = 'QA AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('applyTaxPrototype', B, 'Australia: GST');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createAndConfigureLocation', '', 'Quarantine');
+  await ok('saveCatalogItemSimple', B, '', 'Milk', 'goods', '', 'carton', '', '300');
+  await ok('setItemTaxCode', B, 'Milk', 'GST');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '20', '150');
+  // A checklist of the business's own: a measure within limits, a pass or fail, a note.
+  assert.equal(await refused('createChecklist', B, 'Milk received', 'arrival', '', '', ''), 'error,"A checklist\'s stage is receiving, in-process, final or monitoring."');
+  await ok('createChecklist', B, 'Milk received', 'receiving', 'Milk', 'Dairy Co', '');
+  assert.equal(await refused('startInspection', B, 'Actual', 'Milk received', 'Milk', 'Store', '', '20', '2026-12-10', 'Ann'), 'error,"Checklist ""Milk received"" has no checks yet."');
+  assert.equal(await refused('addCheck', B, 'Milk received', 'Temperature', 'measure', 'cold', '5', 'C'), 'error,A limit is a number.');
+  assert.equal(await ok('addCheck', B, 'Milk received', 'Temperature on arrival', 'measure', '0', '5', 'C'), 'ok,1');
+  assert.equal(await ok('addCheck', B, 'Milk received', 'Packaging intact', 'pass-fail', '', '', ''), 'ok,2');
+  assert.equal(await ok('addCheck', B, 'Milk received', 'Driver', 'text', '', '', ''), 'ok,3');
+  assert.deepEqual((await rows('listChecklists', B)).map((r) => [r.checklist, r.stage, r.item, r.supplier, r.checks]), [['Milk received', 'receiving', 'Milk', 'Dairy Co', '3']]);
+  assert.deepEqual((await rows('getChecklist', B, 'Milk received')).map((r) => [r.check, r.kind, r.lower, r.upper]), [['1', 'measure', '0', '5'], ['2', 'pass-fail', '', ''], ['3', 'text', '', '']]);
+  // An inspection: each check answered, then finished.
+  assert.equal(await ok('startInspection', B, 'Actual', 'Milk received', 'Milk', 'Store', '', '20', '2026-12-10', 'Ann'), 'ok,INSP-1');
+  assert.equal(await refused('recordInspectionResult', B, 'INSP-1', '1', 'warm'), 'error,"""warm"" is not a number: a measure is a number."');
+  assert.equal(await refused('recordInspectionResult', B, 'INSP-1', '2', 'maybe'), 'error,Answer pass or fail.');
+  assert.equal(await ok('recordInspectionResult', B, 'INSP-1', '1', '4'), 'ok,pass');
+  assert.equal(await ok('recordInspectionResult', B, 'INSP-1', '1', '7.5'), 'ok,fail'); // answered again: replaced
+  assert.equal(await refused('finishInspection', B, 'Actual', 'INSP-1'), 'error,"Answer every check first: 2, 3 not answered."');
+  assert.equal(await ok('recordInspectionResult', B, 'INSP-1', '2', 'Pass'), 'ok,pass');
+  assert.equal(await ok('recordInspectionResult', B, 'INSP-1', '3', 'Bob'), 'ok,pass');
+  assert.equal(await refused('finishInspection', B, 'Actual', 'INSP-1'), 'error,Name the quarantine location first (Inspections).');
+  await ok('setQuarantineLocation', B, 'Quarantine');
+  // It failed: the 20 held under NCR-1, naming what failed.
+  assert.equal(await ok('finishInspection', B, 'Actual', 'INSP-1'), 'ok,failed,NCR-1');
+  assert.equal(await refused('recordInspectionResult', B, 'INSP-1', '1', '3'), 'error,INSP-1 is finished.');
+  assert.deepEqual((await rows('getInspection', B, 'INSP-1')).map((r) => [r.check, r.answer, r.passed]), [['1', '7.5', 'no'], ['2', 'pass', 'yes'], ['3', 'Bob', 'yes']]);
+  assert.deepEqual((await rows('listInspections', B)).map((r) => [r.inspection, r.status, r.nonconformance]), [['INSP-1', 'failed', 'NCR-1']]);
+  assert.equal(await refused('cashSaleSimple', '', 'Store', 'Milk', '1', '300', ''), 'error,"Only 0 of ""Milk"" on hand at ""Store"": cannot sell 1."');
+  // Two released, three scrapped ($4.50 written off), the 15 left returned: Dairy Co owes back $22.50 and the $2.25 of GST claimed.
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'release', '2', '2026-12-11', '', 'cooled in time'), 'ok,18');
+  assert.equal(await refused('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '19', '', '', ''), 'error,Only 18 is held under NCR-1.');
+  assert.equal(await refused('disposeNonconformance', B, 'Actual', 'NCR-1', 'keep', '1', '', '', ''), 'error,"Release, rework, scrap or return the stock."');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '3', '2026-12-11', '', ''), 'ok,15');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'return', '', '2026-12-12', '', 'credit asked'), 'ok,0');
+  assert.equal(await refused('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '1', '', '', ''), 'error,NCR-1 is closed.');
+  assert.equal(await ok('getAccountBalance', B, 'Actual', 'Dairy Co', ''), 'ok,-825');
+  assert.equal(await ok('getAccountBalance', B, 'Actual', 'GST Payable', ''), 'ok,75');
+  // By hand, on a complaint: one of the two released held again.
+  assert.equal(await refused('holdStock', B, 'Actual', 'Milk', 'Store', '', '1', '', ''), 'error,Say why the stock is held.');
+  assert.equal(await ok('holdStock', B, 'Actual', 'Milk', 'Store', '', '1', '2026-12-13', 'complaint: sour'), 'ok,NCR-2');
+  assert.deepEqual((await rows('listNonconformances', B)).map((r) => [r.nonconformance, r.quantity, r.held, r.status, r.dispositions]),
+    [['NCR-2', '1', '1', 'open', ''], ['NCR-1', '20', '0', 'closed', 'release 2; scrap 3; return 15']]);
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-2', 'rework', '', '2026-12-14', '', 'replaced'), 'ok,0');
+  // Lots: a held lot cannot be used; released, it is used first again, as it expires first.
+  await ok('createUncategorizedItem', '', 'Yoghurt');
+  await ok('createHierarchy', B, 'Batch', 'Items');
+  await ok('receiveLot', B, 'Actual', 'LOT-7', 'Yoghurt', 'Store', 'Batch', 'B-7', '2026-12-01', '2026-12-20', '12');
+  await ok('receiveLot', B, 'Actual', 'LOT-8', 'Yoghurt', 'Store', 'Batch', 'B-8', '2026-12-05', '2027-01-10', '10');
+  assert.equal(await refused('holdStock', B, 'Actual', 'Yoghurt', 'Store', 'B-9', '1', '', 'recall'), 'error,No lot B-9 of Yoghurt is held at Store.');
+  assert.equal(await ok('holdStock', B, 'Actual', 'Yoghurt', 'Store', 'B-7', '12', '2026-12-06', 'recall from supplier'), 'ok,NCR-3');
+  assert.equal(await refused('consumeFromLots', B, 'Actual', 'U1', 'Yoghurt', 'Store', '11', ''), 'error,Only 10 of Yoghurt is held in lots at Store.');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-3', 'release', '5', '', '', ''), 'ok,7');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-3', 'scrap', '', '', '', ''), 'ok,0');
+  assert.deepEqual((await rows('consumeFromLots', B, 'Actual', 'U2', 'Yoghurt', 'Store', '6', '')).map((r) => [r.lot_number, r.consumed]), [['B-7', '5'], ['B-8', '1']]);
+});
+
 test('foreign money is revalued at each month end at that day\'s own rate, through profit or into the reserve as the business chooses, posting only what changed', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

@@ -1,0 +1,31 @@
+# Quality: 20 cartons of milk bought from Dairy Co at $1.50 plus GST
+# fail their receiving inspection, arriving at 7.5 degrees against a
+# limit of 0 to 5. They go on hold at the quarantine location under
+# NCR-1. Two are released to be used as they are, three scrapped
+# ($4.50 written off) and the other 15 returned to Dairy Co, which then
+# owes $24.75 back ($22.50 and the $2.25 of GST claimed on them): it is
+# owed $8.25 for the five kept.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Location","${business}","Quarantine","@api"
+"Apply Tax Prototype","${business}","Australia: GST"
+"Save Catalog Item","${business}","","Milk","goods","","carton","","300"
+"Set Item Tax Code","${business}","Milk","GST"
+"Set","provider","Dairy Co"
+"Include","../common/provider.csv"
+"Purchase Goods On Account","${business}","Actual","B-1","Dairy Co","","${location}","Milk","20","150"
+"Set Quarantine Location","${business}","Quarantine"
+"Create Checklist","${business}","Milk received","receiving","Milk","Dairy Co",""
+"Add Check","${business}","Milk received","Temperature on arrival","measure","0","5","C"
+"Add Check","${business}","Milk received","Packaging intact","pass-fail","","",""
+"Start Inspection","${business}","Actual","Milk received","Milk","${location}","","20","2026-12-10","Ann"
+"Answer Check","${business}","INSP-1","1","7.5"
+"Answer Check","${business}","INSP-1","2","pass"
+"Finish Inspection","${business}","Actual","INSP-1"
+"Dispose Nonconformance","${business}","Actual","NCR-1","release","2","2026-12-11","","cooled in time"
+"Dispose Nonconformance","${business}","Actual","NCR-1","scrap","3","2026-12-11","",""
+"Dispose Nonconformance","${business}","Actual","NCR-1","return","","2026-12-12","","credit asked"
+"Check Account Balance","${business}","Actual","Dairy Co","-825"
+"Check Account Balance","${business}","Actual","GST Payable","75"
+"Open Page","/quality/nonconformances"
+"Page Shows","table","release 2; scrap 3; return 15"

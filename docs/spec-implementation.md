@@ -83,13 +83,13 @@ application's own screens.
 - **A kind** is the `Kind` relation to `/Root/Application/Kinds/<kind>`.
   The kinds are: Account, Accrual, Action, Address Line, Address Type, Asset
   Class, Attachment, Bank Account, Behaviour, Behaviours, Benefit Category,
-  Business, Business Type, Call, Column, Command, Component, Contact,
+  Business, Business Type, Call, Check, Checklist, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
-  Dated Exchange Rate, Depreciation Prototype, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
+  Dated Exchange Rate, Depreciation Prototype, Disposition, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
-  Hierarchy, Income Tax Prototype, Invoice, Invoice Line, Item, Job, Job
+  Hierarchy, Income Tax Prototype, Inspection, Inspection Result, Invoice, Invoice Line, Item, Job, Job
   Card, Landed Cost, Language, Ledger, Line, Loan, Location, Location Rule, Menu
-  Link, Menu Override, Menu Section, Milestone, Parameter, Pay Item, Payroll Prototype,
+  Link, Menu Override, Menu Section, Milestone, Nonconformance, Parameter, Pay Item, Payroll Prototype,
   Phone Type, Plant, Posting, Prepayment, Price, Price List, Product Shape, Profit Share,
   Project, Prototype, Question, Reconciliation, Record, Recurring
   Journal, Recurring Line, Role, Rule, Screen, Section, Shipment, Shipping Method, Skill,
@@ -272,8 +272,8 @@ interpreter.
     freight, income-tax-provision, invoicing, job-close, landed-cost, loan-accrual,
     loan-drawdown, loan-repayment, on-account, opening,
     opening-correction, petty-cash-top-up, order, profit-allocation, proposal,
-    proposal-acceptance, proposal-change, purchase, recurring-occurrence, reversal,
-    sell, spend-posting, settlement, space-conversion, staged-entry, stock-dispatch,
+    proposal-acceptance, proposal-change, purchase, quality-move, quality-scrap, recurring-occurrence, reversal,
+    sell, spend-posting, settlement, supplier-return, space-conversion, staged-entry, stock-dispatch,
     stock-issue, stock-receipt, stock-transfer, storage-definition,
     lot-consumption,
     tax-settlement, time-card, translation, wages and write-off.
@@ -660,6 +660,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addBankAccountSimple` | `businessName`, `bankName`, `currency`, `expected` | row |
 | `addBusinessCurrency` | `businessName`, `currency` | row |
 | `addBusinessCurrencySimple` | `businessName`, `currency` | row |
+| `addCheck` | `business`, `checklist`, `question`, `kind`, `lower`, `upper`, `unit` | row |
 | `addContactDetailType` | `businessName`, `listName`, `typeName`, `headerAccount` | row |
 | `addCreditCard` | `business`, `card`, `limitMinor` | row |
 | `addItemGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
@@ -725,6 +726,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `createAndConfigureLocation` | `businessName`, `locationName` | row |
 | `consumeFromLots` | `businessName`, `ledger`, `reference`, `itemName`, `locationName`, `quantity`, `transdate` | table |
 | `createBusiness` | `businessName`, `financialYearLabel`, `businessType`, `homeCurrency`, `secondaryCurrencies` | row |
+| `createChecklist` | `business`, `checklist`, `stage`, `item`, `supplier`, `location` | ok |
 | `createContact` | `name`, `contactType` | row |
 | `createCustomer` | `name` | row |
 | `createCustomerSimple` | `businessName`, `customerName`, `parent` | row |
@@ -793,6 +795,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `dispatchSalesOrderSimple` | `businessName`, `customerName`, `salesOrder`, `dispatch`, `quantity`, `priceMinor`, `taxMinor` | row |
 | `dispatchStockQuantitySimple` | `reference`, `businessName`, `ledger`, `itemName`, `locationName`, `quantity` | row |
 | `disposeFixedAsset` | `businessName`, `ledger`, `name`, `disposalDate`, `proceedsMinor`, `customer`, `taxCode`, `reference` | row |
+| `disposeNonconformance` | `business`, `ledger`, `nonconformance`, `disposition`, `quantity`, `date`, `supplier`, `note` | row |
 | `ensureItemInventoryAccountSimple` | `businessName`, `itemName` | row |
 | `ensureSkillSimple` | `skillName` | row |
 | `exists` | `kind`, `thingName`, `businessName`, `ledger` | row |
@@ -800,6 +803,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `exportInvoiceAsEInvoice` | `id` | row |
 | `exportInvoicePdf` | `invoiceReference`, `customerName`, `date`, `businessName`, `ledger`, `lineReferences` | row |
 | `findByBarcode` | `businessName`, `barcode` | row |
+| `finishInspection` | `business`, `ledger`, `inspection` | row |
 | `generatePurchaseOrders` | `businessName`, `ledger`, `date` | table |
 | `generatePurchaseOrdersSimple` | `businessName`, `ledger`, `orderDate`, `expected` | row |
 | `generateSalesInvoices` | `businessName`, `ledger`, `date` | table |
@@ -822,6 +826,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getCashFlowForecast` | `businessName`, `ledger`, `asOfDate`, `horizonDays` | row |
 | `getCashFlowStatement` | `businessName`, `ledger`, `fromDate`, `toDate` | table |
 | `getCashPosition` | `businessName`, `ledger` | table |
+| `getChecklist` | `business`, `checklist` | table |
 | `getConceptsWithAlternates` | none | table |
 | `getContact` | `name` | row |
 | `getCounterpartyHistory` | `businessName`, `ledger`, `counterparty` | table |
@@ -845,6 +850,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getHierarchyTag` | `entityName`, `hierarchyName` | row |
 | `getHierarchyTree` | `businessName`, `hierarchyName` | table |
 | `getIncomeTax` | `businessName`, `ledger`, `yearEnd` | table |
+| `getInspection` | `business`, `inspection` | table |
 | `getInventoryListing` | `businessName`, `ledger` | row |
 | `getInventoryListingByLocation` | `businessName`, `hierarchyName` | row |
 | `getInvoiceById` | `invoiceId` | row |
@@ -925,6 +931,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getUserRoles` | `username` | row |
 | `getUsers` | none | table |
 | `getVocabularyWords` | none | row |
+| `holdStock` | `business`, `ledger`, `item`, `location`, `lot`, `quantity`, `date`, `reason` | row |
 | `importEInvoice` | `xml`, `businessName`, `ledger`, `vendorName`, `poReference` | row |
 | `importStatement` | `businessName`, `account`, `statement` | row |
 | `instantiateProjectProposalSimple` | `prototypeName`, `reference`, `client`, `businessName`, `ledger`, `headerItem`, `transdate`, `targetCompletionDate` | row |
@@ -939,6 +946,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listBenefitCategories` | `businessName` | table |
 | `listBusinessCurrencies` | `businessName` | table |
 | `listCatalog` | `businessName`, `hierarchy` | table |
+| `listChecklists` | `business` | table |
 | `listContactPersonTypes` | none | table |
 | `listContacts` | `businessName`, `contactType` | table |
 | `listContactTypes` | none | table |
@@ -953,6 +961,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listFringeBenefits` | `businessName`, `ledger`, `yearEnd` | table |
 | `listHierarchyPrototypes` | `businessName` | table |
 | `listIncomeTaxPrototypes` | none | table |
+| `listInspections` | `business` | table |
 | `listInvoices` | `businessName`, `ledger`, `invoiceType`, `source`, `limit`, `offset` | row |
 | `listItems` | `businessName`, `limit`, `offset` | row |
 | `listItemSources` | `itemName` | table |
@@ -963,6 +972,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listLoans` | `businessName`, `ledger` | table |
 | `listLocationRules` | `businessName` | table |
 | `listLocations` | `businessName` | table |
+| `listNonconformances` | `business` | table |
 | `listPayItems` | `businessName` | table |
 | `listPayrollPrototypes` | none | table |
 | `listPendingCustomers` | none | table |
@@ -1035,6 +1045,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `receiveStockWithCombination` | `businessName`, `itemName`, `locationName`, `quantity`, `hierarchyName`, `storageValue`, `ledger` | row |
 | `reconcileBankAccountSimple` | `businessName`, `ledger`, `account`, `statementDate`, `statementBalance`, `statement` | row |
 | `recordFringeBenefit` | `businessName`, `ledger`, `description`, `employee`, `category`, `fromDate`, `toDate`, `costMinor`, `baseValueMinor`, `businessUse`, `contributionMinor`, `otherwiseDeductible` | row |
+| `recordInspectionResult` | `business`, `inspection`, `check`, `answer` | row |
 | `recordSettlement` | `invoiceType`, `businessName`, `ledger`, `counterparty`, `reference`, `amountMinor`, `transdate`, `description`, `approvedFxCostMinor` | row |
 | `recordShipment` | `businessName`, `ledger`, `dispatch`, `carrier`, `tracking`, `shipped`, `freightMinor` | row |
 | `recordStockTakeCount` | `id`, `itemName`, `countedQuantity` | row |
@@ -1116,6 +1127,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setPayeeBankDetails` | `business`, `contact`, `bsb`, `accountNumber`, `accountTitle` | ok |
 | `setProfitShare` | `businessName`, `partner`, `percent` | row |
 | `setProfitCenterCategory` | `businessName`, `profitCenterName`, `hierarchyName`, `valueName` | row |
+| `setQuarantineLocation` | `business`, `location` | ok |
 | `setSessionBusiness` | `businessName` | row |
 | `setShippingMethod` | `business`, `shippingMethod`, `priceMinor`, `freeOverMinor` | row |
 | `setShopSettings` | `business`, `taxCode`, `pricesIncludeTax`, `title`, `description`, `keywords` | row |
@@ -1149,6 +1161,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `stageJournalLine` | `reference`, `businessName`, `ledger`, `account`, `amountMinor` | row |
 | `stageLine` | `reference`, `businessName`, `ledger`, `description`, `transdate`, `account`, `accountId`, `amountMinor`, `memo` | row |
 | `stagePaymentSimple` | `businessName`, `ledger`, `providerName`, `transdate`, `reference`, `amountMinor` | row |
+| `startInspection` | `business`, `ledger`, `checklist`, `item`, `location`, `lot`, `quantity`, `date`, `inspector` | row |
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
 | `submitExpenseClaim` | `business`, `ledger`, `employee`, `payee`, `expenseAccount`, `amountMinor`, `taxCode`, `date`, `reference`, `memo` | row |

@@ -1401,6 +1401,44 @@ shows each one's share of the profit.
 
 Providing again for the same year reverses the earlier provision first.
 
+## Quality: inspections and held stock
+
+Quality (in the menu) keeps the checks the business makes on its stock,
+as ISO 9001 and food safety (HACCP, ISO 22000) ask: what was checked,
+when, by whom, what was found and what was done about it, never removed.
+
+**Checklists** are the business's own. A checklist has a stage
+(receiving, for goods from a supplier; in-process, for a step of making;
+final, before goods leave; monitoring, for regular checks such as a cool
+room) and may be for one item, supplier or location. Add its checks one
+by one: a **pass or fail**, a **measure** with a lower and upper limit
+(either may be blank) and a unit, or a **note**.
+
+**Inspections**: first, once, choose the **quarantine location**, a
+location kept apart for stock on hold. Then **Start an inspection** of
+an item at a location (and its lot, if it is kept in lots) against a
+checklist, answer each check by its number (pass or fail; a number for a
+measure; anything for a note), and **Finish** it. It passes when every
+answer does. If any fails, the stock inspected is moved to the
+quarantine location and a nonconformance report (NCR-1, NCR-2, ...)
+opened, naming what failed. **An inspection's answers** shows each check
+with its limits and answer.
+
+**Nonconformances**: stock can also be held by hand, as on a customer's
+complaint (say why). Held stock is not on hand where it came from, so it
+cannot be sold, picked or used; a held lot is passed over. Record what
+becomes of it, all at once or part by part:
+
+- **Released**: used as it is (a concession) or passed when inspected
+  again; it goes back where it came from.
+- **Reworked**: made good and put back.
+- **Scrapped**: written off at what it cost, the cost of poor quality,
+  in Write-offs.
+- **Returned to supplier**: the supplier then owes back what it cost and
+  the GST claimed on it.
+
+A report closes when nothing is left held.
+
 ## Cards and petty cash
 
 Cards and Petty Cash (under General Ledger) keeps the business's credit
@@ -2990,6 +3028,10 @@ Any real entity under "Parts" that has at least one real child (whether that chi
 
 The real tree of every account a business can post to — Asset, Liability, Equity, Income, and Expense are the five, genuinely universal top-level categories every real business (in any country) groups its accounts into.
 
+### Checklist
+
+The checks the business makes, written by the business: of a stage (receiving, in-process, final, monitoring), each check a pass or fail, a measure within limits, or a note (Quality, Checklists).
+
 ### CoA prototype
 
 A real, country-specific set of leaf accounts under the Chart of Accounts — confirmed directly, not assumed, that these are genuinely different entities, not just different display names: "Cash and Bank" (English/generic), "Bankkontokorrent" (German), "Banca c/c" (Italian), "Kasse" (Swiss) are all real, distinct accounts. A new business picks which real prototype to reuse rather than inventing a new one.
@@ -3058,6 +3100,10 @@ Real Sales Revenue minus real COGS, for a given period — what a business made 
 
 The exact same real report, two different names for it — "Income Statement" is the more common term in some countries and accounting traditions; this app's own menu calls it "Profit and Loss." Summarizes real income earned and real expense incurred over a period, resulting in real net income (or net loss).
 
+### Inspection
+
+Stock checked against a checklist, each check answered, by an inspector on a day; a failed inspection puts the stock on hold under a nonconformance report.
+
 ### Journal
 
 The real, first point of entry for a **posting** — a transaction is entered into the General Journal before it's ever reflected in any account's own real balance. This app's own General Journal screen (see the "General Ledger" menu section) is a direct, literal implementation of this real accounting concept, not a looser or metaphorical use of the word.
@@ -3078,6 +3124,10 @@ A real, physical place stock lives — a warehouse or a retail outlet. Scoped pe
 
 A real entity representing who actually makes a product — distinct from **vendor** (who a business buys from), since the two aren't always the same company.
 
+### Nonconformance
+
+Stock that does not conform, held at the quarantine location under a numbered report (NCR-1, ...) until it is released, reworked, scrapped or returned to its supplier.
+
 ### Operating Expenses
 
 Real expenses that keep the business running generally — rent, wages, utilities — rather than being tied to any one, specific sale the way **Cost of Goods** is. The P&L's own "Less Other Direct Operating Expenses" section is this real category, made concrete.
@@ -3097,6 +3147,10 @@ Interchangeable in this app — a real, sellable/purchasable item, living under 
 ### Part Source
 
 The real link between a product and a vendor/manufacturer who supplies it — carries the vendor-specific SKU, price, and package size, since these genuinely vary by who you buy from.
+
+### Quarantine location
+
+The location the business keeps stock on hold at, apart from stock that can be sold, picked or used.
 
 ### Reference
 

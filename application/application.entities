@@ -730,6 +730,23 @@
                    }")
           (Doc . "/** The user's password: at least 8 characters, confirmed; the form is
                    * cleared once it is changed. */"))
+        (checkAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.checkList || !(v.checkQuestion ?? '').trim() || !v.checkKind) throw new Invalid(t('Choose the checklist, give the question and choose its kind.'));
+                     const n = await addCheck(asBusinessName(c.business), v.checkList, v.checkQuestion.trim(), v.checkKind, v.checkLower ?? '', v.checkUpper ?? '', v.checkUnit ?? '');
+                     return { message: `${t('Check added.')} ${v.checkList} ${n}` };
+                   }")
+          (Doc . "/** A check (checkQuestion, checkKind, checkLower, checkUpper, checkUnit)
+                   * added to a checklist (checkList). */"))
+        (checklistAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.checklistName ?? '').trim() || !v.checklistStage) throw new Invalid(t('Name the checklist and choose its stage.'));
+                     await createChecklist(asBusinessName(c.business), v.checklistName.trim(), v.checklistStage, v.checklistItem ?? '', v.checklistSupplier ?? '', v.checklistLocation ?? '');
+                     return { message: `${t('Created.')} ${v.checklistName.trim()}` };
+                   }")
+          (Doc . "/** A checklist (checklistName) of a stage (checklistStage), for an item,
+                   * supplier or location (checklistItem, checklistSupplier,
+                   * checklistLocation). */"))
         (chooseSession :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.business || !v.ledger || !v.language) return;
@@ -1026,6 +1043,16 @@
                    }")
           (Doc . "/** Dispatches the run: its stock moves from the warehouse to the outlet;
                    * the run is done. */"))
+        (disposeAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.disposeWhich || !v.disposeHow) throw new Invalid(t('Choose the report and what becomes of the stock.'));
+                     const left = await disposeNonconformance(asBusinessName(c.business), asLedgerName(c.ledger), v.disposeWhich, v.disposeHow, v.disposeQuantity ?? '', v.disposeDate ?? '', v.disposeSupplier ?? '', v.disposeNote ?? '');
+                     return { message: `${v.disposeWhich}: ${t(v.disposeHow)}. ${t('Still held')} ${left}` };
+                   }")
+          (Doc . "/** What becomes of stock on hold under a report (disposeWhich): release,
+                   * rework, scrap or return (disposeHow), of a quantity
+                   * (disposeQuantity, blank all), on a day (disposeDate), to a
+                   * supplier (disposeSupplier) with a note (disposeNote). */"))
         (disposeAsset :Behaviour
           (Code . "async (c, v) => {
                      if (!v.disposeAsset || !v.disposeDate) throw new Invalid(t('Choose the asset and the day.'));
@@ -1044,6 +1071,13 @@
                      return { downloadName: `invoice-${invoice.reference}.xml`, downloadType: 'application/xml', downloadBase64: btoa(String.fromCharCode(...new TextEncoder().encode(xml))) };
                    }")
           (Doc . "/** The invoice chosen (invoice) as a UBL 2.1 e-invoice, downloaded. */"))
+        (finishInspectionAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.finishWhich) throw new Invalid(t('Choose the inspection.'));
+                     const r = await finishInspection(asBusinessName(c.business), asLedgerName(c.ledger), v.finishWhich);
+                     return { message: r.result === 'passed' ? `${v.finishWhich} ${t('passed')}` : `${v.finishWhich} ${t('failed')}: ${t('stock held under')} ${r.nonconformance}` };
+                   }")
+          (Doc . "/** An open inspection (finishWhich) finished. */"))
         (finishStockTake :Behaviour
           (Code . "async (c, v) => {
                      const variances: { key: string; values: Values }[] = JSON.parse(v.variances || '[]');
@@ -1076,6 +1110,14 @@
                    * (benefitTo): its cost (benefitCost), base value (benefitBase), business
                    * use (benefitUse), the employee's contribution (benefitContribution) and
                    * the share otherwise deductible (benefitDeductible). */"))
+        (holdAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.holdItem || !v.holdLocation || !(v.holdReason ?? '').trim()) throw new Invalid(t('Choose the item and the location and say why.'));
+                     const ref = await holdStock(asBusinessName(c.business), asLedgerName(c.ledger), v.holdItem, v.holdLocation, v.holdLot ?? '', v.holdQuantity ?? '', v.holdDate ?? '', v.holdReason.trim());
+                     return { message: `${t('Stock held under')} ${ref}` };
+                   }")
+          (Doc . "/** Stock (holdItem, holdLocation, holdLot, holdQuantity) put on hold on
+                   * a day (holdDate) for a reason (holdReason). */"))
         (issueStores :Behaviour
           (Code . "async (c, v) => {
                      if (!v.job) throw new Invalid(t('Choose the job first.'));
@@ -1330,6 +1372,13 @@
                    }")
           (Doc . "/** Puts a customer (listCustomer) on a price list (customerList), or
                    * back on the retail price when none. */"))
+        (quarantineAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.quarantineAt) throw new Invalid(t('Choose the location.'));
+                     await setQuarantineLocation(asBusinessName(c.business), v.quarantineAt);
+                     return { message: `${t('Saved.')} ${v.quarantineAt}` };
+                   }")
+          (Doc . "/** The location stock on hold is kept at (quarantineAt). */"))
         (receiveIntoStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.picked || !v.receiveLocation || !v.receiveQuantity) throw new Error(t('Pick a location and a quantity.'));
@@ -1483,6 +1532,16 @@
                      await deleteMenuOverride(v.key, 'user');
                    }")
           (Doc . "/** Puts the menu item chosen (key) back as the application has it. */"))
+        (resultAction :Behaviour
+          (Code . "async (c, v) => {
+                     const inspection = v.resultInspection ?? '';
+                     const check = (v.resultCheck ?? '').trim();
+                     if (!inspection || !check || !(v.resultAnswer ?? '').trim()) throw new Invalid(t('Choose the inspection, give the check number and the answer.'));
+                     const passed = await recordInspectionResult(asBusinessName(c.business), inspection, check, v.resultAnswer.trim());
+                     return { message: `${inspection} ${check}: ${t(passed)}` };
+                   }")
+          (Doc . "/** An answer (resultAnswer) to an open inspection's (resultInspection)
+                   * check, by its number (resultCheck). */"))
         (retireAddressType :Behaviour
           (Code . "async (c, v) => {
                      await retireContactDetailType(asBusinessName(c.business), 'Address Types', v.key);
@@ -1891,6 +1950,16 @@
                    }")
           (Doc . "/** Stages a payment to a provider (party) for a second person to
                    * approve: reference, amount, date and description. Nothing is posted. */"))
+        (startInspectionAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.inspectChecklist || !v.inspectItem || !v.inspectLocation) throw new Invalid(t('Choose the checklist, the item and the location.'));
+                     const ref = await startInspection(asBusinessName(c.business), asLedgerName(c.ledger), v.inspectChecklist, v.inspectItem, v.inspectLocation, v.inspectLot ?? '', v.inspectQuantity ?? '', v.inspectDate ?? '', v.inspectInspector ?? '');
+                     return { message: `${t('Inspection started.')} ${ref}` };
+                   }")
+          (Doc . "/** An inspection begun against a checklist (inspectChecklist) of an item
+                   * at a location (inspectItem, inspectLocation, inspectLot,
+                   * inspectQuantity) on a day (inspectDate) by an inspector
+                   * (inspectInspector). */"))
         (startMoving :Behaviour
           (Code . "async () => ({ moving: 'yes' })")
           (Doc . "/** Shows the move form. */"))
@@ -2124,6 +2193,14 @@
                      };
                    }")
           (Doc . "/** The income tax of the year ending on a day (taxYearEnd). */"))
+        (inspectionDetail :Behaviour
+          (Code . "async (c, v) => {
+                     const which = (v.showInspection ?? '').trim();
+                     if (!which) throw new Error(t('Choose the inspection.'));
+                     const checks = await getInspection(asBusinessName(c.business), which);
+                     return { title: which, lines: checks.map((x) => ({ label: `${x.check}. ${x.question}${x.limits && x.limits !== 'pass-fail' && x.limits !== 'text' ? ` (${x.limits.trim()})` : ''}`, value: x.answer ? `${x.answer} \u2014 ${x.passed === 'yes' ? t('pass') : t('fail')}` : t('not answered') })), note: '' };
+                   }")
+          (Doc . "/** An inspection's checks and answers (showInspection). */"))
         (loanScheduleOf :Behaviour
           (Code . "async (c, v) => {
                      if (!v.scheduleLoan) throw new Error(t('Choose the loan.'));
@@ -2342,6 +2419,13 @@
           (Doc . "/** The business's jobs and their cost so far. */
                   /** The business's catalog of goods and services, grouped by the item
                    * hierarchy chosen (groupedBy). */"))
+        (checklistRows :Behaviour
+          (Code . "async (c) =>
+                     (await listChecklists(asBusinessName(c.business))).map((r) => ({
+                       key: r.checklist, title: r.checklist, values: {}, options: {}, readonly: true,
+                       cells: { checklist: r.checklist, stage: t(r.stage), item: r.item, supplier: r.supplier, location: r.location, checks: String(r.checks) },
+                     }))")
+          (Doc . "/** The business's checklists. */"))
         (contactsTypes :Behaviour
           (Code . "async () => (await listContactTypes()).map((name) => ({ key: name, title: name, values: {}, options: {}, readonly: false, cells: { name } }))")
           (Doc . "/** The business's contact types. */"))
@@ -2392,6 +2476,13 @@
                        cells: { name: a.name, assetClass: a.assetClass, inService: a.inService, cost: money(a.cost), accumulated: money(a.accumulated), bookValue: money(a.bookValue) },
                      }))")
           (Doc . "/** The fixed assets the ledger holds, depreciated so far. */"))
+        (inspectionRows :Behaviour
+          (Code . "async (c) =>
+                     (await listInspections(asBusinessName(c.business))).map((r) => ({
+                       key: r.inspection, title: r.inspection, values: {}, options: {}, readonly: true,
+                       cells: { inspection: r.inspection, date: r.date, checklist: r.checklist, item: r.item, location: r.location, lot: r.lot, quantity: String(r.quantity), inspector: r.inspector, status: t(r.status), nonconformance: r.nonconformance },
+                     }))")
+          (Doc . "/** The inspections, the latest first. */"))
         (itemSources :Behaviour
           (Code . "async (_c, _p, v) =>
                      !v?.picked || v.pickedKind !== 'member'
@@ -2478,6 +2569,13 @@
                        },
                      }))")
           (Doc . "/** Every menu section and link, as the business and the user see them. */"))
+        (nonconformanceRows :Behaviour
+          (Code . "async (c) =>
+                     (await listNonconformances(asBusinessName(c.business))).map((r) => ({
+                       key: r.nonconformance, title: r.nonconformance, values: {}, options: {}, readonly: true,
+                       cells: { nonconformance: r.nonconformance, date: r.date, item: r.item, location: r.location, lot: r.lot, quantity: String(r.quantity), held: String(r.held), status: t(r.status), dispositions: r.dispositions, description: r.description },
+                     }))")
+          (Doc . "/** The nonconformance reports, the latest first. */"))
         (outstandingPurchases :Behaviour
           (Code . "(c, _p, v) => outstandingInvoices(c, 'AP', v?.party ?? '', v?.amount ?? '')")
           (Doc . "/** The provider's (party) posted purchases with something outstanding,
@@ -3991,6 +4089,9 @@
           (Code . "async (c) => ({ payPeriods: await getPayPeriods(c.business) })")
           (Doc . "/** How many times a year the business pays its people. */")))
       (sources :Behaviours (Type . "(business: string, ledger: string) => Promise<Choice[]>")
+        (allInspections :Behaviour
+          (Code . "async (business) => (await listInspections(asBusinessName(business))).map((r) => ({ value: r.inspection, label: `${r.inspection} \u2014 ${r.checklist}, ${r.item} (${t(r.status)})` }))")
+          (Doc . "/** Every inspection, the latest first. */"))
         (assemblyItems :Behaviour
           (Code . "async () => (await listAssemblyItems()).map((x) => ({ value: x, label: x }))")
           (Doc . "/** The items that have a bill of materials. */"))
@@ -4044,6 +4145,9 @@
           (Doc . "/** The business's hierarchies an org chart can group by: of its
                    * locations, of its contacts (its employees among them), or of
                    * anything. */"))
+        (checklistNames :Behaviour
+          (Code . "async (business) => (await listChecklists(asBusinessName(business))).map((r) => ({ value: r.checklist, label: `${r.checklist} (${t(r.stage)})` }))")
+          (Doc . "/** The business's checklists. */"))
         (contactNames :Behaviour
           (Code . "async (business) => (await listContacts(asBusinessName(business), '')).sort().map((n) => ({ value: n, label: n }))")
           (Doc . "/** Every contact of the business, by name. */"))
@@ -4195,9 +4299,15 @@
         (numberFormats :Behaviour
           (Code . "async () => ['1,000.00', '1 000.00', '1.000,00', '1000,00', \"1'000.00\", '1000.00'].map((f) => ({ value: f, label: f }))")
           (Doc . "/** How a user's amounts can be written. */"))
+        (openInspections :Behaviour
+          (Code . "async (business) => (await listInspections(asBusinessName(business))).filter((r) => r.status === 'open').map((r) => ({ value: r.inspection, label: `${r.inspection} \u2014 ${r.checklist}, ${r.item}` }))")
+          (Doc . "/** The inspections not finished. */"))
         (openJobs :Behaviour
           (Code . "async (business) => (await listJobs(asBusinessName(business))).filter((j) => j.status === 'open').map((j) => ({ value: j.name, label: j.name }))")
           (Doc . "/** The business's open jobs. */"))
+        (openNonconformances :Behaviour
+          (Code . "async (business) => (await listNonconformances(asBusinessName(business))).filter((r) => r.status === 'open').map((r) => ({ value: r.nonconformance, label: `${r.nonconformance} \u2014 ${r.held} ${r.item}` }))")
+          (Doc . "/** The reports with stock still held. */"))
         (orgManagers :Behaviour
           (Code . "async (employee) => {
                      if (!employee) return [];
@@ -5066,6 +5176,42 @@
         (Do . (lambda (businessName currency) (tuple 'row (list (add-currency (inst session businessName 'undefined) currency)))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . currency) (Type . text)))
+      (addCheck :Call
+        (Client . addCheck)
+        (Do . (lambda (businessName checklistName question kind lower upper unit)
+                ;; A check added at the end of a checklist: its question and
+                ;; kind, pass-fail, measure (with a lower and upper limit,
+                ;; either may be blank, and a unit) or text. Its number.
+                (let* ((i (inst session businessName 'undefined))
+                       (c (checklist i checklistName))
+                       (k (string:trim kind))
+                       (q (string:trim question)))
+                  (if (blank? q) (refuse #"Give the check's question."))
+                  (if (not (lists:member k (list #"pass-fail" #"measure" #"text"))) (refuse #"A check is pass-fail, measure or text."))
+                  (if (andalso (=:= k #"measure") (orelse (andalso (not (blank? lower)) (=:= (to-number (string:trim lower)) 'undefined))
+                                                          (andalso (not (blank? upper)) (=:= (to-number (string:trim upper)) 'undefined))))
+                    (refuse #"A limit is a number."))
+                  (let ((order (+ 1 (length (things (id c) #"Check")))))
+                    (core:transaction (core)
+                      (lambda ()
+                        (let ((ch (thing i (cat (list #"Check " (integer_to_binary order))) (id c) #"Check")))
+                          (relate i (id ch) #"Order" (num order))
+                          (relate i (id ch) #"Question" q)
+                          (relate i (id ch) #"Check Kind" k)
+                          (if (=:= k #"measure")
+                            (progn (relate i (id ch) #"Lower Limit" (string:trim lower))
+                                   (relate i (id ch) #"Upper Limit" (string:trim upper))
+                                   (relate i (id ch) #"Unit" (string:trim unit)))))))
+                    (tuple 'row (list (num order)))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "business: BusinessName, checklist: string, question: string, kind: string, lower: string, upper: string, unit: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . checklist))
+        (- :Parameter (Name . question))
+        (- :Parameter (Name . kind))
+        (- :Parameter (Name . lower))
+        (- :Parameter (Name . upper))
+        (- :Parameter (Name . unit)))
       (addContactDetailType :Call
         (Client . addContactDetailType)
         (Do . (lambda (businessName listName typeName headerAccount)
@@ -5960,6 +6106,33 @@
         (- :Parameter (Name . businessType) (Type . select))
         (- :Parameter (Name . homeCurrency) (Type . text))
         (- :Parameter (Name . secondaryCurrencies) (Type . text)))
+      (createChecklist :Call
+        (Client . createChecklist)
+        (Do . (lambda (businessName checklistName stage itemName supplierName locationName)
+                ;; A checklist the business writes: its stage (receiving, in
+                ;; process, final or monitoring) and what it is for, an item,
+                ;; a supplier or a location, any or none.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (string:trim checklistName))
+                       (s (string:trim stage)))
+                  (if (blank? n) (refuse #"Name the checklist."))
+                  (if (=/= (existing i #"Checklists" n) 'undefined) (refuse (cat (list #"There is already a checklist named \"" n #"\"."))))
+                  (if (not (lists:member s (list #"receiving" #"in-process" #"final" #"monitoring"))) (refuse #"A checklist's stage is receiving, in-process, final or monitoring."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((c (thing-in i #"Checklists" n #"Checklist")))
+                        (relate i (id c) #"Stage" s)
+                        (if (not (blank? itemName)) (relate i (id c) #"Item" (id (item i (string:trim itemName)))))
+                        (if (not (blank? supplierName)) (relate i (id c) #"Supplier" (id (contact i (string:trim supplierName)))))
+                        (if (not (blank? locationName)) (relate i (id c) #"Location" (id (location i (string:trim locationName))))))))
+                  'ok)))
+        (Takes . "business: BusinessName, checklist: string, stage: string, item: string, supplier: string, location: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . checklist))
+        (- :Parameter (Name . stage))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . supplier))
+        (- :Parameter (Name . location)))
       (createContact :Call
         (Client . createContact)
         (Do . (lambda (name contactType)
@@ -6761,6 +6934,62 @@
         (- :Parameter (Name . customer))
         (- :Parameter (Name . taxCode))
         (- :Parameter (Name . reference)))
+      (disposeNonconformance :Call
+        (Client . disposeNonconformance)
+        (Do . (lambda (businessName ledger ncrRef disposition quantity date supplierName note)
+                ;; What becomes of stock on hold, all of it or part: release
+                ;; (used as is, or passed when inspected again) and rework
+                ;; (made good) move it back to where it came from
+                ;; (quality-move); scrap writes it off (quality-scrap); return
+                ;; sends it back to its supplier, the report's or the one
+                ;; named (supplier-return). Each a Disposition of the report,
+                ;; closed when nothing is left held. What is still held.
+                (let* ((i (inst session businessName ledger))
+                       (ncr (nonconformance i ncrRef))
+                       (d (string:trim disposition))
+                       (held (n (value-or (id ncr) #"Held" #"0")))
+                       (q (if (blank? quantity) held (to-number (string:trim quantity))))
+                       (day (if (blank? date) (today) (string:trim date)))
+                       (item-name (name (related (id ncr) #"Item")))
+                       (lot (value-or (id ncr) #"Lot" #""))
+                       (here (quality-product i item-name (quarantine-location i) lot))
+                       (back (case (maps:get 'extra here 'undefined)
+                               ('undefined (trade-product i item-name (name (related (id ncr) #"Location"))))
+                               (x (maps:put 'extra x (trade-product i item-name (name (related (id ncr) #"Location")))))))
+                       (k (+ 1 (length (things (id ncr) #"Disposition"))))
+                       (ref (free-reference i (cat (list (name ncr) #"-" (string:uppercase d) #"-" (integer_to_binary k))))))
+                  (if (=:= (value-or (id ncr) #"Status" #"") #"closed") (refuse (cat (list (name ncr) #" is closed."))))
+                  (if (not (lists:member d (list #"release" #"rework" #"scrap" #"return"))) (refuse #"Release, rework, scrap or return the stock."))
+                  (if (not (andalso (is_integer q) (> q 0))) (refuse #"Dispose of a quantity more than nothing."))
+                  (if (> q held) (refuse (cat (list #"Only " (num held) #" is held under " (name ncr) #"."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (case d
+                        (#"scrap" (quality-scrap i (map 'of here 'quantity q 'reference ref 'date day)))
+                        (#"return" (supplier-return i (map 'of here 'quantity q 'supplier (case (if (blank? supplierName) (related (id ncr) #"Supplier") (contact i (string:trim supplierName)))
+                                                               ('undefined (refuse #"Name the supplier to return the stock to."))
+                                                               (s s))
+                                                    'reference ref 'date day)))
+                        (_ (quality-move i (map 'from here 'to back 'quantity q 'reference ref 'date day))))
+                      (let ((x (thing i (cat (list #"Disposition " (integer_to_binary k))) (id ncr) #"Disposition")))
+                        (relate i (id x) #"Disposition" d)
+                        (relate i (id x) #"Quantity" (num q))
+                        (relate i (id x) #"Date" day)
+                        (relate i (id x) #"Note" (string:trim note))
+                        (relate i (id x) #"Entry Reference" ref))
+                      (relate i (id ncr) #"Held" (num (- held q)))
+                      (if (=:= q held) (relate i (id ncr) #"Status" #"closed"))))
+                  (tuple 'row (list (num (- held q)))))))
+        (Reads . "(f): number => Number(f[0])")
+        (Takes . "business: BusinessName, ledger: LedgerName, nonconformance: string, disposition: string, quantity: string, date: string, supplier: string, note: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . nonconformance))
+        (- :Parameter (Name . disposition))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . supplier))
+        (- :Parameter (Name . note)))
       (ensureItemInventoryAccountSimple :Call
         (Do . (lambda (businessName itemName)
                 (let ((i (inst session businessName 'undefined))) (product-account i #"Inventory" (product (item i itemName) 'undefined)) 'ok)))
@@ -6925,6 +7154,40 @@
         (- :Field (Name . unit))
         (- :Field (Name . barcode))
         (- :Field (Name . price_minor) (Type . "number | null")))
+      (finishInspection :Call
+        (Client . finishInspection)
+        (Do . (lambda (businessName ledger inspectionRef)
+                ;; An inspection finished once every check is answered: passed
+                ;; when every answer passed; failed otherwise, and then the
+                ;; stock inspected put on hold (hold-stock) under a
+                ;; nonconformance report naming the checks that failed, its
+                ;; supplier the checklist's. The result and the report.
+                (let* ((i (inst session businessName ledger))
+                       (n (inspection i inspectionRef))
+                       (c (related (id n) #"Checklist"))
+                       (answered (lambda (ch) (case (child (id n) (cat (list #"Result " (value-or (id ch) #"Order" #"")))) ('undefined 'undefined) (r r))))
+                       (missing (lists:filter (lambda (ch) (=:= (funcall answered ch) 'undefined)) (checks-of c)))
+                       (failed (lists:filter (lambda (ch) (=:= (value-or (id (funcall answered ch)) #"Passed" #"") #"no")) (lists:subtract (checks-of c) missing))))
+                  (if (=/= (value-or (id n) #"Status" #"") #"open") (refuse (cat (list (name n) #" is finished."))))
+                  (if (=/= missing '())
+                    (refuse (cat (list #"Answer every check first: " (lists:join #", " (lists:map (lambda (ch) (value-or (id ch) #"Order" #"")) missing)) #" not answered."))))
+                  (tuple 'row
+                    (core:transaction (core)
+                      (lambda ()
+                        (if (=:= failed '())
+                          (progn (relate i (id n) #"Status" #"passed") (list #"passed" #""))
+                          (let ((ncr (hold-stock i (name (related (id n) #"Item")) (name (related (id n) #"Location")) (value-or (id n) #"Lot" #"")
+                                                 (n (value-or (id n) #"Quantity" #"0")) (value-or (id n) #"Date" (today))
+                                                 (cat (list #"Failed " (name n) #": " (lists:join #"; " (lists:map (lambda (ch) (cat (list (value-or (id ch) #"Question" #"") #" (" (value-or (id (funcall answered ch)) #"Answer" #"") #")"))) failed))))
+                                                 n (related (id c) #"Supplier"))))
+                            (relate i (id n) #"Status" #"failed")
+                            (relate i (id n) #"Nonconformance" ncr)
+                            (list #"failed" ncr)))))))))
+        (Reads . "(f): { result: string; nonconformance: string } => ({ result: f[0], nonconformance: f[1] })")
+        (Takes . "business: BusinessName, ledger: LedgerName, inspection: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . inspection)))
       (generatePurchaseOrders :Call
         (As . table)
         (Client . generatePurchaseOrders)
@@ -7294,6 +7557,21 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (getChecklist :Call
+        (As . table)
+        (Client . getChecklist)
+        (Do . (lambda (businessName checklistName)
+                ;; A checklist's checks in order: number, question, kind,
+                ;; limits and unit.
+                (let ((c (checklist (inst session businessName 'undefined) checklistName)))
+                  (tuple 'table (list #"check" #"question" #"kind" #"lower" #"upper" #"unit")
+                         (lists:map (lambda (ch) (list (value-or (id ch) #"Order" #"") (value-or (id ch) #"Question" #"") (value-or (id ch) #"Check Kind" #"")
+                                                       (value-or (id ch) #"Lower Limit" #"") (value-or (id ch) #"Upper Limit" #"") (value-or (id ch) #"Unit" #"")))
+                                    (checks-of c))))))
+        (Reads . "(f): { check: number; question: string; kind: string; lower: string; upper: string; unit: string } => ({ check: Number(f.check), question: f.question, kind: f.kind, lower: f.lower, upper: f.upper, unit: f.unit })")
+        (Takes . "business: BusinessName, checklist: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . checklist)))
       (getConceptsWithAlternates :Call
         (As . table)
         (Client . getConceptsWithAlternates)
@@ -7738,6 +8016,25 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger))
         (- :Parameter (Name . yearEnd)))
+      (getInspection :Call
+        (As . table)
+        (Client . getInspection)
+        (Do . (lambda (businessName inspectionRef)
+                ;; An inspection's checks with their answers: number,
+                ;; question, limits, answer and whether it passed.
+                (let* ((i (inst session businessName 'undefined))
+                       (x (inspection i inspectionRef)))
+                  (tuple 'table (list #"check" #"question" #"limits" #"answer" #"passed")
+                         (lists:map (lambda (ch)
+                                      (let ((r (child (id x) (cat (list #"Result " (value-or (id ch) #"Order" #""))))))
+                                        (list (value-or (id ch) #"Order" #"") (value-or (id ch) #"Question" #"")
+                                              (case (value-or (id ch) #"Check Kind" #"") (#"measure" (cat (list (value-or (id ch) #"Lower Limit" #"") #" to " (value-or (id ch) #"Upper Limit" #"") #" " (value-or (id ch) #"Unit" #"")))) (k k))
+                                              (if (=:= r 'undefined) #"" (value-or (id r) #"Answer" #"")) (if (=:= r 'undefined) #"" (value-or (id r) #"Passed" #"")))))
+                                    (checks-of (related (id x) #"Checklist")))))))
+        (Reads . "(f): { check: number; question: string; limits: string; answer: string; passed: string } => ({ check: Number(f.check), question: f.question, limits: f.limits, answer: f.answer, passed: f.passed })")
+        (Takes . "business: BusinessName, inspection: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . inspection)))
       (getInventoryListing :Call
         (Do . (lambda (businessName ledger)
                 (tuple 'table (list #"location" #"item" #"quantity_on_hand")
@@ -9047,6 +9344,26 @@
                                     (if (=:= texts '()) (list (list w #"" #""))
                                       (lists:map (lambda (lt) (list w (element 1 lt) (element 2 lt))) texts))))
                                 (vocabulary-words (inst session 'undefined 'undefined)))))))
+      (holdStock :Call
+        (Client . holdStock)
+        (Do . (lambda (businessName ledger itemName locationName lot quantity date reason)
+                ;; Stock put on hold without an inspection, as on a
+                ;; customer's complaint (hold-stock). The report's reference.
+                (let ((i (inst session businessName ledger)))
+                  (if (blank? reason) (refuse #"Say why the stock is held."))
+                  (tuple 'row (list (core:transaction (core)
+                                      (lambda () (hold-stock i (string:trim itemName) (string:trim locationName) lot (to-number (string:trim quantity))
+                                                             (if (blank? date) (today) (string:trim date)) (string:trim reason) 'undefined 'undefined))))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, item: string, location: string, lot: string, quantity: string, date: string, reason: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . location))
+        (- :Parameter (Name . lot))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . reason)))
       (importEInvoice :Call
         (Client . importEInvoice)
         (Do . (lambda (xml businessName ledger vendorName poReference)
@@ -9260,6 +9577,21 @@
         (- :Field (Name . unit))
         (- :Field (Name . barcode))
         (- :Field (Name . price_minor) (Type . "number | null")))
+      (listChecklists :Call
+        (As . table)
+        (Client . listChecklists)
+        (Do . (lambda (businessName)
+                ;; Every checklist: its stage, what it is for and how many
+                ;; checks it holds, by name.
+                (let* ((i (inst session businessName 'undefined))
+                       (of (lambda (c r) (case (related (id c) r) ('undefined #"") (x (name x))))))
+                  (tuple 'table (list #"checklist" #"stage" #"item" #"supplier" #"location" #"checks")
+                         (lists:sort (lists:map (lambda (c) (list (name c) (value-or (id c) #"Stage" #"") (funcall of c #"Item") (funcall of c #"Supplier")
+                                                                  (funcall of c #"Location") (integer_to_binary (length (things (id c) #"Check")))))
+                                                (things (id (branch i #"Checklists")) #"Checklist")))))))
+        (Reads . "(f): { checklist: string; stage: string; item: string; supplier: string; location: string; checks: number } => ({ checklist: f.checklist, stage: f.stage, item: f.item, supplier: f.supplier, location: f.location, checks: Number(f.checks) })")
+        (Takes . "business: BusinessName")
+        (- :Parameter (Name . business)))
       (listContactPersonTypes :Call
         (As . table)
         (Client . listContactPersonTypes)
@@ -9431,6 +9763,25 @@
                          ('undefined '())
                          (root (lists:map (lambda (p) (list (name p))) (things (id root) #"Income Tax Prototype")))))))
         (Takes . ""))
+      (listInspections :Call
+        (As . table)
+        (Client . listInspections)
+        (Do . (lambda (businessName)
+                ;; Every inspection, the latest first: its day, checklist,
+                ;; item, location, lot, quantity, inspector, status and
+                ;; nonconformance report.
+                (let* ((i (inst session businessName 'undefined))
+                       (of (lambda (x r) (case (related (id x) r) ('undefined #"") (y (name y))))))
+                  (tuple 'table (list #"inspection" #"date" #"checklist" #"item" #"location" #"lot" #"quantity" #"inspector" #"status" #"nonconformance")
+                         (lists:reverse
+                           (lists:sort (lambda (a b) (=< (n (binary:part (hd a) 5 (- (byte_size (hd a)) 5))) (n (binary:part (hd b) 5 (- (byte_size (hd b)) 5)))))
+                             (lists:map (lambda (x) (list (name x) (value-or (id x) #"Date" #"") (funcall of x #"Checklist") (funcall of x #"Item") (funcall of x #"Location")
+                                                          (value-or (id x) #"Lot" #"") (value-or (id x) #"Quantity" #"0") (value-or (id x) #"Inspector" #"")
+                                                          (value-or (id x) #"Status" #"") (value-or (id x) #"Nonconformance" #"")))
+                                        (things (id (branch i #"Inspections")) #"Inspection"))))))))
+        (Reads . "(f): { inspection: string; date: string; checklist: string; item: string; location: string; lot: string; quantity: number; inspector: string; status: string; nonconformance: string } => ({ inspection: f.inspection, date: f.date, checklist: f.checklist, item: f.item, location: f.location, lot: f.lot, quantity: Number(f.quantity), inspector: f.inspector, status: f.status, nonconformance: f.nonconformance })")
+        (Takes . "business: BusinessName")
+        (- :Parameter (Name . business)))
       (listInvoices :Call
         (Client . listInvoices)
         (Do . (lambda (businessName ledger invoiceType source limit offset)
@@ -9626,6 +9977,27 @@
               (tuple 'table (++ (record-header #"Location") (list #"is_billing_address" #"classes"))
                    (lists:map (lambda (l) (++ (location-row i l) (list (cat (lists:join #", " (classes-of i l)))))) (records-of i #"Location"))))))
         (Reads . "(f): LocationRecord => ({ name: f.name, is_billing_address: f.is_billing_address === 'true', timezone: f.timezone, classes: f.classes ? f.classes.split(', ') : [] })")
+        (Takes . "business: BusinessName")
+        (- :Parameter (Name . business)))
+      (listNonconformances :Call
+        (As . table)
+        (Client . listNonconformances)
+        (Do . (lambda (businessName)
+                ;; Every nonconformance report, the latest first: its day,
+                ;; item, location, lot, quantity, what is still held, its
+                ;; status, what became of it and why it was raised.
+                (let* ((i (inst session businessName 'undefined))
+                       (of (lambda (x r) (case (related (id x) r) ('undefined #"") (y (name y))))))
+                  (tuple 'table (list #"nonconformance" #"date" #"item" #"location" #"lot" #"quantity" #"held" #"status" #"dispositions" #"description")
+                         (lists:reverse
+                           (lists:sort (lambda (a b) (=< (n (binary:part (hd a) 4 (- (byte_size (hd a)) 4))) (n (binary:part (hd b) 4 (- (byte_size (hd b)) 4)))))
+                             (lists:map (lambda (x) (list (name x) (value-or (id x) #"Date" #"") (funcall of x #"Item") (funcall of x #"Location") (value-or (id x) #"Lot" #"")
+                                                          (value-or (id x) #"Quantity" #"0") (value-or (id x) #"Held" #"0") (value-or (id x) #"Status" #"")
+                                                          (iolist_to_binary (lists:join #"; " (lists:map (lambda (d) (cat (list (value-or (id d) #"Disposition" #"") #" " (value-or (id d) #"Quantity" #""))))
+                                                                                       (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id x) #"Disposition")))))
+                                                          (value-or (id x) #"Description" #"")))
+                                        (things (id (branch i #"Nonconformances")) #"Nonconformance"))))))))
+        (Reads . "(f): { nonconformance: string; date: string; item: string; location: string; lot: string; quantity: number; held: number; status: string; dispositions: string; description: string } => ({ nonconformance: f.nonconformance, date: f.date, item: f.item, location: f.location, lot: f.lot, quantity: Number(f.quantity), held: Number(f.held), status: f.status, dispositions: f.dispositions, description: f.description })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
       (listPayItems :Call
@@ -10756,6 +11128,33 @@
         (- :Parameter (Name . businessUse))
         (- :Parameter (Name . contributionMinor))
         (- :Parameter (Name . otherwiseDeductible)))
+      (recordInspectionResult :Call
+        (Client . recordInspectionResult)
+        (Do . (lambda (businessName inspectionRef check answer)
+                ;; An open inspection's answer to one of its checklist's
+                ;; checks, by number (check-result); answering again replaces
+                ;; it. Whether it passed: pass or fail.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (inspection i inspectionRef))
+                       (number (string:trim check))
+                       (ch (case (lists:search (lambda (x) (=:= (value-or (id x) #"Order" #"") number)) (checks-of (related (id n) #"Checklist")))
+                             ((tuple 'value x) x)
+                             ('false (not-found (cat (list #"No check " number #" on this checklist."))))))
+                       ((tuple v passed) (check-result ch answer)))
+                  (if (=/= (value-or (id n) #"Status" #"") #"open") (refuse (cat (list (name n) #" is finished."))))
+                  (core:transaction (core)
+                    (lambda ()
+                      (let ((r (thing i (cat (list #"Result " number)) (id n) #"Inspection Result")))
+                        (relate i (id r) #"Check" (id ch))
+                        (relate i (id r) #"Answer" v)
+                        (relate i (id r) #"Passed" (if passed #"yes" #"no")))))
+                  (tuple 'row (list (if passed #"pass" #"fail"))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, inspection: string, check: string, answer: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . inspection))
+        (- :Parameter (Name . check))
+        (- :Parameter (Name . answer)))
       (recordSettlement :Call
         (Client . recordSettlement)
         (Do . (lambda (invoiceType businessName ledger counterparty reference amountMinor transdate description approvedFxCostMinor)
@@ -11818,6 +12217,17 @@
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . partner))
         (- :Parameter (Name . percent)))
+      (setQuarantineLocation :Call
+        (Client . setQuarantineLocation)
+        (Do . (lambda (businessName locationName)
+                ;; The location the business keeps stock on hold at, apart
+                ;; from what can be sold, picked or used (hold-stock).
+                (let ((i (inst session businessName 'undefined)))
+                  (relate i (core:business i) #"Quarantine Location" (id (location i (string:trim locationName))))
+                  'ok)))
+        (Takes . "business: BusinessName, location: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . location)))
       (setSessionBusiness :Call
         (Client . setSessionBusiness)
         (Do . (lambda (businessName)
@@ -12305,6 +12715,44 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger)))
+      (startInspection :Call
+        (Client . startInspection)
+        (Do . (lambda (businessName ledger checklistName itemName locationName lot quantity date inspector)
+                ;; An inspection of stock against a checklist begun, INSP-<n>:
+                ;; the item at a location (of a lot when given), the quantity
+                ;; inspected, the day and the inspector. Its reference.
+                (let* ((i (inst session businessName ledger))
+                       (c (checklist i checklistName))
+                       (of (quality-product i (string:trim itemName) (string:trim locationName) lot))
+                       (q (to-number (string:trim quantity)))
+                       (day (if (blank? date) (today) (string:trim date))))
+                  (if (=:= (checks-of c) '()) (refuse (cat (list #"Checklist \"" (name c) #"\" has no checks yet."))))
+                  (if (not (andalso (is_integer q) (> q 0))) (refuse #"Inspect a quantity more than nothing."))
+                  (if (blank? inspector) (refuse #"Name the inspector."))
+                  (let ((ref (cat (list #"INSP-" (integer_to_binary (+ 1 (length (things (id (branch i #"Inspections")) #"Inspection"))))))))
+                    (core:transaction (core)
+                      (lambda ()
+                        (let ((n (thing-in i #"Inspections" ref #"Inspection")))
+                          (relate i (id n) #"Checklist" (id c))
+                          (relate i (id n) #"Item" (id (map-get of 'item)))
+                          (relate i (id n) #"Location" (id (map-get of 'location)))
+                          (relate i (id n) #"Lot" (string:trim lot))
+                          (relate i (id n) #"Quantity" (num q))
+                          (relate i (id n) #"Date" day)
+                          (relate i (id n) #"Inspector" (string:trim inspector))
+                          (relate i (id n) #"Status" #"open"))))
+                    (tuple 'row (list ref))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, checklist: string, item: string, location: string, lot: string, quantity: string, date: string, inspector: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . checklist))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . location))
+        (- :Parameter (Name . lot))
+        (- :Parameter (Name . quantity))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . inspector)))
       (startRecording :Call
         (Client . startRecording)
         (Do . (lambda () (server:start_recording session) (tuple 'row (list 'true))))
@@ -14077,6 +14525,26 @@
                       ((=:= (id at) (id own))
                        (refuse (cat (list #"\"" thing-name #"\" cannot go within \"" v #"\", which it holds."))))
                       ('true (check-not-within own (related (id at) hierarchy-name) hierarchy-name thing-name v))))))
+      (check-result :Function
+        (Do . (lambda (check value)
+                ;; Whether an answer to a check passes: pass or fail for a
+                ;; pass-fail check; a number within its limits (each
+                ;; inclusive, either may be blank) for a measure; any answer
+                ;; for a text check. #(Value Passed).
+                (let ((v (string:trim value))
+                      (limit (lambda (r) (to-number (value-or (id check) r #"")))))
+                  (if (blank? v) (refuse #"Give the answer."))
+                  (case (value-or (id check) #"Check Kind" #"pass-fail")
+                    (#"measure"
+                     (case (to-number v)
+                       ('undefined (refuse (cat (list #"\"" v #"\" is not a number: a measure is a number."))))
+                       (x (tuple v (andalso (case (funcall limit #"Lower Limit") ('undefined 'true) (lo (>= x lo)))
+                                            (case (funcall limit #"Upper Limit") ('undefined 'true) (hi (=< x hi))))))))
+                    (#"text" (tuple v 'true))
+                    (_ (case (string:lowercase v)
+                         (#"pass" (tuple #"pass" 'true))
+                         (#"fail" (tuple #"fail" 'false))
+                         (_ (refuse #"Answer pass or fail.")))))))))
       (check-trade :Function
         (Do . (lambda (i currency quantity total)
                 (let ((home (home-currency i)))
@@ -14085,6 +14553,17 @@
                   (if (orelse (not (> quantity 0)) (not (> total 0)))
                     (refuse #"A currency trade needs a quantity and a total, both more than nothing."))
                   home))))
+      (checklist :Function
+        (Do . (lambda (i wanted)
+                ;; A checklist by name; refused when there is none.
+                (case (existing i #"Checklists" (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No checklist named \"" (string:trim wanted) #"\"."))))
+                  (c c)))))
+      (checks-of :Function
+        (Do . (lambda (list-node)
+                ;; A checklist's checks, in their order: [Check].
+                (lists:sort (lambda (a b) (=< (or-zero (number-of (id a) #"Order")) (or-zero (number-of (id b) #"Order"))))
+                            (things (id list-node) #"Check")))))
       (child :Function (Do . (lambda (parent name) (core:child (core) parent name))))
       (children :Function (Do . (lambda (parent) (core:children (core) parent))))
       (claim-account :Function
@@ -15427,6 +15906,32 @@
         (Do . (lambda (i h)
                 ;; Every value of a hierarchy, or none.
                 (case (existing i #"Hierarchy" h) ('undefined '()) (x (all (id x) #"Value"))))))
+      (hold-stock :Function
+        (Do . (lambda (i item-name location-name lot quantity date description inspection supplier)
+                ;; Stock put on hold: moved to the quarantine location (the
+                ;; quality-move posting rule, its lot kept) and a
+                ;; Nonconformance report, NCR-<n>, opened for it, of the item,
+                ;; the location it came from, the lot, the quantity held, the
+                ;; inspection and the supplier when known. Its reference.
+                (let* ((quarantine (quarantine-location i))
+                       (_ (if (=:= (string:trim location-name) quarantine) (refuse #"That stock is already at the quarantine location.")))
+                       (from (quality-product i item-name location-name lot))
+                       (to (case (maps:get 'extra from 'undefined) ('undefined (trade-product i item-name quarantine)) (x (maps:put 'extra x (trade-product i item-name quarantine)))))
+                       (ref (cat (list #"NCR-" (integer_to_binary (+ 1 (length (things (id (branch i #"Nonconformances")) #"Nonconformance"))))))))
+                  (if (not (andalso (is_integer quantity) (> quantity 0))) (refuse #"Hold a quantity more than nothing."))
+                  (quality-move i (map 'from from 'to to 'quantity quantity 'reference (free-reference i (cat (list ref #"-HOLD"))) 'date date))
+                  (let ((ncr (thing-in i #"Nonconformances" ref #"Nonconformance")))
+                    (relate i (id ncr) #"Item" (id (map-get from 'item)))
+                    (relate i (id ncr) #"Location" (id (map-get from 'location)))
+                    (relate i (id ncr) #"Lot" (string:trim lot))
+                    (relate i (id ncr) #"Quantity" (num quantity))
+                    (relate i (id ncr) #"Held" (num quantity))
+                    (relate i (id ncr) #"Date" date)
+                    (relate i (id ncr) #"Description" description)
+                    (relate i (id ncr) #"Status" #"open")
+                    (if (=/= inspection 'undefined) (relate i (id ncr) #"Inspection" (id inspection)))
+                    (if (=/= supplier 'undefined) (relate i (id ncr) #"Supplier" (id supplier)))
+                    ref)))))
       (home-currency :Function
         (Do . (lambda (i) (value-or (core:business i) #"Home Currency" #""))))
       (home-value :Function
@@ -15550,6 +16055,12 @@
                 (case (lists:search (lambda (p) (=:= (element 2 p) x)) (lists:zip (lists:seq 1 (length xs)) xs))
                   ((tuple 'value (tuple n _)) n)
                   ('false 0)))))
+      (inspection :Function
+        (Do . (lambda (i wanted)
+                ;; An inspection by reference; refused when there is none.
+                (case (existing i #"Inspections" (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No inspection " (string:trim wanted) #"."))))
+                  (n n)))))
       (inst :Function
         (Do . (lambda (session business ledger)
                 ;; The instance a call is served by: the business and ledger
@@ -16464,6 +16975,13 @@
                   (relate i (id bank) #"Routing Detail" routing)
                   (relate i (id bank) #"Account Number" number)
                   bank))))
+      (nonconformance :Function
+        (Do . (lambda (i wanted)
+                ;; A nonconformance report by reference; refused when there
+                ;; is none.
+                (case (existing i #"Nonconformances" (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No nonconformance " (string:trim wanted) #"."))))
+                  (n n)))))
       (normal-product :Function
         (Do . (lambda (i product)
                 ;; A product with, for each hierarchy it is nested by that it
@@ -17638,6 +18156,16 @@
                 ;; The Provision for Doubtful Debts held on a day (a credit,
                 ;; as a positive amount).
                 (- (maps:get (id (provision-account i)) (core:sums (core) (range 'undefined as-of) '()) 0)))))
+      (quality-product :Function
+        (Do . (lambda (i item-name location-name lot)
+                ;; An item at a location as a stock movement takes it, of one
+                ;; lot (a value of a hierarchy with an Expiration Date held
+                ;; there) when LOT is given; refused when the lot is not held.
+                (let ((of (trade-product i item-name location-name)))
+                  (if (blank? lot) of
+                    (case (lists:search (lambda (l) (=:= (name (element 2 l)) (string:trim lot))) (lots-held i of))
+                      ((tuple 'value (tuple h node _ _)) (maps:put 'extra (list (tuple h node)) of))
+                      ('false (refuse (cat (list #"No lot " (string:trim lot) #" of " item-name #" is held at " location-name #"."))))))))))
       (quantity-account :Function
         (Do . (lambda (i group product unit)
                 ;; On Hand, Units Bought, Units Sold, On Order...: for an item,
@@ -17646,6 +18174,13 @@
                                (cond ((=/= unit 'undefined) unit)
                                      ((=/= (map-get product 'item) 'undefined) (unit-of-item (map-get product 'item)))
                                      ('true #"UNITS"))))))
+      (quarantine-location :Function
+        (Do . (lambda (i)
+                ;; The location the business keeps stock on hold at
+                ;; (setQuarantineLocation); refused when it has named none.
+                (case (related (core:business i) #"Quarantine Location")
+                  ('undefined (refuse #"Name the quarantine location first (Inspections)."))
+                  (l (name l))))))
       (quote-fields :Function
         (Do . (lambda () (list #"Direction" #"Quotation Status" #"Unit Price" #"Quantity Quoted" #"Location" #"Description" #"Expiry Date"))))
       (range :Function
@@ -20084,6 +20619,8 @@
       (Business)
       ("Business Type")
       (Call (Ordered > /Root/Active))
+      (Check)
+      (Checklist)
       (Column)
       (Command)
       (Component (Ordered > /Root/Active))
@@ -20094,6 +20631,7 @@
       ("Credit Note")
       ("Dated Exchange Rate")
       ("Depreciation Prototype")
+      (Disposition)
       ("Doubtful Debt Rule")
       (Entry)
       ("Exchange Rate")
@@ -20106,6 +20644,8 @@
       (Heading)
       (Hierarchy)
       ("Income Tax Prototype")
+      (Inspection)
+      ("Inspection Result")
       (Invoice)
       ("Invoice Line")
       (Item
@@ -20131,6 +20671,7 @@
       ("Menu Override")
       ("Menu Section" (Ordered > /Root/Active))
       (Milestone)
+      (Nonconformance)
       (Parameter)
       ("Pay Item")
       ("Payroll Prototype")
@@ -20252,6 +20793,10 @@
         (- :"Menu Link" (Href . "/reports/storage-space") (Label . "Inventory and Storage"))
         (- :"Menu Link" (Href . "/stock/stock-take") (Label . "Stock Take"))
         (- :"Menu Link" (Href . "/stock/write-offs") (Label . "Write-offs & Expiration")))
+      (- :"Menu Section" (Label . Quality)
+        (- :"Menu Link" (Href . "/quality/checklists") (Label . Checklists))
+        (- :"Menu Link" (Href . "/quality/inspections") (Label . Inspections))
+        (- :"Menu Link" (Href . "/quality/nonconformances") (Label . Nonconformances)))
       (- :"Menu Section" (Label . Cash)
         (- :"Menu Link" (Href . "/pos") (Label . "POS Terminal (retail register)"))
         (- :"Menu Link" (Href . "/reports/cash-flow-forecast") (Label . "Cash Flow Forecast")))
@@ -21206,6 +21751,50 @@
                            (element 2 order-part)
                            (map-get taxed 'relations)
                            (if (=:= payee 'undefined) '() (list (tuple #"Counterparty" (id payee))))))))
+      (quality-move :Posting
+        (Do . (posting (from to quantity reference &optional date)
+                ;; Stock put on hold, or released from it: its quantity from
+                ;; one On Hand to the other (of the same lot when FROM names
+                ;; one), the locations' space moved, and, for stock not kept
+                ;; in lots, its cost, oldest first, from one Inventory to the
+                ;; other. Lots are received as a quantity only, so no money
+                ;; moves for them.
+                (check (require-positive quantity)
+                       (require-on-hand i from quantity #"hold"))
+                (where (lot (not (lists:member (maps:get 'extra from '()) (list '() 'undefined))))
+                       (cost (if lot 0 (cost-of i from quantity))))
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" from 'undefined) quantity)
+                  (debit (quantity-account i #"On Hand" to 'undefined) quantity)
+                  (movement-space i from (- quantity))
+                  (movement-space i to quantity)
+                  (when (not lot)
+                    (credit (product-account i #"Inventory" from) cost)
+                    (debit (product-account i #"Inventory" to) cost)))
+                (relations (list (tuple #"Item" (id (map-get to 'item))) (tuple #"Location" (id (map-get to 'location)))
+                                 (tuple #"From Location" (id (map-get from 'location))))))))
+      (quality-scrap :Posting
+        (Do . (posting (of quantity reference &optional date)
+                ;; Stock on hold scrapped: its quantity from On Hand to
+                ;; Written Off and, for stock not kept in lots, its cost,
+                ;; oldest first, from Inventory to Write-offs, the cost of
+                ;; poor quality.
+                (check (require-positive quantity)
+                       (require-on-hand i of quantity #"scrap"))
+                (where (lot (not (lists:member (maps:get 'extra of '()) (list '() 'undefined))))
+                       (cost (if lot 0 (cost-of i of quantity))))
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Written Off" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (movement-space i of (- quantity))
+                  (when (not lot)
+                    (debit (product-account i #"Write-offs" of) cost)
+                    (credit (product-account i #"Inventory" of) cost)))
+                (relations (about of)))))
       (recurring-occurrence :Posting
         (Do . (posting (reference lines date template &optional description marks)
                 ;; One occurrence of a recurring journal, its lines each
@@ -21410,6 +21999,33 @@
                   (debit (capacity-account i #"Remaining" location space) delta)
                   (credit (capacity-account i #"Installed" location space) delta))
                 (relations (list (tuple #"Location" (id location)))))))
+      (supplier-return :Posting
+        (Do . (posting (of quantity supplier reference &optional date)
+                ;; Stock on hold returned to its supplier: its quantity from
+                ;; On Hand to Returned and, for stock not kept in lots, its
+                ;; cost, oldest first, from Inventory, owed back by the
+                ;; supplier with the tax claimed on it (the item's tax code)
+                ;; given back.
+                (check (require-positive quantity)
+                       (require-on-hand i of quantity #"return"))
+                (where (lot (not (lists:member (maps:get 'extra of '()) (list '() 'undefined))))
+                       (cost (if lot 0 (cost-of i of quantity)))
+                       (code (item-tax-code i (name (map-get of 'item)) 'undefined))
+                       (taxed (if (orelse lot (=:= code 'undefined)) (map 'claimable 0 'account 'undefined 'relations '())
+                                (tax-treatment i code #"Purchases" cost 'undefined)))
+                       (claimed (map-get taxed 'claimable)))
+                (reference reference)
+                (date date)
+                (lines
+                  (credit (quantity-account i #"On Hand" of 'undefined) quantity)
+                  (debit (quantity-account i #"Returned" (product (map-get of 'item) 'undefined) 'undefined) quantity)
+                  (movement-space i of (- quantity))
+                  (when (not lot)
+                    (debit (contact-account i supplier) (+ cost claimed))
+                    (credit (product-account i #"Inventory" of) cost))
+                  (when (> claimed 0)
+                    (credit (account-named i (map-get taxed 'account)) claimed)))
+                (relations (++ (about of) (list (tuple #"Counterparty" (id supplier))) (map-get taxed 'relations))))))
       (tax-settlement :Posting
         (Do . (posting (reference lines authority jurisdiction settled-to &optional date)
                 ;; A tax return settled: each tax code's account cleared of
@@ -25497,6 +26113,264 @@
             (Empty . "Select\u2026")
             (Label . Skill)
             (Name . skillName))))
+      ("/quality/checklists" :Screen
+        (Intro . "The checks the business makes, written by the business: a checklist for goods received from a supplier, for a step of making, for finished goods before they leave, or for regular monitoring (a cool room's temperature), each check a pass or fail, a measure within limits, or a note. Checklists are used by Inspections.")
+        (Template . forms)
+        (Title . Checklists)
+        (- :Section
+          (Action . checklistAction)
+          (Name . checklist)
+          ("Submit Label" . "Create the checklist")
+          (Title . "A checklist")
+          (a0 :Field
+            (Control . text)
+            (Label . "Checklist name")
+            (Name . checklistName)
+            (Placeholder . "e.g. Milk received")
+            (Reset . yes))
+          (a1 :Field
+            (Control . select)
+            (Label . "Checklist stage")
+            (Name . checklistStage)
+            (Options . "receiving=Receiving in-process=In_process final=Final monitoring=Monitoring"))
+          (a2 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Any item")
+            (Label . "For item")
+            (Name . checklistItem))
+          (a3 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "Any supplier")
+            (Label . "For supplier")
+            (Name . checklistSupplier))
+          (a4 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Any location")
+            (Label . "For location")
+            (Name . checklistLocation)))
+        (- :Section
+          (Action . checkAction)
+          (Name . check)
+          ("Submit Label" . "Add the check")
+          (Title . "A check")
+          (a0 :Field
+            (Choices . checklistNames)
+            (Control . select)
+            (Empty . "Checklist\u2026")
+            (Label . "On checklist")
+            (Name . checkList))
+          (a1 :Field
+            (Control . text)
+            (Label . "Question asked")
+            (Name . checkQuestion)
+            (Placeholder . "e.g. Temperature on arrival")
+            (Reset . yes))
+          (a2 :Field
+            (Control . select)
+            (Label . "Kind of check")
+            (Name . checkKind)
+            (Options . "pass-fail=Pass_or_fail measure=Measure text=Note"))
+          (a3 :Field
+            (Control . text)
+            (Hint . "For a measure; blank for none.")
+            (Label . "Lower limit")
+            (Name . checkLower)
+            (Reset . yes))
+          (a4 :Field
+            (Control . text)
+            (Hint . "For a measure; blank for none.")
+            (Label . "Upper limit")
+            (Name . checkUpper)
+            (Reset . yes))
+          (a5 :Field
+            (Control . text)
+            (Label . "Unit of measure")
+            (Name . checkUnit)
+            (Placeholder . "e.g. \u00b0C")
+            (Reset . yes)))
+        (- :Section
+          (Columns . "checklist=Checklist stage=Stage item=Item supplier=Supplier location=Location checks=Checks")
+          (Each . checklistRows)
+          ("Empty Text" . "No checklists yet.")
+          (Name . checklists)
+          (Title . "The checklists")))
+      ("/quality/inspections" :Screen
+        (Intro . "Stock checked against a checklist: begun with the stock inspected, each check answered, then finished. An inspection that fails puts the stock on hold at the quarantine location, under a nonconformance report, so it cannot be sold, picked or used until it is dealt with.")
+        (Template . forms)
+        (Title . Inspections)
+        (- :Section
+          (Action . quarantineAction)
+          (Name . quarantine)
+          ("Submit Label" . "Save the quarantine location")
+          (Title . "Where held stock is kept")
+          (a0 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Location\u2026")
+            (Label . "Quarantine location")
+            (Name . quarantineAt)))
+        (- :Section
+          (Action . startInspectionAction)
+          (Name . start)
+          ("Submit Label" . "Start the inspection")
+          (Title . "Start an inspection")
+          (a0 :Field
+            (Choices . checklistNames)
+            (Control . select)
+            (Empty . "Checklist\u2026")
+            (Label . "Checklist used")
+            (Name . inspectChecklist))
+          (a1 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Label . "Item inspected")
+            (Name . inspectItem))
+          (a2 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Location\u2026")
+            (Label . "Held at")
+            (Name . inspectLocation))
+          (a3 :Field
+            (Control . text)
+            (Hint . "Blank when the stock is not kept in lots.")
+            (Label . "Lot inspected")
+            (Name . inspectLot)
+            (Reset . yes))
+          (a4 :Field
+            (Control . text)
+            (Label . "Quantity inspected")
+            (Name . inspectQuantity)
+            (Reset . yes))
+          (a5 :Field (Control . date) (Label . "Inspected on") (Name . inspectDate))
+          (a6 :Field (Control . text) (Label . "Inspected by") (Name . inspectInspector)))
+        (- :Section
+          (Action . resultAction)
+          (Name . result)
+          ("Submit Label" . "Record the answer")
+          (Title . "Answer a check")
+          (a0 :Field
+            (Choices . openInspections)
+            (Control . select)
+            (Empty . "Inspection\u2026")
+            (Label . "Inspection answered")
+            (Name . resultInspection))
+          (a1 :Field
+            (Control . text)
+            (Hint . "The check's number on its checklist.")
+            (Label . "Check number")
+            (Name . resultCheck)
+            (Reset . yes))
+          (a2 :Field
+            (Control . text)
+            (Hint . "pass or fail; a number for a measure; anything for a note.")
+            (Label . "The answer")
+            (Name . resultAnswer)
+            (Reset . yes)))
+        (- :Section
+          (Action . finishInspectionAction)
+          (Name . finish)
+          ("Submit Label" . "Finish the inspection")
+          (Title . "Finish an inspection")
+          (a0 :Field
+            (Choices . openInspections)
+            (Control . select)
+            (Empty . "Inspection\u2026")
+            (Label . "Inspection to finish")
+            (Name . finishWhich)))
+        (- :Section
+          (Name . detail)
+          (Outcome . inspectionDetail)
+          ("Result Class" . "card inspection-detail")
+          ("Submit Label" . "Show the answers")
+          (Title . "An inspection's answers")
+          (a0 :Field
+            (Choices . allInspections)
+            (Control . select)
+            (Empty . "Inspection\u2026")
+            (Label . "Inspection to show")
+            (Name . showInspection)))
+        (- :Section
+          (Columns . "inspection=Inspection date=Date checklist=Checklist item=Item location=Location lot=Lot quantity=Quantity inspector=Inspector status=Status nonconformance=Nonconformance")
+          (Each . inspectionRows)
+          ("Empty Text" . "No inspections yet.")
+          (Name . inspections)
+          (Title . "The inspections")))
+      ("/quality/nonconformances" :Screen
+        (Intro . "Stock that does not conform, held at the quarantine location under a report: raised by a failed inspection or by hand, as on a customer's complaint. What becomes of it is recorded on the report: released to be used as it is, reworked and put back, scrapped as a write-off, or returned to its supplier for credit. A report closes when nothing is left held.")
+        (Template . forms)
+        (Title . Nonconformances)
+        (- :Section
+          (Action . holdAction)
+          (Name . hold)
+          ("Submit Label" . "Hold the stock")
+          (Title . "Hold stock")
+          (a0 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Label . "Item to hold")
+            (Name . holdItem))
+          (a1 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Location\u2026")
+            (Label . "Held from")
+            (Name . holdLocation))
+          (a2 :Field
+            (Control . text)
+            (Hint . "Blank when the stock is not kept in lots.")
+            (Label . "Lot held")
+            (Name . holdLot)
+            (Reset . yes))
+          (a3 :Field (Control . text) (Label . "Quantity held") (Name . holdQuantity) (Reset . yes))
+          (a4 :Field (Control . date) (Label . "Held on") (Name . holdDate))
+          (a5 :Field
+            (Control . text)
+            (Label . "Why held")
+            (Name . holdReason)
+            (Placeholder . "e.g. customer complaint: sour")
+            (Reset . yes)))
+        (- :Section
+          (Action . disposeAction)
+          (Name . dispose)
+          ("Submit Label" . "Record what becomes of it")
+          (Title . "What becomes of held stock")
+          (a0 :Field
+            (Choices . openNonconformances)
+            (Control . select)
+            (Empty . "Report\u2026")
+            (Label . "Report on")
+            (Name . disposeWhich))
+          (a1 :Field
+            (Control . select)
+            (Label . "Stock becomes")
+            (Name . disposeHow)
+            (Options . "release=Released_to_use_as_is rework=Reworked scrap=Scrapped return=Returned_to_supplier"))
+          (a2 :Field
+            (Control . text)
+            (Hint . "Blank for all that is held.")
+            (Label . "Quantity disposed")
+            (Name . disposeQuantity)
+            (Reset . yes))
+          (a3 :Field (Control . date) (Label . "Disposed on") (Name . disposeDate))
+          (a4 :Field
+            (Choices . providers)
+            (Control . select)
+            (Empty . "The report's supplier")
+            (Label . "Returned to")
+            (Name . disposeSupplier))
+          (a5 :Field (Control . text) (Label . "Disposal note") (Name . disposeNote) (Reset . yes)))
+        (- :Section
+          (Columns . "nonconformance=Report date=Date item=Item location=From lot=Lot quantity=Quantity held=Held status=Status dispositions=Became description=Why")
+          (Each . nonconformanceRows)
+          ("Empty Text" . "No nonconformances.")
+          (Name . nonconformances)
+          (Title . "The reports")))
       ("/reconciliation" :Screen
         (Intro . "A bank account's statement matched against the ledger: paste the statement in (CSV, exported by the bank), import and match it, post the bank's own items (fees, interest, anything not yet entered), and close the reconciliation when it agrees. Unpresented cheques and deposits not yet credited are carried forward.")
         (Template . review)
