@@ -83,11 +83,11 @@ application's own screens.
 - **A kind** is the `Kind` relation to `/Root/Application/Kinds/<kind>`.
   The kinds are: Account, Accrual, Action, Address Line, Address Type, Asset
   Class, Attachment, Bank Account, Behaviour, Behaviours, Benefit Category,
-  Business, Business Type, Call, Check, Checklist, Column, Command, Component, Contact,
+  Business, Business Type, Calibration, Call, Check, Checklist, Column, Command, Component, Contact,
   Contact Person Type, Contact Type, Count Line, Credit Note,
   Dated Exchange Rate, Depreciation Prototype, Disposition, Doubtful Debt Rule, Entry, Expense Claim, Exchange Rate, FBT
   Prototype, Field, Fixed Asset, Fringe Benefit, Function, Heading,
-  Hierarchy, Income Tax Prototype, Inspection, Inspection Result, Invoice, Invoice Line, Item, Job, Job
+  Hierarchy, Income Tax Prototype, Inspection, Inspection Result, Instrument, Invoice, Invoice Line, Item, Job, Job
   Card, Landed Cost, Language, Ledger, Line, Loan, Location, Location Rule, Menu
   Link, Menu Override, Menu Section, Milestone, Nonconformance, Parameter, Pay Item, Payroll Prototype,
   Phone Type, Plant, Posting, Prepayment, Price, Price List, Product Shape, Profit Share,
@@ -663,6 +663,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `addCheck` | `business`, `checklist`, `question`, `kind`, `lower`, `upper`, `unit` | row |
 | `addContactDetailType` | `businessName`, `listName`, `typeName`, `headerAccount` | row |
 | `addCreditCard` | `business`, `card`, `limitMinor` | row |
+| `addInstrument` | `business`, `instrument`, `intervalDays` | ok |
 | `addItemGroupValueViaStructurePopup` | `businessName`, `hierarchyName`, `valueName` | row |
 | `addItemSourceSimple` | `itemName`, `providerName`, `priceMinor`, `preferred` | row |
 | `addLandedCost` | `businessName`, `ledger`, `invoiceReference`, `payee`, `amountMinor`, `taxCode`, `basis`, `date`, `reference` | row |
@@ -694,6 +695,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `buildBankCurrencyStructureSimple` | `businessName`, `bankAccountName`, `currency`, `confirmCombination` | row |
 | `buyCurrency` | `businessName`, `ledger`, `currency`, `quantityMinor`, `totalMinor`, `transdate` | row |
 | `buyCurrencySimple` | `businessName`, `ledger`, `currency`, `quantityMinor`, `totalMinor`, `transdate` | row |
+| `calibrateInstrument` | `business`, `instrument`, `date`, `result`, `certificate`, `by` | row |
 | `cashPurchaseSimple` | `businessName`, `locationName`, `itemName`, `quantity`, `unitCostMinor`, `ledger` | row |
 | `cashPurchaseTaxedSimple` | `businessName`, `locationName`, `itemName`, `quantity`, `unitCostMinor`, `taxCode`, `transdate` | row |
 | `cashSaleSimple` | `businessName`, `locationName`, `itemName`, `quantity`, `unitPriceMinor`, `ledger` | row |
@@ -817,6 +819,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `getAxisValues` | `businessName`, `ledger` | row |
 | `getBalanceSheet` | `businessName`, `ledger`, `asOfDate`, `currency` | row |
 | `getBankAccounts` | `businessName`, `ledger` | table |
+| `getBatchRecord` | `business`, `item`, `lot` | table |
 | `getBelowReorderStock` | none | table |
 | `getBomComponents` | `itemName` | row |
 | `getBusinessConfigurationReport` | `businessName` | row |
@@ -935,6 +938,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `importEInvoice` | `xml`, `businessName`, `ledger`, `vendorName`, `poReference` | row |
 | `importStatement` | `businessName`, `account`, `statement` | row |
 | `instantiateProjectProposalSimple` | `prototypeName`, `reference`, `client`, `businessName`, `ledger`, `headerItem`, `transdate`, `targetCompletionDate` | row |
+| `instrumentImpact` | `business`, `instrument` | table |
 | `issueToJob` | `businessName`, `ledger`, `job`, `reference`, `item`, `location`, `quantity`, `date` | row |
 | `issueToJobSimple` | `businessName`, `job`, `reference`, `itemName`, `location`, `quantity` | row |
 | `listAccruals` | `businessName`, `ledger` | table |
@@ -962,6 +966,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `listHierarchyPrototypes` | `businessName` | table |
 | `listIncomeTaxPrototypes` | none | table |
 | `listInspections` | `business` | table |
+| `listInstruments` | `business`, `asOf` | table |
 | `listInvoices` | `businessName`, `ledger`, `invoiceType`, `source`, `limit`, `offset` | row |
 | `listItems` | `businessName`, `limit`, `offset` | row |
 | `listItemSources` | `itemName` | table |
@@ -1036,6 +1041,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `provideDoubtfulDebts` | `businessName`, `ledger`, `asOfDate` | row |
 | `provideIncomeTax` | `businessName`, `ledger`, `yearEnd` | row |
 | `purchaseGoodsOnAccountSimple` | `businessName`, `ledger`, `reference`, `providerName`, `invoiceDate`, `locationName`, `itemName`, `quantity`, `unitCostMinor` | row |
+| `qualityReview` | `business`, `from`, `to` | table |
 | `receiveFromCustomerSimple` | `businessName`, `customerName`, `reference`, `amountMinor` | row |
 | `receiveIntoStorageStock` | `locationName`, `businessName`, `ledger`, `reference`, `itemName`, `quantity`, `transdate`, `combinationValues`, `combinationShape` | row |
 | `receiveItems` | `locationName`, `businessName`, `ledger`, `reference`, `itemName`, `quantity`, `transdate`, `combinationValues`, `combinationShape` | row |
@@ -1161,6 +1167,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `stageJournalLine` | `reference`, `businessName`, `ledger`, `account`, `amountMinor` | row |
 | `stageLine` | `reference`, `businessName`, `ledger`, `description`, `transdate`, `account`, `accountId`, `amountMinor`, `memo` | row |
 | `stagePaymentSimple` | `businessName`, `ledger`, `providerName`, `transdate`, `reference`, `amountMinor` | row |
+| `startControlInspection` | `business`, `ledger`, `checklist`, `item`, `location`, `lot`, `expected`, `date`, `inspector` | row |
 | `startInspection` | `business`, `ledger`, `checklist`, `item`, `location`, `lot`, `quantity`, `date`, `inspector` | row |
 | `startRecording` | none | row |
 | `stopRecording` | none | row |
@@ -1179,6 +1186,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `unsetUserRoleInBusiness` | `businessName`, `username`, `roleName` | row |
 | `untagSkill` | `contactName`, `skillName` | row |
 | `updatePrototypeLineSimple` | `prototypeName`, `businessName`, `resourceOrItemName`, `newDurationHours`, `newPriceMinor` | row |
+| `useInInspection` | `business`, `inspection`, `kind`, `what`, `lot`, `location` | ok |
 | `verifyCustomer` | `name`, `approve` | row |
 | `whoAmI` | none | row |
 | `writeOffDebt` | `businessName`, `ledger`, `reference`, `writeOffDate` | row |

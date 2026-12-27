@@ -1353,6 +1353,57 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "quality-inspection" (`shared-fixtures/tests/quality-inspection.csv`, by `make test-steps`)
 - "stock failing its checklist is held at the quarantine location under a nonconformance report, then released, reworked, scrapped or returned to its supplier, lots kept apart" (`backend/test/core-api.test.ts`)
 
+## Quality: instruments, reagents, control samples and the review
+
+`addInstrument` keeps an Instrument (under Instruments) and its Calibration
+Interval in days; `calibrateInstrument` a Calibration (`Calibration <n>`:
+Order, Date, Result pass or fail, Due the day plus the interval when it
+passed, Certificate, By). `calibration-on` says whether an instrument was
+in calibration on a day: its latest calibration on or before the day
+passed and is due after it (`in-calibration`), else `due`,
+`out-of-calibration` (it failed) or `never`. `listInstruments` lists
+them with that status on a day.
+
+`useInInspection` records what an open inspection is made with, a Use
+(`Use <n>`: Use Kind, Used, Lot, Expiration Date): an instrument only
+while in calibration on the inspection's day; a reagent, an item kept in
+lots, only of a lot held at the location named that has not expired by
+that day. `getBatchRecord` lists the inspections of an item's lot, by
+stage (receiving, in-process, final, then monitoring) then day and
+number, with what each used. When an instrument fails a calibration,
+`instrumentImpact` lists every finished inspection that used it from its
+last passed calibration before that failure up to the failure, to be
+tested again.
+
+`recordInspectionResult` keeps, on each answer, Times Answered, the First
+Answer and Changed To Pass when a failing answer became a passing one.
+`startControlInspection` gives a control sample: an Inspection like any
+other (numbered with them, shown as an item, location and lot), its
+Control Expected pass or fail, which `listInspections` and
+`getInspection` do not show. `finishInspection` holds nothing for it and
+keeps its Control Outcome: correct, false positive (a good sample failed)
+or false negative (a bad one passed).
+
+`qualityReview` takes the finished inspections between two days and
+groups them by inspector, checklist, the checklist's supplier and each
+instrument used. Of each group's ordinary inspections it gives the
+count, the failures, the rate in basis points and z in hundredths,
+(failed - n p) / sqrt(n p (1 - p)) with p the failure rate of all the
+ordinary inspections (0 when p is 0 or 1); of its control samples the
+count, false positives and false negatives; the answers changed to pass;
+and the passing measures within a tenth of their range of a limit
+(`measure-near-limit`) out of all measures. Flags: `failure rate high` or
+`low` (five or more inspections, z at least 2 either way), `control
+sample missed`, `answers changed to pass` (two or more), `readings
+bunched near limits` (more than half of five or more measures). The
+screens are Instruments (`/quality/instruments`) and Quality Review
+(`/quality/review`, the control samples, the review and the batch
+record); Inspections records the instruments and reagents used.
+
+Tests (*Testing: Unit*, "Running the tests"):
+- "quality-review" (`shared-fixtures/tests/quality-review.csv`, by `make test-steps`)
+- "inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits" (`backend/test/core-api.test.ts`)
+
 ## Bank files
 
 `setPayeeBankDetails` keeps where a contact (a supplier, an employee) is

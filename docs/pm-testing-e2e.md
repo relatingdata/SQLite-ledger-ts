@@ -856,6 +856,7 @@ Tests (*Testing: Unit*, "Running the tests"):
 - "bank-files" (`shared-fixtures/tests/bank-files.csv`)
 - "fx-revaluation" (`shared-fixtures/tests/fx-revaluation.csv`)
 - "quality-inspection" (`shared-fixtures/tests/quality-inspection.csv`)
+- "quality-review" (`shared-fixtures/tests/quality-review.csv`)
 - "gross-profit" (`shared-fixtures/tests/gross-profit.csv`)
 - "price-lists" (`shared-fixtures/tests/price-lists.csv`)
 - "landed-costs" (`shared-fixtures/tests/landed-costs.csv`)

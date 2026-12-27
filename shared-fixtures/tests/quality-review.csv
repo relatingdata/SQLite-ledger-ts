@@ -1,0 +1,37 @@
+# Quality review: stock is cooked to a core temperature of 75 to 100
+# degrees, checked with a probe calibrated on 1 September, the probe
+# strips of an unexpired lot. Ann cooks a batch to 82 degrees: passed.
+# Then she is given a control sample known to be undercooked, shown as
+# the same batch, and passes it at 78: a false negative, which the
+# review flags for her. The batch's record lists the one real
+# inspection, with the probe and the strips used.
+"Include","../common/business.csv"
+"Include","../common/location.csv"
+"Create Location","${business}","Lab","@api"
+"Create Location","${business}","Quarantine","@api"
+"Set Quarantine Location","${business}","Quarantine"
+"Create Hierarchy","${business}","Batch","Items","@api"
+"Create Item No Category","${business}","Stock Pot"
+"Create Item No Category","${business}","Probe Strips"
+"Receive Lot","${business}","Actual","R-1","Stock Pot","${location}","Batch","SP-1","2026-12-01","2026-12-30","40"
+"Receive Lot","${business}","Actual","R-2","Probe Strips","Lab","Batch","PS-7","2026-11-01","2027-06-30","100"
+"Add Instrument","${business}","Probe 2","180"
+"Calibrate Instrument","${business}","Probe 2","2026-09-01","pass","C-11","NATA lab"
+"Create Checklist","${business}","Cook","in-process","Stock Pot","",""
+"Add Check","${business}","Cook","Core temperature","measure","75","100","C"
+"Start Inspection","${business}","Actual","Cook","Stock Pot","${location}","SP-1","1","2026-12-11","Ann"
+"Use Instrument","${business}","INSP-1","instrument","Probe 2","",""
+"Use Reagent","${business}","INSP-1","reagent","Probe Strips","PS-7","Lab"
+"Answer Check","${business}","INSP-1","1","82"
+"Finish Inspection","${business}","Actual","INSP-1"
+"Give Control Sample","${business}","Actual","Cook","Stock Pot","${location}","SP-1","fail","2026-12-12","Ann"
+"Answer Check","${business}","INSP-2","1","78"
+"Finish Inspection","${business}","Actual","INSP-2"
+"Open Page","/quality/review"
+"Click","button:text-is('Review')"
+"Page Shows",".quality-review","false negatives 1"
+"Page Shows",".quality-review","control sample missed"
+"Fill","fieldset:has(> legend:text-is('Batch lot')) input","SP-1"
+"Select Option","fieldset:has(> legend:text-is('Batch item')) select","Stock Pot"
+"Click","button:text-is('Show the batch record')"
+"Page Shows",".batch-record","Probe 2; Probe Strips lot PS-7"

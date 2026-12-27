@@ -52,6 +52,10 @@ A file of the payments a bank account made on a day, each to its payee's BSB and
 
 A real, top-level entity representing one company or organization — has its own real Chart of Accounts leaves (see **CoA prototype**), its own **ledgers**, and its own **locations**.
 
+### Calibration
+
+A check of an instrument against a standard, passed or failed; a pass holds for the instrument's interval, after which the instrument cannot be used in an inspection until calibrated again.
+
 ### Category (product category)
 
 Any real entity under "Parts" that has at least one real child (whether that child is another, deeper category or an actual product) — e.g. "Beer" is a category, "Ale" is a sub-category under it. Genuinely user-configurable: create, rename, or nest categories through the Parts page or Structured Editor, with zero code changes, and the real Sales/COGS accounts on the GL side automatically mirror whatever shape the category tree actually has.
@@ -79,6 +83,10 @@ The real expense account tracking what a product actually cost the business, rec
 ### Contact
 
 The real address, phone, email, and payment-terms details attached to any entity — a customer, vendor, employee, manufacturer, or location can all have contact details, using the exact same mechanism. A real, named person can be attached too, under a real, direct, genuinely user-definable role — Credit Manager, Sales Clerk, Emergency Contact, or a brand-new one typed on the spot.
+
+### Control sample
+
+A sample whose outcome is known, given to an inspector as ordinary stock to check the inspector and the method: a good one failed is a false positive, a bad one passed a false negative.
 
 ### Cost of Goods
 

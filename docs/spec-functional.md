@@ -945,6 +945,28 @@ turns (cost over average stock), days of stock (average stock over cost,
 times the days) and the return on stock (gross profit over average
 stock); a ratio is blank when it would divide by nothing.
 
+## 20k. Quality: instruments, reagents, control samples and the review
+
+An instrument can be used in an inspection only while it is in
+calibration on the inspection's day: its latest calibration passed and
+has not fallen due. A reagent, an item kept in lots, can be used only
+from a lot held where it is used and not expired by that day. When an
+instrument fails a calibration, every inspection it was used in since
+its last good calibration is listed, to be tested again. A batch's
+record lists its inspections before (receiving), during (in-process) and
+after (final, monitoring), each with what it used.
+
+A control sample, whose outcome is known, is given to an inspector as
+ordinary stock; finished, it holds nothing and its outcome is kept: a
+good sample failed is a false positive, a bad one passed a false
+negative. Each answer counts how often it was given and whether a fail
+became a pass. The review compares each inspector's, instrument's,
+checklist's and supplier's failure rate with that of all inspections
+(z = (failed - n p) / sqrt(n p (1 - p))) and flags a rate far above or
+below (z at least 2 either way, five or more inspections), a control
+sample missed, two or more answers changed to pass, and more than half
+of five or more readings within a tenth of their range of a limit.
+
 ## 20j. Quality: inspections and held stock
 
 The business writes its own checklists, each of a stage (receiving,
@@ -1239,6 +1261,8 @@ description are those the user sees, in their language.
 | `/reports/gross-profit` | Gross Profit and Stock Turns | Sales against their cost at any level of the fundamental accounts, grouped by item, location, profit center or any hierarchy, within one value of another, with gross profit, margin, write-offs, stock at the start, end and on average, stock turns, days of stock and the return on stock. | one table, the whole as its footer |
 | `/quality/checklists` | Checklists | The checks the business makes, written by the business: a checklist for goods received from a supplier, for a step of making, for finished goods before they leave, or for regular monitoring (a cool room's temperature), each check a pass or fail, a measure within limits, or a note. Checklists are used by Inspections. | A checklist; A check; The checklists |
 | `/quality/inspections` | Inspections | Stock checked against a checklist: begun with the stock inspected, each check answered, then finished. An inspection that fails puts the stock on hold at the quarantine location, under a nonconformance report, so it cannot be sold, picked or used until it is dealt with. | Where held stock is kept; Start an inspection; Answer a check; Finish an inspection; An inspection's answers; The inspections |
+| `/quality/instruments` | Instruments | The instruments tests are made with (thermometers, scales, gauges, analysers) and their calibrations. An inspection can use an instrument only while it is in calibration; when one fails a calibration, what it tested since its last good one is listed, to be tested again. | An instrument; A calibration; The instruments; Tested since its last good calibration |
+| `/quality/review` | Quality Review | For whoever oversees the inspectors. Control samples, whose outcome is known, are given to inspectors as ordinary stock: a good one failed is a false positive, a bad one passed a false negative. The review compares failure rates by inspector, instrument, checklist and supplier with the rate of all inspections, and flags rates far above or below it, missed control samples, answers changed from fail to pass, and readings bunched just inside the limits. A batch's record lists its inspections before, during and after. | A control sample; The review; A batch's record |
 | `/quality/nonconformances` | Nonconformances | Stock that does not conform, held at the quarantine location under a report: raised by a failed inspection or by hand, as on a customer's complaint. What becomes of it is recorded on the report: released to be used as it is, reworked and put back, scrapped as a write-off, or returned to its supplier for credit. A report closes when nothing is left held. | Hold stock; What becomes of held stock; The reports |
 | `/gl/bank-files` | Bank Files | Paying suppliers and staff through the bank: a bank file (ABA, also called Cemtex or Direct Entry) of the payments a bank account made on a day, each to its payee's BSB and account, to upload to the bank's internet banking. The payments are entered and posted as usual first; the file only tells the bank to make them. | Where a payee is paid; The business's bank; Make a bank file |
 | `/gl/documents` | Documents | The documents behind the books: a receipt, a supplier's invoice, a contract, kept with the entry, invoice or expense claim its reference names, for an auditor or the tax office to see. A document is kept for good; another can be added beside it. | Keep a document; Documents kept |
@@ -1403,6 +1427,7 @@ them all. Their figures are the expected results.
 | `posting-rules-coverage` | 5% levy withheld and 12% superannuation on top), an entry reversed, a monthly rent recurring twice, an invoice on account, storage space converted between two spaces of the business's own Shelf (High and Low), and a year-end count that is short after the books were closed and the new year opened, so it is closed to Retained Earnings and made in the new ledger's opening stock. |
 | `price-lists` | Cola at $2.50 retail; the Trade list $2.00, $1.80 from 24; a customer on Trade pays $2.00 for one, $1.80 each for thirty; a customer on no list $2.50. |
 | `gross-profit` | 24 Amber Ale bought at $3.00 into Head Office, 12 moved on to Warehouse B, 2 sold there at $5.00: sales $10.00, cost $6.00, a 40.0% margin, $66.00 in stock; within Warehouse B, $30.00 in stock there. |
+| `quality-review` | Stock cooked to 75-100 degrees, checked with a calibrated probe and unexpired strips: Ann passes the batch at 82, then passes a control sample known to fail at 78; the review shows false negatives 1 and control sample missed; the batch record lists Probe 2; Probe Strips lot PS-7. |
 | `quality-inspection` | 20 cartons of milk at $1.50 plus GST fail their receiving inspection at 7.5 degrees against 0 to 5 and are held under NCR-1; 2 released, 3 scrapped, 15 returned: Dairy Co owed 8.25 and GST Payable 0.75; the report shows release 2; scrap 3; return 15. |
 | `fx-revaluation` | US$100 bought for A$150 on 15 November, differences to profit, month-end rates 1.5200 and 1.4800: Foreign Net Assets (USD) 152.00 and Unrealised FX Gain/Loss a 2.00 gain at 30 November; 148.00 and a 2.00 loss so far at 31 December. |
 | `bank-files` | $550 paid to a supplier and $44 of expense claims reimbursed from Cash and Bank on 2026-12-10; with the bank's and payees' details kept, the day's file holds two payments, 594.00, to download. |
@@ -1487,6 +1512,7 @@ them all. Their figures are the expected results.
   50.0% margin, $3.00 average stock, 3.00 turns, 33.3 days, return 3.00;
   lager 40.0%, 0.50 turns, 200.0 days; the whole 46.4%, 1.00 turns, 100.0
   days, return 0.87. Within the Pier: no stock, so no turns.
+- Quality review: an interval of nil refused; a calibration neither pass nor fail refused; a pass on 1 June due on 28 November; an instrument never calibrated, one overdue, an expired reagent lot and one not held refused; a finished inspection refused; Bob fails 4 of 6 against 4 of 19 (z 2.74, failure rate high), Cat's five fails changed to passes just inside the limits and her missed control sample flagged, Ann not; the control sample listed like any inspection; the batch record's 19 inspections in order, the control left out; after a failed calibration, the 18 inspections since 1 September in doubt and the probe refused.
 - Quality: a stage other than the four, a checklist without checks, a limit not a number refused; checks numbered 1 to 3; a measure not a number and an answer neither pass nor fail refused; answering again replaces; finishing refused until every check is answered and without a quarantine location; failed at 7.5, held under NCR-1, nothing left to sell at the store; release 2, more than held refused, an unknown disposition refused, scrap 3, return the rest: the supplier owes back $24.75 and GST Payable is $0.75; a closed report refused; a hold by hand needs a reason (NCR-2) and is reworked back; a lot not held refused; a held lot passed over by lot use, then released and used first again.
 - FX revaluation: US$100 bought for A$150 stated at A$155 into the reserve by default; a treatment other than profit or reserve, a day not a date and a nil rate refused; a day's rate set again replaced; with differences to profit, 30 November at 1.52 a A$2 gain, 31 December at 1.48 only the A$4 loss posted, A$2 down so far; a day without its own rate takes the sell rate. The year-end test's US$60 that cost A$90 is now stated at A$93, A$3 to the reserve.
 - Bank files: refused without the bank's details, with a two-letter bank code or a five-digit BSB; refused naming the two payees without details, and a ten-digit account refused; nothing paid on the 11th refused; the 10th's file: two payments, $594.00, every record 120 characters with CR LF, the descriptive, detail and total records exactly as the format places them; balanced, a 13 debit of $594.00 from the paying account and the totals net nil.

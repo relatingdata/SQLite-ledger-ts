@@ -757,6 +757,83 @@ test('stock failing its checklist is held at the quarantine location under a non
   assert.deepEqual((await rows('consumeFromLots', B, 'Actual', 'U2', 'Yoghurt', 'Store', '6', '')).map((r) => [r.lot_number, r.consumed]), [['B-7', '5'], ['B-8', '1']]);
 });
 
+test('inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const refused = async (...args: string[]) => (await call(token, args[0], ...args.slice(1))).body;
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const B = 'QA Review';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Kitchen', 'Lab', 'Quarantine']) await ok('createAndConfigureLocation', '', l);
+  await ok('setQuarantineLocation', B, 'Quarantine');
+  await ok('createUncategorizedItem', '', 'Stock Pot');
+  await ok('createUncategorizedItem', '', 'Test Strips');
+  await ok('createHierarchy', B, 'Batch', 'Items');
+  await ok('receiveLot', B, 'Actual', 'R-1', 'Stock Pot', 'Kitchen', 'Batch', 'SP-1', '2026-12-01', '2026-12-30', '40');
+  await ok('receiveLot', B, 'Actual', 'R-2', 'Test Strips', 'Lab', 'Batch', 'TS-1', '2026-11-01', '2026-12-05', '100');
+  await ok('receiveLot', B, 'Actual', 'R-3', 'Test Strips', 'Lab', 'Batch', 'TS-2', '2026-11-20', '2027-06-30', '100');
+  // An instrument, calibrated: a pass holds for its interval.
+  assert.equal(await refused('addInstrument', B, 'Probe 2', '0'), 'error,A calibration holds for a number of days more than nothing.');
+  await ok('addInstrument', B, 'Probe 2', '180');
+  await ok('addInstrument', B, 'Scale 1', '365');
+  assert.equal(await refused('calibrateInstrument', B, 'Probe 2', '2026-06-01', 'maybe', '', ''), 'error,A calibration passes or fails.');
+  assert.equal(await ok('calibrateInstrument', B, 'Probe 2', '2026-06-01', 'pass', 'C-10', 'NATA lab'), 'ok,2026-11-28');
+  await ok('createChecklist', B, 'Cook', 'in-process', 'Stock Pot', '', '');
+  await ok('addCheck', B, 'Cook', 'Core temperature', 'measure', '75', '100', 'C');
+  await ok('createChecklist', B, 'Cool', 'final', 'Stock Pot', '', '');
+  await ok('addCheck', B, 'Cool', 'Core temperature', 'measure', '0', '5', 'C');
+  const start = async (list: string, who: string, day: string) => (await ok('startInspection', B, 'Actual', list, 'Stock Pot', 'Kitchen', 'SP-1', '1', day, who)).slice(3);
+  const first = await start('Cook', 'Ann', '2026-12-10');
+  assert.equal(await refused('useInInspection', B, first, 'instrument', 'Scale 1', '', ''), 'error,Scale 1 has never been calibrated.');
+  assert.equal(await refused('useInInspection', B, first, 'instrument', 'Probe 2', '', ''), 'error,Probe 2 was due for calibration on 2026-11-28: it cannot be used on 2026-12-10.');
+  assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-1', 'Lab'), 'error,Test Strips lot TS-1 expired on 2026-12-05: it cannot be used on 2026-12-10.');
+  assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-9', 'Lab'), 'error,No lot TS-9 of Test Strips is held at Lab.');
+  await ok('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-2', 'Lab');
+  await ok('calibrateInstrument', B, 'Probe 2', '2026-09-01', 'pass', 'C-11', 'NATA lab');
+  await ok('useInInspection', B, first, 'instrument', 'Probe 2', '', '');
+  await ok('recordInspectionResult', B, first, '1', '80');
+  await ok('finishInspection', B, 'Actual', first);
+  assert.equal(await refused('useInInspection', B, first, 'instrument', 'Probe 2', '', ''), `error,${first} is finished.`);
+  const inspect = async (list: string, who: string, temp: string, day: string, before?: string) => {
+    const ref = await start(list, who, day);
+    await ok('useInInspection', B, ref, 'instrument', 'Probe 2', '', '');
+    if (before) await ok('recordInspectionResult', B, ref, '1', before);
+    await ok('recordInspectionResult', B, ref, '1', temp);
+    await ok('finishInspection', B, 'Actual', ref);
+  };
+  // Ann passes all hers; Bob fails four of six; Cat's five first fail, then become passes just inside the limits.
+  for (const t of ['82', '79', '90', '76', '85', '78']) await inspect('Cook', 'Ann', t, '2026-12-11');
+  for (const t of ['70', '72', '80', '71', '69', '81']) await inspect('Cook', 'Bob', t, '2026-12-11');
+  for (const t of ['75.5', '99', '76', '99.5', '75.2']) await inspect('Cook', 'Cat', t, '2026-12-12', '60');
+  await inspect('Cool', 'Ann', '4', '2026-12-13');
+  // A control sample known to be undercooked, given to Cat as the same batch: she passes it, a false negative; nothing is held.
+  assert.equal(await refused('startControlInspection', B, 'Actual', 'Cook', 'Stock Pot', 'Kitchen', 'SP-1', 'maybe', '', 'Cat'), 'error,A control sample is expected to pass or to fail.');
+  const control = (await ok('startControlInspection', B, 'Actual', 'Cook', 'Stock Pot', 'Kitchen', 'SP-1', 'fail', '2026-12-12', 'Cat')).slice(3);
+  assert.equal(control, 'INSP-20');
+  await ok('recordInspectionResult', B, control, '1', '78');
+  assert.equal(await ok('finishInspection', B, 'Actual', control), 'ok,passed,');
+  assert.deepEqual((await rows('listInspections', B))[0], { inspection: 'INSP-20', date: '2026-12-12', checklist: 'Cook', item: 'Stock Pot', location: 'Kitchen', lot: 'SP-1', quantity: '1', inspector: 'Cat', status: 'passed', nonconformance: '' });
+  assert.deepEqual((await rows('qualityReview', B, '', '')).map((r) => [r.by, r.name, r.inspections, r.failed, r.rate, r.z, r.controls, r.falseNegatives, r.changedToPass, r.nearLimit, r.measures, r.flags]), [
+    ['checklist', 'Cook', '18', '4', '2222', '12', '1', '1', '5', '6', '19', 'control sample missed; answers changed to pass'],
+    ['checklist', 'Cool', '1', '0', '0', '-52', '0', '0', '0', '0', '1', ''],
+    ['inspector', 'Ann', '8', '0', '0', '-146', '0', '0', '0', '1', '8', ''],
+    ['inspector', 'Bob', '6', '4', '6667', '274', '0', '0', '0', '0', '6', 'failure rate high'],
+    ['inspector', 'Cat', '5', '0', '0', '-115', '1', '1', '5', '5', '6', 'control sample missed; answers changed to pass; readings bunched near limits'],
+    ['instrument', 'Probe 2', '19', '4', '2105', '0', '0', '0', '5', '6', '19', 'answers changed to pass']]);
+  assert.equal((await rows('qualityReview', B, '2026-12-13', '')).length, 3);
+  // The batch's record: its inspections in process, then final, the control left out.
+  const batch = await rows('getBatchRecord', B, 'Stock Pot', 'SP-1');
+  assert.equal(batch.length, 19);
+  assert.deepEqual([batch[0].inspection, batch[0].used, batch[9].inspection, batch[18].stage, batch[18].inspection], ['INSP-1', 'Test Strips lot TS-2; Probe 2', 'INSP-10', 'final', 'INSP-19']);
+  // The probe fails a calibration: what it tested since its last good one, 1 September, to then is in doubt; it can no longer be used.
+  assert.equal(await ok('calibrateInstrument', B, 'Probe 2', '2026-12-12', 'fail', 'C-12', 'NATA lab'), 'ok,');
+  const doubt = await rows('instrumentImpact', B, 'Probe 2');
+  assert.deepEqual([doubt.length, doubt[0].inspection, doubt[17].inspection], [18, 'INSP-1', 'INSP-18']);
+  assert.equal(await refused('useInInspection', B, await start('Cook', 'Ann', '2026-12-13'), 'instrument', 'Probe 2', '', ''), 'error,Probe 2 failed its calibration on 2026-12-12: it cannot be used.');
+  assert.deepEqual((await rows('listInstruments', B, '2026-12-12')).map((r) => [r.instrument, r.due, r.status]), [['Probe 2', '', 'out-of-calibration'], ['Scale 1', '', 'never']]);
+});
+
 test('foreign money is revalued at each month end at that day\'s own rate, through profit or into the reserve as the business chooses, posting only what changed', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };

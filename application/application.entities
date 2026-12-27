@@ -709,6 +709,16 @@
                      await buyCurrency(asBusinessName(c.business), asLedgerName(c.ledger), currency, parseMinorUnits(v.buyQuantity ?? '', currency), parseMinorUnits(v.buyTotal ?? ''), v.buyDate);
                    }")
           (Doc . "/** A currency bought like any item: how much of it, and its total in the home currency. */"))
+        (calibrateAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.calibrateWhich || !v.calibrateDay || !v.calibrateResult) throw new Invalid(t('Choose the instrument, the day and the result.'));
+                     const due = await calibrateInstrument(asBusinessName(c.business), v.calibrateWhich, v.calibrateDay, v.calibrateResult, v.calibrateCertificate ?? '', v.calibrateBy ?? '');
+                     return { message: due ? `${t('Calibrated.')} ${t('Due')} ${due}` : `${v.calibrateWhich}: ${t('failed its calibration')}` };
+                   }")
+          (Doc . "/** A calibration of an instrument (calibrateWhich) on a day
+                   * (calibrateDay), passed or failed (calibrateResult), its
+                   * certificate (calibrateCertificate) and who made it
+                   * (calibrateBy). */"))
         (changeMenuItem :Behaviour
           (Code . "async (_c, v) => {
                      if (!v.menuItem) throw new Invalid(t('Choose an item.'));
@@ -844,6 +854,16 @@
           (Doc . "/** Uses a quantity (useQuantity) of an item (useItem) at a location
                    * (useLocation) from its lots, the one that expires first
                    * first; says what came from which lot. */"))
+        (controlAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.controlChecklist || !v.controlItem || !v.controlLocation || !v.controlExpected) throw new Invalid(t('Choose the checklist, the item, the location and the outcome expected.'));
+                     const ref = await startControlInspection(asBusinessName(c.business), asLedgerName(c.ledger), v.controlChecklist, v.controlItem, v.controlLocation, v.controlLot ?? '', v.controlExpected, v.controlDate ?? '', v.controlInspector ?? '');
+                     return { message: `${t('Control sample given as')} ${ref}` };
+                   }")
+          (Doc . "/** A control sample (controlChecklist, controlItem, controlLocation,
+                   * controlLot), expected to pass or fail (controlExpected),
+                   * given on a day (controlDate) to an inspector
+                   * (controlInspector). */"))
         (convertStorage :Behaviour
           (Code . "async (c, v) => {
                      if (!v.location || !v.convertHierarchy || !v.convertFrom || !v.convertTo) throw new Error(t('Fill in the hierarchy and both values.'));
@@ -1118,6 +1138,14 @@
                    }")
           (Doc . "/** Stock (holdItem, holdLocation, holdLot, holdQuantity) put on hold on
                    * a day (holdDate) for a reason (holdReason). */"))
+        (instrumentAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!(v.instrumentName ?? '').trim()) throw new Invalid(t('Name the instrument.'));
+                     await addInstrument(asBusinessName(c.business), v.instrumentName.trim(), v.instrumentDays ?? '');
+                     return { message: `${t('Created.')} ${v.instrumentName.trim()}` };
+                   }")
+          (Doc . "/** An instrument (instrumentName) and how many days a calibration holds
+                   * (instrumentDays). */"))
         (issueStores :Behaviour
           (Code . "async (c, v) => {
                      if (!v.job) throw new Invalid(t('Choose the job first.'));
@@ -2018,6 +2046,22 @@
                      return { message: `${t('Applied.')} ${v.incomeTaxPrototypeName}: ${t(treatment)}` };
                    }")
           (Doc . "/** Makes an income tax prototype (incomeTaxPrototypeName) the business's own. */"))
+        (useInstrumentAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.useInspection || !v.useInstrument) throw new Invalid(t('Choose the inspection and the instrument.'));
+                     await useInInspection(asBusinessName(c.business), v.useInspection, 'instrument', v.useInstrument, '', '');
+                     return { message: `${v.useInspection}: ${v.useInstrument}` };
+                   }")
+          (Doc . "/** An instrument (useInstrument) an open inspection (useInspection) is
+                   * made with. */"))
+        (useReagentAction :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.reagentInspection || !v.reagentItem || !(v.reagentLot ?? '').trim() || !v.reagentAt) throw new Invalid(t('Choose the inspection, the reagent, its lot and where it is kept.'));
+                     await useInInspection(asBusinessName(c.business), v.reagentInspection, 'reagent', v.reagentItem, v.reagentLot.trim(), v.reagentAt);
+                     return { message: `${v.reagentInspection}: ${v.reagentItem} ${v.reagentLot.trim()}` };
+                   }")
+          (Doc . "/** A reagent (reagentItem, its lot reagentLot held at reagentAt) an open
+                   * inspection (reagentInspection) is made with. */"))
         (useTaxPrototype :Behaviour
           (Code . "async (c, v) => {
                      if (!v.taxPrototype) throw new Invalid(t('Choose a prototype.'));
@@ -2100,6 +2144,14 @@
           (Doc . "/** The bank file of what a bank account (payFrom) paid payees on a day
                    * (payDay), its description (payDescription), balanced or not
                    * (payBalanced), to download. */"))
+        (batchOutcome :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.batchItem || !(v.batchLot ?? '').trim()) throw new Error(t('Choose the item and give the lot.'));
+                     const rows = await getBatchRecord(asBusinessName(c.business), v.batchItem, v.batchLot.trim());
+                     return { title: `${v.batchItem} ${t('lot')} ${v.batchLot.trim()}`, lines: rows.map((r) => ({ label: `${t(r.stage)} ${r.date} ${r.inspection}`, value: `${r.checklist}, ${r.inspector}${r.used ? ` (${r.used})` : ''} \u2014 ${t(r.status)}${r.nonconformance ? ` ${r.nonconformance}` : ''}` })), note: rows.length === 0 ? t('No inspections of this lot.') : '' };
+                   }")
+          (Doc . "/** A batch's record (batchItem, batchLot): its inspections before, during
+                   * and after. */"))
         (createBusiness :Behaviour
           (Code . "async (_c, v) => {
                      const name = v.businessName?.trim() ?? '';
@@ -2172,6 +2224,14 @@
                      };
                    }")
           (Doc . "/** The return of the FBT year ending on a day (fbtYearEnd). */"))
+        (impactOutcome :Behaviour
+          (Code . "async (c, v) => {
+                     if (!v.impactOf) throw new Error(t('Choose the instrument.'));
+                     const rows = await instrumentImpact(asBusinessName(c.business), v.impactOf);
+                     return { title: rows.length === 0 ? t('Nothing in doubt.') : `${v.impactOf}: ${rows.length}`, lines: rows.map((r) => ({ label: `${r.inspection} ${r.date}`, value: `${r.item}${r.lot ? ` ${t('lot')} ${r.lot}` : ''} \u2014 ${t(r.status)}` })), note: '' };
+                   }")
+          (Doc . "/** What an instrument (impactOf) tested since its last good calibration
+                   * before its latest failed one. */"))
         (importEInvoice :Behaviour
           (Code . "async (c, v) => {
                      if (!v.xml || !v.provider) throw new Error(t('Provider'));
@@ -2270,6 +2330,16 @@
                    }")
           (Doc . "/** A customer registering themselves: name, email and password (twice)
                    * needed; a card only by its type and last 4 digits. */"))
+        (reviewOutcome :Behaviour
+          (Code . "async (c, v) => {
+                     const rows = await qualityReview(asBusinessName(c.business), v.reviewFrom ?? '', v.reviewTo ?? '');
+                     const pct = (bp: number) => (bp / 100).toFixed(1) + '%';
+                     return { title: t('Quality review'), lines: rows.map((r) => ({
+                       label: `${t(r.by)}: ${r.name}`,
+                       value: `${r.inspections} ${t('inspections')}, ${r.failed} ${t('failed')} (${pct(r.rate)}, z ${(r.z / 100).toFixed(2)}); ${t('controls')} ${r.controls}, ${t('false positives')} ${r.falsePositives}, ${t('false negatives')} ${r.falseNegatives}; ${t('changed to pass')} ${r.changedToPass}; ${t('near a limit')} ${r.nearLimit}/${r.measures}${r.flags ? ' \u2014 ' + r.flags.split('; ').map((x) => t(x)).join('; ') : ''}`,
+                     })), note: '' };
+                   }")
+          (Doc . "/** The quality review between two days (reviewFrom, reviewTo). */"))
         (shopOrderHistory :Behaviour
           (Code . "async (c, v) => {
                      if (!(v.shopName ?? '').trim() || !v.shopPassword) throw new Error(t('Enter your name and password.'));
@@ -2483,6 +2553,13 @@
                        cells: { inspection: r.inspection, date: r.date, checklist: r.checklist, item: r.item, location: r.location, lot: r.lot, quantity: String(r.quantity), inspector: r.inspector, status: t(r.status), nonconformance: r.nonconformance },
                      }))")
           (Doc . "/** The inspections, the latest first. */"))
+        (instrumentRows :Behaviour
+          (Code . "async (c) =>
+                     (await listInstruments(asBusinessName(c.business), '')).map((r) => ({
+                       key: r.instrument, title: r.instrument, values: {}, options: {}, readonly: true,
+                       cells: { instrument: r.instrument, interval: String(r.interval), calibrated: r.calibrated, result: t(r.result), due: r.due, status: t(r.status) },
+                     }))")
+          (Doc . "/** The instruments and whether each is in calibration today. */"))
         (itemSources :Behaviour
           (Code . "async (_c, _p, v) =>
                      !v?.picked || v.pickedKind !== 'member'
@@ -4228,6 +4305,9 @@
         (incomeTaxPrototypes :Behaviour
           (Code . "async () => (await listIncomeTaxPrototypes()).map((name) => ({ value: name, label: name }))")
           (Doc . "/** The income tax prototypes, by name. */"))
+        (instrumentNames :Behaviour
+          (Code . "async (business) => (await listInstruments(asBusinessName(business), '')).map((r) => ({ value: r.instrument, label: `${r.instrument} (${t(r.status)})` }))")
+          (Doc . "/** The instruments, each with whether it is in calibration today. */"))
         (itemHierarchies :Behaviour
           (Code . "async (business) => named(hierarchiesOf(await getHierarchy(business), 'Items').map((g) => ({ name: g.hierarchy })))")
           (Doc . "/** The business's hierarchies of its items, by name. */"))
@@ -5242,6 +5322,24 @@
         (- :Parameter (Name . business))
         (- :Parameter (Name . card))
         (- :Parameter (Name . limitMinor)))
+      (addInstrument :Call
+        (Client . addInstrument)
+        (Do . (lambda (businessName instrumentName intervalDays)
+                ;; An instrument tests are made with (a thermometer, a scale,
+                ;; an analyser) and how many days a calibration holds.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (string:trim instrumentName))
+                       (days (to-number (string:trim intervalDays))))
+                  (if (blank? n) (refuse #"Name the instrument."))
+                  (if (=/= (existing i #"Instruments" n) 'undefined) (refuse (cat (list #"There is already an instrument named \"" n #"\"."))))
+                  (if (not (andalso (is_integer days) (> days 0))) (refuse #"A calibration holds for a number of days more than nothing."))
+                  (core:transaction (core)
+                    (lambda () (relate i (id (thing-in i #"Instruments" n #"Instrument")) #"Calibration Interval" (num days))))
+                  'ok)))
+        (Takes . "business: BusinessName, instrument: string, intervalDays: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . instrument))
+        (- :Parameter (Name . intervalDays)))
       (addItemGroupValueViaStructurePopup :Call
         (Do . (lambda (businessName hierarchyName valueName) (ensure-value (inst session businessName 'undefined) hierarchyName valueName)))
         (- :Parameter (Name . businessName) (Type . text))
@@ -5668,6 +5766,40 @@
         (- :Parameter (Name . quantityMinor) (Type . text))
         (- :Parameter (Name . totalMinor) (Type . text))
         (- :Parameter (Name . transdate) (Type . text)))
+      (calibrateInstrument :Call
+        (Client . calibrateInstrument)
+        (Do . (lambda (businessName instrumentName date result certificate by)
+                ;; A calibration of an instrument: its day, its result (pass
+                ;; or fail), the certificate and who made it. A pass holds
+                ;; for the instrument's interval: its Due day. Its due day,
+                ;; or nothing when it failed.
+                (let* ((i (inst session businessName 'undefined))
+                       (x (instrument i instrumentName))
+                       (day (string:trim date))
+                       (r (string:lowercase (string:trim result))))
+                  (if (not (try (andalso (=:= (byte_size day) 10) (calendar:valid_date (parse-date day))) (catch (_ 'false))))
+                    (refuse #"Give the day, as 2026-12-31."))
+                  (if (not (lists:member r (list #"pass" #"fail"))) (refuse #"A calibration passes or fails."))
+                  (let* ((k (+ 1 (length (calibrations-of x))))
+                         (due (if (=:= r #"pass") (add-days day (n (value-or (id x) #"Calibration Interval" #"0"))) #"")))
+                    (core:transaction (core)
+                      (lambda ()
+                        (let ((c (thing i (cat (list #"Calibration " (integer_to_binary k))) (id x) #"Calibration")))
+                          (relate i (id c) #"Order" (num k))
+                          (relate i (id c) #"Date" day)
+                          (relate i (id c) #"Result" r)
+                          (relate i (id c) #"Due" due)
+                          (relate i (id c) #"Certificate" (string:trim certificate))
+                          (relate i (id c) #"By" (string:trim by)))))
+                    (tuple 'row (list due))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, instrument: string, date: string, result: string, certificate: string, by: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . instrument))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . result))
+        (- :Parameter (Name . certificate))
+        (- :Parameter (Name . by)))
       (cashPurchaseSimple :Call
         (Do . (lambda (businessName locationName itemName quantity unitCostMinor ledger)
                 (purchase (inst session businessName ledger) (trade (map 'item itemName 'location locationName 'quantity (n quantity) 'unit (n unitCostMinor))))
@@ -7161,7 +7293,10 @@
                 ;; when every answer passed; failed otherwise, and then the
                 ;; stock inspected put on hold (hold-stock) under a
                 ;; nonconformance report naming the checks that failed, its
-                ;; supplier the checklist's. The result and the report.
+                ;; supplier the checklist's. A control sample
+                ;; (startControlInspection) holds nothing: its Control
+                ;; Outcome is kept, correct, false positive or false
+                ;; negative. The result and the report.
                 (let* ((i (inst session businessName ledger))
                        (n (inspection i inspectionRef))
                        (c (related (id n) #"Checklist"))
@@ -7174,15 +7309,28 @@
                   (tuple 'row
                     (core:transaction (core)
                       (lambda ()
-                        (if (=:= failed '())
-                          (progn (relate i (id n) #"Status" #"passed") (list #"passed" #""))
+                        (cond
+                          ((=/= (value-or (id n) #"Control Expected" #"") #"")
+                           ;; A control sample: nothing held; how it went kept.
+                           (let ((got (if (=:= failed '()) #"passed" #"failed"))
+                                 (expected (value-or (id n) #"Control Expected" #"")))
+                             (relate i (id n) #"Status" got)
+                             (relate i (id n) #"Control Outcome"
+                                     (case (tuple expected got)
+                                       ((tuple #"pass" #"failed") #"false positive")
+                                       ((tuple #"fail" #"passed") #"false negative")
+                                       (_ #"correct")))
+                             (list got #"")))
+                          ((=:= failed '())
+                           (relate i (id n) #"Status" #"passed") (list #"passed" #""))
+                          ('true
                           (let ((ncr (hold-stock i (name (related (id n) #"Item")) (name (related (id n) #"Location")) (value-or (id n) #"Lot" #"")
                                                  (n (value-or (id n) #"Quantity" #"0")) (value-or (id n) #"Date" (today))
                                                  (cat (list #"Failed " (name n) #": " (lists:join #"; " (lists:map (lambda (ch) (cat (list (value-or (id ch) #"Question" #"") #" (" (value-or (id (funcall answered ch)) #"Answer" #"") #")"))) failed))))
                                                  n (related (id c) #"Supplier"))))
                             (relate i (id n) #"Status" #"failed")
                             (relate i (id n) #"Nonconformance" ncr)
-                            (list #"failed" ncr)))))))))
+                            (list #"failed" ncr))))))))))
         (Reads . "(f): { result: string; nonconformance: string } => ({ result: f[0], nonconformance: f[1] })")
         (Takes . "business: BusinessName, ledger: LedgerName, inspection: string")
         (- :Parameter (Name . business))
@@ -7343,6 +7491,40 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (getBatchRecord :Call
+        (As . table)
+        (Client . getBatchRecord)
+        (Do . (lambda (businessName itemName lot)
+                ;; A batch's record: every inspection of an item's lot (not
+                ;; control samples), before (receiving), during (in-process)
+                ;; and after (final, monitoring) by stage and then by day,
+                ;; each with its checklist, inspector, the instruments and
+                ;; reagents used, its status and nonconformance report.
+                (let* ((i (inst session businessName 'undefined))
+                       (it (item i (string:trim itemName)))
+                       (stage-order (lambda (s) (case s (#"receiving" 1) (#"in-process" 2) (#"final" 3) (_ 4))))
+                       (uses (lambda (x) (iolist_to_binary (lists:join #"; "
+                                (lists:map (lambda (u) (case (value-or (id u) #"Lot" #"")
+                                                         (#"" (name (related (id u) #"Used")))
+                                                         (l (cat (list (name (related (id u) #"Used")) #" lot " l)))))
+                                           (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id x) #"Use")))))))
+                       (rows (lists:filtermap
+                               (lambda (x)
+                                 (if (andalso (same-id? (related (id x) #"Item") it) (=:= (value-or (id x) #"Lot" #"") (string:trim lot))
+                                              (=:= (value-or (id x) #"Control Expected" #"") #""))
+                                   (let ((stage (value-or (id (related (id x) #"Checklist")) #"Stage" #"")))
+                                     (tuple 'true (tuple (funcall stage-order stage) (value-or (id x) #"Date" #"") (n (lists:last (binary:split (name x) #"-" '(global))))
+                                                         (list (name x) stage (value-or (id x) #"Date" #"") (name (related (id x) #"Checklist")) (value-or (id x) #"Inspector" #"")
+                                                               (funcall uses x) (value-or (id x) #"Status" #"") (value-or (id x) #"Nonconformance" #"")))))
+                                   'false))
+                               (things (id (branch i #"Inspections")) #"Inspection"))))
+                  (tuple 'table (list #"inspection" #"stage" #"date" #"checklist" #"inspector" #"used" #"status" #"nonconformance")
+                         (lists:map (lambda (r) (element 4 r)) (lists:sort rows))))))
+        (Reads . "(f): { inspection: string; stage: string; date: string; checklist: string; inspector: string; used: string; status: string; nonconformance: string } => ({ inspection: f.inspection, stage: f.stage, date: f.date, checklist: f.checklist, inspector: f.inspector, used: f.used, status: f.status, nonconformance: f.nonconformance })")
+        (Takes . "business: BusinessName, item: string, lot: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . lot)))
       (getBelowReorderStock :Call
         (As . table)
         (Client . getBelowReorderStock)
@@ -9437,6 +9619,39 @@
         (- :Parameter (Name . headerItem) (Type . text))
         (- :Parameter (Name . transdate) (Type . text))
         (- :Parameter (Name . targetCompletionDate) (Type . text)))
+      (instrumentImpact :Call
+        (As . table)
+        (Client . instrumentImpact)
+        (Do . (lambda (businessName instrumentName)
+                ;; When an instrument fails a calibration, what it tested
+                ;; since its last good one is in doubt: every finished
+                ;; inspection that used it on or after the day of its last
+                ;; passed calibration before its latest failed one, with its
+                ;; item, lot and result. Nothing when it has not failed.
+                (let* ((i (inst session businessName 'undefined))
+                       (x (instrument i instrumentName))
+                       (cals (calibrations-of x)))
+                  (case (lists:reverse (lists:filter (lambda (c) (=:= (value-or (id c) #"Result" #"") #"fail")) cals))
+                    ('() (tuple 'table (list #"inspection" #"date" #"item" #"lot" #"status") '()))
+                    ((cons failed _)
+                     (let* ((until (value-or (id failed) #"Date" #""))
+                            (since (case (lists:reverse (lists:filter (lambda (c) (andalso (=:= (value-or (id c) #"Result" #"") #"pass") (< (value-or (id c) #"Date" #"") until))) cals))
+                                     ('() #"")
+                                     ((cons good _) (value-or (id good) #"Date" #""))))
+                            (used? (lambda (n) (lists:any (lambda (u) (same-id? (related (id u) #"Used") x)) (things (id n) #"Use")))))
+                       (tuple 'table (list #"inspection" #"date" #"item" #"lot" #"status")
+                              (lists:map (lambda (r) (element 3 r)) (lists:sort
+                                (lists:filtermap
+                                  (lambda (n)
+                                    (let ((day (value-or (id n) #"Date" #"")))
+                                      (if (andalso (funcall used? n) (>= day since) (=< day until) (=/= (value-or (id n) #"Status" #"") #"open"))
+                                        (tuple 'true (tuple day (n (lists:last (binary:split (name n) #"-" '(global)))) (list (name n) day (name (related (id n) #"Item")) (value-or (id n) #"Lot" #"") (value-or (id n) #"Status" #""))))
+                                        'false)))
+                                  (things (id (branch i #"Inspections")) #"Inspection")))))))))))
+        (Reads . "(f): { inspection: string; date: string; item: string; lot: string; status: string } => ({ inspection: f.inspection, date: f.date, item: f.item, lot: f.lot, status: f.status })")
+        (Takes . "business: BusinessName, instrument: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . instrument)))
       (issueToJob :Call
         (Client . issueToJob)
         (Do . (lambda (businessName ledger job reference item location quantity date)
@@ -9782,6 +9997,26 @@
         (Reads . "(f): { inspection: string; date: string; checklist: string; item: string; location: string; lot: string; quantity: number; inspector: string; status: string; nonconformance: string } => ({ inspection: f.inspection, date: f.date, checklist: f.checklist, item: f.item, location: f.location, lot: f.lot, quantity: Number(f.quantity), inspector: f.inspector, status: f.status, nonconformance: f.nonconformance })")
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
+      (listInstruments :Call
+        (As . table)
+        (Client . listInstruments)
+        (Do . (lambda (businessName asOf)
+                ;; Every instrument with its interval, last calibration, its
+                ;; result and due day, and whether it is in calibration on a
+                ;; day (calibration-on; today when blank), by name.
+                (let* ((i (inst session businessName 'undefined))
+                       (day (if (blank? asOf) (today) (string:trim asOf))))
+                  (tuple 'table (list #"instrument" #"interval" #"calibrated" #"result" #"due" #"status")
+                         (lists:sort
+                           (lists:map (lambda (x)
+                                        (let* (((tuple status last) (calibration-on x day))
+                                              (of (lambda (r) (case last ('undefined #"") (c (value-or (id c) r #""))))))
+                                          (list (name x) (value-or (id x) #"Calibration Interval" #"") (funcall of #"Date") (funcall of #"Result") (funcall of #"Due") status)))
+                                      (things (id (branch i #"Instruments")) #"Instrument")))))))
+        (Reads . "(f): { instrument: string; interval: number; calibrated: string; result: string; due: string; status: string } => ({ instrument: f.instrument, interval: Number(f.interval), calibrated: f.calibrated, result: f.result, due: f.due, status: f.status })")
+        (Takes . "business: BusinessName, asOf: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . asOf)))
       (listInvoices :Call
         (Client . listInvoices)
         (Do . (lambda (businessName ledger invoiceType source limit offset)
@@ -10950,6 +11185,74 @@
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . quantity))
         (- :Parameter (Name . unitCostMinor)))
+      (qualityReview :Call
+        (As . table)
+        (Client . qualityReview)
+        (Do . (lambda (businessName from to)
+                ;; The finished inspections between two days (either may be
+                ;; blank), by inspector, instrument, checklist and supplier:
+                ;; how many, how many failed, the failure rate (in basis
+                ;; points) and how far it lies from the rate of all of them
+                ;; (z, in hundredths: (failed - n p) / sqrt(n p (1 - p))),
+                ;; the control samples taken, the false positives and false
+                ;; negatives among them, the answers changed from fail to
+                ;; pass, and the passing measures within a tenth of their
+                ;; range of a limit (measure-near-limit) out of all
+                ;; measures. Flags: a failure rate high or low (z at least 2
+                ;; either way, five or more inspections), a control sample
+                ;; missed, two or more answers changed to pass, over half of
+                ;; five or more measures near a limit.
+                (let* ((i (inst session businessName 'undefined))
+                       (lo (string:trim from))
+                       (hi (string:trim to))
+                       (done (lists:filter (lambda (n) (let ((d (value-or (id n) #"Date" #"")) (s (value-or (id n) #"Status" #"")))
+                                                         (andalso (lists:member s (list #"passed" #"failed")) (orelse (blank? lo) (>= d lo)) (orelse (blank? hi) (=< d hi)))))
+                                           (things (id (branch i #"Inspections")) #"Inspection")))
+                       (control? (lambda (n) (=/= (value-or (id n) #"Control Expected" #"") #"")))
+                       (ordinary (lists:filter (lambda (n) (not (funcall control? n))) done))
+                       (failed? (lambda (n) (=:= (value-or (id n) #"Status" #"") #"failed")))
+                       (p (case (length ordinary) (0 0) (all (/ (length (lists:filter failed? ordinary)) all))))
+                       ;; Each inspection's facts: #(Inspection Results).
+                       (results (lambda (n) (lists:filter (lambda (r) (=/= r 'undefined)) (lists:map (lambda (r) r) (things (id n) #"Inspection Result")))))
+                       (groups (lambda (n)
+                                 (++ (list (tuple #"inspector" (value-or (id n) #"Inspector" #"")))
+                                     (list (tuple #"checklist" (name (related (id n) #"Checklist"))))
+                                     (case (related (id (related (id n) #"Checklist")) #"Supplier") ('undefined '()) (s (list (tuple #"supplier" (name s)))))
+                                     (lists:usort (lists:filtermap (lambda (u) (if (=:= (value-or (id u) #"Use Kind" #"") #"instrument") (tuple 'true (tuple #"instrument" (name (related (id u) #"Used")))) 'false))
+                                                                   (things (id n) #"Use"))))))
+                       (keys (lists:usort (lists:flatmap groups done)))
+                       (row (lambda (key)
+                              (let* ((members (lists:filter (lambda (n) (lists:member key (funcall groups n))) done))
+                                     (plain (lists:filter (lambda (n) (not (funcall control? n))) members))
+                                     (count (length plain))
+                                     (fails (length (lists:filter failed? plain)))
+                                     (controls (lists:filter control? members))
+                                     (fp (length (lists:filter (lambda (n) (andalso (=:= (value-or (id n) #"Control Expected" #"") #"pass") (funcall failed? n))) controls)))
+                                     (fneg (length (lists:filter (lambda (n) (andalso (=:= (value-or (id n) #"Control Expected" #"") #"fail") (not (funcall failed? n)))) controls)))
+                                     (rs (lists:flatmap results members))
+                                     (changed (length (lists:filter (lambda (r) (=:= (value-or (id r) #"Changed To Pass" #"") #"yes")) rs)))
+                                     (measures (lists:filter (lambda (r) (=:= (value-or (id (related (id r) #"Check")) #"Check Kind" #"") #"measure")) rs))
+                                     (near (length (lists:filter (lambda (r) (andalso (=:= (value-or (id r) #"Passed" #"") #"yes")
+                                                                                     (measure-near-limit (related (id r) #"Check") (value-or (id r) #"Answer" #""))))
+                                                                 measures)))
+                                     (z (if (orelse (=:= count 0) (=< p 0) (>= p 1)) 0
+                                          (round (* 100 (/ (- fails (* count p)) (math:sqrt (* count p (- 1 p))))))))
+                                     (flags (++ (if (andalso (>= count 5) (>= z 200)) (list #"failure rate high") '())
+                                                (if (andalso (>= count 5) (=< z -200)) (list #"failure rate low") '())
+                                                (if (> (+ fp fneg) 0) (list #"control sample missed") '())
+                                                (if (>= changed 2) (list #"answers changed to pass") '())
+                                                (if (andalso (>= (length measures) 5) (> (* 2 near) (length measures))) (list #"readings bunched near limits") '()))))
+                                (list (element 1 key) (element 2 key) (integer_to_binary count) (integer_to_binary fails)
+                                      (integer_to_binary (if (=:= count 0) 0 (round (/ (* 10000 fails) count)))) (integer_to_binary z)
+                                      (integer_to_binary (length controls)) (integer_to_binary fp) (integer_to_binary fneg) (integer_to_binary changed)
+                                      (integer_to_binary near) (integer_to_binary (length measures)) (iolist_to_binary (lists:join #"; " flags)))))))
+                  (tuple 'table (list #"by" #"name" #"inspections" #"failed" #"rate" #"z" #"controls" #"falsePositives" #"falseNegatives" #"changedToPass" #"nearLimit" #"measures" #"flags")
+                         (lists:map row keys)))))
+        (Reads . "(f): { by: string; name: string; inspections: number; failed: number; rate: number; z: number; controls: number; falsePositives: number; falseNegatives: number; changedToPass: number; nearLimit: number; measures: number; flags: string } => ({ by: f.by, name: f.name, inspections: Number(f.inspections), failed: Number(f.failed), rate: Number(f.rate), z: Number(f.z), controls: Number(f.controls), falsePositives: Number(f.falsePositives), falseNegatives: Number(f.falseNegatives), changedToPass: Number(f.changedToPass), nearLimit: Number(f.nearLimit), measures: Number(f.measures), flags: f.flags })")
+        (Takes . "business: BusinessName, from: string, to: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . from))
+        (- :Parameter (Name . to)))
       (receiveFromCustomerSimple :Call
         (Do . (lambda (businessName customerName reference amountMinor)
                 ;; A receipt from a customer, into the bank account in their currency.
@@ -11133,7 +11436,9 @@
         (Do . (lambda (businessName inspectionRef check answer)
                 ;; An open inspection's answer to one of its checklist's
                 ;; checks, by number (check-result); answering again replaces
-                ;; it. Whether it passed: pass or fail.
+                ;; it, counted (Times Answered, the First Answer kept, and
+                ;; Changed To Pass when a failing answer became a passing
+                ;; one, for qualityReview). Whether it passed: pass or fail.
                 (let* ((i (inst session businessName 'undefined))
                        (n (inspection i inspectionRef))
                        (number (string:trim check))
@@ -11144,7 +11449,12 @@
                   (if (=/= (value-or (id n) #"Status" #"") #"open") (refuse (cat (list (name n) #" is finished."))))
                   (core:transaction (core)
                     (lambda ()
-                      (let ((r (thing i (cat (list #"Result " number)) (id n) #"Inspection Result")))
+                      (let* ((before (child (id n) (cat (list #"Result " number))))
+                             (r (thing i (cat (list #"Result " number)) (id n) #"Inspection Result")))
+                        (if (=:= before 'undefined)
+                          (progn (relate i (id r) #"First Answer" v) (relate i (id r) #"Times Answered" #"1"))
+                          (progn (relate i (id r) #"Times Answered" (num (+ 1 (or-zero (number-of (id r) #"Times Answered")))))
+                                 (if (andalso passed (=:= (value-or (id r) #"Passed" #"") #"no")) (relate i (id r) #"Changed To Pass" #"yes"))))
                         (relate i (id r) #"Check" (id ch))
                         (relate i (id r) #"Answer" v)
                         (relate i (id r) #"Passed" (if passed #"yes" #"no")))))
@@ -12715,6 +13025,48 @@
         (Takes . "business: BusinessName, ledger: LedgerName")
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledger)))
+      (startControlInspection :Call
+        (Client . startControlInspection)
+        (Do . (lambda (businessName ledger checklistName itemName locationName lot expected date inspector)
+                ;; A control sample, its outcome known, given to an inspector
+                ;; as ordinary stock to inspect: an Inspection like any other,
+                ;; INSP-<n>, but of no stock, its Control Expected pass or
+                ;; fail kept from the inspector's lists. Finished, it moves
+                ;; nothing and holds nothing; a result other than expected
+                ;; is a false positive (a good sample failed) or a false
+                ;; negative (a bad one passed). Its reference.
+                (let* ((i (inst session businessName ledger))
+                       (c (checklist i checklistName))
+                       (e (string:lowercase (string:trim expected)))
+                       (day (if (blank? date) (today) (string:trim date))))
+                  (if (not (lists:member e (list #"pass" #"fail"))) (refuse #"A control sample is expected to pass or to fail."))
+                  (if (=:= (checks-of c) '()) (refuse (cat (list #"Checklist \"" (name c) #"\" has no checks yet."))))
+                  (if (blank? inspector) (refuse #"Name the inspector."))
+                  (let ((ref (cat (list #"INSP-" (integer_to_binary (+ 1 (length (things (id (branch i #"Inspections")) #"Inspection"))))))))
+                    (core:transaction (core)
+                      (lambda ()
+                        (let ((n (thing-in i #"Inspections" ref #"Inspection")))
+                          (relate i (id n) #"Checklist" (id c))
+                          (relate i (id n) #"Item" (id (item i (string:trim itemName))))
+                          (relate i (id n) #"Location" (id (location i (string:trim locationName))))
+                          (relate i (id n) #"Lot" (string:trim lot))
+                          (relate i (id n) #"Quantity" #"1")
+                          (relate i (id n) #"Date" day)
+                          (relate i (id n) #"Inspector" (string:trim inspector))
+                          (relate i (id n) #"Control Expected" e)
+                          (relate i (id n) #"Status" #"open"))))
+                    (tuple 'row (list ref))))))
+        (Reads . "(f): string => f[0]")
+        (Takes . "business: BusinessName, ledger: LedgerName, checklist: string, item: string, location: string, lot: string, expected: string, date: string, inspector: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . ledger))
+        (- :Parameter (Name . checklist))
+        (- :Parameter (Name . item))
+        (- :Parameter (Name . location))
+        (- :Parameter (Name . lot))
+        (- :Parameter (Name . expected))
+        (- :Parameter (Name . date))
+        (- :Parameter (Name . inspector)))
       (startInspection :Call
         (Client . startInspection)
         (Do . (lambda (businessName ledger checklistName itemName locationName lot quantity date inspector)
@@ -12963,6 +13315,53 @@
         (- :Parameter (Name . resourceOrItemName) (Type . text))
         (- :Parameter (Name . newDurationHours) (Type . text))
         (- :Parameter (Name . newPriceMinor) (Type . text)))
+      (useInInspection :Call
+        (Client . useInInspection)
+        (Do . (lambda (businessName inspectionRef kind what lot locationName)
+                ;; An instrument or a reagent an open inspection is made with,
+                ;; a Use of it. An instrument must be in calibration on the
+                ;; inspection's day (calibration-on); a reagent is an item
+                ;; kept in lots, its lot held at the location named and not
+                ;; expired on that day.
+                (let* ((i (inst session businessName 'undefined))
+                       (n (inspection i inspectionRef))
+                       (day (value-or (id n) #"Date" (today)))
+                       (k (string:trim kind)))
+                  (if (=/= (value-or (id n) #"Status" #"") #"open") (refuse (cat (list (name n) #" is finished."))))
+                  (let ((used
+                          (case k
+                            (#"instrument"
+                             (let* ((x (instrument i what))
+                                    ((tuple status last) (calibration-on x day)))
+                               (case status
+                                 (#"in-calibration" (list x #"" #""))
+                                 (#"never" (refuse (cat (list (name x) #" has never been calibrated."))))
+                                 (#"due" (refuse (cat (list (name x) #" was due for calibration on " (value-or (id last) #"Due" #"") #": it cannot be used on " day #"."))))
+                                 (_ (refuse (cat (list (name x) #" failed its calibration on " (value-or (id last) #"Date" #"") #": it cannot be used.")))))))
+                            (#"reagent"
+                             (let* ((of (trade-product i (string:trim what) (string:trim locationName)))
+                                    (found (lists:search (lambda (l) (=:= (name (element 2 l)) (string:trim lot))) (lots-held i of))))
+                               (case found
+                                 ((tuple 'value (tuple _ node _ expiry))
+                                  (if (< expiry day) (refuse (cat (list (string:trim what) #" lot " (string:trim lot) #" expired on " expiry #": it cannot be used on " day #"."))))
+                                  (list (map-get of 'item) (name node) expiry))
+                                 ('false (refuse (cat (list #"No lot " (string:trim lot) #" of " (string:trim what) #" is held at " (string:trim locationName) #".")))))))
+                            (_ (refuse #"An inspection uses an instrument or a reagent.")))))
+                    (core:transaction (core)
+                      (lambda ()
+                        (let ((u (thing i (cat (list #"Use " (integer_to_binary (+ 1 (length (things (id n) #"Use")))))) (id n) #"Use")))
+                          (relate i (id u) #"Use Kind" k)
+                          (relate i (id u) #"Used" (id (hd used)))
+                          (relate i (id u) #"Lot" (lists:nth 2 used))
+                          (relate i (id u) #"Expiration Date" (lists:nth 3 used)))))
+                    'ok))))
+        (Takes . "business: BusinessName, inspection: string, kind: string, what: string, lot: string, location: string")
+        (- :Parameter (Name . business))
+        (- :Parameter (Name . inspection))
+        (- :Parameter (Name . kind))
+        (- :Parameter (Name . what))
+        (- :Parameter (Name . lot))
+        (- :Parameter (Name . location)))
       (verifyCustomer :Call
         (Client . verifyCustomer)
         (Do . (lambda (name approve)
@@ -14304,6 +14703,24 @@
       (business-users :Function
         (Do . (lambda (i)
                 (let ((users (existing-branch i #"Users"))) (if (=:= users 'undefined) '() (things (id users) #"User"))))))
+      (calibration-on :Function
+        (Do . (lambda (x day)
+                ;; Whether an instrument was in calibration on a day: its
+                ;; latest calibration on or before the day passed and falls
+                ;; due after it. #(Status Last), Status in-calibration,
+                ;; out-of-calibration, due or never; Last the calibration or
+                ;; undefined.
+                (case (lists:reverse (lists:filter (lambda (c) (=< (value-or (id c) #"Date" #"") day)) (calibrations-of x)))
+                  ('() (tuple #"never" 'undefined))
+                  ((cons last _)
+                   (cond ((=/= (value-or (id last) #"Result" #"") #"pass") (tuple #"out-of-calibration" last))
+                         ((< (value-or (id last) #"Due" #"") day) (tuple #"due" last))
+                         ('true (tuple #"in-calibration" last))))))))
+      (calibrations-of :Function
+        (Do . (lambda (x)
+                ;; An instrument's calibrations, oldest first: [Calibration].
+                (lists:sort (lambda (a b) (=< (or-zero (number-of (id a) #"Order")) (or-zero (number-of (id b) #"Order"))))
+                            (things (id x) #"Calibration")))))
       (capacity-account :Function
         (Do . (lambda (i group location space)
                 ;; A location's Capacity Installed, Remaining or Occupied account
@@ -16106,6 +16523,13 @@
                                             'total (recipe-total lines) 'date date 'target target))))
                     (core:copy i (id (child (id prototype) #"Lines")) (id (ensure i #"Lines" (id e))))
                     e)))))
+      (instrument :Function
+        (Do . (lambda (i wanted)
+                ;; An instrument (a machine, gauge or meter used to test) by
+                ;; name; refused when there is none.
+                (case (existing i #"Instruments" (string:trim wanted))
+                  ('undefined (not-found (cat (list #"No instrument named \"" (string:trim wanted) #"\"."))))
+                  (x x)))))
       (inventory-listing :Function
         (Do . (lambda (i)
                 ;; Each location's stock: [#(Location [#(Item Quantity)])].
@@ -16746,6 +17170,18 @@
                   (node (if (=/= (value (id node) #"Delivered") 'undefined)
                           (refuse (cat (list #"Dispatch " dispatch #" is already delivered."))))
                         (relate i (id node) #"Delivered" date))))))
+      (measure-near-limit :Function
+        (Do . (lambda (check answer)
+                ;; Whether a passing measure lies within a tenth of its
+                ;; range of either limit: readings bunched just inside the
+                ;; limits are a sign of results nudged to pass. False when
+                ;; the check is no measure or lacks a limit.
+                (let ((lo (to-number (value-or (id check) #"Lower Limit" #"")))
+                      (hi (to-number (value-or (id check) #"Upper Limit" #"")))
+                      (x (to-number answer)))
+                  (if (orelse (=:= lo 'undefined) (=:= hi 'undefined) (=:= x 'undefined) (=< hi lo)) 'false
+                    (let ((band (/ (- hi lo) 10)))
+                      (orelse (=< (- x lo) band) (=< (- hi x) band))))))))
       (measure-of :Function
         (Do . (lambda (text)
                 ;; name=postings:+-Account|Account, name=onHand, name=stockValue or name=onHandAt:cost|retail.
@@ -20618,6 +21054,7 @@
       ("Benefit Category")
       (Business)
       ("Business Type")
+      (Calibration)
       (Call (Ordered > /Root/Active))
       (Check)
       (Checklist)
@@ -20646,6 +21083,7 @@
       ("Income Tax Prototype")
       (Inspection)
       ("Inspection Result")
+      (Instrument)
       (Invoice)
       ("Invoice Line")
       (Item
@@ -20796,7 +21234,9 @@
       (- :"Menu Section" (Label . Quality)
         (- :"Menu Link" (Href . "/quality/checklists") (Label . Checklists))
         (- :"Menu Link" (Href . "/quality/inspections") (Label . Inspections))
-        (- :"Menu Link" (Href . "/quality/nonconformances") (Label . Nonconformances)))
+        (- :"Menu Link" (Href . "/quality/nonconformances") (Label . Nonconformances))
+        (- :"Menu Link" (Href . "/quality/instruments") (Label . Instruments))
+        (- :"Menu Link" (Href . "/quality/review") (Label . "Quality Review")))
       (- :"Menu Section" (Label . Cash)
         (- :"Menu Link" (Href . "/pos") (Label . "POS Terminal (retail register)"))
         (- :"Menu Link" (Href . "/reports/cash-flow-forecast") (Label . "Cash Flow Forecast")))
@@ -26272,6 +26712,47 @@
             (Name . resultAnswer)
             (Reset . yes)))
         (- :Section
+          (Action . useInstrumentAction)
+          (Name . useInstrument)
+          ("Submit Label" . "Record the instrument")
+          (Title . "An instrument used")
+          (a0 :Field
+            (Choices . openInspections)
+            (Control . select)
+            (Empty . "Inspection\u2026")
+            (Label . "Inspection made with")
+            (Name . useInspection))
+          (a1 :Field
+            (Choices . instrumentNames)
+            (Control . select)
+            (Empty . "Instrument\u2026")
+            (Label . "Instrument used")
+            (Name . useInstrument)))
+        (- :Section
+          (Action . useReagentAction)
+          (Name . useReagent)
+          ("Submit Label" . "Record the reagent")
+          (Title . "A reagent used")
+          (a0 :Field
+            (Choices . openInspections)
+            (Control . select)
+            (Empty . "Inspection\u2026")
+            (Label . "Inspection using")
+            (Name . reagentInspection))
+          (a1 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Reagent\u2026")
+            (Label . Reagent)
+            (Name . reagentItem))
+          (a2 :Field (Control . text) (Label . "Reagent lot") (Name . reagentLot) (Reset . yes))
+          (a3 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Location\u2026")
+            (Label . "Reagent kept at")
+            (Name . reagentAt)))
+        (- :Section
           (Action . finishInspectionAction)
           (Name . finish)
           ("Submit Label" . "Finish the inspection")
@@ -26300,6 +26781,69 @@
           ("Empty Text" . "No inspections yet.")
           (Name . inspections)
           (Title . "The inspections")))
+      ("/quality/instruments" :Screen
+        (Intro . "The instruments tests are made with (thermometers, scales, gauges, analysers) and their calibrations. An inspection can use an instrument only while it is in calibration; when one fails a calibration, what it tested since its last good one is listed, to be tested again.")
+        (Template . forms)
+        (Title . Instruments)
+        (- :Section
+          (Action . instrumentAction)
+          (Name . instrument)
+          ("Submit Label" . "Add the instrument")
+          (Title . "An instrument")
+          (a0 :Field
+            (Control . text)
+            (Label . "Instrument name")
+            (Name . instrumentName)
+            (Placeholder . "e.g. Probe thermometer 2")
+            (Reset . yes))
+          (a1 :Field
+            (Control . text)
+            (Hint . "How many days a calibration holds.")
+            (Label . "Calibration interval")
+            (Name . instrumentDays)
+            (Placeholder . "e.g. 180")
+            (Reset . yes)))
+        (- :Section
+          (Action . calibrateAction)
+          (Name . calibrate)
+          ("Submit Label" . "Record the calibration")
+          (Title . "A calibration")
+          (a0 :Field
+            (Choices . instrumentNames)
+            (Control . select)
+            (Empty . "Instrument\u2026")
+            (Label . "Instrument calibrated")
+            (Name . calibrateWhich))
+          (a1 :Field (Control . date) (Label . "Calibrated on") (Name . calibrateDay))
+          (a2 :Field
+            (Control . select)
+            (Label . "Calibration result")
+            (Name . calibrateResult)
+            (Options . "pass=Passed fail=Failed"))
+          (a3 :Field
+            (Control . text)
+            (Label . Certificate)
+            (Name . calibrateCertificate)
+            (Reset . yes))
+          (a4 :Field (Control . text) (Label . "Calibrated by") (Name . calibrateBy)))
+        (- :Section
+          (Columns . "instrument=Instrument interval=Days calibrated=Calibrated result=Result due=Due status=Status")
+          (Each . instrumentRows)
+          ("Empty Text" . "No instruments yet.")
+          (Name . instruments)
+          (Title . "The instruments"))
+        (- :Section
+          (Name . impact)
+          (Outcome . impactOutcome)
+          ("Result Class" . "card instrument-impact")
+          ("Submit Label" . "Show what is in doubt")
+          (Title . "Tested since its last good calibration")
+          (a0 :Field
+            (Choices . instrumentNames)
+            (Control . select)
+            (Empty . "Instrument\u2026")
+            (Label . "Instrument in doubt")
+            (Name . impactOf))))
       ("/quality/nonconformances" :Screen
         (Intro . "Stock that does not conform, held at the quarantine location under a report: raised by a failed inspection or by hand, as on a customer's complaint. What becomes of it is recorded on the report: released to be used as it is, reworked and put back, scrapped as a write-off, or returned to its supplier for credit. A report closes when nothing is left held.")
         (Template . forms)
@@ -26371,6 +26915,63 @@
           ("Empty Text" . "No nonconformances.")
           (Name . nonconformances)
           (Title . "The reports")))
+      ("/quality/review" :Screen
+        (Intro . "For whoever oversees the inspectors. Control samples, whose outcome is known, are given to inspectors as ordinary stock: a good one failed is a false positive, a bad one passed a false negative. The review compares failure rates by inspector, instrument, checklist and supplier with the rate of all inspections, and flags rates far above or below it, missed control samples, answers changed from fail to pass, and readings bunched just inside the limits. A batch's record lists its inspections before, during and after.")
+        (Template . forms)
+        (Title . "Quality Review")
+        (- :Section
+          (Action . controlAction)
+          (Name . control)
+          ("Submit Label" . "Give the control sample")
+          (Title . "A control sample")
+          (a0 :Field
+            (Choices . checklistNames)
+            (Control . select)
+            (Empty . "Checklist\u2026")
+            (Label . "Control checklist")
+            (Name . controlChecklist))
+          (a1 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Hint . "What the sample is shown to the inspector as.")
+            (Label . "Shown as item")
+            (Name . controlItem))
+          (a2 :Field
+            (Choices . locations)
+            (Control . select)
+            (Empty . "Location\u2026")
+            (Label . "Shown at")
+            (Name . controlLocation))
+          (a3 :Field (Control . text) (Label . "Shown as lot") (Name . controlLot) (Reset . yes))
+          (a4 :Field
+            (Control . select)
+            (Label . "It should")
+            (Name . controlExpected)
+            (Options . "pass=Pass fail=Fail"))
+          (a5 :Field (Control . date) (Label . "Given on") (Name . controlDate))
+          (a6 :Field (Control . text) (Label . "Given to") (Name . controlInspector)))
+        (- :Section
+          (Name . review)
+          (Outcome . reviewOutcome)
+          ("Result Class" . "card quality-review")
+          ("Submit Label" . Review)
+          (Title . "The review")
+          (a0 :Field (Control . date) (Label . "Inspections from") (Name . reviewFrom))
+          (a1 :Field (Control . date) (Label . "Inspections to") (Name . reviewTo)))
+        (- :Section
+          (Name . batch)
+          (Outcome . batchOutcome)
+          ("Result Class" . "card batch-record")
+          ("Submit Label" . "Show the batch record")
+          (Title . "A batch's record")
+          (a0 :Field
+            (Choices . items)
+            (Control . select)
+            (Empty . "Item\u2026")
+            (Label . "Batch item")
+            (Name . batchItem))
+          (a1 :Field (Control . text) (Label . "Batch lot") (Name . batchLot))))
       ("/reconciliation" :Screen
         (Intro . "A bank account's statement matched against the ledger: paste the statement in (CSV, exported by the bank), import and match it, post the bank's own items (fees, interest, anything not yet entered), and close the reconciliation when it agrees. Unpresented cheques and deposits not yet credited are carried forward.")
         (Template . review)

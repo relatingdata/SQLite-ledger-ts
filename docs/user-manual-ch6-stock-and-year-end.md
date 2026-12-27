@@ -369,6 +369,48 @@ becomes of it, all at once or part by part:
 
 A report closes when nothing is left held.
 
+### Instruments, reagents and batches
+
+**Instruments** keeps the thermometers, scales, gauges and analysers
+tests are made with, how many days a calibration holds, and each
+calibration (passed or failed, its certificate, who made it). On
+Inspections, record the **instrument used** and any **reagent used** (an
+item kept in lots: test strips, a culture medium) by its lot and where
+it is kept. An instrument out of calibration, or a reagent lot past its
+expiry, is refused. If an instrument fails a calibration, **Tested since
+its last good calibration** lists what it was used on, to be tested
+again.
+
+Checklists of each stage give a batch's checks **before** (receiving its
+ingredients), **during** (in-process) and **after** (final, and
+monitoring while stored). **A batch's record**, on Quality Review, lists
+them all for one lot, in that order, with what each used.
+
+### Catching false results
+
+**Quality Review** is for whoever oversees the inspectors (give it only
+to them, with user roles). A **control sample** is a sample whose
+outcome is known, given to an inspector as ordinary stock: it looks like
+any other inspection to them. A good sample failed is a *false
+positive*; a bad one passed, a *false negative*.
+
+**The review** compares, for each inspector, instrument, checklist and
+supplier, how often inspections fail with how often all of them do, and
+flags what looks wrong:
+
+- a **failure rate high** or **low**, far from the rest (with five or
+  more inspections): one inspector failing much more, or much less,
+  than the others;
+- a **control sample missed**;
+- **answers changed to pass**: a failing answer later replaced by a
+  passing one, twice or more (each answer counts how often it was
+  given);
+- **readings bunched near limits**: most measures just inside a limit,
+  a sign of readings nudged to pass.
+
+A flag is a reason to look, not proof: the same food may simply be
+worse from one supplier.
+
 ## Cards and petty cash
 
 Cards and Petty Cash (under General Ledger) keeps the business's credit
