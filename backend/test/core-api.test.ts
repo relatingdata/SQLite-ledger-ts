@@ -49,6 +49,48 @@ async function signIn(): Promise<string> {
   return reply.body.split(',')[1];
 }
 
+test('D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout', async () => {
+  // A backend of its own, its log in a folder nothing has made yet.
+  const folder = path.join(os.tmpdir(), `sql-ledger-ts-rules-${process.pid}`, 'not-made-yet');
+  const log = path.join(folder, 'posting-rules-used.log');
+  fs.rmSync(path.dirname(folder), { recursive: true, force: true });
+  const db = path.join(os.tmpdir(), `sql-ledger-ts-rules-${process.pid}.sqlite`);
+  for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
+  const port = await freePort();
+  const before = process.env.POSTING_RULES_LOG;
+  process.env.POSTING_RULES_LOG = log;
+  const own = await startErlang(port, db);
+  if (before === undefined) delete process.env.POSTING_RULES_LOG; else process.env.POSTING_RULES_LOG = before;
+  try {
+    const at = (body: string, token?: string) => fetch(`http://localhost:${port}/api/call`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body }).then((r) => r.text());
+    const token = (await at('login,admin,changeme123')).split(',')[1];
+    for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
+                        'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500', 'buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'])
+      assert.match(await at(line, token), /^ok/, line);
+    assert.ok(fs.existsSync(log), 'the log was not written');
+    assert.match(fs.readFileSync(log, 'utf8'), /^currency-purchase$/m);
+  } finally {
+    stopErlang(own);
+    fs.rmSync(path.dirname(folder), { recursive: true, force: true });
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
+  }
+});
+
+test('D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'D-2 AU';
+  await ok('createBusiness', B, '2026-27', 'Pty Ltd Company', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('addBusinessCurrency', B, 'USD');
+  await ok('setCurrencyExchangeRate', B, 'USD', 'AUD', '15000', '15500');
+  // US$100 bought for A$150: at the A$1.55 sell rate it is A$155, so A$5 goes to the reserve, not A$150.
+  await ok('buyCurrency', B, 'Actual', 'USD', '10000', '15000', '2026-11-15');
+  const preview = await ok('previewTranslation', B, 'Actual', '2026-11-30');
+  assert.match(preview, /Foreign Net Assets \(USD\),15500/);
+  assert.match(preview, /Foreign Currency Translation Reserve,-500/);
+});
+
 test('the frontend API refuses a call without a session, an unknown function, and a wrong password', async () => {
   assert.deepEqual(await call(undefined, 'whoAmI'), { status: 401, body: 'error,Not signed in.' });
   assert.equal((await call(undefined, 'login', 'admin', 'not-the-password')).status, 401);

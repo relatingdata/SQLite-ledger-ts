@@ -1,0 +1,123 @@
+# Quality and Change Control
+
+This system keeps records that quality systems are audited on:
+inspections, nonconformances, calibrations, batch records and the books.
+No standard certifies software as able to certify an organisation; the
+organisation using it must show that the software is fit for its
+intended use. This chapter says how the software is built and changed so
+that it can be shown to be, to the level of computerised systems in
+regulated manufacturing.
+
+## The standards it is built to
+
+| Standard | What it asks of this software |
+|---|---|
+| GAMP 5 (ISPE, second edition) | A risk-based lifecycle for a computerised system. This is custom software, category 5: requirements, specifications, verification of each, traceability between them, and controlled change. |
+| 21 CFR Part 11 (US FDA) | Electronic records and signatures: validation, secure computer-generated audit trails, limited access, authority checks, signatures linked to their records, with the signer's name, time and meaning. |
+| EU GMP Annex 11 | Computerised systems: validation, data integrity, audit trails, change and configuration management, periodic review, backup and restore. |
+| ISO 9001:2015, 7.1.5 and 7.5 | Measuring resources fit for their purpose; documented information controlled, protected and retained. ISO/IEC 90003 applies ISO 9001 to making software. |
+| ISO 13485:2016, 4.1.6 | Software used in the quality system validated before first use and after changes, in proportion to its risk. |
+| ISO/IEC 17025:2017, 7.11 | A laboratory's data and information management systems validated, protected and controlled. |
+| ISO 22000 / HACCP | Records of monitoring at critical control points, their corrective actions and verification, kept and retrievable. |
+| ISO/IEC 12207, ISO/IEC/IEEE 29119, ISO/IEC 25010, ISO/IEC 27001 | The software lifecycle, its testing, its quality characteristics, and the security of the information it holds. |
+
+## How every change is made
+
+1. **The requirement first.** What the system is to do is written in
+   *Functional Specification* (`docs/spec-functional.md`) and how in
+   *Implementation Specification* (`docs/spec-implementation.md`) and
+   this manual. The code does nothing more or less than they say; the
+   gates of `make check-manual` fail when they differ.
+2. **A failing test next.** A test of the requirement is written and seen
+   to fail before the code that meets it (test-driven development).
+3. **The code**, until that test passes.
+4. **The whole system again.** `make test` runs every unit test, every
+   standalone test and the four tutorials on the Erlang backend, and every
+   gate: the full regression, on every change, however small.
+5. **A branch and a pull request.** Nothing reaches `main` but through a
+   pull request. Continuous integration (`.github/workflows/check.yml`)
+   runs `make test` on it; a pull request whose run has not passed is not
+   merged.
+6. **An independent review.** A reviewer that took no part in making the
+   change reads it against the specifications and this manual, and its
+   report is attached to the pull request: what it checked, what it
+   found, and whether each requirement changed has its test.
+7. **Approval.** The owner of the system reads the pull request, its run
+   and its review, and merges it. That merge is the change's approval.
+
+## Defects
+
+A defect is anything the system does other than what the specifications
+and this manual say, or anything the process lets through that it should
+not. Each is handled the same way:
+
+1. It is entered in the register below, `D-<n>`, when found.
+2. A test that reproduces it is written, named `D-<n>: …`, and seen to
+   fail: on the code as it is, or, for a defect already fixed before it
+   was registered, on that code with the fix taken out. How it was seen
+   to fail is kept in its entry.
+3. It is fixed until that test passes, and the whole system is run again.
+4. Its entry says what it did to records already made, and what a user
+   must do about them.
+
+`make check-defects` (`scripts/check-defects.mts`, a gate of
+`make check-manual`) fails when an entry lacks any of its parts, when an
+entry's test does not exist, or when a test named `D-<n>: …` has no
+entry.
+
+Severity: **critical**, the books or quality records are wrong or can be
+changed unseen; **major**, a control does not work, though no record is
+wrong; **minor**, anything else.
+
+## What is still open
+
+The software does not yet meet the standards above in these respects,
+each to be done as its own change:
+
+- **Requirements numbered and traced.** Each requirement of the
+  Functional Specification to have an identifier, each test to name the
+  requirements it verifies, and a gate to fail on a requirement with no
+  test.
+- **The person is the signed-in user.** An inspection's inspector, a
+  calibration's maker and a disposition's decider are typed names; they
+  are to be the signed-in user.
+- **Electronic signatures.** Finishing an inspection, deciding a
+  nonconformance and recording a calibration to be signed: the password
+  given again, the meaning (performed, reviewed, approved) and the time
+  kept with the record.
+- **An audit trail report** of every change to a record, who made it and
+  when, from the history the store already keeps.
+- **Tamper evidence.** The database file can be changed outside the
+  system without trace; each journal entry and change to be chained by a
+  hash, and a check to say whether the chain is whole.
+- **The validation package.** A risk assessment; for each release the
+  run of `make test` kept with the version it tested (operational
+  qualification); installation qualification from
+  `installation-check.csv`; performance qualification scripts for a
+  user to run on their own data.
+- **Releases.** Version numbers, release notes naming the requirements
+  changed and the defects fixed, and backup and restore tested.
+
+## The defect register
+
+### D-1: the posting rules were not logged on a fresh checkout, so continuous integration failed from 12 December 2026
+
+- **Found:** 27 December 2026, reading the runs of continuous integration on GitHub.
+- **Severity:** major.
+- **What happened:** `make test-steps-erlang` has each posting rule write its name to `POSTING_RULES_LOG` (`backend/data/posting-rules-used.log`) and then fails naming any rule the run did not post. On a fresh checkout `backend/data/` does not exist, the backend's write failed, the failure was ignored (`loader:posted`), and no rule was logged. Every run on GitHub failed this way from commit 8b1ab69 on: about 80 runs, while every test passed.
+- **Cause:** the log was written into a folder nothing made, and the failure to write it was not reported. Behind that, a process defect: changes went straight to `main` and nobody looked at the runs.
+- **Impact on records:** none; no record is wrong. The check that every posting rule is posted did not run on GitHub over that time, though it ran on every local run.
+- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written".
+- **Fixed by:** not yet.
+- **Status:** open.
+
+### D-2: a currency held as cash bought was left out of translation, its home-currency cost put into the reserve
+
+- **Found:** 27 December 2026, building the revaluation of foreign money at month end.
+- **Severity:** critical.
+- **What happened:** buying a currency posts the foreign cash and its clearing account both under Assets, so that currency's own balance sheet nets to nil. Translation (`preview-translation`) left out any currency whose balance sheet was nil, so cash bought was never stated in the home currency, and the home clearing balance, the whole cost of the cash, went to the translation reserve (or, once chosen, to profit).
+- **Cause:** a currency was skipped by its balance sheet's totals, not by its net assets with the clearing half left out.
+- **Impact on records:** translations (`TRANSLATE-…`) posted before commit 7a106b2 in a business holding a currency it bought: Foreign Net Assets of that currency nil, and its cost in the reserve. **To correct them, translate again at the same date** (FX Adjustment, or the Year End Close's translation): translating again posts only the difference, which states the currency and moves the cost back out of the reserve.
+- **Test:** `D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve` (`backend/test/core-api.test.ts`); seen to fail on the code with the fix taken out (the skip tested again on the balance sheet's assets and liabilities): no Foreign Net Assets (USD) line, and the translation's lines `FX Conversion Clearing,-15000` and `Foreign Currency Translation Reserve,15000`, the whole A$150 of cash moved into the reserve.
+- **Fixed by:** commit 7a106b2: a currency left out only when its net assets, its clearing half left out, are nil and nothing was stated for it before.
+- **Status:** fixed.
