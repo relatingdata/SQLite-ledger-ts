@@ -64,6 +64,7 @@ takes the same risk-based approach, and Annex 11 is being revised.
 |---|---|
 | 1. The requirement first | Partly: the gates of `make check-manual` (`check-specs`, `check-docs-coverage`, `check-calls-tested`, `check-posting-rules-tested`, `check-test-docs` and the rest) for what can be checked by name; the review for the rest. |
 | 2. A failing test first | People, and the pull request's history: the failing test is committed and pushed before its code, and the run of continuous integration on that commit shows it fail. For a defect, `check-defects` requires its test to exist and its entry to say how it was seen to fail. |
+| 3. The code | The tests of step 2, which pass only once it does what they test. |
 | 4. The whole system again | Continuous integration, on every push and pull request. The pre-commit hook runs `make check-manual` only, and can be skipped. |
 | 5. A branch and a pull request | GitHub's protection of `main`, a setting of the repository its owner keeps: a pull request required, the `check` run required to pass, administrators included, no force pushes. Until it is set, only people. |
 | 6. An independent review | People: the pull request template and the reports under docs/reviews/. |
@@ -84,13 +85,22 @@ not. Each is handled the same way:
 4. Its entry says what it did to records already made, and what a user
    must do about them.
 
-`make check-defects` (`scripts/check-defects.mts`, a gate of
-`make check-manual`) fails when an entry lacks any of its parts, says
-not how its test was seen to fail, or is out of order or twice; when an
-entry's test is not in the file it names, or is skipped or left to do;
-when a heading starting `### D-` is not an entry; or when a test named
-`D-<n>: …`, in any quotes, has no entry. A test commented out does not
-count.
+A defect's test is a plain `test('D-<n>: …', …)` at the top of a unit
+test file (in `backend/test`, `backend/scripts`, `frontend/test` or
+`scripts`), never skipped; a standalone fixture cannot be one.
+`make check-defects` (`scripts/check-defects.mts` over
+`scripts/defects.ts`, a gate of `make check-manual`) parses the test
+files with TypeScript, so a test commented out, or only text in a
+string, is not there. It fails when an entry lacks any of its parts, is
+out of order or twice, or does not say how its test was seen to fail;
+when an open entry is fixed by anything but "not yet." or a fixed one
+does not say what fixed it; when an entry's test is not in the file it
+names, or is there only skipped, left to do, behind a condition, nested,
+skipping itself, or not a plain `test(…)`; when a heading starting
+`### D-` is not an entry; and when a test, `it` or `describe` of any
+file whose name starts `D-<n>: `, however written, has no entry. Its own
+tests, `scripts/check-defects.test.ts` (`make test-unit-gates`), try
+each of these on scratch repositories.
 
 Severity: **critical**, the books or quality records are wrong or can be
 changed unseen; **major**, a control does not work, though no record is
@@ -136,8 +146,8 @@ each to be done as its own change:
 - **What happened:** `make test-steps-erlang` has each posting rule write its name to `POSTING_RULES_LOG` (`backend/data/posting-rules-used.log`) and then fails naming any rule the run did not post. On a fresh checkout `backend/data/` does not exist, the backend's write failed, the failure was ignored (`loader:posted`), and no rule was logged. Every run of `main` on GitHub failed this way from commit 8b1ab69 (12 December 2026) to bcddc16: 62 runs, while every test passed.
 - **Cause:** the log was written into a folder nothing made, and the failure to write it was not reported. Behind that, a process defect: changes went straight to `main` and nobody looked at the runs.
 - **Impact on records:** none; no record is wrong. Because `make test` stops at its first failure, over that time nothing after `test-steps-erlang` ran on GitHub: the check that every posting rule was posted, `check-calls-tested`, `check-frontend` and every gate of `make check-manual`. All of them ran on every local run.
-- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb, locally and on GitHub). It also checks that a log that cannot be written fails the posting.
-- **Fixed by:** the log's folder made before it is written, and a write that fails now fails the posting, so it cannot pass unseen (`loader:posted`); changes now made by pull request, merged only once their run has passed.
+- **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb, locally and on GitHub). It also checks that a log that cannot be written fails the posting with the write's own error, seen to fail with that failure ignored again.
+- **Fixed by:** the log's folder made before it is written, and a write that fails now fails the posting, so it cannot pass unseen (`loader:posted`); changes to be made by pull request once `main` is protected ("What is still open").
 - **Status:** fixed.
 
 ### D-2: a currency held as cash bought was left out of translation, its home-currency cost put into the reserve
@@ -146,7 +156,7 @@ each to be done as its own change:
 - **Severity:** critical.
 - **What happened:** buying a currency posts the foreign cash and its clearing account both under Assets, so that currency's own balance sheet nets to nil. Translation (`preview-translation`) left out any currency whose balance sheet was nil, so cash bought was never stated in the home currency, and the home clearing balance, the whole cost of the cash, went to the translation reserve (or, once chosen, to profit).
 - **Cause:** a currency was skipped by its balance sheet's totals, not by its net assets with the clearing half left out.
-- **Impact on records:** translations (`TRANSLATE-…`) posted before commit 7a106b2 in a business holding a currency it bought: Foreign Net Assets of that currency nil, and its cost in the reserve. **To correct them:** keep that day's rate first (Currencies, A month end's rate) if it was not kept, since translating uses the rate kept for the day and otherwise today's sell rate; reopen the period if it is closed; then translate again at each affected date, the oldest first (FX Adjustment, or the Year End Close's translation). Translating again posts only the difference, which states the currency and moves the cost back out of the reserve.
+- **Impact on records:** translations (`TRANSLATE-…`) posted before commit 7a106b2 in a business holding a currency it bought: Foreign Net Assets of that currency nil, and its cost in the reserve. **To correct them:** keep that day's rate first (Currencies, A month end's rate) if it was not kept, since translating uses the rate kept for the day and otherwise today's sell rate (or its buy rate); keep every currency's rate that day as the first translation used it, since translating again states every currency again; reopen the period if it is closed; then translate again at each affected date, the oldest first (FX Adjustment, or the Year End Close's translation). Translating again posts only the difference, which states the currency and moves the cost back out of the reserve.
 - **Test:** `D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve` (`backend/test/core-api.test.ts`); seen to fail on the code with the fix taken out (the skip tested again on the balance sheet's assets and liabilities): no Foreign Net Assets (USD) line, and the translation's lines `FX Conversion Clearing,-15000` and `Foreign Currency Translation Reserve,15000`, the whole A$150 of cash moved into the reserve.
 - **Fixed by:** commit 7a106b2: a currency left out only when its net assets, its clearing half left out, are nil and nothing was stated for it before.
 - **Status:** fixed.
@@ -157,8 +167,8 @@ each to be done as its own change:
 - **Severity:** major.
 - **What happened:** `make test` runs the unit tests with `CALLS_LOG` (`backend/data/calls-used.log`), and `check-calls-tested` then fails naming any call no test made and that is not listed as not tested yet. Each call writes its name there (`server:called`), but on a fresh checkout `backend/data/` did not exist when the unit tests ran, the write failed, and the failure was ignored, the same as D-1.
 - **Cause:** the same as D-1, in the twin of `loader:posted` for calls.
-- **Impact on records:** none; no record is wrong. On a fresh checkout the calls made by the unit tests went unlogged, so `check-calls-tested` failed on calls that were tested: seen on GitHub in the run of 3bca0da, once D-1 was fixed, which named dozens of tested calls as made by no test.
-- **Test:** `D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" (commit c8b5332). It also checks that a log that cannot be written fails the call.
+- **Impact on records:** none; no record is wrong. On a fresh checkout the calls made by the unit tests went unlogged, so `check-calls-tested` failed on calls that were tested: seen on GitHub in the run of 3bca0da, once D-1 was fixed, which counted 212 calls made and named 238 tested calls as made by no test.
+- **Test:** `D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" (commit c8b5332). It also checks that a log that cannot be written fails the call with the write's own error (signing in, the first call), seen to fail with that failure ignored again.
 - **Fixed by:** the log's folder made before it is written, and a write that fails now fails the call with an error reply (`server:called`, inside the call's own handling of failures in `server:run`).
 - **Status:** fixed.
 
@@ -168,7 +178,7 @@ each to be done as its own change:
 - **Severity:** minor.
 - **What happened:** each posting rule wrote its name to `POSTING_RULES_LOG` first, before its checks and its posting. A rule whose posting its checks refused was still logged, so the check that every posting rule is posted could count a rule that no test ever posted.
 - **Cause:** `loader:posted` was called at the start of each rule, not after its posting.
-- **Impact on records:** none; no record is wrong. The check that every rule is posted could pass for a rule only ever refused.
+- **Impact on records:** none; no record is wrong. The check that every rule is posted could pass for a rule only ever refused. Still so, and accepted: a rule that posts in a call that is then refused, its posting rolled back with the call, stays logged.
 - **Test:** `D-4: a posting rule whose posting is refused is not logged as posted` (`backend/test/core-api.test.ts`); seen to fail with "the refused sale was logged as posted" (commit c8b5332).
 - **Fixed by:** each rule says it posted once its posting is made, its body first and then `loader:posted` (`loader:compile`).
 - **Status:** fixed.
@@ -180,6 +190,6 @@ each to be done as its own change:
 - **What happened:** `check-defects` read the test files with a scanner of its own. A regular expression in `backend/test/core-api.test.ts` with an odd number of quote marks threw it out of step, so from there on a test commented out counted as there. A test could also pass for its defect while skipped by an option (`skip: 1`, a variable, nested braces), skipped from inside (`t.skip()`), in a `describe.skip`, behind an `if`, or only as text in a string; a test of a defect with no entry went unseen when written with `it(`, inside a `describe`, with its name joined from parts, or in a `.test.js` file; and an entry passed with "not yet seen to fail" or "Fixed by: -".
 - **Cause:** test files read with a hand-written scanner, not parsed, and the entry's wording matched loosely.
 - **Impact on records:** none; no record is wrong. The register's four entries and their tests were in fact right, as both reviews found.
-- **Test:** `D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail` (`scripts/check-defects.test.ts`); seen to fail with "not refused: commented out after a regular expression with quotes".
-- **Fixed by:** not yet.
-- **Status:** open.
+- **Test:** `D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail` (`scripts/check-defects.test.ts`); seen to fail with "not refused: commented out after a regular expression with quotes" (commit 8180cf5).
+- **Fixed by:** the test files parsed with TypeScript (`scripts/defects.ts`): only a plain `test(…)` at the top of its file, with a name of one plain string and nothing that skips it, counts as a defect's test, and every test, `it` or `describe` whose name starts `D-<n>: ` needs an entry; an entry's Test refused when it says it was not or never seen to fail, and its Fixed by checked against its Status. The gate's own tests, `scripts/check-defects.test.ts`, each refused for its own reason.
+- **Status:** fixed.

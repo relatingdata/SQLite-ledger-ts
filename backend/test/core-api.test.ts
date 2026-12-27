@@ -51,9 +51,10 @@ async function signIn(): Promise<string> {
 
 /** A backend of its own, its environment changed by `env` while it starts
  * (a child copies the environment when it is spawned), on a database of its
- * own; `fn` is given a way to call it, signed in. The environment, the
- * backend and the database are put back or removed whatever happens. */
-async function withOwnBackend(env: Record<string, string>, fn: (at: (line: string) => Promise<string>) => Promise<void>): Promise<void> {
+ * own; `fn` is given a way to call it signed in (signing in first), and a
+ * way to call it without signing in. The environment, the backend and the
+ * database are put back or removed whatever happens. */
+async function withOwnBackend(env: Record<string, string>, fn: (at: (line: string) => Promise<string>, raw: (line: string) => Promise<string>) => Promise<void>): Promise<void> {
   const db = path.join(os.tmpdir(), `sql-ledger-ts-own-${process.pid}-${Date.now()}.sqlite`);
   const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   let own: Awaited<ReturnType<typeof startErlang>> | undefined;
@@ -66,8 +67,12 @@ async function withOwnBackend(env: Record<string, string>, fn: (at: (line: strin
       for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }
     const post = (body: string, token?: string) => fetch(`http://localhost:${port}/api/call`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body }).then((r) => r.text());
-    const token = (await post('login,admin,changeme123')).split(',')[1];
-    await fn((line) => post(line, token));
+    let token: string | undefined;
+    const at = async (line: string) => {
+      token ??= (await post('login,admin,changeme123')).split(',')[1];
+      return post(line, token);
+    };
+    await fn(at, (line) => post(line));
   } finally {
     if (own) stopErlang(own);
     for (const suffix of ['', '-wal', '-shm']) fs.rmSync(db + suffix, { force: true });
@@ -91,13 +96,13 @@ test('D-1: each posting rule is logged where POSTING_RULES_LOG says, even when i
     });
     assert.ok(fs.existsSync(log), 'the log was not written');
     assert.match(fs.readFileSync(log, 'utf8'), /^currency-purchase$/m);
-    // A log that cannot be written fails the posting, so it cannot pass unseen.
+    // A log that cannot be written (its folder would be under a file) fails the posting with the write's own error, so it cannot pass unseen.
     fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
     await withOwnBackend({ POSTING_RULES_LOG: path.join(path.dirname(folder), 'a-file', 'rules.log') }, async (at) => {
       for (const line of ['createBusiness,Rules AU,2026-27,sole trader,AUD,,', 'switchSession,Rules AU,Actual', 'addBusinessCurrency,Rules AU,USD',
                           'setCurrencyExchangeRate,Rules AU,USD,AUD,15000,15500'])
-        await at(line);
-      assert.doesNotMatch(await at('buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'), /^ok/);
+        assert.match(await at(line), /^ok/, line);
+      assert.match(await at('buyCurrency,Rules AU,Actual,USD,10000,15000,2026-11-15'), /^error,.*badmatch.*(eexist|enotdir)/);
     });
   } finally {
     cleanUp();
@@ -113,10 +118,10 @@ test('D-3: each call is logged where CALLS_LOG says, even when its folder does n
     });
     assert.ok(fs.existsSync(log), 'the log was not written');
     assert.match(fs.readFileSync(log, 'utf8'), /^createBusiness$/m);
-    // A log that cannot be written fails the call, so it cannot pass unseen.
+    // A log that cannot be written (its folder would be under a file) fails the call with the write's own error, so it cannot pass unseen: signing in, the first call, fails so.
     fs.writeFileSync(path.join(path.dirname(folder), 'a-file'), '');
-    await withOwnBackend({ CALLS_LOG: path.join(path.dirname(folder), 'a-file', 'calls.log') }, async (at) => {
-      assert.doesNotMatch(await at('createBusiness,Calls AU,2026-27,sole trader,AUD,,'), /^ok/);
+    await withOwnBackend({ CALLS_LOG: path.join(path.dirname(folder), 'a-file', 'calls.log') }, async (_at, raw) => {
+      assert.match(await raw('login,admin,changeme123'), /^error,.*badmatch.*(eexist|enotdir)/);
     });
   } finally {
     cleanUp();

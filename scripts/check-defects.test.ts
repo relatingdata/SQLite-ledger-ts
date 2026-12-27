@@ -56,9 +56,25 @@ test('check-defects passes a register and tests that agree', () => {
   assert.deepEqual(problems([entry(1)], { [FILE]: `import { test } from 'node:test';\n${quoted}${runs}// a comment\n` }), []);
 });
 
+/** Why each way through is refused, by the words of the case. */
+const REASONS: [RegExp, RegExp][] = [
+  [/comment|string|another file/, /test is not in /],
+  [/skip|todo|left to do|behind an if/, /not a plain test/],
+  [/with it|quotes|joining|\.test\.js|in a describe/, /has no entry/],
+  [/seen to fail/, /how it was seen to fail/],
+  [/fixed by|fixed, yet/, /so it says what fixed it|so it is fixed by/],
+  [/heading/, /is not an entry/],
+  [/twice/, /entered twice/],
+  [/out of order/, /out of order/],
+  [/part missing/, /has no Cause/],
+];
+
 test('D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail', () => {
-  const refused = (why: string, entries: string[], files: Record<string, string>) =>
-    assert.notDeepEqual(problems(entries, files), [], `not refused: ${why}`);
+  const refused = (why: string, entries: string[], files: Record<string, string>) => {
+    const p = problems(entries, files);
+    assert.notDeepEqual(p, [], `not refused: ${why}`);
+    assert.match(p.join(' | '), REASONS.find(([re]) => re.test(why))![1], why);
+  };
   // The test not there to run.
   refused('commented out after a regular expression with quotes', [entry(1)], { [FILE]: `${quoted}// ${runs}` });
   refused('in a block comment after a regular expression with quotes', [entry(1)], { [FILE]: `${quoted}/* ${runs} */\n` });
