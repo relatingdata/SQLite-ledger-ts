@@ -11,68 +11,94 @@ import { tests as unitTests } from './defects.ts';
 const SPEC = 'docs/spec-functional.md';
 const CHAPTER = 'docs/pm-quality-and-change-control.md';
 export const MATRIX = 'docs/traceability-matrix.md';
+const TAG = /\[FR-[^\]]*\]/g;
+const STRICT = /^\[(FR-([0-9a-z]+(?:\.[0-9]+)*)\.(\d+))\]$/;
 
-/** A requirement: its identifier, its section, and what it says. */
-interface Requirement { id: string; section: string; words: string }
-/** A section of the specification: its number, its heading's words, and its own text. */
-interface Section { number: string; title: string; body: string }
+/** A requirement: its identifier, the section it is in (undefined when in
+ *  none numbered), and what it says. */
+interface Requirement { id: string; section: string | undefined; words: string }
+/** A numbered section (## or ###): its number, its heading as written, and
+ *  where its own text lies. */
+interface Section { number: string; title: string; from: number; to: number }
 /** A test and the requirements it verifies; only a test that always runs counts. */
 interface Verifier { label: string; verifies: string[]; runs: boolean }
 
-/** The specification's numbered sections (## and ###), each with the text
- *  up to the next heading. */
-function sections(spec: string): Section[] {
+/** The specification with each fenced code block blanked, lines kept, so
+ *  nothing in one is a heading or a tag. */
+function unfenced(spec: string): string {
+  return spec.replace(/^```[\s\S]*?^```.*$/gm, (block) => block.replace(/[^\n]/g, ' '));
+}
+
+/** The specification's numbered sections, and its headings of neither form:
+ *  a ## or ### heading starting with a digit that is not `N. `, `Na. ` or `N.N `. */
+function sections(text: string): { sections: Section[]; odd: string[] } {
+  const heads = [...text.matchAll(/^(#{1,6}) (.*)$/gm)];
   const out: Section[] = [];
-  const heads = [...spec.matchAll(/^#{2,3} (\d+[a-z]?(?:\.\d+)?)\.? (.*)$/gm)];
-  const all = [...spec.matchAll(/^#{1,6} .*$/gm)];
-  for (const h of heads) {
-    const start = h.index! + h[0].length;
-    const next = all.find((a) => a.index! > h.index!);
-    out.push({ number: h[1], title: `${h[1]}${h[0].match(/^#{2,3} \d+[a-z]?(?:\.\d+)?\./) ? '.' : ''} ${h[2]}`, body: spec.slice(start, next ? next.index : undefined) });
-  }
-  return out;
+  const odd: string[] = [];
+  heads.forEach((h, k) => {
+    if (h[1].length < 2 || h[1].length > 3 || !/^\d/.test(h[2])) return;
+    const m = h[2].match(/^(\d+[a-z]?(?:\.\d+)?)\.? \S/);
+    if (!m) { odd.push(h[0]); return; }
+    out.push({ number: m[1], title: h[2].trim(), from: h.index! + h[0].length, to: k + 1 < heads.length ? heads[k + 1].index! : text.length });
+  });
+  return { sections: out, odd };
 }
 
 /** Plain words: markdown's marks taken out, white space made single. */
 const plain = (s: string) => s.replace(/[*`_]/g, '').replace(/\s+/g, ' ').trim();
 
-/** The requirements of the specification, in order: each tag with the words
- *  since the previous tag or the start of its paragraph. */
-function requirements(spec: string): Requirement[] {
-  const out: Requirement[] = [];
-  for (const s of sections(spec)) {
-    for (const para of s.body.split(/\n\s*\n/)) {
-      let from = 0;
-      for (const m of para.matchAll(/\[(FR-([0-9a-z.]+)\.(\d+))\]/g)) {
-        const words = plain(para.slice(from, m.index).replace(/^\s*[-|]\s*/, ''));
-        out.push({ id: m[1], section: s.number, words: words.length > 160 ? `${words.slice(0, 157)}…` : words });
-        from = m.index! + m[0].length;
-        if (m[2] !== s.number) out[out.length - 1].section = `${s.number}!${m[2]}`;
-      }
+/** The requirements of the specification, in order, each with the words
+ *  since the previous tag or the start of its paragraph; the tags that are
+ *  not one's form; and the statements of numbered sections not ended by a tag. */
+function requirements(spec: string): { reqs: Requirement[]; malformed: string[]; untagged: { section: string; words: string }[] } {
+  const text = unfenced(spec);
+  const { sections: secs } = sections(text);
+  const reqs: Requirement[] = [];
+  const malformed: string[] = [];
+  const untagged: { section: string; words: string }[] = [];
+  for (const m of text.matchAll(TAG)) {
+    const strict = m[0].match(STRICT);
+    if (!strict) { malformed.push(m[0]); continue; }
+    const at = m.index!;
+    const sec = secs.find((s) => at >= s.from && at < s.to);
+    const para = text.slice(0, at).split(/\n\s*\n/).pop()!;
+    const since = para.split(TAG).pop()!;
+    reqs.push({ id: strict[1], section: sec && sec.number === strict[2] ? sec.number : sec ? `${sec.number}!` : undefined, words: plain(since.replace(/^\s*[-|]\s*/, '')) });
+  }
+  for (const s of secs) {
+    const own = text.slice(s.from, s.to);
+    if (!TAG.test(own)) { TAG.lastIndex = 0; continue; }
+    TAG.lastIndex = 0;
+    for (const para of own.split(/\n\s*\n/)) {
+      const rest = plain(para.split(TAG).pop()!);
+      if (rest !== '') untagged.push({ section: s.number, words: rest.length > 60 ? `${rest.slice(0, 57)}…` : rest });
     }
   }
-  return out;
+  return { reqs, malformed, untagged };
 }
 
-/** Every test that may verify a requirement: the unit tests, and the
- *  standalone fixtures and tutorials, whose `# Verifies:` lines say what. */
+/** Every test that may verify a requirement: the unit tests, the standalone
+ *  fixtures and the tutorials, whose header's `# Verifies:` lines say what. */
 function verifiers(root: string): Verifier[] {
   const out: Verifier[] = unitTests(root).map((t) => ({ label: `\`${t.file}\`: ${t.name}`, verifies: t.verifies, runs: t.runs }));
-  for (const d of ['shared-fixtures/tests', 'shared-fixtures']) {
+  const runs = (d: string, keep: (f: string) => boolean) => {
     const dir = path.join(root, d);
-    if (!fs.existsSync(dir)) continue;
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.csv')).sort()) {
-      const text = fs.readFileSync(path.join(dir, f), 'utf8');
-      const verifies = [...text.matchAll(/^#\s*Verifies:(.*)$/gm)].flatMap((m) => m[1].match(/FR-[0-9a-z.]+\.\d+/g) ?? []);
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir).filter(keep).sort()) {
+      const header = fs.readFileSync(path.join(dir, f), 'utf8').split('\n');
+      const lines = header.slice(0, header.findIndex((l) => !l.startsWith('#')));
+      const verifies = lines.flatMap((l) => l.match(/^#\s*Verifies:(.*)$/)?.[1].match(/FR-[0-9a-z.]+\.\d+/g) ?? []);
       out.push({ label: `\`${d}/${f}\``, verifies, runs: true });
     }
-  }
+  };
+  runs('shared-fixtures/tests', (f) => f.endsWith('.csv'));
+  runs('shared-fixtures', (f) => f.endsWith('-tutorial-steps.csv'));
   return out;
 }
 
 /** The traceability matrix: each requirement, its words, and the tests that verify it. */
 export function matrix(root: string): string {
-  const reqs = requirements(fs.readFileSync(path.join(root, SPEC), 'utf8'));
+  const { reqs } = requirements(fs.readFileSync(path.join(root, SPEC), 'utf8'));
   const vs = verifiers(root);
   const rows = reqs.map((r) => {
     const by = vs.filter((v) => v.runs && v.verifies.includes(r.id)).map((v) => v.label.replace(/\|/g, '\\|'));
@@ -90,29 +116,37 @@ export function matrix(root: string): string {
 export function checkTraceability(root: string): { problems: string[]; requirements: number; backlog: number } {
   const spec = fs.readFileSync(path.join(root, SPEC), 'utf8');
   const chapter = fs.readFileSync(path.join(root, CHAPTER), 'utf8');
-  const reqs = requirements(spec);
+  const { reqs, malformed, untagged } = requirements(spec);
+  const { sections: secs, odd } = sections(unfenced(spec));
   const vs = verifiers(root);
   const problems: string[] = [];
+  for (const h of odd) problems.push(`"${h}" is a heading of neither form: a numbered section is "## N. ", "## Na. " or "### N.N ".`);
+  for (const t of malformed) problems.push(`"${t}" is not a requirement's tag: a tag is [FR-<section>.<n>].`);
+  for (const u of untagged) problems.push(`"${u.words}" in section ${u.section} is no requirement: each statement of a numbered section ends in its tag.`);
   const ids = new Set<string>();
   for (const r of reqs) {
     if (ids.has(r.id)) problems.push(`${r.id} is given twice.`);
     ids.add(r.id);
-    if (r.section.includes('!')) problems.push(`${r.id} is in section ${r.section.split('!')[0]}, so it is numbered FR-${r.section.split('!')[0]}.<n>.`);
+    if (r.section === undefined) problems.push(`${r.id} is outside every numbered section.`);
+    else if (r.section.endsWith('!')) problems.push(`${r.id} is in section ${r.section.slice(0, -1)}, so it is numbered FR-${r.section.slice(0, -1)}.<n>.`);
     else if (!vs.some((v) => v.runs && v.verifies.includes(r.id))) problems.push(`${r.id} is verified by no test.`);
   }
   for (const v of vs) for (const id of v.verifies) if (!ids.has(id)) problems.push(`${v.label} cites ${id}, which no requirement is.`);
   const backlogAt = chapter.match(/^### Sections not yet numbered \((\d+)\)$/m);
-  const backlog = backlogAt ? (chapter.slice(backlogAt.index! + backlogAt[0].length).split(/^#/m)[0].match(/^- .*$/gm) ?? []).map((l) => l.slice(2).trim()) : [];
+  let backlog: string[] = [];
   if (!backlogAt) problems.push(`${CHAPTER} has no "### Sections not yet numbered (<n>)".`);
-  else if (Number(backlogAt[1]) !== backlog.length) problems.push(`The backlog says ${backlogAt[1]} sections but lists ${backlog.length}.`);
-  const secs = sections(spec);
-  for (const s of secs) {
-    const numbered = reqs.some((r) => r.section.split('!')[0] === s.number);
-    const listed = backlog.includes(s.title);
-    if (numbered && listed) problems.push(`"${s.title}" is numbered, so it leaves the backlog.`);
-    if (!numbered && !listed && s.body.trim() !== '') problems.push(`"${s.title}" has no requirement numbered and is not in the backlog.`);
+  else {
+    backlog = (chapter.slice(backlogAt.index! + backlogAt[0].length).split(/^#/m)[0].match(/^- .*$/gm) ?? []).map((l) => l.slice(2).trim());
+    if (Number(backlogAt[1]) !== backlog.length) problems.push(`The backlog says ${backlogAt[1]} sections but lists ${backlog.length}.`);
+    const text = unfenced(spec);
+    for (const s of secs) {
+      const numbered = reqs.some((r) => r.section === s.number);
+      const listed = backlog.includes(s.title);
+      if (numbered && listed) problems.push(`"${s.title}" is numbered, so it leaves the backlog.`);
+      if (!numbered && !listed && plain(text.slice(s.from, s.to)) !== '') problems.push(`"${s.title}" has no requirement numbered and is not in the backlog.`);
+    }
+    for (const b of backlog) if (!secs.some((s) => s.title === b)) problems.push(`"${b}" in the backlog is no section of ${SPEC}.`);
   }
-  for (const b of backlog) if (!secs.some((s) => s.title === b)) problems.push(`"${b}" in the backlog is no section of ${SPEC}.`);
   const kept = fs.existsSync(path.join(root, MATRIX)) ? fs.readFileSync(path.join(root, MATRIX), 'utf8') : '';
   if (kept !== matrix(root)) problems.push(`${MATRIX} is not as generated: run make traceability.`);
   return { problems, requirements: reqs.length, backlog: backlog.length };

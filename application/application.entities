@@ -2258,7 +2258,7 @@
                      const which = (v.showInspection ?? '').trim();
                      if (!which) throw new Error(t('Choose the inspection.'));
                      const checks = await getInspection(asBusinessName(c.business), which);
-                     return { title: which, lines: checks.map((x) => ({ label: `${x.check}. ${x.question}${x.limits && x.limits !== 'pass-fail' && x.limits !== 'text' ? ` (${x.limits.trim()})` : ''}`, value: x.answer ? `${x.answer} \u2014 ${x.passed === 'yes' ? t('pass') : t('fail')}${x.times > 1 ? ` (${t('answered')} ${x.times} ${t('times; first')} ${x.first})` : ''}` : t('not answered') })), note: '' };
+                     return { title: which, lines: checks.map((x) => ({ label: `${x.check}. ${x.question}${x.limits && x.limits !== 'pass-fail' && x.limits !== 'text' ? ` (${x.limits.trim()})` : ''}`, value: x.answer ? `${x.answer} \u2014 ${x.passed === 'yes' ? t('pass') : t('fail')}${x.times > 1 ? ` (${t('answered {times} times; first {first}').replace('{times}', String(x.times)).replace('{first}', x.first)})` : ''}` : t('not answered') })), note: '' };
                    }")
           (Doc . "/** An inspection's checks and answers (showInspection). */"))
         (loanScheduleOf :Behaviour
@@ -15179,9 +15179,11 @@
                 ;; A quantity of an item at a location used from the lots
                 ;; held there, the one that expires first first, each lot's
                 ;; part a lot-consumption: [#(Lot Quantity ExpirationDate)].
-                ;; Refused when the lots hold less.
+                ;; Refused when the lots hold less, or at the quarantine
+                ;; location (D-6).
                 (if (not (andalso (is_number quantity) (> quantity 0))) (refuse #"Use a quantity more than nothing."))
                 (let* ((of (trade-product i item-name location-name))
+                       (_ (if (quarantined? i of) (refuse (cat (list #"\"" item-name #"\" is held at the quarantine location: cannot use it there.")))))
                        (lots (lists:sort (lambda (a b) (=< (tuple (element 4 a) (name (element 2 a))) (tuple (element 4 b) (name (element 2 b)))))
                                          (lots-held i of)))
                        (held (sum (lambda (l) (element 3 l)) lots)))
@@ -18619,6 +18621,14 @@
                 (case (related (core:business i) #"Quarantine Location")
                   ('undefined (refuse #"Name the quarantine location first (Inspections)."))
                   (l (name l))))))
+      ("quarantined?" :Function
+        (Do . (lambda (i of)
+                ;; Whether a product is at the business's quarantine
+                ;; location (setQuarantineLocation).
+                (case (tuple (map-get of 'location) (related (core:business i) #"Quarantine Location"))
+                  ((tuple 'undefined _) 'false)
+                  ((tuple _ 'undefined) 'false)
+                  ((tuple l q) (=:= (id l) (id q)))))))
       (quote-fields :Function
         (Do . (lambda () (list #"Direction" #"Quotation Status" #"Unit Price" #"Quantity Quoted" #"Location" #"Description" #"Expiry Date"))))
       (range :Function
@@ -19000,6 +19010,11 @@
                   (refuse (cat (list #"Card " reference #" is already booked.")))))))
       (require-on-hand :Function
         (Do . (lambda (i of quantity verb)
+                ;; At the quarantine location stock leaves only as its
+                ;; nonconformance report decides: released, scrapped or
+                ;; returned (D-6).
+                (if (andalso (quarantined? i of) (not (lists:member verb (list #"release" #"scrap" #"return"))))
+                  (refuse (cat (list #"\"" (name (map-get of 'item)) #"\" is held at the quarantine location: cannot " verb #" it there."))))
                 (let ((available (on-hand i of)))
                   (if (> quantity available)
                     (refuse (cat (list #"Only " (num available) #" of \"" (name (map-get of 'item)) #"\" on hand"
@@ -22202,7 +22217,7 @@
                 ;; other. Lots are received as a quantity only, so no money
                 ;; moves for them.
                 (check (require-positive quantity)
-                       (require-on-hand i from quantity #"hold"))
+                       (require-on-hand i from quantity (if (quarantined? i from) #"release" #"hold")))
                 (where (lot (not (lists:member (maps:get 'extra from '()) (list '() 'undefined))))
                        (cost (if lot 0 (cost-of i from quantity))))
                 (reference reference)

@@ -1333,8 +1333,12 @@ each passed, how many times each was answered and its first answer, and
 business's quarantine location (`setQuarantineLocation`, a Quarantine
 Location of the business; `quarantine-location` refuses without one). It
 moves the stock there (`quality-move`, `NCR-<n>-HOLD`), so it is no
-longer on hand where it was and cannot be sold, picked or used; a lot
-keeps its dimension, so lot use (`consume-lots`) passes it over. It
+longer on hand where it was; a lot keeps its dimension, so lot use
+(`consume-lots`) passes it over. At the quarantine location
+(`quarantined?`) `require-on-hand`, through which every sale, transfer,
+write-off, dispatch, issue and assembly takes stock, refuses all but a
+release, a scrapping or a return, and `consume-lots` refuses to use lots,
+so held stock leaves only as its report decides (D-6). It
 opens a Nonconformance, `NCR-<n>` under Nonconformances: Item, Location
 (where from), Lot, Quantity, Held, Date, Description, Status open, and
 its Inspection and Supplier when known. `disposeNonconformance` records
@@ -1400,11 +1404,14 @@ sample missed`, `answers changed to pass` (two or more), `readings
 bunched near limits` (more than half of five or more measures). The
 screens are Instruments (`/quality/instruments`) and Quality Review
 (`/quality/review`, the control samples, the review and the batch
-record); Inspections records the instruments and reagents used.
+record); Inspections records the instruments and reagents used, and an
+inspection's answers show each answer given more than once, how often and
+the first given.
 
 Tests (*Testing: Unit*, "Running the tests"):
 - "quality-review" (`shared-fixtures/tests/quality-review.csv`, by `make test-steps`)
 - "inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits" (`backend/test/core-api.test.ts`)
+- "a failed calibration puts in doubt only what was tested since the last good one; a good control sample failed holds nothing; the review compares each supplier and flags a rate far below, but not under five inspections" (`backend/test/core-api.test.ts`)
 
 ## Bank files
 

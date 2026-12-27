@@ -146,6 +146,7 @@ test('D-4: a posting rule whose posting is refused is not logged as posted', asy
   }
 });
 
+// Verifies: FR-20j.13
 test('D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -172,7 +173,7 @@ test('D-6: stock held at the quarantine location cannot be sold, moved, written 
   // What a report decides still moves it: released back, scrapped, returned.
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'release', '2', '2026-12-12', '', ''), 'ok,4');
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '2', '2026-12-12', '', ''), 'ok,2');
-  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'return', '', '2026-12-12', '', ''), 'ok,0');
+  assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-1', 'return', '', '2026-12-12', 'Dairy Co', ''), 'ok,0');
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-2', 'release', '', '2026-12-12', '', ''), 'ok,0');
   // Stock at an ordinary location is sold as before.
   assert.match(await ok('cashSaleSimple', '', 'Store', 'Milk', '1', '300', ''), /^ok/);
@@ -831,13 +832,14 @@ test('a cost paid ahead is charged a month at a time by its recurring journal, a
   assert.equal(await owed('Super Fund'), -24000);
 });
 
-// Verifies: FR-20j.1, FR-20j.2, FR-20j.3, FR-20j.4, FR-20j.5
+// Verifies: FR-20j.1, FR-20j.2, FR-20j.3, FR-20j.4, FR-20j.5, FR-20j.6, FR-20j.7, FR-20j.8, FR-20j.9, FR-20j.10, FR-20j.11, FR-20j.12, FR-20j.14, FR-20j.15, FR-20j.16, FR-20j.17, FR-20j.18
 test('stock failing its checklist is held at the quarantine location under a nonconformance report, then released, reworked, scrapped or returned to its supplier, lots kept apart', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   const refused = async (...args: string[]) => (await call(token, args[0], ...args.slice(1))).body;
   const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
   const B = 'QA AU';
+  const onHand = async (item: string, at: string) => (await rows('getInventoryListing', B, 'Actual')).find((r) => r.item === item && r.location === at)?.quantity_on_hand ?? '0';
   await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', B, 'Actual');
   await ok('applyTaxPrototype', B, 'Australia: GST');
@@ -883,12 +885,17 @@ test('stock failing its checklist is held at the quarantine location under a non
   assert.equal(await refused('disposeNonconformance', B, 'Actual', 'NCR-1', 'scrap', '1', '', '', ''), 'error,NCR-1 is closed.');
   assert.equal(await ok('getAccountBalance', B, 'Actual', 'Dairy Co', ''), 'ok,-825');
   assert.equal(await ok('getAccountBalance', B, 'Actual', 'GST Payable', ''), 'ok,75');
+  // The three scrapped written off at their cost, $1.50 each; the two released back at the store.
+  assert.equal((await rows('getAccounts')).find((r) => r.path === 'Expense › Write-offs › Quarantine › Milk')?.balance_minor, '450');
+  assert.equal(await onHand('Milk', 'Store'), '2');
   // By hand, on a complaint: one of the two released held again.
   assert.equal(await refused('holdStock', B, 'Actual', 'Milk', 'Store', '', '1', '', ''), 'error,Say why the stock is held.');
   assert.equal(await ok('holdStock', B, 'Actual', 'Milk', 'Store', '', '1', '2026-12-13', 'complaint: sour'), 'ok,NCR-2');
   assert.deepEqual((await rows('listNonconformances', B)).map((r) => [r.nonconformance, r.quantity, r.held, r.status, r.dispositions]),
     [['NCR-2', '1', '1', 'open', ''], ['NCR-1', '20', '0', 'closed', 'release 2; scrap 3; return 15']]);
+  assert.equal(await onHand('Milk', 'Store'), '1');
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-2', 'rework', '', '2026-12-14', '', 'replaced'), 'ok,0');
+  assert.equal(await onHand('Milk', 'Store'), '2');
   // Lots: a held lot cannot be used; released, it is used first again, as it expires first.
   await ok('createUncategorizedItem', '', 'Yoghurt');
   await ok('createHierarchy', B, 'Batch', 'Items');
@@ -900,9 +907,16 @@ test('stock failing its checklist is held at the quarantine location under a non
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-3', 'release', '5', '', '', ''), 'ok,7');
   assert.equal(await ok('disposeNonconformance', B, 'Actual', 'NCR-3', 'scrap', '', '', '', ''), 'ok,0');
   assert.deepEqual((await rows('consumeFromLots', B, 'Actual', 'U2', 'Yoghurt', 'Store', '6', '')).map((r) => [r.lot_number, r.consumed]), [['B-7', '5'], ['B-8', '1']]);
+  // A checklist for a location, whatever stock is there: a pass or fail answered fail fails, and holds what was inspected.
+  await ok('createChecklist', B, 'Store shelves', 'monitoring', '', '', 'Store');
+  await ok('addCheck', B, 'Store shelves', 'Shelves wiped', 'pass-fail', '', '', '');
+  assert.deepEqual((await rows('listChecklists', B)).map((r) => [r.checklist, r.location]), [['Milk received', ''], ['Store shelves', 'Store']]);
+  assert.equal(await ok('startInspection', B, 'Actual', 'Store shelves', 'Milk', 'Store', '', '2', '2026-12-15', 'Ann'), 'ok,INSP-2');
+  assert.equal(await ok('recordInspectionResult', B, 'INSP-2', '1', 'fail'), 'ok,fail');
+  assert.equal(await ok('finishInspection', B, 'Actual', 'INSP-2'), 'ok,failed,NCR-4');
 });
 
-// Verifies: FR-20k.1, FR-20k.2, FR-20k.3, FR-20k.4, FR-20k.5, FR-20k.6, FR-20k.7
+// Verifies: FR-20k.1, FR-20k.2, FR-20k.3, FR-20k.4, FR-20k.6, FR-20k.7, FR-20k.8, FR-20k.10, FR-20k.12, FR-20k.13, FR-20k.14, FR-20k.16, FR-20k.19, FR-20k.20, FR-20k.21
 test('inspections use instruments in calibration and unexpired reagents; control samples catch false results; the review flags failure rates far from the rest, answers changed to pass and readings bunched near limits', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -935,6 +949,8 @@ test('inspections use instruments in calibration and unexpired reagents; control
   assert.equal(await refused('useInInspection', B, first, 'instrument', 'Probe 2', '', ''), 'error,Probe 2 was due for calibration on 2026-11-28: it cannot be used on 2026-12-10.');
   assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-1', 'Lab'), 'error,Test Strips lot TS-1 expired on 2026-12-05: it cannot be used on 2026-12-10.');
   assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-9', 'Lab'), 'error,No lot TS-9 of Test Strips is held at Lab.');
+  // A lot that is held, but in the lab, not where the batch is inspected.
+  assert.equal(await refused('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-2', 'Kitchen'), 'error,No lot TS-2 of Test Strips is held at Kitchen.');
   await ok('useInInspection', B, first, 'reagent', 'Test Strips', 'TS-2', 'Lab');
   await ok('calibrateInstrument', B, 'Probe 2', '2026-09-01', 'pass', 'C-11', 'NATA lab');
   await ok('useInInspection', B, first, 'instrument', 'Probe 2', '', '');
@@ -983,6 +999,62 @@ test('inspections use instruments in calibration and unexpired reagents; control
   assert.deepEqual((await rows('listInstruments', B, '2026-12-12')).map((r) => [r.instrument, r.due, r.status]), [['Probe 2', '', 'out-of-calibration'], ['Scale 1', '', 'never']]);
 });
 
+// Verifies: FR-20k.5, FR-20k.9, FR-20k.11, FR-20k.15, FR-20k.17, FR-20k.18
+test('a failed calibration puts in doubt only what was tested since the last good one; a good control sample failed holds nothing; the review compares each supplier and flags a rate far below, but not under five inspections', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const B = 'QA Fish';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Kitchen', 'Quarantine']) await ok('createAndConfigureLocation', '', l);
+  await ok('setQuarantineLocation', B, 'Quarantine');
+  await ok('createUncategorizedItem', '', 'Fish');
+  await ok('createHierarchy', B, 'Batch', 'Items');
+  await ok('createProviderSimple', B, 'Sea Co', '');
+  await ok('receiveLot', B, 'Actual', 'R-1', 'Fish', 'Kitchen', 'Batch', 'F-1', '2026-07-30', '2027-06-30', '100');
+  await ok('createChecklist', B, 'Fish received', 'receiving', 'Fish', 'Sea Co', '');
+  await ok('addCheck', B, 'Fish received', 'Smells fresh', 'pass-fail', '', '', '');
+  await ok('createChecklist', B, 'Fish cooked', 'in-process', 'Fish', '', '');
+  await ok('addCheck', B, 'Fish cooked', 'Core temperature', 'measure', '63', '100', 'C');
+  await ok('addInstrument', B, 'Probe 4', '180');
+  await ok('calibrateInstrument', B, 'Probe 4', '2026-06-01', 'pass', 'C-1', 'NATA lab');
+  const inspect = async (list: string, who: string, answer: string, day: string, probe = false) => {
+    const ref = (await ok('startInspection', B, 'Actual', list, 'Fish', 'Kitchen', 'F-1', '1', day, who)).slice(3);
+    if (probe) await ok('useInInspection', B, ref, 'instrument', 'Probe 4', '', '');
+    await ok('recordInspectionResult', B, ref, '1', answer);
+    return [ref, await ok('finishInspection', B, 'Actual', ref)];
+  };
+  // Dee and Eve fail six each; Fay passes six; Gus passes only four.
+  for (const who of ['Dee', 'Eve']) for (let k = 0; k < 6; k++) await inspect('Fish received', who, 'fail', '2026-08-01');
+  for (let k = 0; k < 6; k++) await inspect('Fish received', 'Fay', 'pass', '2026-08-01');
+  for (let k = 0; k < 4; k++) await inspect('Fish received', 'Gus', 'pass', '2026-08-01');
+  // The probe used before and after its second good calibration.
+  const [before] = await inspect('Fish cooked', 'Dee', '70', '2026-08-15', true);
+  await ok('calibrateInstrument', B, 'Probe 4', '2026-09-01', 'pass', 'C-2', 'NATA lab');
+  const [after] = await inspect('Fish cooked', 'Hal', '70', '2026-10-01', true);
+  // A control sample known to be good, failed by Fay: a false positive, and nothing held.
+  const control = (await ok('startControlInspection', B, 'Actual', 'Fish received', 'Fish', 'Kitchen', 'F-1', 'pass', '2026-08-02', 'Fay')).slice(3);
+  await ok('recordInspectionResult', B, control, '1', 'fail');
+  assert.equal(await ok('finishInspection', B, 'Actual', control), 'ok,failed,');
+  assert.equal((await rows('listNonconformances', B)).length, 12);
+  // The probe fails: only what it tested since 1 September is in doubt.
+  await ok('calibrateInstrument', B, 'Probe 4', '2026-12-01', 'fail', 'C-3', 'NATA lab');
+  assert.notEqual(before, after);
+  assert.deepEqual((await rows('instrumentImpact', B, 'Probe 4')).map((r) => r.inspection), [after]);
+  assert.deepEqual((await rows('qualityReview', B, '', '')).map((r) => [r.by, r.name, r.inspections, r.failed, r.z, r.controls, r.falsePositives, r.flags]), [
+    ['checklist', 'Fish cooked', '2', '0', '-141', '0', '0', ''],
+    ['checklist', 'Fish received', '22', '12', '43', '1', '1', 'control sample missed'],
+    ['inspector', 'Dee', '7', '6', '189', '0', '0', ''],
+    ['inspector', 'Eve', '6', '6', '245', '0', '0', 'failure rate high'],
+    ['inspector', 'Fay', '6', '0', '-245', '1', '1', 'failure rate low; control sample missed'],
+    // Gus's z is -2, as far below as Fay's is flagged, but four inspections are too few to flag.
+    ['inspector', 'Gus', '4', '0', '-200', '0', '0', ''],
+    ['inspector', 'Hal', '1', '0', '-100', '0', '0', ''],
+    ['instrument', 'Probe 4', '2', '0', '-141', '0', '0', ''],
+    ['supplier', 'Sea Co', '22', '12', '43', '1', '1', 'control sample missed']]);
+});
+
 test('foreign money is revalued at each month end at that day\'s own rate, through profit or into the reserve as the business chooses, posting only what changed', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1013,7 +1085,7 @@ test('foreign money is revalued at each month end at that day\'s own rate, throu
   assert.match(await ok('previewTranslation', B, 'Actual', '2027-01-15'), /Foreign Net Assets \(USD\),700.*USD,10000,15500,15500,700/);
 });
 
-// Verifies: FR-20i.1, FR-20i.2, FR-20i.3
+// Verifies: FR-20i.1, FR-20i.2, FR-20i.3, FR-20i.4
 test('a bank file holds a day\'s payments from a bank account, a credit to each payee\'s BSB and account, optionally balanced by the paying account\'s debit, each record 120 characters', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1032,6 +1104,9 @@ test('a bank file holds a day\'s payments from a bank account, a credit to each 
   assert.equal(await refused('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-10', 'CREDITORS', 'no'), 'error,"Cash and Bank has no bank file details: its BSB, account number, bank code, user name and user ID."');
   assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'WB', 'ABA Pty Ltd', '301500'), 'error,"A bank code is three letters, e.g. WBC."');
   assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '03200', '123456', 'WBC', 'ABA Pty Ltd', '301500'), 'error,"""03200"" is not a BSB: six digits are needed."');
+  assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '032000', '1234567890', 'WBC', 'ABA Pty Ltd', '301500'), 'error,"""1234567890"" is not an account number: one to nine digits are needed."');
+  assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'WBC', ' ', '301500'), 'error,Give the user name the bank knows the business by.');
+  assert.equal(await refused('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'WBC', 'ABA Pty Ltd', '30150'), 'error,A user ID is six digits.');
   await ok('setBankFileDetails', B, 'Cash and Bank', '032000', '123456', 'wbc', 'ABA Pty Ltd', '301500');
   assert.equal(await refused('exportBankFile', B, 'Actual', 'Cash and Bank', '2026-12-10', 'CREDITORS', 'no'), 'error,"No bank details for Mill Supplies, Sam."');
   assert.equal(await refused('setPayeeBankDetails', B, 'Sam', '063-001', '1234567890', ''), 'error,"""1234567890"" is not an account number: one to nine digits are needed."');
@@ -1058,7 +1133,7 @@ test('a bank file holds a day\'s payments from a bank account, a credit to each 
   assert.equal(balanced[4], '7999-999' + ' '.repeat(12) + '0000000000' + '0000059400' + '0000059400' + ' '.repeat(24) + '000003' + ' '.repeat(40));
 });
 
-// Verifies: FR-20h.1, FR-20h.2, FR-20h.3, FR-20h.4
+// Verifies: FR-20h.1, FR-20h.2, FR-20h.3, FR-20h.4, FR-20h.5, FR-20h.6
 test('a document is kept with an entry, an invoice or an expense claim by its reference, numbered beside the others, and returned as it was given', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1078,6 +1153,11 @@ test('a document is kept with an entry, an invoice or an expense claim by its re
   assert.equal(await ok('attachDocument', B, 'Actual', 'R-77', 'better scan.pdf', '', receipt), 'ok,2 better scan.pdf');
   await withLines(['createInvoice', 'AR', B, 'Actual', 'INV-9', 'Buyer', '2026-12-03', 'Advice', ''], [['Advice', '', '', '50000', '0', '', '']]);
   assert.equal(await ok('attachDocument', B, 'Actual', 'INV-9', 'contract.txt', 'text/plain', receipt), 'ok,1 contract.txt');
+  await ok('createAndConfigureLocation', '', 'Office');
+  await ok('createEmployeeAt', B, 'Sam', 'Office');
+  assert.equal(await ok('submitExpenseClaim', B, 'Actual', 'Sam', 'Cabs', 'Rent', '4400', '', '2026-12-02', '', ''), 'ok,CLAIM-1');
+  assert.equal(await ok('attachDocument', B, 'Actual', 'CLAIM-1', 'taxi.txt', 'text/plain', receipt), 'ok,1 taxi.txt');
+  assert.deepEqual(readCsv((await ok('listAttachments', B, 'Actual', 'CLAIM-1')).slice(3)).map((a) => a.attachment), ['1 taxi.txt']);
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'NOPE', 'x.txt', '', receipt)).body, 'error,"Nothing with the reference ""NOPE"" to attach to."');
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', ' ', '', receipt)).body, 'error,Name the document.');
   assert.equal((await call(token, 'attachDocument', B, 'Actual', 'R-77', 'x.txt', '', '%%%')).body, 'error,The document could not be read.');
@@ -1113,7 +1193,7 @@ test('an expense claim waits for approval, then posts the expense and its tax ow
   assert.match(await ok('listExpenseClaims', 'Claims AU', 'Actual'), /CLAIM-1,Sam,Cabs Co,Electricity,4400,GST,2026-12-02,T-1,reimbursed/);
 });
 
-// Verifies: FR-20f.1, FR-20f.2, FR-20f.3, FR-20f.4, FR-20f.5, FR-20f.6
+// Verifies: FR-20f.1, FR-20f.2, FR-20f.3, FR-20f.4, FR-20f.5, FR-20f.6, FR-20f.7, FR-20f.8, FR-20f.9
 test('a credit card owes what is spent on it to its limit until paid from the bank, and a petty cash float pays receipts and is topped up by what was spent, each receipt\'s tax taken out of it', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
@@ -1143,6 +1223,10 @@ test('a credit card owes what is spent on it to its limit until paid from the ba
   // Both are reconciled like bank accounts; petty cash is cash.
   assert.match(await ok('getReconcilableAccounts', 'Cards AU'), /Front desk\nVisa 1234/);
   assert.match(await ok('getCashFlowStatement', 'Cards AU', 'Actual', '2026-12-01', '2026-12-31'), /Total,Cash at end,-13500/);
+  // A card with no limit takes any amount.
+  await ok('addCreditCard', 'Cards AU', 'Amex', '');
+  await ok('spendFromAccount', 'Cards AU', 'Actual', 'Amex', 'Airline', 'Rent', '9999900', '', '2026-12-21', '', 'fares');
+  assert.equal(await balance('Amex'), -9999900);
 });
 
 test('an item taxed by its own code beside others: GST-free bread and taxed cola on one invoice, at the till and in the shop, each reported under its own code', async () => {

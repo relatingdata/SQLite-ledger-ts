@@ -72,7 +72,7 @@ runs only once everything beneath it passes:
 
 | Target | Files (`UNIT_*` in the Makefile) | What they exercise |
 |---|---|---|
-| `test-unit-gates` | `scripts/check-defects.test.ts`, `scripts/check-traceability.test.ts` | the repository's own gates (`scripts/defects.ts`), on scratch repositories made for each test; no database, no server |
+| `test-unit-gates` | `scripts/check-defects.test.ts`, `scripts/check-traceability.test.ts` | the repository's own gates (`scripts/defects.ts`, `scripts/traceability.ts`), on scratch repositories made for each test; no database, no server |
 | `test-unit-frontend` | `frontend/test/format.test.ts`, `journalGrid.test.ts`, `entityTree.test.ts`, `org-chart-layout.test.ts` | pure functions; no database, no server |
 | `test-unit-store` | `backend/test/application-config.test.ts` | the entity store and its Lisp form, in memory |
 | `test-unit-core-erlang` | `core/core_tests.erl` (eunit) | the core in Erlang: its two stores, four writes and reads (*The Core Middleware*, "The core in Erlang") |

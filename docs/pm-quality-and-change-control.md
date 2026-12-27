@@ -121,36 +121,52 @@ wrong; **minor**, anything else.
 
 Each requirement of *Functional Specification* (`docs/spec-functional.md`)
 is numbered where it is stated, `[FR-<section>.<n>]` after its words: one
-thing a test can check. Each test says which it verifies: a unit test by a
-comment just before it, `// Verifies: FR-20j.1, FR-20j.2`; a standalone
-test or tutorial by a line of its header, `# Verifies: FR-20j.3`.
+thing a test can check. A numbered section is a heading `## 20j. `,
+`## 3. ` or `### 3.1 `; a section's statements each end in its tag, so
+nothing it says goes untested. Each test says which it verifies: a unit
+test by the comment just before it, `// Verifies: FR-20j.1, FR-20j.2`; a
+standalone test (shared-fixtures/tests) or a tutorial
+(shared-fixtures/*-tutorial-steps.csv) by a line of the comments heading
+it, `# Verifies: FR-20j.3`.
+
 `make check-traceability` (`scripts/check-traceability.mts` over
-`scripts/traceability.ts`, a gate of `make check-manual`) fails when a
-requirement is verified by no test that always runs (a unit test counts as
-the defect gate counts one: a plain `test(…)` at the top of its file, never
-skipped), when a test cites a requirement there is not, when one is given
-twice or numbered outside its section, and when docs/traceability-matrix.md,
-the matrix of each requirement, its words and its tests, is not as
-`make traceability` writes it. Its own tests are
-`scripts/check-traceability.test.ts` (`make test-unit-gates`).
+`scripts/traceability.ts`, a gate of `make check-manual`) fails when:
+
+- a requirement is verified by no test that always runs (a unit test
+  counts as the defect gate counts one: a plain `test(…)` at the top of
+  its file, never skipped);
+- a test cites a requirement there is not;
+- a requirement is given twice, or numbered outside its section, or is
+  in no numbered section (under a `####` heading or an unnumbered one);
+- a tag is not of the form, as `[FR-1.3 ]`;
+- a heading starting with a number is of neither form, as `## 3: Odd`;
+- words of a numbered section that has tags follow its last tag in a
+  paragraph, or make a paragraph with none;
+- docs/traceability-matrix.md, the matrix of each requirement, its whole
+  words and its tests, is not as `make traceability` writes it.
+
+Code blocks are passed over: nothing in one is a heading or a tag. Its own
+tests are `scripts/check-traceability.test.ts` (`make test-unit-gates`),
+each case refused for its own reason only.
 
 Sections are numbered one at a time. A section with no requirement
-numbered yet is listed below, and the gate fails on one that is neither
-numbered nor listed, on one listed that is numbered, and when the count is
-wrong. Numbering a section is a change of its own: its statements tagged,
-each made one thing a test can check, and a test added for any that none
+numbered yet is listed below by its heading as written, and the gate fails
+on one that has text of its own and is neither numbered nor listed, on one
+listed that is numbered or is no section, and when the count is wrong.
+Numbering a section is a change of its own: its statements tagged, each
+made one thing a test can check, and a test added for any that none
 checks.
 
 ### Sections not yet numbered (39)
 
 - 1. Purpose and principles
 - 2. Businesses, ledgers, users and sessions
-- 3.1. The chart
-- 3.2. Product accounts: one account per product
-- 3.3. Quantities, commitments and storage
+- 3.1 The chart
+- 3.2 Product accounts: one account per product
+- 3.3 Quantities, commitments and storage
 - 4. The journal
 - 5. Business events and their postings
-- 5.1. Common rules for trading
+- 5.1 Common rules for trading
 - 6. Contacts and people
 - 7. Locations, hierarchies and rules
 - 8. Items
@@ -179,9 +195,9 @@ checks.
 - 26. Languages, vocabulary, users and tools
 - 27. Screens
 - 28. Acceptance scenarios
-- 28.1. The four tutorials
-- 28.2. The standalone scenarios
-- 28.3. Scenarios checked directly against the calls
+- 28.1 The four tutorials
+- 28.2 The standalone scenarios
+- 28.3 Scenarios checked directly against the calls
 
 ## What is still open
 
@@ -277,6 +293,6 @@ each to be done as its own change:
 - **What happened:** holding stock moves it to the quarantine location, so it is no longer on hand where it was. But the quarantine location is a location like any other: a sale, a transfer, a write-off or a use of lots made *at* it was accepted, so held stock could leave quarantine without the report deciding what became of it.
 - **Cause:** nothing checked, when stock left a location, whether that location was the quarantine location.
 - **Impact on records:** in any business with a quarantine location (from commit 9c267d9, 27 December 2026), a sale, transfer, write-off, dispatch, issue or use of lots made at that location took held stock without its nonconformance report recording it; the report still shows it held. To find them, list the entries of the quarantine location's products other than `NCR-…` entries.
-- **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`); seen to fail with a sale at the quarantine location answered `ok`.
-- **Fixed by:** not yet.
-- **Status:** open.
+- **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`); seen to fail with a sale at the quarantine location answered `ok` (commit eb72ce6).
+- **Fixed by:** `require-on-hand`, through which every sale, transfer, write-off, dispatch, issue and assembly takes stock, refuses at the quarantine location all but a release, a scrapping or a return (`quarantined?`); `consume-lots` refuses to use lots there.
+- **Status:** fixed.

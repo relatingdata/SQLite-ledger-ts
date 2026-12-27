@@ -3,7 +3,7 @@
 # included) on the card: $100 to the expense, $10 of GST claimed, the
 # card owing $110. $25 of milk from petty cash, no GST. The float is
 # topped up by the $25 spent, and the card's statement paid in full.
-# Verifies: FR-20f.1, FR-20f.2, FR-20f.4, FR-20f.5
+# Verifies: FR-20f.1, FR-20f.3, FR-20f.4, FR-20f.7, FR-20f.8
 "Include","../common/business.csv"
 "Apply Tax Prototype","${business}","Australia: GST"
 "Add Credit Card","${business}","Visa 1234","500000"

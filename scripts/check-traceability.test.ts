@@ -22,6 +22,8 @@ const chapter = (backlog: string[] = ['2. Other things']) =>
   `# Quality and Change Control\n\n## Requirements and their tests\n\n### Sections not yet numbered (${backlog.length})\n\n${backlog.map((b) => `- ${b}`).join('\n')}\n\n## The defect register\n`;
 const unit = (verifies = 'FR-1.1', how = 'test') => `// Verifies: ${verifies}\n${how}('the thing is done', async () => {});\n`;
 const fixture = (verifies = 'FR-1.2') => `# The other thing.\n# Verifies: ${verifies}\n"Step","x"\n`;
+const TUTORIAL = 'shared-fixtures/border-tutorial-steps.csv';
+const OTHER_CSV = 'shared-fixtures/translations.csv';
 
 /** A scratch repository of these files; its matrix written, unless told not
  *  to; then the files of `after` written over them. */
@@ -76,6 +78,15 @@ const REASONS: [RegExp, RegExp][] = [
   [/in the backlog yet numbered/, /"1\. Things" is numbered, so it leaves the backlog/],
   [/not a section/, /"9\. Nothing" in the backlog is no section/],
   [/count/, /The backlog says 5 sections but lists 1/],
+  [/no backlog/, /has no "### Sections not yet numbered/],
+  [/under ####|unnumbered section/, /FR-1\.3 is outside every numbered section/],
+  [/malformed/, /"\[FR-1\.3 \]" is not a requirement's tag/],
+  [/mis-numbered heading/, /"## 3: Odd" is a heading of neither form/],
+  [/code fence/, /FR-1\.2 is verified by no test/],
+  [/untagged sentence|untagged paragraph/, /in section 1 is no requirement: each statement of a numbered section ends in its tag/],
+  [/not run|after its header/, /FR-1\.2 is verified by no test/],
+  [/above a commented-out test/, /FR-1\.2 is verified by no test/],
+  [/subsection title/, /"3\.1\.? The chart" (has no requirement numbered and is not in the backlog|in the backlog is no section)/],
   [/stale/, /docs\/traceability-matrix\.md is not as generated/],
   [/missing matrix/, /docs\/traceability-matrix\.md is not as generated/],
 ];
@@ -84,7 +95,9 @@ test('check-traceability refuses each way requirements, tests and the matrix can
   const refused = (why: string, files: Record<string, string>, withMatrix = true, after: Record<string, string> = {}) => {
     const p = problems(files, withMatrix, after);
     assert.notDeepEqual(p, [], `not refused: ${why}`);
-    assert.match(p.join(' | '), REASONS.find(([re]) => re.test(why))![1], why);
+    const reason = REASONS.find(([re]) => re.test(why))![1];
+    // Refused for its own reason, and for no other.
+    for (const one of p) assert.match(one, reason, `${why}: ${p.join(' | ')}`);
   };
   refused('a requirement with no test', { [FIXTURE]: fixture('FR-1.1') });
   refused('its only test skipped', { [UNIT]: unit('FR-1.1', 'test.skip'), [FIXTURE]: fixture('FR-1.2') });
@@ -98,4 +111,21 @@ test('check-traceability refuses each way requirements, tests and the matrix can
   refused('a backlog whose count is wrong', { [CHAPTER]: chapter(['2. Other things']).replace('(1)', '(5)') });
   refused('a stale matrix', {}, true, { [UNIT]: unit('FR-1.1, FR-1.2') });
   refused('a missing matrix', {}, false);
+  refused('no backlog heading', { [CHAPTER]: '# Quality and Change Control\n\n## The defect register\n' });
+  refused('a tag under #### outside its section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]') + '\n#### Aside\n\nHidden. [FR-1.3]\n' });
+  refused('a tag in an unnumbered section', { [SPEC]: spec() + '\n## Glossary\n\nHidden. [FR-1.3]\n' });
+  refused('a malformed tag', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2] Odd. [FR-1.3 ]') });
+  refused('a mis-numbered heading', { [SPEC]: spec() + '\n## 3: Odd\n\nText.\n' });
+  refused('a code fence hiding a heading', { [SPEC]: spec('A thing is done. [FR-1.1]\n\n```\n# not a heading\n```\n\nAnother is done too. [FR-1.2]'), [FIXTURE]: '"Step","x"\n' }, true);
+  refused('an untagged sentence after a tag', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2] And one more.') });
+  refused('an untagged paragraph in a numbered section', { [SPEC]: spec('A thing is done. [FR-1.1] Another is done too. [FR-1.2]\n\nAn untagged paragraph.') });
+  refused('a fixture that is not run', { [FIXTURE]: '"Step","x"\n', [OTHER_CSV]: fixture() });
+  refused('a Verifies line after its header', { [FIXTURE]: `# The other thing.\n"Step","x"\n# Verifies: FR-1.2\n` });
+  refused('a Verifies above a commented-out test', { [FIXTURE]: '"Step","x"\n', [UNIT]: `${unit()}// Verifies: FR-1.2\n// test('gone', async () => {});\n// a note\ntest('another', async () => {});\n` });
+  refused('a subsection title as written', { [SPEC]: spec() + '\n### 3.1 The chart\n\nText.\n', [CHAPTER]: chapter(['2. Other things', '3.1. The chart']) });
+});
+
+test('check-traceability counts a tutorial, a numbered ### subsection, and a parent with no text of its own', () => {
+  assert.deepEqual(problems({ [FIXTURE]: '"Step","x"\n', [TUTORIAL]: fixture() }), []);
+  assert.deepEqual(problems({ [SPEC]: spec() + '\n## 3. Parent\n\n### 3.1 The chart\n\nCharted. [FR-3.1.1]\n', [UNIT]: unit('FR-1.1, FR-3.1.1') }), []);
 });

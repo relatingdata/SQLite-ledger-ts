@@ -25,9 +25,11 @@ export interface Found {
   verifies: string[];
 }
 
-/** The requirements a comment just before a statement says it verifies. */
+/** The requirements the comment just before a statement says it verifies:
+ *  only the last comment before it, so one above a test commented out or
+ *  above another comment is not taken for it. */
 function verifiesOf(text: string, node: ts.Node): string[] {
-  const ranges = ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [];
+  const ranges = (ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []).slice(-1);
   return ranges.flatMap((r) => [...text.slice(r.pos, r.end).matchAll(/Verifies:([^\n]*)/g)].flatMap((m) => m[1].match(/FR-[0-9a-z.]+\.\d+/g) ?? []));
 }
 
