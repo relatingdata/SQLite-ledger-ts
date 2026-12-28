@@ -6713,6 +6713,7 @@
         (- :Parameter (Name . password) (Type . text))
         (- :Parameter (Name . roles) (Type . check_by_text)))
       (currencyShortfall :Call
+        (Changes . nothing)
         (Client . currencyShortfall)
         (Do . (lambda (businessName ledger counterparty amountMinor)
                 ;; What paying a counterparty an amount in their currency would
@@ -7131,8 +7132,10 @@
         (Do . (lambda (skillName) (ensure-skill (inst session 'undefined 'undefined) skillName) 'ok))
         (- :Parameter (Name . skillName) (Type . text)))
       (exists :Call
+        (Changes . nothing)
         (Do . (lambda (kind thingName businessName ledger) (tuple 'row (list (exists? session kind thingName businessName ledger))))))
       (exportBankFile :Call
+        (Changes . nothing)
         (Client . exportBankFile)
         (Do . (lambda (businessName ledger bank date description balanced)
                 ;; The bank file (bank-file) of what a bank account paid payees
@@ -7154,6 +7157,7 @@
         (- :Parameter (Name . description))
         (- :Parameter (Name . balanced)))
       (exportInvoiceAsEInvoice :Call
+        (Changes . nothing)
         (Client . exportInvoiceAsEInvoice)
         (Do . (lambda (id)
               ;; A posted invoice as a UBL 2.1 (Peppol BIS Billing 3.0) document:
@@ -7210,6 +7214,7 @@
         (Takes . "id: number")
         (- :Parameter (Name . "String(id)")))
       (exportInvoicePdf :Call
+        (Changes . nothing)
         (Client . exportInvoicePdf)
         (Do . (lambda (invoiceReference customerName date businessName ledger lineReferences)
               ;; What was billed under each reference, as one PDF invoice
@@ -7273,6 +7278,7 @@
         (- :Parameter (Name . input.ledger))
         (- :Parameter (Name . "encodeStringList(input.lineReferences)")))
       (findByBarcode :Call
+        (Changes . nothing)
         (Client . findByBarcode)
         (Do . (lambda (businessName barcode)
                 (case (find-by-barcode (inst session businessName 'undefined) barcode)
@@ -8955,6 +8961,7 @@
         (Takes . "business: BusinessName")
         (- :Parameter (Name . business)))
       (getReconciliation :Call
+        (Changes . discarded)
         (Do . (lambda (businessName ledger account statementDate statementBalance)
                 (let ((p (preview-reconciliation (inst session businessName ledger) account statementDate (n statementBalance))))
                   (tuple 'row (list (map-get p 'matched) (length (map-get p 'bank-items)) (length (map-get p 'unpresented)) (length (map-get p 'uncredited))
@@ -9049,13 +9056,14 @@
                  }")
         (Do . (lambda (runReference warehouseName)
               (let* ((i (inst session 'undefined 'undefined))
-                 (run (core:transaction (core) (lambda () (restock-run i runReference)))))
+                 ;; The run if anything is picked in it yet; none is made by reading (D-8).
+                 (run (case (existing-branch i #"Restock Runs") ('undefined 'undefined) (runs (child (id runs) runReference)))))
               (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"shelfSide" #"rack" #"level" #"picked")
                    (lists:map (lambda (lk)
                                 (let (((tuple line k) lk))
                                   (case (++ line (list #"" #""))
                                     ((list* item quantity _)
-                                     (list k item quantity #"" #"" #"" (=:= (value (id run) (cat (list #"Picked: " item))) #"yes"))))))
+                                     (list k item quantity #"" #"" #"" (=:= (value-in run (cat (list #"Picked: " item)) #"") #"yes"))))))
                               (lists:zip lines (lists:seq 1 (length lines))))))))
         (- :Parameter (Name . runReference))
         (- :Parameter (Name . warehouseName)))
@@ -9620,6 +9628,7 @@
         (- :Parameter (Name . targetCompletionDate) (Type . text)))
       (instrumentImpact :Call
         (As . table)
+        (Changes . nothing)
         (Client . instrumentImpact)
         (Do . (lambda (businessName instrumentName)
                 ;; When an instrument fails a calibration, what it tested
@@ -10266,7 +10275,8 @@
                  (lists:filtermap (lambda (c) (if (=:= (value (id c) #"Verification Status") #"pending")
                                                 (tuple 'true (list (name c) (value-or (id c) #"Email" #"") (value-or (id c) #"Phone" #"") (value-or (id c) #"Card Label" #"")))
                                                 'false))
-                                  (things (id (terminal-contacts)) #"Contact")))))
+                                  ;; None yet when no customer has signed up: reading makes no Contacts (D-8).
+                                  (things-in (child (id (child (id (at (list #"Businesses"))) (global-business))) #"Contacts") #"Contact")))))
         (Takes . "")
         (- :Field (Name . name))
         (- :Field (Name . email) (Type . "string | null"))
@@ -10560,6 +10570,7 @@
         (Do . (lambda () (server:drop_session (map-get session 'token))))
         (Takes . ""))
       (lookupByUpc :Call
+        (Changes . nothing)
         (Client . lookupItemByUpc)
         (Do . (lambda (upc)
               (let ((i (inst session 'undefined 'undefined)))
@@ -10882,17 +10893,24 @@
                 ;; What has fallen due by today in every business and ledger
                 ;; posted, by the system (core:system): recurring journals,
                 ;; prepayments, accruals' reversals, loans and depreciation
-                ;; (post-due). The server makes this call when it starts and
-                ;; once each day after; no read posts anything (D-8).
-                (lists:foreach
-                  (lambda (b)
-                    (case (child (id b) #"Ledgers")
-                      ('undefined 'ok)
-                      (ledgers (lists:foreach (lambda (l) (post-due (core:system (core) (name b) (name l))))
-                                              (things (id ledgers) #"Ledger")))))
-                  (lists:filter (lambda (b) (=/= (name b) (global-business))) (things (id (at (list #"Businesses"))) #"Business")))
-                'ok))
-        (Doc . "/** What has fallen due by today posted, in every business, by the system. */")
+                ;; (post-due). Only the server makes this call, when it starts
+                ;; and once each day after; no read posts anything (D-8). A
+                ;; ledger whose posting fails is left for the next day, and
+                ;; the others are posted: the reply lists those that failed.
+                (if (=/= session 'undefined) (unauthorised #"Only the system posts what falls due, each day."))
+                (tuple 'table (list #"business" #"ledger" #"reason")
+                       (lists:flatmap
+                         (lambda (b)
+                           (case (child (id b) #"Ledgers")
+                             ('undefined '())
+                             (ledgers (lists:flatmap
+                                        (lambda (l)
+                                          (try (progn (post-due (core:system (core) (name b) (name l))) '())
+                                            (catch ((tuple _ reason _) (list (list (name b) (name l) (unicode:characters_to_binary (io_lib:format "~p" (list reason)))))))))
+                                        (things (id ledgers) #"Ledger")))))
+                         (lists:filter (lambda (b) (=/= (name b) (global-business))) (things (id (at (list #"Businesses"))) #"Business"))))))
+        (Doc . "/** What has fallen due by today posted, in every business, by the system; the ledgers that failed. */")
+        (Open . yes)
         (Takes . ""))
       (postBankItems :Call
         (Client . postBankItems)
@@ -11022,6 +11040,7 @@
         (- :Parameter (Name . reference)))
       (previewAssembly :Call
         (As . table)
+        (Changes . discarded)
         (Client . previewAssembly)
         (Do . (lambda (businessName ledger assembly quantity)
               (tuple 'table (list #"component" #"quantity" #"cost_minor")
@@ -11033,6 +11052,7 @@
         (- :Field (Name . quantity) (Type . number))
         (- :Field (Name . cost_minor) (Type . number)))
       (previewCloseBooks :Call
+        (Changes . discarded)
         (Client . previewCloseBooks)
         (Do . (lambda (businessName ledger asOfDate retainedEarningsAccount hierarchyPath)
                 (let* ((i (inst session businessName ledger))
@@ -11055,6 +11075,7 @@
         (- :Parameter
           (Name . "input.hierarchyPath?.length ? encodeStringList(input.hierarchyPath) : undefined")))
       (previewReconciliation :Call
+        (Changes . discarded)
         (Client . previewReconciliation)
         (Do . (lambda (businessName ledger account statementDate statementBalanceMinor)
               (let* ((i (inst session businessName ledger))
@@ -11083,6 +11104,7 @@
         (- :Parameter (Name . statementDate))
         (- :Parameter (Name . "String(statementBalanceMinor)")))
       (previewTranslation :Call
+        (Changes . discarded)
         (Client . previewTranslation)
         (Do . (lambda (businessName ledger asOfDate)
               (let* ((i (inst session businessName ledger))
@@ -11108,6 +11130,7 @@
         (- :Parameter (Name . date)))
       (proposeAllocation :Call
         (As . table)
+        (Changes . nothing)
         (Client . proposeAllocation)
         (Do . (lambda (businessName ledger invoiceType counterparty amountMinor)
                 (tuple 'table (list #"invoice_id" #"reference" #"invoice_date" #"outstanding_minor" #"credit_minor" #"allocate_minor")
@@ -11124,6 +11147,7 @@
         (- :Parameter (Name . amountMinor)))
       (proposePurchaseOrders :Call
         (As . table)
+        (Changes . nothing)
         (Client . proposePurchaseOrders)
         (Do . (lambda (businessName)
                 (tuple 'table (list #"item" #"location" #"provider" #"quantity" #"unit_price_minor" #"on_hand" #"on_order" #"reorder_level" #"target")
@@ -11142,6 +11166,7 @@
         (- :Field (Name . target) (Type . number)))
       (proposeSalesInvoices :Call
         (As . table)
+        (Changes . nothing)
         (Client . proposeSalesInvoices)
         (Do . (lambda (businessName ledger)
                 (tuple 'table (list #"customer" #"dispatches" #"amount_minor" #"tax_minor")
@@ -11198,6 +11223,7 @@
         (- :Parameter (Name . unitCostMinor)))
       (qualityReview :Call
         (As . table)
+        (Changes . nothing)
         (Client . qualityReview)
         (Do . (lambda (businessName from to)
                 ;; The finished inspections between two days (either may be
@@ -13394,6 +13420,7 @@
         (- :Parameter (Name . name))
         (- :Parameter (Name . "String(approve)")))
       (whoAmI :Call
+        (Changes . nothing)
         (Do . (lambda ()
                 (tuple 'row (list (map-get session 'user) (map-get session 'business) (map-get session 'ledger))))))
       (writeOffDebt :Call
@@ -15393,6 +15420,7 @@
                                        (if (=/= v 'undefined) (relate i (id business) relation v))))
                                    (list (tuple #"Financial Year" financialYear) (tuple #"Business Type" type)
                                          (tuple #"Home Currency" homeCurrency) (tuple #"Secondary Currencies" secondaryCurrencies)))
+                    (make-business-branches i business)
                     (make-ledger-registers i (thing i #"Actual" (id (ensure i #"Ledgers" (id business))) #"Ledger"))
                     (let ((user (thing i username (id (ensure i #"Users" (id business))) #"User"))
                           (hash (value (core:user i) #"Password Hash")))
@@ -17189,6 +17217,14 @@
                               (if (> q 0) (tuple 'true (tuple h lot q (value (id lot) #"Expiration Date"))) 'false)))
                            ('false 'false))))
                      (things (id folder) #"Account")))))))
+      (make-business-branches :Function
+        (Do . (lambda (i business)
+                ;; A business's registers, made with it, so that no read makes
+                ;; one it does not find (D-8).
+                (lists:foreach (lambda (r) (ensure i r (id business)))
+                               (list #"Asset Classes" #"Bank Statements" #"Benefit Categories" #"Checklists" #"Income Tax"
+                                     #"Inspections" #"Instruments" #"Nonconformances" #"Price Lists" #"Profit Centers"
+                                     #"Profit Shares" #"Projects" #"Restock Runs" #"Shipping Methods" #"Stock Takes")))))
       (make-ledger-registers :Function
         (Do . (lambda (i ledger)
                 ;; A ledger's registers, made with it, so that no read makes

@@ -14,9 +14,39 @@ const STEPS = 'shared-fixtures/steps.entities';
 export const MATRIX = 'docs/traceability-matrix.md';
 const WORKFLOW = '.github/workflows/check.yml';
 
-/** Whether continuous integration runs the standalone tests in the browser,
- *  so that what they check only there counts. */
-const browserInCi = (root: string) => fs.existsSync(path.join(root, WORKFLOW)) && /^\s*(-\s*)?run: make test-steps-browser\s*$/m.test(fs.readFileSync(path.join(root, WORKFLOW), 'utf8'));
+/** The workflow's browser job, exactly: no condition, nothing let fail,
+ *  no environment to narrow it, every standalone test in Chromium. */
+export const BROWSER_JOB = `  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '25'
+      - name: Install
+        run: make install
+      - name: The browser
+        run: cd backend && npx playwright install --with-deps chromium
+      - name: Every standalone test in the browser
+        run: make test-steps-browser
+`;
+
+/** Whether continuous integration surely runs every standalone test in the
+ *  browser on every push and pull request, so that what they check only
+ *  there counts: the workflow runs on both, and its job \`browser\`, the
+ *  last, is BROWSER_JOB exactly. */
+function browserInCi(root: string): boolean {
+  const file = path.join(root, WORKFLOW);
+  if (!fs.existsSync(file)) return false;
+  const text = fs.readFileSync(file, 'utf8');
+  const on = text.match(/^on:\n((?:  .*\n)+)/m)?.[1] ?? '';
+  const job = text.slice(text.indexOf('\n  browser:\n') + 1);
+  return /^  push:/m.test(on) && /^  pull_request:/m.test(on) && text.includes('\n  browser:\n') && job === BROWSER_JOB;
+}
 const TAG = /\[FR-[^\]]*\]/g;
 const STRICT = /^\[FR-([1-9]\d*[a-z]?(?:\.[1-9]\d*)?)\.([1-9]\d*)\]$/;
 const FENCE = /^ {0,3}(```|~~~)/;

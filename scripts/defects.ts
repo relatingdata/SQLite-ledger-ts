@@ -227,20 +227,37 @@ export function tests(root: string): Found[] {
   return found;
 }
 
+/** A day at the start of a text, "28 December 2026", as yyyy-mm-dd, or
+ *  undefined when there is none or it is no day. */
+function day(text: string): string | undefined {
+  const m = text.trim().match(/^(\d{1,2}) (January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})\b/);
+  if (!m) return undefined;
+  const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].indexOf(m[2]) + 1;
+  const d = new Date(Date.UTC(Number(m[3]), month - 1, Number(m[1])));
+  if (d.getUTCDate() !== Number(m[1])) return undefined;
+  return d.toISOString().slice(0, 10);
+}
+
 /** What is wrong with the notices (docs/notices.md) against the register:
- *  each defect fixed is in the notice its entry names and in no other, and
- *  each defect a notice lists is one. */
-function checkNotices(root: string, noticed: { id: string; notice: string }[], ids: Set<string>): string[] {
+ *  each defect fixed is in the notice its entry names and in no other, no
+ *  open one is in any, each defect a notice lists is one, and each
+ *  emergency fix notice is issued once, with all its parts. */
+function checkNotices(root: string, noticed: { id: string; notice: string }[], ids: Set<string>, open: Set<string>): string[] {
   const file = path.join(root, NOTICES);
+  if (!fs.existsSync(file)) return [`${NOTICES} is not there.`];
   const problems: string[] = [];
-  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  // Each notice: an emergency fix notice by its Defects line, a general update by its list.
+  const text = fs.readFileSync(file, 'utf8');
   const lists = new Map<string, string[]>();
   for (const sec of text.split(/^(?=##+ )/m)) {
     const efn = sec.match(/^### (EFN-\d+): /);
     const update = sec.match(/^## (Changes in the next general update|General update (\S+))\s*$/m);
-    if (efn) lists.set(efn[1], sec.match(/^- \*\*Defects:\*\* (.*)$/m)?.[1].match(/D-\d+/g) ?? []);
-    else if (update) lists.set(update[2] ? `general update ${update[2]}` : 'the next general update', sec.match(/^- (D-\d+):/gm)?.map((l) => l.slice(2, -1)) ?? []);
+    if (efn) {
+      if (lists.has(efn[1])) problems.push(`${efn[1]} is issued twice.`);
+      for (const p of ['Issued', 'Defects', 'What happened', 'What to do']) if (!new RegExp(`^- \\*\\*${p}:\\*\\* \\S`, 'm').test(sec)) problems.push(`${efn[1]} has no ${p}.`);
+      const line = sec.match(/^- \*\*Defects:\*\* (.*)$/m)?.[1].trim() ?? '';
+      if (line && !/^D-\d+(, D-\d+)*\.$/.test(line)) problems.push(`${efn[1]}'s Defects is not a list of defects, as "D-2, D-6.".`);
+      lists.set(efn[1], line.match(/D-\d+/g) ?? []);
+    } else if (update) lists.set(update[2] ? `general update ${update[2]}` : 'the next general update', sec.match(/^- (D-\d+):/gm)?.map((l) => l.slice(2, -1)) ?? []);
   }
   for (const { id, notice } of noticed) {
     const listed = lists.get(notice);
@@ -248,7 +265,10 @@ function checkNotices(root: string, noticed: { id: string; notice: string }[], i
     else if (!listed.includes(id)) problems.push(notice.startsWith('EFN-') ? `${id} is not among the defects of ${notice} in ${NOTICES}.` : `${id} is not listed in the changes of ${notice} in ${NOTICES}.`);
     for (const [other, l] of lists) if (other !== notice && l.includes(id)) problems.push(`${id} is in another notice than its own: ${other}.`);
   }
-  for (const [n, l] of lists) for (const id of l) if (!ids.has(id)) problems.push(`${NOTICES} lists ${id}, which is no defect (in ${n}).`);
+  for (const [n, l] of lists) for (const id of l) {
+    if (!ids.has(id)) problems.push(`${NOTICES} lists ${id}, which is no defect (in ${n}).`);
+    else if (open.has(id)) problems.push(`${id} is open, so no notice lists it (${n} does).`);
+  }
   return problems;
 }
 
@@ -263,6 +283,7 @@ export function checkDefects(root: string): { problems: string[]; entries: numbe
   const entries = [...register.matchAll(/^### (D-\d+): (.*)$/gm)];
   const seen = new Set<string>();
   const noticed: { id: string; notice: string }[] = [];
+  const open = new Set<string>();
   entries.forEach((m, k) => {
     const id = m[1];
     if (seen.has(id)) problems.push(`${id} is entered twice.`);
@@ -271,6 +292,8 @@ export function checkDefects(root: string): { problems: string[]; entries: numbe
     const body = register.slice(m.index!, k + 1 < entries.length ? entries[k + 1].index : undefined);
     const part = (p: string) => body.match(new RegExp(`^- \\*\\*${p}:\\*\\* (.*)$`, 'm'))?.[1].trim() ?? '';
     for (const p of PARTS) if (!part(p)) problems.push(`${id} has no ${p}.`);
+    for (const p of PARTS) if ((body.match(new RegExp(`^- \\*\\*${p}:\\*\\* `, 'gm')) ?? []).length > 1) problems.push(`${id} has ${p} twice.`);
+    const found = day(part('Found'));
     const test = part('Test').match(/^`([^`]+)` \(`([^`]+)`\)(.*)$/);
     if (!test) problems.push(`${id}'s Test does not name a test and its file: \`<name>\` (\`<file>\`).`);
     else {
@@ -288,29 +311,48 @@ export function checkDefects(root: string): { problems: string[]; entries: numbe
     const told = part('Reporter told');
     const verified = part('Verified by');
     const notice = part('Notice');
-    const reporter = part('Reported by').replace(/[.,;:].*$/, '');
+    const reporter = part('Reported by').replace(/[.,;:(].*$/, '').trim();
+    const developer = /\bdeveloper\b/i.test(reporter);
     if (status === 'open.') {
+      open.add(id);
       if (fixedBy !== 'not yet.') problems.push(`${id} is open, so it is fixed by "not yet.".`);
       if (told !== 'not yet.' || verified !== 'not yet.' || notice !== 'not yet.') problems.push(`${id} is open, so its reporter is told nothing yet, it is verified by "not yet." and its notice is "not yet.".`);
     } else if (status === 'fixed.' || status === 'closed.') {
       if (fixedBy === 'not yet.' || fixedBy.split(/\s+/).length < 3) problems.push(`${id} is ${status.slice(0, -1)}, so it says what fixed it.`);
       if (told === 'not yet.') problems.push(`${id} is ${status.slice(0, -1)}, so its reporter is told of the fix: when, and how.`);
+      else {
+        const toldOn = day(told);
+        if (!toldOn) problems.push(`${id}'s Reporter told does not start with a day, as "28 December 2026, by …".`);
+        else if (found && toldOn < found) problems.push(`${id}'s reporter was told before it was found.`);
+      }
+      if (part('How to verify').split(/\s+/).length < 3) problems.push(`${id}'s How to verify does not say how: steps its reporter can follow.`);
       if (status === 'fixed.' && verified !== 'not yet.') problems.push(`${id} is fixed, so it is not yet verified, or it is closed.`);
       if (status === 'closed.') {
         const who = verified.split(',')[0].trim();
-        if (verified === 'not yet.' || !/^[^,]+, \d{1,2} \w+ \d{4}: \S/.test(verified)) problems.push(`${id} is closed, so it is verified: "<who>, <date>: <what they did>".`);
-        else if (reporter === 'the developer') { if (who !== 'the owner') problems.push(`${id}: the developer found it, so it is verified by the owner, not by whoever fixed it.`); }
-        else if (who !== reporter) problems.push(`${id} is verified by its reporter, ${reporter}.`);
+        const on = day(verified.slice(verified.indexOf(',') + 1));
+        if (verified === 'not yet.') problems.push(`${id} is closed, so it is verified: "<who>, <day>: <what they did>".`);
+        else if (!on || !/:\s+\S/.test(verified)) problems.push(`${id}'s Verified by does not start with who and a day: "<who>, 28 December 2026: <what they did>".`);
+        else {
+          if (found && on < found) problems.push(`${id} was verified before it was found.`);
+          if (developer) { if (who !== 'the owner') problems.push(`${id}: the developer found it, so it is verified by the owner, not by whoever fixed it.`); }
+          else if (who !== reporter) problems.push(`${id} is verified by its reporter, ${reporter}.`);
+          if (/review/i.test(who)) {
+            const record = verified.match(/\bdocs\/reviews\/[\w.-]+\.md\b/)?.[0];
+            if (!record) problems.push(`${id} is verified by a reviewer, so it names the review's record under docs/reviews/.`);
+            else if (!fs.existsSync(path.join(root, record))) problems.push(`${id}'s verification names ${record}, which is not there.`);
+          }
+        }
       }
       const n = notice.match(/^(EFN-\d+|the next general update|general update \S+)\.$/)?.[1];
       if (!n) problems.push(`${id}'s notice is not EFN-<n>, the next general update or general update <version>.`);
       else {
         if (severity === 'critical.' && !n.startsWith('EFN-')) problems.push(`${id} is critical, so its notice is an emergency fix notice, EFN-<n>.`);
+        if (severity !== 'critical.' && n.startsWith('EFN-')) problems.push(`An emergency fix notice is for a critical defect: ${id} is ${severity.slice(0, -1)}.`);
         noticed.push({ id, notice: n });
       }
     } else problems.push(`${id}'s status is not open, fixed or closed.`);
   });
-  problems.push(...checkNotices(root, noticed, seen));
+  problems.push(...checkNotices(root, noticed, seen, open));
   for (const t of all) {
     const id = t.name.match(/^(D-\d+): /)?.[1];
     if (id && !seen.has(id)) problems.push(`The test "${t.name}" (${t.file}) has no entry ${id} in the register.`);

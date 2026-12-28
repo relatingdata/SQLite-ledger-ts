@@ -167,14 +167,42 @@ test('D-8: a read changes nothing, so none is recorded: a contact\'s credit stat
   await ok('listJournalEntries', B, 'Actual', '', '');
   await ok('listBusinessCurrencies', B);
   assert.equal(await ok('stopRecording'), 'ok,false');
-  // What falls due is posted by the system, each day: twice over, the second time nothing.
-  assert.equal(await ok('postAllDue'), 'ok');
-  assert.equal(await ok('postAllDue'), 'ok');
+  // What falls due is posted by the system, each day (the server's own call, with no session): no user may make it.
+  assert.deepEqual(await call(token, 'postAllDue'), { status: 401, body: 'error,"Only the system posts what falls due, each day."' });
+  // Made with no session, as the server makes it, it posts in every business and lists no ledger as failed.
+  assert.equal((await call(undefined, 'postAllDue')).body, 'ok\nbusiness,ledger,reason\n');
   // The recording opens with the session's business and ledger; anything after it is a change.
   const recorded = fs.readFileSync(recording, 'utf8').slice(before).split('\n').filter((l) => l.startsWith('"Call"')).slice(1);
   // The recording file is the user's, shared with the other tests: left as it was found.
   fs.writeFileSync(recording, fs.readFileSync(recording, 'utf8').slice(0, before));
   assert.deepEqual(recorded, [], 'a read changed the books');
+});
+
+test('no call named get or list, nor any declared to change nothing, changes a business just made, called with blank values or the business\'s own names (D-8, review 1 of the defect lifecycle)', async () => {
+  const token = await signIn();
+  const B = 'Fresh AU';
+  for (const [name, ...values] of [['createBusiness', B, '2026-27', 'sole trader', 'AUD', '', ''], ['switchSession', B, 'Actual'], ['createContact', 'Sea Co', 'Provider'],
+    ['createContact', 'Cust Co', 'Customer'], ['createAndConfigureLocation', '', 'Store'], ['createUncategorizedItem', '', 'Milk']]) {
+    assert.equal((await call(token, name, ...values)).status, 200, name);
+  }
+  const entities = fs.readFileSync(path.join(import.meta.dirname, '../../application/application.entities'), 'utf8');
+  const reads = entities.split(/\n(?=      \()/).flatMap((block) => {
+    const name = block.match(/^      \(([A-Za-z]+) :Call\b/)?.[1];
+    return name && (/^(get|list)[A-Z]/.test(name) || /^        \(Changes \. (nothing|discarded)\)$/m.test(block)) ? [name] : [];
+  });
+  assert.ok(reads.length > 100 && reads.includes('qualityReview'), `only ${reads.length} reads found`);
+  const wrote: string[] = [];
+  for (const name of reads) {
+    for (const values of [[B, 'Actual'], [], [B], ['Sea Co'], ['Milk'], [B, 'Actual', '2026-07-01', '2026-12-31'], [B, 'Actual', 'Cash and Bank', '2026-12-31']]) {
+      const r = await call(token, name, ...values);
+      if (/would have changed the books/.test(r.body)) wrote.push(`${name}(${values.join(',')})`);
+    }
+  }
+  assert.deepEqual(wrote, []);
+  // A preview shows what it would do, and keeps none of it: the books are as they were.
+  const before = (await call(token, 'getAccounts')).body;
+  assert.equal((await call(token, 'previewTranslation', B, 'Actual', '2026-12-31')).status, 200);
+  assert.equal((await call(token, 'getAccounts')).body, before);
 });
 
 // Verifies: FR-20j.13, FR-20j.19, FR-20j.20

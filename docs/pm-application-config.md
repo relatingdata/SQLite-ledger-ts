@@ -85,6 +85,7 @@ the Call's own name:
 | `Gives` | The reply read as the Record of that name: each field from the column of its name (a table) or from its position (a row), read as its type (`Number(…)` for `number`, `=== 'true'` for `boolean`, `\|\| null` for `string \| null`, empty as `null` for `number \| null`, a cast for any other) |
 | `Field` things | Without `Gives`, the fields the reply is read as, in order, read in the same way; with `Gives`, a field of that `Name` read by its `Parse` expression instead |
 | `Reads` | Instead of all of these, the function that reads the reply, as TypeScript |
+| `Changes` | `nothing` for a call that only reads though not named `get…` or `list…`: the server refuses it if it writes. `discarded` for a preview, run as one transaction that is always taken back (*Core Middleware*, "A read changes nothing") |
 | `Code` | Instead of everything above, the whole client function, as TypeScript |
 
 With none of `Column`, `Gives`, `Field`, `Reads`, the reply is not read.

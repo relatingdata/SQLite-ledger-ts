@@ -37,7 +37,7 @@ function entry(n: number, parts: Partial<Record<string, string>> = {}, heading =
 const NOTICES = 'docs/notices.md';
 const notices = (efn = '', next = '- D-1: something went wrong.') =>
   `# Notices\n\n## Emergency fix notices\n\n${efn}\n## Changes in the next general update\n\n${next}\n`;
-const efn = (n: number, defects: string) => `### EFN-${n}: something went badly wrong\n\n- **Issued:** 28 December 2026.\n- **Defects:** ${defects}.\n- **What to do:** check the records.\n\n`;
+const efn = (n: number, defects: string) => `### EFN-${n}: something went badly wrong\n\n- **Issued:** 28 December 2026.\n- **Defects:** ${defects}.\n- **What happened:** something went badly wrong.\n- **What to do:** check the records.\n\n`;
 
 /** A scratch repository: the chapter with these entries, the notices, and these test files. */
 function repo(entries: string[], files: Record<string, string>): string {
@@ -45,7 +45,11 @@ function repo(entries: string[], files: Record<string, string>): string {
   for (const d of ['docs', 'backend/test', 'backend/scripts', 'frontend/test', 'scripts', 'shared-fixtures/tests']) fs.mkdirSync(path.join(root, d), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/pm-quality-and-change-control.md'), ['# Quality and Change Control', '', '## The defect register', '', ...entries].join('\n'));
   fs.writeFileSync(path.join(root, NOTICES), notices());
-  for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(root, f), text);
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    if (f === NOTICES && text === '') fs.rmSync(path.join(root, f));
+    else fs.writeFileSync(path.join(root, f), text);
+  }
   return root;
 }
 
@@ -125,14 +129,14 @@ test('D-5: the defect gate refuses a defect test commented out, skipped, conditi
 test('check-defects follows a defect from its filing to its closing: its reporter told of the fix, the fix verified by them, and a notice of it', () => {
   // Open, fixed and closed as they should be.
   assert.deepEqual(problems([entry(1, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.', Notice: 'not yet.' })], { [FILE]: runs, [NOTICES]: notices('', '') }), []);
-  assert.deepEqual(problems([entry(1, { Status: 'closed.', 'Verified by': 'the independent reviewer, 28 December 2026: ran the test and the steps.' })], { [FILE]: runs }), []);
+  assert.deepEqual(problems([entry(1, { Status: 'closed.', 'Verified by': 'the independent reviewer, 28 December 2026, in docs/reviews/v.md: ran the test and the steps.' })], { [FILE]: runs, 'docs/reviews/v.md': '# A review\n' }), []);
   // One the developer found is verified by the owner, not by the one who fixed it.
   assert.deepEqual(problems([entry(1, { 'Reported by': 'the developer.', Status: 'closed.', 'Verified by': 'the owner, 29 December 2026: ran make test.' })], { [FILE]: runs }), []);
   // A critical one has an emergency fix notice.
   assert.deepEqual(problems([entry(1, { Severity: 'critical.', Notice: 'EFN-1.' })], { [FILE]: runs, [NOTICES]: notices(efn(1, 'D-1'), '') }), []);
 
-  const refused = (why: RegExp, parts: Partial<Record<string, string>>, notes = notices()) => {
-    const p = problems([entry(1, parts)], { [FILE]: runs, [NOTICES]: notes });
+  const refused = (why: RegExp, parts: Partial<Record<string, string>>, notes = notices(), more: Record<string, string> = {}, extra = '') => {
+    const p = problems([entry(1, parts) + extra], { [FILE]: runs, [NOTICES]: notes, ...more });
     assert.notDeepEqual(p, [], `not refused: ${why}`);
     for (const one of p) assert.match(one, why, p.join(' | '));
   };
@@ -141,13 +145,34 @@ test('check-defects follows a defect from its filing to its closing: its reporte
   refused(/is fixed, so it is not yet verified, or it is closed/, { 'Verified by': 'the independent reviewer, 28 December 2026: ran it.' });
   refused(/is closed, so it is verified/, { Status: 'closed.' });
   refused(/is verified by its reporter, the independent reviewer/, { Status: 'closed.', 'Verified by': 'Bob, 28 December 2026: ran it.' });
+  for (const developer of ['developer.', 'The developer.', 'the developer (Claude).']) {
+    refused(/the developer found it, so it is verified by the owner/, { 'Reported by': developer, Status: 'closed.', 'Verified by': `${developer.replace(/\.$/, '')}, 28 December 2026: ran it.` });
+  }
+  // A reviewer is a role: the record of the review that verified it is named, and is there.
+  refused(/is verified by a reviewer, so it names the review's record under docs\/reviews\//, { Status: 'closed.', 'Verified by': 'the independent reviewer, 28 December 2026: ran it.' });
+  refused(/names docs\/reviews\/none\.md, which is not there/, { Status: 'closed.', 'Verified by': 'the independent reviewer, 28 December 2026, in docs/reviews/none.md: ran it.' });
+  // Dates that are days, in order; parts that say something; each part once.
+  refused(/'s Verified by does not start with who and a day/, { Status: 'closed.', 'Verified by': 'the independent reviewer, 99 Smarch 0000, in docs/reviews/v.md: ran it.' }, notices(), { 'docs/reviews/v.md': '#\n' });
+  refused(/was verified before it was found/, { Status: 'closed.', 'Verified by': 'the independent reviewer, 1 January 2026, in docs/reviews/v.md: ran it.' }, notices(), { 'docs/reviews/v.md': '#\n' });
+  refused(/'s reporter was told before it was found/, { 'Reporter told': '1 January 2026, by message.' });
+  refused(/'s Reporter told does not start with a day/, { 'Reporter told': 'no.' });
+  refused(/'s How to verify does not say how/, { 'How to verify': 'n/a.' });
+  refused(/has Status twice/, {}, notices(), {}, '- **Status:** closed.\n');
   refused(/the developer found it, so it is verified by the owner/, { 'Reported by': 'the developer.', Status: 'closed.', 'Verified by': 'the developer, 28 December 2026: ran it.' });
   refused(/is open, so its reporter is told nothing yet, it is verified by "not yet\." and its notice is "not yet\."/, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.' }, notices('', ''));
   refused(/is critical, so its notice is an emergency fix notice/, { Severity: 'critical.' }, notices('', '- D-1: something went wrong.'));
   refused(/'s notice is not EFN-<n>, the next general update or general update <version>/, { Notice: 'soon.' }, notices('', ''));
-  refused(/EFN-3 is not in docs\/notices\.md/, { Notice: 'EFN-3.' }, notices('', ''));
-  refused(/is not among the defects of EFN-1|lists D-2, which is no defect/, { Notice: 'EFN-1.' }, notices(efn(1, 'D-2'), ''));
+  refused(/EFN-3 is not in docs\/notices\.md/, { Severity: 'critical.', Notice: 'EFN-3.' }, notices('', ''));
+  refused(/is not among the defects of EFN-1|lists D-2, which is no defect/, { Severity: 'critical.', Notice: 'EFN-1.' }, notices(efn(1, 'D-2'), ''));
   refused(/is not listed in the changes of the next general update/, {}, notices('', ''));
   refused(/D-1 is in another notice than its own/, {}, notices(efn(1, 'D-1')));
   refused(/docs\/notices\.md lists D-9, which is no defect/, {}, notices('', '- D-1: something went wrong.\n- D-9: another.'));
+  // The notices say only what is so.
+  refused(/D-1 is open, so no notice lists it/, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.', Notice: 'not yet.' });
+  refused(/D-1 is open, so no notice lists it/, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.', Notice: 'not yet.' }, notices(efn(1, 'D-1'), ''));
+  refused(/An emergency fix notice is for a critical defect: D-1 is minor/, { Notice: 'EFN-1.' }, notices(efn(1, 'D-1'), ''));
+  refused(/EFN-1 has no What to do/, { Severity: 'critical.', Notice: 'EFN-1.' }, notices(efn(1, 'D-1').replace(/- \*\*What to do:\*\*.*\n/, ''), ''));
+  refused(/EFN-1's Defects is not a list of defects/, { Severity: 'critical.', Notice: 'EFN-1.' }, notices(efn(1, 'D-1').replace('D-1.', 'none (not D-1).'), ''));
+  refused(/EFN-1 is issued twice/, { Severity: 'critical.', Notice: 'EFN-1.' }, notices(efn(1, 'D-1') + efn(1, 'D-1'), ''));
+  refused(/docs\/notices\.md is not there/, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.', Notice: 'not yet.' }, '');
 });

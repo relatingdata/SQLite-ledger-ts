@@ -77,7 +77,7 @@ all seven steps, and `main` is protected on GitHub.
 | 2. A failing test first | People, and the pull request's history: the failing test is committed and pushed before its code, and the run of continuous integration on that commit shows it fail. For a defect, `check-defects` requires its test to exist and its entry to say how it was seen to fail. |
 | 3. The code | The tests of step 2, which pass only once it does what they test. |
 | 4. The whole system again | Continuous integration, on every push and pull request: `make test`, and every standalone test in the browser. The pre-commit hook runs `make check-manual` only, and can be skipped. |
-| 5. A branch and a pull request | GitHub's protection of `main`, a setting of the repository its owner keeps: a pull request required, the `check` run required to pass, administrators included, no force pushes. Until it is set, only people. |
+| 5. A branch and a pull request | GitHub's protection of `main`, a setting of the repository its owner keeps: a pull request required, the `check` and `browser` runs required to pass, administrators included, no force pushes. Until it is set, only people. |
 | 6. An independent review | People: the pull request template and the reports under docs/reviews/. |
 | 7. Approval | The owner's merge, which GitHub records with who merged and when. |
 
@@ -265,10 +265,9 @@ each to be done as its own change:
   qualification); installation qualification from
   `installation-check.csv`; performance qualification scripts for a
   user to run on their own data.
-- **Reads named otherwise.** Calls that only read but are not named
-  `get…` or `list…` (`currencyShortfall`, `proposeAllocation`, the
-  previews) are not guarded by the server (D-8): to be renamed, or
-  declared as reads.
+- **Calls only swept.** 48 reads are made only by the read sweep
+  (*Testing: end to end*, "Every call tested"), which shows they change
+  nothing but not that what they return is right: each to have a test.
 - **Problems reported from inside the system.** A user to lodge a
   ticket from any page, the server filing it as an issue in the
   repository on GitHub (and keeping it if GitHub cannot be reached), with
@@ -325,7 +324,7 @@ each to be done as its own change:
 - **Reported by:** the independent reviewer.
 - **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
 - **How to verify:** on a fresh clone, run `make test`: it passes, and the run writes the calls log; the test D-3 passes (`make test-unit-core`).
-- **Verified by:** the independent reviewer, 28 December 2026: in a fresh clone (no backend/data), read `server:called` (it makes the log's folder, and a failed write fails the call inside `run`'s try), ran the D-3 test and saw it pass, saw it fail with the folder's making taken out, and pass again once it was put back.
+- **Verified by:** the independent reviewer, 28 December 2026, in docs/reviews/defect-verification-1.md: in a fresh clone (no backend/data), read `server:called` (it makes the log's folder, and a failed write fails the call inside `run`'s try), ran the D-3 test and saw it pass, saw it fail with the folder's making taken out, and pass again once it was put back.
 - **Notice:** the next general update.
 - **Status:** closed.
 
@@ -341,7 +340,7 @@ each to be done as its own change:
 - **Reported by:** the independent reviewer.
 - **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
 - **How to verify:** run the test D-4 (`make test-unit-core`): a refused cash sale leaves `sell` out of the posting-rules log.
-- **Verified by:** the independent reviewer, 28 December 2026: read `loader:compile` (each posting rule's body runs before `loader:posted`), ran the D-4 test and saw it pass, saw it fail with "the refused sale was logged as posted" with `loader:posted` moved back before the body, and pass again once restored.
+- **Verified by:** the independent reviewer, 28 December 2026, in docs/reviews/defect-verification-1.md: read `loader:compile` (each posting rule's body runs before `loader:posted`), ran the D-4 test and saw it pass, saw it fail with "the refused sale was logged as posted" with `loader:posted` moved back before the body, and pass again once restored.
 - **Notice:** the next general update.
 - **Status:** closed.
 
@@ -357,7 +356,7 @@ each to be done as its own change:
 - **Reported by:** the independent reviewer.
 - **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
 - **How to verify:** run `make test-unit-gates`; then, on a scratch copy, comment out, skip or put behind an `if` a test D-<n> and see `make check-defects` fail.
-- **Verified by:** the independent reviewer, 28 December 2026: in a fresh clone ran the gate's unit tests (all pass), then made the D-1 test commented out (by `//` and by `/* */`), `test.skip`, behind `if (process.env.X)` and `if (true)`, given `{ skip: true }`, and calling `t.skip()`, and ran `check-defects` each time: it failed each time naming D-1, and passed once the test was restored.
+- **Verified by:** the independent reviewer, 28 December 2026, in docs/reviews/defect-verification-1.md: in a fresh clone ran the gate's unit tests (all pass), then made the D-1 test commented out (by `//` and by `/* */`), `test.skip`, behind `if (process.env.X)` and `if (true)`, given `{ skip: true }`, and calling `t.skip()`, and ran `check-defects` each time: it failed each time naming D-1, and passed once the test was restored.
 - **Notice:** the next general update.
 - **Status:** closed.
 
@@ -389,9 +388,9 @@ each to be done as its own change:
 - **Reported by:** the independent reviewer.
 - **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
 - **How to verify:** on a fresh clone with its dependencies installed (`make install`), run `make test-unit-core`: it builds the server and the generator and its tests pass; and run `make test-unit-gates`.
-- **Verified by:** not yet.
+- **Verified by:** the independent reviewer, 28 December 2026, in docs/reviews/defect-lifecycle-review-1.md: in a fresh clone with nothing built, ran `make test-unit-core`, which compiled the core, the server and every generator module and passed all its tests, and `make test-unit-gates`, all passing; then, with 7f2ace8's Makefile change reverted, saw the D-7 test fail with "the server is not built", and with only the generator's variables moved back below `dev`, with "the generator is not built".
 - **Notice:** the next general update.
-- **Status:** fixed.
+- **Status:** closed.
 
 ### D-8: a read could change the books: opening a contact made its account, and the reports and listings made what they did not find or posted what had fallen due
 
@@ -401,7 +400,7 @@ each to be done as its own change:
 - **Cause:** the lookups (`contact-account`, `chart-account`, `accounts-root`, `branch`, `cash-at-bank` and the ledgers' registers) make what they do not find, and reads used them; and posting what was due was done by whoever listed it.
 - **Impact on records:** none wrong in amount. An account or register may have been made by a read, with its maker recorded as the user reading; postings of what fell due were made by whoever read a listing first, on that day. Nothing needs undoing: these are what the system now makes at a ledger's making and posts each day itself.
 - **Test:** `D-8: a read changes nothing, so none is recorded: a contact's credit status, the cash flow forecast, a currency shortfall, the reports and the listings that posted what had fallen due; that is posted by the system each day` (`backend/test/core-api.test.ts`), which records the reads and finds nothing recorded; seen to fail with the credit status and the cash flow forecast recorded, then, once `server.erl` refused every read that writes, with the trial balance, the accounts, gross profit, the cash flow statement, the reconcilable accounts, accruals, prepayments, loans and income tax each refused across the unit tests.
-- **Fixed by:** `server.erl` runs every call named `get…` or `list…` as one transaction and refuses it if it changed anything (`invoke`, `reads`). Each ledger's registers are made with it (`make-ledger-registers`). Reads find without making (`existing-accounts-root`, `existing-chart-account`, `existing-cash-at-bank`, `existing-contact-account`, `things-in`, `value-in`). No read posts what is due: the system does, each day, through `postAllDue`, which the server makes when it starts and on each new day (`daily`, `core:system`). A call that reads under another name (`currencyShortfall`, say) is not yet guarded; its lookups are fixed (What is still open).
+- **Fixed by:** `server.erl` runs every call named `get…` or `list…` as one transaction and refuses it if it changed anything (`invoke`, `reads`). Each ledger's registers are made with it (`make-ledger-registers`). Reads find without making (`existing-accounts-root`, `existing-chart-account`, `existing-cash-at-bank`, `existing-contact-account`, `things-in`, `value-in`). No read posts what is due: the system does, each day, through `postAllDue`, which the server makes when it starts and on each new day (`daily`, `core:system`). A call that only reads under another name declares `(Changes . nothing)` and is guarded the same; a preview declares `(Changes . discarded)` and is always taken back (`previewTranslation`, `previewReconciliation`, `previewAssembly`, `previewCloseBooks`, `getReconciliation`). Each business's registers are made with it too (`make-business-branches`). Only the server may make `postAllDue`; a ledger that fails is left for the next day and the others posted (review 1 of the defect lifecycle).
 - **Reported by:** the developer.
 - **Reporter told:** 28 December 2026, by message to the owner in the development session, with how to verify it.
 - **How to verify:** run the test D-8 (`make test-unit-core`); then `make test-steps-browser TEST=contact-persons` several times, each passing; and in the browser open a supplier with nothing owed and see in the accounts that no account was made for it.

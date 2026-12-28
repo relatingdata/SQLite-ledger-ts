@@ -48,14 +48,23 @@ start(Port, Db, Entities) ->
     ok.
 
 %% What falls due each day is posted by the system, not by whoever reads
-%% next (D-8): postAllDue when the server starts, and again on each new
-%% day, checked each hour; one at a time with the users' calls.
+%% next (D-8): postAllDue, with no session (only the server may make it),
+%% when the server starts and again on each new day (UTC), checked each
+%% hour; one at a time with the users' calls. A ledger that fails is
+%% logged and left for the next day; the others are posted.
 daily(Done) ->
-    Today = date(),
+    %% The day as core:today/0 reckons it (UTC), so what falls due on a
+    %% day is posted as that day begins there.
+    {Today, _} = calendar:universal_time(),
     case Today of
         Done -> ok;
         _ -> case one_at_a_time(fun() -> run(<<"postAllDue">>, 0, undefined, [], []) end) of
-                 {200, _} -> ok;
+                 {200, Reply} ->
+                     %% The ledgers whose posting failed, each its own line under the header.
+                     case binary:split(iolist_to_binary(Reply), <<"\n">>, [global, trim]) of
+                         [_, _ | Failed] when Failed =/= [] -> io:format("postAllDue: these ledgers failed and wait for the next day:~n~s~n", [lists:join("\n", Failed)]);
+                         _ -> ok
+                     end;
                  {Status, Reply} -> io:format("postAllDue failed (~p): ~s~n", [Status, iolist_to_binary(Reply)])
              end
     end,
@@ -285,13 +294,19 @@ failure(Status, Message) -> {Status, [<<"error,">>, field(Message)]}.
 %% A call that reads, its name starting get or list, changes nothing: it
 %% runs as one transaction, and if the core's stamp has moved on by its end
 %% it is refused, which takes back all it wrote. The reads kept by
-%% remembered/2 are forgotten then, since a stamp seen inside it may come
-%% again (D-8, docs/pm-quality-and-change-control.md).
+%% remembered/2 are forgotten whenever one fails, refused or not, since a
+%% stamp seen inside it may come again (D-8, docs/pm-quality-and-change-control.md).
 invoke(Name, Args) ->
     Call = fun() -> apply(app, binary_to_atom(<<"call ", Name/binary>>), Args) end,
-    case reads(Name) of
-        false -> Call();
-        true ->
+    case {reads(Name), lists:member(Name, persistent_term:get(dry_calls, []))} of
+        {_, true} ->
+            %% A preview: run as one transaction and always taken back.
+            try core:transaction(core(), fun() -> throw({dry_run, Call()}) end)
+            catch throw:{dry_run, Result} -> ets:delete_all_objects(reads), Result;
+                  Class:Reason:Stack -> ets:delete_all_objects(reads), erlang:raise(Class, Reason, Stack)
+            end;
+        {false, _} -> Call();
+        {true, _} ->
             try core:transaction(core(), fun() ->
                                                  Stamp = core:stamp(core()),
                                                  Result = Call(),
@@ -301,14 +316,18 @@ invoke(Name, Args) ->
                                                                             " would have changed the books: refused, and nothing of it kept.">>})
                                                  end
                                          end)
-            catch throw:{refused, _} = Refused -> ets:delete_all_objects(reads), throw(Refused)
+            catch Class:Reason:Stack -> ets:delete_all_objects(reads), erlang:raise(Class, Reason, Stack)
             end
     end.
 
-%% Whether a call only reads: its name is get or list and a capital.
+%% A call declared `(Changes . discarded)`, a preview, runs as it would
+%% and is always taken back, so it shows what it would do and keeps none.
+%%
+%% Whether a call only reads: its name is get or list and a capital, or
+%% it is declared `(Changes . nothing)` (loader:reads_only/2).
 reads(<<"get", C, _/binary>>) when C >= $A, C =< $Z -> true;
 reads(<<"list", C, _/binary>>) when C >= $A, C =< $Z -> true;
-reads(_) -> false.
+reads(Name) -> lists:member(Name, persistent_term:get(read_calls, [])).
 
 %% --- the CSV of the protocol ---------------------------------------------------------
 

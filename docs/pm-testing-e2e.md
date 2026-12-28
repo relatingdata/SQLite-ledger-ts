@@ -734,17 +734,25 @@ only shrinks. Checked twice, by `make check-calls-tested`
   (`backend/data/calls-used.log`; `server:called` writes each call's
   name as it is made) through the unit tests, the standalone tests and
   the tutorials: a call the run did not make must be listed, and a
-  listed call it made must come off the list.
+  listed call it made must come off the list. A call only the read sweep
+  makes (D-8) goes on a second list, of calls swept: the sweep shows it
+  changes nothing, not that what it returns is right. Each swept call must
+  be made by the run, and no call may be on both lists.
 
 Calls not tested yet:
 
 <!-- untested-calls -->
-Made only by the browser tests (make test-steps-browser), not by make test (82): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `createPosTerminal`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `getActiveLedger`, `getAgedSummary`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getContact`, `getCounterpartyHistory`, `getEmployeeSchedule`, `getHealth`, `getHierarchy`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getInvoiceById`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgers`, `getOrganizationChart`, `getPosTerminals`, `getProductShapes`, `getProfitAndLossComparison`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getTerminalDrawers`, `getTrialBalanceComparison`, `getUserRoleMatrix`, `getVocabularyWords`, `importStatement`, `issueToJob`, `listAddressBindings`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listContactPersonTypes`, `listFbtPrototypes`, `listItems`, `listStagedPayments`, `listTaxCodes`, `listUnshippedDispatches`, `lookupByUpc`, `markDelivered`, `openAccount`, `postBankItems`, `previewAssembly`, `previewReconciliation`, `proposeAllocation`, `recordShipment`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setItemLocationLevels`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
+Made only by the browser tests (make test-steps-browser), not by make test (34): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `createPosTerminal`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `importStatement`, `issueToJob`, `markDelivered`, `openAccount`, `postBankItems`, `recordShipment`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setItemLocationLevels`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
 
 Served, but made by no screen, step or test: candidates to remove (6): `createCustomer`, `createManufacturer`, `createProvider`, `postARReceipt`, `receiveItems`, `stageARReceipt`.
 
 Made by a screen or a step, but by no test (2): `createHierarchyValueWithin`, `openStorageContainer`.
 <!-- /untested-calls -->
+
+Made only by the read sweep (D-8), which calls every `get…` and `list…` call, and every call declared `Changes`, on a business just made and sees that it changes nothing; no test yet checks what they return (48):
+<!-- swept-calls -->
+`getActiveLedger`, `getAgedSummary`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getContact`, `getCounterpartyHistory`, `getEmployeeSchedule`, `getHealth`, `getHierarchy`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getInvoiceById`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgers`, `getOrganizationChart`, `getPosTerminals`, `getProductShapes`, `getProfitAndLossComparison`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getTerminalDrawers`, `getTrialBalanceComparison`, `getUserRoleMatrix`, `getVocabularyWords`, `listAddressBindings`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listContactPersonTypes`, `listFbtPrototypes`, `listItems`, `listStagedPayments`, `listTaxCodes`, `listUnshippedDispatches`, `lookupByUpc`, `previewAssembly`, `previewReconciliation`, `proposeAllocation`.
+<!-- /swept-calls -->
 
 `make test` runs `make test-steps`. In the browser (`run-step-tests.ts
 ui`), a session step is made in the page and through the frontend API,

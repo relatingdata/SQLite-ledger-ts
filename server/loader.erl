@@ -102,6 +102,12 @@ compile(Store) ->
             missing(Bin),
             persistent_term:put(calls, maps:from_list(
                 [{Name, {length(Args), Open}} || {Name, {Args, _}, Open} <- Calls])),
+            %% The calls declared to only read, `(Changes . nothing)`: the
+            %% server refuses one that writes, as it does a get or list (D-8).
+            persistent_term:put(read_calls, changing(Store, App, <<"nothing">>)),
+            %% And those whose changes are thrown away, `(Changes . discarded)`:
+            %% a preview, run as it would be and nothing of it kept.
+            persistent_term:put(dry_calls, changing(Store, App, <<"discarded">>)),
             io:format("Compiled ~p functions, ~p posting rules and ~p calls.~n", [length(Functions), length(Postings), length(Calls)]),
             ok;
         Failed ->
@@ -146,6 +152,14 @@ missing(Bin) ->
      || {M, F, A} <- Imports, M =/= erlang, code:ensure_loaded(M) =:= {module, M} orelse true,
         not erlang:function_exported(M, F, A)],
     ok.
+
+%% The names of the calls declared `(Changes . WHAT)`.
+changing(Store, App, What) ->
+    case 'app-entities':child(Store, App, <<"Calls">>) of
+        undefined -> [];
+        B -> [N || E <- children(Store, B), 'app-entities':value(Store, E, <<"Changes">>) =:= What,
+                   N <- ['app-entities':name(Store, E)]]
+    end.
 
 %% The entities under Application/BRANCH holding code: {Name, {Args, Body}, Open}.
 coded(Store, App, Branch) ->

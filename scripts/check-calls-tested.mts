@@ -28,9 +28,18 @@ const manual = read('docs/pm-testing-e2e.md');
 const block = /<!-- untested-calls -->\n([\s\S]*?)<!-- \/untested-calls -->/.exec(manual);
 if (!block) throw new Error('docs/pm-testing-e2e.md has no <!-- untested-calls --> list.');
 const listed = [...block[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+// The calls only the read sweep makes (D-8): each is made, and seen to change
+// nothing, but no test yet checks what it returns.
+const sweptBlock = /<!-- swept-calls -->\n([\s\S]*?)<!-- \/swept-calls -->/.exec(manual);
+if (!sweptBlock) throw new Error('docs/pm-testing-e2e.md has no <!-- swept-calls --> list.');
+const swept = [...sweptBlock[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
 const failures: string[] = [];
 for (const name of listed) if (!callSet.has(name)) failures.push(`listed as untested, but no call is named ${name}`);
+for (const name of swept) {
+  if (!callSet.has(name)) failures.push(`listed as swept, but no call is named ${name}`);
+  if (listed.includes(name)) failures.push(`${name} is listed both as untested and as swept`);
+}
 
 const logFile = process.argv[2];
 let tested: Set<string>;
@@ -39,7 +48,9 @@ if (logFile) {
   tested = new Set(fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean));
   how = 'made during the run';
   for (const name of listed)
-    if (tested.has(name)) failures.push(`${name} is tested now: take it off the list of calls not tested yet`);
+    if (tested.has(name)) failures.push(`${name} is made now: take it off the list of calls not tested yet (to the swept list if only the read sweep makes it)`);
+  for (const name of swept)
+    if (!tested.has(name)) failures.push(`${name} is listed as swept, but no test made it`);
 } else {
   const fnOf = new Map<string, string>();
   for (const s of loadScreens().values()) if (s.api_function) fnOf.set(s.screen_name, s.api_function);
@@ -63,11 +74,11 @@ if (logFile) {
   how = 'named by a test';
 }
 
-const untested = calls.filter((c) => !tested.has(c));
+const untested = calls.filter((c) => !tested.has(c) && !(how === 'named by a test' && swept.includes(c)));
 for (const name of untested)
   if (!listed.includes(name)) failures.push(`${name} is made by no test (${how}) and is not listed as untested`);
 
-console.log(`${calls.length} calls: ${calls.length - untested.length} ${how}, ${listed.length} listed as not tested yet.`);
+console.log(`${calls.length} calls: ${calls.length - untested.length} ${how} (${swept.length} of them only by the read sweep), ${listed.length} listed as not tested yet.`);
 if (failures.length > 0) {
   console.error(failures.join('\n'));
   process.exit(1);

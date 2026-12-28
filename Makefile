@@ -352,6 +352,7 @@ ensure-servers: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	  echo "starting backend..."; \
 	  ( setsid nohup $(BACKEND_ERL) -eval "server:main()" > /tmp/sql-ledger-ts-backend.log 2>&1 < /dev/null & echo $$! > $(BACKEND_PID) ); \
 	  for i in $$(seq 1 60); do curl -sf --data-binary getHealth http://localhost:3001/api/call > /dev/null 2>&1 && break; sleep 1; done; \
+	  curl -sf --data-binary getHealth http://localhost:3001/api/call > /dev/null 2>&1 || { echo "the backend did not start:"; tail -20 /tmp/sql-ledger-ts-backend.log; exit 1; }; \
 	fi
 	@if $(FRONTEND_HEALTHY); then \
 	  echo "frontend already healthy, reusing (pid $$(cat $(FRONTEND_PID)))"; \
@@ -359,6 +360,7 @@ ensure-servers: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	  echo "starting frontend..."; \
 	  ( cd frontend && setsid nohup $(RUN_NPM_SCRIPT) dev > /tmp/sql-ledger-ts-frontend.log 2>&1 < /dev/null & echo $$! > $(FRONTEND_PID) ); \
 	  for i in $$(seq 1 30); do curl -sf http://localhost:5173 > /dev/null 2>&1 && break; sleep 1; done; \
+	  curl -sf http://localhost:5173 > /dev/null 2>&1 || { echo "the frontend did not start:"; tail -20 /tmp/sql-ledger-ts-frontend.log; exit 1; }; \
 	fi
 
 stop-servers:

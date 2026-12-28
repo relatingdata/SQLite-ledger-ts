@@ -20,6 +20,8 @@ const spec = (first = 'A thing is done. [FR-1.1] Another is done too. [FR-1.2]',
 /** The chapter, its backlog of sections not yet numbered. */
 const chapter = (backlog: string[] = ['2. Other things']) =>
   `# Quality and Change Control\n\n## Requirements and their tests\n\n### Sections not yet numbered (${backlog.length})\n\n${backlog.map((b) => `- ${b}`).join('\n')}\n\n## The defect register\n`;
+/** A workflow that runs every standalone test in the browser on every push and pull request. */
+const WORKFLOW = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/check.yml'), 'utf8');
 /** A unit test file's head: node:test's own test. */
 const HEAD = "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n";
 const unit = (verifies = 'FR-1.1', how = 'test') => `${HEAD}// Verifies: ${verifies}\n${how}('the thing is done', async () => { assert.ok(true); });\n`;
@@ -63,7 +65,7 @@ test('check-traceability passes requirements, tests and a matrix that agree', ()
   // A citation may go on over lines, each but the last ending in a comma, a note above it.
   assert.deepEqual(problems({ [UNIT]: `${HEAD}// The thing.\n// Verifies: FR-1.1,\n// FR-1.2\ntest('the thing is done', async () => { assert.ok(true); });\n`, [FIXTURE]: ROW }), []);
   // What it checks only in the browser counts once continuous integration runs the browser tests.
-  const ci = { '.github/workflows/check.yml': 'jobs:\n  browser:\n    steps:\n      - run: make test-steps-browser\n' };
+  const ci = { '.github/workflows/check.yml': WORKFLOW };
   assert.deepEqual(problems({ [FIXTURE]: `# The other thing.\n# Verifies in the browser: FR-1.2\n${ROW}`, ...ci }), []);
   // A standalone test may say what it checks in the browser besides.
   assert.deepEqual(problems({ [FIXTURE]: `# The other thing.\n# Verifies: FR-1.2\n# Verifies in the browser: FR-1.1\n${ROW}"Page Shows","x"\n` }), []);
@@ -163,4 +165,19 @@ test('check-traceability refuses each way requirements, tests and the matrix can
 test('check-traceability counts a tutorial, a numbered ### subsection, and a parent with no text of its own', () => {
   assert.deepEqual(problems({ [FIXTURE]: ROW, [TUTORIAL]: fixture() }), []);
   assert.deepEqual(problems({ [SPEC]: spec() + '\n## 3. Parent\n\n### 3.1 The chart\n\nCharted. [FR-3.1.1]\n', [UNIT]: unit('FR-1.1, FR-3.1.1') }), []);
+});
+
+test('check-traceability counts what is checked only in the browser only while the workflow\'s browser job surely runs every standalone test', () => {
+  const browserOnly = { [FIXTURE]: `# The other thing.\n# Verifies in the browser: FR-1.2\n${ROW}` };
+  const counted = (workflow: string) => !problems({ ...browserOnly, '.github/workflows/check.yml': workflow }).some((p) => /FR-1\.2 is verified by no test/.test(p));
+  assert.ok(counted(WORKFLOW));
+  const job = WORKFLOW.slice(WORKFLOW.indexOf('\n  browser:'));
+  for (const [why, workflow] of [
+    ['the job never runs', WORKFLOW.replace('\n  browser:\n', '\n  browser:\n    if: false\n')],
+    ['its failure is let pass', WORKFLOW.replace('\n  browser:\n', '\n  browser:\n    continue-on-error: true\n')],
+    ['it runs one test only', WORKFLOW.replace('run: make test-steps-browser', 'run: make test-steps-browser TEST=contact-persons')],
+    ['an environment narrows it', WORKFLOW.replace('\n  browser:\n', '\n  browser:\n    env:\n      TEST: contact-persons\n')],
+    ['it is a line in another job', WORKFLOW.replace(job, '') + '      - run: |\n          make test-steps-browser\n'],
+    ['it runs only by hand', WORKFLOW.replace(/^on:\n(  .*\n)+/m, 'on:\n  workflow_dispatch:\n')],
+  ] as [string, string][]) assert.ok(!counted(workflow), why);
 });
