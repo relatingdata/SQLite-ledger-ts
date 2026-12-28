@@ -119,7 +119,9 @@ committed, pushed or merged unnoticed:
 - before every commit, in `githooks/pre-commit`, which `make install`
   enables (`git config core.hooksPath githooks`);
 - on every push and pull request, in `.github/workflows/check.yml`
-  (`make install` and `make test`).
+  (`make install` and `make test`; and beside it a second job, `browser`,
+  which installs Playwright's Chromium and runs every standalone test in
+  the browser, `make test-steps-browser`, its screens' checks included).
 
 `make test` runs the unit tests (`make test-unit`), every standalone
 test and the four tutorials on the Erlang backend, checking every
@@ -145,7 +147,7 @@ when the manual and the code agree.
 | `check-no-python` | No `.py` file, and no build file that invokes python. |
 | `check-calls-tested` | Every call the backend serves is made by a test, or listed as not tested yet in *Testing: End to End*, "Every call tested" (`scripts/check-calls-tested.mts`): here by the tests that name it; in `make test`, by the calls the backend logged (`CALLS_LOG`, `backend/data/calls-used.log`), the list only shrinking. |
 | `check-traceability` | Every requirement numbered in *Functional Specification* is verified by a test that always runs; every test cites only requirements there are; every section is numbered or in the backlog; the traceability matrix (docs/traceability-matrix.md) is as `make traceability` writes it (`scripts/check-traceability.mts`, `scripts/traceability.ts`; its tests, `scripts/check-traceability.test.ts`). |
-| `check-defects` | Every entry of the defect register (*Quality and Change Control*, "The defect register") has all its parts, says how its test was seen to fail, and names a test, `D-<n>: …`, that is a plain `test(…)` at the top of the file it names and is never skipped; and every test, `it` or `describe` named `D-<n>: …` has an entry. The test files are parsed with TypeScript (`scripts/check-defects.mts`, `scripts/defects.ts`; its tests, `scripts/check-defects.test.ts`). |
+| `check-defects` | Every entry of the defect register (*Quality and Change Control*, "The defect register") has all its parts, says how its test was seen to fail, and names a test, `D-<n>: …`, that is a plain `test(…)` at the top of the file it names and is never skipped; and every test, `it` or `describe` named `D-<n>: …` has an entry. Each fixed or closed entry has its reporter told, is verified by its reporter (the owner, for one the developer found) before it is closed, and is in the notice it names in docs/notices.md, an emergency fix notice if it is critical. The test files are parsed with TypeScript (`scripts/check-defects.mts`, `scripts/defects.ts`; its tests, `scripts/check-defects.test.ts`). |
 | `check-specs` | The two specifications, `docs/spec-functional.md` (what the system does) and `docs/spec-implementation.md` (how it is built), name every route and posting rule, and every call, Makefile target, kind and posting rule, as read from `application/application.entities` and the Makefile (`scripts/check-specs.ts`). |
 | `check-step-tests` | No Playwright spec (`*.spec.ts`) and no use of `@playwright/test`; every page of the app is opened by `shared-fixtures/tests/every-page-opens.csv`, and every page it opens exists (`scripts/check-step-tests.ts`; it runs `make generate` first, as some pages are generated). |
 | `check-manual-pictures` | Every picture a chapter shows is taken by a test or tutorial's screenshot column (`scripts/manual-pictures.ts check`). |

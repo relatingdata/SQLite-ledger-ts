@@ -146,6 +146,37 @@ test('D-4: a posting rule whose posting is refused is not logged as posted', asy
   }
 });
 
+test('D-8: a read changes nothing, so none is recorded: a contact\'s credit status, the cash flow forecast, a currency shortfall, the reports and the listings that posted what had fallen due; that is posted by the system each day', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Reads AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createContact', 'Sea Co', 'Provider');
+  const recording = path.join(recordings, 'admin.recording');
+  const before = fs.existsSync(recording) ? fs.readFileSync(recording, 'utf8').length : 0;
+  assert.equal(await ok('startRecording'), 'ok,true');
+  // A contact with nothing owed yet has no account of its own: reading its credit status must not make one.
+  assert.match(await ok('getCreditStatus', 'Sea Co'), /^ok,0,/);
+  await ok('getCashFlowForecast', B, 'Actual', '2026-12-31', '30');
+  await ok('currencyShortfall', B, 'Actual', 'Sea Co', '100');
+  // The reports and listings that made what they did not find, or posted what had fallen due.
+  for (const read of ['getTrialBalance', 'getAccounts', 'getReconcilableAccounts', 'listAccruals', 'listPrepayments', 'listLoans', 'listRecurringJournals', 'listFixedAssets']) await ok(read, B, 'Actual');
+  await ok('getCashFlowStatement', B, 'Actual', '2026-07-01', '2026-12-31');
+  await ok('getGrossProfit', B, 'Actual', '', '', '', '', '');
+  await ok('listJournalEntries', B, 'Actual', '', '');
+  await ok('listBusinessCurrencies', B);
+  assert.equal(await ok('stopRecording'), 'ok,false');
+  // What falls due is posted by the system, each day: twice over, the second time nothing.
+  assert.equal(await ok('postAllDue'), 'ok');
+  assert.equal(await ok('postAllDue'), 'ok');
+  // The recording opens with the session's business and ledger; anything after it is a change.
+  const recorded = fs.readFileSync(recording, 'utf8').slice(before).split('\n').filter((l) => l.startsWith('"Call"')).slice(1);
+  // The recording file is the user's, shared with the other tests: left as it was found.
+  fs.writeFileSync(recording, fs.readFileSync(recording, 'utf8').slice(0, before));
+  assert.deepEqual(recorded, [], 'a read changed the books');
+});
+
 // Verifies: FR-20j.13, FR-20j.19, FR-20j.20
 test('D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned', async () => {
   const token = await signIn();

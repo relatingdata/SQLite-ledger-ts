@@ -43,8 +43,23 @@ start(Port, Db, Entities) ->
     reads = ets:new(reads, [named_table, public, set]),
     {ok, Listen} = gen_tcp:listen(Port, [binary, {packet, http_bin}, {active, false}, {reuseaddr, true}, {nodelay, true}, {backlog, 128}]),
     register(calls, spawn(fun serial/0)),
+    spawn(fun() -> daily(undefined) end),
     spawn(fun() -> accept(Listen) end),
     ok.
+
+%% What falls due each day is posted by the system, not by whoever reads
+%% next (D-8): postAllDue when the server starts, and again on each new
+%% day, checked each hour; one at a time with the users' calls.
+daily(Done) ->
+    Today = date(),
+    case Today of
+        Done -> ok;
+        _ -> case one_at_a_time(fun() -> run(<<"postAllDue">>, 0, undefined, [], []) end) of
+                 {200, _} -> ok;
+                 {Status, Reply} -> io:format("postAllDue failed (~p): ~s~n", [Status, iolist_to_binary(Reply)])
+             end
+    end,
+    receive after 3600000 -> daily(Today) end.
 
 %% Calls run one at a time, in this process: the core is one SQLite
 %% connection, and two calls' transactions must not interleave.
@@ -250,7 +265,7 @@ called(Name) ->
 
 run(Name, Arity, Session, Lines, Values) ->
     Args = lists:sublist(Values ++ lists:duplicate(Arity, <<>>), Arity),
-    try called(Name), apply(app, binary_to_atom(<<"call ", Name/binary>>), [Session, Lines | Args]) of
+    try called(Name), invoke(Name, [Session, Lines | Args]) of
         {row, Row} -> {200, [<<"ok">> | [[$,, field(V)] || V <- Row]]};
         {table, Header, Rows} ->
             {200, [<<"ok\n">>, lists:join($,, [field(H) || H <- Header]), $\n,
@@ -266,6 +281,34 @@ run(Name, Arity, Session, Lines, Values) ->
     end.
 
 failure(Status, Message) -> {Status, [<<"error,">>, field(Message)]}.
+
+%% A call that reads, its name starting get or list, changes nothing: it
+%% runs as one transaction, and if the core's stamp has moved on by its end
+%% it is refused, which takes back all it wrote. The reads kept by
+%% remembered/2 are forgotten then, since a stamp seen inside it may come
+%% again (D-8, docs/pm-quality-and-change-control.md).
+invoke(Name, Args) ->
+    Call = fun() -> apply(app, binary_to_atom(<<"call ", Name/binary>>), Args) end,
+    case reads(Name) of
+        false -> Call();
+        true ->
+            try core:transaction(core(), fun() ->
+                                                 Stamp = core:stamp(core()),
+                                                 Result = Call(),
+                                                 case core:stamp(core()) of
+                                                     Stamp -> Result;
+                                                     _ -> throw({refused, <<"A read changes nothing, but ", Name/binary,
+                                                                            " would have changed the books: refused, and nothing of it kept.">>})
+                                                 end
+                                         end)
+            catch throw:{refused, _} = Refused -> ets:delete_all_objects(reads), throw(Refused)
+            end
+    end.
+
+%% Whether a call only reads: its name is get or list and a capital.
+reads(<<"get", C, _/binary>>) when C >= $A, C =< $Z -> true;
+reads(<<"list", C, _/binary>>) when C >= $A, C =< $Z -> true;
+reads(_) -> false.
 
 %% --- the CSV of the protocol ---------------------------------------------------------
 

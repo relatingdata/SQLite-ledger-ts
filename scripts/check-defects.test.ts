@@ -22,17 +22,29 @@ function entry(n: number, parts: Partial<Record<string, string>> = {}, heading =
     'Impact on records': 'none.',
     Test: `\`D-${n}: the thing is done right\` (\`${FILE}\`); seen to fail with "wrong".`,
     'Fixed by': 'the thing done right in the code.',
+    'Reported by': 'the independent reviewer.',
+    'Reporter told': '28 December 2026, by message.',
+    'How to verify': 'run make test.',
+    'Verified by': 'not yet.',
+    Notice: 'the next general update.',
     Status: 'fixed.',
     ...parts,
   };
   return [heading, '', ...Object.entries(p).map(([k, v]) => `- **${k}:** ${v}`), ''].join('\n');
 }
 
-/** A scratch repository: the chapter with these entries, and these test files. */
+/** The notices: emergency fix notices, and the changes of the next general update. */
+const NOTICES = 'docs/notices.md';
+const notices = (efn = '', next = '- D-1: something went wrong.') =>
+  `# Notices\n\n## Emergency fix notices\n\n${efn}\n## Changes in the next general update\n\n${next}\n`;
+const efn = (n: number, defects: string) => `### EFN-${n}: something went badly wrong\n\n- **Issued:** 28 December 2026.\n- **Defects:** ${defects}.\n- **What to do:** check the records.\n\n`;
+
+/** A scratch repository: the chapter with these entries, the notices, and these test files. */
 function repo(entries: string[], files: Record<string, string>): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sql-ledger-ts-defects-'));
   for (const d of ['docs', 'backend/test', 'backend/scripts', 'frontend/test', 'scripts', 'shared-fixtures/tests']) fs.mkdirSync(path.join(root, d), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/pm-quality-and-change-control.md'), ['# Quality and Change Control', '', '## The defect register', '', ...entries].join('\n'));
+  fs.writeFileSync(path.join(root, NOTICES), notices());
   for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(root, f), text);
   return root;
 }
@@ -108,4 +120,34 @@ test('D-5: the defect gate refuses a defect test commented out, skipped, conditi
   refused('an entry twice', [entry(1), entry(1)], { [FILE]: runs });
   refused('an entry out of order', [entry(2)], { [FILE]: `test('D-2: the thing is done right', async () => {});\n` });
   refused('an entry with a part missing', [entry(1, { Cause: '' })], { [FILE]: runs });
+});
+
+test('check-defects follows a defect from its filing to its closing: its reporter told of the fix, the fix verified by them, and a notice of it', () => {
+  // Open, fixed and closed as they should be.
+  assert.deepEqual(problems([entry(1, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.', Notice: 'not yet.' })], { [FILE]: runs, [NOTICES]: notices('', '') }), []);
+  assert.deepEqual(problems([entry(1, { Status: 'closed.', 'Verified by': 'the independent reviewer, 28 December 2026: ran the test and the steps.' })], { [FILE]: runs }), []);
+  // One the developer found is verified by the owner, not by the one who fixed it.
+  assert.deepEqual(problems([entry(1, { 'Reported by': 'the developer.', Status: 'closed.', 'Verified by': 'the owner, 29 December 2026: ran make test.' })], { [FILE]: runs }), []);
+  // A critical one has an emergency fix notice.
+  assert.deepEqual(problems([entry(1, { Severity: 'critical.', Notice: 'EFN-1.' })], { [FILE]: runs, [NOTICES]: notices(efn(1, 'D-1'), '') }), []);
+
+  const refused = (why: RegExp, parts: Partial<Record<string, string>>, notes = notices()) => {
+    const p = problems([entry(1, parts)], { [FILE]: runs, [NOTICES]: notes });
+    assert.notDeepEqual(p, [], `not refused: ${why}`);
+    for (const one of p) assert.match(one, why, p.join(' | '));
+  };
+  refused(/has no Reported by/, { 'Reported by': '' });
+  refused(/is fixed, so its reporter is told of the fix/, { 'Reporter told': 'not yet.' });
+  refused(/is fixed, so it is not yet verified, or it is closed/, { 'Verified by': 'the independent reviewer, 28 December 2026: ran it.' });
+  refused(/is closed, so it is verified/, { Status: 'closed.' });
+  refused(/is verified by its reporter, the independent reviewer/, { Status: 'closed.', 'Verified by': 'Bob, 28 December 2026: ran it.' });
+  refused(/the developer found it, so it is verified by the owner/, { 'Reported by': 'the developer.', Status: 'closed.', 'Verified by': 'the developer, 28 December 2026: ran it.' });
+  refused(/is open, so its reporter is told nothing yet, it is verified by "not yet\." and its notice is "not yet\."/, { Status: 'open.', 'Fixed by': 'not yet.', 'Reporter told': 'not yet.' }, notices('', ''));
+  refused(/is critical, so its notice is an emergency fix notice/, { Severity: 'critical.' }, notices('', '- D-1: something went wrong.'));
+  refused(/'s notice is not EFN-<n>, the next general update or general update <version>/, { Notice: 'soon.' }, notices('', ''));
+  refused(/EFN-3 is not in docs\/notices\.md/, { Notice: 'EFN-3.' }, notices('', ''));
+  refused(/is not among the defects of EFN-1|lists D-2, which is no defect/, { Notice: 'EFN-1.' }, notices(efn(1, 'D-2'), ''));
+  refused(/is not listed in the changes of the next general update/, {}, notices('', ''));
+  refused(/D-1 is in another notice than its own/, {}, notices(efn(1, 'D-1')));
+  refused(/docs\/notices\.md lists D-9, which is no defect/, {}, notices('', '- D-1: something went wrong.\n- D-9: another.'));
 });

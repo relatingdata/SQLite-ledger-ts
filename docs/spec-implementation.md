@@ -42,7 +42,7 @@ the root `Makefile`.
 | `scripts/` | The gates and generators of documentation |
 | `docs/` | The manuals' chapters (`user-manual-ch*.md`, `pm-*.md`), generated inventories, these two specifications |
 | `githooks/pre-commit` | Runs `make check-manual` |
-| `.github/workflows/check.yml` | `make install`, `make test` on every push and pull request |
+| `.github/workflows/check.yml` | `make install`, `make test` on every push and pull request; beside it, `make test-steps-browser` in Chromium |
 
 ## 3. Storage: three tables
 
@@ -314,8 +314,10 @@ interpreter.
   `recurring-occurrence`. The first takes the template's reference and
   the rest `<reference>-<date>`. Each is related `Recurring Journal` to
   the template and carries any marks the lines function returns. It
-  runs on creation and whenever journals or recurring entries are
-  listed.
+  runs on creation of a schedule, and each day by the system: the server
+  calls `postAllDue` when it starts and on each new day after (checked
+  hourly), posting in every business and ledger as the system
+  (`core:system`, the installer's user). No read posts (D-8).
 - **Computed lines.** `recurring-lines i r k date` returns `#(Lines
   Marks)`. A template related to an `Asset`, a `Loan` or a `Prepayment`
   has its lines computed per occurrence (the year's depreciation, the
@@ -476,7 +478,7 @@ repeated in either front end.
 
 | Level | Target | File(s) | What it tests |
 |---|---|---|---|
-| 1 | `test-unit-gates` | `scripts/check-defects.test.ts`, `scripts/check-traceability.test.ts` | the repository's own gates, on scratch repositories |
+| 1 | `test-unit-gates` | `scripts/check-defects.test.ts`, `scripts/check-traceability.test.ts`, `scripts/makefile.test.ts` | the repository's own gates, on scratch repositories; the Makefile's rules, by dry runs |
 | 2 | `test-unit-frontend` | `frontend/test/*.test.ts` | pure functions |
 | 3 | `test-unit-store` | `application-config.test.ts` | the store and the Lisp form; call parameters match step fields |
 | 4 | `test-unit-core-erlang` | `core_tests.erl` | the four writes and the reads |
@@ -1027,6 +1029,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `posSaleInLedgerSimple` | `businessName`, `locationName`, `ledger`, `itemName`, `quantity`, `unitPriceMinor` | row |
 | `posSalePaidInSimple` | `businessName`, `locationName`, `terminalName`, `paidIn`, `itemName`, `quantity`, `unitPriceMinor`, `transdate` | row |
 | `posSaleSimple` | `businessName`, `locationName`, `itemName`, `quantity`, `unitPriceMinor`, `ledger` | row |
+| `postAllDue` | none | ok: what has fallen due posted in every business, by the system; the server makes it daily |
 | `postAPPayment` | `reference`, `businessName`, `ledger` | row |
 | `postARReceipt` | `reference`, `businessName`, `ledger` | row |
 | `postBankItems` | `businessName`, `ledger`, `account`, `statementDate` | row |

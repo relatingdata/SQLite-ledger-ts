@@ -60,6 +60,13 @@ clean:
 	rm -f docs/programmer-manual.md docs/old/historical-manual.md
 	rm -rf docs/manual-images docs/manual-images-german docs/manual-images-french docs/manual-images-danish docs/manual-images-italian
 
+# The backend's own modules: the server's, and the generator's that read the
+# entities. Defined before any rule names them as prerequisites, since make
+# reads a rule's prerequisites where it reaches the rule (D-7).
+SERVER_BEAMS := server/ebin/server.beam server/ebin/loader.beam
+GENERATOR_LFE := $(CURDIR)/generator/deps/lfe
+GENERATOR_BEAMS := $(patsubst generator/src/%.lfe,generator/ebin/%.beam,$(wildcard generator/src/*.lfe))
+
 dev: generate core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	@echo "Starting backend (:3001) and frontend (:5173) — Ctrl+C stops both."
 	@( \
@@ -111,7 +118,7 @@ tui/.vendor/built: tui/vendor/svelte.patch tui/vendor/svelterm.patch
 # The unit tests in six levels, each building on the one before, so a
 # level runs only once everything beneath it passes (docs/pm-testing-unit.md,
 # "Levels"). check-unit-levels fails on a test file in no level or in two.
-UNIT_GATES    = scripts/check-defects.test.ts scripts/check-traceability.test.ts
+UNIT_GATES    = scripts/check-defects.test.ts scripts/check-traceability.test.ts scripts/makefile.test.ts
 UNIT_FRONTEND = frontend/test/format.test.ts frontend/test/journalGrid.test.ts frontend/test/entityTree.test.ts frontend/test/org-chart-layout.test.ts
 UNIT_STORE    = backend/test/application-config.test.ts
 UNIT_CORE     = backend/test/core-api.test.ts
@@ -145,7 +152,6 @@ core-erlang: core/ebin/core.beam
 # The backend in Erlang (server/): the core, the application's entities
 # loaded into it at startup and their code compiled by LFE, served on
 # /api/call (docs/pm-core-middleware.md, "The backend").
-SERVER_BEAMS := server/ebin/server.beam server/ebin/loader.beam
 BACKEND_ERL = erl -noshell -pa $(CURDIR)/core/ebin $(CURDIR)/core/deps/esqlite/ebin $(CURDIR)/server/ebin $(CURDIR)/generator/ebin $(CURDIR)/generator/deps/lfe/ebin
 
 server/ebin/%.beam: server/%.erl
@@ -158,7 +164,8 @@ backend-erlang: core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 test-unit-core-erlang: test-unit-store core/ebin/core.beam core/ebin/core_tests.beam
 	$(CORE_ERL) -eval "case eunit:test(core_tests, []) of ok -> halt(0); _ -> halt(1) end."
 
-test-unit-core: test-unit-core-erlang
+# Its tests start backends of their own, so it builds them (D-7).
+test-unit-core: test-unit-core-erlang core/ebin/core.beam $(SERVER_BEAMS) $(GENERATOR_BEAMS)
 	cd backend && $(RUN_TEST) $(UNIT_CORE:backend/%=%)
 
 test-unit-calls: test-unit-core
@@ -282,8 +289,6 @@ test-steps-browser: generate
 # ignored by git). See "Application Configuration as Entities" in the
 # Programmer's Manual.
 APPLICATION_CONFIG ?= application/application.entities
-GENERATOR_LFE := $(CURDIR)/generator/deps/lfe
-GENERATOR_BEAMS := $(patsubst generator/src/%.lfe,generator/ebin/%.beam,$(wildcard generator/src/*.lfe))
 GENERATOR_ERL = erl -noshell -pa $(GENERATOR_LFE)/ebin -pa $(CURDIR)/generator/ebin
 
 $(GENERATOR_LFE)/ebin/lfe.beam:

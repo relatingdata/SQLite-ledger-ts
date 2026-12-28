@@ -5139,7 +5139,7 @@
                                        (list (tuple #"Financial Year Start" financialYearStart)
                                              (tuple #"Reporting Frequency" (if (blank? reportingFrequency) #"annual" reportingFrequency))
                                              (tuple #"Partners" partnerNames)))
-                        (thing global #"Budget" (id (ensure global #"Ledgers" (id business))) #"Ledger")
+                        (make-ledger-registers global (thing global #"Budget" (id (ensure global #"Ledgers" (id business))) #"Ledger"))
                         (create-user global admin password '())
                         (create-user (instance (map-get session 'user) business-name #"Actual") admin password (list #"Administrator")))))
                   (tuple 'row (list business-name #"Actual" #"Budget" admin password)))))
@@ -7799,7 +7799,7 @@
         (Client . getCreditStatus)
         (Do . (lambda (contactName)
                 (let* ((i (inst session 'undefined 'undefined))
-                       (b (abs (balance (id (contact-account i (contact i contactName))))))
+                       (b (case (existing-contact-account i (contact i contactName)) ('undefined 0) (a (abs (balance (id a))))))
                        (limit (number-of (id (contact i contactName)) #"Credit Limit")))
                   (tuple 'row (list b (num-or-blank limit) (atom_to_binary (andalso (=/= limit 'undefined) (> b limit)))
                                     (if (=:= limit 'undefined) #"" (- limit b)))))))
@@ -7905,7 +7905,6 @@
                 ;; the asset was disposed of).
                 (let* ((i (inst session businessName ledger))
                        (a (fixed-asset i name)))
-                  (post-due i)
                   (let ((posted (lists:filtermap (lambda (h) (if (=:= (element 2 h) #"Depreciated") (tuple 'true (element 1 h)) 'false)) (asset-history i a)))
                         (ended (case (asset-schedule i a) ('undefined 'undefined) (r (value-or (id r) #"Ended" 'undefined)))))
                     (tuple 'table (list #"yearEnd" #"opening" #"depreciation" #"closing" #"status")
@@ -8398,7 +8397,6 @@
                 ;; the last posted.
                 (let* ((i (inst session businessName ledger))
                        (l (loan i name)))
-                  (post-due i)
                   (let* ((h (loan-history i l))
                          (posted (lists:filter (lambda (x) (=:= (element 2 x) #"Repaid")) h))
                          (ended (case (loan-schedule-ref i l) ('undefined 'undefined) (r (value-or (id r) #"Ended" 'undefined))))
@@ -9350,7 +9348,6 @@
                        (own (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #""))
                        (start (cond ((not (blank? yearStart)) (trimmed yearStart)) ((not (blank? own)) own) ('true #"01-01"))))
                   (if (=:= (re:run start #"^[01][0-9]-[0-3][0-9]$") 'nomatch) (refuse #"A tax year starts on a month and a day, MM-DD."))
-                  (post-due i)
                   (tuple 'table (list #"yearEnd" #"opening" #"additions" #"disposals" #"allowance" #"balancingCharge" #"closing")
                          (lists:map (lambda (r) (cons (element 1 r) (lists:map (lambda (k) (num (element k r))) (lists:seq 2 7))))
                                     (tax-pool-schedule i (trimmed pool) start))))))
@@ -9680,14 +9677,13 @@
                 ;; accrued to, the day it reverses, and whether it has
                 ;; (accrual-state).
                 (let ((i (inst session businessName ledger)))
-                  (post-due i)
                   (tuple 'table (list #"name" #"account" #"amount" #"date" #"reversesOn" #"reference" #"state")
                          (lists:flatmap
                            (lambda (l)
                              (lists:map (lambda (a)
                                           (list (name a) (value-or (id a) #"Account" #"") (value-or (id a) #"Amount" #"0") (value-or (id a) #"Date" #"")
                                                 (value-or (id a) #"Reverses On" #"") (value-or (id a) #"Entry" #"") (accrual-state l a)))
-                                        (lists:sort (lambda (a b) (=< (name a) (name b))) (things (id (accruals-root l)) #"Accrual"))))
+                                        (lists:sort (lambda (a b) (=< (name a) (name b))) (things-in (child (id (ledger-of l)) #"Accruals") #"Accrual"))))
                            (ledger-and-earlier i))))))
         (Reads . "(f): { name: string; account: string; amount: number; date: string; reversesOn: string; reference: string; state: string } => ({ name: f.name, account: f.account, amount: Number(f.amount), date: f.date, reversesOn: f.reversesOn, reference: f.reference, state: f.state })")
         (Takes . "businessName: string, ledger: string")
@@ -9931,7 +9927,6 @@
                 ;; day in service, cost, depreciation so far, book value and
                 ;; whether held or disposed of.
                 (let ((i (inst session businessName ledger)))
-                  (post-due i)
                   (tuple 'table (list #"name" #"assetClass" #"inService" #"cost" #"accumulated" #"bookValue" #"status")
                          (lists:map (lambda (a)
                                       (let ((s (asset-state i a)))
@@ -10120,7 +10115,6 @@
                  }")
         (Do . (lambda (businessName ledger limit offset)
               (let* ((i (inst session businessName ledger))
-                 (_ (post-due i))
                  (all (ledger-entries i))
                  (from (case (to-number offset) ('undefined 0) (o o)))
                  (count (case (to-number limit) ('undefined 100) (0 100) (l l)))
@@ -10181,7 +10175,6 @@
                 ;; repaid, what is owed today, and whether active, repaid or
                 ;; paid out.
                 (let ((i (inst session businessName ledger)))
-                  (post-due i)
                   (tuple 'table (list #"name" #"lender" #"principal" #"rate" #"frequency" #"method" #"owed" #"status")
                          (lists:map (lambda (l)
                                       (let ((owed (loan-balance i l (next-day (today)))))
@@ -10308,14 +10301,13 @@
                 ;; how many months from when, to which account, and what is
                 ;; charged and still prepaid today.
                 (let ((i (inst session businessName ledger)))
-                  (post-due i)
                   (tuple 'table (list #"name" #"payee" #"total" #"start" #"months" #"expenseAccount" #"charged" #"remaining")
                          (lists:map (lambda (p)
                                       (let ((total (or-zero (number-of (id p) #"Total"))) (charged (prepaid-recognised i p)))
                                         (list (name p) (related-name (id p) #"Payee") (num total) (value-or (id p) #"Start" #"")
                                               (value-or (id p) #"Months" #"") (value-or (id p) #"Expense Account" #"") (num charged) (num (- total charged)))))
                                     (lists:sort (lambda (a b) (=< (name a) (name b)))
-                                                (lists:flatmap (lambda (l) (things (id (prepayments-root l)) #"Prepayment")) (ledger-and-earlier i))))))))
+                                                (lists:flatmap (lambda (l) (things-in (child (id (ledger-of l)) #"Prepayments") #"Prepayment")) (ledger-and-earlier i))))))))
         (Reads . "(f): { name: string; payee: string; total: number; start: string; months: number; expenseAccount: string; charged: number; remaining: number } => ({ name: f.name, payee: f.payee, total: Number(f.total), start: f.start, months: Number(f.months), expenseAccount: f.expenseAccount, charged: Number(f.charged), remaining: Number(f.remaining) })")
         (Takes . "businessName: string, ledger: string")
         (- :Parameter (Name . businessName))
@@ -10375,7 +10367,6 @@
         (Client . listRecurringJournals)
         (Do . (lambda (businessName ledger)
               (let ((i (inst session businessName ledger)))
-              (post-due i)
               (tuple 'table (list #"journal_id" #"reference" #"description" #"start_date" #"recurrence" #"occurrences" #"next_date" #"amount_minor")
                    (lists:map (lambda (r) (list (map-get r 'id) (map-get r 'reference) (map-get r 'description) (map-get r 'start)
                                                 (map-get r 'recurrence) (map-get r 'occurrences) (next-occurrence r (today))
@@ -10885,6 +10876,24 @@
         (- :Parameter (Name . reference))
         (- :Parameter (Name . business))
         (- :Parameter (Name . ledger)))
+      (postAllDue :Call
+        (Client . postAllDue)
+        (Do . (lambda ()
+                ;; What has fallen due by today in every business and ledger
+                ;; posted, by the system (core:system): recurring journals,
+                ;; prepayments, accruals' reversals, loans and depreciation
+                ;; (post-due). The server makes this call when it starts and
+                ;; once each day after; no read posts anything (D-8).
+                (lists:foreach
+                  (lambda (b)
+                    (case (child (id b) #"Ledgers")
+                      ('undefined 'ok)
+                      (ledgers (lists:foreach (lambda (l) (post-due (core:system (core) (name b) (name l))))
+                                              (things (id ledgers) #"Ledger")))))
+                  (lists:filter (lambda (b) (=/= (name b) (global-business))) (things (id (at (list #"Businesses"))) #"Business")))
+                'ok))
+        (Doc . "/** What has fallen due by today posted, in every business, by the system. */")
+        (Takes . ""))
       (postBankItems :Call
         (Client . postBankItems)
         (Do . (lambda (businessName ledger account statementDate)
@@ -13926,9 +13935,9 @@
                 ;; its type down. A header is a total account, never postable.
                 ;; Then the business's storage (storage-rows).
                 (++
-                (let* ((root (accounts-root i))
+                (let* ((root (existing-accounts-root i))
                        (tops (lists:map (lambda (t) (tuple (case (prototype-of (id t)) ('undefined (name t)) (p (name p))) t))
-                                        (things (id root) #"Account")))
+                                        (things-in root #"Account")))
                        (local (lambda (self node type parent path)
                                 (lists:flatmap
                                   (lambda (a)
@@ -14511,7 +14520,7 @@
         (Do . (lambda (i currency)
                 (let* ((home (home-currency i))
                        (under (lists:filtermap (lambda (a) (if (=:= (case (unit-of (id a)) (#"" home) (u u)) currency) (tuple 'true (name a)) 'false))
-                                               (things (id (cash-at-bank i)) #"Account"))))
+                                               (things-in (existing-cash-at-bank i) #"Account"))))
                   (if (=:= currency home) (cons #"Cash and Bank" under) under)))))
       (bank-currency :Function
         (Do . (lambda (i account) (case (unit-of (id account)) (#"" (home-currency i)) (u u)))))
@@ -14662,8 +14671,8 @@
                 ;; own, else its income tax prototype's year, else its
                 ;; depreciation prototype's tax year, else 01-01.
                 (let ((own (value-or (core:business i) #"Financial Year Start" #""))
-                      (income (value-or (id (branch i #"Income Tax")) #"Year Start" #""))
-                      (tax (value-or (id (branch i #"Asset Classes")) #"Tax Year Start" #"")))
+                      (income (value-in (existing-branch i #"Income Tax") #"Year Start" #""))
+                      (tax (value-in (existing-branch i #"Asset Classes") #"Tax Year Start" #"")))
                   (cond ((=/= (re:run own #"^\\d{4}-\\d{2}-\\d{2}$") 'nomatch) (binary:part own 5 5))
                         ((not (blank? income)) income)
                         ((not (blank? tax)) tax)
@@ -14861,7 +14870,7 @@
                        (left-out (++ (entries-marked i #"Closing") (entries-marked i #"Opening")))
                        (moves (money-balances i (range first last) left-out 'undefined))
                        (investing (lists:filtermap (lambda (c) (case (value (id c) #"Account") ('undefined 'false) (a (tuple 'true a))))
-                                                   (things (id (branch i #"Asset Classes")) #"Asset Class")))
+                                                   (things-in (existing-branch i #"Asset Classes") #"Asset Class")))
                        (profit (- (sum (lambda (b) (if (lists:member (element 2 b) (list #"Income" #"Expense")) (element 3 b) 0)) moves)))
                        (sheet (lists:filter (lambda (b) (not (lists:member (element 2 b) (list #"Income" #"Expense")))) moves))
                        (tagged (lists:map (lambda (b) (let ((a (element 1 b)))
@@ -15216,25 +15225,39 @@
       (contact-account :Function
         (Do . (lambda (i contact)
                 ;; A contact's own account, under the control account its
-                ;; type names.
-                (let* ((type (related (id contact) #"Contact Type"))
-                       (prototype (if (=:= type 'undefined) 'undefined
-                                    (case (related (id type) #"Instance Of") ('undefined type) (p p))))
-                       (control (if (=:= prototype 'undefined) #"Accounts Payable"
-                                  (value-or (id prototype) #"Header Account" #"Accounts Payable")))
-                       (parent (chart-account i control)))
-                  (case (lists:search (lambda (a) (case (related (id a) #"Contact") ('undefined 'false) (c (=:= (id c) (id contact)))))
-                                      (things (id parent) #"Account"))
-                    ((tuple 'value found) found)
-                    ('false
+                ;; type names, made now if need be.
+                (let ((parent (chart-account i (contact-control contact))))
+                  (case (contact-account-under parent contact)
+                    ('undefined
                      (let ((account (thing i (name contact) (id parent) #"Account")))
                        (relate i (id account) #"Contact" (id contact))
-                       account)))))))
+                       account))
+                    (found found))))))
+      (contact-account-under :Function
+        (Do . (lambda (parent contact)
+                ;; The account under PARENT that is CONTACT's, or undefined.
+                (case (lists:search (lambda (a) (case (related (id a) #"Contact") ('undefined 'false) (c (=:= (id c) (id contact)))))
+                                    (things (id parent) #"Account"))
+                  ((tuple 'value found) found)
+                  ('false 'undefined)))))
+      (contact-control :Function
+        (Do . (lambda (contact)
+                ;; The control account a contact's type names: Accounts
+                ;; Payable when it names none.
+                (let* ((type (related (id contact) #"Contact Type"))
+                       (prototype (if (=:= type 'undefined) 'undefined
+                                    (case (related (id type) #"Instance Of") ('undefined type) (p p)))))
+                  (if (=:= prototype 'undefined) #"Accounts Payable"
+                    (value-or (id prototype) #"Header Account" #"Accounts Payable"))))))
       (contact-currency :Function
         (Do . (lambda (i contact-name)
-                (case (unit-of (id (contact-account i (contact i contact-name))))
-                  (#"" (home-currency i))
-                  (u u)))))
+                ;; A contact with no account yet deals in the home currency;
+                ;; finding out makes no account (D-8).
+                (case (existing-contact-account i (contact i contact-name))
+                  ('undefined (home-currency i))
+                  (a (case (unit-of (id a))
+                       (#"" (home-currency i))
+                       (u u)))))))
       (contact-details :Function
         (Do . (lambda ()
                 ;; A contact's details, in the order the frontend reads and writes
@@ -15370,7 +15393,7 @@
                                        (if (=/= v 'undefined) (relate i (id business) relation v))))
                                    (list (tuple #"Financial Year" financialYear) (tuple #"Business Type" type)
                                          (tuple #"Home Currency" homeCurrency) (tuple #"Secondary Currencies" secondaryCurrencies)))
-                    (thing i #"Actual" (id (ensure i #"Ledgers" (id business))) #"Ledger")
+                    (make-ledger-registers i (thing i #"Actual" (id (ensure i #"Ledgers" (id business))) #"Ledger"))
                     (let ((user (thing i username (id (ensure i #"Users" (id business))) #"User"))
                           (hash (value (core:user i) #"Password Hash")))
                       (if (=/= hash 'undefined) (relate i (id user) #"Password Hash" hash))
@@ -15443,7 +15466,11 @@
                   (if (not storable) (relate i (id item) #"Storable" #"no"))
                   item))))
       (create-ledger :Function
-        (Do . (lambda (i ledger-name) (thing i ledger-name (id (branch i #"Ledgers")) #"Ledger"))))
+        (Do . (lambda (i ledger-name)
+                ;; A ledger has its accounts from the start, so no read makes them (D-8).
+                (let ((ledger (thing i ledger-name (id (branch i #"Ledgers")) #"Ledger")))
+                  (make-ledger-registers i ledger)
+                  ledger))))
       (create-location :Function
         (Do . (lambda (i location-name timezone)
                 (let ((location (thing-in i #"Locations" location-name #"Location")))
@@ -15567,7 +15594,7 @@
                        (rates (case (existing-branch i #"Exchange Rates")
                                 ('undefined '())
                                 (b (lists:map (lambda (p) (hd (binary:split (name p) #" in "))) (things (id b) #"Exchange Rate")))))
-                       (units (lists:map (lambda (a) (unit-of (id a))) (things (id (cash-at-bank i)) #"Account"))))
+                       (units (lists:map (lambda (a) (unit-of (id a))) (things-in (existing-cash-at-bank i) #"Account"))))
                   (lists:usort (lists:filter (lambda (c) (andalso (=/= c home) (=/= c #"")))
                                              (++ (secondary-currencies i) rates units)))))))
       (currency-code :Function
@@ -15917,8 +15944,32 @@
                   (b (case (child (id b) wanted)
                        ('undefined 'undefined)
                        (n (if (andalso (=/= (kind-of (id n)) 'undefined) (not (is (id n) #"Retired"))) n 'undefined))))))))
+      (existing-accounts-root :Function
+        (Do . (lambda (i)
+                ;; The ledger's accounts if any is made yet, or undefined (D-8).
+                (child (id (ledger-of i)) #"Accounts"))))
       (existing-branch :Function
         (Do . (lambda (i branch-name) (child (core:business i) branch-name))))
+      (existing-cash-at-bank :Function
+        (Do . (lambda (i)
+                ;; Cash at Bank if the business has made it yet, or undefined (D-8).
+                (case (existing-chart-account i #"Asset")
+                  ('undefined 'undefined)
+                  (asset (child (id asset) #"Cash at Bank"))))))
+      (existing-chart-account :Function
+        (Do . (lambda (i wanted)
+                ;; The business's instance of a chart account if it has made
+                ;; one yet, or undefined: a read makes nothing (D-8).
+                (let ((root (child (id (ledger-of i)) #"Accounts"))
+                      (global (find-named (id (chart-root i)) wanted #"Account")))
+                  (if (orelse (=:= root 'undefined) (=:= global 'undefined)) 'undefined
+                    (instance-of (id root) (id global)))))))
+      (existing-contact-account :Function
+        (Do . (lambda (i contact)
+                ;; A contact's own account if it has one yet, or undefined (D-8).
+                (case (existing-chart-account i (contact-control contact))
+                  ('undefined 'undefined)
+                  (parent (contact-account-under parent contact))))))
       (existing-product-account :Function
         (Do . (lambda (i header product)
                 (let* ((global (find-named (id (chart-root i)) header #"Account"))
@@ -16466,12 +16517,14 @@
                 ;; the year's profit is treated (Company, Partners, Owner),
                 ;; a company's scale (From:Percent) and deferred tax rate,
                 ;; and the year's start (MM-DD), else the financial year's.
-                (let ((s (branch i #"Income Tax")))
-                  (map 'treatment (value-or (id s) #"Treatment" #"")
-                       'scale (value-or (id s) #"Scale" #"")
-                       'deferred-rate (or-zero (number-of (id s) #"Deferred Tax Rate"))
-                       'start (case (value-or (id s) #"Year Start" #"") (#"" (book-year-start i)) (y y))
-                       'prototype (value-or (id s) #"Prototype" #""))))))
+                ;; None set yet when the business has no Income Tax: reading
+                ;; them makes none (D-8).
+                (let ((s (existing-branch i #"Income Tax")))
+                  (map 'treatment (value-in s #"Treatment" #"")
+                       'scale (value-in s #"Scale" #"")
+                       'deferred-rate (if (=:= s 'undefined) 0 (or-zero (number-of (id s) #"Deferred Tax Rate")))
+                       'start (case (value-in s #"Year Start" #"") (#"" (book-year-start i)) (y y))
+                       'prototype (value-in s #"Prototype" #""))))))
       (income-tax-year :Function
         (Do . (lambda (i year-end)
                 ;; The income year ending on a day (else the one today is
@@ -17136,6 +17189,15 @@
                               (if (> q 0) (tuple 'true (tuple h lot q (value (id lot) #"Expiration Date"))) 'false)))
                            ('false 'false))))
                      (things (id folder) #"Account")))))))
+      (make-ledger-registers :Function
+        (Do . (lambda (i ledger)
+                ;; A ledger's registers, made with it, so that no read makes
+                ;; one it does not find (D-8): its accounts, and its accruals,
+                ;; fixed assets, fringe benefits, expense claims, landed costs,
+                ;; loans, prepayments, recurring journals and staged entries.
+                (lists:foreach (lambda (r) (ensure i r (id ledger)))
+                               (list #"Accounts" #"Accruals" #"Fixed Assets" #"Fringe Benefits" #"Expense Claims" #"Landed Costs"
+                                     #"Loans" #"Prepayments" #"Recurring Journals" #"Staged")))))
       (make-project :Function
         (Do . (lambda (i proposal project-name client date target)
                 (if (=/= (existing i #"Projects" project-name) 'undefined)
@@ -18711,7 +18773,7 @@
         (Do . (lambda (i)
                 ;; Cash and Bank, the bank accounts, the credit cards and the
                 ;; petty cash floats (spending-accounts).
-                (lists:usort (++ (cons #"Cash and Bank" (lists:map (fun name 1) (things (id (cash-at-bank i)) #"Account")))
+                (lists:usort (++ (cons #"Cash and Bank" (lists:map (fun name 1) (things-in (existing-cash-at-bank i) #"Account")))
                                  (lists:map (lambda (a) (name (element 1 a))) (spending-accounts i)))))))
       (record-benefit :Function
         (Do . (lambda (i description employee category from to cost base business-use contribution deductible)
@@ -18851,7 +18913,10 @@
       (recurring-journals :Function
         (Do . (lambda (i)
                 (lists:sort (lambda (a b) (=< (tuple (map-get a 'start) (map-get a 'reference)) (tuple (map-get b 'start) (map-get b 'reference))))
-                            (lists:map (fun read-recurring 1) (things (id (recurring-root i)) #"Recurring Journal"))))))
+                            ;; None yet when the business has made none: the branch is not made by reading (D-8).
+                            (case (child (id (ledger-of i)) #"Recurring Journals")
+                              ('undefined '())
+                              (root (lists:map (fun read-recurring 1) (things (id root) #"Recurring Journal"))))))))
       (recurring-lines :Function
         (Do . (lambda (i r k date)
                 ;; A recurring journal's lines for its K-th occurrence (from
@@ -18879,7 +18944,9 @@
       (registered-banks :Function
         (Do . (lambda (i)
                 ;; The accounts registered as bank accounts: each with a scope.
-                (lists:filter (lambda (a) (=/= (value (id a) #"Bank Scope") 'undefined)) (all (id (accounts-root i)) #"Account")))))
+                (case (child (id (ledger-of i)) #"Accounts")
+                  ('undefined '())
+                  (root (lists:filter (lambda (a) (=/= (value (id a) #"Bank Scope") 'undefined)) (all (id root) #"Account")))))))
       (relate :Function
         (Do . (lambda (i thing relation target) (core:relate i thing relation target))))
       (related :Function (Do . (lambda (thing relation) (core:related (core) thing relation))))
@@ -20016,7 +20083,7 @@
                       (if (lists:member type (account-types))
                         (cons (tuple top type) (lists:map (lambda (n) (tuple n type)) (all (id top) #"Account")))
                         '())))
-                  (things (id (accounts-root i)) #"Account")))))
+                  (things-in (existing-accounts-root i) #"Account")))))
       (statement-error :Function (Do . (lambda (message) (refuse message))))
       (statement-line :Function
         (Do . (lambda (t)
@@ -20216,7 +20283,7 @@
                                                   (things (id root) #"Product Shape")))))
                        (combos (lambda (hs) (lists:foldl (lambda (h acc) (lists:flatmap (lambda (c) (lists:map (lambda (v) (++ c (list (tuple h (name v))))) (hierarchy-values-of i h))) acc))
                                                          (list '()) hs)))
-                       (set (case (under (id (accounts-root (storage-instance i))) (list #"Quantities" #"Capacity Installed"))
+                       (set (case (case (existing-accounts-root (storage-instance i)) ('undefined 'undefined) (root (under (id root) (list #"Quantities" #"Capacity Installed"))))
                               ('undefined '())
                               (folder (lists:map (lambda (a) (lists:map (lambda (h) (tuple h (related-name (id a) h))) (binary:split (value-or (id a) #"Dimensions" #"") #"," '(global))))
                                                  (things (id folder) #"Account"))))))
@@ -20543,6 +20610,11 @@
                 (lists:filtermap (lambda (ck)
                                    (if (orelse (=:= kind 'any) (=:= (element 2 ck) kind)) (tuple 'true (element 1 ck)) 'false))
                                  (core:things (core) parent)))))
+      (things-in :Function
+        (Do . (lambda (parent kind)
+                ;; The things of a kind under PARENT; none when there is no parent
+                ;; yet, as a read finds it (D-8).
+                (if (=:= parent 'undefined) '() (things (id parent) kind)))))
       (till-location :Function
         (Do . (lambda (i terminal)
                 (case (lists:search (lambda (l) (let ((tills (child (id l) #"Terminals")))
@@ -20886,6 +20958,11 @@
                   (case (related (id holder) h)
                     ('undefined '())
                     (v (cons v (value-chain v h (- n 1)))))))))
+      (value-in :Function
+        (Do . (lambda (thing relation default)
+                ;; A thing's value, or DEFAULT, as value-or; DEFAULT too when
+                ;; there is no thing yet (D-8).
+                (if (=:= thing 'undefined) default (value-or (id thing) relation default)))))
       (value-node :Function
         (Do . (lambda (i hierarchy-name v)
                 (case (existing i #"Hierarchy" hierarchy-name)

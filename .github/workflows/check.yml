@@ -1,7 +1,8 @@
 # The manual and the code may not differ. Every push and pull request runs
 # the unit tests, every standalone test and the four tutorials on the
 # Erlang backend, and every manual gate (`make test`, which ends with
-# `make check-manual`).
+# `make check-manual`); and, beside it, every standalone test again in the
+# browser (`make test-steps-browser`), its screens' checks included.
 # Documented in docs/pm-build-and-tooling.md, "Gates".
 name: check
 on:
@@ -22,3 +23,20 @@ jobs:
         run: make install
       - name: Unit tests, the tests and tutorials on the Erlang backend, and the manual gates
         run: make test
+  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '25'
+      - name: Install
+        run: make install
+      - name: The browser
+        run: cd backend && npx playwright install --with-deps chromium
+      - name: Every standalone test in the browser
+        run: make test-steps-browser

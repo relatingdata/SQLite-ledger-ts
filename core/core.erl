@@ -18,7 +18,7 @@
 %% docs/pm-core-middleware.md, "The core in Erlang".
 -module(core).
 
--export([open/1, close/1, root/1, active/1, stamp/1, installer/1, instance/4, user/1, business/1, ledger/1, transaction/2,
+-export([open/1, close/1, root/1, active/1, stamp/1, installer/1, instance/4, system/3, user/1, business/1, ledger/1, transaction/2,
          create/3, relate/4, copy/3, post/4,
          get/2, child/3, children/2, related/3, value/3, kind_of/2, within/3,
          entry_lines/2, account_lines/2, subtree/2, things/2, history/2, balance/2, has_lines/2, entry_date/2, sums/3]).
@@ -112,6 +112,25 @@ close(#core{db = Db}) -> esqlite3:close(Db).
 %% The installation's own instance: it writes as the installer, in no
 %% business and no ledger, so it can create, relate and copy but never post.
 installer(Core) -> #instance{core = Core, user = ?INSTALL_USER}.
+
+%% The system's own instance in a business and ledger: it writes as the
+%% installer, for what the system does by itself on a schedule (posting
+%% what has fallen due each day), never on a user's behalf.
+system(Core, Business, Ledger) ->
+    #instance{business = B, ledger = L} = instance_in(Core, Business, Ledger),
+    #instance{core = Core, user = ?INSTALL_USER, business = B, ledger = L}.
+
+instance_in(Core, Business, Ledger) ->
+    Businesses = at(Core, [<<"Businesses">>]),
+    B = case child(Core, Businesses, Business) of
+            undefined -> throw({not_found, <<"No business named \"", Business/binary, "\".">>});
+            Found -> maps:get(id, Found)
+        end,
+    L = case under(Core, B, [<<"Ledgers">>, Ledger]) of
+            undefined -> throw({not_found, <<"\"", Business/binary, "\" has no ledger named \"", Ledger/binary, "\".">>});
+            LedgerNode -> maps:get(id, LedgerNode)
+        end,
+    #instance{core = Core, business = B, ledger = L}.
 
 %% An instance: the user must be a user of the business, not retired, and
 %% the ledger must exist; the Global Business has no ledger.

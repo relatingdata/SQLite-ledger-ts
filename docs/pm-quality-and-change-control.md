@@ -76,7 +76,7 @@ all seven steps, and `main` is protected on GitHub.
 | 1. The requirement first | Partly: the gates of `make check-manual` (`check-specs`, `check-docs-coverage`, `check-calls-tested`, `check-posting-rules-tested`, `check-test-docs` and the rest) for what can be checked by name; the review for the rest. |
 | 2. A failing test first | People, and the pull request's history: the failing test is committed and pushed before its code, and the run of continuous integration on that commit shows it fail. For a defect, `check-defects` requires its test to exist and its entry to say how it was seen to fail. |
 | 3. The code | The tests of step 2, which pass only once it does what they test. |
-| 4. The whole system again | Continuous integration, on every push and pull request. The pre-commit hook runs `make check-manual` only, and can be skipped. |
+| 4. The whole system again | Continuous integration, on every push and pull request: `make test`, and every standalone test in the browser. The pre-commit hook runs `make check-manual` only, and can be skipped. |
 | 5. A branch and a pull request | GitHub's protection of `main`, a setting of the repository its owner keeps: a pull request required, the `check` run required to pass, administrators included, no force pushes. Until it is set, only people. |
 | 6. An independent review | People: the pull request template and the reports under docs/reviews/. |
 | 7. Approval | The owner's merge, which GitHub records with who merged and when. |
@@ -95,6 +95,18 @@ not. Each is handled the same way:
 3. It is fixed until that test passes, and the whole system is run again.
 4. Its entry says what it did to records already made, and what a user
    must do about them.
+5. Whoever reported it is told it is fixed, and how to verify it (its
+   entry's How to verify, steps they can follow themselves). Its status
+   is then **fixed**.
+6. They verify it, and only then is it **closed**: by its reporter, or,
+   when the developer found it, by the owner, since whoever made a fix
+   does not verify it. Its entry keeps who verified it, when, and what
+   they did.
+7. A notice of it goes out (docs/notices.md). For a critical defect, this
+   is an emergency fix notice, `EFN-<n>`, issued as soon as it is fixed:
+   what happened, and what a user must do about records already made. For
+   any other defect, it is a line in the changes of the next general
+   update, which goes out with that update.
 
 A defect's test is a plain `test('D-<n>: …', …)` at the top of a unit
 test file (in `backend/test`, `backend/scripts`, `frontend/test` or
@@ -104,8 +116,14 @@ test file (in `backend/test`, `backend/scripts`, `frontend/test` or
 files with TypeScript, so a test commented out, or only text in a
 string, is not there. It fails when an entry lacks any of its parts, is
 out of order or twice, or does not say how its test was seen to fail;
-when an open entry is fixed by anything but "not yet." or a fixed one
-does not say what fixed it; when an entry's test is not in the file it
+when an open entry is fixed by anything but "not yet.", or has its
+reporter told, its fix verified or a notice; when a fixed or closed one
+does not say what fixed it, or its reporter has not been told; when a
+fixed one is already verified, or a closed one is not, or is verified by
+anyone but its reporter (the owner, when the developer reported it);
+when its notice is not one there is, or does not list it, or it is in
+another; when a critical one's notice is not an emergency fix notice;
+when a notice lists a defect there is not; when an entry's test is not in the file it
 names, or is there only skipped, left to do, behind a condition, nested,
 skipping itself, or not a plain `test(…)`; when a heading starting
 `### D-` is not an entry; and when a test, `it` or `describe` of any
@@ -136,8 +154,11 @@ order. Each test says which it verifies:
   its browser steps (`Page Shows` and the like, skipped on that path)
   check, which `make test-steps-browser` runs.
 
-Only the first counts toward a requirement being verified. The matrix
-shows both.
+Both count toward a requirement being verified: the first because `make
+test` runs it, the second because continuous integration runs every
+standalone test in the browser too (its `browser` job). The gate counts
+the second only while the workflow runs `make test-steps-browser`. The
+matrix shows both.
 
 `make check-traceability` (`scripts/check-traceability.mts` over
 `scripts/traceability.ts`, a gate of `make check-manual`) fails when:
@@ -244,8 +265,19 @@ each to be done as its own change:
   qualification); installation qualification from
   `installation-check.csv`; performance qualification scripts for a
   user to run on their own data.
-- **Releases.** Version numbers, release notes naming the requirements
-  changed and the defects fixed, and backup and restore tested.
+- **Reads named otherwise.** Calls that only read but are not named
+  `get…` or `list…` (`currencyShortfall`, `proposeAllocation`, the
+  previews) are not guarded by the server (D-8): to be renamed, or
+  declared as reads.
+- **Problems reported from inside the system.** A user to lodge a
+  ticket from any page, the server filing it as an issue in the
+  repository on GitHub (and keeping it if GitHub cannot be reached), with
+  the page and version, a screenshot, the user's recent calls as steps to
+  replay, and the server's errors around it; the ticket's reporter then
+  told of its fix, to verify it.
+- **Releases.** Version numbers; the notices (docs/notices.md) of each
+  general update to name the requirements added or changed as well as
+  the defects fixed; and backup and restore tested.
 
 ## The defect register
 
@@ -258,6 +290,11 @@ each to be done as its own change:
 - **Impact on records:** none; no record is wrong. Because `make test` stops at its first failure, over that time nothing after `test-steps-erlang` ran on GitHub: the check that every posting rule was posted, `check-calls-tested`, `check-frontend` and every gate of `make check-manual`. All of them ran on every local run.
 - **Test:** `D-1: each posting rule is logged where POSTING_RULES_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" before the fix (commit c99b8cb, locally and on GitHub). It also checks that a log that cannot be written fails the posting with the write's own error, seen to fail with that failure ignored again.
 - **Fixed by:** the log's folder made before it is written, and a write that fails now fails the posting, so it cannot pass unseen (`loader:posted`); changes to be made by pull request once `main` is protected ("What is still open").
+- **Reported by:** the developer.
+- **Reporter told:** 28 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** on a fresh clone, run `make test`: it passes, and the run writes backend/data/posting-rules-used.log; the test D-1 passes (`make test-unit-core`).
+- **Verified by:** not yet.
+- **Notice:** the next general update.
 - **Status:** fixed.
 
 ### D-2: a currency held as cash bought was left out of translation, its home-currency cost put into the reserve
@@ -269,6 +306,11 @@ each to be done as its own change:
 - **Impact on records:** translations (`TRANSLATE-…`) posted before commit 7a106b2 in a business holding a currency it bought: Foreign Net Assets of that currency nil, and its cost in the reserve. **To correct them:** keep that day's rate first (Currencies, A month end's rate) if it was not kept, since translating uses the rate kept for the day and otherwise today's sell rate (or its buy rate); keep every currency's rate that day as the first translation used it, since translating again states every currency again; reopen the period if it is closed; then translate again at each affected date, the oldest first (FX Adjustment, or the Year End Close's translation). Translating again posts only the difference, which states the currency and moves the cost back out of the reserve.
 - **Test:** `D-2: a currency held as cash bought is stated in the home currency when translated, its cost not put into the reserve` (`backend/test/core-api.test.ts`); seen to fail on the code with the fix taken out (the skip tested again on the balance sheet's assets and liabilities): no Foreign Net Assets (USD) line, and the translation's lines `FX Conversion Clearing,-15000` and `Foreign Currency Translation Reserve,15000`, the whole A$150 of cash moved into the reserve.
 - **Fixed by:** commit 7a106b2: a currency left out only when its net assets, its clearing half left out, are nil and nothing was stated for it before.
+- **Reported by:** the developer.
+- **Reporter told:** 28 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-2 (`make test-unit-core`); then `make test-steps-browser TEST=fx-revaluation` and see the currency bought translated at month end, its cost not put into the reserve.
+- **Verified by:** not yet.
+- **Notice:** EFN-1.
 - **Status:** fixed.
 
 ### D-3: the calls were not logged on a fresh checkout, so the check that every call is tested could read an incomplete log
@@ -280,7 +322,12 @@ each to be done as its own change:
 - **Impact on records:** none; no record is wrong. On a fresh checkout the calls made by the unit tests went unlogged, so `check-calls-tested` failed on calls that were tested: seen on GitHub in the run of 3bca0da, once D-1 was fixed, which counted 212 calls made and named 238 tested calls as made by no test.
 - **Test:** `D-3: each call is logged where CALLS_LOG says, even when its folder does not exist yet, as on a fresh checkout` (`backend/test/core-api.test.ts`); seen to fail with "the log was not written" (commit c8b5332). It also checks that a log that cannot be written fails the call with the write's own error (signing in, the first call), seen to fail with that failure ignored again.
 - **Fixed by:** the log's folder made before it is written, and a write that fails now fails the call with an error reply (`server:called`, inside the call's own handling of failures in `server:run`).
-- **Status:** fixed.
+- **Reported by:** the independent reviewer.
+- **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
+- **How to verify:** on a fresh clone, run `make test`: it passes, and the run writes the calls log; the test D-3 passes (`make test-unit-core`).
+- **Verified by:** the independent reviewer, 28 December 2026: in a fresh clone (no backend/data), read `server:called` (it makes the log's folder, and a failed write fails the call inside `run`'s try), ran the D-3 test and saw it pass, saw it fail with the folder's making taken out, and pass again once it was put back.
+- **Notice:** the next general update.
+- **Status:** closed.
 
 ### D-4: a posting rule whose posting was refused was logged as posted
 
@@ -291,7 +338,12 @@ each to be done as its own change:
 - **Impact on records:** none; no record is wrong. The check that every rule is posted could pass for a rule only ever refused. Still so, and accepted: a rule that posts in a call that is then refused, its posting rolled back with the call, stays logged.
 - **Test:** `D-4: a posting rule whose posting is refused is not logged as posted` (`backend/test/core-api.test.ts`); seen to fail with "the refused sale was logged as posted" (commit c8b5332).
 - **Fixed by:** each rule says it posted once its posting is made, its body first and then `loader:posted` (`loader:compile`).
-- **Status:** fixed.
+- **Reported by:** the independent reviewer.
+- **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
+- **How to verify:** run the test D-4 (`make test-unit-core`): a refused cash sale leaves `sell` out of the posting-rules log.
+- **Verified by:** the independent reviewer, 28 December 2026: read `loader:compile` (each posting rule's body runs before `loader:posted`), ran the D-4 test and saw it pass, saw it fail with "the refused sale was logged as posted" with `loader:posted` moved back before the body, and pass again once restored.
+- **Notice:** the next general update.
+- **Status:** closed.
 
 ### D-5: the defect gate could be passed by a defect's test commented out, skipped or behind a condition, or by a test of a defect with no entry
 
@@ -302,7 +354,12 @@ each to be done as its own change:
 - **Impact on records:** none; no record is wrong. The register's four entries and their tests were in fact right, as both reviews found.
 - **Test:** `D-5: the defect gate refuses a defect test commented out, skipped, conditional or misnamed, wherever it is in its file, and an entry that does not say it was seen to fail` (`scripts/check-defects.test.ts`); seen to fail with "not refused: commented out after a regular expression with quotes" (commit 8180cf5).
 - **Fixed by:** the test files parsed with TypeScript (`scripts/defects.ts`): only a plain `test(…)` at the top of its file, with a name of one plain string and nothing that skips it, counts as a defect's test, and every test, `it` or `describe` whose name starts `D-<n>: ` needs an entry; an entry's Test refused when it says it was not or never seen to fail, and its Fixed by checked against its Status. The gate's own tests, `scripts/check-defects.test.ts`, each refused for its own reason.
-- **Status:** fixed.
+- **Reported by:** the independent reviewer.
+- **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
+- **How to verify:** run `make test-unit-gates`; then, on a scratch copy, comment out, skip or put behind an `if` a test D-<n> and see `make check-defects` fail.
+- **Verified by:** the independent reviewer, 28 December 2026: in a fresh clone ran the gate's unit tests (all pass), then made the D-1 test commented out (by `//` and by `/* */`), `test.skip`, behind `if (process.env.X)` and `if (true)`, given `{ skip: true }`, and calling `t.skip()`, and ran `check-defects` each time: it failed each time naming D-1, and passed once the test was restored.
+- **Notice:** the next general update.
+- **Status:** closed.
 
 ### D-6: stock held at the quarantine location could still be sold, moved, written off or used from there
 
@@ -313,4 +370,41 @@ each to be done as its own change:
 - **Impact on records:** in any business with a quarantine location (from commit 9c267d9, 27 December 2026), stock may have left it by these routes without its nonconformance report recording it, and the report still shows it held. Stock may also have reached it outside any report. And if the quarantine location was changed with stock held, the reports name the old one. To find them, list the entries of the quarantine location's products other than `NCR-…` entries.
 - **Test:** `D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned` (`backend/test/core-api.test.ts`). Seen to fail with a sale at the quarantine location answered `ok` (commit eb72ce6). With review 2's routes added, seen to fail again with each of these answered `ok`: the stock take, the reagent, the transfer, purchase, lot and assembly into the quarantine location, and the change of quarantine location.
 - **Fixed by:** at the quarantine location (`quarantined?`), `require-on-hand` refuses all but a release (a rework is one), a scrapping or a return; every sale, transfer, write-off, dispatch, issue and assembly takes stock through it. `consume-lots` and `useInInspection` refuse to use lots there. `stock-take` refuses a count there that differs from what is held. `require-not-into-quarantine` refuses a purchase, a receipt, a transfer or an assembly into it. `setQuarantineLocation` refuses another location while any report holds stock. An opening correction carried forward at year end is left as it is, since it states again stock already there.
+- **Reported by:** the developer.
+- **Reporter told:** 28 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-6 (`make test-unit-core`); then `make test-steps-browser TEST=quality-inspection`, and in the browser try to sell, move or count stock held at the quarantine location, and to name another quarantine location while stock is held: each is refused.
+- **Verified by:** not yet.
+- **Notice:** EFN-2.
+- **Status:** fixed.
+
+### D-7: on a fresh checkout, make test-unit-core did not build the backend its tests start
+
+- **Found:** 28 December 2026, by the independent reviewer, verifying the fixes of D-3, D-4 and D-5.
+- **Severity:** minor.
+- **What happened:** on a fresh clone, `make test-unit-core`, the command D-3's and D-4's How to verify name, stopped with `undef 'app-entities':read`: the backend its tests start could not read the entities. `make test` was not affected, since it builds everything first; nor was any record.
+- **Cause:** `test-unit-core` named neither the server's modules nor the generator's as prerequisites. And `GENERATOR_BEAMS` was defined below `dev` and `backend-erlang`, which name it, so make, which reads a rule's prerequisites where it reaches the rule, found it empty there.
+- **Impact on records:** none.
+- **Test:** `D-7: make test-unit-core builds the backend its tests start, the server and the generator, on a fresh checkout` (`scripts/makefile.test.ts`), which reads what a dry run of each target (`make -n -B`) would build; seen to fail with "the server is not built", and, once `dev` was added to it, with "dev does not build the server".
+- **Fixed by:** `SERVER_BEAMS`, `GENERATOR_LFE` and `GENERATOR_BEAMS` defined in the Makefile above the first rule that names them, and `test-unit-core` given `core/ebin/core.beam`, the server's and the generator's modules as prerequisites.
+- **Reported by:** the independent reviewer.
+- **Reporter told:** 28 December 2026, by a request to an independent reviewer to verify it, with how to verify it.
+- **How to verify:** on a fresh clone with its dependencies installed (`make install`), run `make test-unit-core`: it builds the server and the generator and its tests pass; and run `make test-unit-gates`.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-8: a read could change the books: opening a contact made its account, and the reports and listings made what they did not find or posted what had fallen due
+
+- **Found:** 28 December 2026, by the standalone test contact-persons failing now and then in the browser, the first run of every standalone test there (`make test-steps-browser`): replaying a user's recording on a new database left out an account the original had.
+- **Severity:** major.
+- **What happened:** reading a contact's credit status made the contact's account in the books when it had none, so a user only looking at a supplier changed the books; a recording, which writes down only what changes the books, then held a read as a change, and if the read came as the recording stopped, the replay lacked the account. More reads did the same: the trial balance, gross profit, the cash flow statement and forecast, a currency shortfall, the reconcilable accounts and the listings of accruals, prepayments and loans made accounts or registers they did not find; and nine reads (the listings of journal entries, accruals, prepayments, loans, fixed assets and recurring journals, and the depreciation, loan and tax pool schedules) posted whatever had fallen due by today, so the books depended on when someone last looked.
+- **Cause:** the lookups (`contact-account`, `chart-account`, `accounts-root`, `branch`, `cash-at-bank` and the ledgers' registers) make what they do not find, and reads used them; and posting what was due was done by whoever listed it.
+- **Impact on records:** none wrong in amount. An account or register may have been made by a read, with its maker recorded as the user reading; postings of what fell due were made by whoever read a listing first, on that day. Nothing needs undoing: these are what the system now makes at a ledger's making and posts each day itself.
+- **Test:** `D-8: a read changes nothing, so none is recorded: a contact's credit status, the cash flow forecast, a currency shortfall, the reports and the listings that posted what had fallen due; that is posted by the system each day` (`backend/test/core-api.test.ts`), which records the reads and finds nothing recorded; seen to fail with the credit status and the cash flow forecast recorded, then, once `server.erl` refused every read that writes, with the trial balance, the accounts, gross profit, the cash flow statement, the reconcilable accounts, accruals, prepayments, loans and income tax each refused across the unit tests.
+- **Fixed by:** `server.erl` runs every call named `get…` or `list…` as one transaction and refuses it if it changed anything (`invoke`, `reads`). Each ledger's registers are made with it (`make-ledger-registers`). Reads find without making (`existing-accounts-root`, `existing-chart-account`, `existing-cash-at-bank`, `existing-contact-account`, `things-in`, `value-in`). No read posts what is due: the system does, each day, through `postAllDue`, which the server makes when it starts and on each new day (`daily`, `core:system`). A call that reads under another name (`currencyShortfall`, say) is not yet guarded; its lookups are fixed (What is still open).
+- **Reported by:** the developer.
+- **Reporter told:** 28 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-8 (`make test-unit-core`); then `make test-steps-browser TEST=contact-persons` several times, each passing; and in the browser open a supplier with nothing owed and see in the accounts that no account was made for it.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
 - **Status:** fixed.

@@ -303,6 +303,21 @@ is written by `pdf-document`: Helvetica text on A4 pages, no library.
   wire format (the running version too is a call, `getHealth`), on a plain HTTP/1.1 server of its own (gen_tcp, a process per connection, answering CORS preflights), keeps the sessions in an ETS table
   (`put_session`, `drop_session`), and writes each value of a reply as
   one field of the protocol's CSV (`field`).
+- **A read changes nothing.** A call whose name is `get` or `list` and a
+  capital only reads: `server.erl` runs it as one transaction
+  (`core:transaction`) and refuses it if the core's stamp has moved on by
+  its end, which takes back all it wrote, forgetting the reads kept by
+  `remembered` (`invoke`, `reads`). So a read cannot make an account, a
+  branch or a posting. Each ledger has its registers from its making
+  (`make-ledger-registers`: Accounts, Accruals, Fixed Assets, Fringe
+  Benefits, Expense Claims, Landed Costs, Loans, Prepayments, Recurring
+  Journals, Staged), and reads find what they need without making it
+  (`existing-accounts-root`, `existing-chart-account`,
+  `existing-cash-at-bank`, `existing-contact-account`, `things-in`,
+  `value-in`). What falls due is posted by the system each day:
+  `server.erl` makes the call `postAllDue` when it starts and on each new
+  day (`daily`, checked hourly), which posts what is due in every
+  business and ledger as the system (`core:system`) (D-8).
 
 Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
 `verify-password`); the installed administrator's hash is in the file.
@@ -956,7 +971,7 @@ Financial Year Start, else its income tax prototype's Year Start, else
 its depreciation prototype's Tax Year Start, else 01-01), as many times as its book schedule (`book-schedule`,
 `schedule-years`) has years, the template related to the asset so each
 occurrence's amount is that year's (`recurring-lines`); `post-due` posts
-each as it falls due, marked as the asset's depreciation. Each entry about an asset carries
+each as it falls due (each day, `postAllDue`), marked as the asset's depreciation. Each entry about an asset carries
 `Asset`, `Asset Event` (Acquired, Depreciated, Disposed) and `Asset
 Amount`, so what a ledger holds of an asset is read from its entries
 (`asset-history`, `asset-state`, `assets-of`, leaving out what is

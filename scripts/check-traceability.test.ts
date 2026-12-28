@@ -62,6 +62,9 @@ test('check-traceability passes requirements, tests and a matrix that agree', ()
   assert.deepEqual(problems({ [UNIT]: unit('FR-1.1, FR-1.2') }), []);
   // A citation may go on over lines, each but the last ending in a comma, a note above it.
   assert.deepEqual(problems({ [UNIT]: `${HEAD}// The thing.\n// Verifies: FR-1.1,\n// FR-1.2\ntest('the thing is done', async () => { assert.ok(true); });\n`, [FIXTURE]: ROW }), []);
+  // What it checks only in the browser counts once continuous integration runs the browser tests.
+  const ci = { '.github/workflows/check.yml': 'jobs:\n  browser:\n    steps:\n      - run: make test-steps-browser\n' };
+  assert.deepEqual(problems({ [FIXTURE]: `# The other thing.\n# Verifies in the browser: FR-1.2\n${ROW}`, ...ci }), []);
   // A standalone test may say what it checks in the browser besides.
   assert.deepEqual(problems({ [FIXTURE]: `# The other thing.\n# Verifies: FR-1.2\n# Verifies in the browser: FR-1.1\n${ROW}"Page Shows","x"\n` }), []);
 });
@@ -97,7 +100,7 @@ const REASONS: [RegExp, RegExp][] = [
   [/not run|after its header/, /a Verifies line that is not in the comments heading the file|FR-1\.2 is verified by no test/],
   [/above a commented-out test|note after/, /A Verifies: is the last comment before its test/],
   [/browser only|all marked/, /checks nothing that make test runs/],
-  [/cited only in the browser|never run by make|empty test|shadowed/, /FR-1\.\d is verified by no test that make test runs/],
+  [/cited only in the browser|never run by make|empty test|shadowed/, /FR-1\.\d is verified by no test that make test, or continuous integration in the browser, runs/],
   [/prose/, /is not a list of requirements/],
   [/trailing|blank line/, /a Verifies: that is not just before a test/],
   [/leading zero/, /"\[FR-1\.01\]" is not a requirement's tag/],
