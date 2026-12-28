@@ -17662,12 +17662,13 @@
                      (lambda (e)
                        (let ((customer (related (id e) #"Counterparty")))
                          (if (orelse (=:= (related (id e) #"Order") 'undefined) (=:= customer 'undefined)) 'false
-                           (let ((account (contact-account i customer)))
-                             (if (=/= (type-of i (id account)) #"Asset") 'false
+                           ;; Found, not made: this is read by listings (D-8).
+                           (let ((account (existing-contact-account i customer)))
+                             (if (orelse (=:= account 'undefined) (=/= (type-of i (id account)) #"Asset")) 'false
                                (let* ((lines (core:entry_lines (core) (id e)))
                                       (owed (lists:foldl (lambda (l s) (if (=:= (element 1 l) (id account)) (+ s (element 2 l)) s)) 0 lines)))
                                  (if (=< owed 0) 'false
-                                   (let* ((tax-account (id (account-named i #"Sales Tax Payable")))
+                                   (let* ((tax-account (case (existing-chart-account i #"Sales Tax Payable") ('undefined 'undefined) (a (id a))))
                                           (tax (- (lists:foldl (lambda (l s) (if (=:= (element 1 l) tax-account) (+ s (element 2 l)) s)) 0 lines))))
                                      (tuple 'true (map 'entry (id e) 'reference (name e) 'date (or-blank (core:entry_date (core) (id e)))
                                                        'amount (- owed tax) 'tax tax 'customer (name customer)))))))))))
