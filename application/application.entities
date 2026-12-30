@@ -3730,11 +3730,15 @@
                        { name: 'min', label: t('Min'), numeric: true, input: true },
                        { name: 'max', label: t('Max'), numeric: true, input: true },
                        { name: 'reorder', label: t('Reorder level'), numeric: true, input: true },
+                       { name: 'side', label: t('Shelf side'), input: true },
+                       { name: 'rack', label: t('Rack'), input: true },
+                       { name: 'level', label: t('Shelf level'), numeric: true, input: true },
                      ];
                      const toLevel = (text: string) => (text.trim() === '' ? null : Number(text));
                      const save = async (row: ReportRow, cells: Record<string, string>) => {
                        await setItemLocationLevels(asItemName(cells.item), asLocationName(cells.location),
-                         { minLevel: toLevel(cells.min), maxLevel: toLevel(cells.max), reorderLevel: toLevel(cells.reorder) }, c.business, c.ledger);
+                         { minLevel: toLevel(cells.min), maxLevel: toLevel(cells.max), reorderLevel: toLevel(cells.reorder),
+                           shelfSide: cells.side.trim() || '-', rack: cells.rack.trim() || '-', level: cells.level.trim() === '' ? null : Number(cells.level) }, c.business, c.ledger);
                      };
                      const sections = [...byGroup.entries()]
                        .sort(([a], [b]) => (a === NO_GROUP ? 1 : b === NO_GROUP ? -1 : a.localeCompare(b)))
@@ -3752,7 +3756,8 @@
                            columns,
                            save,
                            rows: l.rows.map((r) => line(`${l.location}/${r.item}`,
-                             { item: r.item, location: r.location, onHand: String(r.quantity_on_hand), min: level(r.min_level), max: level(r.max_level), reorder: level(r.reorder_level) },
+                             { item: r.item, location: r.location, onHand: String(r.quantity_on_hand), min: level(r.min_level), max: level(r.max_level), reorder: level(r.reorder_level),
+                               side: r.shelf_side ?? '', rack: r.rack ?? '', level: level(r.level) },
                              { mark: r.reorder_level != null && r.quantity_on_hand <= r.reorder_level ? 'below' : undefined })),
                            children: [],
                          })),
@@ -8256,6 +8261,9 @@
                          min_level: f.min_level === '' ? null : Number(f.min_level),
                          max_level: f.max_level === '' ? null : Number(f.max_level),
                          reorder_level: f.reorder_level === '' ? null : Number(f.reorder_level),
+                         shelf_side: f.shelf_side || null,
+                         rack: f.rack || null,
+                         level: f.level === '' ? null : Number(f.level),
                        });
                      }
                    }
@@ -8266,7 +8274,7 @@
                  (held (inventory-listing i))
                  (levels (item-levels i))
                  (spaces (storage-space i)))
-              (tuple 'table (list #"location" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level")
+              (tuple 'table (list #"location" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level" #"shelf_side" #"rack" #"level")
                    (lists:flatmap
                      (lambda (l)
                        (let* ((items (case (lists:keyfind (name l) 1 held) ('false '()) ((tuple _ rows) rows)))
@@ -8275,10 +8283,11 @@
                               (over (lists:filtermap (lambda (s) (if (< (element 5 s) 0) (tuple 'true (space-name (element 2 s))) 'false))
                                                      (lists:filter (lambda (s) (=:= (element 1 s) (name l))) spaces)))
                               (head (list (name l) group total (cat (lists:join #", " over)))))
-                         (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"")))
+                         (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"" #"" #"" #"")))
                            (lists:map (lambda (r)
                                         (let ((lv (levels-at i (element 1 r) (name l))))
-                                          (++ head (list (element 1 r) (element 2 r) (num-or-blank (element 3 lv)) (num-or-blank (element 4 lv)) (num-or-blank (element 5 lv))))))
+                                          (++ head (list (element 1 r) (element 2 r) (num-or-blank (element 3 lv)) (num-or-blank (element 4 lv)) (num-or-blank (element 5 lv))
+                                                         (or-blank (element 6 lv)) (or-blank (element 7 lv)) (num-or-blank (element 8 lv))))))
                                       items))))
                      (locations-of i))))))
         (- :Parameter (Name . businessName))
@@ -8684,15 +8693,20 @@
                 ;; What to pick for a draft sales invoice at a location: each
                 ;; stock line's id, item, quantity, where the item is kept
                 ;; (its value of each of the business's hierarchies of items)
-                ;; and whether it is picked yet.
+                ;; its shelf side, rack and level there, and whether it is
+                ;; picked yet; in shelf order, as a restock run's (D-13).
                 (let* ((i (inst session 'undefined 'undefined))
                        (inv (picking-invoice i invoiceId)))
                   (location i locationName)
-                  (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"kept_in" #"picked")
-                         (lists:map (lambda (l) (list (num (id (map-get l 'node))) (map-get l 'item) (num (or-zero (map-get l 'quantity)))
-                                                      (cat (lists:join #", " (classes-of i (item i (map-get l 'item)))))
-                                                      (is (id (map-get l 'node)) #"Picked")))
-                                    (stock-lines i inv))))))
+                  (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"kept_in" #"shelfSide" #"rack" #"level" #"picked")
+                         (lists:map (lambda (sl)
+                                      (let (((tuple (tuple side rack level) l) sl))
+                                        (list (num (id (map-get l 'node))) (map-get l 'item) (num (or-zero (map-get l 'quantity)))
+                                              (cat (lists:join #", " (classes-of i (item i (map-get l 'item)))))
+                                              (or-blank side) (or-blank rack) (num-or-blank level)
+                                              (is (id (map-get l 'node)) #"Picked"))))
+                                    (lists:sort (lambda (a b) (shelf-before? (element 1 a) (element 1 b)))
+                                                (lists:map (lambda (l) (tuple (shelf-of i (map-get l 'item) locationName) l)) (stock-lines i inv))))))))
         (Sends . "String(invoiceId), locationName")
         (Takes . "invoiceId: number, locationName: string")
         (- :Parameter (Name . invoiceId))
@@ -8701,6 +8715,9 @@
         (- :Field (Name . item))
         (- :Field (Name . quantity) (Type . number))
         (- :Field (Name . kept_in))
+        (- :Field (Name . shelfSide))
+        (- :Field (Name . rack))
+        (- :Field (Name . level))
         (- :Field (Name . picked) (Type . boolean)))
       (getPlantItem :Call
         (Client . getPlantItem)
@@ -8836,7 +8853,7 @@
                                                                   (ay (* sign (case (lists:keyfind nm 1 by) ('false 0) ((tuple _ b) (element 3 b))))))
                                                               (tuple nm ax ay)))
                                                           names)))
-                                    (tuple (encode-list (lists:map (lambda (r) (let (((tuple nm ax ay) r)) (encode-list (list nm #"" (num ax) (num ay) (num (- ay ax)))))) rows))
+                                    (tuple (encode-list (lists:map (lambda (r) (let (((tuple (tuple nm _) ax ay) r)) (encode-list (list nm #"" (num ax) (num ay) (num (- ay ax)))))) rows))
                                            (sum (lambda (r) (element 2 r)) rows)
                                            (sum (lambda (r) (element 3 r)) rows)))))
                        ((tuple ie iax iay) (funcall section #"Income" -1))
@@ -9191,6 +9208,17 @@
                  (item-name (lambda (a) (case (funcall item-of a) ('undefined #"") (it (name it)))))
                  (item-id (lambda (a) (case (funcall item-of a) ('undefined 'undefined) (it (id it)))))
                  (income (lists:filtermap (lambda (x) (if (=:= (element 2 x) #"Income") (tuple 'true (id (element 1 x))) 'false)) (statement-accounts i)))
+                 ;; The accounts under each quantity header (Units Sold and the rest),
+                 ;; and whether an entry posts to one of a header's (D-12).
+                 (quantity-ids (lambda (header) (case (under (id (accounts-root i)) (list #"Quantities" header))
+                                                  ('undefined '())
+                                                  (h (lists:map (fun id 1) (all (id h) #"Account"))))))
+                 (sold (funcall quantity-ids #"Units Sold"))
+                 (bought (funcall quantity-ids #"Units Bought"))
+                 (returned (funcall quantity-ids #"Returned"))
+                 (posts-to (lambda (e header)
+                             (let ((ids (case header (#"Units Sold" sold) (#"Units Bought" bought) (#"Returned" returned))))
+                               (lists:any (lambda (l) (lists:member (element 1 l) ids)) (core:entry_lines (core) e)))))
                  (sorted (lists:sort (lambda (a b) (=< (element 1 a) (element 1 b))) by-entry))
                  (rows (lists:foldl
                          (lambda (g acc)
@@ -9213,14 +9241,23 @@
                                                                         ('false 'false)))
                                                                     outs))
                                            sales))
-                                   ((=/= ins '())
+                                   ;; Each other entry by what its stock went to or came from
+                                   ;; (D-12): a receipt from Units Bought; a supplier's return,
+                                   ;; to Returned, a receipt taken back; a sale to Units Sold, at
+                                   ;; whatever income it earned, nothing included. Stock used on a
+                                   ;; job or in an assembly, written off, counted or brought
+                                   ;; forward is none of these, and is left out.
+                                   ((andalso (=/= ins '()) (funcall posts-to e #"Units Bought"))
                                     (tuple (++ receipts (lists:map (lambda (x) (encode-list (list (funcall item-name (map-get x 'account)) (funcall values (map-get x 'account))
                                                                                                 (num (map-get x 'amount)) (map-get x 'date) (funcall place-of (map-get x 'account)) counterparty)))
                                                                    ins))
                                            transfers sales))
-                                   ;; A sale: stock out in an entry that earns income. Stock
-                                   ;; issued to a job or written off earns none: used, not sold (D-12).
-                                   ((not (lists:any (lambda (l) (lists:member (element 1 l) income)) (core:entry_lines (core) e)))
+                                   ((andalso (=/= outs '()) (funcall posts-to e #"Returned"))
+                                    (tuple (++ receipts (lists:map (lambda (x) (encode-list (list (funcall item-name (map-get x 'account)) (funcall values (map-get x 'account))
+                                                                                                (num (map-get x 'amount)) (map-get x 'date) (funcall place-of (map-get x 'account)) counterparty)))
+                                                                   outs))
+                                           transfers sales))
+                                   ((not (andalso (=/= outs '()) (funcall posts-to e #"Units Sold")))
                                     acc)
                                    ('true
                                     (let ((revenue (- (sum (lambda (l) (if (lists:member (element 1 l) income) (element 2 l) 0)) (core:entry_lines (core) e)))))
@@ -9463,7 +9500,7 @@
                                     (encode-list
                                       (lists:map (lambda (nm)
                                                    (let ((ax (lists:keyfind nm 1 bx)) (ay (lists:keyfind nm 1 by)))
-                                                     (encode-list (++ (list (num (id (element 1 (element 2 (if (=:= ax 'false) ay ax))))) nm #"")
+                                                     (encode-list (++ (list (num (id (element 1 (element 2 (if (=:= ax 'false) ay ax))))) (element 1 nm) #"")
                                                                       (funcall side ax) (funcall side ay)))))
                                                  names)))))))
         (Gives . TrialBalanceComparison)
@@ -12335,8 +12372,19 @@
         (Do . (lambda (itemName locationName minLevel maxLevel reorderLevel shelfSide rack level businessName ledger)
               (let ((i (inst session businessName ledger)))
               (core:transaction (core)
-              (lambda () (set-item-location-levels i itemName locationName (to-number minLevel) (to-number maxLevel) (to-number reorderLevel)
-                                                   (optional shelfSide) (optional rack) (to-number level)))))))
+              ;; Where it is on the shelves: each of side, rack and level kept as it
+              ;; is when not given, and cleared by a dash; a level is a whole
+              ;; number counted from the floor, 0 up (D-11).
+              (lambda ()
+              (let* (((tuple side0 rack0 level0) (shelf-of i itemName locationName))
+                     (given (lambda (v was) (cond ((blank? v) was) ((=:= (string:trim v) #"-") 'undefined) ('true (string:trim v)))))
+                     (level-given (funcall given level (if (=:= level0 'undefined) 'undefined (num level0))))
+                     (level-n (if (=:= level-given 'undefined) 'undefined
+                                (case (to-number level-given)
+                                  (n (when (andalso (is_integer n) (>= n 0))) n)
+                                  (_ (refuse (cat (list #"A shelf level is a whole number from the floor, 0 up: not \"" level-given #"\"."))))))))
+                (set-item-location-levels i itemName locationName (to-number minLevel) (to-number maxLevel) (to-number reorderLevel)
+                                          (funcall given shelfSide side0) (funcall given rack rack0) level-n)))))))
         (Sends . "itemName, locationName, levels.minLevel == null ? '' : String(levels.minLevel), levels.maxLevel == null ? '' : String(levels.maxLevel), levels.reorderLevel == null ? '' : String(levels.reorderLevel), levels.shelfSide ?? '', levels.rack ?? '', levels.level == null ? '' : String(levels.level), businessName, ledgerName")
         (Takes . "itemName: ItemName, locationName: LocationName, levels: { minLevel?: number | null; maxLevel?: number | null; reorderLevel?: number | null; shelfSide?: string | null; rack?: string | null; level?: number | null }, businessName: string, ledgerName?: string")
         (- :Parameter (Name . itemName))
@@ -14564,7 +14612,11 @@
                   (tuple assets liabilities equity earnings (=:= assets (+ liabilities equity earnings)))))))
       (balances-by-name :Function
         (Do . (lambda (i closing-left-out)
-                (lists:map (lambda (b) (tuple (name (element 1 b)) b))
+                ;; Each balance keyed by its account's name and its path in the
+                ;; chart: in name order; one account matched in two ledgers,
+                ;; each with its own copy of the chart; and two accounts of one
+                ;; name (each header's Miscellaneous) kept apart (D-14).
+                (lists:map (lambda (b) (tuple (tuple (name (element 1 b)) (account-path i (id (element 1 b)))) b))
                            (money-balances i (map) (if closing-left-out (entries-marked i #"Closing") '()) 'undefined)))))
       (bank-accounts-in :Function
         (Do . (lambda (i currency)
@@ -17508,6 +17560,13 @@
                 ;; A comma-separated list of names.
                 (if (blank? text) '()
                   (lists:filter (lambda (s) (=/= s #"")) (lists:map (fun string trim 1) (binary:split text #"," '(global))))))))
+      (natural-key :Function
+        (Do . (lambda (text)
+                ;; A text as it sorts naturally: its runs of digits as numbers,
+                ;; the rest without regard to case; none after any text (D-11).
+                (if (orelse (=:= text 'undefined) (=:= text #"")) (tuple 1 '())
+                  (tuple 0 (lists:map (lambda (part) (case (re:run part #"^[0-9]+$") ('nomatch (tuple 1 (string:lowercase part))) (_ (tuple 0 (binary_to_integer part)))))
+                                      (lists:filter (lambda (p) (=/= p #"")) (re:split text #"([0-9]+)" '(#(return binary))))))))))
       (net-share :Function
         (Do . (lambda (inv amount)
                 ;; The part of an amount owed on an invoice that is not its
@@ -18325,6 +18384,9 @@
                 (lists:map (lambda (m)
                              (let ((of (trade-product i (map-get m 'component) from-name))
                                    (used (* (map-get m 'quantity) quantity)))
+                               ;; Refused, as the assembly would be, where too few are
+                               ;; held, not costed at nothing (D-10).
+                               (require-on-hand i of used (cat (list #"assemble " (num quantity) #" " assembly-name #" from")))
                                (tuple (map-get m 'component) used (cost-of i of used))))
                            (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (item i assembly-name)))))))
       (preview-reconciliation :Function
@@ -19766,13 +19828,14 @@
       ("shelf-before?" :Function
         (Do . (lambda (a b)
                 ;; Whether a shelf position #(Side Rack Level) comes before
-                ;; another walking the floor: side, then rack (as numbers when
-                ;; both are), then from the top down; those with none last (D-11).
+                ;; another walking the floor: side, then rack, then from the
+                ;; top down. Sides and racks compare without regard to case,
+                ;; their runs of digits as numbers (rack A9 before A10, and
+                ;; numbers before words); none comes after any (D-11).
                 (let ((key (lambda (p)
                              (let (((tuple side rack level) p))
-                               (tuple (if (=:= side 'undefined) 1 0) (if (=:= side 'undefined) #"" side)
-                                      (case (to-number (if (=:= rack 'undefined) #"" rack)) (r (when (is_number r)) (tuple 0 r #"")) (_ (tuple 1 0 (if (=:= rack 'undefined) #"" rack))))
-                                      (if (=:= level 'undefined) 1 0) (if (=:= level 'undefined) 0 (- level)))))))
+                               (list (natural-key side) (natural-key rack)
+                                     (if (=:= level 'undefined) (tuple 1 0) (tuple 0 (- level))))))))
                   (=< (funcall key a) (funcall key b))))))
       (shelf-of :Function
         (Do . (lambda (i item-name location-name)

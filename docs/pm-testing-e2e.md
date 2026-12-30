@@ -742,7 +742,7 @@ only shrinks. Checked twice, by `make check-calls-tested`
 Calls not tested yet:
 
 <!-- untested-calls -->
-Made only by the browser tests (make test-steps-browser), not by make test (31): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `importStatement`, `issueToJob`, `markDelivered`, `openAccount`, `postBankItems`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
+Made only by the browser tests (make test-steps-browser), not by make test (30): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `importStatement`, `issueToJob`, `markDelivered`, `openAccount`, `postBankItems`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
 
 Served, but made by no screen, step or test: candidates to remove (6): `createCustomer`, `createManufacturer`, `createProvider`, `postARReceipt`, `receiveItems`, `stageARReceipt`.
 

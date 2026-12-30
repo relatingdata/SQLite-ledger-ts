@@ -36,3 +36,5 @@ names, and in no other.
 - D-10: an assembly's preview costed its materials at nothing.
 - D-11: an item's shelf side, rack and level at a location were not kept, so a stock take or a restock was not in shelf order.
 - D-12: the stock movement report showed stock used on a job, in an assembly or written off as sold or moved.
+- D-13: a customer's picking list was not in shelf order.
+- D-14: two accounts of the same name were compared as one.

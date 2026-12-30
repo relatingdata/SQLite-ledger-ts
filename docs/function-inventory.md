@@ -1768,7 +1768,7 @@ Called from: nowhere the compiler could find.
 **`getPickingList`** *(exported)*
 
 ```
-getPickingList(invoiceId: number, locationName: string): Promise<{ invoiceLineId: number; item: string; quantity: number; kept_in: string; picked: boolean; }[]>
+getPickingList(invoiceId: number, locationName: string): Promise<{ invoiceLineId: number; item: string; quantity: number; kept_in: string; shelfSide: string; rack: string; level: string; picked: boolean; }[]>
 ```
 
 Called from: nowhere the compiler could find.

@@ -428,8 +428,8 @@ each to be done as its own change:
 - **What happened:** the preview shown before an assembly is posted listed the materials it would use at a cost of $0.00 each, whatever they cost, so the entry reviewed showed a total cost of nothing.
 - **Cause:** `previewAssembly` took no location, and costed each material at no location, where none is held; the screen knew where the components were (its From location) but did not send it.
 - **Impact on records:** none: the assembly posted itself at the materials' cost; only the preview was wrong.
-- **Test:** `D-10: an assembly's preview costs its materials where they are held` (`backend/test/core-api.test.ts`), seen to fail with the milk costed at 0.
-- **Fixed by:** `previewAssembly` takes the location the materials come from (`fromLocation`) and costs them there; the Assembly BOM Transfer screen sends its From location.
+- **Test:** `D-10: an assembly's preview costs its materials where they are held` (`backend/test/core-api.test.ts`), seen to fail with the milk costed at 0; widened after the independent review of the first read tests (`docs/reviews/read-tests-review-1.md`), and seen to fail again with a blank location, and one holding none, costed at nothing rather than refused.
+- **Fixed by:** `previewAssembly` takes the location the materials come from (`fromLocation`) and costs them there; the Assembly BOM Transfer screen sends its From location. Where too few are held there (or no location is given) the preview refuses with the assembly's own words (`require-on-hand`).
 - **Reported by:** the developer.
 - **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
 - **How to verify:** run the test D-10 (`make test-unit-core`); then in the browser, on Assembly BOM Transfer, choose an item with a bill of materials, a quantity and the location its materials are held at: the preview's cost is theirs.
@@ -444,8 +444,8 @@ each to be done as its own change:
 - **What happened:** setting an item's levels at a location took its shelf side, rack and level and kept none of them. The stock take sheet, meant to run in walking order (shelf side, then rack, then top to bottom), and the restock picking list, meant to run in shelf order, came out with no positions and in no shelf order.
 - **Cause:** `set-item-location-levels` kept only the minimum, maximum and reorder levels; the stock take lines and the picking list had places for the positions and filled them with nothing.
 - **Impact on records:** none: no amount or quantity; the positions given before the fix are lost and are to be given again.
-- **Test:** `D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them` (`backend/test/core-api.test.ts`), seen to fail with the shelf positions blank.
-- **Fixed by:** `set-item-location-levels` keeps the side, the rack and the level (the `Simple` call keeps those already given); `item-levels`, `levels-at` and `shelf-of` give them; `getItemLocation` shows them; the stock take sheet (`getStockTake`) and the restock picking list (`getRestockPickingList`, at the warehouse) list each line with its position, in walking order (`shelf-before?`: side, then rack, as numbers when both are, then from the top down; those with no position last).
+- **Test:** `D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them` (`backend/test/core-api.test.ts`), seen to fail with the shelf positions blank; widened after the independent review of the first read tests (`docs/reviews/read-tests-review-1.md`), and seen to fail again with the positions wiped when the levels were set again without them.
+- **Fixed by:** `set-item-location-levels` keeps the side, the rack and the level (the `Simple` call keeps those already given); `item-levels`, `levels-at` and `shelf-of` give them; `getItemLocation` shows them; the stock take sheet (`getStockTake`) and the restock picking list (`getRestockPickingList`, at the warehouse) list each line with its position, in walking order (`shelf-before?`: side, then rack, as numbers when both are, then from the top down; those with no position last). After the review: setting the levels again without a position keeps it (`-` clears it); a level that is not a whole number from 0 up is refused; racks sort naturally and without regard to case (`natural-key`: A9 before a10), a missing rack last; the Inventory Listing shows and saves the side, rack and level, so a screen can enter them.
 - **Reported by:** the developer.
 - **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
 - **How to verify:** run the test D-11 (`make test-unit-core`); then give items shelf positions at a location, start a stock take there and see the sheet in walking order; and on Restock, generate a picking list and see its lines in shelf order with their positions.
@@ -460,11 +460,43 @@ each to be done as its own change:
 - **What happened:** the stock movement report, meant to show what was received, moved and sold, listed stock issued to a job or written off as sold for nothing, and the materials used in an assembly as moved to nowhere.
 - **Cause:** it took every entry that only took stock out as a sale, and every entry that both took stock out and put stock in as a transfer, whatever the entry was.
 - **Impact on records:** none: a report only.
-- **Test:** `D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off` (`backend/test/core-api.test.ts`), seen to fail with the assembly's milk listed as moved to nowhere.
-- **Fixed by:** a transfer is only the same item out of one place and into another; what goes out with no like item coming in (an assembly's materials) is used, and left out; a sale is stock out in an entry that earns income, so stock issued to a job or written off is left out too.
+- **Test:** `D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off` (`backend/test/core-api.test.ts`), seen to fail with the assembly's milk listed as moved to nowhere; widened after the independent review of the first read tests (`docs/reviews/read-tests-review-1.md`), and seen to fail again with stock found at a count listed as received, and a return to the supplier missing.
+- **Fixed by:** a transfer is only the same item out of one place and into another; what goes out with no like item coming in (an assembly's materials) is used, and left out; a sale is stock out in an entry that earns income, so stock issued to a job or written off is left out too. After the review, each entry is classified by the quantity accounts it posts to, not by whether it earns income: a receipt is to Units Bought; a return to the supplier, to Returned, is a receipt taken back (a negative receipt); a sale is to Units Sold, at whatever it earned, nothing included (a dispatch, a sale for nothing); stock used, written off, counted or brought forward is left out.
 - **Reported by:** the developer.
 - **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
 - **How to verify:** run the test D-12 (`make test-unit-core`); then in the browser issue stock to a job, assemble an item and write stock off, and see none of them on the Stock Movement Report.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-13: a customer's picking list was not in shelf order
+
+- **Found:** 30 December 2026, by the independent reviewer of the first read tests (`docs/reviews/read-tests-review-1.md`), finding 8.
+- **Severity:** minor.
+- **What happened:** the restock picking list was put in shelf order (D-11), but a customer's (Pick and Dispatch, `getPickingList`) kept the invoice's order, though the manual says a restock is picked "with the same picking, shelf order, and tick-off confirmation as a customer order".
+- **Cause:** shelf positions were not kept before D-11, and D-11 ordered only the stock take and the restock list.
+- **Impact on records:** none: the order lines are shown in only.
+- **Test:** `D-13: a customer's picking list is in shelf order, as a restock run's is` (`backend/test/core-api.test.ts`), seen to fail with the lines in the invoice's order and no positions.
+- **Fixed by:** `getPickingList` gives each line's shelf side, rack and level at the location, and lists the lines in walking order (`shelf-before?`), those with no position last.
+- **Reported by:** the independent reviewer; the developer is answerable for it.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-13 (`make test-unit-core`); then give items shelf positions at a location, raise a draft sales invoice of them, and on Pick and Dispatch see its lines in shelf order.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-14: two accounts of the same name were compared as one
+
+- **Found:** 30 December 2026, by the independent reviewer of the first read tests (`docs/reviews/read-tests-review-1.md`), finding 10.
+- **Severity:** major.
+- **What happened:** comparing two ledgers' trial balances or profit and loss, accounts of the same name were matched by name alone: each header's Miscellaneous (under Cost of Goods Sold, Write-offs and the rest) showed as one row, one ledger's amount lost and the other's set against the wrong account.
+- **Cause:** the comparison keyed each balance by its account's name.
+- **Impact on records:** none: the comparison reports only; the ledgers themselves were right.
+- **Test:** `D-14: two accounts of the same name are compared each on its own, not added together` (`backend/test/core-api.test.ts`), seen to fail with one Miscellaneous row of $30 in Actual and $10 in Budget, where there are two.
+- **Fixed by:** each balance is keyed by its account's name and its path in the chart (`balances-by-name`), so one account is matched across ledgers, each with its own copy of the chart, and two of one name are kept apart.
+- **Reported by:** the independent reviewer; the developer is answerable for it.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-14 (`make test-unit-core`); then post to Cost of Goods Sold and to Write-offs in one ledger, and compare it with another: each Miscellaneous is its own row.
 - **Verified by:** not yet.
 - **Notice:** the next general update.
 - **Status:** fixed.
