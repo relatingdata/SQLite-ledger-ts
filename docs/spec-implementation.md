@@ -1040,7 +1040,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `postOnAccountInvoiceSimple` | `invoiceType`, `businessName`, `ledger`, `reference`, `counterpartyName`, `invoiceDate`, `description`, `amountMinor`, `taxMinor` | row |
 | `postSalesInvoiceSimple` | `businessName`, `reference` | row |
 | `prepayExpense` | `businessName`, `ledger`, `name`, `payee`, `amountMinor`, `taxCode`, `startDate`, `months`, `expenseAccount`, `reference` | row |
-| `previewAssembly` | `businessName`, `ledger`, `assembly`, `quantity` | table |
+| `previewAssembly` | `businessName`, `ledger`, `assembly`, `quantity`, `fromLocation` | table: each material, its quantity and its cost where it is held (D-10) |
 | `previewCloseBooks` | `businessName`, `ledger`, `asOfDate`, `retainedEarningsAccount`, `hierarchyPath` | row |
 | `previewReconciliation` | `businessName`, `ledger`, `account`, `statementDate`, `statementBalanceMinor` | row |
 | `previewTranslation` | `businessName`, `ledger`, `asOfDate` | row |

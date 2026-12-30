@@ -2776,7 +2776,7 @@ Called from: nowhere the compiler could find.
 **`previewAssembly`** *(exported)*
 
 ```
-previewAssembly(business: BusinessName, ledger: LedgerName, assembly: string, quantity: number): Promise<{ component: string; quantity: number; cost_minor: number; }[]>
+previewAssembly(business: BusinessName, ledger: LedgerName, assembly: string, quantity: number, fromLocation: string): Promise<{ component: string; quantity: number; cost_minor: number; }[]>
 ```
 
 Called from: nowhere the compiler could find.

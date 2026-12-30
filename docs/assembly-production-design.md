@@ -208,3 +208,26 @@ Whether `consumeFromLots` returns cost; whether the BOM screen accepts an assemb
 component; the suspected `LIKE` bug in 3.2, which has not been demonstrated by a test; how
 inventory cost behaves across currencies; and whether the item settings mechanism suits the
 assembly flag in 4.6.
+
+## Direction from the owner, 30 December 2026: process accounting
+
+Production is to be accounted for as **process accounting**, not as the
+building of custom items.
+
+- **Work in progress at full cost.** It is valued at:
+  - the cost of the components (items) taken into it;
+  - the labour content as booked;
+  - overhead assigned at set rates, for packaging, work space, storage
+    space and administration.
+- **Costs flow through each process for a period.** Each process's costs
+  for a period go to its output by equivalent units, then on to the next
+  process or to finished goods.
+- **Rates and variances.** Absorption rates are set from the budget
+  ledger. Overhead absorbed above or below what was actually spent goes
+  to profit and loss as a variance.
+- **Space as a cost.** Storage space is already kept as a currency of
+  its own (storage-space-as-currency-design.md); it is to be charged to
+  what occupies it.
+
+Until this is built, an assembly's preview and posting cost its
+materials only (D-10).

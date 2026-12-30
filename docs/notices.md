@@ -32,3 +32,7 @@ names, and in no other.
 - D-5: the defect gate could be passed by a defect's test commented out, skipped or behind a condition.
 - D-7: on a fresh checkout, make test-unit-core did not build the backend its tests start.
 - D-8: a read could change the books (opening a contact made its account; reports made what they did not find; listings posted what had fallen due). What falls due is now posted by the system each day.
+- D-9: the trial balance and profit and loss comparisons failed once a ledger had a posting.
+- D-10: an assembly's preview costed its materials at nothing.
+- D-11: an item's shelf side, rack and level at a location were not kept, so a stock take or a restock was not in shelf order.
+- D-12: the stock movement report showed stock used on a job, in an assembly or written off as sold or moved.

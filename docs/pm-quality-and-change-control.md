@@ -265,9 +265,6 @@ each to be done as its own change:
   qualification); installation qualification from
   `installation-check.csv`; performance qualification scripts for a
   user to run on their own data.
-- **Calls only swept.** 48 reads are made only by the read sweep
-  (*Testing: end to end*, "Every call tested"), which shows they change
-  nothing but not that what they return is right: each to have a test.
 - **Problems reported from inside the system.** A user to lodge a
   ticket from any page, the server filing it as an issue in the
   repository on GitHub (and keeping it if GitHub cannot be reached), with
@@ -407,3 +404,68 @@ each to be done as its own change:
 - **Verified by:** not yet.
 - **Notice:** the next general update.
 - **Status:** fixed.
+
+### D-9: the trial balance and profit and loss comparisons failed once a ledger had a posting
+
+- **Found:** 30 December 2026, by the developer, writing the first tests of what the reads only swept return (D-8).
+- **Severity:** major.
+- **What happened:** comparing two ledgers' trial balances, or their profits and losses, answered `500` with `undef` or `badarity` whenever either ledger had any posting; with nothing posted they answered empty. No record was changed, but the comparisons could never be read.
+- **Cause:** both took an element of each pair with `(fun erlang element 1)` or `(fun erlang element 2)`, which name a function of one argument that `erlang` does not have, or call one of two arguments with one.
+- **Impact on records:** none.
+- **Test:** `D-9: the trial balance and profit and loss of two ledgers are compared, once each has postings` (`backend/test/core-api.test.ts`), seen to fail with `undef` from the trial balance comparison.
+- **Fixed by:** both take the element with a function of one argument, `(lambda (p) (element 1 p))`, and the profit and loss sums each row's own figure.
+- **Reported by:** the developer.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-9 (`make test-unit-core`); then in the browser compare two ledgers that both have postings, on the comparison of trial balances and of profit and loss: each shows its accounts and totals.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-10: an assembly's preview costed its materials at nothing
+
+- **Found:** 30 December 2026, by the developer, writing the first tests of what the reads only swept return (D-8).
+- **Severity:** major.
+- **What happened:** the preview shown before an assembly is posted listed the materials it would use at a cost of $0.00 each, whatever they cost, so the entry reviewed showed a total cost of nothing.
+- **Cause:** `previewAssembly` took no location, and costed each material at no location, where none is held; the screen knew where the components were (its From location) but did not send it.
+- **Impact on records:** none: the assembly posted itself at the materials' cost; only the preview was wrong.
+- **Test:** `D-10: an assembly's preview costs its materials where they are held` (`backend/test/core-api.test.ts`), seen to fail with the milk costed at 0.
+- **Fixed by:** `previewAssembly` takes the location the materials come from (`fromLocation`) and costs them there; the Assembly BOM Transfer screen sends its From location.
+- **Reported by:** the developer.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-10 (`make test-unit-core`); then in the browser, on Assembly BOM Transfer, choose an item with a bill of materials, a quantity and the location its materials are held at: the preview's cost is theirs.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-11: an item's shelf side, rack and level at a location were not kept, so a stock take or a restock was not in shelf order
+
+- **Found:** 30 December 2026, by the developer, writing the first tests of what the reads only swept return (D-8).
+- **Severity:** minor.
+- **What happened:** setting an item's levels at a location took its shelf side, rack and level and kept none of them. The stock take sheet, meant to run in walking order (shelf side, then rack, then top to bottom), and the restock picking list, meant to run in shelf order, came out with no positions and in no shelf order.
+- **Cause:** `set-item-location-levels` kept only the minimum, maximum and reorder levels; the stock take lines and the picking list had places for the positions and filled them with nothing.
+- **Impact on records:** none: no amount or quantity; the positions given before the fix are lost and are to be given again.
+- **Test:** `D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them` (`backend/test/core-api.test.ts`), seen to fail with the shelf positions blank.
+- **Fixed by:** `set-item-location-levels` keeps the side, the rack and the level (the `Simple` call keeps those already given); `item-levels`, `levels-at` and `shelf-of` give them; `getItemLocation` shows them; the stock take sheet (`getStockTake`) and the restock picking list (`getRestockPickingList`, at the warehouse) list each line with its position, in walking order (`shelf-before?`: side, then rack, as numbers when both are, then from the top down; those with no position last).
+- **Reported by:** the developer.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-11 (`make test-unit-core`); then give items shelf positions at a location, start a stock take there and see the sheet in walking order; and on Restock, generate a picking list and see its lines in shelf order with their positions.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-12: the stock movement report showed stock used on a job, in an assembly or written off as sold or moved
+
+- **Found:** 30 December 2026, by the developer, writing the first tests of what the reads only swept return (D-8).
+- **Severity:** minor.
+- **What happened:** the stock movement report, meant to show what was received, moved and sold, listed stock issued to a job or written off as sold for nothing, and the materials used in an assembly as moved to nowhere.
+- **Cause:** it took every entry that only took stock out as a sale, and every entry that both took stock out and put stock in as a transfer, whatever the entry was.
+- **Impact on records:** none: a report only.
+- **Test:** `D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off` (`backend/test/core-api.test.ts`), seen to fail with the assembly's milk listed as moved to nowhere.
+- **Fixed by:** a transfer is only the same item out of one place and into another; what goes out with no like item coming in (an assembly's materials) is used, and left out; a sale is stock out in an entry that earns income, so stock issued to a job or written off is left out too.
+- **Reported by:** the developer.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
+- **How to verify:** run the test D-12 (`make test-unit-core`); then in the browser issue stock to a job, assemble an item and write stock off, and see none of them on the Stock Movement Report.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+

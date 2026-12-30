@@ -341,6 +341,14 @@ is written by `pdf-document`: Helvetica text on A4 pages, no library.
   - **Tests.**
     - "D-8: a read changes nothing, so none is recorded: a contact's credit status, the cash flow forecast, a currency shortfall, the reports and the listings that posted what had fallen due; that is posted by the system each day" (`backend/test/core-api.test.ts`)
     - "no call named get or list, nor any declared to change nothing, changes a business just made, called with blank values or the business's own names (D-8, review 1 of the defect lifecycle)" (`backend/test/core-api.test.ts`)
+  - **What the reads return.** Each read the sweep made is also tested for what it gives back, from a business set up for it:
+    - "the installation's reference reads: its version, languages, roles, business types and their charts, vocabulary, contact person types and FBT prototypes" (`backend/test/core-api.test.ts`)
+    - "a business's set-up reads: its ledgers and periods, users, tax codes, asset classes, benefit categories, address bindings, shapes, people, tills, hierarchies, items, contacts and banks" (`backend/test/core-api.test.ts`)
+    - "a business's trading reads: what is owed and its history, an allocation, an invoice, the sales and stock movement reports, stock below reorder, bills of materials, a job's cards, dispatches, staged payments, a reconciliation and a journal entry" (`backend/test/core-api.test.ts`)
+    - "D-9: the trial balance and profit and loss of two ledgers are compared, once each has postings" (`backend/test/core-api.test.ts`)
+    - "D-10: an assembly's preview costs its materials where they are held" (`backend/test/core-api.test.ts`)
+    - "D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them" (`backend/test/core-api.test.ts`)
+    - "D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off" (`backend/test/core-api.test.ts`)
 
 Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
 `verify-password`); the installed administrator's hash is in the file.

@@ -742,16 +742,16 @@ only shrinks. Checked twice, by `make check-calls-tested`
 Calls not tested yet:
 
 <!-- untested-calls -->
-Made only by the browser tests (make test-steps-browser), not by make test (34): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `createPosTerminal`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `importStatement`, `issueToJob`, `markDelivered`, `openAccount`, `postBankItems`, `recordShipment`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setItemLocationLevels`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
+Made only by the browser tests (make test-steps-browser), not by make test (31): `addBankAccount`, `assembleFromBom`, `bookTimeToJob`, `closeAccount`, `closeJob`, `closeReconciliation`, `confirmRestockPickedLine`, `createEmployeeContact`, `createHierarchyFromPrototype`, `createItem`, `createJob`, `deleteItem`, `deleteTypedAddress`, `generatePurchaseOrders`, `generateSalesInvoices`, `importStatement`, `issueToJob`, `markDelivered`, `openAccount`, `postBankItems`, `renameAccount`, `resolveRolloverLines`, `revokeEntity`, `saveCatalogItem`, `saveHierarchyPrototype`, `setContactCurrency`, `setSessionBusiness`, `setTaxCode`, `stageLine`, `stagedShortfalls`, `transferItems`.
 
 Served, but made by no screen, step or test: candidates to remove (6): `createCustomer`, `createManufacturer`, `createProvider`, `postARReceipt`, `receiveItems`, `stageARReceipt`.
 
 Made by a screen or a step, but by no test (2): `createHierarchyValueWithin`, `openStorageContainer`.
 <!-- /untested-calls -->
 
-Made only by the read sweep (D-8), which calls every `get…` and `list…` call, and every call declared `Changes`, on a business just made and sees that it changes nothing; no test yet checks what they return (48):
+Made only by the read sweep (D-8), which calls every `get…` and `list…` call, and every call declared `Changes`, on a business just made and sees that it changes nothing; no test yet checks what they return (0):
 <!-- swept-calls -->
-`getActiveLedger`, `getAgedSummary`, `getBankAccounts`, `getBelowReorderStock`, `getBomComponents`, `getBusinessTypeAccounts`, `getBusinessTypes`, `getContact`, `getCounterpartyHistory`, `getEmployeeSchedule`, `getHealth`, `getHierarchy`, `getHierarchyAssignments`, `getHierarchyLinksPointingAt`, `getHierarchyTag`, `getInvoiceById`, `getItemLocation`, `getJobCards`, `getJournalEntry`, `getLanguages`, `getLedgers`, `getOrganizationChart`, `getPosTerminals`, `getProductShapes`, `getProfitAndLossComparison`, `getReportingPeriods`, `getRestockPickingList`, `getRoles`, `getSalesReport`, `getStockMovementReport`, `getTerminalDrawers`, `getTrialBalanceComparison`, `getUserRoleMatrix`, `getVocabularyWords`, `listAddressBindings`, `listAssemblyItems`, `listAssetClasses`, `listBenefitCategories`, `listContactPersonTypes`, `listFbtPrototypes`, `listItems`, `listStagedPayments`, `listTaxCodes`, `listUnshippedDispatches`, `lookupByUpc`, `previewAssembly`, `previewReconciliation`, `proposeAllocation`.
+None: each now has a test of what it returns.
 <!-- /swept-calls -->
 
 `make test` runs `make test-steps`. In the browser (`run-step-tests.ts

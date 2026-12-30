@@ -205,6 +205,292 @@ test('no call named get or list, nor any declared to change nothing, changes a b
   assert.equal((await call(token, 'getAccounts')).body, before);
 });
 
+test('D-9: the trial balance and profit and loss of two ledgers are compared, once each has postings', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Compare AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createLedgerSimple', B, 'Budget');
+  await ok('createCustomerSimple', B, 'Mrs Smith', '');
+  // Actual: $200 owed by Mrs Smith for a sale. Budget: $150 of sales, banked.
+  await ok('createSalesInvoiceSimple', B, 'Mrs Smith', 'INV-1', '20000', '');
+  await ok('postSalesInvoiceSimple', B, 'INV-1');
+  await ok('stageJournalLine', 'BUD-1', B, 'Budget', 'Cash and Bank', '15000');
+  await ok('stageJournalLine', 'BUD-1', B, 'Budget', 'Sales Revenue', '-15000');
+  await ok('postJournalEntrySimple', 'BUD-1', B, 'Budget');
+  // Each account (a sale to the Sales Revenue header posts to its Miscellaneous): Actual's debit and credit, then Budget's.
+  const tb = splitCsvLine((await ok('getTrialBalanceComparison', B, 'Actual', 'Budget')).slice(3));
+  assert.deepEqual(tb.slice(0, 2), ['Actual', 'Budget']);
+  const rows = Object.fromEntries(splitCsvLine(tb[2]).map((r) => { const f = splitCsvLine(r); return [f[1], f.slice(3)]; }));
+  assert.deepEqual(rows, { 'Cash and Bank': ['0', '0', '15000', '0'], 'Mrs Smith': ['20000', '0', '0', '0'], Miscellaneous: ['0', '20000', '0', '15000'] });
+  // Income, expenses and profit in each, and the difference: Budget less Actual.
+  const pl = splitCsvLine((await ok('getProfitAndLossComparison', B, 'Actual', 'Budget')).slice(3));
+  assert.deepEqual(pl.slice(0, 2), ['Actual', 'Budget']);
+  assert.deepEqual(splitCsvLine(pl[2]).map((r) => splitCsvLine(r)), [['Miscellaneous', '', '20000', '15000', '-5000']]);
+  assert.equal(pl[3], '', 'no expenses in either');
+  assert.deepEqual(pl.slice(4), ['20000', '15000', '0', '0', '20000', '15000', '-5000']);
+});
+
+test('D-10: an assembly\'s preview costs its materials where they are held', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Assemble AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  for (const it of ['Milk', 'Cheese']) await ok('createUncategorizedItem', '', it);
+  await ok('setBomComponent', 'Cheese', B, 'Milk', '2', 'each');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
+  // Two cheeses use four milks from the store, at $1.50 each.
+  assert.deepEqual(readCsv((await ok('previewAssembly', B, 'Actual', 'Cheese', '2', 'Store')).slice(3)).map((r) => [r.component, r.quantity, r.cost_minor]), [['Milk', '4', '600']]);
+});
+
+test('D-11: an item\'s shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Shelves AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createAndConfigureLocation', '', 'Store');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  // Four items on the store's shelves: side, rack, and level counted from the floor.
+  const shelf: [string, string, string, string][] = [['Milk', 'A', '3', '2'], ['Cheese', 'A', '1', '1'], ['Butter', 'B', '1', '3'], ['Yoghurt', 'A', '1', '4']];
+  for (const [item, side, rack, level] of shelf) {
+    await ok('createUncategorizedItem', '', item);
+    await ok('purchaseGoodsOnAccountSimple', B, 'Actual', `B-${item}`, 'Dairy Co', '', 'Store', item, '10', '100');
+    await ok('setItemLocationLevels', item, 'Store', '20', '50', '15', side, rack, level, B, 'Actual');
+  }
+  assert.equal(await ok('getItemLocation', 'Milk', 'Store'), 'ok,10,20,50,15,A,3,2');
+  // Walking order: side A before B, rack 1 before 3, and on a rack from the top down.
+  const walk = [['Yoghurt', 'A', '1', '4'], ['Cheese', 'A', '1', '1'], ['Milk', 'A', '3', '2'], ['Butter', 'B', '1', '3']];
+  const take = splitCsvLine(await ok('createStockTake', 'Store', '2026-12-30', B))[1];
+  const sheet = splitCsvLine((await ok('getStockTake', take)).slice(3));
+  assert.deepEqual(splitCsvLine(sheet[4]).map((r) => splitCsvLine(r)).map((f) => [f[1], f[2], f[3], f[4], f[5]]), walk.map((w) => [...w, '10']));
+  // A restock run picked from the store in the same order, each line keeping its number.
+  const r = await callCore([['getRestockPickingList', 'RUN-1', 'Store'], ['Milk', '2'], ['Cheese', '1'], ['Yoghurt', '3'], ['Butter', '1']].map((l) => l.map(csvField).join(',')).join('\n'), token);
+  assert.equal(r.status, 200, r.body);
+  assert.deepEqual(readCsv(r.body.slice(3)).map((x) => [x.invoiceLineId, x.item, x.quantity, x.shelfSide, x.rack, x.level, x.picked]),
+    [['3', 'Yoghurt', '3', 'A', '1', '4', 'false'], ['2', 'Cheese', '1', 'A', '1', '1', 'false'], ['1', 'Milk', '2', 'A', '3', '2', 'false'], ['4', 'Butter', '1', 'B', '1', '3', 'false']]);
+});
+
+test('D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const records = (f: string) => (f === '' ? [] : splitCsvLine(f).map((r) => splitCsvLine(r)));
+  const today = new Date().toISOString().slice(0, 10);
+  const B = 'Moves AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Store', 'Shop']) await ok('createAndConfigureLocation', '', l);
+  for (const it of ['Milk', 'Cheese']) await ok('createUncategorizedItem', '', it);
+  await ok('setBomComponent', 'Cheese', B, 'Milk', '2', 'each');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('createCustomerSimple', B, 'Mrs Smith', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
+  // Received 10; moved 2 to the shop; sold 1 there. Used: 1 on a job, 2 in a cheese, 1 written off.
+  await ok('transferItemsSimple', B, 'Milk', 'Store', 'Shop', '2', 'T-1', 'Actual');
+  await ok('cashSaleSimple', '', 'Shop', 'Milk', '1', '300', '');
+  await ok('openJobSimple', B, 'Refit', 'Mrs Smith');
+  await ok('issueToJobSimple', B, 'Refit', 'SC-1', 'Milk', 'Store', '1');
+  await ok('assembleFromBomSimple', B, 'Actual', 'Cheese', '1', 'Store', 'Store', 'ASM-1');
+  await ok('writeOffItems', B, 'Actual', 'W-1', 'Milk', '1', '150', '', '', 'spoilt', today, 'Store');
+  const moves = splitCsvLine((await ok('getStockMovementReport', B, 'Actual', '', '')).slice(3));
+  assert.deepEqual(records(moves[0]), [['Milk', '', '10', today, 'Store', 'Dairy Co']], 'receipts');
+  assert.deepEqual(records(moves[1]), [['Milk', '', '2', today, 'Store', 'Shop']], 'transfers');
+  assert.deepEqual(records(moves[2]), [['Milk', '', '1', today, 'Shop', '', '300']], 'sales');
+});
+
+test('the installation\'s reference reads: its version, languages, roles, business types and their charts, vocabulary, contact person types and FBT prototypes', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  assert.match(await ok('getHealth'), /^ok,true,\d+\.\d+\.\d+/);
+  assert.deepEqual((await rows('getLanguages')).map((r) => r.name), ['Arabic', 'Danish', 'English', 'French', 'German', 'Hebrew', 'Italian']);
+  assert.deepEqual((await rows('getRoles')).map((r) => r.name), ['Accountant', 'Administrator', 'Bookkeeper', 'Developer', 'Read-Only', 'Security Administrator']);
+  const types = await rows('getBusinessTypes');
+  assert.deepEqual(types.map((r) => r.name), ['Incorporated Company', 'Partnership', 'Pty Ltd Company', 'Sole Trader']);
+  assert.equal(types.find((r) => r.name === 'Sole Trader')!.questions, 'Owner name');
+  assert.equal(types.find((r) => r.name === 'Partnership')!.questions, 'Number of partners,Names of partners,Profit-sharing ratio');
+  // A sole trader's chart: each type, then its accounts.
+  assert.deepEqual((await rows('getBusinessTypeAccounts', 'Sole Trader')).map((r) => r.name), [
+    'Asset', 'Accounts Receivable', 'Cash and Bank', 'Fixed Assets', 'Inventory', 'Purchases Tax Claimed',
+    'Equity', "Owner's Capital", "Owner's Drawings", 'Retained Earnings',
+    'Expense', 'Cost of Goods Sold', 'Miscellaneous', 'Office', 'Rent', 'Utilities', 'Electricity', 'Gas', 'Internet', 'Telephone', 'Water', 'Wages', 'Write-offs',
+    'Income', 'Other Income', 'Sales Discounts', 'Sales Revenue',
+    'Liability', 'Accounts Payable', 'Loans Payable', 'Sales Tax Payable']);
+  assert.equal((await call(token, 'getBusinessTypeAccounts', 'Hobby Farm')).body, 'error,"No business type ""Hobby Farm""."');
+  // The words a business may call otherwise, each with the texts it is given.
+  const words = async () => (await rows('getVocabularyWords')).map((r) => [r.word, r.language, r.text]);
+  assert.deepEqual(await words(), [['Balance Sheet', '', ''], ['Customer', '', ''], ['Profit and Loss Statement', '', ''], ['Provider', '', ''], ['Trial Balance', '', '']]);
+  await ok('setTranslationSimple', 'Customer', 'French', 'Client');
+  assert.deepEqual((await words()).filter((w) => w[0] === 'Customer'), [['Customer', 'French', 'Client']]);
+  assert.deepEqual((await rows('listContactPersonTypes')).map((r) => r.name), ['Credit Manager', 'Dispatch', 'Emergency Contact', 'Primary Contact', 'Sales Clerk', 'Store Man']);
+  assert.deepEqual((await rows('listFbtPrototypes')).map((r) => r.name), ['Australia: FBT']);
+});
+
+test('a business\'s set-up reads: its ledgers and periods, users, tax codes, asset classes, benefit categories, address bindings, shapes, people, tills, hierarchies, items, contacts and banks', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const B = 'Setup AU';
+  // Its financial year from 1 July, reported quarterly.
+  assert.match(await ok('Create Business', B, '2026-27', 'sole trader', '', '', '2026-07-01', 'quarterly', 'AUD'), /^ok,Setup AU,Actual,Budget,Setup AU Admin,/);
+  await ok('switchSession', B, 'Budget');
+  assert.equal(await ok('getActiveLedger', B), 'ok,Budget');
+  await ok('switchSession', B, 'Actual');
+  assert.equal(await ok('getActiveLedger', B), 'ok,Actual');
+  assert.deepEqual((await rows('getLedgers', B)).map((r) => r.name), ['Actual', 'Budget']);
+  assert.deepEqual((await rows('getReportingPeriods', B, '2026-12-31')).map((r) => [r.label, r.startDate, r.endDate]), [['Q1 2026-27', '2026-07-01', '2026-09-30'], ['Q2 2026-27', '2026-10-01', '2026-12-31']]);
+  assert.deepEqual((await rows('getReportingPeriods', B, '2026-08-15')).map((r) => r.label), ['Q1 2026-27']);
+  // Its users and their roles: its own administrator, made with it.
+  const matrix = splitCsvLine((await ok('getUserRoleMatrix', B)).slice(3));
+  assert.ok(splitCsvLine(matrix[0]).includes('Setup AU Admin'), matrix[0]);
+  assert.deepEqual(splitCsvLine(matrix[1]), ['Accountant', 'Administrator', 'Bookkeeper', 'Developer', 'Read-Only', 'Security Administrator']);
+  assert.ok(splitCsvLine(matrix[2]).includes('Setup AU Admin,Administrator'), matrix[2]);
+  // Its tax codes, asset classes and benefit categories.
+  assert.deepEqual(await rows('listTaxCodes', B), []);
+  await ok('setTaxRate', B, 'GST', '1000', 'Australia');
+  assert.deepEqual((await rows('listTaxCodes', B)).map((r) => [r.name, r.rate, r.jurisdiction]), [['GST', '1000', 'Australia']]);
+  await ok('setAssetClass', B, 'Tools', 'Straight line', '3', '', '', 'Table', '', '', '100', '', '', '');
+  assert.deepEqual((await rows('listAssetClasses', B)).map((r) => [r.name, r.method, r.life, r.account]), [['Tools', 'Straight line', '3', 'Tools']]);
+  assert.deepEqual(await rows('listBenefitCategories', B), []);
+  assert.equal(await ok('applyFbtPrototype', B, 'Australia: FBT'), 'ok,10');
+  const categories = await rows('listBenefitCategories', B);
+  assert.equal(categories.length, 10);
+  assert.deepEqual(categories.find((c) => c.name === 'Car (statutory formula)'), { name: 'Car (statutory formula)', method: 'Statutory', grossUpType: '1', reportable: 'yes' });
+  assert.deepEqual(categories.find((c) => c.name === "Child care on the business's premises"), { name: "Child care on the business's premises", method: 'Exempt', grossUpType: '', reportable: 'no' });
+  // Its locations grouped by a hierarchy of its own; an address line bound to it; a product shape of it.
+  for (const l of ['Store', 'Shop']) await ok('createAndConfigureLocation', '', l);
+  await ok('createHierarchySimple', B, 'Division', 'Locations');
+  await ok('createHierarchyValueSimple', B, 'Division', 'Setup North');
+  await ok('setHierarchyParentSimple', B, 'Store', 'Division', 'Setup North');
+  assert.deepEqual((await rows('getHierarchy', B)).map((r) => [r.hierarchy, r.of, r.value]), [['Division', 'Locations', 'Setup North']]);
+  assert.deepEqual((await rows('getHierarchyAssignments', 'Division')).filter((r) => r.parentName === 'Setup North').map((r) => [r.entityName, r.parentName]), [['Store', 'Setup North']]);
+  assert.equal(await ok('getHierarchyTag', 'Store', 'Division'), 'ok,Setup North');
+  assert.equal(await ok('getHierarchyTag', 'Shop', 'Division'), 'ok,');
+  const north = (await rows('getEntityTree')).find((e) => e.name === 'Setup North')!.id;
+  assert.deepEqual((await rows('getHierarchyLinksPointingAt', north)), [{ entityName: 'Store', hierarchyName: 'Division' }]);
+  assert.deepEqual(await rows('listAddressBindings', B), []);
+  await ok('bindAddressLine', B, 'city', 'Division');
+  assert.deepEqual((await rows('listAddressBindings', B)).map((r) => [r.line, r.hierarchy]), [['city', 'Division']]);
+  assert.deepEqual(await rows('getProductShapes', B), []);
+  await ok('defineProductShape', B, 'Division,Division');
+  // A shape is listed by its dimensions, each with the hierarchy it is of.
+  assert.deepEqual((await rows('getProductShapes', B)).map((r) => r.shape), ['Division,Division']);
+  // Its people: the organization chart by that hierarchy, and an employee's hours.
+  await ok('createEmployeeAt', B, 'Kim', 'Store');
+  assert.deepEqual((await rows('getOrganizationChart', B)).map((r) => [r.section, r.group, r.location, r.employee]), [['group', 'Setup North', 'Store', 'Kim'], ['group', 'Shop', 'Shop', '']]);
+  assert.deepEqual(await rows('getEmployeeSchedule', 'Kim'), []);
+  const schedule = await callCore([['setEmployeeSchedule', 'Kim', 'Store'], ['Monday', '09:00', '17:00'], ['Tuesday', '09:00', '13:00']].map((l) => l.map(csvField).join(',')).join('\n'), token);
+  assert.equal(schedule.status, 200, schedule.body);
+  assert.deepEqual((await rows('getEmployeeSchedule', 'Kim')).map((r) => [r.location, r.day, r.starts_at, r.ends_at]), [['Store', 'Monday', '09:00', '17:00'], ['Store', 'Tuesday', '09:00', '13:00']]);
+  // Its tills: one with a drawer for each of two currencies, one with a single drawer.
+  await ok('createPosTerminal', 'Shop', 'Setup Till 1', 'AUD USD', B);
+  await ok('createPosTerminal', 'Shop', 'Setup Till 2', '', B);
+  assert.deepEqual((await rows('getPosTerminals', 'Shop')).map((r) => [r.name, r.drawers]), [['Setup Till 1', 'AUD USD'], ['Setup Till 2', '']]);
+  assert.deepEqual((await rows('getTerminalDrawers', 'Setup Till 1')).map((r) => r.currency), ['AUD', 'USD']);
+  assert.deepEqual(await rows('getTerminalDrawers', 'Setup Till 2'), []);
+  // Its items, one found by its barcode.
+  await ok('createUncategorizedItem', '', 'Milk');
+  await ok('saveCatalogItemSimple', B, '', 'Setup Cola', 'goods', '', 'each', '9300000000017', '250');
+  assert.deepEqual((await rows('listItems', B, '', '')).map((r) => [r.name, r.unit_of_measure, r.upc, r.retail_price_minor, r.totalCount]), [['Milk', '', '', '', '2'], ['Setup Cola', 'each', '9300000000017', '250', '2']]);
+  assert.deepEqual((await rows('listItems', B, '1', '1')).map((r) => [r.name, r.totalCount]), [['Setup Cola', '2']]);
+  assert.match(await ok('lookupByUpc', '9300000000017'), /^ok,Setup Cola,,each,9300000000017,250,/);
+  assert.equal((await call(token, 'lookupByUpc', '9300000000099')).body, 'error,No item with barcode 9300000000099.');
+  // A contact's details as kept.
+  await ok('createCustomerSimple', B, 'Pat Setup', '');
+  assert.equal(await ok('getContact', 'Pat Setup'), 'ok,1,,,,,,,,,,,,,,0,');
+  await ok('setContact', 'Pat Setup', 'Setup Pty', '07 3000 0000', 'pat@example.com', '1 Main St', 'Level 2', 'Brisbane', 'QLD', '4000', 'Australia', '30', '500000', '', '', 'French');
+  assert.equal(await ok('getContact', 'Pat Setup'), 'ok,1,Setup Pty,07 3000 0000,pat@example.com,1 Main St,Level 2,Brisbane,QLD,4000,Australia,30,500000,,,0,French');
+  assert.equal(await ok('getContact', 'Nobody Setup'), 'ok,0');
+  // Its bank accounts: one registered, with its balance.
+  assert.deepEqual(await rows('getBankAccounts', B, 'Actual'), []);
+  await ok('registerBankAccount', 'Cash and Bank', B, B, '100000');
+  assert.deepEqual((await rows('getBankAccounts', B, 'Actual')).map((r) => [r.name, r.balance_minor, r.currency, r.overdraft_limit_minor, r.scope]), [['Cash and Bank', '0', 'AUD', '100000', B]]);
+});
+
+test('a business\'s trading reads: what is owed and its history, an allocation, an invoice, the sales and stock movement reports, stock below reorder, bills of materials, a job\'s cards, dispatches, staged payments, a reconciliation and a journal entry', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const rows = async (...args: string[]) => readCsv((await ok(...args)).slice(3));
+  const field = async (...args: string[]) => splitCsvLine((await ok(...args)).slice(3));
+  const records = (f: string) => (f === '' ? [] : splitCsvLine(f).map((r) => splitCsvLine(r)));
+  // The day the server reckons today, as invoices made now are dated.
+  const today = new Date().toISOString().slice(0, 10);
+  const B = 'Trade AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Store', 'Shop']) await ok('createAndConfigureLocation', '', l);
+  for (const it of ['Milk', 'Cheese']) await ok('createUncategorizedItem', '', it);
+  await ok('setBomComponent', 'Cheese', B, 'Milk', '2', 'each');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('createCustomerSimple', B, 'Mrs Smith', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
+  await ok('createSalesInvoiceSimple', B, 'Mrs Smith', 'INV-1', '20000', '');
+  await ok('postSalesInvoiceSimple', B, 'INV-1');
+  // What Mrs Smith owes, and its history.
+  assert.deepEqual((await rows('getAgedSummary', B, 'Actual', 'AR', today)).map((r) => [r.counterparty, r.outstanding_minor, r.oldest_days_overdue]), [['Mrs Smith', '20000', '0']]);
+  assert.deepEqual((await rows('getAgedSummary', B, 'Actual', 'AP', today)).map((r) => [r.counterparty, r.outstanding_minor]), [['Dairy Co', '1500']]);
+  const later = new Date(Date.parse(today) + 60 * 86400000).toISOString().slice(0, 10);
+  // Sixty days on, with the usual thirty days' terms: thirty days overdue.
+  assert.deepEqual((await rows('getAgedSummary', B, 'Actual', 'AR', later)).map((r) => r.oldest_days_overdue), ['30']);
+  assert.deepEqual((await rows('getCounterpartyHistory', B, 'Actual', 'Mrs Smith')).map((r) => Object.values(r)), [['INV-1', today, 'invoice', 'INV-1', '', '', '20000']]);
+  // A payment from her allocated to what she owes: no more than that.
+  const invoiceId = (await rows('proposeAllocation', B, 'Actual', 'AR', 'Mrs Smith', '15000'))[0].invoice_id;
+  assert.deepEqual((await rows('proposeAllocation', B, 'Actual', 'AR', 'Mrs Smith', '15000')).map((r) => [r.reference, r.invoice_date, r.outstanding_minor, r.credit_minor, r.allocate_minor]), [['INV-1', today, '20000', '0', '15000']]);
+  assert.deepEqual((await rows('proposeAllocation', B, 'Actual', 'AR', 'Mrs Smith', '25000')).map((r) => r.allocate_minor), ['20000']);
+  const invoice = await field('getInvoiceById', invoiceId);
+  assert.equal(invoice[0], '1');
+  assert.deepEqual(splitCsvLine(invoice[1]).slice(0, 9), [invoiceId, 'AR', 'invoice', '', B, 'Actual', 'INV-1', 'Mrs Smith', today]);
+  // The sales report: the invoice's line, and the totals; none after today.
+  const sales = await field('getSalesReport', B, 'Actual', '', '', '');
+  assert.deepEqual(records(sales[0]), [[today, 'INV-1', '', 'INV-1', '', '', '20000']]);
+  assert.deepEqual(sales.slice(2, 4), ['0', '20000']);
+  assert.deepEqual((await field('getSalesReport', B, 'Actual', '2099-01-01', '', '')).slice(2, 4), ['0', '0']);
+  // Stock: two milks moved to the shop, one sold there, one used on a job.
+  await ok('transferItemsSimple', B, 'Milk', 'Store', 'Shop', '2', 'T-1', 'Actual');
+  await ok('cashSaleSimple', '', 'Shop', 'Milk', '1', '300', '');
+  await ok('openJobSimple', B, 'Refit', 'Mrs Smith');
+  await ok('issueToJobSimple', B, 'Refit', 'SC-1', 'Milk', 'Store', '1');
+  const moves = await field('getStockMovementReport', B, 'Actual', '', '');
+  assert.deepEqual(records(moves[0]), [['Milk', '', '10', today, 'Store', 'Dairy Co']]);
+  assert.deepEqual(records(moves[1]), [['Milk', '', '2', today, 'Store', 'Shop']]);
+  assert.deepEqual(records(moves[2]), [['Milk', '', '1', today, 'Shop', '', '300']]);
+  // Below its reorder level at the store: seven left of fifteen.
+  await ok('setItemLocationLevels', 'Milk', 'Store', '20', '50', '15', '', '', '', B, 'Actual');
+  assert.deepEqual((await rows('getBelowReorderStock')).filter((r) => r.item === 'Milk' && r.location === 'Store').map((r) => Object.values(r)), [['Milk', 'Store', '7', '15', '20', '50']]);
+  // The bill of materials, and the items that have one.
+  assert.deepEqual((await rows('getBomComponents', 'Cheese')).map((r) => Object.values(r)), [['Milk', '2', 'each']]);
+  const assemblies = (await rows('listAssemblyItems')).map((r) => r.item);
+  assert.ok(assemblies.includes('Cheese') && !assemblies.includes('Milk'), assemblies.join(','));
+  // The job's cards: the milk it used, at cost.
+  assert.deepEqual((await rows('getJobCards', B, 'Refit')).map((r) => Object.values(r)), [['stores', 'SC-1', today, 'Milk', '1', '150']]);
+  // A dispatch not shipped, then shipped.
+  await ok('dispatchSalesOrderSimple', B, 'Mrs Smith', 'SO-1', 'DISP-1', '4', '2500', '0');
+  assert.deepEqual((await rows('listUnshippedDispatches', B, 'Actual')).map((r) => Object.values(r)), [['DISP-1', 'Mrs Smith', today]]);
+  await ok('recordShipment', B, 'Actual', 'DISP-1', 'StarTrack', 'ST1', today, '1850');
+  assert.deepEqual(await rows('listUnshippedDispatches', B, 'Actual'), []);
+  // A payment staged to Dairy Co, balanced.
+  await ok('stageAPPayment', 'PAY-1', B, 'Actual', 'Dairy Co', '1500', '2026-12-10', 'December');
+  assert.deepEqual((await rows('listStagedPayments', B, 'Actual')).map((r) => Object.values(r)), [['PAY-1', '2026-12-10', 'December', '2', '1500', '1500', 'true']]);
+  // A journal entry: the invoice, Mrs Smith debited and the sale credited.
+  const entry = (await rows('listJournalEntries', B, 'Actual', '', '')).find((e) => e.reference === 'INV-1')!;
+  const detail = await field('getJournalEntry', B, 'Actual', entry.journal_id, entry.occurrence_date);
+  assert.deepEqual(detail.slice(0, 3), [entry.journal_id, today, 'INV-1']);
+  assert.deepEqual(records(detail[detail.length - 1]).map((l) => [l[0], l[2]]), [['Mrs Smith', '20000'], ['Miscellaneous', '-20000']]);
+  // The bank reconciled to a statement: what the ledger has that the statement has not yet.
+  // Nothing yet on a statement: the freight paid is unpresented, the sale's takings uncredited.
+  const recon = await field('previewReconciliation', B, 'Actual', 'Cash and Bank', today, '300');
+  assert.deepEqual(recon.slice(0, 2), ['', ''], 'no statement lines, nothing matched');
+  assert.deepEqual(records(recon[2]).map((l) => [l[1].replace(/-\d+$/, ''), l[3]]), [['SHIP-DISP', '-1850']]);
+  assert.deepEqual(records(recon[3]).map((l) => [l[1].replace(/-\d+-\d+$/, ''), l[3]]), [['SALE', '300']]);
+  // Matched, the ledger's balance, the statement's, and the difference: a statement of $3.00 is $3.00 out; one of nothing agrees.
+  assert.deepEqual(recon.slice(4), ['0', '-1550', '300', '300']);
+  assert.deepEqual((await field('previewReconciliation', B, 'Actual', 'Cash and Bank', today, '0')).slice(4), ['0', '-1550', '0', '0']);
+});
+
 // Verifies: FR-20j.13, FR-20j.19, FR-20j.20
 test('D-6: stock held at the quarantine location cannot be sold, moved, written off or used from there; only released, scrapped or returned', async () => {
   const token = await signIn();
