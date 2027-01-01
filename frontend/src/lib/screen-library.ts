@@ -77,6 +77,7 @@ import {
   setOwnDateFormat,
   getInventoryListingByLocation,
   setItemLocationLevels,
+  setItemPlace,
   type OrderReceiptRow,
   type StockTransferRow,
   type StockSaleRow,

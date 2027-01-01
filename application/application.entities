@@ -2709,7 +2709,7 @@
                        cells: {
                          item: l.item,
                          quantity: String(l.quantity),
-                         shelf: l.rack || l.level !== null || l.shelfSide ? `${l.rack ?? ''}${l.level !== null ? `-${l.level}` : ''} ${l.shelfSide ?? ''}` : '\\u2014',
+                         place: l.place || '\\u2014',
                          picked: l.picked ? '\\u2713' : '',
                        },
                        values: {},
@@ -2718,18 +2718,20 @@
                        mark: l.picked ? 'picked' : '',
                      }));
                    }")
-          (Doc . "/** The restocking run's (runReference) picking list in shelf order, a
-                   * line read-only once ticked off as picked. */"))
+          (Doc . "/** The restocking run's (runReference) picking list in walking order
+                   * at the warehouse, each line with its item's place there, a line
+                   * read-only once ticked off as picked. */"))
         (salesPicking :Behaviour
           (Code . "async (_c, _p, v) =>
                      v?.invoice && v?.pickFrom
                        ? (await getPickingList(Number(v.invoice), String(v.pickFrom))).map((l) => ({
                            key: String(l.invoiceLineId), title: l.item, values: {}, options: {}, readonly: l.picked,
-                           cells: { picked: l.picked ? '\u2713' : '', item: l.item, quantity: String(l.quantity), kept: l.kept_in || '\u2014' },
+                           cells: { picked: l.picked ? '\u2713' : '', item: l.item, quantity: String(l.quantity), kept: l.kept_in || '\u2014', place: l.place || '\u2014' },
                          }))
                        : []")
           (Doc . "/** The stock lines of the invoice chosen (invoice) to pick at the
-                   * location (pickFrom), each ticked once picked. */"))
+                   * location (pickFrom), in walking order there, each with its item's
+                   * place, ticked once picked. */"))
         (shipments :Behaviour
           (Code . "async (c) =>
                      (await listShipments(asBusinessName(c.business), asLedgerName(c.ledger))).map((x) => ({
@@ -2791,7 +2793,7 @@
                      return take.lines.map((l) => ({
                        key: l.item,
                        title: l.item,
-                       cells: { side: l.shelf_side ?? '', rack: l.rack ?? '', level: l.level === null ? '' : String(l.level), item: l.item, expected: String(l.expected_quantity) },
+                       cells: { place: l.place, item: l.item, expected: String(l.expected_quantity) },
                        values: { count: l.counted_quantity === null ? '' : String(l.counted_quantity) },
                        placeholders: { count: String(l.expected_quantity) },
                        options: {},
@@ -2799,8 +2801,8 @@
                        mark: l.counted_quantity !== null && l.counted_quantity !== l.expected_quantity ? 'variance' : '',
                      }));
                    }")
-          (Doc . "/** The stock take's (takeId) lines in walking order: shelf side, rack,
-                   * level, item and the quantity expected, with the count (count) to
+          (Doc . "/** The stock take's (takeId) lines in walking order: each item's place,
+                   * the item and the quantity expected, with the count (count) to
                    * enter while it is a draft; a line counted differently is a variance. */"))
         (stockTakeVariances :Behaviour
           (Code . "async (_c, _p, v) => {
@@ -3730,15 +3732,16 @@
                        { name: 'min', label: t('Min'), numeric: true, input: true },
                        { name: 'max', label: t('Max'), numeric: true, input: true },
                        { name: 'reorder', label: t('Reorder level'), numeric: true, input: true },
-                       { name: 'side', label: t('Shelf side'), input: true },
-                       { name: 'rack', label: t('Rack'), input: true },
-                       { name: 'level', label: t('Shelf level'), numeric: true, input: true },
+                       { name: 'place', label: t('Place'), input: true },
                      ];
                      const toLevel = (text: string) => (text.trim() === '' ? null : Number(text));
+                     // A place as shown and typed: each of the business's hierarchies of places with its value, 'Aisle: North, Bay: 3'.
+                     const placeParts = (text: string) => text.split(',').map((p) => p.trim()).filter((p) => p !== '').map((p) => [p.slice(0, Math.max(p.indexOf(':'), 0)).trim(), p.slice(p.indexOf(':') + 1).trim()]);
                      const save = async (row: ReportRow, cells: Record<string, string>) => {
                        await setItemLocationLevels(asItemName(cells.item), asLocationName(cells.location),
-                         { minLevel: toLevel(cells.min), maxLevel: toLevel(cells.max), reorderLevel: toLevel(cells.reorder),
-                           shelfSide: cells.side.trim() || '-', rack: cells.rack.trim() || '-', level: cells.level.trim() === '' ? null : Number(cells.level) }, c.business, c.ledger);
+                         { minLevel: toLevel(cells.min), maxLevel: toLevel(cells.max), reorderLevel: toLevel(cells.reorder) }, c.business, c.ledger);
+                       const parts = placeParts(cells.place);
+                       await setItemPlace(c.business, cells.item, cells.location, parts.map((p) => p[0]), parts.map((p) => p[1]));
                      };
                      const sections = [...byGroup.entries()]
                        .sort(([a], [b]) => (a === NO_GROUP ? 1 : b === NO_GROUP ? -1 : a.localeCompare(b)))
@@ -3757,7 +3760,7 @@
                            save,
                            rows: l.rows.map((r) => line(`${l.location}/${r.item}`,
                              { item: r.item, location: r.location, onHand: String(r.quantity_on_hand), min: level(r.min_level), max: level(r.max_level), reorder: level(r.reorder_level),
-                               side: r.shelf_side ?? '', rack: r.rack ?? '', level: level(r.level) },
+                               place: r.place },
                              { mark: r.reorder_level != null && r.quantity_on_hand <= r.reorder_level ? 'below' : undefined })),
                            children: [],
                          })),
@@ -3766,8 +3769,8 @@
                    }")
           (Doc . "/** Every item at every location that carries stock, grouped by the
                    * business's first location hierarchy, then by location: each item's
-                   * quantity on hand, and its min, max and reorder levels, which save as
-                   * they are changed. A location over its capacity is tagged so. */"))
+                   * quantity on hand, its min, max and reorder levels and its place,
+                   * which save as they are changed. A location over its capacity is tagged so. */"))
         (journalEntries :Behaviour
           (Code . "async (c, v) => {
                      const page = await listJournalEntries(asBusinessName(c.business), asLedgerName(c.ledger), Number(v.limit || 100), Number(v.offset || 0));
@@ -8261,9 +8264,7 @@
                          min_level: f.min_level === '' ? null : Number(f.min_level),
                          max_level: f.max_level === '' ? null : Number(f.max_level),
                          reorder_level: f.reorder_level === '' ? null : Number(f.reorder_level),
-                         shelf_side: f.shelf_side || null,
-                         rack: f.rack || null,
-                         level: f.level === '' ? null : Number(f.level),
+                         place: f.place,
                        });
                      }
                    }
@@ -8274,7 +8275,7 @@
                  (held (inventory-listing i))
                  (levels (item-levels i))
                  (spaces (storage-space i)))
-              (tuple 'table (list #"location" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level" #"shelf_side" #"rack" #"level")
+              (tuple 'table (list #"location" #"group" #"total_on_hand" #"overCapacity" #"item" #"quantity_on_hand" #"min_level" #"max_level" #"reorder_level" #"place")
                    (lists:flatmap
                      (lambda (l)
                        (let* ((items (case (lists:keyfind (name l) 1 held) ('false '()) ((tuple _ rows) rows)))
@@ -8283,11 +8284,11 @@
                               (over (lists:filtermap (lambda (s) (if (< (element 5 s) 0) (tuple 'true (space-name (element 2 s))) 'false))
                                                      (lists:filter (lambda (s) (=:= (element 1 s) (name l))) spaces)))
                               (head (list (name l) group total (cat (lists:join #", " over)))))
-                         (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"" #"" #"" #"")))
+                         (if (=:= items '()) (list (++ head (list #"" #"" #"" #"" #"" #"")))
                            (lists:map (lambda (r)
                                         (let ((lv (levels-at i (element 1 r) (name l))))
                                           (++ head (list (element 1 r) (element 2 r) (num-or-blank (element 3 lv)) (num-or-blank (element 4 lv)) (num-or-blank (element 5 lv))
-                                                         (or-blank (element 6 lv)) (or-blank (element 7 lv)) (num-or-blank (element 8 lv))))))
+                                                         (format-place (place-of i (element 1 r) (name l)))))))
                                       items))))
                      (locations-of i))))))
         (- :Parameter (Name . businessName))
@@ -8326,7 +8327,7 @@
         (Do . (lambda (itemName locationName)
               (let* ((i (inst session 'undefined 'undefined)) (lv (levels-at i itemName locationName)))
               (tuple 'row (list (on-hand-at i itemName locationName) (num-or-blank (element 3 lv)) (num-or-blank (element 4 lv))
-                              (num-or-blank (element 5 lv)) (or-blank (element 6 lv)) (or-blank (element 7 lv)) (num-or-blank (element 8 lv)))))))
+                              (num-or-blank (element 5 lv)) (format-place (place-of i itemName locationName)))))))
         (Gives . ItemLocationLevels)
         (Takes . "itemName: ItemName, locationName: LocationName")
         (- :Parameter (Name . itemName))
@@ -8693,20 +8694,19 @@
                 ;; What to pick for a draft sales invoice at a location: each
                 ;; stock line's id, item, quantity, where the item is kept
                 ;; (its value of each of the business's hierarchies of items)
-                ;; its shelf side, rack and level there, and whether it is
-                ;; picked yet; in shelf order, as a restock run's (D-13).
+                ;; its place there, and whether it is picked yet; in walking
+                ;; order, as a restock run's (D-13).
                 (let* ((i (inst session 'undefined 'undefined))
                        (inv (picking-invoice i invoiceId)))
                   (location i locationName)
-                  (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"kept_in" #"shelfSide" #"rack" #"level" #"picked")
-                         (lists:map (lambda (sl)
-                                      (let (((tuple (tuple side rack level) l) sl))
+                  (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"kept_in" #"place" #"picked")
+                         (lists:map (lambda (pl)
+                                      (let (((tuple place l) pl))
                                         (list (num (id (map-get l 'node))) (map-get l 'item) (num (or-zero (map-get l 'quantity)))
                                               (cat (lists:join #", " (classes-of i (item i (map-get l 'item)))))
-                                              (or-blank side) (or-blank rack) (num-or-blank level)
+                                              place
                                               (is (id (map-get l 'node)) #"Picked"))))
-                                    (lists:sort (lambda (a b) (shelf-before? (element 1 a) (element 1 b)))
-                                                (lists:map (lambda (l) (tuple (shelf-of i (map-get l 'item) locationName) l)) (stock-lines i inv))))))))
+                                    (walking-order i locationName (lists:map (lambda (l) (tuple (map-get l 'item) l)) (stock-lines i inv))))))))
         (Sends . "String(invoiceId), locationName")
         (Takes . "invoiceId: number, locationName: string")
         (- :Parameter (Name . invoiceId))
@@ -8715,9 +8715,7 @@
         (- :Field (Name . item))
         (- :Field (Name . quantity) (Type . number))
         (- :Field (Name . kept_in))
-        (- :Field (Name . shelfSide))
-        (- :Field (Name . rack))
-        (- :Field (Name . level))
+        (- :Field (Name . place))
         (- :Field (Name . picked) (Type . boolean)))
       (getPlantItem :Call
         (Client . getPlantItem)
@@ -9064,9 +9062,7 @@
                        invoiceLineId: Number(f.invoiceLineId),
                        item: f.item,
                        quantity: Number(f.quantity),
-                       shelfSide: f.shelfSide || null,
-                       rack: f.rack || null,
-                       level: f.level === '' ? null : Number(f.level),
+                       place: f.place,
                        picked: f.picked === 'true',
                      };
                    });
@@ -9075,17 +9071,17 @@
               (let* ((i (inst session 'undefined 'undefined))
                  ;; The run if anything is picked in it yet; none is made by reading (D-8).
                  (run (case (existing-branch i #"Restock Runs") ('undefined 'undefined) (runs (child (id runs) runReference)))))
-              ;; In shelf order at the warehouse, each line with where its item
-              ;; is kept there and its number as given (D-11).
-              (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"shelfSide" #"rack" #"level" #"picked")
-                   (lists:map (lambda (sk)
-                                (let* (((tuple (tuple side rack level) (tuple line k)) sk)
+              ;; In walking order at the warehouse, each line with its item's
+              ;; place there and its number as given (D-11).
+              (tuple 'table (list #"invoiceLineId" #"item" #"quantity" #"place" #"picked")
+                   (lists:map (lambda (pk)
+                                (let* (((tuple place (tuple line k)) pk)
                                        ((list* item quantity _) (++ line (list #"" #""))))
-                                  (list k item quantity (or-blank side) (or-blank rack) (num-or-blank level)
+                                  (list k item quantity place
                                         (=:= (value-in run (cat (list #"Picked: " item)) #"") #"yes"))))
-                              (lists:sort (lambda (a b) (shelf-before? (element 1 a) (element 1 b)))
-                                          (lists:map (lambda (lk) (tuple (shelf-of i (case (element 1 lk) ((cons item _) item) (_ #"")) warehouseName) lk))
-                                                     (lists:zip lines (lists:seq 1 (length lines))))))))))
+                              (walking-order i warehouseName
+                                             (lists:map (lambda (lk) (tuple (case (element 1 lk) ((cons item _) item) (_ #"")) lk))
+                                                        (lists:zip lines (lists:seq 1 (length lines))))))))))
         (- :Parameter (Name . runReference))
         (- :Parameter (Name . warehouseName)))
       (getRoles :Call
@@ -9318,20 +9314,19 @@
         (Do . (lambda (id)
               (let* ((take (stock-take-node id)) (i (inst session 'undefined 'undefined)))
               (tuple 'row (list (id take) (value-or (id take) #"Location" #"") (value-or (id take) #"Date" #"") (value-or (id take) #"Status" #"draft")
-                              ;; In walking order, each line with where its item is kept (D-11).
-                              (let* ((at (value-or (id take) #"Location" #""))
-                                     (lines (lists:map (lambda (l) (tuple (shelf-of i (name l) at) l)) (things (id take) #"Count Line"))))
-                                (encode-list (lists:map (lambda (sl)
-                                                          (let* (((tuple (tuple side rack level) l) sl))
-                                                            (encode-list (list (integer_to_binary (id l)) (name l) (or-blank side) (or-blank rack) (num-or-blank level)
+                              ;; In walking order, each line with its item's place (D-11).
+                              (let ((at (value-or (id take) #"Location" #"")))
+                                (encode-list (lists:map (lambda (pl)
+                                                          (let (((tuple place l) pl))
+                                                            (encode-list (list (integer_to_binary (id l)) (name l) place
                                                                                (value-or (id l) #"Expected" #"0") (value-or (id l) #"Counted" #"")))))
-                                                        (lists:sort (lambda (a b) (shelf-before? (element 1 a) (element 1 b))) lines)))))))))
+                                                        (walking-order i at (lists:map (lambda (l) (tuple (name l) l)) (things (id take) #"Count Line")))))))))))
         (Gives . StockTake)
         (Sends . "String(id)")
         (Takes . "id: number")
         (- :Field
           (Name . lines)
-          (Parse . "decodeRecordList(['id', 'item', 'shelf_side', 'rack', 'level', 'expected_quantity', 'counted_quantity'], f[4]).map((r) => ({ id: Number(r.id), item: r.item, shelf_side: r.shelf_side || null, rack: r.rack || null, level: r.level === '' ? null : Number(r.level), expected_quantity: Number(r.expected_quantity), counted_quantity: r.counted_quantity === '' ? null : Number(r.counted_quantity), }))"))
+          (Parse . "decodeRecordList(['id', 'item', 'place', 'expected_quantity', 'counted_quantity'], f[4]).map((r) => ({ id: Number(r.id), item: r.item, place: r.place, expected_quantity: Number(r.expected_quantity), counted_quantity: r.counted_quantity === '' ? null : Number(r.counted_quantity), }))"))
         (- :Parameter (Name . "String(id)")))
       (getStockTakeSheet :Call
         (Do . (lambda (asOfDate businessName ledger)
@@ -12369,47 +12364,57 @@
         (- :Parameter (Name . packageQuantity) (Type . text)))
       (setItemLocationLevels :Call
         (Client . setItemLocationLevels)
-        (Do . (lambda (itemName locationName minLevel maxLevel reorderLevel shelfSide rack level businessName ledger)
+        (Do . (lambda (itemName locationName minLevel maxLevel reorderLevel businessName ledger)
               (let ((i (inst session businessName ledger)))
               (core:transaction (core)
-              ;; Where it is on the shelves: each of side, rack and level kept as it
-              ;; is when not given, and cleared by a dash; a level is a whole
-              ;; number counted from the floor, 0 up (D-11).
               (lambda ()
-              (let* (((tuple side0 rack0 level0) (shelf-of i itemName locationName))
-                     (given (lambda (v was) (cond ((blank? v) was) ((=:= (string:trim v) #"-") 'undefined) ('true (string:trim v)))))
-                     (level-given (funcall given level (if (=:= level0 'undefined) 'undefined (num level0))))
-                     (level-n (if (=:= level-given 'undefined) 'undefined
-                                (case (to-number level-given)
-                                  (n (when (andalso (is_integer n) (>= n 0))) n)
-                                  (_ (refuse (cat (list #"A shelf level is a whole number from the floor, 0 up: not \"" level-given #"\"."))))))))
-                (set-item-location-levels i itemName locationName (to-number minLevel) (to-number maxLevel) (to-number reorderLevel)
-                                          (funcall given shelfSide side0) (funcall given rack rack0) level-n)))))))
-        (Sends . "itemName, locationName, levels.minLevel == null ? '' : String(levels.minLevel), levels.maxLevel == null ? '' : String(levels.maxLevel), levels.reorderLevel == null ? '' : String(levels.reorderLevel), levels.shelfSide ?? '', levels.rack ?? '', levels.level == null ? '' : String(levels.level), businessName, ledgerName")
-        (Takes . "itemName: ItemName, locationName: LocationName, levels: { minLevel?: number | null; maxLevel?: number | null; reorderLevel?: number | null; shelfSide?: string | null; rack?: string | null; level?: number | null }, businessName: string, ledgerName?: string")
+                (set-item-location-levels i itemName locationName (to-number minLevel) (to-number maxLevel) (to-number reorderLevel)))))))
+        (Sends . "itemName, locationName, levels.minLevel == null ? '' : String(levels.minLevel), levels.maxLevel == null ? '' : String(levels.maxLevel), levels.reorderLevel == null ? '' : String(levels.reorderLevel), businessName, ledgerName")
+        (Takes . "itemName: ItemName, locationName: LocationName, levels: { minLevel?: number | null; maxLevel?: number | null; reorderLevel?: number | null }, businessName: string, ledgerName?: string")
         (- :Parameter (Name . itemName))
         (- :Parameter (Name . locationName))
         (- :Parameter (Name . "levels.minLevel == null ? '' : String(levels.minLevel)"))
         (- :Parameter (Name . "levels.maxLevel == null ? '' : String(levels.maxLevel)"))
         (- :Parameter (Name . "levels.reorderLevel == null ? '' : String(levels.reorderLevel)"))
-        (- :Parameter (Name . "levels.shelfSide ?? ''"))
-        (- :Parameter (Name . "levels.rack ?? ''"))
-        (- :Parameter (Name . "levels.level == null ? '' : String(levels.level)"))
         (- :Parameter (Name . businessName))
         (- :Parameter (Name . ledgerName)))
       (setItemLocationLevelsSimple :Call
         (Do . (lambda (businessName itemName locationName minLevel maxLevel reorderLevel)
-                ;; The levels only: where it is on the shelves stays as it is (D-11).
-                (let* ((i (inst session businessName 'undefined))
-                       ((tuple side rack level) (shelf-of i itemName locationName)))
-                  (set-item-location-levels i itemName locationName
-                                            (to-number minLevel) (to-number maxLevel) (to-number reorderLevel) side rack level))))
+                (let ((i (inst session businessName 'undefined)))
+                  (set-item-location-levels i itemName locationName (to-number minLevel) (to-number maxLevel) (to-number reorderLevel)))))
         (- :Parameter (Name . businessName) (Type . text))
         (- :Parameter (Name . itemName) (Type . text))
         (- :Parameter (Name . locationName) (Type . text))
         (- :Parameter (Name . minLevel) (Type . text))
         (- :Parameter (Name . maxLevel) (Type . text))
         (- :Parameter (Name . reorderLevel) (Type . text)))
+      (setItemPlace :Call
+        (Client . setItemPlace)
+        (Do . (lambda (businessName itemName locationName hierarchies values)
+                ;; Where an item is kept at a location: its place, a value of each
+                ;; of the business's own hierarchies of places named, in the order
+                ;; they are walked (the first the outermost). None named takes
+                ;; its place away (D-11, D-15).
+                (let* ((i (inst session businessName 'undefined))
+                       (hs (lists:filter (lambda (h) (not (blank? h))) (lists:map (fun string trim 1) (csv-fields hierarchies))))
+                       (vs (lists:filter (lambda (v) (not (blank? v))) (lists:map (fun string trim 1) (csv-fields values)))))
+                  (if (=/= (length hs) (length vs)) (refuse #"A place is a value of each of its hierarchies."))
+                  (core:transaction (core)
+                    (lambda ()
+                      (lists:foreach (lambda (hv) (if (=:= (existing i #"Hierarchy" (element 1 hv)) 'undefined)
+                                                    (not-found (cat (list #"No hierarchy named \"" (element 1 hv) #"\"."))))
+                                                  (if (=:= (hierarchy-value-named i (element 1 hv) (element 2 hv)) 'undefined)
+                                                    (not-found (cat (list #"\"" (element 1 hv) #"\" has no value \"" (element 2 hv) #"\".")))))
+                                     (lists:zip hs vs))
+                      (set-item-place i itemName locationName (lists:zip hs vs))))
+                  'ok)))
+        (Sends . "businessName, itemName, locationName, encodeStringList(hierarchies), encodeStringList(values)")
+        (Takes . "businessName: string, itemName: string, locationName: string, hierarchies: string[], values: string[]")
+        (- :Parameter (Name . businessName))
+        (- :Parameter (Name . itemName))
+        (- :Parameter (Name . locationName))
+        (- :Parameter (Name . hierarchies))
+        (- :Parameter (Name . values)))
       (setItemProfitCenter :Call
         (Client . setItemProfitCenter)
         (Do . (lambda (businessName itemName profitCenterName)
@@ -16223,6 +16228,10 @@
       (for-ledger :Function
         (Do . (lambda (i ledger-name)
                 (instance (name (user-of i)) (name (business-of i)) ledger-name))))
+      (format-place :Function
+        (Do . (lambda (place)
+                ;; A place as shown: "Aisle: North, Bay: 3".
+                (cat (lists:join #", " (lists:map (lambda (hv) (cat (list (element 1 hv) #": " (element 2 hv)))) place))))))
       (free-bank-reference :Function
         (Do . (lambda (i date n)
                 (let ((r (cat (list #"BANK-" date #"-" (integer_to_binary n)))))
@@ -16788,8 +16797,7 @@
       (item :Function (Do . (lambda (i wanted) (require i #"Items" wanted #"item"))))
       (item-levels :Function
         (Do . (lambda (i)
-                ;; [#(Item Location Min Max Reorder Side Rack Level)]: the side
-                ;; and rack text, the level counted from the floor (D-11).
+                ;; [#(Item Location Min Max Reorder)].
                 (case (existing-branch i #"Items")
                   ('undefined '())
                   (items
@@ -16799,8 +16807,7 @@
                          (lambda (c)
                            (if (andalso (=/= (string:prefix (name c) #"Levels: ") 'nomatch) (=/= (map-get c 'relation) 'undefined))
                              (tuple 'true (tuple (name it) (name (core:get (core) (map-get c 'relation)))
-                                                 (number-of (id c) #"Min") (number-of (id c) #"Max") (number-of (id c) #"Reorder")
-                                                 (value (id c) #"Shelf Side") (value (id c) #"Rack") (number-of (id c) #"Level")))
+                                                 (number-of (id c) #"Min") (number-of (id c) #"Max") (number-of (id c) #"Reorder")))
                              'false))
                          (children (id it))))
                      (things (id items) #"Item")))))))
@@ -17043,7 +17050,16 @@
         (Do . (lambda (i item-name location-name)
                 (case (lists:search (lambda (lv) (andalso (=:= (element 1 lv) item-name) (=:= (element 2 lv) location-name))) (item-levels i))
                   ((tuple 'value lv) lv)
-                  ('false (tuple item-name location-name 'undefined 'undefined 'undefined 'undefined 'undefined 'undefined))))))
+                  ('false (tuple item-name location-name 'undefined 'undefined 'undefined))))))
+      (levels-node :Function
+        (Do . (lambda (i item-name location-name)
+                ;; The node of an item's levels and place at a location, made
+                ;; if there is none yet.
+                (let* ((item (item i item-name))
+                       (location (location i location-name))
+                       (relation (cat (list #"Levels: " location-name))))
+                  (relate i (id item) relation (id location))
+                  (child (id item) relation)))))
       (lineage :Function
         (Do . (lambda (account)
                 ;; The names of an account and of everything it is under, its chart's names included.
@@ -17560,13 +17576,6 @@
                 ;; A comma-separated list of names.
                 (if (blank? text) '()
                   (lists:filter (lambda (s) (=/= s #"")) (lists:map (fun string trim 1) (binary:split text #"," '(global))))))))
-      (natural-key :Function
-        (Do . (lambda (text)
-                ;; A text as it sorts naturally: its runs of digits as numbers,
-                ;; the rest without regard to case; none after any text (D-11).
-                (if (orelse (=:= text 'undefined) (=:= text #"")) (tuple 1 '())
-                  (tuple 0 (lists:map (lambda (part) (case (re:run part #"^[0-9]+$") ('nomatch (tuple 1 (string:lowercase part))) (_ (tuple 0 (binary_to_integer part)))))
-                                      (lists:filter (lambda (p) (=/= p #"")) (re:split text #"([0-9]+)" '(#(return binary))))))))))
       (net-share :Function
         (Do . (lambda (inv amount)
                 ;; The part of an amount owed on an invoice that is not its
@@ -18125,6 +18134,22 @@
                   (if (=/= (map-get inv 'type) #"AR") (refuse (cat (list #"Invoice " (map-get inv 'reference) #" is not a sale."))))
                   (if (=/= (map-get inv 'status) #"draft") (refuse (cat (list #"Invoice " (map-get inv 'reference) #" is " (map-get inv 'status) #", not a draft."))))
                   inv))))
+      (place-hierarchies :Function
+        (Do . (lambda (levels)
+                ;; The hierarchies of the place kept on a levels node, in order.
+                (case (value-or levels #"Place" #"")
+                  (#"" '())
+                  (text (binary:split text #"," '(global)))))))
+      (place-of :Function
+        (Do . (lambda (i item-name location-name)
+                ;; An item's place at a location, [#(Hierarchy Value)], or []
+                ;; where it has none; nothing is made by asking.
+                (case (existing i #"Items" item-name)
+                  ('undefined '())
+                  (it (case (child (id it) (cat (list #"Levels: " location-name)))
+                        ('undefined '())
+                        (levels (lists:map (lambda (h) (tuple h (related-name (id levels) (cat (list #"Place: " h)))))
+                                           (place-hierarchies (id levels))))))))))
       (place-value :Function
         (Do . (lambda (layers unplaced v)
                 ;; Value with no quantity stays with the newest layer.
@@ -18703,7 +18728,7 @@
                     (lists:foldl
                       (lambda (l acc)
                         (let* (((tuple left out) acc)
-                               ((tuple it loc _ max reorder _ _ _) l)
+                               ((tuple it loc _ max reorder) l)
                                (on-hand (case (lists:keyfind (tuple it loc) 1 held) ('false 0) ((tuple _ q) q))))
                           (if (> on-hand reorder) acc
                             (let* ((provider (preferred-source i it))
@@ -19588,18 +19613,22 @@
                      (check-not-within own parent hierarchy-name thing-name v)
                      (relate i (id own) hierarchy-name (id parent))))))))
       (set-item-location-levels :Function
-        (Do . (lambda (i item-name location-name min max reorder side rack level)
-                ;; Its levels there, and where it is kept on the shelves: the
-                ;; side, the rack and the level counted from the floor (D-11).
-                (let* ((item (item i item-name))
-                       (location (location i location-name))
-                       (relation (cat (list #"Levels: " location-name))))
-                  (relate i (id item) relation (id location))
-                  (let ((levels (child (id item) relation)))
-                    (lists:foreach (lambda (p) (relate i (id levels) (element 1 p) (if (=:= (element 2 p) 'undefined) 'null (num (element 2 p)))))
-                                   (list (tuple #"Min" min) (tuple #"Max" max) (tuple #"Reorder" reorder) (tuple #"Level" level)))
-                    (relate i (id levels) #"Shelf Side" (if (=:= side 'undefined) 'null side))
-                    (relate i (id levels) #"Rack" (if (=:= rack 'undefined) 'null rack)))))))
+        (Do . (lambda (i item-name location-name min max reorder)
+                ;; Its levels there; its place there is left as it is.
+                (let ((levels (levels-node i item-name location-name)))
+                  (lists:foreach (lambda (p) (relate i (id levels) (element 1 p) (if (=:= (element 2 p) 'undefined) 'null (num (element 2 p)))))
+                                 (list (tuple #"Min" min) (tuple #"Max" max) (tuple #"Reorder" reorder)))))))
+      (set-item-place :Function
+        (Do . (lambda (i item-name location-name place)
+                ;; An item's place at a location: [#(Hierarchy Value)], each
+                ;; hierarchy related to its value as "Place: <hierarchy>", the
+                ;; hierarchies in order as Place; the place before taken away.
+                (let ((levels (levels-node i item-name location-name)))
+                  (lists:foreach (lambda (h) (relate i (id levels) (cat (list #"Place: " h)) 'null))
+                                 (place-hierarchies (id levels)))
+                  (lists:foreach (lambda (hv) (relate i (id levels) (cat (list #"Place: " (element 1 hv))) (id (hierarchy-value-named i (element 1 hv) (element 2 hv)))))
+                                 place)
+                  (relate i (id levels) #"Place" (if (=:= place '()) 'null (cat (lists:join #"," (lists:map (lambda (hv) (element 1 hv)) place)))))))))
       (set-item-source :Function
         (Do . (lambda (i item-name provider-name price pack)
                 (let* ((item (item i item-name))
@@ -19825,23 +19854,6 @@
                                 ((list* d h rest) (cons (tuple d h) (funcall self self rest)))
                                 (_ '())))))
                   (funcall loop loop (field-list field))))))
-      ("shelf-before?" :Function
-        (Do . (lambda (a b)
-                ;; Whether a shelf position #(Side Rack Level) comes before
-                ;; another walking the floor: side, then rack, then from the
-                ;; top down. Sides and racks compare without regard to case,
-                ;; their runs of digits as numbers (rack A9 before A10, and
-                ;; numbers before words); none comes after any (D-11).
-                (let ((key (lambda (p)
-                             (let (((tuple side rack level) p))
-                               (list (natural-key side) (natural-key rack)
-                                     (if (=:= level 'undefined) (tuple 1 0) (tuple 0 (- level))))))))
-                  (=< (funcall key a) (funcall key b))))))
-      (shelf-of :Function
-        (Do . (lambda (i item-name location-name)
-                ;; Where an item is kept at a location: #(Side Rack Level) (D-11).
-                (let ((lv (levels-at i item-name location-name)))
-                  (tuple (element 6 lv) (element 7 lv) (element 8 lv))))))
       (shift-day :Function
         (Do . (lambda (date k)
                 (let (((tuple y m d) (calendar:gregorian_days_to_date (+ (days date) k))))
@@ -21202,6 +21214,20 @@
                                                (maps:put (name w) (orddict:merge (lambda (_ _ b) b) (orddict:from_list (maps:get (name w) acc '())) (orddict:from_list (funcall texts w))) acc))
                                              (map) (++ (words-of (application-vocabulary)) own))))
                   (lists:sort (lambda (a b) (locale=< (element 1 a) (element 1 b))) (maps:to_list by-word))))))
+      (walking-order :Function
+        (Do . (lambda (i location-name pairs)
+                ;; [#(Item X)] as [#(Place X)] in the order the location is
+                ;; walked: by each hierarchy of the place in turn, its values in
+                ;; the order the business gave them; those with no place last,
+                ;; each as it came. The place is as shown (format-place).
+                (let* ((position (lambda (hv) (let ((names (lists:map (lambda (v) (name v)) (hierarchy-values-of i (element 1 hv)))))
+                                                (length (lists:takewhile (lambda (n) (=/= n (element 2 hv))) names)))))
+                       (keyed (lists:map (lambda (p) (let ((place (place-of i (element 1 p) location-name)))
+                                                       (tuple (if (=:= place '()) (tuple 1 '()) (tuple 0 (lists:map position place)))
+                                                              (format-place place) (element 2 p))))
+                                         pairs)))
+                  (lists:map (lambda (k) (tuple (element 2 k) (element 3 k)))
+                             (lists:sort (lambda (a b) (=< (element 1 a) (element 1 b))) keyed))))))
       (window-from :Function
         (Do . (lambda (bookings start days)
                 (let ((end (add-days start days)))
@@ -23112,7 +23138,8 @@
         (- :Field (Name . quantity_on_hand) (Type . number))
         (- :Field (Name . min_level) (Type . "number | null"))
         (- :Field (Name . max_level) (Type . "number | null"))
-        (- :Field (Name . reorder_level) (Type . "number | null")))
+        (- :Field (Name . reorder_level) (Type . "number | null"))
+        (- :Field (Name . place)))
       (Invoice :Record
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . invoice_type) (Type . "'AR' | 'AP'"))
@@ -23172,9 +23199,7 @@
         (- :Field (Name . min_level) (Type . "number | null"))
         (- :Field (Name . max_level) (Type . "number | null"))
         (- :Field (Name . reorder_level) (Type . "number | null"))
-        (- :Field (Name . shelf_side) (Type . "string | null"))
-        (- :Field (Name . rack) (Type . "string | null"))
-        (- :Field (Name . level) (Type . "number | null")))
+        (- :Field (Name . place)))
       (ItemSource :Record
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . item_id) (Type . number))
@@ -23339,9 +23364,7 @@
         (- :Field (Name . invoiceLineId) (Type . number))
         (- :Field (Name . item))
         (- :Field (Name . quantity) (Type . number))
-        (- :Field (Name . shelfSide) (Type . "string | null"))
-        (- :Field (Name . rack) (Type . "string | null"))
-        (- :Field (Name . level) (Type . "number | null"))
+        (- :Field (Name . place))
         (- :Field (Name . picked) (Type . boolean)))
       (PosSaleLineInput :Record
         (- :Field (Name . itemName) (Type . ItemName))
@@ -23563,9 +23586,7 @@
       (StockTakeLine :Record
         (- :Field (Name . id) (Type . number))
         (- :Field (Name . item))
-        (- :Field (Name . shelf_side) (Type . "string | null"))
-        (- :Field (Name . rack) (Type . "string | null"))
-        (- :Field (Name . level) (Type . "number | null"))
+        (- :Field (Name . place))
         (- :Field (Name . expected_quantity) (Type . number))
         (- :Field (Name . counted_quantity) (Type . "number | null")))
       (StorageSpaceCurrencyRow :Record
@@ -24149,7 +24170,7 @@
         (- :Section
           (Action . confirmSalesPick)
           ("Button Class" . tick)
-          (Columns . "picked= item=Item quantity=Quantity kept=Kept_in")
+          (Columns . "picked= item=Item quantity=Quantity kept=Kept_in place=Place")
           (Each . salesPicking)
           ("Empty Text" . "Nothing to pick.")
           (Name . picking)
@@ -29446,7 +29467,7 @@
           (Placeholder . optional)
           (Reset . yes)))
       ("/stock/restock" :Screen
-        (Intro . "Move stock from one location to another \u2014 a warehouse to a shop, a shop to a shop, or back \u2014 with the same picking, shelf order, and tick-off confirmation as a customer order, but an internal transfer, no invoice or revenue involved.")
+        (Intro . "Move stock from one location to another \u2014 a warehouse to a shop, a shop to a shop, or back \u2014 with the same picking, walking order, and tick-off confirmation as a customer order, but an internal transfer, no invoice or revenue involved.")
         (State . restock)
         (Template . forms)
         (Title . Restock)
@@ -29478,9 +29499,9 @@
           (Action . tickPicked)
           ("Button Class" . tick)
           (Card . picking-card)
-          (Columns . "picked= item=Item quantity=Quantity shelf=Shelf")
+          (Columns . "picked= item=Item quantity=Quantity place=Place")
           (Each . restockPicking)
-          (Intro . "Real shelf order \u2014 walk the floor top to bottom. Tick each line once the real bottles are physically in hand.")
+          (Intro . "In walking order: each place in the order of your own hierarchies of places. Tick each line once the real bottles are physically in hand.")
           (Name . picking)
           ("Submit Label" . "\u2713")
           (Title . "Picking List")
@@ -29620,7 +29641,7 @@
           (Placeholder . optional)
           (Reset . yes)))
       ("/stock/stock-take" :Screen
-        (Intro . "A physical inventory count for one location \u2014 the sheet is ordered the way you actually walk the floor (shelf side, then rack, then top to bottom), not alphabetically by item name. Completing it posts any real variance to the ledger and corrects quantity on hand to match what was actually counted.")
+        (Intro . "A physical inventory count for one location \u2014 the sheet is ordered the way you actually walk the floor (each item's place, in the order of your own hierarchies of places), not alphabetically by item name. Completing it posts any real variance to the ledger and corrects quantity on hand to match what was actually counted.")
         (State . stockTake)
         (Template . forms)
         (Title . "Stock Take")
@@ -29641,7 +29662,7 @@
           (a1 :Field (Control . date) (Label . Date) (Name . date)))
         (- :Section
           (Action . recordCount)
-          (Columns . "side=Shelf_Side rack=Rack level=Level item=Item expected=Expected")
+          (Columns . "place=Place item=Item expected=Expected")
           (Each . stockTakeLines)
           (Name . sheet)
           ("When State" . "draft completed")

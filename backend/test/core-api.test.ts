@@ -283,52 +283,85 @@ test('D-10: an assembly\'s preview costs its materials where they are held', asy
   }
 });
 
-test('D-11: an item\'s shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them', async () => {
+test('D-11: an item\'s place at a location is kept, and the stock take and the restock picking list walk the places in the business\'s own order', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
-  const B = 'Shelves AU';
+  const B = 'Places AU';
   await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', B, 'Actual');
   await ok('createAndConfigureLocation', '', 'Store');
   await ok('createProviderSimple', B, 'Dairy Co', '');
-  // Four items on the store's shelves: side, rack, and level counted from the floor.
-  const shelf: [string, string, string, string][] = [['Milk', 'A', '3', '2'], ['Cheese', 'A', '1', '1'], ['Butter', 'B', '1', '3'], ['Yoghurt', 'A', '1', '4']];
-  for (const [item, side, rack, level] of shelf) {
+  // The business's own hierarchies of places, each value in the order the business walks it:
+  // bays 1, 2, 3, then 10 (not as text would have it), tiers from the top down.
+  for (const [h, values] of [['Aisle', ['North', 'South']], ['Bay', ['1', '2', '3', '10']], ['Tier', ['Top', 'Middle', 'Bottom']]] as const) {
+    await ok('createHierarchySimple', B, h, 'Locations');
+    for (const v of values) await ok('createHierarchyValueSimple', B, h, v);
+  }
+  const places: [string, string][] = [['Milk', 'North,3,Middle'], ['Cheese', 'North,1,Bottom'], ['Butter', 'South,1,Top'], ['Yoghurt', 'North,1,Top'], ['Honey', 'South,10,Top'], ['Eggs', '']];
+  for (const [item, place] of places) {
     await ok('createUncategorizedItem', '', item);
     await ok('purchaseGoodsOnAccountSimple', B, 'Actual', `B-${item}`, 'Dairy Co', '', 'Store', item, '10', '100');
-    await ok('setItemLocationLevels', item, 'Store', '20', '50', '15', side, rack, level, B, 'Actual');
+    await ok('setItemLocationLevels', item, 'Store', '20', '50', '15', B, 'Actual');
+    if (place) await ok('setItemPlace', B, item, 'Store', 'Aisle,Bay,Tier', place);
   }
-  assert.equal(await ok('getItemLocation', 'Milk', 'Store'), 'ok,10,20,50,15,A,3,2');
-  // Levels set again with no position given keep the position; a level is a whole number from the floor, 0 up.
-  await ok('setItemLocationLevels', 'Milk', 'Store', '25', '50', '15', '', '', '', B, 'Actual');
-  assert.equal(await ok('getItemLocation', 'Milk', 'Store'), 'ok,10,25,50,15,A,3,2');
-  for (const bad of ['top', '-1', '1.5']) {
-    assert.equal((await call(token, 'setItemLocationLevels', 'Milk', 'Store', '25', '50', '15', 'A', '3', bad, B, 'Actual')).body, `error,"A shelf level is a whole number from the floor, 0 up: not ""${bad}""."`);
+  assert.deepEqual(splitCsvLine(await ok('getItemLocation', 'Milk', 'Store')), ['ok', '10', '20', '50', '15', 'Aisle: North, Bay: 3, Tier: Middle']);
+  // Levels set again leave the place as it was.
+  await ok('setItemLocationLevels', 'Milk', 'Store', '25', '50', '15', B, 'Actual');
+  assert.deepEqual(splitCsvLine(await ok('getItemLocation', 'Milk', 'Store')), ['ok', '10', '25', '50', '15', 'Aisle: North, Bay: 3, Tier: Middle']);
+  // A place is a value of each of the hierarchies it names, each one the business has.
+  for (const [hs, vs, refusal] of [['Aisle,Shelf', 'North,1', 'No hierarchy named ""Shelf"".'], ['Aisle,Tier', 'North,Roof', '""Tier"" has no value ""Roof"".'], ['Aisle,Tier', 'North', 'A place is a value of each of its hierarchies.']]) {
+    assert.equal((await call(token, 'setItemPlace', B, 'Milk', 'Store', hs, vs)).body, `error,${refusal.includes('"') ? `"${refusal}"` : refusal}`);
   }
-  // The stock listing shows each item's position, for the screen to show and change.
+  // The stock listing shows each item's place, for the screen to show and change.
   const listed = readCsv((await ok('getInventoryListingByLocation', B, '')).slice(3)).filter((r) => r.location === 'Store');
-  assert.deepEqual(listed.map((r) => [r.item, r.shelf_side, r.rack, r.level]).sort(), [['Butter', 'B', '1', '3'], ['Cheese', 'A', '1', '1'], ['Milk', 'A', '3', '2'], ['Yoghurt', 'A', '1', '4']]);
-  // Two more, to show the order's edges: a rack named in words and numbers sorts naturally (A9 before A10);
-  // one with no rack comes after every rack of its side.
-  for (const [item, rack, level] of [['Eggs', '', ''], ['Jam', 'a10', '1'], ['Honey', 'A9', '1']]) {
-    await ok('createUncategorizedItem', '', item);
-    await ok('purchaseGoodsOnAccountSimple', B, 'Actual', `B-${item}`, 'Dairy Co', '', 'Store', item, '10', '100');
-    await ok('setItemLocationLevels', item, 'Store', '', '', '', 'B', rack, level, B, 'Actual');
-  }
-  // Walking order: side A before B, rack 1 before 3, and on a rack from the top down.
-  const walk = [['Yoghurt', 'A', '1', '4'], ['Cheese', 'A', '1', '1'], ['Milk', 'A', '3', '2'], ['Butter', 'B', '1', '3'], ['Honey', 'B', 'A9', '1'], ['Jam', 'B', 'a10', '1'], ['Eggs', 'B', '', '']];
+  assert.deepEqual(listed.map((r) => [r.item, r.place]).sort(), [['Butter', 'Aisle: South, Bay: 1, Tier: Top'], ['Cheese', 'Aisle: North, Bay: 1, Tier: Bottom'], ['Eggs', ''],
+    ['Honey', 'Aisle: South, Bay: 10, Tier: Top'], ['Milk', 'Aisle: North, Bay: 3, Tier: Middle'], ['Yoghurt', 'Aisle: North, Bay: 1, Tier: Top']]);
+  // Walking order: each hierarchy in turn, its values in the business's order; the eggs, placed nowhere, last.
+  const walk = ['Yoghurt', 'Cheese', 'Milk', 'Butter', 'Honey', 'Eggs'];
+  const placeOf = Object.fromEntries(listed.map((r) => [r.item, r.place]));
   const take = splitCsvLine(await ok('createStockTake', 'Store', '2026-12-30', B))[1];
   const sheet = splitCsvLine((await ok('getStockTake', take)).slice(3));
-  assert.deepEqual(splitCsvLine(sheet[4]).map((r) => splitCsvLine(r)).map((f) => [f[1], f[2], f[3], f[4], f[5]]), walk.map((w) => [...w, '10']));
+  assert.deepEqual(splitCsvLine(sheet[4]).map((r) => splitCsvLine(r)).map((f) => [f[1], f[2], f[3]]), walk.map((w) => [w, placeOf[w], '10']));
   // A restock run picked from the store in the same order, each line keeping its number.
   const r = await callCore([['getRestockPickingList', 'RUN-1', 'Store'], ['Milk', '2'], ['Cheese', '1'], ['Yoghurt', '3'], ['Butter', '1']].map((l) => l.map(csvField).join(',')).join('\n'), token);
   assert.equal(r.status, 200, r.body);
-  assert.deepEqual(readCsv(r.body.slice(3)).map((x) => [x.invoiceLineId, x.item, x.quantity, x.shelfSide, x.rack, x.level, x.picked]),
-    [['3', 'Yoghurt', '3', 'A', '1', '4', 'false'], ['2', 'Cheese', '1', 'A', '1', '1', 'false'], ['1', 'Milk', '2', 'A', '3', '2', 'false'], ['4', 'Butter', '1', 'B', '1', '3', 'false']]);
+  assert.deepEqual(readCsv(r.body.slice(3)).map((x) => [x.invoiceLineId, x.item, x.quantity, x.place, x.picked]),
+    [['3', 'Yoghurt', '3', placeOf.Yoghurt, 'false'], ['2', 'Cheese', '1', placeOf.Cheese, 'false'], ['1', 'Milk', '2', placeOf.Milk, 'false'], ['4', 'Butter', '1', placeOf.Butter, 'false']]);
   // The milk confirmed picked: its line, and only its line, reads as picked.
   await ok('confirmRestockPickedLine', 'RUN-1', 'Milk', B, 'Actual');
   const again = await callCore([['getRestockPickingList', 'RUN-1', 'Store'], ['Milk', '2'], ['Cheese', '1'], ['Yoghurt', '3'], ['Butter', '1']].map((l) => l.map(csvField).join(',')).join('\n'), token);
   assert.deepEqual(readCsv(again.body.slice(3)).map((x) => [x.item, x.picked]), [['Yoghurt', 'false'], ['Cheese', 'false'], ['Milk', 'true'], ['Butter', 'false']]);
+  // A place taken away: the milk then walks last, placed nowhere.
+  await ok('setItemPlace', B, 'Milk', 'Store', '', '');
+  assert.deepEqual(splitCsvLine(await ok('getItemLocation', 'Milk', 'Store')), ['ok', '10', '25', '50', '15', '']);
+});
+
+test('D-15: no kind of place is built in: places are of whatever hierarchies the business names, as many as it likes, walked in its own order', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Zones AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  await ok('createAndConfigureLocation', '', 'Depot');
+  // Two hierarchies no one would build in, their values out of any text order: Z9 is walked before Z1.
+  for (const [h, values] of [['Zone', ['Dry', 'Cold']], ['Slot', ['Z9', 'Z1']]] as const) {
+    await ok('createHierarchySimple', B, h, 'Locations');
+    for (const v of values) await ok('createHierarchyValueSimple', B, h, v);
+  }
+  for (const [item, place] of [['Peas', 'Cold,Z9'], ['Rice', 'Dry,Z1'], ['Oats', 'Dry,Z9']]) {
+    await ok('createUncategorizedItem', '', item);
+    await ok('cashPurchaseSimple', '', 'Depot', item, '5', '100', '');
+    await ok('setItemPlace', B, item, 'Depot', 'Zone,Slot', place);
+  }
+  const take = splitCsvLine(await ok('createStockTake', 'Depot', '2026-12-30', B))[1];
+  const sheet = splitCsvLine((await ok('getStockTake', take)).slice(3));
+  assert.deepEqual(splitCsvLine(sheet[4]).map((r) => splitCsvLine(r)).map((f) => [f[1], f[2]]),
+    [['Oats', 'Zone: Dry, Slot: Z9'], ['Rice', 'Zone: Dry, Slot: Z1'], ['Peas', 'Zone: Cold, Slot: Z9']]);
+  // The levels of an item at a location are its levels only: no position among them.
+  assert.equal(splitCsvLine(await ok('getItemLocation', 'Peas', 'Depot')).length, 6);
+  // And the application names no kind of place: no side, rack or shelf level of its own.
+  const source = readFileSync(new URL('../../application/application.entities', import.meta.url), 'utf8');
+  for (const word of ['#"Shelf Side"', '#"Rack"', '#"Level"', 'shelf_side', 'shelfSide']) assert.ok(!source.includes(word), `the application names ${word}`);
 });
 
 test('D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off', async () => {
@@ -533,10 +566,10 @@ test('a business\'s trading reads: what is owed and its history, an allocation, 
   assert.deepEqual(records(moves[1]), [['Milk', '', '2', today, 'Store', 'Shop']]);
   assert.deepEqual(records(moves[2]), [['Milk', '', '1', today, 'Shop', '', '300']]);
   // Below its reorder level at the store: seven left of fifteen.
-  await ok('setItemLocationLevels', 'Milk', 'Store', '20', '50', '15', '', '', '', B, 'Actual');
+  await ok('setItemLocationLevels', 'Milk', 'Store', '20', '50', '15', B, 'Actual');
   assert.deepEqual((await rows('getBelowReorderStock')).map((r) => Object.values(r)), [['Milk', 'Store', '7', '15', '20', '50']]);
   // Above it, nothing: with the level at five, seven is enough.
-  await ok('setItemLocationLevels', 'Milk', 'Store', '2', '50', '5', '', '', '', B, 'Actual');
+  await ok('setItemLocationLevels', 'Milk', 'Store', '2', '50', '5', B, 'Actual');
   assert.deepEqual(await rows('getBelowReorderStock'), []);
   // The bill of materials, and the items that have one.
   assert.deepEqual((await rows('getBomComponents', 'Cheese')).map((r) => Object.values(r)), [['Milk', '2', 'each']]);
@@ -1852,9 +1885,11 @@ test('the statement of cash flows starts from the net profit and adds each balan
   await ok('createProviderSimple', 'Flows', 'Bank', '');
   await ok('createProviderSimple', 'Flows', 'Bottler', '');
   // $5,000 borrowed; 100 cola bought for cash and 50 on account at $1.00;
-  // 60 sold for cash at $2.00.
-  await ok('borrowLoan', 'Flows', 'Actual', 'Van loan', 'Bank', '500000', '6', '2026-12-01', '12', 'monthly', 'Principal and interest', '0', '', '');
+  // 60 sold for cash at $2.00. The loan starts on the server's today, read back from
+  // the first posting, so no repayment has fallen due (the daily posting would post it).
   await ok('cashPurchaseSimple', '', 'Store', 'Cola', '100', '100', '');
+  const today = readCsv((await ok('listJournalEntries', 'Flows', 'Actual', '', '')).slice(3))[0].occurrence_date;
+  await ok('borrowLoan', 'Flows', 'Actual', 'Van loan', 'Bank', '500000', '6', today, '12', 'monthly', 'Principal and interest', '0', '', '');
   await ok('purchaseGoodsOnAccountSimple', 'Flows', 'Actual', 'B-1', 'Bottler', '', 'Store', 'Cola', '50', '100');
   await ok('cashSaleSimple', '', 'Store', 'Cola', '60', '200', '');
   const statement = async () => (await ok('getCashFlowStatement', 'Flows', 'Actual', '', '')).split('\n').slice(2).filter(Boolean);
@@ -2299,7 +2334,7 @@ test('invoices are posted, paid and discarded by id, orders are received and dis
   assert.match(await ok('getStockTake', take), /Bolt,/);
   await ok('recordStockTakeCount', take, 'Bolt', '1');
   await withLines(['completeStockTake', take, B, 'Actual', '', '', ''], []);
-  assert.match(await ok('getStockTake', take), /completed.*Bolt,,,,2,1/);
+  assert.match(await ok('getStockTake', take), /completed.*Bolt,,2,1/);
   // Inventory keeps one bolt at $1; Write-offs the other; the books balance at $516.
   assert.match(await ok('getTrialBalance', B, 'Actual', '', ''), /Bolt,,100,0,,false.*51600,51600,true/);
   // A tax rate and a pay item are removed and no longer listed.
@@ -2622,26 +2657,30 @@ test('a draft sales invoice is picked line by line where its stock is kept, and 
   assert.equal((await call(token, 'getPickingList', id, 'Warehouse')).body, 'error,"Invoice SO-1 is posted, not a draft."');
 });
 
-test('D-13: a customer\'s picking list is in shelf order, as a restock run\'s is', async () => {
+test('D-13: a customer\'s picking list walks the places in the business\'s own order, as a restock run\'s does', async () => {
   const token = await signIn();
   const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
   const B = 'Shelf Picker';
   await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
   await ok('switchSession', B, 'Actual');
   await ok('createAndConfigureLocation', '', 'Warehouse');
-  for (const [item, side, rack, level] of [['Bolt', 'B', '1', '1'], ['Nut', 'A', '2', '1'], ['Washer', '', '', ''], ['Screw', 'A', '1', '3']]) {
+  for (const [h, values] of [['Row', ['A', 'B']], ['Bin', ['1', '2', '3']]] as const) {
+    await ok('createHierarchySimple', B, h, 'Locations');
+    for (const v of values) await ok('createHierarchyValueSimple', B, h, v);
+  }
+  for (const [item, place] of [['Bolt', 'B,1'], ['Nut', 'A,2'], ['Washer', ''], ['Screw', 'A,1']]) {
     await ok('createUncategorizedItem', '', item);
     await ok('cashPurchaseSimple', '', 'Warehouse', item, '10', '100', '');
-    if (side) await ok('setItemLocationLevels', item, 'Warehouse', '', '', '', side, rack, level, B, 'Actual');
+    if (place) await ok('setItemPlace', B, item, 'Warehouse', 'Row,Bin', place);
   }
   await ok('createCustomerSimple', '', 'Builder', 'Customer');
   const r = await callCore([['createInvoice', 'AR', '', '', 'SO-1', 'Builder', '2026-12-20', 'Fixings', ''],
     ['Bolts', '1', '300', '300', '0', 'Bolt'], ['Nuts', '2', '100', '200', '0', 'Nut'], ['Washers', '3', '10', '30', '0', 'Washer'], ['Screws', '4', '50', '200', '0', 'Screw']].map((l) => l.map(csvField).join(',')).join('\n'), token);
   assert.equal(r.status, 200, r.body);
   const id = splitCsvLine(r.body)[1];
-  // Side A before B, rack 1 before 2, a rack from the top down; the washers, kept nowhere yet, last.
-  assert.deepEqual(readCsv((await ok('getPickingList', id, 'Warehouse')).slice(3)).map((l) => [l.item, l.quantity, l.shelfSide, l.rack, l.level, l.picked]),
-    [['Screw', '4', 'A', '1', '3', 'false'], ['Nut', '2', 'A', '2', '1', 'false'], ['Bolt', '1', 'B', '1', '1', 'false'], ['Washer', '3', '', '', '', 'false']]);
+  // Row A before B, bin 1 before 2; the washers, placed nowhere yet, last.
+  assert.deepEqual(readCsv((await ok('getPickingList', id, 'Warehouse')).slice(3)).map((l) => [l.item, l.quantity, l.place, l.picked]),
+    [['Screw', '4', 'Row: A, Bin: 1', 'false'], ['Nut', '2', 'Row: A, Bin: 2', 'false'], ['Bolt', '1', 'Row: B, Bin: 1', 'false'], ['Washer', '3', '', 'false']]);
 });
 
 test('projects, their milestones, bookings and quoted lines, plant, prototypes, skills, schedules at a location, a ledger\'s dates and the nominated banks can each be looked at', async () => {

@@ -1124,7 +1124,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setHierarchyTag` | `entityName`, `hierarchyName`, `parentName` | row |
 | `setItem` | `name`, `description`, `unitOfMeasure`, `upc` | row |
 | `setItemCostAndPackSize` | `businessName`, `itemName`, `providerName`, `unitCostMinor`, `packageQuantity` | row |
-| `setItemLocationLevels` | `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel`, `shelfSide`, `rack`, `level`, `businessName`, `ledger` | row |
+| `setItemLocationLevels` | `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel`, `businessName`, `ledger` | row |
 | `setItemLocationLevelsSimple` | `businessName`, `itemName`, `locationName`, `minLevel`, `maxLevel`, `reorderLevel` | row |
 | `setItemTaxCode` | `business`, `item`, `taxCode` | row |
 | `setLanguageDirection` | `language`, `direction` | row |
@@ -1132,6 +1132,7 @@ Specification's subject; its mechanism is the Programmer's Manual's
 | `setLocationGroup` | `businessName`, `locationName`, `hierarchyName`, `valueName` | row |
 | `setLocationOpenHours` | `locationName` | row |
 | `setMenuOverride` | `menuItemKey`, `scope`, `label`, `hidden` | row |
+| `setItemPlace` | `businessName`, `itemName`, `locationName`, `hierarchies`, `values` | row |
 | `setItemProfitCenter` | `businessName`, `itemName`, `profitCenterName` | row |
 | `setOnlineShop` | `business`, `open` | row |
 | `setOwnDateFormat` | `dateFormat` | row |

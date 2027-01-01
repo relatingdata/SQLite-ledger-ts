@@ -567,8 +567,8 @@ Tests (*Testing: Unit*, "Running the tests"):
 Generated from the forms template. An invoice (`sources.draftSales`,
 the draft sales invoices) and the location it is sent from choose the
 **Picking List** (`formRecords.salesPicking`, `getPickingList`): each
-stock line with where the item is kept, in shelf order at the location
-(side, rack, then from the top down, as the restock list; D-13), ticked once picked
+stock line with where the item is kept and its place at the location, in
+walking order there (as the restock list; D-13), ticked once picked
 (`formActions.confirmSalesPick`, `confirmPickedLine`). **Dispatch and
 post the invoice** (`dispatchPicked`, `dispatchOrderFromPickingList`)
 is refused while a line is unpicked.

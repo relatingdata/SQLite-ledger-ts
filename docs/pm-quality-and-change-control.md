@@ -437,18 +437,18 @@ each to be done as its own change:
 - **Notice:** the next general update.
 - **Status:** fixed.
 
-### D-11: an item's shelf side, rack and level at a location were not kept, so a stock take or a restock was not in shelf order
+### D-11: an item's place at a location was not kept, so a stock take or a restock was not in walking order
 
 - **Found:** 30 December 2026, by the developer, writing the first tests of what the reads only swept return (D-8).
 - **Severity:** minor.
-- **What happened:** setting an item's levels at a location took its shelf side, rack and level and kept none of them. The stock take sheet, meant to run in walking order (shelf side, then rack, then top to bottom), and the restock picking list, meant to run in shelf order, came out with no positions and in no shelf order.
+- **What happened:** setting an item's levels at a location took its position (then a shelf side, rack and level) and kept none of it. The stock take sheet, meant to run in walking order, and the restock picking list came out with no positions and in no walking order.
 - **Cause:** `set-item-location-levels` kept only the minimum, maximum and reorder levels; the stock take lines and the picking list had places for the positions and filled them with nothing.
-- **Impact on records:** none: no amount or quantity; the positions given before the fix are lost and are to be given again.
-- **Test:** `D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them` (`backend/test/core-api.test.ts`), seen to fail with the shelf positions blank; widened after the independent review of the first read tests (`docs/reviews/read-tests-review-1.md`), and seen to fail again with the positions wiped when the levels were set again without them.
-- **Fixed by:** `set-item-location-levels` keeps the side, the rack and the level (the `Simple` call keeps those already given); `item-levels`, `levels-at` and `shelf-of` give them; `getItemLocation` shows them; the stock take sheet (`getStockTake`) and the restock picking list (`getRestockPickingList`, at the warehouse) list each line with its position, in walking order (`shelf-before?`: side, then rack, as numbers when both are, then from the top down; those with no position last). After the review: setting the levels again without a position keeps it (`-` clears it); a level that is not a whole number from 0 up is refused; racks sort naturally and without regard to case (`natural-key`: A9 before a10), a missing rack last; the Inventory Listing shows and saves the side, rack and level, so a screen can enter them.
+- **Impact on records:** none: no amount or quantity; positions given before the fix are lost and are to be given again, as places.
+- **Test:** `D-11: an item's place at a location is kept, and the stock take and the restock picking list walk the places in the business's own order` (`backend/test/core-api.test.ts`), seen to fail with the positions blank; widened after the independent review of the first read tests (`docs/reviews/read-tests-review-1.md`), seen to fail with the positions wiped when the levels were set again; rewritten for places (D-15), seen to fail with no call to keep a place.
+- **Fixed by:** first by keeping a built-in shelf side, rack and level, which D-15 found to be wrong. Now: an item's place at a location is a value of each of the business's own hierarchies of places (`setItemPlace`), kept apart from its levels, so setting the levels leaves it as it is; `getItemLocation`, the Inventory Listing (which shows and saves it), the stock take sheet and the restock picking list show it, the last two in walking order (`walking-order`).
 - **Reported by:** the developer.
-- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
-- **How to verify:** run the test D-11 (`make test-unit-core`); then give items shelf positions at a location, start a stock take there and see the sheet in walking order; and on Restock, generate a picking list and see its lines in shelf order with their positions.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it; told again 2 January 2027 of the fix for places.
+- **How to verify:** run the test D-11 (`make test-unit-core`); then make hierarchies of places (say Aisle, Bay, Tier), give items places at a location on the Inventory Listing (`Aisle: North, Bay: 3, Tier: Top`), start a stock take there and see the sheet in walking order; and on Restock, generate a picking list and see its lines in the same order with their places.
 - **Verified by:** not yet.
 - **Notice:** the next general update.
 - **Status:** fixed.
@@ -469,18 +469,18 @@ each to be done as its own change:
 - **Notice:** the next general update.
 - **Status:** fixed.
 
-### D-13: a customer's picking list was not in shelf order
+### D-13: a customer's picking list was not in walking order
 
 - **Found:** 30 December 2026, by the independent reviewer of the first read tests (`docs/reviews/read-tests-review-1.md`), finding 8.
 - **Severity:** minor.
-- **What happened:** the restock picking list was put in shelf order (D-11), but a customer's (Pick and Dispatch, `getPickingList`) kept the invoice's order, though the manual says a restock is picked "with the same picking, shelf order, and tick-off confirmation as a customer order".
-- **Cause:** shelf positions were not kept before D-11, and D-11 ordered only the stock take and the restock list.
+- **What happened:** the restock picking list was put in walking order (D-11), but a customer's (Pick and Dispatch, `getPickingList`) kept the invoice's order, though the manual says a restock is picked "with the same picking, shelf order, and tick-off confirmation as a customer order".
+- **Cause:** positions were not kept before D-11, and D-11 ordered only the stock take and the restock list.
 - **Impact on records:** none: the order lines are shown in only.
-- **Test:** `D-13: a customer's picking list is in shelf order, as a restock run's is` (`backend/test/core-api.test.ts`), seen to fail with the lines in the invoice's order and no positions.
-- **Fixed by:** `getPickingList` gives each line's shelf side, rack and level at the location, and lists the lines in walking order (`shelf-before?`), those with no position last.
+- **Test:** `D-13: a customer's picking list walks the places in the business's own order, as a restock run's does` (`backend/test/core-api.test.ts`), seen to fail with the lines in the invoice's order and no positions; rewritten for places (D-15), seen to fail again.
+- **Fixed by:** `getPickingList` gives each line's place at the location, and lists the lines in walking order (`walking-order`), those with no place last; Pick and Dispatch shows the place.
 - **Reported by:** the independent reviewer; the developer is answerable for it.
-- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
-- **How to verify:** run the test D-13 (`make test-unit-core`); then give items shelf positions at a location, raise a draft sales invoice of them, and on Pick and Dispatch see its lines in shelf order.
+- **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it; told again 2 January 2027 of the fix for places.
+- **How to verify:** run the test D-13 (`make test-unit-core`); then give items places at a location, raise a draft sales invoice of them, and on Pick and Dispatch see its lines in walking order with their places.
 - **Verified by:** not yet.
 - **Notice:** the next general update.
 - **Status:** fixed.
@@ -497,6 +497,22 @@ each to be done as its own change:
 - **Reported by:** the independent reviewer; the developer is answerable for it.
 - **Reporter told:** 30 December 2026, by message to the owner in the development session, with how to verify it.
 - **How to verify:** run the test D-14 (`make test-unit-core`); then post to Cost of Goods Sold and to Write-offs in one ledger, and compare it with another: each Miscellaneous is its own row.
+- **Verified by:** not yet.
+- **Notice:** the next general update.
+- **Status:** fixed.
+
+### D-15: where stock is kept was built in as a shelf side, rack and level
+
+- **Found:** 2 January 2027, by the owner, reading what D-11's fix had added.
+- **Severity:** major.
+- **What happened:** an item's position at a location was three fixed attributes, a shelf side, a rack and a level counted from the floor, named by the application, always three, sorted by guesswork (racks as text, naturally; levels from the top down). A business whose store is aisles, bays and tiers, or zones and slots, or rooms, cupboards and drawers, could not say so, and the walking order was the application's, not the business's. It was also in the manual (the stock take walked "shelf side, then rack, then top to bottom"), and in the application since its configuration was first made entities.
+- **Cause:** places were written into the application as attributes, against its own rule that such things are entities with values the business defines: here, the business's hierarchies, combined as it chooses (a Cartesian product of them).
+- **Impact on records:** none: no amount or quantity; positions given as side, rack and level are not carried over, and are to be given again as places.
+- **Test:** `D-15: no kind of place is built in: places are of whatever hierarchies the business names, as many as it likes, walked in its own order` (`backend/test/core-api.test.ts`), seen to fail with no call to keep a place; it also checks that the application names no side, rack or shelf level.
+- **Fixed by:** the side, rack and level, their sorting (`natural-key`, `shelf-before?`, `shelf-of`) and their columns are gone, and `setItemLocationLevels` takes levels only. An item's place at a location is a value of each of the business's hierarchies it names (`setItemPlace`), walked by each hierarchy in turn in the order of its values (`walking-order`); the screens show it in the business's own words (`Aisle: North, Bay: 3`), under one column, Place. The manual says so (functional specification, items: Place; the Stock Take and Restock screens).
+- **Reported by:** the owner.
+- **Reporter told:** 2 January 2027, by message in the development session, with how to verify it.
+- **How to verify:** run the test D-15 (`make test-unit-core`); then make two hierarchies of places of your own, with values in the order you walk them, give items places, and see a stock take follow your order, not the alphabet.
 - **Verified by:** not yet.
 - **Notice:** the next general update.
 - **Status:** fixed.

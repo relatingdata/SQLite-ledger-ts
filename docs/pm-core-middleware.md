@@ -347,7 +347,7 @@ is written by `pdf-document`: Helvetica text on A4 pages, no library.
     - "a business's trading reads: what is owed and its history, an allocation, an invoice, the sales and stock movement reports, stock below reorder, bills of materials, a job's cards, dispatches, staged payments, a reconciliation and a journal entry" (`backend/test/core-api.test.ts`)
     - "D-9: the trial balance and profit and loss of two ledgers are compared, once each has postings" (`backend/test/core-api.test.ts`)
     - "D-10: an assembly's preview costs its materials where they are held" (`backend/test/core-api.test.ts`)
-    - "D-11: an item's shelf side, rack and level at a location are kept, and the stock take and the restock picking list follow them" (`backend/test/core-api.test.ts`)
+    - "D-11: an item's place at a location is kept, and the stock take and the restock picking list walk the places in the business's own order" (`backend/test/core-api.test.ts`)
     - "D-12: the stock movement report shows only what was received, moved and sold, not stock used or written off" (`backend/test/core-api.test.ts`)
 
 Passwords are hashed with PBKDF2-SHA256 (`hash-password`,
@@ -733,7 +733,17 @@ balance, the difference) for the `reconciliation_closed` check.
 
 An item's levels at a location are a relation of the item, `Levels:
 <location>`, to the location, holding `Min`, `Max` and `Reorder`
-(`setItemLocationLevels`, `item-levels`). `proposePurchaseOrders` proposes, for each item at or below its reorder level at a
+(`setItemLocationLevels`, `item-levels`). The same node holds the item's
+place there (`setItemPlace`, `set-item-place`, `place-of`): `Place`, the
+names of the business's hierarchies of places in the order they are
+walked, and a relation `Place: <hierarchy>` to the value of each. Nothing
+about places is built in; a place is refused unless each hierarchy and
+value is the business's. `walking-order` sorts lines by place: each
+hierarchy in turn, by the position of the value among the hierarchy's
+own values (`hierarchy-values-of`, the order the business gave them);
+no place last. `format-place` shows a place as `Aisle: North, Bay: 3`,
+the form the Inventory Listing also reads back (D-11, D-15).
+`proposePurchaseOrders` proposes, for each item at or below its reorder level at a
 location, enough to bring it to its maximum (twice the reorder level
 when it has none), less what is on order for the item (`on-order`,
 shared across locations), in whole packages of its source: its

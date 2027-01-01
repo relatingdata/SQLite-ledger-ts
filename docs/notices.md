@@ -34,7 +34,8 @@ names, and in no other.
 - D-8: a read could change the books (opening a contact made its account; reports made what they did not find; listings posted what had fallen due). What falls due is now posted by the system each day.
 - D-9: the trial balance and profit and loss comparisons failed once a ledger had a posting.
 - D-10: an assembly's preview costed its materials at nothing.
-- D-11: an item's shelf side, rack and level at a location were not kept, so a stock take or a restock was not in shelf order.
+- D-11: an item's place at a location was not kept, so a stock take or a restock was not in walking order.
 - D-12: the stock movement report showed stock used on a job, in an assembly or written off as sold or moved.
-- D-13: a customer's picking list was not in shelf order.
+- D-13: a customer's picking list was not in walking order.
 - D-14: two accounts of the same name were compared as one.
+- D-15: where stock is kept was built in as a shelf side, rack and level; it is now a place of the business's own hierarchies. Positions given as side, rack and level are to be given again as places.

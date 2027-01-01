@@ -396,6 +396,12 @@ line of zero is left out, and no account is opened for it.
   its cost, currency, package quantity and lead time in days. One source
   is preferred.
 - **Levels** per item and location: minimum, maximum and reorder level.
+- **Place** per item and location: where it is kept there, a value of
+  each of the business's own hierarchies of places it names (an aisle,
+  a bay and a tier; a zone and a slot; as many as it likes). Nothing
+  about places is built in. Stock takes and picking lists walk the
+  places: by each hierarchy in turn, its values in the order the
+  business gave them; an item with no place comes last.
 - **Product shapes** name the hierarchies that tell one of an item apart
   from another (§ 3.2).
 - **Lots.** Stock may be received as a lot, a value of a hierarchy the
@@ -1373,11 +1379,11 @@ description are those the user sees, in their language.
 | `/stock` | Stock / Orders | Purchase and Sales Orders are commitments only — placing one never touches a real account. | Purchase Order; Stock Receipt; Sales Order; Stock Dispatch |
 | `/stock/listing` | Inventory Listing | Every item at every location that carries real stock — what you have, and where. |  |
 | `/stock/po` | Purchase Order | Commits to buying from a provider — memo only, no real ledger effect until a Stock Receipt fulfills it (all or item). |  |
-| `/stock/restock` | Restock | Move stock from one location to another — a warehouse to a shop, a shop to a shop, or back — with the same picking, shelf order, and tick-off confirmation as a customer order, but an internal transfer, no invoice or revenue involved. | Picking List |
+| `/stock/restock` | Restock | Move stock from one location to another — a warehouse to a shop, a shop to a shop, or back — with the same picking, walking order, and tick-off confirmation as a customer order, but an internal transfer, no invoice or revenue involved. | Picking List |
 | `/stock/so` | Sales Order | A customer's committed order — memo only, no real ledger effect until a Stock Dispatch fulfills it (all or item). |  |
 | `/stock/stock-dispatch` | Stock Dispatch | Fulfills (all or item of) a Sales Order — ships and invoices in one action. |  |
 | `/stock/stock-receipt` | Stock Receipt | Fulfills (all or item of) a Purchase Order. |  |
-| `/stock/stock-take` | Stock Take | A physical inventory count for one location — the sheet is ordered the way you actually walk the floor (shelf side, then rack, then top to bottom), not alphabetically by item name. | Start a new stock take; Complete |
+| `/stock/stock-take` | Stock Take | A physical inventory count for one location — the sheet is ordered the way you actually walk the floor (each item's place, in the order of your own hierarchies of places), not alphabetically by item name. | Start a new stock take; Complete |
 | `/stock/transfer` | Stock Transfer | Move stock between any two locations — a warehouse dispatching to a shop, a shop returning stock, for example. |  |
 | `/stock/write-offs` | Write-offs & Expiration | Write off broken, spoiled, or expired stock — a real transaction, reducing quantity on hand and recognizing the loss in the ledger, not just an adjustment with no accounting consequence. | Write off stock; Receive a lot; Expiring Stock |
 | `/vouchers/general-ledger` | General Ledger Batch | Journal entries staged in this ledger and not yet posted: a batch for a second person to review. | Entries awaiting approval |
