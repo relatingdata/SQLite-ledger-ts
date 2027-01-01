@@ -48,6 +48,21 @@ A plain, on-account **Purchase** or **Sale** --- made without a Purchase/Sales O
 
 **Cash Purchase** and **Cash Sale** are the same thing again, just immediate: each posts a real invoice to the business's own "Cash" provider or "Cash" customer, moves the stock, and pays the invoice off in full, all in the same instant --- so even here, the amount owed is briefly real, it just never has a chance to sit open. Every one of these roads ends up in the same General Journal.
 
+## If you are used to separate ledgers
+
+Many accounting packages keep a general ledger and, beside it, separate ledgers or modules for receivables, payables, cash receipts and cash payments, each posted to the general ledger in batches and reconciled to it at the end of the month. Here there is one ledger. Each screen posts to it at once, so there are no batches to post to the general ledger, and nothing that has to be reconciled to its control account.
+
+| In separate ledgers | Here |
+|---|---|
+| The general ledger | The one ledger, which every screen posts to as you save. |
+| The receivables ledger | Each customer is its own account under **Accounts Receivable** in the chart of accounts. The **Trial Balance** shows the control total with each customer beneath it; **Aged Receivables** and the **Customer Statement** show what each owes. |
+| The payables ledger | The same, under **Accounts Payable**: each provider its own account beneath it, and **Aged Receivables** switched to AP for what is owed to each. |
+| The cash receipts journal | **AR Receipt** for money from a customer; **Cash Sale** for a sale paid at once. |
+| The cash payments journal | **AP Payment** for paying a provider, **Payment Batch** for paying several, and **Cash Purchase** for a purchase paid at once. |
+| Posting a batch to the general ledger | Nothing to do. Where you want a second person to approve first, **Payments awaiting approval** holds payments, and the **General Ledger Batch** holds journal entries, until they are approved; each is posted as it is approved. |
+| Reconciling a subledger to its control account | Nothing to do: the control account is made of the customers' (or providers') own accounts, so it cannot disagree with them. |
+| Month end and year end | **Close period** stops posting on or before a date (it can be reopened for a correction); **Year End Close** closes the year. The bank is still reconciled to its statement (**Match the statement**). |
+
 ## Navigating with the keyboard
 
 The top bar and sidebar both, genuinely, respond to the keyboard, not just the mouse. With a real, top-bar section already focused, the Left/Right arrow keys move between sections, the same, real order they're shown in --- General Ledger, Accounts Receivable, and onward. With a real, sidebar link already focused, Up/Down does the same within that section's own, current list of links.
