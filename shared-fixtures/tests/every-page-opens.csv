@@ -111,6 +111,6 @@
 "Page Opens Cleanly","/vouchers/payable"
 "Page Opens Cleanly","/vouchers/payment"
 "Page Opens Cleanly","/journal"
-"Click","a:text-is('JE-RENT')"
-"Page Lacks","a:text-is('JE-RENT')",""
+"Click","tr:has(td:text-is('JE-RENT')) a"
+"Page Lacks","tr:has(td:text-is('JE-RENT')) a",""
 "Page Shows","body","JE-RENT"

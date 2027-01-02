@@ -61,6 +61,7 @@ Many accounting packages keep a general ledger and, beside it, separate ledgers 
 | The cash payments journal | **AP Payment** for paying a provider, **Payment Batch** for paying several, and **Cash Purchase** for a purchase paid at once. |
 | Posting a batch to the general ledger | Nothing to do. Where you want a second person to approve first, **Payments awaiting approval** holds payments, and the **General Ledger Batch** holds journal entries, until they are approved; each is posted as it is approved. |
 | Reconciling a subledger to its control account | Nothing to do: the control account is made of the customers' (or providers') own accounts, so it cannot disagree with them. |
+| The separate day books | Every entry is numbered in its book, and the number is its reference on **Journal Entries**: MAN for the general journal, SAL for sales, PUR for purchases, REC for cash receipts, PAY for cash payments, STK for stock, PRL for payroll and ADJ for adjustments, each in sequence with no gaps (`SAL-000 000 123`). The transaction's own reference (an invoice number, say) is kept as its description, and an entry can be found by either. |
 | Month end and year end | **Close period** stops posting on or before a date (it can be reopened for a correction); **Year End Close** closes the year. The bank is still reconciled to its statement (**Match the statement**). |
 
 ## Navigating with the keyboard

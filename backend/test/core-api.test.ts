@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 // The backend's frontend API: the plain-text protocol a frontend, and the
 // step runner, speak to it (an Erlang backend of the test's own, on a
@@ -231,6 +232,62 @@ test('D-9: the trial balance and profit and loss of two ledgers are compared, on
   assert.deepEqual(splitCsvLine(pl[2]).map((r) => splitCsvLine(r)), [['Miscellaneous', '', '20000', '15000', '-5000']]);
   assert.equal(pl[3], '', 'no expenses in either');
   assert.deepEqual(pl.slice(4), ['20000', '15000', '0', '0', '20000', '15000', '-5000']);
+});
+
+test('each journal entry is numbered in its book: manual, sales, purchases, receipts, payments, stock, payroll or adjustments, in sequence with no gaps', async () => {
+  const token = await signIn();
+  const ok = async (...args: string[]) => { const r = await call(token, args[0], ...args.slice(1)); assert.equal(r.status, 200, `${args[0]}: ${r.body}`); return r.body; };
+  const B = 'Books Numbered AU';
+  await ok('createBusiness', B, '2026-27', 'sole trader', 'AUD', '', '');
+  await ok('switchSession', B, 'Actual');
+  for (const l of ['Store', 'Shop']) await ok('createAndConfigureLocation', '', l);
+  await ok('createUncategorizedItem', '', 'Milk');
+  await ok('createCustomerSimple', B, 'Mrs Smith', '');
+  await ok('createProviderSimple', B, 'Dairy Co', '');
+  await ok('purchaseGoodsOnAccountSimple', B, 'Actual', 'B-1', 'Dairy Co', '', 'Store', 'Milk', '10', '150');
+  await ok('cashPurchaseSimple', '', 'Store', 'Milk', '5', '100', '');
+  await ok('cashSaleSimple', '', 'Store', 'Milk', '1', '300', '');
+  await ok('createSalesInvoiceSimple', B, 'Mrs Smith', 'INV-1', '20000', '');
+  await ok('postSalesInvoiceSimple', B, 'INV-1');
+  await ok('recordSettlement', 'AR', B, 'Actual', 'Mrs Smith', 'R-1', '5000', '', '', '');
+  await ok('recordSettlement', 'AP', B, 'Actual', 'Dairy Co', 'P-1', '3000', '', '', '');
+  await ok('transferItemsSimple', B, 'Milk', 'Store', 'Shop', '2', 'T-1', 'Actual');
+  await ok('stageJournalLine', 'J-1', B, 'Actual', 'Cash and Bank', '100');
+  await ok('stageJournalLine', 'J-1', B, 'Actual', 'Miscellaneous', '-100');
+  await ok('postJournalEntrySimple', 'J-1', B, 'Actual');
+  // A sale refused (more than is held) takes no number: the next is the next in the book.
+  assert.notEqual((await call(token, 'cashSaleSimple', '', 'Shop', 'Milk', '99', '300', '')).status, 200);
+  await ok('cashSaleSimple', '', 'Shop', 'Milk', '1', '300', '');
+  const entries = readCsv((await ok('listJournalEntries', B, 'Actual', '', '')).slice(3));
+  const booked = entries.map((e) => [e.reference, e.description]);
+  const own = (prefix: string) => entries.map((e) => e.description).find((d) => d.startsWith(prefix))!;
+  assert.deepEqual(booked.sort(), [
+    ['MAN-000 000 001', 'J-1'],
+    ['PAY-000 000 001', own('PURCHASE-')],
+    ['PAY-000 000 002', 'P-1'],
+    ['PUR-000 000 001', own('B-1')],
+    ['REC-000 000 001', entries.filter((e) => e.description.startsWith('SALE-')).map((e) => e.description).sort()[0]],
+    ['REC-000 000 002', 'R-1'],
+    ['REC-000 000 003', entries.filter((e) => e.description.startsWith('SALE-')).map((e) => e.description).sort()[1]],
+    ['SAL-000 000 001', 'INV-1'],
+    ['STK-000 000 001', 'T-1'],
+  ]);
+  // An entry is found by its own reference, as before, or by its number in its book.
+  assert.equal(await ok('getEntry', 'SAL-000 000 001', B, 'Actual'), await ok('getEntry', 'INV-1', B, 'Actual'));
+  // Each ledger numbers its own books.
+  await ok('createLedgerSimple', B, 'Budget');
+  await ok('stageJournalLine', 'J-1', B, 'Budget', 'Cash and Bank', '100');
+  await ok('stageJournalLine', 'J-1', B, 'Budget', 'Miscellaneous', '-100');
+  await ok('postJournalEntrySimple', 'J-1', B, 'Budget');
+  assert.deepEqual(readCsv((await ok('listJournalEntries', B, 'Budget', '', '')).slice(3)).map((e) => [e.reference, e.description]), [['MAN-000 000 001', 'J-1']]);
+});
+
+test('the code is refused if any posting rule names no book, so every entry is numbered in one', () => {
+  // A posting form with a book is made; one without is refused, naming the rule.
+  const run = (clauses: string) => spawnSync('erl', ['-noshell', '-pa', new URL('../../server/ebin', import.meta.url).pathname, '-eval',
+    `try loader:posting(<<"made-up-rule">>, [amount], [${clauses}]), io:format("made~n") catch error:E -> io:format("~p~n", [E]) end, halt().`], { encoding: 'utf8' });
+  assert.equal(run('[book, <<"MAN">>], [reference, <<"R-1">>]').stdout, 'made\n');
+  assert.equal(run('[reference, <<"R-1">>]').stdout, 'The posting rule made-up-rule names no book.\nposting_rule_names_no_book\n');
 });
 
 test('D-14: two accounts of the same name are compared each on its own, not added together', async () => {
@@ -585,9 +642,10 @@ test('a business\'s trading reads: what is owed and its history, an allocation, 
   await ok('stageAPPayment', 'PAY-1', B, 'Actual', 'Dairy Co', '1500', '2026-12-10', 'December');
   assert.deepEqual((await rows('listStagedPayments', B, 'Actual')).map((r) => Object.values(r)), [['PAY-1', '2026-12-10', 'December', '2', '1500', '1500', 'true']]);
   // A journal entry: the invoice, Mrs Smith debited and the sale credited.
-  const entry = (await rows('listJournalEntries', B, 'Actual', '', '')).find((e) => e.reference === 'INV-1')!;
+  const entry = (await rows('listJournalEntries', B, 'Actual', '', '')).find((e) => e.description === 'INV-1')!;
   const detail = await field('getJournalEntry', B, 'Actual', entry.journal_id, entry.occurrence_date);
-  assert.deepEqual(detail.slice(0, 3), [entry.journal_id, today, 'INV-1']);
+  // Its header: its number in the sales book as its reference, the invoice's own as its description.
+  assert.deepEqual(detail.slice(0, 4), [entry.journal_id, today, 'SAL-000 000 001', 'INV-1']);
   assert.deepEqual(records(detail[detail.length - 1]).map((l) => [l[0], l[2]]), [['Mrs Smith', '20000'], ['Miscellaneous', '-20000']]);
   // The bank reconciled to a statement: what the ledger has that the statement has not yet.
   // Nothing yet on a statement: the freight paid is unpresented, the sale's takings uncredited.
@@ -2466,7 +2524,7 @@ test('currencies are bought, sold and translated, banks and locations set up, ta
   await ok('createCustomerSimple', B, 'Payer', '');
   await withLines(['postOnAccountInvoice', 'AR', B, 'Actual', 'OA-1', 'Payer', '2025-08-01', 'Work', 'Depot', '', ''], [['Advice', '', '', '10000', '0', '', '']]);
   assert.equal(splitCsvLine(await ok('getAccountBalance', B, 'Actual', 'Payer', ''))[1], '10000');
-  const entry = (await table('listJournalEntries', B, 'Actual', '50', '0')).find((e) => e.reference === 'OA-1')!;
+  const entry = (await table('listJournalEntries', B, 'Actual', '50', '0')).find((e) => e.description === 'OA-1')!;
   assert.ok(entry);
   await ok('reverseJournalEntry', B, 'Actual', entry.journal_id, '2025-08-01', '2025-08-02');
   assert.equal(splitCsvLine(await ok('getAccountBalance', B, 'Actual', 'Payer', ''))[1], '0');
@@ -2575,13 +2633,13 @@ test('a proposal\'s lines are added to and changed after it is made, its order f
   assert.deepEqual(await call(token, 'addQuotationLine', 'PROP-1', 'Rubbish', 'X', '1', 'lot', '1', '', ''), { status: 400, body: 'error,"A line is Material, Labour or Plant."' });
   assert.deepEqual(await call(token, 'addQuotationLine', 'NOPE', 'Material', 'X', '1', 'lot', '1', '', ''), { status: 404, body: 'error,"No proposal named ""NOPE""."' });
   const entries = (await call(token, 'listJournalEntries', '', '')).body;
-  assert.match(entries, /,2027-01-02,PROP-1-CHANGE,,Builder,Actual,once,,250000,250000,/);
-  assert.match(entries, /,2027-01-02,PROP-1-CHANGE-2,,Builder,Actual,once,,50000,50000,/);
+  assert.match(entries, /,2027-01-02,SAL-\d{3} \d{3} \d{3},PROP-1-CHANGE,Builder,Actual,once,,250000,250000,/);
+  assert.match(entries, /,2027-01-02,SAL-\d{3} \d{3} \d{3},PROP-1-CHANGE-2,Builder,Actual,once,,50000,50000,/);
 
   // Accepted: the client owes the new total, $7,000, and the order made
   // and its two changes are all released; its lines no longer change.
   assert.equal((await call(token, 'acceptProjectProposalSimple', 'PROP-1', '', '')).body, 'ok');
-  assert.match((await call(token, 'listJournalEntries', '', '')).body, /,PROP-1-ACCEPTED,,Builder,Actual,once,,1400001,1400001,/);
+  assert.match((await call(token, 'listJournalEntries', '', '')).body, /,SAL-\d{3} \d{3} \d{3},PROP-1-ACCEPTED,Builder,Actual,once,,1400001,1400001,/);
   assert.match((await call(token, 'getAccounts', '', '')).body, /\nOak St Trust,Asset,Accounts Receivable,false,true,,700000,/);
   assert.deepEqual(await call(token, 'addQuotationLine', 'PROP-1', 'Material', 'Roof', '1', 'lot', '1', '', ''), { status: 400, body: 'error,"""PROP-1"" is accepted: its lines cannot change."' });
 });

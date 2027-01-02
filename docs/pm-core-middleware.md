@@ -376,6 +376,7 @@ describe the entry, each at most once:
 |---|---|
 | `(check FORM …)` | run for what they refuse |
 | `(where (NAME FORM) …)` | further names, bound in turn |
+| `(book FORM)` | the book the entry is numbered in: `MAN`, `SAL`, `PUR`, `REC`, `PAY`, `STK`, `PRL` or `ADJ`; required, the loader refusing a rule without one (`loader:posting/3`) |
 | `(reference FORM)` | the entry's reference |
 | `(date FORM)` | its date; none, today |
 | `(lines LINE …)` | its lines |
@@ -390,6 +391,25 @@ holds. Any other form is a list of `#(Account Amount)` lines (the account by its
 are (the space a location has in use, `capacity-lines`; the part of an
 order a delivery releases, `delivery`). The core refuses an entry that
 does not balance.
+
+Tested by "each journal entry is numbered in its book: manual, sales,
+purchases, receipts, payments, stock, payroll or adjustments, in
+sequence with no gaps" and "the code is refused if any posting rule
+names no book, so every entry is numbered in one"
+(`backend/test/core-api.test.ts`).
+
+`post` numbers each entry next in its book in the ledger
+(`book-number`: `SAL-000 000 123`), keeping it on the entry as `Number`
+and the last of each book on the ledger as `Last <book>`; as it is
+written in the posting's transaction, a posting refused rolls its
+number back, so a book has no gaps. `entry` finds an entry by its own
+reference or by its number; `entry-summary` (the journal list) gives
+the number as the reference and the own reference as the description
+where there is none. A rule that serves two books says which from its
+own fields: an invoice or an on-account posting by its side (AR: SAL,
+AP: PUR), a settlement by its side (REC or PAY), a cash sale or
+purchase with a counterparty as SAL or PUR, the bank's own items by
+whether the bank account gains.
 
 | Rule | Fields (optional after the bar) | Debits | Credits |
 |---|---|---|---|

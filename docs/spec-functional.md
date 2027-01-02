@@ -209,6 +209,25 @@ reaches its Miscellaneous. A total cannot be posted to.
   - its reference already exists in the ledger.
 
   A line of nothing is left out.
+- **Books and numbers.** Each entry is numbered in its book, next in
+  sequence in the ledger, with no gaps (a posting refused takes no
+  number): `MAN-000 000 001`. The books are MAN (the general journal:
+  staged, reversed and recurring entries), SAL (sales: invoices, and
+  sales, orders and proposals on account), PUR (purchases: invoices,
+  purchases and orders on account, freight, landed costs, returns to
+  suppliers), REC (cash receipts: receipts from customers, cash sales,
+  loans drawn, currency sold, bad debts recovered, money in from the
+  bank's own items), PAY (cash payments: payments to providers, cash
+  purchases, cards, petty cash, claims, loan repayments, currency
+  bought, tax settled, money out in the bank's own items), STK (stock:
+  counts, transfers, assemblies, issues, dispatches, receipts, write-offs,
+  quality moves, storage), PRL (payroll: wages, time) and ADJ
+  (adjustments: accruals, depreciation, provisions, disposals, FX
+  translation, profit allocation, closing and opening). Each posting
+  rule names its book; the code is refused if one does not. The
+  journal shows the number as the entry's reference and the entry's
+  own reference as its description when it has none; an entry is found
+  by either.
 - **References** are unique in a ledger. An operation that makes its
   own reference takes the next free one by adding `-2`, `-3`, … when
   the base is taken. Standard references are given with each event in

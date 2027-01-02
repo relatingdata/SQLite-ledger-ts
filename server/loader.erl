@@ -26,7 +26,7 @@
 %% Documented in docs/pm-core-middleware.md, "The backend".
 -module(loader).
 
--export([load/2, check/1, posted/1]).
+-export([load/2, check/1, posted/1, posting/3]).
 
 load(Core, File) ->
     Store = 'app-entities':read(File),
@@ -173,7 +173,7 @@ read(Store, E) ->
     Text = 'app-entities':value(Store, E, <<"Do">>),
     case lfe_io:read_string(unicode:characters_to_list(Text)) of
         {ok, [[lambda, Args | Body]]} when is_list(Args) -> {Args, Body};
-        {ok, [[posting, Fields | Clauses]]} when is_list(Fields) -> posting(Fields, Clauses);
+        {ok, [[posting, Fields | Clauses]]} when is_list(Fields) -> posting('app-entities':name(Store, E), Fields, Clauses);
         Other -> erlang:error({not_a_lambda, 'app-entities':name(Store, E), Other})
     end.
 
@@ -191,6 +191,9 @@ read(Store, E) ->
 %%
 %% and these describe the entry, each at most once:
 %%
+%%   (book FORM)              the book it is numbered in, MAN, SAL, PUR,
+%%                            REC, PAY, STK, PRL or ADJ: every rule names
+%%                            one, or the code is refused;
 %%   (reference FORM)         the entry's reference;
 %%   (date FORM)              its date (none: today);
 %%   (lines LINE ...)         its lines;
@@ -204,16 +207,21 @@ read(Store, E) ->
 %% (when TEST LINE ...) gives its lines only when TEST holds. Any other
 %% form is a list of #(Account Amount) lines, the account by its id. The core
 %% refuses an entry that does not balance.
-posting(Fields, Clauses) ->
+posting(Name, Fields, Clauses) ->
     {Required, Optional} = lists:splitwith(fun(F) -> F =/= '&optional' end, Fields),
     Clause = fun(Key) -> case lists:keyfind(Key, 1, [{K, Rest} || [K | Rest] <- Clauses]) of false -> []; {_, Rest} -> Rest end end,
     One = fun(Key) -> case Clause(Key) of [] -> [quote, undefined]; [Form] -> Form end end,
+    Book = case Clause(book) of
+               [B] -> B;
+               _ -> io:format("The posting rule ~s names no book.~n", [Name]),
+                    erlang:error(posting_rule_names_no_book)
+           end,
     Bound = [[F, ['case', ['maps:get', [quote, F], fields, [quote, undefined]],
                   [[quote, undefined], [refuse, [cat, [list, <<"A posting needs its ">>, atom_to_binary(F), <<".">>]]]],
                   [v, v]]] || F <- Required]
         ++ [[F, ['maps:get', [quote, F], fields, [quote, undefined]]] || F <- Optional, F =/= '&optional'],
     Post = [post, i, One(reference), ['lists:append', [list | [line(L) || L <- Clause(lines)]]],
-            [options, One(date), ['lists:append', [list | Clause(relations)]]]],
+            ['maps:put', [quote, book], Book, [options, One(date), ['lists:append', [list | Clause(relations)]]]]],
     Returns = case Clause(returns) of [] -> entry; [R] -> R end,
     Posted = ['let', [[entry, Post]], Returns],
     Run = lists:foldr(fun([check | Forms], Inner) -> ['progn' | Forms ++ [Inner]];

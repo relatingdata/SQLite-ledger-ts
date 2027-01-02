@@ -14745,6 +14745,13 @@
                        (lists:filtermap (lambda (l) (if (=:= (map-get l 'kind) #"Material")
                                                       (tuple 'true (list (map-get l 'component) (map-get l 'quantity) (map-get l 'unit))) 'false))
                                         (get-lines i (item i item-name)))))))
+      (book-number :Function
+        (Do . (lambda (book n)
+                ;; An entry's number in its book: SAL-000 000 123.
+                (let* ((d (lists:flatten (io_lib:format "~9..0B" (list n))))
+                       (k (- (length d) 6)))
+                  (cat (list book #"-" (list_to_binary (lists:sublist d 1 k)) #" "
+                             (list_to_binary (lists:sublist d (+ k 1) 3)) #" " (list_to_binary (lists:sublist d (+ k 4) 3))))))))
       (book-schedule :Function
         (Do . (lambda (i a)
                 ;; An asset's depreciation in the books, its class's method,
@@ -16003,9 +16010,17 @@
                                             (things (id entries) #"Entry")))))))
       (entry :Function
         (Do . (lambda (i reference)
+                ;; An entry by its own reference, or by its number in its book
+                ;; (SAL-000 000 123).
                 (case (child (id (ledger-of i)) #"Entries")
                   ('undefined 'undefined)
-                  (entries (child (id entries) reference))))))
+                  (entries (case (child (id entries) reference)
+                             ('undefined (case (re:run reference "^[A-Z]{3}-[0-9]{3} [0-9]{3} [0-9]{3,}$")
+                                           ('nomatch 'undefined)
+                                           (_ (case (lists:search (lambda (e) (=:= (value-or (id e) #"Number" #"") reference)) (things (id entries) #"Entry"))
+                                                ((tuple 'value e) e)
+                                                ('false 'undefined)))))
+                             (e e)))))))
       (entry-by-id :Function
         (Do . (lambda (i journal-id)
                 (case (lists:search (lambda (de) (=:= (integer_to_binary (id (element 2 de))) journal-id)) (ledger-entries i))
@@ -16036,7 +16051,9 @@
                 (let* ((lines (core:entry_lines (core) (id e)))
                        (debit (sum (lambda (l) (max 0 (element 2 l))) lines))
                        (credit (sum (lambda (l) (max 0 (- (element 2 l)))) lines)))
-                  (list (id e) date (name e) (value-or (id e) #"Description" #"") (name (core:get (core) (core:business i))) (name (ledger-of i))
+                  ;; Its number in its book as its reference, and its own
+                  ;; reference as its description where it has none.
+                  (list (id e) date (value-or (id e) #"Number" (name e)) (value-or (id e) #"Description" (name e)) (name (core:get (core) (core:business i))) (name (ledger-of i))
                         (case (related (id e) #"Recurring Journal") ('undefined #"once") (t (value-or (id t) #"Recurrence" #"monthly")))
                         #"" debit credit #"")))))
       (exchange-rate :Function
@@ -18182,8 +18199,20 @@
                     (pool-years events rate small (year-end (next-day end) year-start) last year-start (element 7 row) (cons row acc)))))))
       (post :Function
         (Do . (lambda (i reference lines options)
-                ;; One entry: [#(Account Amount)], options date and relations.
-                (core:post i reference lines options))))
+                ;; One entry: [#(Account Amount)], options date, relations and
+                ;; book (each posting rule names its book). The entry keeps its
+                ;; own reference as its name, and is numbered next in its book
+                ;; in the ledger, as Number (book-number); the ledger keeps the
+                ;; last number of each book as "Last <book>". A posting refused
+                ;; is rolled back with its number, so a book has no gaps.
+                (let* ((book (maps:get 'book options #"MAN"))
+                       (e (core:post i reference lines (maps:remove 'book options)))
+                       (ledger (id (ledger-of i)))
+                       (last (cat (list #"Last " book)))
+                       (n (+ 1 (case (number-of ledger last) ('undefined 0) (k k)))))
+                  (relate i ledger last (num n))
+                  (relate i (id e) #"Number" (book-number book n))
+                  e))))
       (post-as :Function
         (Do . (lambda (row)
                 ;; The name an account of accounts-list is given by: under a
@@ -21923,6 +21952,7 @@
         (Do . (posting (reference debit-account credit-account amount date &optional description)
                 ;; An accrual (accrue): the debit account debited and the
                 ;; credit account credited the amount.
+                (book #"ADJ")
                 (reference reference)
                 (date date)
                 (lines (debit debit-account amount) (credit credit-account amount))
@@ -21935,6 +21965,7 @@
                 ;; Inventory; the assembly's quantity arrives On Hand at the
                 ;; destination, its cost the materials' cost. Returns
                 ;; #(Entry Cost).
+                (book #"STK")
                 (check (require-positive quantity))
                 (where (made (trade-product i assembly to))
                        (materials (lists:filter (lambda (l) (=:= (map-get l 'kind) #"Material")) (get-lines i (map-get made 'item)))))
@@ -21970,6 +22001,7 @@
                 ;; cost less the proceeds (which its sale's invoice credited
                 ;; there), the difference a Gain or a Loss on Disposal of
                 ;; Assets.
+                (book #"ADJ")
                 (where (account (value (id (related (id asset) #"Asset Class")) #"Account")))
                 (reference (free-reference i (cat (list #"DISPOSAL-" (name asset)))))
                 (date date)
@@ -21984,6 +22016,7 @@
                 ;; A debt written off, recovered: the money into an account,
                 ;; the tax relieved owed again, the rest Bad Debts Recovered
                 ;; (income).
+                (book #"REC")
                 (reference (free-reference i (cat (list #"RECOVERED-" (map-get invoice 'reference)))))
                 (date date)
                 (lines
@@ -22001,6 +22034,7 @@
                 ;; tax relieved debited to its code's account; the rest to the
                 ;; Provision for Doubtful Debts as far as it goes, then Bad
                 ;; Debts.
+                (book #"ADJ")
                 (where (tax-account (if (> relief 0) (element 4 (tax-rate i code)) #"Sales Tax Payable")))
                 (reference (free-reference i (cat (list #"WRITE-OFF-" (map-get invoice 'reference)))))
                 (date date)
@@ -22019,6 +22053,7 @@
                 ;; The bank's own items on a statement (fees, interest) as
                 ;; one entry: each #(AccountName Amount), the bank account
                 ;; itself or the item's category account, as BANK-<date>[-n].
+                (book (if (> (lists:sum (lists:map (lambda (p) (if (=:= (element 1 p) account) (element 2 p) 0)) postings)) 0) #"REC" #"PAY"))
                 (reference (free-bank-reference i statement-date 1))
                 (date statement-date)
                 (lines (lists:map (lambda (p) (tuple (id (if (=:= (element 1 p) account) (account-named i account) (bank-item-account i (element 1 p))))
@@ -22028,6 +22063,7 @@
       (card-payment :Posting
         (Do . (posting (reference card bank amount date)
                 ;; A credit card's statement paid from a bank account.
+                (book #"PAY")
                 (reference reference)
                 (date date)
                 (lines (list (tuple card amount) (tuple bank (- amount)))))))
@@ -22035,6 +22071,7 @@
         (Do . (posting (reference lines date carried-from)
                 ;; A late entry in an earlier ledger carried into this one's
                 ;; opening (carry-late): its lines, each #(Account Amount).
+                (book #"ADJ")
                 (reference reference)
                 (date date)
                 (lines lines)
@@ -22043,6 +22080,7 @@
         (Do . (posting (reference claims bank amount date)
                 ;; What is owed an employee for expenses paid from a bank
                 ;; account.
+                (book #"PAY")
                 (reference reference)
                 (date date)
                 (lines (list (tuple claims amount) (tuple bank (- amount)))))))
@@ -22052,6 +22090,7 @@
                 ;; its open order, the hours worked at the rate debited to the
                 ;; project's expense account and credited to the payee, the
                 ;; order released.
+                (book #"PRL")
                 (reference (cat (list (name order) #"-RECEIPT")))
                 (lines
                   (debit (related (id order) #"Project Expense Account") cost)
@@ -22065,6 +22104,7 @@
                 ;; an hour of its service item at its rate, on the order
                 ;; counter accounts, remembering the project's expense
                 ;; account and when.
+                (book #"PRL")
                 (where (stock (service-item i service))
                        (account (account-named i expense)))
                 (reference (generated #"CLOCK"))
@@ -22077,6 +22117,7 @@
                 ;; The books closed on a date: each income and expense
                 ;; account's balance to the retained earnings account
                 ;; (closing-lines), as CLOSE-<date>, marked Closing.
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"CLOSE-" as-of))))
                 (date as-of)
                 (lines (let (((tuple ls _ breakdown) (closing-lines i as-of retained)))
@@ -22087,6 +22128,7 @@
                 ;; A year-end correction made after the books were closed,
                 ;; closed to Retained Earnings too: Write-offs credited the
                 ;; value, Retained Earnings debited, on the closing date.
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"CLOSE-" closed-on #"-" (name correction)))))
                 (date closed-on)
                 (lines
@@ -22097,6 +22139,7 @@
         (Do . (posting (location item from containers to units)
                 ;; Containers opened at a location: the space they were kept in
                 ;; (from) freed, the space what they held is kept in (to) taken.
+                (book #"STK")
                 (where (place (location i location))
                        (stock (item i item))
                        (space (++ (capacity-lines i place from (- containers)) (capacity-lines i place to units))))
@@ -22109,6 +22152,7 @@
                 ;; A count: On Hand set to what was counted (the difference
                 ;; against Count Adjustment), and the difference in value
                 ;; between Inventory and Write-offs.
+                (book #"STK")
                 (reference (if (blank? reference) (generated (if year-end #"YEAR-END-COUNT" #"STOCKTAKE")) reference))
                 (date date)
                 (lines
@@ -22126,6 +22170,7 @@
                 ;; that currency, the home currency's total out of its cash,
                 ;; each through its currency's clearing account, so each
                 ;; currency balances. As BUY-<currency>[-<date>].
+                (book #"PAY")
                 (where (home (check-trade i currency quantity total)))
                 (reference (if (blank? reference) (trade-reference i #"BUY" currency date) (free-reference i reference)))
                 (date date)
@@ -22143,6 +22188,7 @@
                 ;; cash at the cost of what was sold, the difference to FX
                 ;; Gain/Loss (opened under Income). Returns
                 ;; #(Entry Cost Gain).
+                (book #"REC")
                 (where (home (check-trade i currency quantity total))
                        (held (currency-lots i currency))
                        (available (lists:foldl (lambda (l t) (+ t (element 1 l))) 0 held)))
@@ -22166,6 +22212,7 @@
                 ;; An asset's depreciation for a period: Depreciation (an
                 ;; expense) debited, its class's accumulated depreciation
                 ;; credited.
+                (book #"ADJ")
                 (where (account (value (id (related (id asset) #"Asset Class")) #"Account")))
                 (reference (free-reference i (cat (list #"DEP-" (name asset) #"-" date))))
                 (date date)
@@ -22178,6 +22225,7 @@
                 ;; The Provision for Doubtful Debts raised (or lowered) to what
                 ;; is required: Doubtful Debts (an expense) debited (or
                 ;; credited).
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"PROVISION-" date))))
                 (date date)
                 (lines
@@ -22189,6 +22237,7 @@
         (Do . (posting (tax last &optional date)
                 ;; An FBT year's tax: Fringe Benefits Tax (an expense) debited,
                 ;; FBT Payable credited.
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"FBT-" last))))
                 (date date)
                 (lines
@@ -22199,6 +22248,7 @@
         (Do . (posting (dispatch freight &optional date)
                 ;; Freight paid to ship a dispatch: Freight Out (an expense)
                 ;; debited, Cash and Bank credited, as SHIP-<dispatch>.
+                (book #"PUR")
                 (reference (cat (list #"SHIP-" dispatch)))
                 (date date)
                 (lines
@@ -22210,6 +22260,7 @@
                 ;; debited, Income Tax Payable credited; the change in the
                 ;; deferred tax liability to Deferred Tax Expense. Marked with
                 ;; the year and its taxable income (a loss carried forward).
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"INCOME-TAX-" last))))
                 (date date)
                 (lines
@@ -22231,6 +22282,7 @@
                 ;; invoiced in it: the revenue or expense and the tax go to
                 ;; their siblings in that currency. With no tax account: each
                 ;; code's account, or Sales Tax Payable.
+                (book (if (=:= (map-get inv 'type) #"AR") #"SAL" #"PUR"))
                 (where (inv (read-invoice i invoice))
                        (party (contact i (map-get inv 'counterparty)))
                        (party-account (contact-account i party))
@@ -22259,6 +22311,7 @@
         (Do . (posting (job cost &optional date)
                 ;; A job closed: its cost from its Work in Progress to Job
                 ;; Costs, as JOB-<job>-CLOSE.
+                (book #"STK")
                 (reference (cat (list #"JOB-" job #"-CLOSE")))
                 (date date)
                 (lines
@@ -22269,6 +22322,7 @@
                 ;; A landed cost spread over goods (land-cost): their
                 ;; Inventory and Cost of Goods Sold accounts debited, Landed
                 ;; Costs credited; related to the invoice it was landed on.
+                (book #"PUR")
                 (reference reference)
                 (date date)
                 (lines lines)
@@ -22278,6 +22332,7 @@
                 ;; A loan's interest to a day not yet charged by an instalment:
                 ;; Interest Expense debited, Accrued Interest (a liability)
                 ;; credited.
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"ACCRUE-" (name loan) #"-" date))))
                 (date date)
                 (lines
@@ -22289,6 +22344,7 @@
                 ;; A loan drawn: its account credited the principal, the money
                 ;; into an account (Cash and Bank unless said) less the fee,
                 ;; the fee to Unamortised Borrowing Costs.
+                (book #"REC")
                 (reference (free-reference i (cat (list #"LOAN-" (name loan) #"-DRAWN"))))
                 (date date)
                 (lines
@@ -22303,6 +22359,7 @@
                 ;; the principal, Interest Expense the interest to the day,
                 ;; paid from an account or owed to a contact; paid out, the rest
                 ;; of its fee charged to Borrowing Costs.
+                (book #"PAY")
                 (reference (free-reference i (cat (list #"LOAN-" (name loan) #"-" (if (=:= event #"Paid Out") #"PAYOUT" #"EXTRA")))))
                 (date date)
                 (lines
@@ -22319,6 +22376,7 @@
                 ;; the lot's On Hand to Consumed, the location's space freed.
                 ;; Lots are received as a quantity only (stock-receipt), so
                 ;; no money moves.
+                (book #"STK")
                 (reference reference)
                 (date date)
                 (lines
@@ -22334,6 +22392,7 @@
                 ;; the tax account (Sales Tax Payable if none); a purchase
                 ;; (AP) credits the provider and debits the expense account
                 ;; (Expense if none) and the tax account.
+                (book (if (=:= side #"AR") #"SAL" #"PUR"))
                 (where (party (contact i counterparty))
                        (sign (if (=:= side #"AR") 1 -1))
                        (code (if (tax-code? i tax-account) tax-account 'undefined))
@@ -22352,6 +22411,7 @@
         (Do . (posting (as-of lines carried-from)
                 ;; A new ledger's opening entry, posted in it: every balance
                 ;; carried forward (rollover's lines), as OPENING-<date>.
+                (book #"ADJ")
                 (reference (cat (list #"OPENING-" as-of)))
                 (date as-of)
                 (lines lines)
@@ -22362,6 +22422,7 @@
                 ;; made in its opening stock too, posted in it: On Hand
                 ;; against Brought Forward the difference, Inventory against
                 ;; Retained Earnings the value.
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"OPENING-" opened-on #"-" (name correction)))))
                 (date opened-on)
                 (lines
@@ -22379,6 +22440,7 @@
                 ;; sales) placed: its quantity and value on the order counter
                 ;; accounts only (order-lines), nothing owed yet; the entry is
                 ;; placed until deliveries release it.
+                (book (if (lists:member side (list 'sales #"sales")) #"SAL" #"PUR"))
                 (where (stock (item i item))
                        (party (contact i counterparty)))
                 (check (require-positive quantity))
@@ -22389,6 +22451,7 @@
       (petty-cash-top-up :Posting
         (Do . (posting (reference float bank amount date)
                 ;; A petty cash float filled from a bank account.
+                (book #"PAY")
                 (reference reference)
                 (date date)
                 (lines (list (tuple float amount) (tuple bank (- amount)))))))
@@ -22397,6 +22460,7 @@
                 ;; A year's profit carried from Retained Earnings to the
                 ;; partners' current accounts by their shares, or to Owner's
                 ;; Capital (a loss the other way).
+                (book #"ADJ")
                 (reference (free-reference i (cat (list #"PROFIT-" last))))
                 (date date)
                 (lines
@@ -22410,6 +22474,7 @@
                 ;; A proposal to a client from a prototype: a sales order for
                 ;; the header item at the prototype's total, on the order
                 ;; counter accounts, a draft.
+                (book #"SAL")
                 (reference reference)
                 (date date)
                 (lines (order-lines i 'sales item 1 total))
@@ -22422,6 +22487,7 @@
                 ;; A proposal accepted: the client debited the quoted total,
                 ;; Sales Revenue credited, the order released (with every
                 ;; change its lines made to it), as <reference>-ACCEPTED.
+                (book #"SAL")
                 (reference (cat (list (name proposal) #"-ACCEPTED")))
                 (date date)
                 (lines
@@ -22435,6 +22501,7 @@
                 ;; A proposal's lines changed (add-proposal-line): its order's
                 ;; value moved by the change in its total, as
                 ;; <reference>-CHANGE (-2, -3 after), marked Proposal Change.
+                (book #"SAL")
                 (reference (free-reference i (cat (list (name proposal) #"-CHANGE"))))
                 (date date)
                 (lines (order-lines i 'sales item 0 change))
@@ -22448,6 +22515,7 @@
                 ;; a new layer, and its quantity to On Hand; anything else
                 ;; is debited to Cost of Goods Sold. A delivery against an
                 ;; order releases that part of it.
+                (book (if (blank? counterparty) #"PAY" #"PUR"))
                 (check (require-positive quantity))
                 (where (of (trade-product i item location))
                        (stock (map-get of 'item))
@@ -22484,6 +22552,7 @@
                 ;; in lots, its cost, oldest first, from one Inventory to the
                 ;; other. Lots are received as a quantity only, so no money
                 ;; moves for them.
+                (book #"STK")
                 (check (require-positive quantity)
                        (require-on-hand i from quantity (if (quarantined? i from) #"release" #"hold")))
                 (where (lot (not (lists:member (maps:get 'extra from '()) (list '() 'undefined))))
@@ -22506,6 +22575,7 @@
                 ;; Written Off and, for stock not kept in lots, its cost,
                 ;; oldest first, from Inventory to Write-offs, the cost of
                 ;; poor quality.
+                (book #"STK")
                 (check (require-positive quantity)
                        (require-on-hand i of quantity #"scrap"))
                 (where (lot (not (lists:member (maps:get 'extra of '()) (list '() 'undefined))))
@@ -22526,6 +22596,7 @@
                 ;; #(AccountName Amount Memo) (or the account itself); an asset's depreciation or a
                 ;; loan's instalment marked as that (asset-history,
                 ;; loan-history).
+                (book #"MAN")
                 (reference reference)
                 (date date)
                 (lines (lists:map (lambda (l) (tuple (if (is_integer (element 1 l)) (element 1 l) (id (account-named i (element 1 l)))) (element 2 l))) lines))
@@ -22537,6 +22608,7 @@
                 ;; A posted entry corrected by a new one with every amount
                 ;; negated, as <reference>-REVERSAL, related to the one it
                 ;; reverses.
+                (book #"MAN")
                 (reference (cat (list (name entry) #"-REVERSAL")))
                 (date date)
                 (lines (reversed (core:entry_lines (core) (id entry))))
@@ -22551,6 +22623,7 @@
                 ;; moves from Inventory to Cost of Goods Sold, and the
                 ;; quantity leaves On Hand. A delivery against an order
                 ;; releases that part of it.
+                (book (if (blank? counterparty) #"REC" #"SAL"))
                 (check (require-positive quantity))
                 (where (of (trade-product i item location))
                        (stock (map-get of 'item))
@@ -22588,6 +22661,7 @@
                 ;; customer's currency debited, the customer credited. A
                 ;; payment to a provider (side AP): the provider debited, the
                 ;; cash credited.
+                (book (if (=:= side #"AR") #"REC" #"PAY"))
                 (check (if (not (> amount 0)) (refuse #"The amount must be positive.")))
                 (where (party (contact i counterparty))
                        (cash (cash-in i (contact-currency i counterparty)))
@@ -22613,6 +22687,7 @@
                 ;; in another: the first tier's Remaining credited and
                 ;; Installed debited the quantity, the second's Installed
                 ;; credited and Remaining debited what it converts to.
+                (book #"STK")
                 (reference (if (blank? reference) (generated (cat (list #"STORAGE-CONVERT-" (name location)))) reference))
                 (lines
                   (credit (capacity-account i #"Remaining" location from) quantity)
@@ -22625,6 +22700,7 @@
                 ;; A receipt paid by card or from petty cash (spend): the
                 ;; expense debited, the tax account the claimable tax, the card
                 ;; or float credited the whole; with the tax code's relations.
+                (book #"PAY")
                 (reference reference)
                 (date date)
                 (lines (lists:filter (lambda (l) (=/= (element 2 l) 0))
@@ -22634,6 +22710,7 @@
         (Do . (posting (reference lines &optional date description)
                 ;; An entry kept in the ledger until it is approved, posted
                 ;; as it was staged: each line #(AccountName Amount).
+                (book #"MAN")
                 (reference reference)
                 (date date)
                 (lines (lists:map (lambda (l) (tuple (id (account-named i (element 1 l))) (element 2 l))) lines))
@@ -22642,6 +22719,7 @@
         (Do . (posting (item location quantity reference &optional date)
                 ;; Stock leaves as a quantity only: On Hand credited, Units
                 ;; Sold debited.
+                (book #"STK")
                 (where (of (trade-product i item location)))
                 (check (require-storable (map-get of 'item) #"dispatched")
                        (require-positive quantity)
@@ -22658,6 +22736,7 @@
                 ;; Stock issued into an account (a job's): its cost, oldest
                 ;; first, from Inventory to that account, and its quantity
                 ;; from On Hand to Issued. Returns the cost.
+                (book #"STK")
                 (where (of (trade-product i item location)))
                 (check (require-storable (map-get of 'item) #"issued")
                        (require-positive quantity)
@@ -22679,6 +22758,7 @@
                 ;; On Hand debited, Units Bought credited. EXTRA, when given,
                 ;; is the value of each further dimension the stock is kept
                 ;; under (a storage hierarchy's): [#(Hierarchy Value)].
+                (book #"STK")
                 (where (of (if (=:= extra 'undefined)
                              (trade-product i item location)
                              (maps:put 'extra extra (trade-product i item location)))))
@@ -22698,6 +22778,7 @@
                 ;; quantity from one On Hand to the other, and its cost,
                 ;; oldest first, from one Inventory to the other, carrying
                 ;; its layers.
+                (book #"STK")
                 (where (stock (item i item))
                        (source (location i from))
                        (destination (location i to))
@@ -22721,6 +22802,7 @@
         (Do . (posting (location space delta)
                 ;; A location's capacity in a storage space set or changed: its
                 ;; Remaining debited and its Installed credited the change.
+                (book #"STK")
                 (reference (generated (cat (list #"STORAGE-" (name location) #"-" (string:uppercase (space-name space))))))
                 (lines
                   (debit (capacity-account i #"Remaining" location space) delta)
@@ -22733,6 +22815,7 @@
                 ;; cost, oldest first, from Inventory, owed back by the
                 ;; supplier with the tax claimed on it (the item's tax code)
                 ;; given back.
+                (book #"PUR")
                 (check (require-positive quantity)
                        (require-on-hand i of quantity #"return"))
                 (where (lot (not (lists:member (maps:get 'extra of '()) (list '() 'undefined))))
@@ -22758,6 +22841,7 @@
                 ;; A tax return settled: each tax code's account cleared of
                 ;; the period's tax, the net to the authority; marked with the
                 ;; jurisdiction and the day its period ends (settled-through).
+                (book #"PAY")
                 (reference reference)
                 (date date)
                 (lines lines)
@@ -22767,6 +22851,7 @@
                 ;; Time booked to a job at the employee's wage: a direct cost,
                 ;; the job's Work in Progress debited, and owed to the
                 ;; employee.
+                (book #"PRL")
                 (reference reference)
                 (date date)
                 (lines
@@ -22777,6 +22862,7 @@
                 ;; Foreign balances translated into the reporting currency
                 ;; on a date (preview-translation's postings: #(Account
                 ;; Amount), the account an entity), as TRANSLATE-<date>[-n].
+                (book #"ADJ")
                 (reference (free-translate-reference i date 1))
                 (date date)
                 (lines (lists:map (lambda (p) (tuple (id (element 1 p)) (element 2 p))) postings)))))
@@ -22791,6 +22877,7 @@
                 ;; same direct and indirect shares as the wage and owed to its
                 ;; payee; and when paid, the net from Cash and Bank to the
                 ;; employee. Returns #(Gross Withheld On-costs Net).
+                (book #"PRL")
                 (where (person (contact i employee))
                        (owed (contact-account i person))
                        (direct-total (sum (lambda (d) (element 2 d)) direct))
@@ -22812,6 +22899,7 @@
                 ;; Damaged, lost or expired stock: its cost, oldest first,
                 ;; from Inventory to Write-offs, and its quantity from On
                 ;; Hand to Written Off.
+                (book #"STK")
                 (where (of (trade-product i item location)))
                 (check (require-storable (map-get of 'item) #"written off")
                        (require-positive quantity)
